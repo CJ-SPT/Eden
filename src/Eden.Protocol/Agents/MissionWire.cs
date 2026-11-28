@@ -276,9 +276,10 @@ internal sealed record MissionObjectives(MissionOffer Offer, long Now) : BlueMod
                     "transport",
                     new object?[]
                     {
-                        false,
+                        // The client calls _OwnerWrap on both fields; None is its no-owner sentinel.
+                        null,
                         new MissionLocation(Offer, true),
-                        false,
+                        null,
                         new MissionLocation(Offer),
                         new Dictionary<string, object?>
                         {
