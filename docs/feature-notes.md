@@ -21,8 +21,9 @@
   [Faction Warfare map kills](protocol/navigation.md#faction-warfare-map-kills)
 - **Simulated capsuleers.** Encounter pilots that mine, haul, fight, explore and salvage. On established worlds, eligible
   bots buy and fit separate PvP ships. The server funds bot refits by default. Corporate pilots can take paid production work,
-  replace lost ships, fund first sovereignty claims and mount paid attacks on rival hubs. Stranded pilots can travel to a
-  stocked trade hub for a replacement fit. Haulers can detour around remembered threats on the way to a stocked hub.
+  replace lost ships, fund first sovereignty claims and use combat fleets to support paid attacks on rival hubs.
+  Stranded pilots can travel to a stocked trade hub for a replacement fit. Haulers can detour around remembered threats
+  on the way to a stocked hub.
   Recent PvP losses raise local replacement targets and can delay offensive launches. Bot work continues with nobody
   logged in by default. With background preparation enabled, eligible high-security systems gain bots ahead of player
   visits. The default departure policy favors PvP roams for eligible independent pilots heading into nullsec. Hunters
@@ -35,6 +36,7 @@
   [Independent nullsec expeditions](capsuleer-population.md#independent-nullsec-expeditions) ·
   [Capsuleer encounters](capsuleer-population.md) · [Population settings](world-configuration.md#autonomous-population) ·
   [First claims](protocol/sovereignty.md#autonomous-first-claims) · [Rival sovereignty](protocol/sovereignty.md#bot-attacks-on-rival-sovereignty) ·
+  [Raid combat support](protocol/sovereignty.md#combat-support-for-blocked-sovereignty-raids) ·
   [Post-campaign claims](protocol/sovereignty.md#bot-claims-after-a-campaign-victory) ·
   [Population inspector](capsuleer-population.md#inspecting-bots-and-organizations)
 

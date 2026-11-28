@@ -241,7 +241,10 @@ internal sealed partial class CapsuleerHauler
         }
         var world = _operation.World;
         bool routine = roamingWindow && (authorizedHunt || world is not EconomyTransaction resident || !DynamicWorkPilot(resident));
-        if (!routine && (!canScreen || !RegionalConflictStore.HasScreenDemand(world, entosis, Pilot.Identity.AllianceId, Now)))
+        if (
+            !routine
+            && (!canScreen || !RegionalConflictStore.HasScreenDemand(world, _operation.Catalog, entosis, Pilot.Identity.AllianceId, Now))
+        )
         {
             return false;
         }

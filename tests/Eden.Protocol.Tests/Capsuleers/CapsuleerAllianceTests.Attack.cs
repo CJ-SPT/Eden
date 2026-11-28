@@ -1,6 +1,7 @@
 using Eden.Data.Catalog;
 using Eden.Data.World.Alliances;
 using Eden.Data.World.Capsuleers;
+using Eden.Data.World.Combat;
 using Eden.Data.World.Corporations;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Market;
@@ -9,6 +10,7 @@ using Eden.Data.World.Sovereignty;
 using Eden.Data.World.Structures;
 using Eden.Gameplay.Alliances;
 using Eden.Gameplay.Capsuleers;
+using Eden.Gameplay.Combat;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
@@ -17,6 +19,7 @@ using Eden.Gameplay.Skills;
 using Eden.Gameplay.Sovereignty;
 using Eden.Gameplay.Structures;
 using Eden.Gameplay.Targeting;
+using Eden.Protocol.Combat;
 using Eden.Protocol.Flight;
 using Eden.Protocol.Tests.Sovereignty;
 using Eden.Server;
@@ -25,6 +28,7 @@ using Eden.World.Alliances;
 using Eden.World.Capsuleers;
 using Eden.World.Catalog;
 using Eden.World.Configuration;
+using Eden.World.Corporations;
 using Eden.World.Docking;
 using Eden.World.Inventory;
 using Eden.World.Runtime;
@@ -56,6 +60,10 @@ public sealed partial class CapsuleerAllianceTests
     [Fact]
     public Task FundedRaiderWingReservesSeparateRivalHubsAcrossRestart() =>
         ExerciseRivalAttack(defend: false, rankRivals: true, parallelRivals: true);
+
+    [Fact]
+    public Task UnattendedCombatGangBreaksAContestedAlliedSovereigntyRaid() =>
+        ExerciseRivalAttack(defend: true, rankRivals: false, attackSupport: true);
 
     [Theory]
     [InlineData(false)]
@@ -89,7 +97,8 @@ public sealed partial class CapsuleerAllianceTests
         bool frontierRaid = false,
         bool? hostileGrid = null,
         bool parallelRivals = false,
-        PaidAttackGrid? paidGrid = null
+        PaidAttackGrid? paidGrid = null,
+        bool attackSupport = false
     )
     {
         const int home = 30003990;
@@ -122,6 +131,12 @@ public sealed partial class CapsuleerAllianceTests
                         RunWithoutPlayers = true,
                         NewSovereigntyClaims = true,
                         RegionalConflicts = true,
+                        EarnedPvpShips = attackSupport || draft.Settings.Capsuleers.EarnedPvpShips,
+                        RoamingPvp = attackSupport || draft.Settings.Capsuleers.RoamingPvp,
+                        RoamingGangs = attackSupport || draft.Settings.Capsuleers.RoamingGangs,
+                        RoamingGangSize = attackSupport ? RoamingGangRules.MinimumMembers : draft.Settings.Capsuleers.RoamingGangSize,
+                        RoamPercent = attackSupport ? 0 : draft.Settings.Capsuleers.RoamPercent,
+                        GateCamps = !attackSupport && draft.Settings.Capsuleers.GateCamps,
                         SituationalAwareness = hostileGrid.HasValue || draft.Settings.Capsuleers.SituationalAwareness,
                     },
                 },
@@ -198,10 +213,28 @@ public sealed partial class CapsuleerAllianceTests
                 provisioner.EnsureSystem(system);
             }
         }
+        if (attackSupport)
+        {
+            PassiveCatalogFixture.LoadFrigateHulls(fixture.Database.CatalogPath);
+            PassiveCatalogFixture.Load(fixture.Database.CatalogPath);
+            PassiveCatalogFixture.LoadTackleTiers(fixture.Database.CatalogPath);
+            using CatalogDbContext catalog = new(fixture.Database.CatalogPath, writable: true);
+            foreach (int system in new[] { HeadquartersSystem, target })
+            {
+                string key = system.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                catalog.Database.ExecuteSql(
+                    $"INSERT OR REPLACE INTO SourceRecord VALUES('client/solarsystemcontent',{key},'{{\"security\":-0.2}}')"
+                );
+                catalog.Database.ExecuteSql(
+                    $"INSERT OR REPLACE INTO SourceRecord VALUES('client/systems',{key},'{{\"securityStatus\":-0.2}}')"
+                );
+            }
+        }
 
         (int Corporation, long Ceo, int Alliance) attackers;
         (int Corporation, long Ceo, int Alliance) defenders;
         long[] attackCouriers;
+        long[] supportCrew = [];
         long attacker;
         long defender;
         long hubId;
@@ -227,6 +260,10 @@ public sealed partial class CapsuleerAllianceTests
                 attackCouriers = FitCouriers(setup, catalog, attackers.Corporation, defend ? 1 : 3);
                 attacker = attackCouriers[0];
                 defender = Assert.Single(FitCouriers(setup, catalog, defenders.Corporation, 1));
+                if (attackSupport)
+                {
+                    supportCrew = FitSupportGang(setup, catalog);
+                }
                 foreach (var agent in setup.Set<SavedCapsuleerAgent>().ToArray())
                 {
                     if (agent.PilotId != attacker && (!defend || agent.PilotId != defender))
@@ -760,6 +797,10 @@ public sealed partial class CapsuleerAllianceTests
             Assert.Equal(hubId, Assert.Single(warfare.Cycles(defender)).HubId);
             Assert.True(Fuel(restored, defender) < fuel);
             Assert.True(Fuel(restored, attacker) < fuel - 1);
+            if (attackSupport)
+            {
+                ExerciseAttackSupport(contested.Capture);
+            }
         }
         else
         {
@@ -888,6 +929,144 @@ public sealed partial class CapsuleerAllianceTests
         Assert.Equal(original, claims.Read(target));
         AssertUnattended(reopened);
 
+        void ExerciseAttackSupport(TerritoryProgress blocked)
+        {
+            var scheduler = reopened.GetRequiredService<CapsuleerScheduler>();
+            var presence = reopened.GetRequiredService<CapsuleerDefense>();
+            var health = reopened.GetRequiredService<IPilotHealth>();
+            var locks = reopened.GetRequiredService<IPilotTargetLocks>();
+            var alliedLink = Assert.Single(warfare.Cycles(attacker));
+            var defendingLink = Assert.Single(warfare.Cycles(defender));
+            Assert.Equal((hubId, hubId), (alliedLink.HubId, defendingLink.HubId));
+            Assert.Equal(alliedLink.StartedAt, alliedLink.WarmupUntil);
+            Assert.Equal(defendingLink.StartedAt, defendingLink.WarmupUntil);
+            Assert.True(locks.Contains(alliedLink.ShipId, hubId));
+            Assert.True(locks.Contains(defendingLink.ShipId, hubId));
+            Assert.All(supportCrew, pilot => Assert.Null(restored.HaulerCheckpoints.GetValueOrDefault(pilot)?.Work.Gang));
+            using (CatalogDbContext catalog = new(fixture.Database.CatalogPath))
+            {
+                var native = Assert.IsType<PilotEntosisStore>(warfare);
+                restored.Economy.Read(world =>
+                {
+                    var objective = Assert.Single(native.RaidScreenTargets(world, catalog, attackers.Alliance, fixture.Clock.Now));
+                    Assert.Equal(hubId, objective.Target.Id);
+                    return true;
+                });
+            }
+
+            List<PilotDamage> damage = [];
+            var damageSignal = Assert.IsType<PilotDamageSignal>(reopened.GetRequiredService<IPilotDamageEvents>());
+            damageSignal.Applied += damage.Add;
+            var weapons = supportCrew.ToDictionary(
+                pilot => pilot,
+                pilot => presence.Profile(pilot).RattingWeapons.Select(weapon => weapon.Weapon.ItemId).ToHashSet()
+            );
+            var magazines = supportCrew.ToDictionary(pilot => pilot, Charges);
+            Assert.All(magazines.Values, quantity => Assert.True(quantity > 0));
+            var defense = health.Read(defender, fixture.Clock.Now).Defense;
+            using (var mobilize = restored.Economy.Begin(new(ships: [defendingLink.ShipId])))
+            {
+                // The rival ship has already paid and blocked capture. Give the oncoming gang a short fight.
+                var state =
+                    mobilize.Set<ShipHealthState>().Find(defendingLink.ShipId)
+                    ?? mobilize.Add(new ShipHealthState { ShipId = defendingLink.ShipId }).Entity;
+                state.ShieldCharge = 0;
+                state.ArmorDamage = defense.Armor;
+                state.StructureDamage = defense.Structure * .95;
+                state.UpdatedAt = fixture.Clock.Now;
+                foreach (long pilot in supportCrew)
+                {
+                    mobilize.Remove(mobilize.Set<SavedCapsuleerSuspension>().Find(pilot)!);
+                }
+                mobilize.Commit();
+            }
+            scheduler.PopulationPrepared(HeadquartersSystem);
+
+            Tick(reopened, 180, () => SupportGang() is not null, paidPilots: [attacker, defender, .. supportCrew]);
+            var gang = Assert.IsType<RoamingGang>(SupportGang());
+            var order = Assert.IsType<RegionalOperation>(gang.Regional);
+            Assert.Equal(
+                (RegionalObjective.Screen, target, hubId, attacker),
+                (order.Objective, order.TargetSystemId, order.TargetGridId, order.TargetPilotId)
+            );
+            Assert.Null(order.ScreenClaimSystemId);
+            Assert.Equal(
+                new RegionalRaidSupport(attackers.Alliance, underway.Attack!, attacker, alliedLink.ShipId, alliedLink.ModuleId),
+                order.ScreenRaid
+            );
+            Assert.Equal(new[] { HeadquartersSystem, target }, order.Systems);
+            var gangShips = gang.Members.ToDictionary(member => member.PilotId, member => member.ShipId);
+            Assert.Equal(supportCrew.Order(), gangShips.Keys.Order());
+            Assert.False(order.ReachedObjective);
+
+            bool visible = false;
+            bool targeted = false;
+            bool spent = false;
+            Tick(
+                reopened,
+                550,
+                () =>
+                {
+                    foreach (long pilot in supportCrew)
+                    {
+                        if (
+                            scheduler.Hauler(pilot) is not { Pilot.SystemId: target, Pilot.Position: not null } member
+                            || member.Work.TargetId != hubId
+                        )
+                        {
+                            continue;
+                        }
+                        visible |= presence
+                            .Observe(member.Pilot, member.Work.ActiveTicks)
+                            .Any(contact => contact.ShipId == defendingLink.ShipId);
+                        if (member.Work.Defense?.TargetId == defendingLink.ShipId)
+                        {
+                            targeted = true;
+                            spent |= Charges(pilot) < magazines[pilot];
+                        }
+                    }
+                    return RegionalConflictStore.Operation(fixture.Database, order.Key)?.ReachedObjective == true
+                        && visible
+                        && targeted
+                        && spent
+                        && damage.Any(hit =>
+                            hit.PilotId == defender
+                            && hit.Health.ShipId == defendingLink.ShipId
+                            && hit.Applied > 0
+                            && gangShips.GetValueOrDefault(hit.AttackerId) == hit.AttackerShipId
+                        );
+                },
+                paidPilots: [attacker, defender, .. supportCrew]
+            );
+
+            Tick(
+                reopened,
+                180,
+                () =>
+                {
+                    var progress = warfare.Hub(target)!.Conflict!.Capture;
+                    return !progress.Blocked && progress.ScoringTeam == SovereigntyWarfareRules.Attackers && progress.Value < blocked.Value;
+                },
+                paidPilots: [attacker, defender, .. supportCrew]
+            );
+            Assert.False(locks.Contains(defendingLink.ShipId, hubId));
+            Assert.True(locks.Contains(alliedLink.ShipId, hubId));
+            Assert.Equal(hubId, Assert.Single(warfare.Cycles(attacker)).HubId);
+            Assert.Equal(original, claims.Read(target));
+            Assert.Equal(homeClaim, claims.Read(home));
+            AssertUnattended(reopened);
+
+            RoamingGang? SupportGang() =>
+                supportCrew
+                    .Select(pilot => restored.HaulerCheckpoints.GetValueOrDefault(pilot)?.Work.Gang)
+                    .FirstOrDefault(gang => gang?.Regional?.ScreenRaid is not null);
+
+            long Charges(long pilot) =>
+                restored.Economy.Read(world =>
+                    world.Set<OwnedItem>().Where(item => weapons[pilot].Contains(item.LocationId)).Sum(item => (long)item.Quantity)
+                );
+        }
+
         void WaitForRaidReturn(CapsuleerScheduler scheduler)
         {
             int headquarters = restored.Economy.Read(world => world.Set<SavedCorporation>().Find(attackers.Corporation)!.StationId);
@@ -935,6 +1114,42 @@ public sealed partial class CapsuleerAllianceTests
                 FitCourier(world, catalog, courier, station);
             }
             return couriers.Select(courier => courier.PilotId).ToArray();
+        }
+
+        long[] FitSupportGang(EconomyTransaction world, CatalogDbContext catalog)
+        {
+            int station = world.Set<SavedCorporation>().Find(attackers.Corporation)!.StationId;
+            var fit = Assert.IsType<Eden.Data.Catalog.Capsuleers.TrafficProfile>(CapsuleerPatrolFit.Starter(catalog));
+            var roster = world
+                .Filter<SavedCapsuleerHauler>(courier => courier.PilotId != attacker)
+                .AsEnumerable()
+                .Where(courier => world.Set<SavedCapsuleerAgent>().Find(courier.PilotId)?.CommunitySystemId == HeadquartersSystem)
+                .OrderByDescending(courier => world.Pilots.Find(courier.PilotId)!.CorporationId == attackers.Corporation)
+                .ThenBy(courier => courier.PilotId)
+                .Take(RoamingGangRules.MinimumMembers)
+                .ToArray();
+            Assert.Equal(RoamingGangRules.MinimumMembers, roster.Length);
+            foreach (var courier in roster)
+            {
+                var pilot = world.Pilots.Find(courier.PilotId)!;
+                long ship = pilot.ActiveShipId;
+                if (world.Positions.Find(ship) is { } position)
+                {
+                    world.Remove(position);
+                }
+                pilot.ActiveShip.StationId = station;
+                courier.SourceStationId = station;
+                courier.Progress = null;
+                world.RemoveRange(world.Filter<OwnedItem>(item => item.LocationId == ship).ToArray());
+                if (pilot.CorporationId != attackers.Corporation)
+                {
+                    CorporationMembershipStore.Move(world, pilot, attackers.Corporation, fixture.Clock.Now);
+                }
+                TrafficFitting.Apply(world, catalog, pilot.Id, ship, fit, fixture.Clock.Now);
+                var organization = CapsuleerCorporations.Organization(world, pilot.Id);
+                CapsuleerCorporations.SaveOrganization(world, pilot.Id, organization with { EarnedPvpShipId = ship });
+            }
+            return roster.Select(courier => courier.PilotId).ToArray();
         }
 
         void FitCourier(EconomyTransaction world, CatalogDbContext catalog, SavedCapsuleerHauler courier, int station)

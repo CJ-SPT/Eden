@@ -134,14 +134,17 @@ internal static class RegionalConflictStore
         long now = 0,
         double force = double.PositiveInfinity,
         PilotEntosisStore? entosis = null,
-        bool screensOnly = false
+        bool screensOnly = false,
+        bool raidSupport = false
     )
     {
         var source = catalog.RequireSystem(catalog.RequireStation(station).SolarSystemId);
         List<RegionalRoute> routes = [];
-        if (leader?.Identity.AllianceId is int defender && entosis is not null)
+        if (leader?.Identity.AllianceId is int allianceId && entosis is not null)
         {
-            routes.AddRange(ScreenRoutes(world, catalog, entosis, defender, station, (HullClass)leader.ShipGroupId, elapsed, now));
+            routes.AddRange(
+                ScreenRoutes(world, catalog, entosis, allianceId, station, (HullClass)leader.ShipGroupId, elapsed, now, raidSupport)
+            );
         }
         if (screensOnly && routes.Count == 0)
         {
@@ -201,7 +204,7 @@ internal static class RegionalConflictStore
         }
         foreach (
             int rival in routes
-                .Where(route => !route.FriendlyAllianceSpace && route.GroupId != source.ConstellationId)
+                .Where(route => route.Screen is null && !route.FriendlyAllianceSpace && route.GroupId != source.ConstellationId)
                 .Select(route => route.GroupId)
                 .Distinct()
                 .Take(RivalsPerGroup)
@@ -281,8 +284,10 @@ internal static class RegionalConflictStore
         );
     }
 
-    internal static bool HasScreenDemand(WorldAction world, PilotEntosisStore entosis, int? alliance, long now) =>
-        alliance is int defender && world.Settings.Capsuleers.RegionalConflicts && entosis.HasDefenseDemand(world, defender, now);
+    internal static bool HasScreenDemand(WorldAction world, CatalogDbContext catalog, PilotEntosisStore entosis, int? alliance, long now) =>
+        alliance is int owner
+        && world.Settings.Capsuleers.RegionalConflicts
+        && (entosis.HasDefenseDemand(world, owner, now) || entosis.RaidScreenTargets(world, catalog, owner, now).Any());
 
     private static IEnumerable<RegionalRoute> ScreenRoutes(
         WorldAction world,
@@ -292,32 +297,72 @@ internal static class RegionalConflictStore
         int station,
         HullClass hull,
         long elapsed,
-        long now
+        long now,
+        bool raidSupport
     )
     {
         var holdings = world.Filter<SavedSovereigntyClaim>(claim => claim.AllianceId == alliance).ToArray();
-        var objectives = entosis.DefenseTargets(world, holdings, now).ToArray();
-        if (objectives.Length == 0)
+        var objectives = entosis
+            .DefenseTargets(world, holdings, now)
+            .Where(objective =>
+                entosis.DefenseNeeded(world, objective.ClaimSystemId, alliance, objective.Target.SystemId, objective.Target.Id, now)
+            )
+            .Select(objective =>
+                (
+                    objective.Target,
+                    Screen: new RegionalScreenObjective(
+                        objective.ClaimSystemId,
+                        objective.Target.Id,
+                        objective.HostileLink,
+                        objective.ClaimProgress,
+                        objective.TargetProgress
+                    )
+                )
+            )
+            .ToList();
+        if (raidSupport)
+        {
+            objectives.AddRange(
+                entosis
+                    .RaidScreenTargets(world, catalog, alliance, now)
+                    .Select(objective =>
+                        (
+                            objective.Target,
+                            Screen: new RegionalScreenObjective(
+                                objective.Support.Source.SystemId,
+                                objective.Target.Id,
+                                true,
+                                objective.ClaimProgress,
+                                objective.TargetProgress
+                            )
+                            {
+                                Raid = objective.Support,
+                            }
+                        )
+                    )
+            );
+        }
+        if (objectives.Count == 0)
         {
             yield break;
         }
-        // Operations are stored with the launching fleet's region. Coverage follows the grid across those regions.
+        // Coverage follows the grid and side across the regions that can launch a fleet.
         var covered = world
             .Set<SavedRegionalConflict>()
             .AsEnumerable()
             .SelectMany(row => row.State.Operations)
-            .Where(order => order.Objective == RegionalObjective.Screen && order.ScreenClaimSystemId.HasValue && order.ExpiresAt > elapsed)
-            .Select(order => order.TargetGridId)
+            .Where(order =>
+                order.Objective == RegionalObjective.Screen
+                && (order.ScreenClaimSystemId.HasValue || order.ScreenRaid is not null)
+                && order.ExpiresAt > elapsed
+            )
+            .Select(order => (order.TargetGridId, order.ScreenRaid?.AllianceId))
             .ToHashSet();
         var policy = world.Settings.Capsuleers;
         Dictionary<int, CapsuleerTrafficRoute?> routes = [];
-        foreach (var objective in objectives)
+        foreach (var (target, screen) in objectives)
         {
-            var target = objective.Target;
-            if (
-                catalog.Definitions.SystemSecurity.GetValueOrDefault(target.SystemId, 1) > 0
-                || !entosis.DefenseNeeded(world, objective.ClaimSystemId, alliance, target.SystemId, target.Id, now)
-            )
+            if (catalog.Definitions.SystemSecurity.GetValueOrDefault(target.SystemId, 1) > 0)
             {
                 continue;
             }
@@ -338,15 +383,8 @@ internal static class RegionalConflictStore
             {
                 yield return new(catalog.RequireSystem(target.SystemId).ConstellationId, station, target.SystemId, route.Systems, 0, 0)
                 {
-                    FriendlyAllianceSpace = true,
-                    Screen = new(
-                        objective.ClaimSystemId,
-                        target.Id,
-                        objective.HostileLink,
-                        objective.ClaimProgress,
-                        objective.TargetProgress,
-                        covered.Contains(target.Id)
-                    ),
+                    FriendlyAllianceSpace = screen.Raid is null,
+                    Screen = screen with { Covered = covered.Contains((target.Id, screen.Raid?.AllianceId)) },
                 };
             }
         }
@@ -359,9 +397,14 @@ internal static class RegionalConflictStore
         int? alliance,
         long now
     ) =>
-        order is { Objective: RegionalObjective.Screen, ScreenClaimSystemId: int source }
-        && alliance is int defender
-        && entosis.DefenseNeeded(world, source, defender, order.TargetSystemId, order.TargetGridId, now);
+        order.Objective == RegionalObjective.Screen
+        && alliance is int owner
+        && (
+            order.ScreenRaid is { } raid
+                ? raid.AllianceId == owner && entosis.CanContinueRaidScreen(world, raid, order.TargetSystemId, order.TargetGridId, now)
+                : order.ScreenClaimSystemId is int source
+                    && entosis.DefenseNeeded(world, source, owner, order.TargetSystemId, order.TargetGridId, now)
+        );
 
     internal static StaticSpaceObject? ScreenGrid(
         WorldAction world,
@@ -384,8 +427,18 @@ internal static class RegionalConflictStore
         long now,
         IReadOnlyList<PilotSighting> visible
     ) =>
-        visible.Count != 0 && alliance is int defender && CanContinueScreen(world, entosis, order, defender, now)
-            ? entosis.VisibleHostileEntosisShips(world, catalog, order.TargetSystemId, order.TargetGridId, defender, now, visible)
+        visible.Count != 0 && alliance is int owner && CanContinueScreen(world, entosis, order, owner, now)
+            ? order.ScreenRaid is { } raid
+                ? entosis.VisibleRaidDefenders(
+                    world,
+                    catalog,
+                    order.TargetSystemId,
+                    order.TargetGridId,
+                    raid.Source.AllianceId,
+                    now,
+                    visible
+                )
+                : entosis.VisibleHostileEntosisShips(world, catalog, order.TargetSystemId, order.TargetGridId, owner, now, visible)
             : [];
 
     internal static void Launch(WorldAction world, RegionalOperation operation, RoamingGang gang)

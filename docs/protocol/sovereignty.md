@@ -651,6 +651,51 @@ Not performed; agent client testing is disabled.
 
 None.
 
+## Combat support for blocked sovereignty raids
+
+An available regional combat gang can support an allied autonomous raider when both sides have valid scoring Entosis
+links on the same hub or campaign node. The gang uses its fitted ships, the offensive replacement-stock check, and the
+normal fleet route and size limits. Home defense keeps priority. A defending screen and an opposing support fleet can
+cover the same grid independently.
+
+The order records the raider's alliance, ship, module, campaign source and physical target. The gang can keep the
+assignment across a paid cycle boundary while that raider is still working the same objective. It returns when the
+assignment becomes invalid, the grid resolves, or normal fleet withdrawal rules apply. On grid, it can engage visible
+scoring ships from the owning alliance and respond to witnessed aggression. Guns and tackle use the ordinary combat
+owners. Native Entosis decides when a lost or invalid defender link releases the blocked score.
+
+The pinned 3662168 sovereignty rules and EVE.js 261108.1 `server/src/services/sovereignty/sovCampaignState.js` group
+scoring links by side on each grid. Eden uses the active raid and those verified links as signals for fleet dispatch.
+[CCP Entosis Link](https://support.eveonline.com/hc/en-us/articles/203729281-Entosis-Link) ·
+[CCP command-node events](https://support.eveonline.com/hc/en-us/articles/203728981-Command-Nodes-Event)
+
+### Automated validation
+
+The exact filters for `HomeDefenseAndRaidSupportReserveTheSameGridIndependently`,
+`UnattendedCombatGangBreaksAContestedAlliedSovereigntyRaid` and
+`UnattendedScreenReachesItsSavedSovereigntyGridAndFightsAVisibleEntosisAttacker` passed four cases
+in 15.80 seconds after a 10.26-second build.
+
+The raid replay formed a gang with routine roaming disabled and with no selected human sessions. Both paid links
+had already stalled capture. The gang reached the actual hub, hit the visible defender and spent ammunition. The
+defender lost its lock and the same allied raid resumed capture through its paid link. The fixture reduced the
+defender's remaining health after the stalemate formed to keep the replay short. The defensive replays covered a hub
+and a cross-system command node.
+
+The broader selection passed 154 cases in 194.82 seconds after a 1.46-second build. It covered `CapsuleerAllianceTests`,
+`RegionalConflictTests`, `RegionalConflictWorldTests`, `RoamingGangTests`, `SovereigntyCampaignTests`,
+`SovereigntyWarfareRulesTests`, `SovereigntyWarfareBoundaryTests`, `EntosisBoundaryTests`, `CapsuleerTrafficNavigationTests`,
+and `CapsuleerMaintenanceTests`. The solution built in 0.75 seconds with zero warnings or errors. The catalog and
+formatting policy suites passed all 17 cases.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
 ## Bot claims after a campaign victory
 
 When attackers capture a command node, an alliance earns credit if a valid bot link contributes at the completion

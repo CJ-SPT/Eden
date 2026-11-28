@@ -69,6 +69,7 @@ public sealed record RegionalOperation(
 )
 {
     public int? ScreenClaimSystemId { get; init; }
+    public RegionalRaidSupport? ScreenRaid { get; init; }
     public RegionalOperationStatus Status { get; init; }
     public long GangId { get; init; }
     public long GangSequence { get; init; }
@@ -99,7 +100,12 @@ public sealed record RegionalScreenObjective(
     double ClaimProgress,
     double TargetProgress,
     bool Covered = false
-);
+)
+{
+    public RegionalRaidSupport? Raid { get; init; }
+}
+
+public sealed record RegionalRaidSupport(int AllianceId, SovereigntyAttackObjective Source, long PilotId, long ShipId, long ModuleId);
 
 public sealed record RegionalEscortCandidate(long PilotId, long ShipId, int StationId, int[] Systems, long GateId);
 
@@ -346,20 +352,29 @@ public static class RegionalConflictRules
                     && !region.Operations.Any(operation =>
                         operation.Objective == RegionalObjective.Screen
                         && operation.TargetGridId == screen.GridId
+                        && operation.ScreenRaid?.AllianceId == screen.Raid?.AllianceId
                         && operation.ExpiresAt > elapsed
                     )
                 )
-                .OrderByDescending(candidate => candidate.Screen!.HostileLink)
+                .OrderBy(candidate => candidate.Screen!.Raid is not null)
+                .ThenByDescending(candidate => candidate.Screen!.HostileLink)
                 .ThenBy(candidate => candidate.Systems.Length)
                 .ThenBy(candidate => candidate.Screen!.ClaimProgress)
                 .ThenBy(candidate => candidate.Screen!.TargetProgress)
                 .ThenBy(candidate => candidate.Screen!.GridId)
                 .FirstOrDefault();
             return route?.Screen is { } objective
-                ? Create(RegionalObjective.Screen, route, 0, "Screening a contested sovereignty objective.", objective.GridId) with
+                ? Create(
+                    RegionalObjective.Screen,
+                    route,
+                    objective.Raid?.PilotId ?? 0,
+                    objective.Raid is null ? "Screening a contested sovereignty objective." : "Supporting an allied Entosis raid.",
+                    objective.GridId
+                ) with
                 {
                     OpponentGroupId = null,
-                    ScreenClaimSystemId = objective.ClaimSystemId,
+                    ScreenClaimSystemId = objective.Raid is null ? objective.ClaimSystemId : null,
+                    ScreenRaid = objective.Raid,
                 }
                 : null;
         }

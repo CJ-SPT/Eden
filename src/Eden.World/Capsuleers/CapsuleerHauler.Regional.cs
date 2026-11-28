@@ -77,7 +77,8 @@ internal sealed partial class CapsuleerHauler
             Now,
             members.Sum(member => PvpTactics.Threat(member.Hull)),
             entosis: entosis,
-            screensOnly: screensOnly
+            screensOnly: screensOnly,
+            raidSupport: Pilot.Identity.AllianceId.HasValue && CanLaunchOffensiveFleet
         );
         if (operation is not null)
         {
