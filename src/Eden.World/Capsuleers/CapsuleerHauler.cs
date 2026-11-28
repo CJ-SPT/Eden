@@ -1301,7 +1301,7 @@ internal sealed partial class CapsuleerHauler(
                 BeginSovereigntyGrid(expedition);
                 return;
             }
-            if (AnotherDefenderCovers(_operation.World, expedition))
+            if (AnotherDefenderCovers(_operation.World, expedition) || AnotherRaiderCovers(_operation.World, expedition))
             {
                 ReturnFromSovereignty(expedition);
                 return;

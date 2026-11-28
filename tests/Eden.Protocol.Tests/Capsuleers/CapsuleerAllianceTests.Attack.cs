@@ -16,6 +16,7 @@ using Eden.Gameplay.Ships;
 using Eden.Gameplay.Skills;
 using Eden.Gameplay.Sovereignty;
 using Eden.Gameplay.Structures;
+using Eden.Gameplay.Targeting;
 using Eden.Protocol.Flight;
 using Eden.Protocol.Tests.Sovereignty;
 using Eden.Server;
@@ -37,6 +38,13 @@ namespace Eden.Protocol.Tests.Capsuleers;
 
 public sealed partial class CapsuleerAllianceTests
 {
+    private enum PaidAttackGrid
+    {
+        AlliedAttacker,
+        AlliedAttackerDuringOutbound,
+        RivalDefender,
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -48,6 +56,22 @@ public sealed partial class CapsuleerAllianceTests
     [Fact]
     public Task FundedRaiderWingReservesSeparateRivalHubsAcrossRestart() =>
         ExerciseRivalAttack(defend: false, rankRivals: true, parallelRivals: true);
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task UnattendedRaiderChoosesAnotherHubWhenAnAlliedLinkAlreadyAttacks(bool lateCoverage) =>
+        ExerciseRivalAttack(
+            defend: false,
+            rankRivals: true,
+            paidGrid: lateCoverage ? PaidAttackGrid.AlliedAttackerDuringOutbound : PaidAttackGrid.AlliedAttacker
+        );
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task UnattendedRaiderPrefersAnUndefendedRivalHubWhenAvailable(bool alternate) =>
+        ExerciseRivalAttack(defend: false, rankRivals: alternate, paidGrid: PaidAttackGrid.RivalDefender);
 
     [Fact]
     public Task NeutralRaiderUsesNewFrontierAndReturnsWhenItIsLostAcrossRestart() =>
@@ -64,7 +88,8 @@ public sealed partial class CapsuleerAllianceTests
         bool rankRivals,
         bool frontierRaid = false,
         bool? hostileGrid = null,
-        bool parallelRivals = false
+        bool parallelRivals = false,
+        PaidAttackGrid? paidGrid = null
     )
     {
         const int home = 30003990;
@@ -268,6 +293,11 @@ public sealed partial class CapsuleerAllianceTests
                 funding.Set<SavedCorporation>().Find(attackers.Corporation)!.BalanceCents = reserve;
                 funding.Commit();
             }
+            if (paidGrid is { } existingLink)
+            {
+                ExercisePaidAttackGrid(existingLink);
+                return;
+            }
             if (frontierRaid)
             {
                 using CatalogDbContext catalog = new(fixture.Database.CatalogPath);
@@ -326,6 +356,124 @@ public sealed partial class CapsuleerAllianceTests
                 Assert.Equal(original, host.GetRequiredService<ISovereignty>().Read(target));
                 Assert.Equal(fuel, Fuel(live, attacker));
                 Assert.Equal(fuel, Fuel(live, defender));
+            }
+
+            void ExercisePaidAttackGrid(PaidAttackGrid existingLink)
+            {
+                const int repeats = 4;
+                bool allied = existingLink != PaidAttackGrid.RivalDefender;
+                bool lateCoverage = existingLink == PaidAttackGrid.AlliedAttackerDuringOutbound;
+                long operatorId = allied ? attackCouriers[1] : defender;
+                var locks = host.GetRequiredService<IPilotTargetLocks>();
+                long raiderShip = live.Economy.Read(world => world.Pilots.Find(attacker)!.ActiveShipId);
+                if (lateCoverage)
+                {
+                    Tick(host, 180, () => Expedition(live, attacker) is { Duty: SovereigntyDuty.Attack, Returning: false });
+                    var initial = Assert.IsType<SovereigntyExpedition>(Expedition(live, attacker));
+                    Assert.Equal(new SovereigntyAttackObjective(target, hubId, defenders.Alliance), initial.Attack);
+                    Assert.Equal(hubId, initial.HubId);
+                    Assert.Empty(entosis.Cycles(attacker));
+                    Assert.False(locks.Contains(raiderShip, hubId));
+                    Assert.Equal(fuel, Fuel(live, attacker));
+                }
+
+                long operatorShip;
+                long operatorLink;
+                using (var placement = live.Economy.Begin(TransactionParticipants.None))
+                using (CatalogDbContext catalog = new(fixture.Database.CatalogPath))
+                {
+                    operatorShip = placement.Pilots.Find(operatorId)!.ActiveShipId;
+                    operatorLink = Assert
+                        .Single(
+                            placement.Filter<OwnedItem>(item =>
+                                item.LocationId == operatorShip && item.TypeId == CapsuleerAllianceRules.ExpeditionLink
+                            )
+                        )
+                        .Id;
+                    var grid = Assert.IsType<StaticSpaceObject>(PilotEntosisStore.ExpeditionTarget(placement, catalog, target, hubId));
+                    var position = grid.Position + new SpacePosition(grid.Radius + 1_000, 0, 0);
+                    SqliteWorld.SetPosition(placement, catalog, operatorShip, position, target, fixture.Clock.Now);
+                    Assert.NotNull(placement.Set<SavedCapsuleerSuspension>().Find(operatorId));
+                    placement.Commit();
+                }
+
+                locks.Add(operatorShip, hubId);
+                var coverage = entosis.Activate(operatorId, operatorShip, operatorLink, hubId, repeats, fixture.Clock.Now).Cycle;
+                Assert.Equal(coverage.EndsAt, coverage.WarmupUntil);
+                Assert.Equal((long)repeats, coverage.Repeats);
+                Assert.Equal(fuel - 1, Fuel(live, operatorId));
+                if (!lateCoverage)
+                {
+                    fixture.Clock.AdvanceWallTime(TimeSpan.FromTicks(coverage.EndsAt - fixture.Clock.Now));
+                    coverage = Renew();
+                    Assert.Equal(coverage.StartedAt, coverage.WarmupUntil);
+                    Assert.Equal(fuel - 2, Fuel(live, operatorId));
+                }
+                int coveringAlliance = allied ? attackers.Alliance : defenders.Alliance;
+                live.Economy.Read(world =>
+                {
+                    var active = Assert.IsType<SavedEntosisCycle>(world.Set<SavedEntosisCycle>().Find(operatorLink));
+                    Assert.Equal((coveringAlliance, target, hubId), (active.AllianceId, active.SystemId, active.HubId));
+                    Assert.True(active.Contributing);
+                    Assert.False(active.Stopping);
+                    return true;
+                });
+
+                if (lateCoverage)
+                {
+                    Tick(
+                        host,
+                        400,
+                        () =>
+                            WhileCovered(() =>
+                                Expedition(live, attacker) is { Duty: SovereigntyDuty.Attack, Returning: true, HubId: var grid }
+                                && grid == hubId
+                            )
+                    );
+                    Assert.Empty(entosis.Cycles(attacker));
+                    Assert.False(locks.Contains(raiderShip, hubId));
+                    Assert.Equal(fuel, Fuel(live, attacker));
+                }
+
+                var claims = host.GetRequiredService<ISovereignty>();
+                int expectedSystem = rankRivals ? frontier : target;
+                var expected = Assert.IsType<SovereigntyClaim>(claims.Read(expectedSystem));
+                Tick(
+                    host,
+                    lateCoverage ? 700 : 180,
+                    () => WhileCovered(() => Expedition(live, attacker) is { Duty: SovereigntyDuty.Attack, Returning: false })
+                );
+                var expedition = Assert.IsType<SovereigntyExpedition>(Expedition(live, attacker));
+                Assert.Equal(new SovereigntyAttackObjective(expectedSystem, expected.HubId, defenders.Alliance), expedition.Attack);
+                Assert.Equal(expected.HubId, expedition.HubId);
+                Assert.Equal(expectedSystem, expedition.TargetSystemId);
+                Assert.Empty(entosis.Cycles(attacker));
+                Tick(host, 600, () => WhileCovered(() => entosis.Cycles(attacker).Count > 0));
+                var paid = Assert.Single(entosis.Cycles(attacker));
+                Assert.Equal((expected.HubId, expedition.ModuleId), (paid.HubId, paid.ModuleId));
+                Assert.True(locks.Contains(paid.ShipId, expected.HubId));
+                if (rankRivals)
+                {
+                    Assert.False(locks.Contains(paid.ShipId, hubId));
+                }
+                Assert.Equal(fuel - 1, Fuel(live, attacker));
+                Assert.Equal(coverage, Assert.Single(entosis.Cycles(operatorId)));
+                Assert.Equal(original, claims.Read(target));
+                Assert.Equal(expected, claims.Read(expectedSystem));
+                Assert.Equal(homeClaim, claims.Read(home));
+                AssertUnattended(host);
+
+                EntosisCycle Renew() => Assert.IsType<EntosisActivation>(entosis.Renew(operatorId, operatorLink, fixture.Clock.Now)).Cycle;
+
+                bool WhileCovered(Func<bool> ready)
+                {
+                    if (fixture.Clock.Now >= coverage.EndsAt)
+                    {
+                        coverage = Renew();
+                    }
+                    Assert.True(locks.Contains(operatorShip, hubId));
+                    return ready();
+                }
             }
 
             void AssertComparableRivalHubs(int carriedFuel)

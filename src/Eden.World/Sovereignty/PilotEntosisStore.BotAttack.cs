@@ -1,12 +1,52 @@
 using Eden.Data.World.Sovereignty;
+using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.Sovereignty;
 using Eden.World.Catalog;
 using Eden.World.Runtime.Economy;
 
 namespace Eden.World.Sovereignty;
 
+internal readonly record struct SovereigntyAttackLinks(bool Covered, bool DefenderScoring, bool ManualAllianceLink);
+
 internal sealed partial class PilotEntosisStore
 {
+    internal SovereigntyAttackLinks AttackLinks(
+        WorldAction world,
+        CatalogDbContext catalog,
+        SovereigntyAttackObjective source,
+        int system,
+        long grid,
+        int alliance,
+        long now,
+        long? continuingModuleId = null
+    )
+    {
+        bool needsCredit = grid != source.HubId && world.Set<SavedSovereigntyCampaignCredit>().Find(source.HubId, alliance) is null;
+        bool covered = false;
+        bool defended = false;
+        bool manual = false;
+        bool continuing = false;
+        foreach (var cycle in LiveGridLinks(world, catalog, system, grid, now))
+        {
+            if (cycle.AllianceId == source.AllianceId)
+            {
+                defended |= cycle.WarmupUntil <= now;
+            }
+            else if (cycle.AllianceId == alliance)
+            {
+                continuing |= cycle.ModuleId == continuingModuleId;
+                if (CoversGrid(cycle, now))
+                {
+                    // A manual campaign link alone cannot earn this alliance an autonomous victory credit.
+                    bool canCover = !needsCredit || HasBotScoringLease(cycle.ModuleId);
+                    covered |= canCover;
+                    manual |= !canCover;
+                }
+            }
+        }
+        return new(covered && !continuing, defended, manual);
+    }
+
     internal static IEnumerable<SovereigntyEntosisTarget> AttackTargets(WorldAction world, SavedSovereigntyClaim claim, long now)
     {
         if (

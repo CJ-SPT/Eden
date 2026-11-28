@@ -1,5 +1,6 @@
 using Eden.Data.World.Sovereignty;
 using Eden.Data.World.Structures;
+using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.Sovereignty;
 using Eden.Gameplay.Structures;
 using Eden.World.Capsuleers;
@@ -12,6 +13,66 @@ namespace Eden.Protocol.Tests.Sovereignty;
 
 public sealed class SovereigntyCampaignTests
 {
+    [Fact]
+    public void RivalAttackReadsLiveSidesAndPreservesBotCampaignCredit()
+    {
+        const long owner = SovereigntyCaptureFixture.PilotId;
+        const long rival = SovereigntyCaptureFixture.OtherPilotId;
+        const int sourceSystem = SovereigntyCaptureFixture.SystemId;
+        using SovereigntyCaptureFixture fixture = new();
+        long defenseModule = fixture.Fit();
+        long attackModule = fixture.Fit(pilot: rival);
+        fixture.Grant(SovereigntyCaptureFixture.Strontium, 100);
+        fixture.Grant(SovereigntyCaptureFixture.Strontium, 100, pilot: rival);
+        long hub = Claim(fixture, defenseModule);
+        Reinforce(fixture, attackModule, hub);
+        var claim = fixture.Claims.Read(sourceSystem);
+        long at = fixture.Entosis.Hub(sourceSystem)!.Conflict!.CampaignAt!.Value;
+        fixture.Clock.AdvanceWallTime(TimeSpan.FromTicks(at - fixture.Clock.Now));
+        fixture.Entosis.AdvanceAll();
+        var node = Nodes(fixture).First();
+        SovereigntyAttackObjective source = new(sourceSystem, hub, fixture.AllianceId);
+        fixture.Position(new(node.X + 1_000, node.Y, node.Z), rival, node.SystemId);
+        fixture.Position(new(node.X + 2_000, node.Y, node.Z), owner, node.SystemId);
+        fixture.Lock(node.Id, rival);
+        fixture.Lock(node.Id, owner);
+        var warmup = fixture.Entosis.Activate(rival, fixture.Ship(rival), attackModule, node.Id, 2, fixture.Clock.Now).Cycle;
+        fixture.Entosis.Activate(owner, fixture.Ship(), defenseModule, node.Id, 2, fixture.Clock.Now);
+        Assert.Equal(new(false, false, true), Links(fixture.OtherAllianceId));
+        Assert.Equal(default, Links(fixture.OtherAllianceId + 1));
+
+        fixture.Clock.AdvanceWallTime(TimeSpan.FromTicks(warmup.EndsAt - fixture.Clock.Now));
+        Assert.NotNull(fixture.Entosis.Renew(rival, attackModule, fixture.Clock.Now));
+        Assert.NotNull(fixture.Entosis.Renew(owner, defenseModule, fixture.Clock.Now));
+        Assert.Equal(new(false, true, true), Links(fixture.OtherAllianceId));
+        Assert.Equal(new(false, true, false), Links(fixture.OtherAllianceId + 1));
+        using (var contribution = fixture.Live.Economy.Begin(TransactionParticipants.None))
+        {
+            contribution.Add(
+                new SavedSovereigntyCampaignCredit
+                {
+                    HubId = hub,
+                    AllianceId = fixture.OtherAllianceId,
+                    SystemId = sourceSystem,
+                }
+            );
+            contribution.Commit();
+        }
+        Assert.Equal(new(true, true, false), Links(fixture.OtherAllianceId));
+        fixture.Locks.Remove(fixture.Ship(rival), node.Id);
+        Assert.Equal(new(false, true, false), Links(fixture.OtherAllianceId));
+        Assert.Equal(claim, fixture.Claims.Read(sourceSystem));
+
+        SovereigntyAttackLinks Links(int alliance)
+        {
+            using CatalogDbContext catalog = new(new WorldDatabase(fixture.World.Path).CatalogPath);
+            var entosis = Assert.IsType<PilotEntosisStore>(fixture.Entosis);
+            return fixture.Live.Economy.Read(world =>
+                entosis.AttackLinks(world, catalog, source, node.SystemId, node.Id, alliance, fixture.Clock.Now)
+            );
+        }
+    }
+
     [Fact]
     public void DefensiveCoverageFollowsTheLivePaidCycleAndNativeLock()
     {

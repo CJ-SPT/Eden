@@ -22,7 +22,8 @@ internal sealed partial class CapsuleerHauler
         long? ModuleId,
         long CaptureDuration,
         long EstimatedDuration,
-        int FuelUnits
+        int FuelUnits,
+        SovereigntyAttackLinks Links
     );
 
     private bool TryAttackSovereignty(
@@ -72,6 +73,8 @@ internal sealed partial class CapsuleerHauler
         var plans = AttackPlans()
             .OrderByDescending(plan => plan.Target.CommandNode)
             .ThenByDescending(plan => plan.ModuleId.HasValue)
+            .ThenBy(plan => plan.Links.DefenderScoring)
+            .ThenBy(plan => plan.Links.ManualAllianceLink)
             .ThenBy(plan => plan.EstimatedDuration)
             .ThenBy(plan => plan.FuelUnits)
             .ThenBy(plan => plan.Target.SystemId)
@@ -154,20 +157,28 @@ internal sealed partial class CapsuleerHauler
                 var profile = ready ? fitted! : standardProfile ??= EntosisCatalog.Module(catalog.FittingAttributes(expeditionLink), 1);
                 // Allow a minute per leg for gate travel, final warp and lock before committing the launch.
                 long leadTime = TimeSpan.FromMilliseconds(profile.Duration).Ticks + TimeSpan.TicksPerMinute * route.Systems.Length;
-                if (PilotEntosisStore.AttackCanWarmUp(world, rival.SystemId, target.Id, Now, leadTime))
+                if (!PilotEntosisStore.AttackCanWarmUp(world, rival.SystemId, target.Id, Now, leadTime))
                 {
-                    int fuel = checked(RequiredExpeditionCycles(duration, profile) * profile.FuelQuantity);
-                    yield return new(
-                        new(rival.SystemId, rival.HubId, rival.AllianceId),
-                        target,
-                        anchor,
-                        route,
-                        ready ? link!.Id : null,
-                        duration,
-                        checked(leadTime + duration),
-                        fuel
-                    );
+                    continue;
                 }
+                SovereigntyAttackObjective objective = new(rival.SystemId, rival.HubId, rival.AllianceId);
+                var links = entosis.AttackLinks(world, catalog, objective, target.SystemId, target.Id, home.AllianceId, Now);
+                if (links.Covered)
+                {
+                    continue;
+                }
+                int fuel = checked(RequiredExpeditionCycles(duration, profile) * profile.FuelQuantity);
+                yield return new(
+                    objective,
+                    target,
+                    anchor,
+                    route,
+                    ready ? link!.Id : null,
+                    duration,
+                    checked(leadTime + duration),
+                    fuel,
+                    links
+                );
             }
         }
     }
@@ -183,7 +194,23 @@ internal sealed partial class CapsuleerHauler
         && rival.AllianceId == attack.AllianceId
         && expedition.HubId is long target
         && AttackAnchor(world, catalog, home, rival).HasValue
-        && PilotEntosisStore.AttackTargetAdmitted(world, rival, expedition.TargetSystemId, target, Now);
+        && PilotEntosisStore.AttackTargetAdmitted(world, rival, expedition.TargetSystemId, target, Now)
+        && !AnotherRaiderCovers(world, expedition);
+
+    private bool AnotherRaiderCovers(WorldAction world, SovereigntyExpedition expedition) =>
+        expedition is { Duty: SovereigntyDuty.Attack, Attack: { } source, HubId: long target }
+        && entosis
+            .AttackLinks(
+                world,
+                _operation.Catalog,
+                source,
+                expedition.TargetSystemId,
+                target,
+                expedition.AllianceId,
+                Now,
+                expedition.ModuleId
+            )
+            .Covered;
 
     private int? AttackAnchor(
         WorldAction world,

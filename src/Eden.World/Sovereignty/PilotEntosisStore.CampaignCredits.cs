@@ -5,6 +5,8 @@ namespace Eden.World.Sovereignty;
 
 internal sealed partial class PilotEntosisStore
 {
+    private bool HasBotScoringLease(long moduleId) => _scoringLeases.GetValueOrDefault(moduleId).HasValue;
+
     private void RecordCampaignContribution(
         WorldAction world,
         SavedSovereigntyConflict conflict,
@@ -20,7 +22,7 @@ internal sealed partial class PilotEntosisStore
                 && cycle.AllianceId != conflict.DefenderAllianceId
                 && Math.Max(cycle.StartedAt, cycle.WarmupUntil) < completedAt
                 && cycle.EndsAt >= completedAt
-                && _scoringLeases.GetValueOrDefault(cycle.ModuleId).HasValue
+                && HasBotScoringLease(cycle.ModuleId)
                 && world.Set<SavedSovereigntyCampaignCredit>().Find(conflict.HubId, cycle.AllianceId) is null
             )
             {

@@ -119,26 +119,9 @@ internal sealed partial class PilotEntosisStore
         long? continuingModuleId = null
     )
     {
-        var cycles = world.Filter<SavedEntosisCycle>(cycle =>
-            cycle.HubId == grid && cycle.SystemId == system && cycle.AllianceId == alliance
-        );
-        if (!cycles.Any() || Target(world, system, grid) is not { } target)
-        {
-            return false;
-        }
-        bool LiveCycle(SavedEntosisCycle cycle) =>
-            cycle.StartedAt <= now
-            && cycle.EndsAt > now
-            && cycle.Contributing
-            && CanScore(cycle.ModuleId)
-            && Valid(world, catalog, cycle, target);
-
+        var cycles = LiveGridLinks(world, catalog, system, grid, now, alliance).ToArray();
         // Let an assigned defender finish its own valid paid cycle before yielding the target.
-        if (continuingModuleId is long module && cycles.AsEnumerable().Any(cycle => cycle.ModuleId == module && LiveCycle(cycle)))
-        {
-            return false;
-        }
-        return cycles.AsEnumerable().Any(cycle => (cycle.WarmupUntil <= now || !cycle.Stopping && cycle.Repeats > 0) && LiveCycle(cycle));
+        return !cycles.Any(cycle => cycle.ModuleId == continuingModuleId) && cycles.Any(cycle => CoversGrid(cycle, now));
     }
 
     internal long[] VisibleHostileEntosisShips(

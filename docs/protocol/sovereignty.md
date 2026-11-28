@@ -416,8 +416,8 @@ None.
 
 The executor compares eligible targets using usable routes, the fitted link's duration, the ship's fuel and the native
 remaining score. Command nodes keep priority, and each outbound raider reserves its exact target. Within
-each priority, the planner prefers a ship that can depart on its current fit and fuel. It then estimates completion from
-route length, warmup and scoring time, using the activity defense multiplier applied to the hub or campaign. Fuel needed,
+each priority, the planner prefers a ship that can depart on its current fit and fuel. It weighs live Entosis activity
+and estimates completion from route length, warmup and scoring time, using the hub or campaign's defense multiplier. Fuel needed,
 system ID and target ID resolve ties. If a fit needs supplies, the ordinary market and dues checks still govern the purchase.
 
 For an undamaged hub the vulnerability window must have room for approach and warmup. A disrupted hub retains its native
@@ -477,6 +477,49 @@ owned-hub attack, target ranking, parallel reservation, border loss, interceptor
 fuel stocking and replacement, first-claim staging, and the regional screen replay. It also included
 `SovereigntyCampaignTests`, `SovereigntyWarfareRulesTests`, and `SovereigntyWarfareBoundaryTests`. The solution built
 in 0.81 seconds with zero warnings or errors. The catalog setup and formatting policy suites passed 17 cases.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
+## Live Entosis coverage and opposition for raiders
+
+The executor checks live paid links on each eligible grid. A same-alliance attacker covers the grid during scoring
+or a warmup scheduled to repeat. An unpaid raider checks coverage between travel legs and before activating the link.
+If covered, it returns on its saved route and can take another assignment. A valid paid cycle finishes through its
+existing deadline.
+
+For a command node, a manual allied link can cover the assignment once the alliance has a campaign contribution on
+record. Before then, the executor prefers an otherwise comparable node where its pilot can contribute independently.
+It can still send a pilot to score alongside the manual link. An unrelated attacking alliance shares the native attack rate
+and earns its own contributions. Eden records an autonomous contribution only when a bot's valid scoring cycle
+reaches native node completion.
+
+The planner prefers goals without a scoring defender within the same target and fit-readiness priorities. A defended
+grid stays eligible, including when it is the only reachable objective. The pinned build 3662168 rules and the EVE.js
+261108.1 `server/src/services/sovereignty/sovCampaignState.js` reference both group active scoring links by side on
+each grid. [CCP Entosis Link](https://support.eveonline.com/hc/en-us/articles/203729281-Entosis-Link) ·
+[CCP command-node events](https://support.eveonline.com/hc/en-us/articles/203728981-Command-Nodes-Event)
+
+### Automated validation
+
+The exact method filters for `UnattendedRaiderChoosesAnotherHubWhenAnAlliedLinkAlreadyAttacks`,
+`UnattendedRaiderPrefersAnUndefendedRivalHubWhenAvailable` and `RivalAttackReadsLiveSidesAndPreservesBotCampaignCredit`
+passed five cases in 18.65 seconds after a 6.57-second build. The hub replays verified native fuel and locks when an
+allied link was already scoring, when an allied warmup began after departure, and when a defender was already scoring.
+The late raider returned before paying and spent fuel on the alternative. With no alternative, the raider paid to
+attack the defended hub. The command-node replay verified warmup and scoring, independent attack alliances,
+the campaign credit rule and immediate release of coverage after lock loss.
+
+The broader selection passed 103 cases in 88.75 seconds after a 1.28-second build. It covered `CapsuleerAllianceTests`,
+`SovereigntyCampaignTests`, `SovereigntyWarfareRulesTests`, `SovereigntyWarfareBoundaryTests`, `EntosisBoundaryTests`,
+`EntosisCaptureTests`, `CapsuleerTrafficNavigationTests`, `CapsuleerMaintenanceTests` and the regional screen replay.
+The solution built in 0.79 seconds with zero warnings or errors. The catalog and formatting policy suites passed
+all 17 cases.
 
 ### Live acceptance
 
