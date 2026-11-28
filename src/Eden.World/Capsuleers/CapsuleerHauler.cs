@@ -1294,10 +1294,18 @@ internal sealed partial class CapsuleerHauler(
             ApproachMilitiaGate(patrol);
             return;
         }
-        if (canWork && Work.SovereigntyExpedition is { Returning: false } expedition && Pilot.SystemId == expedition.TargetSystemId)
+        if (Work.SovereigntyExpedition is { Returning: false } expedition)
         {
-            BeginSovereigntyGrid(expedition);
-            return;
+            if (canWork && Pilot.SystemId == expedition.TargetSystemId)
+            {
+                BeginSovereigntyGrid(expedition);
+                return;
+            }
+            if (AnotherDefenderCovers(_operation.World, expedition))
+            {
+                ReturnFromSovereignty(expedition);
+                return;
+            }
         }
         var leg = CapsuleerTrafficFlight.Leg(_route, Work, Pilot.SystemId);
         if (!canWork && leg.NextSystemId is null && Work.MilitiaPatrol is not { Phase: MilitiaPatrolPhase.Returning })

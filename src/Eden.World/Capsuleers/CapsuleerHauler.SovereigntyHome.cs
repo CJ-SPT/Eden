@@ -40,7 +40,7 @@ internal sealed partial class CapsuleerHauler
         foreach (var objective in entosis.DefenseTargets(world, holdings, Now))
         {
             var target = objective.Target;
-            if (reserved.Contains(target.Id))
+            if (reserved.Contains(target.Id) || entosis.AnotherDefenderCovers(world, catalog, target.SystemId, target.Id, alliance, Now))
             {
                 continue;
             }
@@ -309,7 +309,7 @@ internal sealed partial class CapsuleerHauler
                 expedition.TargetSystemId,
                 target,
                 Now
-            ),
+            ) && !AnotherDefenderCovers(world, expedition),
             SovereigntyDuty.Attack => CanContinueSovereigntyAttack(world, _operation.Catalog, expedition),
             SovereigntyDuty.ReagentDelivery => world.Set<SavedSovereigntyClaim>().Find(home) is { } claim
                 && claim.HubId == expedition.HubId
@@ -319,6 +319,18 @@ internal sealed partial class CapsuleerHauler
             _ => false,
         };
     }
+
+    private bool AnotherDefenderCovers(WorldAction world, SovereigntyExpedition expedition) =>
+        expedition is { Duty: SovereigntyDuty.Defend, HubId: long target }
+        && entosis.AnotherDefenderCovers(
+            world,
+            _operation.Catalog,
+            expedition.TargetSystemId,
+            target,
+            expedition.AllianceId,
+            Now,
+            expedition.ModuleId
+        );
 
     private bool CanManageOwnedHub(WorldAction world) =>
         world.Set<SavedCorporation>().Find(Pilot.CorpId) is { ClosedAt: null } corporation

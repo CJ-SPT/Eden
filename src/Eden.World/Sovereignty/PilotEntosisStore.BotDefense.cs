@@ -109,6 +109,38 @@ internal sealed partial class PilotEntosisStore
             .AsEnumerable()
             .Any(cycle => cycle.AllianceId != defender && cycle.EndsAt > now && cycle.Contributing && CanScore(cycle.ModuleId));
 
+    internal bool AnotherDefenderCovers(
+        WorldAction world,
+        CatalogDbContext catalog,
+        int system,
+        long grid,
+        int alliance,
+        long now,
+        long? continuingModuleId = null
+    )
+    {
+        var cycles = world.Filter<SavedEntosisCycle>(cycle =>
+            cycle.HubId == grid && cycle.SystemId == system && cycle.AllianceId == alliance
+        );
+        if (!cycles.Any() || Target(world, system, grid) is not { } target)
+        {
+            return false;
+        }
+        bool LiveCycle(SavedEntosisCycle cycle) =>
+            cycle.StartedAt <= now
+            && cycle.EndsAt > now
+            && cycle.Contributing
+            && CanScore(cycle.ModuleId)
+            && Valid(world, catalog, cycle, target);
+
+        // Let an assigned defender finish its own valid paid cycle before yielding the target.
+        if (continuingModuleId is long module && cycles.AsEnumerable().Any(cycle => cycle.ModuleId == module && LiveCycle(cycle)))
+        {
+            return false;
+        }
+        return cycles.AsEnumerable().Any(cycle => (cycle.WarmupUntil <= now || !cycle.Stopping && cycle.Repeats > 0) && LiveCycle(cycle));
+    }
+
     internal long[] VisibleHostileEntosisShips(
         WorldAction world,
         CatalogDbContext catalog,

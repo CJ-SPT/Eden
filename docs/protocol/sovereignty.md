@@ -323,6 +323,46 @@ Not performed. Agent client testing is disabled.
 
 None.
 
+## Allied Entosis coverage for bot defenders
+
+When an alliance pilot already has a live Entosis link on a hub or campaign node, bot couriers can take other
+defensive objectives. A paid scoring cycle covers its exact grid through its deadline. A paid warmup covers the grid
+when the link is scheduled to repeat. The planner uses the native lease, lock, range, fit, ship and alliance checks.
+
+An unpaid courier checks for coverage between travel legs and again before it uses the link. If another pilot covers
+the grid, the courier returns on its saved route and considers the remaining objectives at headquarters. A courier
+which has already paid for a valid cycle finishes it. Regional combat screens still respond to the underlying contest.
+
+The pinned build 3662168 sovereignty owner advances capture by side. The EVE.js 261108.1
+`server/src/space/modules/entosisLinkRuntime.js` validates a link and its lock before scoring. Its
+`server/src/services/sovereignty/sovCampaignState.js` groups scoring links by defender or attacker on each target.
+Eden uses those native behaviors to guide courier assignments. [CCP Entosis Link](https://support.eveonline.com/hc/en-us/articles/203729281-Entosis-Link)
+
+### Automated validation
+
+The final exact method selection passed four cases in 14.22 seconds after a 7.82-second build. It selected
+`UnattendedDefenderYieldsCampaignNodeCoveredByAnAlliedPaidLink`, `UnattendedDefendersProtectLaterClaimAndDivideCampaignNodesAcrossRestart`,
+and `DefensiveCoverageFollowsTheLivePaidCycleAndNativeLock`.
+
+In both handoff replays, the allied pilot paid for and kept its link on the urgent node. The bot paid for the alternative
+node. When the bot had already departed, it turned back from the intermediate system before taking the second gate or
+spending fuel on the covered objective. Both claims stayed held. The native coverage test exercised a single-cycle
+warmup, a repeating warmup, an already-paid cycle and lost target locks.
+
+The broader selection passed 95 cases in 75.34 seconds after a 1.31-second build before the final two-jump assertion.
+It covered `CapsuleerAllianceTests`, `SovereigntyCampaignTests`, `SovereigntyWarfareRulesTests`,
+`SovereigntyWarfareBoundaryTests`, `EntosisBoundaryTests`, `CapsuleerTrafficNavigationTests`, `CapsuleerMaintenanceTests`
+and the regional screen replay. The solution build took 1.09 seconds with zero warnings or errors. The catalog setup
+and formatting policy suites passed all 17 cases.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
 ## Bot attacks on rival sovereignty
 
 With **Regional conflicts** and **Start new sovereignty claims** enabled, a bot executor that already holds territory

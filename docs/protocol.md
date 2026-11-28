@@ -1089,6 +1089,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Bot home defense and upkeep](protocol/sovereignty.md#bot-home-defense-and-upkeep)
 - [Entosis replacement and fuel stock](protocol/sovereignty.md#entosis-replacement-and-fuel-stock)
 - [Sovereignty standby readiness](protocol/sovereignty.md#sovereignty-standby-readiness)
+- [Allied Entosis coverage for bot defenders](protocol/sovereignty.md#allied-entosis-coverage-for-bot-defenders)
 - [Bot attacks on rival sovereignty](protocol/sovereignty.md#bot-attacks-on-rival-sovereignty)
 - [Choosing rival sovereignty objectives](protocol/sovereignty.md#choosing-rival-sovereignty-objectives)
 - [Concurrent attacks on rival sovereignty objectives](protocol/sovereignty.md#concurrent-attacks-on-rival-sovereignty-objectives)

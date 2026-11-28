@@ -7,10 +7,12 @@ using Eden.Data.World.Sovereignty;
 using Eden.Data.World.Structures;
 using Eden.Gameplay.Alliances;
 using Eden.Gameplay.Capsuleers;
+using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Skills;
 using Eden.Gameplay.Sovereignty;
 using Eden.Gameplay.Structures;
+using Eden.Gameplay.Targeting;
 using Eden.Protocol.Tests.Sovereignty;
 using Eden.Server;
 using Eden.Server.Maintenance;
@@ -18,6 +20,7 @@ using Eden.World.Alliances;
 using Eden.World.Capsuleers;
 using Eden.World.Catalog;
 using Eden.World.Configuration;
+using Eden.World.Docking;
 using Eden.World.Inventory;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
@@ -32,6 +35,121 @@ public sealed partial class CapsuleerAllianceTests
 {
     private const int OldestDefenseSystem = 30003990;
     private const int LaterDefenseSystem = SovereigntyCaptureFixture.SystemId;
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void UnattendedDefenderYieldsCampaignNodeCoveredByAnAlliedPaidLink(bool reserveFirst)
+    {
+        const int fuel = 16;
+        const int repeats = 2;
+        using CapsuleerHaulerTests.Fixture fixture = new(legacyFounders: false, isolateRoute: true);
+        PrepareHeldClaims(fixture, regionalSupplier: false, routeViaLaterClaim: reserveFirst);
+        using var host = ServerServices.Build(fixture.Database, fixture.Clock, liveWorld: true);
+        var live = host.GetRequiredService<LiveWorld>();
+        var claims = host.GetRequiredService<ISovereignty>();
+        var entosis = host.GetRequiredService<IPilotEntosis>();
+        var locks = host.GetRequiredService<IPilotTargetLocks>();
+        var (_, _, autonomous, allied) = SeedHeldClaims(host, fixture, fuel, fuel);
+        var oldest = Assert.IsType<SovereigntyClaim>(claims.Read(OldestDefenseSystem));
+        var later = Assert.IsType<SovereigntyClaim>(claims.Read(LaterDefenseSystem));
+        Assert.Equal(1d, entosis.Hub(OldestDefenseSystem)!.Conflict!.Capture.Value);
+        Assert.Equal(1d, entosis.Hub(LaterDefenseSystem)!.Conflict!.Capture.Value);
+        long urgent;
+        long alternative;
+        using (var setup = live.Economy.Begin(TransactionParticipants.None))
+        {
+            (urgent, alternative) = BeginDefenseCampaign(setup, later, fixture.Clock.Now);
+            setup.Commit();
+        }
+
+        if (reserveFirst)
+        {
+            StartDefenseReplay(host);
+            AdvanceDefenseReplay(host, fixture, autonomous, 180, () => Expedition() is { Duty: SovereigntyDuty.Defend, Returning: false });
+            Assert.Equal(urgent, Expedition()!.HubId);
+            Assert.Empty(entosis.Cycles(autonomous));
+        }
+
+        long ship;
+        long link;
+        using (var placement = live.Economy.Begin(TransactionParticipants.None))
+        using (CatalogDbContext catalog = new(fixture.Database.CatalogPath))
+        {
+            ship = placement.Pilots.Find(allied)!.ActiveShipId;
+            link = Assert
+                .Single(
+                    placement.Filter<OwnedItem>(item => item.LocationId == ship && item.TypeId == CapsuleerAllianceRules.ExpeditionLink)
+                )
+                .Id;
+            var grid = Assert.IsType<StaticSpaceObject>(
+                PilotEntosisStore.ExpeditionTarget(placement, catalog, OldestDefenseSystem, urgent)
+            );
+            var position = grid.Position + new SpacePosition(grid.Radius + 1_000, 0, 0);
+            SqliteWorld.SetPosition(placement, catalog, ship, position, OldestDefenseSystem, fixture.Clock.Now);
+            Assert.NotNull(placement.Set<SavedCapsuleerSuspension>().Find(allied));
+            placement.Commit();
+        }
+        locks.Add(ship, urgent);
+        var manual = entosis.Activate(allied, ship, link, urgent, repeats, fixture.Clock.Now).Cycle;
+        Assert.Equal(urgent, manual.HubId);
+        Assert.Equal(manual.EndsAt, manual.WarmupUntil);
+        Assert.Equal((long)repeats, manual.Repeats);
+        Assert.Equal(fuel - 1, live.Economy.Read(world => FuelInHold(world, ship)));
+        Assert.True(locks.Contains(ship, urgent));
+
+        if (reserveFirst)
+        {
+            AdvanceWhileCovered(350, () => Expedition() is { Returning: true, HubId: var grid } && grid == urgent);
+            Assert.Empty(entosis.Cycles(autonomous));
+            var returning = Assert.IsType<HaulerObservation>(host.GetRequiredService<CapsuleerScheduler>().Hauler(autonomous));
+            Assert.Equal(LaterDefenseSystem, returning.Pilot.SystemId);
+            long cancelledShip = returning.Pilot.ShipId;
+            Assert.False(locks.Contains(cancelledShip, urgent));
+            Assert.Equal(fuel, live.Economy.Read(world => FuelInHold(world, cancelledShip)));
+        }
+        else
+        {
+            StartDefenseReplay(host);
+        }
+
+        AdvanceWhileCovered(700, () => Expedition() is { Duty: SovereigntyDuty.Defend, Returning: false });
+        var expedition = Assert.IsType<SovereigntyExpedition>(Expedition());
+        Assert.Equal(
+            ((long?)alternative, (int?)LaterDefenseSystem, LaterDefenseSystem),
+            (expedition.HubId, expedition.HomeSystemId, expedition.TargetSystemId)
+        );
+        AdvanceWhileCovered(700, () => entosis.Cycles(autonomous).Count > 0);
+        var paid = Assert.Single(entosis.Cycles(autonomous));
+        Assert.Equal((alternative, expedition.ModuleId), (paid.HubId, paid.ModuleId));
+        Assert.True(locks.Contains(paid.ShipId, alternative));
+        Assert.False(locks.Contains(paid.ShipId, urgent));
+        Assert.Equal(fuel - 1, live.Economy.Read(world => FuelInHold(world, paid.ShipId)));
+        Assert.Equal(manual, Assert.Single(entosis.Cycles(allied)));
+        Assert.Equal(fuel - 1 - (repeats - manual.Repeats), (long)live.Economy.Read(world => FuelInHold(world, ship)));
+        Assert.Equal(oldest, claims.Read(OldestDefenseSystem));
+        Assert.Equal(later, claims.Read(LaterDefenseSystem));
+        AssertUnattended(host);
+
+        SovereigntyExpedition? Expedition() => live.HaulerCheckpoints.GetValueOrDefault(autonomous)?.Work.SovereigntyExpedition;
+
+        void AdvanceWhileCovered(int seconds, Func<bool> ready) =>
+            AdvanceDefenseReplay(
+                host,
+                fixture,
+                autonomous,
+                seconds,
+                () =>
+                {
+                    if (fixture.Clock.Now >= manual.EndsAt)
+                    {
+                        manual = Assert.IsType<EntosisActivation>(entosis.Renew(allied, link, fixture.Clock.Now)).Cycle;
+                    }
+                    Assert.True(locks.Contains(ship, urgent));
+                    return ready();
+                }
+            );
+    }
 
     [Fact]
     public async Task UnattendedDefendersProtectLaterClaimAndDivideCampaignNodesAcrossRestart()
@@ -92,15 +210,7 @@ public sealed partial class CapsuleerAllianceTests
 
             using (var campaign = live.Economy.Begin(TransactionParticipants.None))
             {
-                // Start two captures from the same source claim. One node is physically in the other held system.
-                var conflict = campaign.Set<SavedSovereigntyConflict>().Find(laterSystem)!;
-                conflict.Phase = SovereigntyPhase.Campaign;
-                conflict.CampaignAt = fixture.Clock.Now;
-                conflict.UpdatedAt = fixture.Clock.Now;
-                conflict.DefenderPoints = 100 - 2 * SovereigntyWarfareRules.NodePoints;
-                conflict.NextSpawnAt = fixture.Clock.Now + TimeSpan.TicksPerHour;
-                firstNode = AddNode(campaign, later, oldestSystem, -0.8);
-                secondNode = AddNode(campaign, later, laterSystem, -0.7);
+                (firstNode, secondNode) = BeginDefenseCampaign(campaign, later, fixture.Clock.Now);
                 campaign.Commit();
             }
 
@@ -260,29 +370,6 @@ public sealed partial class CapsuleerAllianceTests
                 );
         }
 
-        long AddNode(EconomyTransaction world, SovereigntyClaim source, int system, double value)
-        {
-            long id = world.NextItemId();
-            var position = SovereigntyWarfareRules.NodePosition(id, []);
-            world.Add(
-                new SavedSovereigntyNode
-                {
-                    Id = id,
-                    SystemId = system,
-                    SourceSystemId = source.SystemId,
-                    HubId = source.HubId,
-                    CorporationId = source.CorporationId,
-                    AllianceId = source.AllianceId,
-                    Value = value,
-                    X = position.X,
-                    Y = position.Y,
-                    Z = position.Z,
-                    UpdatedAt = fixture.Clock.Now,
-                }
-            );
-            return id;
-        }
-
         EntosisCycle? ActiveCycle(ServiceProvider host, long pilot) =>
             host.GetRequiredService<IPilotEntosis>()
                 .Cycles(pilot)
@@ -350,7 +437,41 @@ public sealed partial class CapsuleerAllianceTests
             );
     }
 
-    private static void PrepareHeldClaims(CapsuleerHaulerTests.Fixture fixture, bool regionalSupplier)
+    private static (long Urgent, long Alternative) BeginDefenseCampaign(EconomyTransaction world, SovereigntyClaim source, long now)
+    {
+        var conflict = world.Set<SavedSovereigntyConflict>().Find(source.SystemId)!;
+        conflict.Phase = SovereigntyPhase.Campaign;
+        conflict.CampaignAt = now;
+        conflict.UpdatedAt = now;
+        conflict.DefenderPoints = 100 - 2 * SovereigntyWarfareRules.NodePoints;
+        conflict.NextSpawnAt = now + TimeSpan.TicksPerHour;
+        return (AddNode(OldestDefenseSystem, -0.8), AddNode(source.SystemId, -0.7));
+
+        long AddNode(int system, double value)
+        {
+            long id = world.NextItemId();
+            var position = SovereigntyWarfareRules.NodePosition(id, []);
+            world.Add(
+                new SavedSovereigntyNode
+                {
+                    Id = id,
+                    SystemId = system,
+                    SourceSystemId = source.SystemId,
+                    HubId = source.HubId,
+                    CorporationId = source.CorporationId,
+                    AllianceId = source.AllianceId,
+                    Value = value,
+                    X = position.X,
+                    Y = position.Y,
+                    Z = position.Z,
+                    UpdatedAt = now,
+                }
+            );
+            return id;
+        }
+    }
+
+    private static void PrepareHeldClaims(CapsuleerHaulerTests.Fixture fixture, bool regionalSupplier, bool routeViaLaterClaim = false)
     {
         fixture.Clock.UtcNow = new DateTimeOffset(2026, 11, 16, 18, 15, 0, TimeSpan.Zero);
         CapsuleerCorporationTests.PrepareExistingSave(fixture);
@@ -387,6 +508,8 @@ public sealed partial class CapsuleerAllianceTests
         PassiveCatalogFixture.LoadUtilityHull(fixture.Database.CatalogPath, CapsuleerAllianceRules.ExpeditionSquall);
         using (CatalogDbContext catalog = new(fixture.Database.CatalogPath, writable: true))
         {
+            int oldestRouteGateSystem = routeViaLaterClaim ? LaterDefenseSystem : HeadquartersSystem;
+            long oldestRouteGateX = routeViaLaterClaim ? 300_000_000_000 : 200_000_000_000;
             catalog.Database.ExecuteSql(
                 $"""
                 INSERT OR IGNORE INTO ItemType(Id,Name,GroupId) VALUES (3732,'Empire Control',257);
@@ -395,11 +518,11 @@ public sealed partial class CapsuleerAllianceTests
                 INSERT INTO Celestial(Id,SolarSystemId,TypeId,GroupId,Radius,X,Y,Z) VALUES
                     (55000001,{HeadquartersSystem},16,10,3500,100000000000,0,0),
                     (55000002,{LaterDefenseSystem},16,10,3500,200000000000,0,0),
-                    (55000003,{HeadquartersSystem},16,10,3500,200000000000,0,0),
+                    (55000003,{oldestRouteGateSystem},16,10,3500,{oldestRouteGateX},0,0),
                     (55000004,{OldestDefenseSystem},16,10,3500,200000000000,0,0);
                 INSERT INTO Stargate(Id,SolarSystemId,DestinationId) VALUES
                     (55000001,{HeadquartersSystem},55000002),(55000002,{LaterDefenseSystem},55000001),
-                    (55000003,{HeadquartersSystem},55000004),(55000004,{OldestDefenseSystem},55000003);
+                    (55000003,{oldestRouteGateSystem},55000004),(55000004,{OldestDefenseSystem},55000003);
                 """
             );
             if (regionalSupplier)

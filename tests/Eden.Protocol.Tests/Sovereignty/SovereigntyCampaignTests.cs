@@ -3,6 +3,8 @@ using Eden.Data.World.Structures;
 using Eden.Gameplay.Sovereignty;
 using Eden.Gameplay.Structures;
 using Eden.World.Capsuleers;
+using Eden.World.Catalog;
+using Eden.World.Sovereignty;
 using Eden.World.Storage;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -10,6 +12,49 @@ namespace Eden.Protocol.Tests.Sovereignty;
 
 public sealed class SovereigntyCampaignTests
 {
+    [Fact]
+    public void DefensiveCoverageFollowsTheLivePaidCycleAndNativeLock()
+    {
+        const long owner = SovereigntyCaptureFixture.PilotId;
+        const long wing = SovereigntyCaptureFixture.OtherPilotId;
+        const int system = SovereigntyCaptureFixture.SystemId;
+        using SovereigntyCaptureFixture fixture = new();
+        long ownModule = fixture.Fit();
+        long wingModule = fixture.Fit(pilot: wing);
+        fixture.Grant(SovereigntyCaptureFixture.Strontium, 20);
+        fixture.Grant(SovereigntyCaptureFixture.Strontium, 20, pilot: wing);
+        long hub = Claim(fixture, ownModule);
+        using (var affiliation = fixture.Live.Economy.Begin(TransactionParticipants.None))
+        {
+            affiliation.Pilots.Find(wing)!.CorporationId = fixture.CorporationId;
+            affiliation.Commit();
+        }
+        fixture.Position(new(2_000_070_000, 0, 0), wing);
+        fixture.Lock(hub, wing);
+        var single = fixture.Entosis.Activate(wing, fixture.Ship(wing), wingModule, hub, 0, fixture.Clock.Now).Cycle;
+        Assert.False(Covered());
+        fixture.Clock.AdvanceWallTime(TimeSpan.FromTicks(single.EndsAt - fixture.Clock.Now));
+        Assert.Null(fixture.Entosis.Renew(wing, wingModule, fixture.Clock.Now));
+
+        fixture.Entosis.Activate(wing, fixture.Ship(wing), wingModule, hub, 2, fixture.Clock.Now);
+        Assert.True(Covered());
+        fixture.Entosis.Activate(owner, fixture.Ship(), ownModule, hub, 2, fixture.Clock.Now);
+        Assert.False(Covered(ownModule));
+        fixture.Locks.Remove(fixture.Ship(), hub);
+        Assert.True(Covered(ownModule));
+        fixture.Locks.Remove(fixture.Ship(wing), hub);
+        Assert.False(Covered());
+
+        bool Covered(long? continuingModule = null)
+        {
+            using CatalogDbContext catalog = new(new WorldDatabase(fixture.World.Path).CatalogPath);
+            var entosis = Assert.IsType<PilotEntosisStore>(fixture.Entosis);
+            return fixture.Live.Economy.Read(world =>
+                entosis.AnotherDefenderCovers(world, catalog, system, hub, fixture.AllianceId, fixture.Clock.Now, continuingModule)
+            );
+        }
+    }
+
     [Fact]
     public async Task PaidAttackReinforcesAndNineAttackerNodesDestroyWithoutTransferringClaim()
     {
