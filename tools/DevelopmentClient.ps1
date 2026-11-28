@@ -26,6 +26,22 @@ function Assert-ClientBuild([string] $client) {
     }
 }
 
+$isWine = $false
+try {
+    Add-Type -Namespace Win32 -Name WineCheck -MemberDefinition @'
+        [DllImport("kernel32.dll", CharSet = CharSet.Ansi)]
+        public static extern IntPtr GetModuleHandle(string lpModuleName);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Ansi)]
+        public static extern IntPtr GetProcAddress(IntPtr hModule, string procName);
+'@ -ErrorAction SilentlyContinue
+
+    $ntdll = [Win32.WineCheck]::GetModuleHandle("ntdll.dll")
+    if ($ntdll -ne [IntPtr]::Zero -and [Win32.WineCheck]::GetProcAddress($ntdll, "wine_get_version") -ne [IntPtr]::Zero) {
+        $isWine = $true
+    }
+} catch {}
+
 if ($PrepareFrom) {
     $source = (Resolve-Path -LiteralPath $PrepareFrom).ProviderPath.TrimEnd('\')
     if (($root + '\').StartsWith($source + '\', [StringComparison]::OrdinalIgnoreCase) -or
@@ -46,8 +62,42 @@ if ($PrepareFrom) {
     }
     if (Test-Path -LiteralPath $ready) { Remove-Item -LiteralPath $ready }
     foreach ($name in 'tq', 'ResFiles') {
-        & robocopy (Join-Path $source $name) (Join-Path $root $name) /E /XJ /XF '*.tmp' /R:1 /W:1 /MT:3 /NFL /NDL /NP
-        if ($LASTEXITCODE -gt 7) { throw "Failed to stage $name (robocopy $LASTEXITCODE)." }
+        $srcPath = Join-Path $source $name
+        $dstPath = Join-Path $root $name
+
+        if (-not $isWine) {
+            & robocopy $srcPath $dstPath /E /XJ /XF '*.tmp' /R:1 /W:1 /MT:3 /NFL /NDL /NP
+            if ($LASTEXITCODE -gt 7) {
+                throw "Failed to stage $name (robocopy $LASTEXITCODE)."
+            }
+        } else {
+            if (-not (Test-Path -LiteralPath $srcPath)) {
+                throw "Source path not found: $srcPath"
+            }
+
+            [System.IO.Directory]::CreateDirectory($dstPath) | Out-Null
+            $dirInfo = [System.IO.DirectoryInfo]::new($srcPath)
+
+            foreach ($dir in $dirInfo.EnumerateDirectories('*', [System.IO.SearchOption]::AllDirectories)) {
+                if ($dir.Attributes -band [System.IO.FileAttributes]::ReparsePoint) { continue }
+                $relPath = $dir.FullName.Substring($srcPath.Length).TrimStart('\', '/')
+                [System.IO.Directory]::CreateDirectory((Join-Path $dstPath $relPath)) | Out-Null
+            }
+
+            foreach ($file in $dirInfo.EnumerateFiles('*', [System.IO.SearchOption]::AllDirectories)) {
+                if ($file.Attributes -band [System.IO.FileAttributes]::ReparsePoint) { continue }
+                if ($file.Name -like '*.tmp') { continue }
+
+                $relPath = $file.FullName.Substring($srcPath.Length).TrimStart('\', '/')
+                $targetFile = Join-Path $dstPath $relPath
+
+                try {
+                    [System.IO.File]::Copy($file.FullName, $targetFile, $true)
+                } catch {
+                    throw "Failed to stage $name at '$relPath': $_"
+                }
+            }
+        }
     }
     Assert-ClientBuild (Join-Path $root 'tq')
     [IO.File]::WriteAllText($ready, '3662168')
