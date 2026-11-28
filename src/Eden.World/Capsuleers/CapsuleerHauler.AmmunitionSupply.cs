@@ -6,7 +6,7 @@ namespace Eden.World.Capsuleers;
 
 internal sealed partial class CapsuleerHauler
 {
-    private bool TryCorporationSupply()
+    private bool TryCorporationSupply(bool reagentsOnly = false)
     {
         if (Live is not { } live || _operation.World is not EconomyTransaction world)
         {
@@ -67,10 +67,11 @@ internal sealed partial class CapsuleerHauler
         }
 
         var avoided = AvoidedSupplierSystems();
-        var collection =
-            ammunitionSupply.PlanFactoryCollection(world, catalog, live, Pilot, avoided, Now, Work)
-            ?? CapsuleerIndustry.PlanCollection(world, catalog, live, Pilot, avoided, Now)
-            ?? PlanRegionalStock(world, live, avoided);
+        var collection = reagentsOnly
+            ? PlanRegionalStock(world, live, avoided, reagentsOnly: true)
+            : ammunitionSupply.PlanFactoryCollection(world, catalog, live, Pilot, avoided, Now, Work)
+                ?? CapsuleerIndustry.PlanCollection(world, catalog, live, Pilot, avoided, Now)
+                ?? PlanRegionalStock(world, live, avoided);
         if (collection is null)
         {
             return false;

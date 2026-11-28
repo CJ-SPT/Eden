@@ -234,6 +234,51 @@ Not performed. Agent client testing is disabled.
 
 Observe a funded guard dispatch during a home-system disruption and check the defense score in the sovereignty UI.
 
+## Regional stock for sovereignty reagents
+
+A configured hub can request regional reagent stock when its native fuel ledger falls below the reorder threshold.
+The executor considers holdings owned by its corporation that a courier can reach under the normal route policy.
+The request accounts for matching fuel already in transit, corporate stock at headquarters, and the ordinary open
+orders and production used by regional stock planning.
+
+Couriers quote available volume and prices from real supplier listings, including listings in another station in the same
+region. The route, cargo, market budget, dues reserve and current executor checks still apply. Purchased reagents travel
+as paid corporate freight to headquarters. A hub courier can load a partial quantity from personal stock, corporate
+deliveries and available local asks. A viable reagent trip can take priority over an idle defense standby assignment.
+
+At the hub, the structure manager deposits the owned cargo through the existing inventory and sovereignty owner.
+That owner applies startup consumption and upgrade allocation. The pinned build 3662168 catalog supplies the upgrade
+requirements. EVE.js 261108.1 `server/src/services/sovereignty/sovHubFuelDeposit.js` verifies owned reagent cargo and
+records the debit before crediting the hub. Regional sourcing and reorder quantities are Eden bot policy.
+[CCP Sovereignty Hub](https://support.eveonline.com/hc/en-us/articles/14339751569436-Sovereignty-Hub) ·
+[CCP Orbital Skyhook](https://support.eveonline.com/hc/en-us/articles/14339732733724-Orbital-Skyhook)
+
+### Automated validation
+
+`CapsuleerAllianceTests.SecondaryHubReceivesPaidRegionalReagentsAcrossRestart` passed in 10.10 seconds of test time
+after a 6.25-second feature build. The unattended replay exercises a reserve-only refusal, a partial purchase of 62,615
+units from a same-region supplier, resumed freight after a checkpoint and loading one locally held unit. It asserts one
+market purchase, native startup fuel consumption at the secondary hub, both claims retained and one monthly dues debit.
+
+The combined filter passed 94 cases in 100.19 seconds after a 1.22-second feature build. It covered `CapsuleerAllianceTests`,
+`CapsuleerTrafficNavigationTests`, `CapsuleerMaintenanceTests`, `CorporationMarketPurchaseTests`, `SovereigntyResourceRulesTests`,
+`SovereigntyResourceBoundaryTests`, `SovereigntyResourceProtocolTests`, `SovereigntyUpgradeTests`, and these methods:
+
+- `BotFundsRegionalKitOrdersAndHaulsManufacturedStockAcrossRestarts`
+- `RegionalTradePaysForTwoLossesWithBountyTaxAndProductionMargin`
+- `CourierTakesFundedFactoryWorkAndFillsTheOrderAfterRestart`
+- `BotSupplySeedsOnlyRequestedTypesAndRestartPrunesUnusedOffers`
+
+The solution build, both Python policy suites (8 catalog and 9 formatting cases), and the repository formatter check passed.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
 ## Entosis replacement and fuel stock
 
 The headquarters fleet reserve includes Strontium Clathrates for an online Entosis fit or a verified recent loss of

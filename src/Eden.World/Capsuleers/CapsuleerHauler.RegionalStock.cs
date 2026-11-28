@@ -12,15 +12,33 @@ internal sealed partial class CapsuleerHauler
         _operation.World is not EconomyTransaction world
         || CapsuleerIndustry.CanLaunchOffensiveFleet(world, _operation.Catalog, Pilot, Now);
 
-    private CapsuleerIndustry.Collection? PlanRegionalStock(EconomyTransaction world, LiveWorld live, IReadOnlySet<int> avoided)
+    private CapsuleerIndustry.Collection? PlanRegionalStock(
+        EconomyTransaction world,
+        LiveWorld live,
+        IReadOnlySet<int> avoided,
+        bool reagentsOnly = false
+    )
     {
         if (Work.RegionalStockRetryAt > Now)
         {
             return null;
         }
         int emptySupplier = Work.RegionalStockEmptySupplier;
-        _work = Work with { RegionalStockRetryAt = checked(Now + Rules.ReviewInterval.Ticks), RegionalStockEmptySupplier = 0 };
-        return CapsuleerIndustry.PlanRegionalStock(world, _operation.Catalog, live, Pilot, avoided, Now, emptySupplier);
+        var collection = CapsuleerIndustry.PlanRegionalStock(
+            world,
+            _operation.Catalog,
+            live,
+            Pilot,
+            avoided,
+            Now,
+            emptySupplier,
+            reagentsOnly
+        );
+        if (!reagentsOnly || collection is not null)
+        {
+            _work = Work with { RegionalStockRetryAt = checked(Now + Rules.ReviewInterval.Ticks), RegionalStockEmptySupplier = 0 };
+        }
+        return collection;
     }
 
     private bool HandleRegionalStock(EconomyTransaction world, CorporationSupplyRun run, RegionalStockTrip trip)

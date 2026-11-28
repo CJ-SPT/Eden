@@ -1,3 +1,4 @@
+using Eden.Data.World.Alliances;
 using Eden.Data.World.Capsuleers;
 using Eden.Data.World.Combat;
 using Eden.Data.World.Corporations;
@@ -5,6 +6,7 @@ using Eden.Data.World.Docking;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Market;
 using Eden.Data.World.Sovereignty;
+using Eden.Data.World.Structures;
 using Eden.Gameplay.Alliances;
 using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.Corporations;
@@ -14,6 +16,7 @@ using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Market;
 using Eden.Gameplay.Ships;
 using Eden.Gameplay.Sovereignty;
+using Eden.Gameplay.Structures;
 using Eden.Protocol.Tests.Sovereignty;
 using Eden.Server;
 using Eden.Server.Maintenance;
@@ -21,6 +24,7 @@ using Eden.World.Capsuleers;
 using Eden.World.Catalog;
 using Eden.World.Characters;
 using Eden.World.Combat;
+using Eden.World.Corporations;
 using Eden.World.Docking;
 using Eden.World.Inventory;
 using Eden.World.Market;
@@ -399,7 +403,254 @@ public sealed partial class CapsuleerAllianceTests
             live.Economy.Read(world => world.Set<SavedCorporation>().Find(corporation)!.BalanceCents);
     }
 
-    private static long StockDefenseFuel(EconomyTransaction world, CatalogDbContext catalog, long balance, int shipment)
+    [Fact]
+    public async Task SecondaryHubReceivesPaidRegionalReagentsAcrossRestart()
+    {
+        const int upgradeType = 81615;
+        const int supplier = DefenseFuelSupplier;
+        const long price = DefenseFuelPrice;
+        const int localStock = 1;
+        long reserve = AllianceBillingRules.Amount(1);
+        long funded = reserve + 6_000_000 * MarketDefinitions.CentsPerIsk;
+        using CapsuleerHaulerTests.Fixture fixture = new(legacyFounders: false, isolateRoute: true);
+        PrepareHeldClaims(fixture, regionalSupplier: false);
+        using CatalogDbContext catalog = new(fixture.Database.CatalogPath);
+        var upgrade = SovereigntyResourceCatalog.Upgrades(catalog).Single(definition => definition.TypeId == upgradeType);
+        int reagent = upgrade.FuelTypeId;
+        int shipment = checked((int)(upgrade.StartupFuel + 3 * upgrade.HourlyFuel));
+        int requested = checked((int)(upgrade.StartupFuel + 4 * upgrade.HourlyFuel));
+        Assert.True(shipment < requested);
+
+        int corporation;
+        int headquarters;
+        long pilot;
+        long ship;
+        long purchase;
+        long chargedBalance;
+        SovereigntyClaim oldest;
+        SovereigntyClaim later;
+        FreightStack loaded;
+        using (var host = ServerServices.Build(fixture.Database, fixture.Clock, liveWorld: true))
+        {
+            var live = host.GetRequiredService<LiveWorld>();
+            var scheduler = host.GetRequiredService<CapsuleerScheduler>();
+            var claims = host.GetRequiredService<ISovereignty>();
+            (corporation, headquarters, pilot, _) = SeedHeldClaims(host, fixture, primaryFuel: 16, backupFuel: 0, treasury: reserve);
+            oldest = Assert.IsType<SovereigntyClaim>(claims.Read(OldestDefenseSystem));
+            later = Assert.IsType<SovereigntyClaim>(claims.Read(LaterDefenseSystem));
+            Assert.Equal(catalog.RequireStation(headquarters).RegionId, catalog.RequireStation(supplier).RegionId);
+            long sellerStock;
+            using (var setup = live.Economy.Begin(TransactionParticipants.None))
+            {
+                var economy = setup.Set<SavedWorldEconomy>().Find(WorldEconomySettings.SingletonId)!;
+                economy.TestingMarket = false;
+                economy.TestingGrants = false;
+                ship = setup.Pilots.Find(pilot)!.ActiveShipId;
+                // The replay suspends the rest of the founding roster to isolate the courier.
+                long ceo = setup.Set<SavedCorporation>().Find(corporation)!.CeoId;
+                Assert.True(CorporationBillingStore.DefaultAllianceMaintenance(setup, ceo));
+                var planet = SovereigntyResourceCatalog
+                    .System(catalog, later.SystemId)
+                    .Planets.First(row => row.Workforce >= upgrade.Workforce);
+                long hook = setup.NextItemId();
+                setup.Add(
+                    new SavedStructure
+                    {
+                        Id = hook,
+                        TypeId = SovereigntyResourceRules.SkyhookTypeId,
+                        Name = "Secondary claim workforce skyhook",
+                        CorporationId = corporation,
+                        SystemId = later.SystemId,
+                        State = StructureState.ShieldVulnerable,
+                    }
+                );
+                setup.Add(
+                    new SavedSovereigntySkyhook
+                    {
+                        Id = hook,
+                        SystemId = later.SystemId,
+                        PlanetId = planet.PlanetId,
+                        CorporationId = corporation,
+                        Active = true,
+                        OnlineAt = fixture.Clock.Now,
+                        UpdatedAt = fixture.Clock.Now,
+                    }
+                );
+                setup.Add(
+                    new SavedSovereigntyUpgrade
+                    {
+                        Id = setup.Next("WorldSovereigntyUpgrade"),
+                        HubId = later.HubId,
+                        SystemId = later.SystemId,
+                        TypeId = upgradeType,
+                        ConfiguredOnline = true,
+                        PowerState = SovereigntyUpgradePower.Pending,
+                    }
+                );
+                SovereigntyResourcePersistence.Refresh(setup, catalog, fixture.Clock.Now);
+                Assert.Equal(SovereigntyUpgradePower.Pending, Assert.Single(HubUpgrades(setup)).PowerState);
+                Assert.Empty(OwnedReagents(setup));
+                sellerStock = StockDefenseFuel(setup, catalog, funded, shipment, reagent);
+                setup.Commit();
+            }
+            ListDefenseFuel(host, sellerStock, shipment, reagent);
+            using (var funding = live.Economy.Begin(TransactionParticipants.None))
+            {
+                var courier = host.GetRequiredService<SqliteWorld>().FindPilot(funding, CapsuleerCommunityStore.MinerAccountId, pilot)!;
+                Assert.Null(CapsuleerIndustry.PlanRegionalStock(funding, catalog, live, courier, new HashSet<int>(), fixture.Clock.Now));
+                funding.Set<SavedCorporation>().Find(corporation)!.BalanceCents = funded;
+                funding.Commit();
+            }
+
+            StartDefenseReplay(host);
+            AdvanceDefenseReplay(
+                host,
+                fixture,
+                pilot,
+                750,
+                () => scheduler.Hauler(pilot)?.Work.CorporationSupply?.RegionalStock is not null
+            );
+            var supplierTrip = scheduler.Hauler(pilot)!.Work;
+            var regional = supplierTrip.CorporationSupply!.RegionalStock!;
+            Assert.Equal((headquarters, supplier), (regional.Headquarters, regional.Supplier));
+            var demand = Assert.Single(regional.Purchases);
+            Assert.Equal((reagent, price, shipment), (demand.TypeId, demand.LimitPriceCents, demand.Quantity));
+            Assert.Equal(new[] { HeadquartersSystem, ObserverSystem }, supplierTrip.Journey!.Systems);
+
+            AdvanceDefenseReplay(
+                host,
+                fixture,
+                pilot,
+                1000,
+                () => scheduler.Hauler(pilot) is { Pilot.Position: not null, Work.Freight.Stacks.Length: 1 }
+            );
+            var returning = scheduler.Hauler(pilot)!.Work;
+            loaded = Assert.Single(returning.Freight!.Stacks);
+            Assert.Equal((reagent, shipment, headquarters), (loaded.TypeId, loaded.Quantity, returning.Freight.Destination));
+            Assert.Equal(new[] { ObserverSystem, HeadquartersSystem }, returning.Journey!.Systems);
+            (purchase, chargedBalance) = live.Economy.Read(world =>
+            {
+                var cargo = Assert.Single(OwnedReagents(world));
+                Assert.Equal((loaded.ItemId, pilot, ship, shipment), (cargo.Id, cargo.OwnerId, cargo.LocationId, cargo.Quantity));
+                var trade = Assert.Single(ReagentPurchases(world));
+                Assert.Equal((supplier, Observer), (trade.StationId, trade.CounterpartyId));
+                Assert.Equal((price, shipment, 0L), (trade.PriceCents, trade.Quantity, trade.WalletAmountCents));
+                var order = Assert.Single(
+                    world.Filter<SavedPersonalOrder>(entry => entry.CorporationId == corporation),
+                    entry => entry.Bid && entry.StationId == supplier && entry.TypeId == reagent
+                );
+                Assert.Equal(
+                    (PersonalOrderStatus.Filled, shipment, 0, 0L),
+                    (order.Status, order.Entered, order.Remaining, order.EscrowCents)
+                );
+                long fee = PilotMarketStore.SupplyBrokerFee(world, catalog, pilot, supplier, order.PriceCents, order.Entered);
+                long balance = Balance(world);
+                Assert.Equal(funded - price * shipment - fee, balance);
+                Assert.True(balance >= reserve);
+                return (trade.Id, balance);
+            });
+            await live.FlushAsync();
+        }
+
+        using var reopened = ServerServices.Build(fixture.Database, fixture.Clock, liveWorld: true);
+        var restored = reopened.GetRequiredService<LiveWorld>();
+        var restoredScheduler = reopened.GetRequiredService<CapsuleerScheduler>();
+        var restoredClaims = reopened.GetRequiredService<ISovereignty>();
+        restored.Economy.Read(world =>
+        {
+            var work = Assert.IsType<HaulerProgress>(HaulerCheckpoint.Read(world, restored, pilot));
+            Assert.Equal(loaded, Assert.Single(work.Freight!.Stacks));
+            Assert.Equal(loaded.ItemId, Assert.Single(OwnedReagents(world)).Id);
+            Assert.Equal(purchase, Assert.Single(ReagentPurchases(world)).Id);
+            return true;
+        });
+        using (var local = restored.Economy.Begin(TransactionParticipants.None))
+        {
+            InventoryPersistence.MergeOutput(local, catalog, pilot, headquarters, (int)InventoryFlag.Hangar, reagent, localStock);
+            local.Commit();
+        }
+        StartDefenseReplay(reopened);
+        AdvanceDefenseReplay(
+            reopened,
+            fixture,
+            pilot,
+            1800,
+            () => restoredScheduler.Hauler(pilot)?.Work.SovereigntyExpedition is { Duty: SovereigntyDuty.ReagentDelivery, Returning: false }
+        );
+        var delivery = restoredScheduler.Hauler(pilot)!.Work.SovereigntyExpedition!;
+        int delivered = shipment + localStock;
+        Assert.Equal(((long?)later.HubId, later.SystemId, delivered), (delivery.HubId, delivery.TargetSystemId, delivery.CargoQuantity));
+        restored.Economy.Read(world =>
+        {
+            var cargo = Assert.Single(OwnedReagents(world));
+            Assert.Equal((delivery.CargoId, pilot, ship, delivered), (cargo.Id, cargo.OwnerId, cargo.LocationId, cargo.Quantity));
+            return true;
+        });
+
+        AdvanceDefenseReplay(
+            reopened,
+            fixture,
+            pilot,
+            1200,
+            () => restored.Economy.Read(world => HubUpgrades(world).Any(row => row.PowerState == SovereigntyUpgradePower.Online))
+        );
+        restored.Economy.Read(world =>
+        {
+            var fuel = Assert.Single(world.Filter<SavedSovereigntyFuel>(row => row.HubId == later.HubId));
+            Assert.Equal((reagent, 3 * upgrade.HourlyFuel + localStock), (fuel.TypeId, fuel.Amount));
+            Assert.True(Assert.Single(HubUpgrades(world)).StartupPaid);
+            Assert.Empty(world.Filter<SavedSovereigntyFuel>(row => row.HubId == oldest.HubId));
+            Assert.Empty(OwnedReagents(world));
+            Assert.Equal(purchase, Assert.Single(ReagentPurchases(world)).Id);
+            Assert.Equal(chargedBalance, Balance(world));
+            return true;
+        });
+
+        var billing = reopened.GetRequiredService<CorporationMaintenance>();
+        billing.Tick();
+        var bill = restored.Economy.Read(world =>
+        {
+            var alliance = world.Set<SavedAlliance>().Find(later.AllianceId)!;
+            Assert.True(alliance.AutomaticMaintenancePayment);
+            Assert.Equal(corporation, alliance.ExecutorCorporationId);
+            return Assert.Single(world.Filter<SavedAllianceBill>(row => row.AllianceId == later.AllianceId), row => row.PaidAt == null);
+        });
+        Assert.Equal(reserve, bill.AmountCents);
+        fixture.Clock.AdvanceWallTime(TimeSpan.FromTicks(bill.DueAt - fixture.Clock.Now));
+        Assert.Equal(bill.DueAt, fixture.Clock.Now);
+        billing.Tick();
+        billing.Tick();
+        restored.Economy.Read(world =>
+        {
+            var paid = world.Set<SavedAllianceBill>().Find(bill.Id)!;
+            Assert.Equal((corporation, bill.DueAt), (paid.PaidByCorporationId, paid.PaidAt));
+            Assert.Equal(chargedBalance - reserve, Balance(world));
+            Assert.Equal(purchase, Assert.Single(ReagentPurchases(world)).Id);
+            return true;
+        });
+        Assert.Equal(oldest, restoredClaims.Read(oldest.SystemId));
+        Assert.Equal(later, restoredClaims.Read(later.SystemId));
+        AssertUnattended(reopened);
+
+        IEnumerable<SavedSovereigntyUpgrade> HubUpgrades(WorldAction world) =>
+            world.Filter<SavedSovereigntyUpgrade>(row => row.HubId == later.HubId);
+
+        IEnumerable<OwnedItem> OwnedReagents(WorldAction world) =>
+            world.Filter<OwnedItem>(item => item.TypeId == reagent).Where(item => item.OwnerId == corporation || item.OwnerId == pilot);
+
+        IEnumerable<MarketExecution> ReagentPurchases(WorldAction world) =>
+            world.Filter<MarketExecution>(entry => entry.PilotId == pilot).Where(entry => entry.IsBuy && entry.TypeId == reagent);
+
+        long Balance(WorldAction world) => world.Set<SavedCorporation>().Find(corporation)!.BalanceCents;
+    }
+
+    private static long StockDefenseFuel(
+        EconomyTransaction world,
+        CatalogDbContext catalog,
+        long balance,
+        int shipment,
+        int type = DefenseFuelType
+    )
     {
         var seller = world.Pilots.Find(Observer)!;
         if (world.Positions.Find(seller.ActiveShipId) is { } sellerPosition)
@@ -410,13 +661,13 @@ public sealed partial class CapsuleerAllianceTests
         var wallet = world.Set<PilotWallet>().Find(Observer) ?? world.Add(new PilotWallet { PilotId = Observer }).Entity;
         wallet.Cents = balance;
         return InventoryPersistence
-            .MergeOutput(world, catalog, Observer, DefenseFuelSupplier, (int)InventoryFlag.Hangar, DefenseFuelType, shipment)
+            .MergeOutput(world, catalog, Observer, DefenseFuelSupplier, (int)InventoryFlag.Hangar, type, shipment)
             .Item.Id;
     }
 
-    private static void ListDefenseFuel(ServiceProvider host, long stock, int shipment) =>
+    private static void ListDefenseFuel(ServiceProvider host, long stock, int shipment, int type = DefenseFuelType) =>
         host.GetRequiredService<IPersonalMarket>()
-            .PlaceSell(Observer, [new(stock, DefenseFuelSupplier, DefenseFuelType, DefenseFuelPrice, shipment)], 7);
+            .PlaceSell(Observer, [new(stock, DefenseFuelSupplier, type, DefenseFuelPrice, shipment)], 7);
 
     private static int FuelInHold(WorldAction world, long ship) =>
         world

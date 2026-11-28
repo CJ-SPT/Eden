@@ -90,6 +90,11 @@ internal sealed partial class EconomyTransaction(
             .IndexedSnapshots(nameof(SavedPersonalOrder.RegionId), region, (nameof(SavedPersonalOrder.TypeId), type))
             .Where(order => order.RegionId == region && order.TypeId == type);
 
+    internal IEnumerable<EconomySavedPersonalOrder> PersonalOrdersOfType(int type) =>
+        ((EconomySet<SavedPersonalOrder, EconomySavedPersonalOrder>)Set<SavedPersonalOrder>())
+            .IndexedSnapshots(nameof(SavedPersonalOrder.TypeId), type)
+            .Where(order => order.TypeId == type);
+
     internal IEnumerable<EconomySavedPersonalOrder> RangedRegionalBids(int region, int type) =>
         ((EconomySet<SavedPersonalOrder, EconomySavedPersonalOrder>)Set<SavedPersonalOrder>())
             .IndexedSnapshots(nameof(RangedRegionalBids), (region, type))

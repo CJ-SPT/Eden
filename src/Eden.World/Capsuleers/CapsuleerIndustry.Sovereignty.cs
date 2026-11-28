@@ -207,11 +207,9 @@ internal sealed partial class CapsuleerIndustry
     internal static bool HasConfiguredSovereigntyUpgrades(WorldAction world, long hubId) =>
         world.Filter<SavedSovereigntyUpgrade>(row => row.HubId == hubId).Any(upgrade => upgrade.ConfiguredOnline);
 
-    internal SovereigntyReagentCargo? LoadSovereigntyReagent(
-        EconomyTransaction world,
+    private static IReadOnlyList<SovereigntyReagentDelivery> SovereigntyReagentShortfalls(
+        WorldAction world,
         CatalogDbContext catalog,
-        DockedPilot pilot,
-        SavedCorporation corporation,
         SavedSovereigntyClaim claim,
         long now
     )
@@ -221,11 +219,25 @@ internal sealed partial class CapsuleerIndustry
             || !HasConfiguredSovereigntyUpgrades(world, claim.HubId)
         )
         {
-            return null;
+            return [];
         }
         SovereigntyResourcePersistence.SettleHub(world, catalog, hub, now);
         var allocation = SovereigntyResourcePersistence.Allocation(world, hub.HubId, now);
-        var shortages = SovereigntyResourceRules.ReagentShortfalls(SovereigntyResourceCatalog.Upgrades(catalog), allocation);
+        return SovereigntyResourceRules.ReagentShortfalls(SovereigntyResourceCatalog.Upgrades(catalog), allocation);
+    }
+
+    internal SovereigntyReagentCargo? LoadSovereigntyReagent(
+        EconomyTransaction world,
+        CatalogDbContext catalog,
+        DockedPilot pilot,
+        SavedCorporation corporation,
+        SavedSovereigntyClaim claim,
+        long now,
+        out bool needsSupply
+    )
+    {
+        needsSupply = false;
+        var shortages = SovereigntyReagentShortfalls(world, catalog, claim, now);
         if (shortages.Count == 0)
         {
             return null;
@@ -250,36 +262,61 @@ internal sealed partial class CapsuleerIndustry
             {
                 continue;
             }
-            var stock = Hangar(world, actor, pilot.StationId).Where(item => item.TypeId == shortage.TypeId && !item.Singleton).ToArray();
-            int missing = quantity - stock.Sum(item => item.Quantity);
+            needsSupply = true;
+            int station = pilot.StationId;
+            int type = shortage.TypeId;
+            long onHand = Hangar(world, actor, station)
+                .Where(item => item.TypeId == type && !item.Singleton)
+                .Sum(item => (long)item.Quantity);
+            int missing = (int)Math.Max(0, quantity - onHand);
             if (missing > 0)
             {
-                if (!BuySovereigntySupplies(world, catalog, pilot, corporation, claim.AllianceId, [new(shortage.TypeId, missing)]).Ready)
-                {
-                    continue;
-                }
-                stock = Hangar(world, actor, pilot.StationId).Where(item => item.TypeId == shortage.TypeId && !item.Singleton).ToArray();
+                var depot = DepotStacks(world, corporation.Id, station).Where(item => item.TypeId == type && !item.Singleton).ToArray();
+                missing = TransferReplacementStock(world, catalog, actor, station, new(type, missing), depot);
+                missing -= BuyAvailableSovereigntyReagent(world, catalog, pilot, corporation, claim.AllianceId, type, missing);
+                quantity -= missing;
+            }
+            if (quantity == 0)
+            {
+                continue;
             }
             if (!CorporationRoleStore.AssignBotStationManager(world, corporation, actor, now))
             {
                 throw new InvalidDataException("A bot sovereignty courier requires the structure manager role.");
             }
-            int remaining = quantity;
-            foreach (var stack in stock)
-            {
-                int moved = Math.Min(stack.Quantity, remaining);
-                PilotInventoryStore.Move(world, catalog, actor, pilot.ShipId, new([stack.Id], pilot.StationId, cargo, moved), now);
-                remaining -= moved;
-                if (remaining == 0)
-                {
-                    break;
-                }
-            }
-            var loaded = world
-                .Filter<OwnedItem>(item => item.LocationId == pilot.ShipId)
-                .First(item => item.OwnerId == actor && item.FlagId == cargo && item.TypeId == shortage.TypeId && !item.Singleton);
-            return new(loaded.Id, quantity);
+            var loaded = StowPurchased(world, pilot, type, quantity);
+            return new(loaded.ItemId, loaded.Quantity);
         }
         return null;
+    }
+
+    private int BuyAvailableSovereigntyReagent(
+        EconomyTransaction world,
+        CatalogDbContext catalog,
+        DockedPilot pilot,
+        SavedCorporation corporation,
+        int alliance,
+        int type,
+        int quantity
+    )
+    {
+        if (quantity <= 0 || !IsMarketSupply(catalog, type))
+        {
+            return 0;
+        }
+        long ceiling = ReferencePrice(catalog, type);
+        var asks = market.SupplyOrders(world, catalog, pilot.StationId, [type], pilot.PilotId, corporation.Id);
+        var quote = QuoteInput(asks.Where(order => ceiling <= 0 || order.PriceCents <= ceiling), type, quantity);
+        int members = world.Filter<SavedAllianceMember>(member => member.AllianceId == alliance).Count();
+        if (
+            quote is null
+            || quote.LimitPriceCents > corporation.BalanceCents / quote.Quantity
+            || !CapsuleerAlliances.CanFund(world, corporation, members, quote.LimitPriceCents * quote.Quantity)
+        )
+        {
+            return 0;
+        }
+        var bought = market.BuyCorporationStock(world, catalog, pilot.PilotId, pilot.StationId, corporation, [quote]);
+        return bought.Trades.Sum(trade => trade.Quantity);
     }
 }

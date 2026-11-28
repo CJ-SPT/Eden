@@ -93,9 +93,11 @@ internal sealed partial class CapsuleerHauler
         EconomyTransaction world,
         CatalogDbContext catalog,
         SavedCorporation corporation,
-        IReadOnlyList<SavedSovereigntyClaim> holdings
+        IReadOnlyList<SavedSovereigntyClaim> holdings,
+        out bool needsSupply
     )
     {
+        needsSupply = false;
         var avoided = AvoidedSupplierSystems();
         foreach (var claim in holdings)
         {
@@ -112,7 +114,13 @@ internal sealed partial class CapsuleerHauler
                 CapsuleerAllianceRules.FirstClaimMaximumJumps,
                 policy: world.Settings.Capsuleers
             );
-            if (route is null || ammunitionSupply.LoadSovereigntyReagent(world, catalog, Pilot, corporation, claim, Now) is not { } load)
+            if (route is null)
+            {
+                continue;
+            }
+            var load = ammunitionSupply.LoadSovereigntyReagent(world, catalog, Pilot, corporation, claim, Now, out bool shortage);
+            needsSupply |= shortage;
+            if (load is null)
             {
                 continue;
             }

@@ -1087,6 +1087,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Alliance Systems window](protocol/sovereignty.md#alliance-systems-window)
 - [Autonomous first claims](protocol/sovereignty.md#autonomous-first-claims)
 - [Bot home defense and upkeep](protocol/sovereignty.md#bot-home-defense-and-upkeep)
+- [Regional stock for sovereignty reagents](protocol/sovereignty.md#regional-stock-for-sovereignty-reagents)
 - [Entosis replacement and fuel stock](protocol/sovereignty.md#entosis-replacement-and-fuel-stock)
 - [Sovereignty standby readiness](protocol/sovereignty.md#sovereignty-standby-readiness)
 - [Allied Entosis coverage for bot defenders](protocol/sovereignty.md#allied-entosis-coverage-for-bot-defenders)

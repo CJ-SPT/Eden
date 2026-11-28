@@ -74,8 +74,9 @@ internal sealed partial class CapsuleerIndustry(
     internal static OwnedItem[] DepotStock(WorldAction world, int corporation, long station) =>
         DepotStacks(world, corporation, station).Where(item => item.TypeId == Rules.ChargeType).OrderBy(item => item.Id).ToArray();
 
-    private static CorporationSupplyRun? ActiveSupplyRun(LiveWorld live, Pilot pilot) =>
-        live.HaulerCheckpoints.GetValueOrDefault(pilot.Id)?.Work is { CorporationSupply: { } run } work
+    private static CorporationSupplyRun? ActiveSupplyRun(LiveWorld live, Pilot pilot, WorldAction? world = null) =>
+        (world is null ? live.HaulerCheckpoints.GetValueOrDefault(pilot.Id)?.Work : HaulerCheckpoint.Read(world, live, pilot.Id))
+            is { CorporationSupply: { } run } work
         && work.ShipId == pilot.ActiveShipId
         && run.CorporationId == pilot.CorporationId
             ? run

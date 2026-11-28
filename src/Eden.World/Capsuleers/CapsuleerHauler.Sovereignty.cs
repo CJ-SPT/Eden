@@ -108,8 +108,17 @@ internal sealed partial class CapsuleerHauler
         }
         var home = holdings[0];
         bool resupplying = active.Any(expedition => expedition is { Duty: SovereigntyDuty.ReagentDelivery, Returning: false });
-        return (!resupplying && TryResupplySovereignty(world, catalog, corporation, holdings))
-            || TryLaunchSovereigntyClaim(world, catalog, corporation, alliance, home, prepare)
+        if (
+            !resupplying
+            && (
+                TryResupplySovereignty(world, catalog, corporation, holdings, out bool needsSupply)
+                || needsSupply && TryCorporationSupply(reagentsOnly: true)
+            )
+        )
+        {
+            return true;
+        }
+        return TryLaunchSovereigntyClaim(world, catalog, corporation, alliance, home, prepare)
             || TryAttackSovereignty(world, catalog, corporation, holdings, active, prepare)
             || StandByAtSovereignty(world, catalog, corporation, holdings, prepare);
     }
