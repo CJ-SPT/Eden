@@ -493,6 +493,14 @@ internal sealed partial class PilotMissionStore
         }
         _ = Offer(world, catalog, pilot, next, level, true, now);
         progress.Completed -= MissionRules.StorylineInterval;
+        SendAgentMail(
+            world,
+            pilot.Id,
+            next.Id,
+            now,
+            "Storyline assignment available",
+            "I have a storyline assignment for you. Contact me to review the offer."
+        );
         return next.Id;
     }
 

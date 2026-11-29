@@ -2,6 +2,39 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Storyline offer inbox mail — November 29, 2026
+
+When a qualifying turn-in generates a storyline offer, the issuing storyline agent sends the pilot an inbox
+message. The offer, progress counter, reward settlement, mail and mail feed entry commit together. An existing
+offer generates no new mail. The normal agent and mission tracker refresh notifications are still published
+through the mission handler.
+
+UniWiki documents a message from the selected storyline agent when the offer becomes available. The local EVE.js
+`agentMissionRuntime.js` comparison, SHA-256
+`f9039040331e109b166e9e73d916e11b58c16f13b652d40ba1fa0c4838daf7fa`, reads pending offers by agent.
+Eden uses its pinned build-3662168 agent and mission bindings, with original invitation text and native mail fields.
+[UniWiki agent reference, revision 215347](https://wiki.eveuniversity.org/index.php?title=Agent&oldid=215347)
+
+**Automated validation**
+
+The exact
+`FullyQualifiedName=Eden.Protocol.Tests.Agents.MissionStorylineProgressTests.EarnedStorylineOffersSendOneInboxInvitationAcrossCheckpoint`
+filter reproduced an empty native mail feed after the offer was created. The corrected case passed in 17.86 seconds
+after a 22.29-second feature build. It checks the sender, automated unread Inbox state and body, plus duplicate
+prevention during a second qualifying turn-in and after checkpoint reopen.
+
+The warning-free solution build and the follow-up filter covered storyline progress, research agents, Agency
+storyline cards, checkpointed trade rewards, mail feed commit and rollback, and the native arrival contract.
+All 47 cases passed in 57.87 seconds. The catalog and formatting policy suites passed 17 cases.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+Finish the sixteenth qualifying mission and confirm the inbox sender is the agent shown on the new storyline offer.
+
 ## NPC destruction reinforcement triggers — November 29, 2026
 
 An authored wave can start after a specified number of NPC deaths in an earlier wave in the same room. A trigger can

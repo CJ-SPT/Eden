@@ -3,8 +3,10 @@ using Eden.Data.World.Agents;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Market;
 using Eden.Gameplay.Agents;
+using Eden.Gameplay.Mail;
 using Eden.Gameplay.Market;
 using Eden.Protocol.Agents;
+using Eden.Protocol.Mail;
 using Eden.Protocol.PilotSessions;
 using Eden.Server;
 using Eden.World.Runtime;
@@ -15,6 +17,59 @@ namespace Eden.Protocol.Tests.Agents;
 
 public sealed class MissionStorylineProgressTests
 {
+    [Fact]
+    public async Task EarnedStorylineOffersSendOneInboxInvitationAcrossCheckpoint()
+    {
+        const long pilot = MissionFixture.PilotId;
+        const long storyline = MissionFixture.StorylineId;
+        using MissionFixture fixture = new(live: true);
+        var mission = PrepareCompletion(fixture);
+        var mail = fixture.Services.GetRequiredService<IPilotMail>();
+        var mailHandler = fixture.Handler<MailHandler>();
+        mailHandler.Enter(fixture.Context);
+        Assert.Empty(mail.Sync(pilot, null, 0).New);
+
+        var reply = fixture.Call(
+            $"@agent:{mission.Agent.Id}",
+            "DoAction",
+            [mission.Id * MissionRules.ActionStride + (long)MissionAction.Complete]
+        );
+        Assert.IsType<PilotCallResult.Success>(reply);
+        var offer = Assert.Single(fixture.Missions.Journal(pilot));
+        Assert.True(offer.Storyline);
+        Assert.Equal(storyline, offer.Agent.Id);
+        Assert.Equal(MissionState.Offered, offer.State);
+
+        mailHandler.Advance(fixture.Context);
+        var invitation = Assert.Single(fixture.Context.Notifications.OfType<MailSent>());
+        Assert.Equal(offer.Agent.Id, invitation.Header.SenderId);
+        Assert.Equal(fixture.Clock.Now, invitation.Header.SentAt);
+        Assert.Equal([pilot], invitation.Header.Recipients);
+        Assert.Equal(MailStatus.Automated, invitation.State.Status);
+        Assert.Equal((long)SystemMailLabel.Inbox, invitation.State.Labels);
+        Assert.NotEmpty(mail.Body(pilot, invitation.Header.Id, false, Guid.Empty));
+
+        fixture.Dock(MissionFixture.StationId);
+        var next = PrepareCompletion(fixture);
+        var completed = fixture.Missions.Act(pilot, next.Agent.Id, MissionAction.Complete, next.Id);
+        Assert.Equal(MissionState.Completed, completed.Offer!.State);
+        Assert.Null(completed.StorylineAgentId);
+        Assert.Equal(offer.Id, Assert.Single(fixture.Missions.Journal(pilot)).Id);
+        mailHandler.Advance(fixture.Context);
+        Assert.Single(fixture.Context.Notifications.OfType<MailSent>());
+        Assert.Equal(invitation.Header.Id, Assert.Single(mail.Sync(pilot, null, 0).New).Id);
+
+        await LiveWorld.Find(fixture.Db.Path)!.FlushAsync();
+        fixture.StopResident();
+        using var reopened = ServerServices.Build(new(fixture.Db.Path), fixture.Clock, liveWorld: true);
+        var reopenedMissions = reopened.GetRequiredService<IPilotMissions>();
+        Assert.Throws<InvalidDataException>(() => reopenedMissions.Act(pilot, mission.Agent.Id, MissionAction.Complete, mission.Id));
+        Assert.Equal(offer.Id, Assert.Single(reopenedMissions.Journal(pilot)).Id);
+        var inbox = reopened.GetRequiredService<IPilotMail>().Sync(pilot, null, 0);
+        Assert.Equal(invitation.Header.Id, Assert.Single(inbox.New).Id);
+        Assert.Equal(invitation.State, Assert.Single(inbox.Status));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -205,15 +260,24 @@ public sealed class MissionStorylineProgressTests
     {
         var mission = fixture.Accept(fixture.Request());
         using var action = LiveWorld.Find(fixture.Db.Path)!.Economy.Begin(new(pilots: [MissionFixture.PilotId]));
-        action.Add(
-            new SavedMissionProgress
-            {
-                PilotId = MissionFixture.PilotId,
-                FactionId = mission.Agent.FactionId!.Value,
-                Level = mission.Level,
-                Completed = MissionRules.StorylineInterval - 1,
-            }
-        );
+        int faction = mission.Agent.FactionId!.Value;
+        var progress =
+            action
+                .Filter<SavedMissionProgress>(p =>
+                    p.PilotId == MissionFixture.PilotId && p.FactionId == faction && p.Level == mission.Level
+                )
+                .SingleOrDefault()
+            ?? action
+                .Add(
+                    new SavedMissionProgress
+                    {
+                        PilotId = MissionFixture.PilotId,
+                        FactionId = faction,
+                        Level = mission.Level,
+                    }
+                )
+                .Entity;
+        progress.Completed = MissionRules.StorylineInterval - 1;
         action.Set<OwnedItem>().Single(i => i.TypeId == mission.Cargo!.TypeId).LocationId = mission.Cargo!.DestinationStation;
         action.Pilots.Find(MissionFixture.PilotId)!.ActiveShip.StationId = mission.Cargo.DestinationStation;
         action.Commit();
