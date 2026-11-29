@@ -20,7 +20,8 @@ internal sealed record EconomySavedResearchProject(
     int SkillId,
     double Points,
     double PointsPerDay,
-    long SettledAt
+    long SettledAt,
+    long InvitationDueAt
 );
 
 internal sealed record EconomySavedMissionProgress(long PilotId, int FactionId, int Level, int Completed);
@@ -29,6 +30,37 @@ internal sealed partial class ResidentEconomy
 {
     // The third key field is the mission level (a catalog level 1 through 5).
     private const int MissionLevelKeyStride = Eden.Gameplay.Agents.MissionRules.MaximumAgentLevel + 1;
+    private readonly SortedSet<(long DueAt, long ProjectId, long PilotId)> _researchInvitations = [];
+    private long _earliestResearchInvitation = long.MaxValue;
+
+    internal (long ProjectId, long PilotId)[] DueResearchInvitations(long now, int limit)
+    {
+        if (limit <= 0 || IsLoaded && Volatile.Read(ref _earliestResearchInvitation) > now)
+        {
+            return [];
+        }
+
+        using var scope = _owner.EnterShared("research invitation deadlines");
+        EnsureLoaded();
+        return _researchInvitations.TakeWhile(row => row.DueAt <= now).Take(limit).Select(row => (row.ProjectId, row.PilotId)).ToArray();
+    }
+
+    private void ResearchInvitationChanged(EconomySavedResearchProject? before, EconomySavedResearchProject? after)
+    {
+        if (before?.InvitationDueAt == after?.InvitationDueAt && before?.PilotId == after?.PilotId)
+        {
+            return;
+        }
+        if (before is { InvitationDueAt: > 0 })
+        {
+            _researchInvitations.Remove((before.InvitationDueAt, before.Id, before.PilotId));
+        }
+        if (after is { InvitationDueAt: > 0 })
+        {
+            _researchInvitations.Add((after.InvitationDueAt, after.Id, after.PilotId));
+        }
+        Volatile.Write(ref _earliestResearchInvitation, _researchInvitations.Count == 0 ? long.MaxValue : _researchInvitations.Min.DueAt);
+    }
 
     private static EconomyKey MissionProgressKey(long pilot, int faction, int level) =>
         new(pilot, checked((long)faction * MissionLevelKeyStride + level));
@@ -39,7 +71,7 @@ internal sealed partial class ResidentEconomy
             new EconomyTable<SavedResearchProject, EconomySavedResearchProject>(
                 "WorldResearchProject",
                 row => new(row.Id),
-                row => new(row.Id, row.PilotId, row.AgentId, row.SkillId, row.Points, row.PointsPerDay, row.SettledAt),
+                row => new(row.Id, row.PilotId, row.AgentId, row.SkillId, row.Points, row.PointsPerDay, row.SettledAt, row.InvitationDueAt),
                 state => new SavedResearchProject
                 {
                     Id = state.Id,
@@ -49,9 +81,10 @@ internal sealed partial class ResidentEconomy
                     Points = state.Points,
                     PointsPerDay = state.PointsPerDay,
                     SettledAt = state.SettledAt,
+                    InvitationDueAt = state.InvitationDueAt,
                 },
                 ProjectSavedResearchProject,
-                "Id,PilotId,AgentId,SkillId,Points,PointsPerDay,SettledAt",
+                "Id,PilotId,AgentId,SkillId,Points,PointsPerDay,SettledAt,InvitationDueAt",
                 reader =>
                     new(
                         reader.GetInt64(1),
@@ -60,10 +93,12 @@ internal sealed partial class ResidentEconomy
                         reader.GetInt32(4),
                         reader.GetDouble(5),
                         reader.GetDouble(6),
-                        reader.GetInt64(7)
+                        reader.GetInt64(7),
+                        reader.GetInt64(8)
                     ),
                 state => new(state.Id),
                 indexes: [new("PilotId", row => row.PilotId)],
+                changed: ResearchInvitationChanged,
                 rowIdIsKey: true
             )
         );
@@ -196,12 +231,14 @@ internal sealed partial class ResidentEconomy
             string values = JsonSerializer.Serialize(batch);
             world.Database.ExecuteSql(
                 $"""
-                INSERT INTO WorldResearchProject(Id,PilotId,AgentId,SkillId,Points,PointsPerDay,SettledAt)
+                INSERT INTO WorldResearchProject(Id,PilotId,AgentId,SkillId,Points,PointsPerDay,SettledAt,InvitationDueAt)
                 SELECT json_extract(value,'$.Id'),json_extract(value,'$.PilotId'),
                     json_extract(value,'$.AgentId'),json_extract(value,'$.SkillId'),
-                    json_extract(value,'$.Points'),json_extract(value,'$.PointsPerDay'),json_extract(value,'$.SettledAt')
+                    json_extract(value,'$.Points'),json_extract(value,'$.PointsPerDay'),json_extract(value,'$.SettledAt'),
+                    json_extract(value,'$.InvitationDueAt')
                 FROM json_each({values}) WHERE 1
-                ON CONFLICT(Id) DO UPDATE SET Points=excluded.Points,PointsPerDay=excluded.PointsPerDay,SettledAt=excluded.SettledAt
+                ON CONFLICT(Id) DO UPDATE SET Points=excluded.Points,PointsPerDay=excluded.PointsPerDay,SettledAt=excluded.SettledAt,
+                    InvitationDueAt=excluded.InvitationDueAt
                 """
             );
         }

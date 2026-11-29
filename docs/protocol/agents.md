@@ -2,6 +2,41 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Scheduled research mission invitations — November 29, 2026
+
+An R&D project can send native inbox mail from its issuing agent when the pilot has a research mission available.
+New projects schedule the first invitation after one day and keep the first mission available on request from the start.
+Requesting a mission before the mail suppresses that invitation. A mission offer or acceptance moves the pending date
+past its expiry. Decline, quit, completion and failure use the same 12–23-hour cooldown as the agent conversation.
+Stopping research cancels its pending invitation. During the minute poll, the resident deadline index selects due
+projects. The mail and its consumed deadline commit together. Existing projects are checked against their latest
+mission after upgrade to save version 243.
+
+UniWiki reports periodic optional communications and daily mission availability. The local EVE.js
+`researchRuntime.js` comparison, SHA-256 `d6e8e398bb3ff9ba1f0711ba86ba1dcca4707cd935d287c9760a8a8bdd0c6ee8`,
+persisted the project and post-mission cooldown. Eden uses original mail text, a one-day initial delay and a
+one-minute polling interval. The pinned build 3662168 catalog binds the supported R&D agents and mission variants.
+[Research missions, UniWiki revision 216855](https://wiki.eveuniversity.org/index.php?title=Research_missions&oldid=216855)
+
+**Automated validation**
+
+The exact feature filter selected the three invitation lifecycle methods, the resident deadline reload method, and
+the version 242 migration method. All six cases passed in 21.09 seconds after a 9.25-second feature build. The cases
+cover concurrent polls, the native inbox feed and agent sender, checkpoint reopen, cancellation, the one-tick
+cooldown boundary after decline or expiry, and deadline index reload.
+
+The solution built with zero warnings and errors. The follow-up filter covered `ResearchAgentTests`,
+`MailServiceTests`, `MailArrivalContractTests`, and the exact schema upgrade, mail feed contention, and service
+composition methods. All 58 cases passed in 60.42 seconds. The catalog and formatting policy suites passed 17 cases.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+Start an R&D project and confirm the invitation appears in the native inbox with the agent as sender.
+
 ## Deferred mission retirement before SQL projection — November 29, 2026
 
 If the mission system is busy during a remote quit, it receives the committed NPC retirement on its next owner entry.
@@ -607,7 +642,8 @@ The stock journal appends research rows on a scoped refresh. Eden follows the sc
 journal invalidation so the project list and mission tracker both refresh. The five templates run through all 244 pinned
 level-one through level-four R&D agents. The courier uses the existing station route with a nearest-reachable-station
 fallback where necessary. Podion's two agents use Futzchag, two jumps away. The alternating assignments and deterministic
-12–23-hour delay are Eden policy. Scheduled invitation mail remains open. EVE.js `researchRuntime.js` comparison SHA-256
+12–23-hour delay are Eden policy. [Scheduled invitation mail](#scheduled-research-mission-invitations--november-29-2026)
+was added later. EVE.js `researchRuntime.js` comparison SHA-256
 `d6e8e398bb3ff9ba1f0711ba86ba1dcca4707cd935d287c9760a8a8bdd0c6ee8`.
 [Research missions report](https://wiki.eveuniversity.org/index.php?title=Research_missions&oldid=216855)
 

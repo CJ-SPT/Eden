@@ -18,17 +18,16 @@ internal sealed partial class PilotMissionStore
             .OrderByDescending(mission => mission.Id)
             .FirstOrDefault();
 
-    private static bool ResearchMissionAvailable(SavedMission? previous, long now)
+    private static bool ResearchMissionAvailable(SavedMission? previous, long now) =>
+        previous is null || now >= ResearchMissionNextAt(previous);
+
+    private static long ResearchMissionNextAt(SavedMission previous)
     {
-        if (previous is null)
-        {
-            return true;
-        }
         long closedAt =
             previous.State == MissionState.Failed
                 ? previous.ExpiresAt
                 : Math.Max(previous.AcceptedAt ?? previous.OfferedAt, previous.ClosedAt ?? previous.ExpiresAt);
-        return now >= ResearchRules.NextMissionAt(previous.Id, closedAt);
+        return ResearchRules.NextMissionAt(previous.Id, closedAt);
     }
 
     private static SavedResearchProject RequireResearchMissionProject(WorldAction world, Pilot pilot, CatalogAgent agent) =>

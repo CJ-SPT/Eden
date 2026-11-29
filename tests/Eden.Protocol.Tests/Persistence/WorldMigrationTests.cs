@@ -1,3 +1,4 @@
+using Eden.Data.World.Agents;
 using Eden.Data.World.Combat.Npcs;
 using Eden.Data.World.Corporations;
 using Eden.Data.World.Exploration;
@@ -22,6 +23,50 @@ namespace Eden.Protocol.Tests.Persistence;
 
 public sealed class WorldMigrationTests
 {
+    [Fact]
+    public void Version242UpgradeBackfillsResearchInvitationWithoutChangingTheProject()
+    {
+        const long projectId = 42;
+        const long agentId = 3019998;
+        const int skillId = 11452;
+        TestClock clock = new();
+        long settledAt = clock.Now;
+        using TestWorld fixture = new(clock: clock, freshInitialization: true);
+        long pilotId = fixture.Store.FindPilot(1000001)!.PilotId;
+        using (WorldDbContext world = new(fixture.Path))
+        {
+            world.Add(
+                new SavedResearchProject
+                {
+                    Id = projectId,
+                    PilotId = pilotId,
+                    AgentId = agentId,
+                    SkillId = skillId,
+                    Points = 27.5,
+                    PointsPerDay = 43.2,
+                    SettledAt = settledAt,
+                }
+            );
+            world.SaveChanges();
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldResearchProject DROP COLUMN InvitationDueAt; PRAGMA user_version=242;");
+        }
+
+        WorldDatabase database = new(fixture.Path);
+        WorldInitialization.Initialize(database);
+        WorldInitialization.Initialize(database);
+        using (WorldDbContext saved = new(database.Path))
+        {
+            Assert.Equal(WorldMigration.CurrentVersion, saved.Database.SqlQueryRaw<int>("PRAGMA user_version").AsEnumerable().Single());
+        }
+        using var reopened = ServerServices.Build(database, clock, liveWorld: true);
+        var economy = reopened.GetRequiredService<LiveWorld>().Economy;
+        var project = economy.Inspect(world => Assert.Single(world.Set<SavedResearchProject>().ToArray()));
+        Assert.Equal((projectId, pilotId, agentId, skillId), (project.Id, project.PilotId, project.AgentId, project.SkillId));
+        Assert.Equal((27.5, 43.2, settledAt, 1L), (project.Points, project.PointsPerDay, project.SettledAt, project.InvitationDueAt));
+        Assert.Empty(economy.DueResearchInvitations(0, 1));
+        Assert.Equal((projectId, pilotId), Assert.Single(economy.DueResearchInvitations(1, 1)));
+    }
+
     [Fact]
     public void Version241UpgradeAddsCampaignCreditBeforeResidentStartup()
     {

@@ -9,4 +9,5 @@ public sealed class SavedResearchProject
     public double Points { get; set; }
     public double PointsPerDay { get; set; }
     public long SettledAt { get; set; }
+    public long InvitationDueAt { get; set; }
 }

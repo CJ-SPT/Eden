@@ -20,6 +20,11 @@ public interface IPilotResearch
     DatacorePurchase BuyDatacores(long pilotId, long agentId, long projectId, int quantity);
 }
 
+public interface IResearchInvitationTicks
+{
+    void Advance();
+}
+
 public static class ResearchRules
 {
     public const int Science = 3402;
@@ -32,6 +37,8 @@ public static class ResearchRules
     private const decimal Percent = 100;
     private const int MinimumMissionCooldownHours = 12;
     private const int MissionCooldownHourCount = 12;
+
+    public static long InitialInvitationAt(long now) => checked(now + TimeSpan.TicksPerDay);
 
     // Use the saved instance to select a stable delay within the reported 12–23-hour window.
     public static long NextMissionAt(long missionId, long closedAt) =>

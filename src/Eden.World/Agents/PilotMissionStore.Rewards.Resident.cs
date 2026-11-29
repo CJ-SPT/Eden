@@ -152,6 +152,13 @@ internal sealed partial class PilotMissionStore
         world.RemoveRange(world.Set<Eden.Data.World.Inventory.OwnedItem>().Where(i => containers.Contains(i.LocationId)));
         mission.State = state;
         mission.ClosedAt = now;
+        if (
+            ResearchMissionCatalog.IsResearch(mission.MissionId)
+            && FindResearchProject(world, mission.PilotId, mission.AgentId) is { } project
+        )
+        {
+            project.InvitationDueAt = ResearchMissionNextAt(mission);
+        }
         foreach (
             var npc in world
                 .Set<WorldNpc>()

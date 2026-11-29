@@ -7,6 +7,8 @@ namespace Eden.World.Agents;
 
 internal static class MissionSchema
 {
+    internal const int ResearchInvitationVersion = 243;
+
     internal static void Configure(ModelBuilder model)
     {
         model.Entity<SavedResearchProject>().ToTable("WorldResearchProject").HasKey(p => p.Id);
@@ -78,7 +80,7 @@ internal static class MissionSchema
             CREATE TABLE IF NOT EXISTS WorldResearchProject (
                 Id INTEGER PRIMARY KEY AUTOINCREMENT, PilotId INTEGER NOT NULL REFERENCES WorldPilot(Id) ON DELETE CASCADE,
                 AgentId INTEGER NOT NULL, SkillId INTEGER NOT NULL, Points REAL NOT NULL, PointsPerDay REAL NOT NULL,
-                SettledAt INTEGER NOT NULL);
+                SettledAt INTEGER NOT NULL, InvitationDueAt INTEGER NOT NULL DEFAULT 1);
             CREATE UNIQUE INDEX IF NOT EXISTS IX_WorldResearchProject_PilotId_AgentId ON WorldResearchProject(PilotId,AgentId);
             CREATE TABLE IF NOT EXISTS WorldMission (
                 Id INTEGER PRIMARY KEY AUTOINCREMENT, PilotId INTEGER NOT NULL REFERENCES WorldPilot(Id) ON DELETE CASCADE,
@@ -119,6 +121,12 @@ internal static class MissionSchema
                 LastFreeDeclineAt INTEGER NOT NULL, PRIMARY KEY(PilotId,AgentId));
             """
         );
+        var researchColumns = world.Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('WorldResearchProject')");
+        if (!researchColumns.AsEnumerable().Contains("InvitationDueAt"))
+        {
+            // A deadline of 1 lets the scheduler reconcile each existing project with its last mission.
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldResearchProject ADD COLUMN InvitationDueAt INTEGER NOT NULL DEFAULT 1");
+        }
         var columns = world.Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('WorldMissionMember')").ToHashSet();
         if (!columns.Contains("LootTypeId"))
         {

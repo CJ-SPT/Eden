@@ -177,7 +177,10 @@ without prior assignment history.
 
 Turn-in grants one day's research points at the current project rate, direct agent and corporation standing,
 and one completion toward the ordinary storyline tally. Passive research and datacore purchases use the same
-project as before. Cancelling research closes its current mission. [Research assignment reports](https://wiki.eveuniversity.org/index.php?title=Research_missions&oldid=216855)
+project as before. Cancelling research closes its current mission and cancels any pending invitation.
+The agent sends an inbox invitation after one day on a new project, or after the cooldown for a finished assignment.
+Requesting the mission early takes the place of that invitation.
+[Invitation behavior](protocol/agents.md#scheduled-research-mission-invitations--november-29-2026) · [Research assignment reports](https://wiki.eveuniversity.org/index.php?title=Research_missions&oldid=216855)
 
 ## Trade missions and item rewards
 

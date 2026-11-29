@@ -198,6 +198,7 @@ internal sealed partial class PilotMissionStore
                     AgentId = agent.Id,
                     SkillId = skill,
                     SettledAt = now,
+                    InvitationDueAt = ResearchMissionCatalog.Supports(agent) ? ResearchRules.InitialInvitationAt(now) : 0,
                 }
             )
             .Entity;

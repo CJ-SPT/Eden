@@ -36,7 +36,7 @@ internal sealed partial class PilotMissionStore(
     PilotLossSettlement losses,
     SqliteWorld lookup,
     IPilotDamageEvents damageEvents
-) : IPilotMissions, IPilotMissionContainers, IPilotResearch, IMissionReinforcements
+) : IPilotMissions, IPilotMissionContainers, IPilotResearch, IMissionReinforcements, IResearchInvitationTicks
 {
     private long Now => clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
 
@@ -560,6 +560,10 @@ internal sealed partial class PilotMissionStore(
                     RequireAgentAccess(world, catalog, pilot, agent, now);
                     RequireAgentLocation(pilot, agent);
                     row = Offer(world, catalog, pilot, agent, agent.Level, false, now);
+                    if (researchProject is not null)
+                    {
+                        researchProject.InvitationDueAt = ResearchMissionNextAt(row);
+                    }
                     eventName = "offered";
                 }
                 break;
@@ -581,6 +585,10 @@ internal sealed partial class PilotMissionStore(
                 row.State = MissionState.Accepted;
                 row.AcceptedAt = now;
                 row.ExpiresAt = Deadline(profile, now);
+                if (researchProject is not null)
+                {
+                    researchProject.InvitationDueAt = ResearchMissionNextAt(row);
+                }
                 var giftLocation = profile.Definition.EpicArcId.HasValue
                     ? EpicArcGiftLocation(pilot, agent)
                     : (agent.StationId.GetValueOrDefault(), (int)InventoryFlag.Hangar);

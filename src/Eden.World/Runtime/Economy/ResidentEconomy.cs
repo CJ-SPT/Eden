@@ -333,6 +333,8 @@ internal sealed partial class ResidentEconomy
         _openOrders.Clear();
         _openSellOrders.Clear();
         _activityRewardDeadlines.Clear();
+        _researchInvitations.Clear();
+        Volatile.Write(ref _earliestResearchInvitation, long.MaxValue);
         FullyReservedTrafficPools.Clear();
         ClearTimedModules();
         ClearCommandBursts();
