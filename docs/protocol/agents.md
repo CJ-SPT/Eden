@@ -2,6 +2,41 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Native mission expiry notifications — November 29, 2026
+
+When a resident read or tick closes an expired mission, the selected pilot receives the native
+`OnAgentMissionChange` event with `offer_expired`. A direct mission action at the deadline returns the existing
+failure conversation and emits the same native event. Both routes refresh epic arc or research views when
+applicable. Ambient notices are published after the transaction commits and delivered by the selected session's
+mission monitor.
+
+The build-3662168 client's `appConst` defines `agentMissionOfferExpired = 'offer_expired'` in the pinned
+`code.ccp` archive with SHA-256 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+The local EVE.js `agentMissionRuntime.js` comparison, SHA-256
+`f9039040331e109b166e9e73d916e11b58c16f13b652d40ba1fa0c4838daf7fa`, sends that event from its shared
+expiry path and separately refreshes the epic journal.
+[EVE University mission timers](https://wiki.eveuniversity.org/Missions#Mission_related_timers)
+
+**Automated validation**
+
+The exact `AmbientExpiryNotifiesOnlyAtTheCommittedDeadline`, `DirectExpiryPreservesTheFailureReplyAndNotifiesOnce`
+and `ResearchCancellationAtDeadlineDeliversOneExpiryAndResearchRefresh` methods passed all five cases in
+18.02 seconds after a 10.11-second feature build. They exercise offered and accepted deadlines, rollback, the
+native wire arguments, repeated monitor ticks, and research cancellation at the deadline.
+
+The solution built with zero warnings and errors. The follow-up filter covered `MissionDeadlineTests`,
+`MissionTrackerTests`, `MissionProtocolTests`, `MissionStorylineProgressTests`, `ResearchAgentTests`, and the
+exact Agency storyline and Server session-isolation methods. All 127 cases passed in 85.80 seconds. Catalog
+and formatting policy suites passed 17 cases.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+Keep the journal or Opportunities open through a mission deadline and confirm the expired entry clears.
+
 ## Storyline offer inbox mail — November 29, 2026
 
 When a qualifying turn-in generates a storyline offer, the issuing storyline agent sends the pilot an inbox

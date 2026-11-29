@@ -128,6 +128,16 @@ internal sealed partial class PilotMissionStore
                 }
             }
             Close(world, mission, MissionState.Failed, now);
+            if (standings is null && LiveWorld.Find(world.WorldPath)?.MissionExpiryEvents is { } events)
+            {
+                MissionExpired expiry = new(
+                    mission.PilotId,
+                    mission.AgentId,
+                    EpicArcCatalog.Find(mission.MissionId)?.EpicArcId is not null,
+                    ResearchMissionCatalog.IsResearch(mission.MissionId)
+                );
+                world.AfterCommit(() => events.Publish(expiry));
+            }
             return true;
         }
         return false;

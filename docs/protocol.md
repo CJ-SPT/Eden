@@ -70,6 +70,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Agent missions and research
 
+- [Native mission expiry notifications](protocol/agents.md#native-mission-expiry-notifications--november-29-2026)
 - [Storyline offer inbox mail](protocol/agents.md#storyline-offer-inbox-mail--november-29-2026)
 - [NPC destruction reinforcement triggers](protocol/agents.md#npc-destruction-reinforcement-triggers--november-29-2026)
 - [Scheduled research mission invitations](protocol/agents.md#scheduled-research-mission-invitations--november-29-2026)

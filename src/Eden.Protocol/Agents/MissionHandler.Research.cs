@@ -76,11 +76,14 @@ internal sealed partial class MissionHandler
                                 MissionState.Failed => "failed",
                                 _ => null,
                             };
-                            if (missionEvent is not null)
+                            if (missionEvent != "failed")
                             {
-                                context.Notifications.Add(new AgentMissionChanged(missionEvent, agentId));
+                                if (missionEvent is not null)
+                                {
+                                    context.Notifications.Add(new AgentMissionChanged(missionEvent, agentId));
+                                }
+                                Changed("research_update_ppd");
                             }
-                            Changed("research_update_ppd");
                             return Conversation(
                                 null,
                                 "Research cancelled. Unspent research points have been discarded.",

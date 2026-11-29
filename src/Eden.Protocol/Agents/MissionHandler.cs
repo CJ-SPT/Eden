@@ -407,7 +407,7 @@ internal sealed partial class MissionHandler(
         }
         if (update.Event.Length > 0)
         {
-            context.Notifications.Add(new AgentMissionChanged(update.Event, agentId));
+            context.Notifications.Add(new AgentMissionChanged(update.Expired ? AgentMissionChanged.OfferExpired : update.Event, agentId));
             if (update.Offer?.Agent.Type == AgentType.Research)
             {
                 context.Notifications.Add(new ResearchChanged("research_update_ppd"));

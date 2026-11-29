@@ -132,6 +132,78 @@ public sealed class MissionDeadlineTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AmbientExpiryNotifiesOnlyAtTheCommittedDeadline(bool accepted)
+    {
+        using var f = Create(2912, 1);
+        const long pilot = MissionFixture.PilotId;
+        var offer = f.Request();
+        if (accepted)
+        {
+            offer = f.Accept(offer);
+        }
+        long agent = offer.Agent.Id;
+        var tracker = f.Handler<MissionTrackerHandler>();
+        var before = DateTimeOffset.FromFileTime(offer.ExpiresAt - 1);
+        var deadline = DateTimeOffset.FromFileTime(offer.ExpiresAt);
+        f.Clock.UtcNow = before;
+        tracker.Advance(f.Context);
+        Assert.Equal(offer.State, f.Missions.Current(pilot, agent)!.State);
+        Assert.Empty(f.Context.Notifications.OfType<AgentMissionChanged>());
+
+        var live = LiveWorld.Find(f.Db.Path)!;
+        f.Clock.UtcNow = deadline;
+        using (var rolledBack = live.Economy.Begin(new(pilots: [pilot])))
+        {
+            Assert.Equal(MissionState.Failed, f.Missions.Current(pilot, agent)!.State);
+            Assert.Equal(offer.ExpiresAt, rolledBack.Set<SavedMission>().Find(offer.Id)!.ClosedAt);
+        }
+
+        f.Clock.UtcNow = before;
+        Assert.Equal(offer.State, f.Missions.Current(pilot, agent)!.State);
+        tracker.Advance(f.Context);
+        Assert.Empty(f.Context.Notifications.OfType<AgentMissionChanged>());
+
+        f.Clock.UtcNow = deadline;
+        if (!accepted)
+        {
+            Assert.Equal(MissionState.Failed, f.Missions.Current(pilot, agent)!.State);
+        }
+        tracker.Advance(f.Context);
+        AssertExpiryNotice(f, agent);
+        Assert.Equal(MissionState.Failed, f.Missions.Current(pilot, agent)!.State);
+        Assert.Empty(f.Missions.Journal(pilot));
+        tracker.Advance(f.Context);
+        Assert.Single(f.Context.Notifications.OfType<AgentMissionChanged>());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DirectExpiryPreservesTheFailureReplyAndNotifiesOnce(bool accepted)
+    {
+        using var f = Create(2912, 1);
+        var offer = f.Request();
+        if (accepted)
+        {
+            offer = f.Accept(offer);
+        }
+        var tracker = f.Handler<MissionTrackerHandler>();
+        tracker.Advance(f.Context);
+        f.Clock.UtcNow = DateTimeOffset.FromFileTime(offer.ExpiresAt);
+
+        var action = accepted ? MissionAction.Complete : MissionAction.Accept;
+        long token = offer.Id * MissionRules.ActionStride + (long)action;
+        var reply = Assert.IsType<object?[]>(MissionFixture.Reply(f.Call($"@agent:{offer.Agent.Id}", "DoAction", [token])));
+        Assert.Equal(true, BlueRead.Fields(reply[1])["missionFailed"]);
+        AssertExpiryNotice(f, offer.Agent.Id);
+
+        tracker.Advance(f.Context);
+        Assert.Single(f.Context.Notifications.OfType<AgentMissionChanged>());
+    }
+
     [Fact]
     public void StaleActionCannotExpireAReplacementMission()
     {
@@ -241,6 +313,18 @@ public sealed class MissionDeadlineTests
     public void UnsupportedLifecyclesAreRejected(long minutes)
     {
         Assert.Throws<InvalidDataException>(() => MissionRules.Lifetime(minutes));
+    }
+
+    private static void AssertExpiryNotice(MissionFixture f, long agent)
+    {
+        var notification = Assert.Single(f.Context.Notifications.OfType<AgentMissionChanged>());
+        Assert.Equal("OnAgentMissionChange", notification.Name);
+        var arguments = Assert.IsType<object?[]>(BlueMarshal.Decode(BlueMarshal.Encode(notification.Arguments)));
+        Assert.Collection(
+            arguments,
+            action => Assert.Equal("offer_expired", BlueMarshal.Text(action)),
+            agentId => Assert.Equal(agent, Assert.IsType<long>(agentId))
+        );
     }
 
     private static MissionFixture Create(int id, int level)

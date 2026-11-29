@@ -131,6 +131,29 @@ public sealed partial class ResearchAgentTests
     }
 
     [Fact]
+    public void ResearchCancellationAtDeadlineDeliversOneExpiryAndResearchRefresh()
+    {
+        using var f = Create(live: true);
+        const long pilot = MissionFixture.PilotId;
+        const long agent = MissionFixture.AgentId;
+        _ = Start(f);
+        var trade = f.Accept(f.Request());
+        var tracker = f.Handler<MissionTrackerHandler>();
+        tracker.Advance(f.Context);
+        var prompt = Assert.IsType<PilotCallResult.ClientCall>(f.Call($"@agent:{agent}", "DoAction", [(long)ResearchAction.Cancel]));
+
+        f.Clock.UtcNow = DateTimeOffset.FromFileTime(trade.ExpiresAt);
+        var reply = BlueRead.Tuple(MissionFixture.Reply(prompt.Dialog.Complete(true)), 2);
+        Assert.Equal(true, BlueRead.Fields(reply[1])["missionFailed"]);
+        Assert.Empty(Store(f).Research(pilot));
+        tracker.Advance(f.Context);
+        tracker.Advance(f.Context);
+
+        Assert.Equal(new AgentMissionChanged("offer_expired", agent), Assert.Single(f.Context.Notifications.OfType<AgentMissionChanged>()));
+        Assert.Equal(new ResearchChanged("research_update_ppd"), Assert.Single(f.Context.Notifications.OfType<ResearchChanged>()));
+    }
+
+    [Fact]
     public void CancelResearchClosesActiveMissionAndRestartingCannotBypassCooldown()
     {
         using var f = Create(live: true);

@@ -543,7 +543,7 @@ internal sealed partial class PilotMissionStore(
         if (row is not null && Expire(world, catalog, row, now, standings))
         {
             world.SaveChanges();
-            return new(Snapshot(world, catalog, pilot, row), "failed", [], standings);
+            return new(Snapshot(world, catalog, pilot, row), "failed", [], standings) { Expired = true };
         }
         List<InventoryChange> changes = [];
         string eventName = "";

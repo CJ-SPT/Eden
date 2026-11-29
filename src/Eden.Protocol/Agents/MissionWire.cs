@@ -28,6 +28,8 @@ internal sealed record MissionShipRestrictionsReply(MissionShipRestrictions Rest
 
 internal sealed record AgentMissionChanged(string Action, long AgentId) : PilotNotification("OnAgentMissionChange")
 {
+    internal const string OfferExpired = "offer_expired"; // Build 3662168 appConst.agentMissionOfferExpired.
+
     public override object?[] Arguments => [Action, AgentId];
 }
 

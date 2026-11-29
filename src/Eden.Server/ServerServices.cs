@@ -66,7 +66,8 @@ internal static class ServerServices
                     simulationObjects: simulationObjects,
                     fleets: provider.GetRequiredService<Eden.Gameplay.Fleets.ICooperativeFleets>(),
                     targetLocks: provider.GetRequiredService<Eden.Gameplay.Targeting.IPilotTargetLocks>(),
-                    diskCheckpointCapture: Environment.GetEnvironmentVariable("EDEN_CHECKPOINT_CAPTURE_FILE") == "1"
+                    diskCheckpointCapture: Environment.GetEnvironmentVariable("EDEN_CHECKPOINT_CAPTURE_FILE") == "1",
+                    missionExpiryEvents: provider.GetRequiredService<Eden.Gameplay.Agents.IMissionExpiryEvents>()
                 )
             );
         }

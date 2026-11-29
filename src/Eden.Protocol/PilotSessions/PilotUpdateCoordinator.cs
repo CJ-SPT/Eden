@@ -155,6 +155,7 @@ internal sealed class PilotUpdateCoordinator(
     {
         // Warm the same resident views that subsequent RPCs and ticks will use.
         using var system = context.Flight.UseSystem();
+        missionTracker.Enter(context);
         naniteRepairs.Enter(context);
         playerDamage.Enter(context);
         remoteRepairs.Enter(context);
@@ -203,6 +204,7 @@ internal sealed class PilotUpdateCoordinator(
         corporationContacts.Reset();
         chat.Dispose();
         fleets.Dispose();
+        missionTracker.Reset();
         PrepareTranslocation(context);
     }
 
@@ -226,7 +228,7 @@ internal sealed class PilotUpdateCoordinator(
         mail.Reset();
         contracts.Reset();
         security.Reset();
-        missionTracker.Reset();
+        missionTracker.ResetTracking();
         freePoints.Reset();
         injectors.Reset();
         extraction.Reset();
