@@ -9,16 +9,16 @@ using Eden.Protocol.Gateway.StargateLocks.Api;
 using Eden.Protocol.Gateway.StructurePaintwork.Api;
 using Eden.Protocol.Tests.Alliances;
 using Eden.Protocol.Tests.PilotSessions;
-using Eden.World.Runtime.Economy;
 using Eden.Server;
+using Eden.World.Runtime.Economy;
 using Google.Protobuf;
 using Google.Protobuf.WellKnownTypes;
 using Microsoft.Extensions.DependencyInjection;
 using AchievementRewards = Eden.Protocol.Gateway.AchievementRewards.Api;
-using UserLicense = Eden.Protocol.Gateway.UserLicenses;
 using AchievementScore = Eden.Protocol.Gateway.AchievementScore;
 using GoalTypes = Eden.Protocol.Gateway.Goals;
 using Palette = Eden.Protocol.Gateway.CorporationPalette;
+using UserLicense = Eden.Protocol.Gateway.UserLicenses;
 
 namespace Eden.Protocol.Tests.Gateway;
 

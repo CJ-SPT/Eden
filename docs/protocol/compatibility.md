@@ -173,7 +173,7 @@ exposing token values.
 
 **Automated validation.** `GatewayRequestsTests` covers creation and lifecycle notices, palette account ownership, malformed inactive timespans, manager authorization, native response shapes, state filters, checkpoint persistence, empty corporation reads, capacity and reward-request rejection. `GatewayTransportTests.LocalDevelopmentGatewayUsesBearerAccountForGoalAccess` covers the production HTTP/2 request and notice streams, including rejection of client context without a gateway credential; `ProofBoundGatewayCredentialExpiresWithItsGameConnectionLease` covers session expiry.
 
-The focused `GatewayRequestsTests` and `LocalDevelopmentGatewayUsesBearerAccountForGoalAccess` filter matched 40 tests; all passed. Build took 14.71 seconds and tests took 15.35 seconds. `Format.ps1 -Check` passed, including the 140-character line-width check.
+After syncing with `main`, the focused `GatewayRequestsTests` and `LocalDevelopmentGatewayUsesBearerAccountForGoalAccess` filter matched 43 tests; all passed. Build took 31.71 seconds and tests took 28.21 seconds. `Format.ps1 -Check` passed, including the 140-character line-width check.
 
 **Live acceptance.** Not performed; agent client testing is disabled.
 
