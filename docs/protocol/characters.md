@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Unclaimed achievement-reward read, November 29, 2026](#unclaimed-achievement-reward-read-november-29-2026)
 - [Character equipped-title gateway read, November 29, 2026](#character-equipped-title-gateway-read-november-29-2026)
 - [Docked progression items and skill queue refresh](#docked-progression-items-and-skill-queue-refresh)
 - [Clone jump station cache updates](#clone-jump-station-cache-updates)
@@ -58,6 +59,21 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Local skill-plan gateway, November 2, 2026](#local-skill-plan-gateway-november-2-2026)
 - [Character creation and first spawn, November 2, 2026](#character-creation-and-first-spawn-november-2-2026)
 - [Initial corvette fitting](#initial-corvette-fitting)
+
+## Unclaimed achievement-reward read, November 29, 2026
+
+The client requests `eve_public.achievement.api.GetUnclaimedRewardsRequest` to update the Neocom achievement badge.
+Eden does not issue or persist rewards for the newer achievement system, so this read returns a successful empty
+protobuf response instead of `Not Implemented(501)`. It does not award, claim, or imply support for achievements.
+Malformed protobuf data still receives a bad-request status.
+
+**Automated validation.** The filter `FullyQualifiedName~Eden.Protocol.Tests.Gateway.GatewayRequestsTests` passed all
+24 cases in six seconds. `UnclaimedAchievementRewardsReturnAnEmptyPagedResponse` verifies the page request, empty
+response type and payload, and malformed-message rejection. `Format.ps1 -Check` passed across 3,377 files.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.
 
 ## Character equipped-title gateway read, November 29, 2026
 

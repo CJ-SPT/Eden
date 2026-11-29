@@ -17,11 +17,38 @@ public sealed class GatewayRequestsTests
     private const string MercenaryDenActivityApi = "type.googleapis.com/eve_public.sovereignty.mercenaryden.activity.api.";
     private const string FreelanceApi = "type.googleapis.com/eve_public.freelance.project.api.";
     private const string CharacterTitleApi = "type.googleapis.com/eve_public.cosmetic.character.title.api.";
+    private const string AchievementApi = "type.googleapis.com/eve_public.achievement.api.";
     private const string StargateLockApi = "type.googleapis.com/eve_public.stargate.lock.api.";
     private const string StructurePaintworkApi = "type.googleapis.com/eve_public.cosmetic.structure.paintwork.api.";
     private const string CorruptionApi = "type.googleapis.com/eve_public.pirate.corruption.api.";
     private const string SuppressionApi = "type.googleapis.com/eve_public.pirate.suppression.api.";
     private const string CorporationGoalApi = "type.googleapis.com/eve_public.corporationgoal.api.";
+
+    [Fact]
+    public void UnclaimedAchievementRewardsReturnAnEmptyPagedResponse()
+    {
+        using TestWorld world = new();
+        var request = new Request
+        {
+            ApplicationInstanceUuid = ByteString.CopyFrom(Guid.NewGuid().ToByteArray()),
+            CorrelationUuid = ByteString.CopyFrom(Guid.NewGuid().ToByteArray()),
+            Payload = new Any
+            {
+                TypeUrl = AchievementApi + "GetUnclaimedRewardsRequest",
+                Value = ByteString.CopyFrom(0x0a, 0x02, 0x08, 0x64),
+            },
+        };
+
+        var response = world.Services.GetRequiredService<GatewayRequests>().Handle(request);
+        Assert.Equal(200u, response.StatusCode);
+        Assert.Equal(request.ApplicationInstanceUuid, response.ApplicationInstanceUuid);
+        Assert.Equal(request.CorrelationUuid, response.CorrelationUuid);
+        Assert.Equal(AchievementApi + "GetUnclaimedRewardsResponse", response.Payload.TypeUrl);
+        Assert.Empty(response.Payload.Value);
+
+        request.Payload.Value = ByteString.CopyFrom(0x0a);
+        Assert.Equal(400u, world.Services.GetRequiredService<GatewayRequests>().Handle(request).StatusCode);
+    }
 
     [Fact]
     public void MineWithRewardsReturnsAnEmptyPagedCollection()

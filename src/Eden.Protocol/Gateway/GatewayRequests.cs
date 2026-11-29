@@ -69,6 +69,7 @@ public sealed class GatewayRequests(
             )
             ?? StargateLockRequests.Read(type, payload)
             ?? StructurePaintworkRequests.Read(type, payload)
+            ?? AchievementRewardRequests.Read(type, payload)
             ?? CharacterTitleRequests.Read(type, payload, request.AuthoritativeContext)
             ?? shipSkins?.Read(type, payload, request.AuthoritativeContext, authenticatedAccount)
             ?? CorporationGoalRequests.Read(type, payload)
