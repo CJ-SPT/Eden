@@ -340,6 +340,7 @@ internal sealed record InboxNotificationReply(InboxNotification Notification) : 
         : notification.ExpertSystemTypeId is int typeId ? new InboxExpertSystemData(typeId)
         : notification.CorporationWar is { } war ? new InboxCorporationWarData(notification.Type, war, notification.Created)
         : notification.MedalAward is { } medal ? new InboxMedalAwardData(medal)
+        : notification.MissionOfferExpiration is { } expiration ? new InboxMissionOfferExpirationData(expiration)
         : notification.CorporationApplication is { } application ? new InboxCorporationApplicationData(application)
         : new InboxContactData(notification.Content);
 
@@ -389,6 +390,12 @@ internal sealed record InboxMedalAwardData(MedalAwardNotificationContent Content
             ["corpID"] = Content.CorporationId,
             ["reason"] = new BlueUnicode(Content.Reason),
         };
+}
+
+internal sealed record InboxMissionOfferExpirationData(MissionOfferExpirationContent Content) : BlueModel
+{
+    public override object ToBlue() =>
+        new Dictionary<string, object?> { ["header"] = new BlueUnicode(Content.Header), ["body"] = new BlueUnicode(Content.Body) };
 }
 
 internal sealed record InboxNotificationReceived(InboxNotification Notification) : PilotNotification("OnNotificationReceived")

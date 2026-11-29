@@ -15,6 +15,9 @@ public enum InboxNotificationType
     CorporationApplicationOffered = 18,
     MilitiaCorporationStandingRemoval = 60,
     MilitiaCorporationStandingWarning = 62,
+
+    // Build 3662168 notificationconst.notificationTypeMissionOfferExpirationMsg.
+    MissionOfferExpired = 71,
     ContactAdded = 89,
     ContactEdited = 90,
     MilitiaAllianceStandingWarning = 96,
@@ -83,6 +86,8 @@ public enum InboxGroup
 
 public sealed record ContactNotificationContent(double Level, string Message);
 
+public sealed record MissionOfferExpirationContent(string Header, string Body);
+
 public sealed record KillRightNotificationContent(KillRight Right);
 
 public sealed record MedalAwardNotificationContent(long MedalId, int CorporationId, string Reason);
@@ -149,6 +154,7 @@ public sealed record InboxNotification(
     public int? ExpertSystemTypeId { get; init; }
     public CorporationWarNotificationContent? CorporationWar { get; init; }
     public MedalAwardNotificationContent? MedalAward { get; init; }
+    public MissionOfferExpirationContent? MissionOfferExpiration { get; init; }
     public CorporationApplicationNotificationContent? CorporationApplication { get; init; }
 }
 

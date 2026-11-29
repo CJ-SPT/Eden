@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Eden.Data.World.Agents;
 using Eden.Gameplay.Agents;
+using Eden.Gameplay.Notifications;
 using Eden.Protocol.Tests.Fixtures;
 using Eden.Server;
 using Eden.World.Agents;
@@ -79,6 +80,27 @@ public sealed class EpicArcProgressionTests
         Assert.Equal(FinaleAgent, update.Continuation.Agent.Id);
         Assert.Null(fixture.Missions.ArriveEpicArcAgent(Pilot, FinaleAgent));
         Assert.Equal(update.Continuation.Id, Assert.Single(fixture.Missions.Journal(Pilot)).Id);
+    }
+
+    [Fact]
+    public void FiniteEpicOfferExpiresWithoutAnAgentNotification()
+    {
+        using var fixture = Create();
+        var live = LiveWorld.Find(fixture.Db.Path)!;
+        long deadline = fixture.Clock.Now + TimeSpan.FromDays(1).Ticks;
+        long offer = Seed(live, Root, StartingAgent, MissionState.Offered, fixture.Clock.Now, expiresAt: deadline);
+        fixture.Clock.UtcNow = DateTimeOffset.FromFileTime(deadline);
+        fixture.Services.GetRequiredService<IMissionExpiryTicks>().Advance();
+
+        live.Economy.Inspect(world =>
+        {
+            var saved = world.Set<SavedMission>().Find(offer)!;
+            Assert.Equal(MissionState.Failed, saved.State);
+            Assert.Equal(deadline, saved.ClosedAt);
+            return true;
+        });
+        var inbox = fixture.Services.GetRequiredService<IPilotInbox>();
+        Assert.DoesNotContain(inbox.Read(Pilot, new()), item => item.Type == InboxNotificationType.MissionOfferExpired);
     }
 
     private static MissionFixture Create() =>
@@ -184,7 +206,7 @@ public sealed class EpicArcProgressionTests
         world.Commit();
     }
 
-    private static long Seed(LiveWorld live, int mission, long agent, MissionState state, long now)
+    private static long Seed(LiveWorld live, int mission, long agent, MissionState state, long now, long expiresAt = long.MaxValue)
     {
         using var world = live.Economy.Begin(new(pilots: [Pilot]));
         var row = world
@@ -199,7 +221,7 @@ public sealed class EpicArcProgressionTests
                     OfferedAt = now,
                     AcceptedAt = state != MissionState.Offered ? now : null,
                     ClosedAt = state == MissionState.Completed ? now : null,
-                    ExpiresAt = long.MaxValue,
+                    ExpiresAt = expiresAt,
                     DestinationStation = MissionFixture.StationId,
                     SystemId = 30000142,
                 }

@@ -94,6 +94,22 @@ internal sealed class PilotInboxStore(WorldDatabase database, InboxChangeSignal 
             }
         );
 
+    internal static void AddMissionOfferExpiration(WorldAction world, long sender, long receiver, long time)
+    {
+        MissionOfferExpirationContent content = new("Mission offer expired", "The time to accept my mission offer has passed.");
+        world.Add(
+            new SavedInboxNotification
+            {
+                Type = InboxNotificationType.MissionOfferExpired,
+                SenderId = sender,
+                ReceiverId = receiver,
+                Created = time,
+                Message = JsonSerializer.Serialize(content),
+            }
+        );
+        PublishResident(world);
+    }
+
     private static void CheckPilot(WorldAction world, long id)
     {
         if (!world.PilotExists(id))
@@ -110,6 +126,7 @@ internal sealed class PilotInboxStore(WorldDatabase database, InboxChangeSignal 
         {
             null => rows,
             InboxGroup.Unread => rows.Where(n => !n.Processed),
+            InboxGroup.Agents => rows.Where(n => n.Type == InboxNotificationType.MissionOfferExpired),
             InboxGroup.Contacts => rows.Where(n =>
                 n.Type == InboxNotificationType.ContactAdded || n.Type == InboxNotificationType.ContactEdited
             ),

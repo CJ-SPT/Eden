@@ -10,6 +10,7 @@ using Eden.Gameplay.Combat;
 using Eden.Gameplay.Configuration;
 using Eden.Gameplay.Market;
 using Eden.World.Catalog;
+using Eden.World.Mail;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
@@ -111,6 +112,7 @@ internal sealed partial class PilotMissionStore
     {
         if (mission.ClosedAt is null && now >= mission.ExpiresAt)
         {
+            bool expiredOffer = mission.State == MissionState.Offered;
             if (
                 mission.State == MissionState.Accepted
                 && world is EconomyTransaction
@@ -128,6 +130,14 @@ internal sealed partial class PilotMissionStore
                 }
             }
             Close(world, mission, MissionState.Failed, now);
+            if (
+                expiredOffer
+                && world is EconomyTransaction
+                && NpcDirectory.Agent(catalog, mission.AgentId) is { Type: not AgentType.EpicArc }
+            )
+            {
+                PilotInboxStore.AddMissionOfferExpiration(world, mission.AgentId, mission.PilotId, now);
+            }
             if (standings is null && LiveWorld.Find(world.WorldPath)?.MissionExpiryEvents is { } events)
             {
                 MissionExpired expiry = new(

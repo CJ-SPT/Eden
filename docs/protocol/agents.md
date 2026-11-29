@@ -2,6 +2,43 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Expired mission offer history — November 29, 2026
+
+An unaccepted finite mission offer now creates one Agents entry in the pilot's Notification History when
+its deadline closes it. The closure and notice commit together. Selected sessions receive `OnNotificationReceived`
+after commit, and pilots who were offline can read the notice after signing back in. Epic arc agents are exempt.
+Accepted mission timeouts retain their existing failure handling.
+
+Build 3662168 defines `notificationTypeMissionOfferExpirationMsg = 71` in `notificationconst.pyj` and formats it
+with the `header` and `body` fields in `FormatMissionOfferExpiredNotification`. Eden sends generic Unicode
+text through this native payload. The pinned `code.ccp` SHA-256 is
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+CCP's Apocrypha 1.1 notes document the epic arc exception. EVE University's mission timers record that an
+unaccepted offer expires without a standing penalty and triggers an agent message.
+[CCP patch notes](https://www.eveonline.com/news/view/patch-notes-for-apocrypha-1.1-1) ·
+[EVE University mission timers, revision 230834](https://wiki.eveuniversity.org/index.php?title=Missions&oldid=230834#Mission_related_timers)
+
+**Automated validation**
+
+The exact `BackgroundExpirySettlesOfflineMissionAtTheExactDeadline`, `AmbientExpiryNotifiesOnlyAtTheCommittedDeadline`,
+`DeclinedOfferDoesNotPostExpiryNotice`, `ResearchInvitationsFollowTerminalMissionDeadline`, and
+`FiniteEpicOfferExpiresWithoutAnAgentNotification` filters passed eight cases in 41.84 seconds across two runs.
+They cover checkpoint recovery, rollback, duplicate prevention, native history and live payloads, the epic arc exception,
+and expiry of an R&D bonus offer before its next invitation.
+
+The solution built with zero warnings and errors. The follow-up filter covered `MissionDeadlineTests`,
+`EpicArcProgressionTests`, `ResearchAgentTests`, `MissionStorylineProgressTests`, `InboxServiceTests`, and
+`Persistence.InboxTests`. All 106 cases passed in 112.49 seconds. The catalog and formatting policy suites passed
+17 cases, and `Format.ps1 -Check` passed.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+Let an ordinary mission offer expire while signed out, then check the Agents group of Notification History.
+
 ## Offline mission deadline settlement — November 29, 2026
 
 The resident server checks finite offered and accepted mission deadlines at startup and once per second.

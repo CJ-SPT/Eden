@@ -1,5 +1,6 @@
 using Eden.Gameplay.Agents;
 using Eden.Gameplay.Mail;
+using Eden.Gameplay.Notifications;
 using Eden.Protocol.Mail;
 using Eden.Server;
 using Eden.World.Runtime;
@@ -75,13 +76,30 @@ public sealed partial class ResearchAgentTests
         Assert.Equal(offer.Id, f.Missions.Current(pilot, agent)!.Id);
 
         long closedAt = offer.ExpiresAt;
-        if (!naturalExpiry)
+        if (naturalExpiry)
+        {
+            AdvanceTo(f, closedAt);
+            f.Services.GetRequiredService<IMissionExpiryTicks>().Advance();
+        }
+        else
         {
             closedAt = f.Clock.Now;
             var declined = f.Missions.Act(pilot, agent, MissionAction.Decline, offer.Id);
             Assert.Equal(MissionState.Declined, declined.Offer!.State);
         }
 
+        var notices = f.Services.GetRequiredService<IPilotInbox>().Read(pilot, new(Group: InboxGroup.Agents));
+        if (naturalExpiry)
+        {
+            var notice = Assert.Single(notices);
+            Assert.Equal(InboxNotificationType.MissionOfferExpired, notice.Type);
+            Assert.Equal(agent, notice.SenderId);
+            Assert.Equal(closedAt, notice.Created);
+        }
+        else
+        {
+            Assert.Empty(notices);
+        }
         long due = ResearchRules.NextMissionAt(offer.Id, closedAt);
         AdvanceTo(f, due - 1);
         ticks.Advance();

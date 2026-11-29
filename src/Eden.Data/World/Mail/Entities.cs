@@ -49,6 +49,10 @@ public sealed class SavedInboxNotification
                     ? JsonSerializer.Deserialize<StructureDeliveryContent>(Message)
                     : null,
             ExpertSystemTypeId = Type == InboxNotificationType.ExpertSystemExpired ? JsonSerializer.Deserialize<int>(Message) : null,
+            MissionOfferExpiration =
+                Type == InboxNotificationType.MissionOfferExpired
+                    ? JsonSerializer.Deserialize<MissionOfferExpirationContent>(Message)
+                    : null,
             CorporationWar = InboxRules.IsWar(Type) ? JsonSerializer.Deserialize<CorporationWarNotificationContent>(Message) : null,
             MedalAward =
                 Type == InboxNotificationType.CorporationMedalAwarded
