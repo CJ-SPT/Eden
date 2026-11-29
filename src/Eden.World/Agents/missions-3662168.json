@@ -10834,6 +10834,1543 @@
       ]
     },
     {
+      "missionId": 2392,
+      "level": 1,
+      "difficulty": 500,
+      "storyline": false,
+      "deadspace": true,
+      "offerOrder": 1,
+      "source": "https://wiki.eveuniversity.org/Unauthorized_Military_Presence_(Gallente_Federation)_(Level_1)",
+      "sourceRevision": "oldid=230472; EVE-Survival UnauthorizedMilitaryPresence1ga; build-3662168",
+      "rooms": [
+        {
+          "roomId": 14843,
+          "entryObjectId": 645565
+        },
+        {
+          "roomId": 14845,
+          "entryObjectId": 645668
+        },
+        {
+          "roomId": 14844,
+          "entryObjectId": 645567
+        }
+      ],
+      "gates": [
+        {
+          "fromObjectId": 645566,
+          "destinationRoomId": 14845,
+          "requiresClear": false
+        },
+        {
+          "fromObjectId": 645669,
+          "destinationRoomId": 14844,
+          "requiresClear": false
+        }
+      ],
+      "waves": [
+        {
+          "roomId": 14845,
+          "groups": [
+            {
+              "types": [
+                25105,
+                25103
+              ],
+              "count": 6,
+              "range": 23457,
+              "required": true,
+              "anchorObjectId": 645761
+            },
+            {
+              "types": [
+                25105,
+                25103
+              ],
+              "count": 6,
+              "range": 29257,
+              "required": true,
+              "anchorObjectId": 645669
+            }
+          ]
+        },
+        {
+          "roomId": 14844,
+          "groups": [
+            {
+              "types": [
+                25105,
+                25103
+              ],
+              "count": 6,
+              "range": 39534,
+              "required": true,
+              "anchorObjectId": 645665
+            },
+            {
+              "types": [
+                25105,
+                25103,
+                25106
+              ],
+              "count": 6,
+              "range": 55616,
+              "required": true,
+              "anchorObjectId": 645661
+            },
+            {
+              "types": [
+                16160
+              ],
+              "count": 1,
+              "range": 55616,
+              "required": true,
+              "anchorObjectId": 645661,
+              "lootTypeId": 3810,
+              "lootQuantity": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "missionId": 2396,
+      "level": 2,
+      "difficulty": 500,
+      "storyline": false,
+      "deadspace": true,
+      "offerOrder": 1,
+      "source": "https://wiki.eveuniversity.org/Unauthorized_Military_Presence_(Angel_Cartel)_(Level_2)",
+      "sourceRevision": "oldid=231149; EVE-Survival UnauthorizedMilitaryPresence2an; build-3662168",
+      "rooms": [
+        {
+          "roomId": 14974,
+          "entryObjectId": 651561
+        },
+        {
+          "roomId": 14975,
+          "entryObjectId": 651562
+        }
+      ],
+      "gates": [
+        {
+          "fromObjectId": 651560,
+          "destinationRoomId": 14975,
+          "requiresClear": false
+        }
+      ],
+      "waves": [
+        {
+          "roomId": 14975,
+          "groups": [
+            {
+              "types": [
+                16874,
+                16885
+              ],
+              "count": 4,
+              "range": 27917,
+              "required": false,
+              "anchorObjectId": 651680
+            },
+            {
+              "types": [
+                23976,
+                23975
+              ],
+              "count": 2,
+              "range": 27917,
+              "required": false,
+              "anchorObjectId": 651680
+            },
+            {
+              "types": [
+                23974,
+                23975
+              ],
+              "count": 6,
+              "range": 44618,
+              "required": false,
+              "anchorObjectId": 651709
+            }
+          ]
+        },
+        {
+          "roomId": 14975,
+          "groups": [
+            {
+              "types": [
+                16887,
+                16882,
+                16874,
+                16885
+              ],
+              "count": 6,
+              "range": 55194,
+              "required": true,
+              "anchorObjectId": 651655
+            },
+            {
+              "types": [
+                16165
+              ],
+              "count": 1,
+              "range": 55194,
+              "required": true,
+              "anchorObjectId": 651655,
+              "lootTypeId": 25373,
+              "lootQuantity": 10
+            }
+          ],
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 200000000
+        }
+      ]
+    },
+    {
+      "missionId": 2397,
+      "level": 2,
+      "difficulty": 500,
+      "storyline": false,
+      "deadspace": true,
+      "offerOrder": 1,
+      "source": "https://wiki.eveuniversity.org/Unauthorized_Military_Presence_(Blood_Raiders)_(Level_2)",
+      "sourceRevision": "oldid=230474; EVE-Survival UnauthorizedMilitaryPresence2br; build-3662168",
+      "rooms": [
+        {
+          "roomId": 15060,
+          "entryObjectId": 654595
+        },
+        {
+          "roomId": 15061,
+          "entryObjectId": 654596
+        }
+      ],
+      "gates": [
+        {
+          "fromObjectId": 654594,
+          "destinationRoomId": 15061,
+          "requiresClear": false
+        }
+      ],
+      "waves": [
+        {
+          "roomId": 15061,
+          "groups": [
+            {
+              "types": [
+                16946,
+                16933,
+                16947,
+                16935
+              ],
+              "count": 6,
+              "range": 27898,
+              "required": false,
+              "anchorObjectId": 654653
+            },
+            {
+              "types": [
+                16946,
+                16933,
+                16947,
+                16935
+              ],
+              "count": 6,
+              "range": 45101,
+              "required": false,
+              "anchorObjectId": 654684
+            },
+            {
+              "types": [
+                16947,
+                16935,
+                16945,
+                16932
+              ],
+              "count": 6,
+              "range": 56117,
+              "required": true,
+              "anchorObjectId": 654683
+            },
+            {
+              "types": [
+                16166
+              ],
+              "count": 1,
+              "range": 56117,
+              "required": true,
+              "anchorObjectId": 654683,
+              "lootTypeId": 25373,
+              "lootQuantity": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "missionId": 2402,
+      "level": 4,
+      "difficulty": 500,
+      "storyline": false,
+      "deadspace": true,
+      "offerOrder": 1,
+      "source": "https://wiki.eveuniversity.org/Unauthorized_Military_Presence_(Blood_Raiders)_(Level_4)",
+      "sourceRevision": "oldid=230477; EVE-Survival UnauthorizedMilitaryPresence4br; build-3662168",
+      "rooms": [
+        {
+          "roomId": 14980,
+          "entryObjectId": 652083
+        },
+        {
+          "roomId": 14981,
+          "entryObjectId": 652140
+        }
+      ],
+      "gates": [
+        {
+          "fromObjectId": 652084,
+          "destinationRoomId": 14981,
+          "requiresClear": false
+        }
+      ],
+      "waves": [
+        {
+          "roomId": 14980,
+          "groups": [
+            {
+              "types": [
+                23980,
+                23981
+              ],
+              "count": 2,
+              "range": 33976,
+              "required": false,
+              "anchorObjectId": 652084
+            },
+            {
+              "types": [
+                16930,
+                16928
+              ],
+              "count": 3,
+              "range": 33976,
+              "required": false,
+              "anchorObjectId": 652084
+            },
+            {
+              "types": [
+                24000,
+                24009
+              ],
+              "count": 2,
+              "range": 24522,
+              "required": false,
+              "anchorObjectId": 652090
+            }
+          ]
+        },
+        {
+          "roomId": 14981,
+          "groups": [
+            {
+              "types": [
+                16940,
+                16953
+              ],
+              "count": 3,
+              "range": 94630,
+              "required": false,
+              "anchorObjectId": 652194
+            },
+            {
+              "types": [
+                24039,
+                24040
+              ],
+              "count": 2,
+              "range": 94630,
+              "required": false,
+              "anchorObjectId": 652194
+            },
+            {
+              "types": [
+                24100,
+                24099
+              ],
+              "count": 3,
+              "range": 94630,
+              "required": false,
+              "anchorObjectId": 652194
+            },
+            {
+              "types": [
+                24000,
+                24009
+              ],
+              "count": 3,
+              "range": 94630,
+              "required": false,
+              "anchorObjectId": 652194
+            },
+            {
+              "types": [
+                16952,
+                16938,
+                16934
+              ],
+              "count": 4,
+              "range": 94630,
+              "required": false,
+              "anchorObjectId": 652194
+            }
+          ]
+        },
+        {
+          "roomId": 14981,
+          "groups": [
+            {
+              "types": [
+                16940,
+                16953
+              ],
+              "count": 3,
+              "range": 102198,
+              "required": true,
+              "anchorObjectId": 652191
+            },
+            {
+              "types": [
+                23980,
+                23981
+              ],
+              "count": 2,
+              "range": 102198,
+              "required": true,
+              "anchorObjectId": 652191
+            },
+            {
+              "types": [
+                24099
+              ],
+              "count": 3,
+              "range": 102198,
+              "required": true,
+              "anchorObjectId": 652191
+            },
+            {
+              "types": [
+                16941,
+                16952,
+                16938
+              ],
+              "count": 2,
+              "range": 102198,
+              "required": true,
+              "anchorObjectId": 652191
+            },
+            {
+              "types": [
+                16166
+              ],
+              "count": 1,
+              "range": 102198,
+              "required": true,
+              "anchorObjectId": 652191,
+              "lootTypeId": 25373,
+              "lootQuantity": 10
+            }
+          ],
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 50000000
+        }
+      ]
+    },
+    {
+      "missionId": 2404,
+      "level": 4,
+      "difficulty": 500,
+      "storyline": false,
+      "deadspace": true,
+      "offerOrder": 1,
+      "source": "https://wiki.eveuniversity.org/Unauthorized_Military_Presence_(Gallente_Federation)_(Level_4)",
+      "sourceRevision": "oldid=198221; EVE-Survival UnauthorizedMilitaryPresence4ga; build-3662168",
+      "rooms": [
+        {
+          "roomId": 14984,
+          "entryObjectId": 652251
+        },
+        {
+          "roomId": 14985,
+          "entryObjectId": 652269
+        }
+      ],
+      "gates": [
+        {
+          "fromObjectId": 652252,
+          "destinationRoomId": 14985,
+          "requiresClear": false
+        }
+      ],
+      "waves": [
+        {
+          "roomId": 14984,
+          "groups": [
+            {
+              "types": [
+                25127
+              ],
+              "count": 2,
+              "range": 33976,
+              "required": false,
+              "anchorObjectId": 652252
+            },
+            {
+              "types": [
+                25158,
+                25160
+              ],
+              "count": 3,
+              "range": 33976,
+              "required": false,
+              "anchorObjectId": 652252
+            },
+            {
+              "types": [
+                25167,
+                25168
+              ],
+              "count": 2,
+              "range": 24522,
+              "required": false,
+              "anchorObjectId": 652268
+            }
+          ]
+        },
+        {
+          "roomId": 14985,
+          "groups": [
+            {
+              "types": [
+                25120,
+                25118
+              ],
+              "count": 2,
+              "range": 77097,
+              "required": false,
+              "anchorObjectId": 652315
+            },
+            {
+              "types": [
+                25158,
+                25160
+              ],
+              "count": 3,
+              "range": 77097,
+              "required": false,
+              "anchorObjectId": 652315
+            },
+            {
+              "types": [
+                25167,
+                25168
+              ],
+              "count": 3,
+              "range": 77097,
+              "required": false,
+              "anchorObjectId": 652315
+            },
+            {
+              "types": [
+                25112
+              ],
+              "count": 1,
+              "range": 77014,
+              "required": false,
+              "anchorObjectId": 652282
+            },
+            {
+              "types": [
+                25145
+              ],
+              "count": 2,
+              "range": 77014,
+              "required": false,
+              "anchorObjectId": 652282
+            },
+            {
+              "types": [
+                25152,
+                25150,
+                25158,
+                25160
+              ],
+              "count": 8,
+              "range": 77014,
+              "required": false,
+              "anchorObjectId": 652282
+            },
+            {
+              "types": [
+                25187,
+                25188
+              ],
+              "count": 4,
+              "range": 77014,
+              "required": false,
+              "anchorObjectId": 652282
+            },
+            {
+              "types": [
+                25120,
+                25118
+              ],
+              "count": 3,
+              "range": 102198,
+              "required": true,
+              "anchorObjectId": 652279
+            },
+            {
+              "types": [
+                25129
+              ],
+              "count": 1,
+              "range": 102198,
+              "required": true,
+              "anchorObjectId": 652279
+            },
+            {
+              "types": [
+                25154,
+                25161,
+                25162,
+                25156
+              ],
+              "count": 6,
+              "range": 102198,
+              "required": true,
+              "anchorObjectId": 652279
+            },
+            {
+              "types": [
+                25127
+              ],
+              "count": 1,
+              "range": 102198,
+              "required": true,
+              "anchorObjectId": 652279
+            },
+            {
+              "types": [
+                25190
+              ],
+              "count": 1,
+              "range": 102198,
+              "required": true,
+              "anchorObjectId": 652279
+            },
+            {
+              "types": [
+                16160
+              ],
+              "count": 1,
+              "range": 102198,
+              "required": true,
+              "anchorObjectId": 652279,
+              "lootTypeId": 3810,
+              "lootQuantity": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "missionId": 2389,
+      "level": 1,
+      "difficulty": 500,
+      "storyline": false,
+      "deadspace": true,
+      "offerOrder": 1,
+      "source": "https://wiki.eveuniversity.org/Unauthorized_Military_Presence_(Guristas_Pirates)_(Level_1)",
+      "sourceRevision": "oldid=192175; EVE-Survival 2012-07-14 roster and 2018-07-27 transport blitz",
+      "rooms": [
+        {
+          "roomId": 14879,
+          "entryObjectId": 647162
+        },
+        {
+          "roomId": 14881,
+          "entryObjectId": 647318
+        },
+        {
+          "roomId": 14880,
+          "entryObjectId": 647164
+        }
+      ],
+      "gates": [
+        {
+          "fromObjectId": 647163,
+          "destinationRoomId": 14881,
+          "requiresClear": false
+        },
+        {
+          "fromObjectId": 647319,
+          "destinationRoomId": 14880,
+          "requiresClear": false
+        }
+      ],
+      "waves": [
+        {
+          "roomId": 14881,
+          "groups": [
+            {
+              "types": [
+                16981
+              ],
+              "count": 3,
+              "range": 18520,
+              "required": false,
+              "anchorObjectId": 647411
+            },
+            {
+              "types": [
+                16994
+              ],
+              "count": 1,
+              "range": 18520,
+              "required": false,
+              "anchorObjectId": 647411
+            },
+            {
+              "types": [
+                16997
+              ],
+              "count": 1,
+              "range": 18520,
+              "required": false,
+              "anchorObjectId": 647411
+            }
+          ]
+        },
+        {
+          "roomId": 14881,
+          "groups": [
+            {
+              "types": [
+                16981
+              ],
+              "count": 4,
+              "range": 11871,
+              "required": false,
+              "anchorObjectId": 647319
+            },
+            {
+              "types": [
+                16994
+              ],
+              "count": 2,
+              "range": 11871,
+              "required": false,
+              "anchorObjectId": 647319
+            }
+          ],
+          "trigger": "NpcDestroyed",
+          "deathTrigger": {
+            "sourceWave": 0,
+            "npcTypeId": 16997
+          }
+        },
+        {
+          "roomId": 14880,
+          "groups": [
+            {
+              "types": [
+                16987
+              ],
+              "count": 1,
+              "range": 26898,
+              "required": false,
+              "anchorObjectId": 647223
+            },
+            {
+              "types": [
+                17002
+              ],
+              "count": 1,
+              "range": 26898,
+              "required": false,
+              "anchorObjectId": 647223
+            }
+          ]
+        },
+        {
+          "roomId": 14880,
+          "groups": [
+            {
+              "types": [
+                16994
+              ],
+              "count": 2,
+              "range": 55616,
+              "required": false,
+              "anchorObjectId": 647317
+            },
+            {
+              "types": [
+                16981
+              ],
+              "count": 2,
+              "range": 55616,
+              "required": false,
+              "anchorObjectId": 647317
+            },
+            {
+              "types": [
+                16996
+              ],
+              "count": 1,
+              "range": 55616,
+              "required": false,
+              "anchorObjectId": 647317
+            },
+            {
+              "types": [
+                16997
+              ],
+              "count": 1,
+              "range": 55616,
+              "required": false,
+              "anchorObjectId": 647317
+            },
+            {
+              "types": [
+                16169
+              ],
+              "count": 1,
+              "range": 55616,
+              "required": true,
+              "anchorObjectId": 647317,
+              "lootTypeId": 25373,
+              "lootQuantity": 10
+            }
+          ],
+          "trigger": "NpcDestroyed",
+          "deathTrigger": {
+            "sourceWave": 2,
+            "npcTypeId": 17002
+          }
+        }
+      ]
+    },
+    {
+      "missionId": 2395,
+      "level": 2,
+      "difficulty": 500,
+      "storyline": false,
+      "deadspace": true,
+      "offerOrder": 1,
+      "source": "https://wiki.eveuniversity.org/Unauthorized_Military_Presence_(Ammatar_Mandate)_(Level_2)",
+      "sourceRevision": "oldid=230469; build-3662168 Marines objective and native briefing",
+      "rooms": [
+        {
+          "roomId": 14978,
+          "entryObjectId": 651944
+        },
+        {
+          "roomId": 14979,
+          "entryObjectId": 651945
+        }
+      ],
+      "gates": [
+        {
+          "fromObjectId": 651943,
+          "destinationRoomId": 14979,
+          "requiresClear": false
+        }
+      ],
+      "waves": [
+        {
+          "roomId": 14979,
+          "groups": [
+            {
+              "types": [
+                11663,
+                14482,
+                14352
+              ],
+              "count": 6,
+              "range": 31614,
+              "required": false,
+              "anchorObjectId": 652060
+            },
+            {
+              "types": [
+                11663,
+                14482,
+                14352
+              ],
+              "count": 6,
+              "range": 46849,
+              "required": false,
+              "anchorObjectId": 652082
+            },
+            {
+              "types": [
+                11663,
+                14482,
+                14352
+              ],
+              "count": 6,
+              "range": 56117,
+              "required": true,
+              "anchorObjectId": 652038
+            },
+            {
+              "types": [
+                16164
+              ],
+              "count": 1,
+              "range": 56117,
+              "required": true,
+              "anchorObjectId": 652038,
+              "lootTypeId": 3810,
+              "lootQuantity": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "missionId": 2399,
+      "level": 3,
+      "difficulty": 500,
+      "storyline": false,
+      "deadspace": true,
+      "offerOrder": 1,
+      "source": "https://wiki.eveuniversity.org/Unauthorized_Military_Presence_(Serpentis)",
+      "sourceRevision": "oldid=231945; EVE-Survival UnauthorizedMilitaryPresence3se 2021-11-08",
+      "rooms": [
+        {
+          "roomId": 15048,
+          "entryObjectId": 654043
+        },
+        {
+          "roomId": 15049,
+          "entryObjectId": 654044
+        }
+      ],
+      "gates": [
+        {
+          "fromObjectId": 654042,
+          "destinationRoomId": 15049,
+          "requiresClear": false
+        }
+      ],
+      "waves": [
+        {
+          "roomId": 15048,
+          "groups": [
+            {
+              "types": [
+                17120,
+                17116
+              ],
+              "count": 4,
+              "range": 30125,
+              "required": false,
+              "anchorObjectId": 654042
+            }
+          ]
+        },
+        {
+          "roomId": 15049,
+          "groups": [
+            {
+              "types": [
+                17120,
+                17116
+              ],
+              "count": 4,
+              "range": 36756,
+              "required": false,
+              "anchorObjectId": 654251
+            },
+            {
+              "types": [
+                17039,
+                17042,
+                17112,
+                17114
+              ],
+              "count": 4,
+              "range": 36756,
+              "required": false,
+              "anchorObjectId": 654251
+            },
+            {
+              "types": [
+                17120,
+                17116
+              ],
+              "count": 5,
+              "range": 90163,
+              "required": false,
+              "anchorObjectId": 654225
+            },
+            {
+              "types": [
+                17044,
+                17111,
+                17033,
+                17110
+              ],
+              "count": 4,
+              "range": 90163,
+              "required": false,
+              "anchorObjectId": 654225
+            },
+            {
+              "types": [
+                16168
+              ],
+              "count": 1,
+              "range": 90163,
+              "required": true,
+              "anchorObjectId": 654225,
+              "lootTypeId": 25373,
+              "lootQuantity": 10
+            },
+            {
+              "types": [
+                17120,
+                17116
+              ],
+              "count": 5,
+              "range": 90607,
+              "required": false,
+              "anchorObjectId": 654224
+            },
+            {
+              "types": [
+                17039,
+                17112,
+                17114
+              ],
+              "count": 4,
+              "range": 90607,
+              "required": false,
+              "anchorObjectId": 654224
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "missionId": 2403,
+      "level": 4,
+      "difficulty": 500,
+      "storyline": false,
+      "deadspace": true,
+      "offerOrder": 1,
+      "source": "https://wiki.eveuniversity.org/Unauthorized_Military_Presence_(Angel_Cartel)_(Level_4)",
+      "sourceRevision": "oldid=230471; EVE-Survival UnauthorizedMilitaryPresence4an",
+      "rooms": [
+        {
+          "roomId": 15052,
+          "entryObjectId": 654472
+        },
+        {
+          "roomId": 15053,
+          "entryObjectId": 654490
+        }
+      ],
+      "gates": [
+        {
+          "fromObjectId": 654473,
+          "destinationRoomId": 15053,
+          "requiresClear": true
+        }
+      ],
+      "waves": [
+        {
+          "roomId": 15052,
+          "groups": [
+            {
+              "types": [
+                23976,
+                23975
+              ],
+              "count": 2,
+              "range": 33976,
+              "required": true,
+              "anchorObjectId": 654473
+            },
+            {
+              "types": [
+                24004,
+                23999
+              ],
+              "count": 2,
+              "range": 33976,
+              "required": true,
+              "anchorObjectId": 654473
+            },
+            {
+              "types": [
+                16896,
+                16891
+              ],
+              "count": 3,
+              "range": 24522,
+              "required": true,
+              "anchorObjectId": 654489
+            }
+          ]
+        },
+        {
+          "roomId": 15053,
+          "groups": [
+            {
+              "types": [
+                16882
+              ],
+              "count": 2,
+              "range": 77014,
+              "required": false,
+              "anchorObjectId": 654503
+            },
+            {
+              "types": [
+                24038,
+                24037
+              ],
+              "count": 1,
+              "range": 77014,
+              "required": false,
+              "anchorObjectId": 654503
+            },
+            {
+              "types": [
+                16880
+              ],
+              "count": 6,
+              "range": 77014,
+              "required": false,
+              "anchorObjectId": 654503
+            },
+            {
+              "types": [
+                23999
+              ],
+              "count": 1,
+              "range": 77014,
+              "required": false,
+              "anchorObjectId": 654503
+            },
+            {
+              "types": [
+                16892,
+                16893
+              ],
+              "count": 4,
+              "range": 77014,
+              "required": false,
+              "anchorObjectId": 654503
+            },
+            {
+              "types": [
+                16882
+              ],
+              "count": 2,
+              "range": 82103,
+              "required": false,
+              "anchorObjectId": 654506
+            },
+            {
+              "types": [
+                16881
+              ],
+              "count": 3,
+              "range": 82103,
+              "required": false,
+              "anchorObjectId": 654506
+            },
+            {
+              "types": [
+                24004,
+                23999
+              ],
+              "count": 2,
+              "range": 82103,
+              "required": false,
+              "anchorObjectId": 654506
+            },
+            {
+              "types": [
+                16878
+              ],
+              "count": 3,
+              "range": 102198,
+              "required": true,
+              "anchorObjectId": 654500
+            },
+            {
+              "types": [
+                24111,
+                16889,
+                16898
+              ],
+              "count": 6,
+              "range": 102198,
+              "required": true,
+              "anchorObjectId": 654500
+            },
+            {
+              "types": [
+                16899,
+                16900
+              ],
+              "count": 2,
+              "range": 102198,
+              "required": true,
+              "anchorObjectId": 654500
+            },
+            {
+              "types": [
+                16165
+              ],
+              "count": 1,
+              "range": 102198,
+              "required": true,
+              "anchorObjectId": 654500,
+              "lootTypeId": 25373,
+              "lootQuantity": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "missionId": 2405,
+      "level": 4,
+      "difficulty": 500,
+      "storyline": false,
+      "deadspace": true,
+      "offerOrder": 1,
+      "source": "https://wiki.eveuniversity.org/Unauthorized_Military_Presence_(Caldari)",
+      "sourceRevision": "oldid=198472; EVE-Survival 2022-06-05 group rule and militarypresence4ca-2.jpg transport cohort",
+      "rooms": [
+        {
+          "roomId": 14982,
+          "entryObjectId": 652201
+        },
+        {
+          "roomId": 14983,
+          "entryObjectId": 652219
+        }
+      ],
+      "gates": [
+        {
+          "fromObjectId": 652202,
+          "destinationRoomId": 14983,
+          "requiresClear": false
+        }
+      ],
+      "waves": [
+        {
+          "roomId": 14982,
+          "groups": [
+            {
+              "types": [
+                25011
+              ],
+              "count": 2,
+              "range": 24522,
+              "required": false,
+              "anchorObjectId": 652218
+            },
+            {
+              "types": [
+                25008
+              ],
+              "count": 2,
+              "range": 24522,
+              "required": false,
+              "anchorObjectId": 652218
+            },
+            {
+              "types": [
+                25007
+              ],
+              "count": 1,
+              "range": 24522,
+              "required": false,
+              "anchorObjectId": 652218
+            },
+            {
+              "types": [
+                25056
+              ],
+              "count": 1,
+              "range": 33976,
+              "required": false,
+              "anchorObjectId": 652202
+            },
+            {
+              "types": [
+                25022
+              ],
+              "count": 1,
+              "range": 33976,
+              "required": false,
+              "anchorObjectId": 652202
+            },
+            {
+              "types": [
+                25008
+              ],
+              "count": 1,
+              "range": 33976,
+              "required": false,
+              "anchorObjectId": 652202
+            },
+            {
+              "types": [
+                25007
+              ],
+              "count": 2,
+              "range": 33976,
+              "required": false,
+              "anchorObjectId": 652202
+            },
+            {
+              "types": [
+                25024
+              ],
+              "count": 1,
+              "range": 33976,
+              "required": false,
+              "anchorObjectId": 652202
+            }
+          ]
+        },
+        {
+          "roomId": 14983,
+          "groups": [
+            {
+              "types": [
+                25041
+              ],
+              "count": 1,
+              "range": 77014,
+              "required": false,
+              "anchorObjectId": 652232
+            },
+            {
+              "types": [
+                25054
+              ],
+              "count": 2,
+              "range": 77014,
+              "required": false,
+              "anchorObjectId": 652232
+            },
+            {
+              "types": [
+                25048
+              ],
+              "count": 2,
+              "range": 77014,
+              "required": false,
+              "anchorObjectId": 652232
+            },
+            {
+              "types": [
+                25046
+              ],
+              "count": 2,
+              "range": 77014,
+              "required": false,
+              "anchorObjectId": 652232
+            },
+            {
+              "types": [
+                25007
+              ],
+              "count": 4,
+              "range": 77014,
+              "required": false,
+              "anchorObjectId": 652232
+            },
+            {
+              "types": [
+                25083
+              ],
+              "count": 2,
+              "range": 77014,
+              "required": false,
+              "anchorObjectId": 652232
+            },
+            {
+              "types": [
+                25042
+              ],
+              "count": 1,
+              "range": 77014,
+              "required": false,
+              "anchorObjectId": 652232
+            },
+            {
+              "types": [
+                25015
+              ],
+              "count": 1,
+              "range": 82368,
+              "required": false,
+              "anchorObjectId": 652233
+            },
+            {
+              "types": [
+                25007
+              ],
+              "count": 5,
+              "range": 82368,
+              "required": false,
+              "anchorObjectId": 652233
+            },
+            {
+              "types": [
+                25013
+              ],
+              "count": 1,
+              "range": 82368,
+              "required": false,
+              "anchorObjectId": 652233
+            },
+            {
+              "types": [
+                25054
+              ],
+              "count": 4,
+              "range": 82368,
+              "required": false,
+              "anchorObjectId": 652233
+            },
+            {
+              "types": [
+                25064
+              ],
+              "count": 1,
+              "range": 82368,
+              "required": false,
+              "anchorObjectId": 652233
+            },
+            {
+              "types": [
+                25056
+              ],
+              "count": 1,
+              "range": 82368,
+              "required": false,
+              "anchorObjectId": 652233
+            },
+            {
+              "types": [
+                25022
+              ],
+              "count": 2,
+              "range": 102198,
+              "required": true,
+              "anchorObjectId": 652229
+            },
+            {
+              "types": [
+                25024
+              ],
+              "count": 1,
+              "range": 102198,
+              "required": true,
+              "anchorObjectId": 652229
+            },
+            {
+              "types": [
+                25052
+              ],
+              "count": 2,
+              "range": 102198,
+              "required": true,
+              "anchorObjectId": 652229
+            },
+            {
+              "types": [
+                25015
+              ],
+              "count": 2,
+              "range": 102198,
+              "required": true,
+              "anchorObjectId": 652229
+            },
+            {
+              "types": [
+                25013
+              ],
+              "count": 1,
+              "range": 102198,
+              "required": true,
+              "anchorObjectId": 652229
+            },
+            {
+              "types": [
+                25057
+              ],
+              "count": 1,
+              "range": 102198,
+              "required": true,
+              "anchorObjectId": 652229
+            },
+            {
+              "types": [
+                25058
+              ],
+              "count": 1,
+              "range": 102198,
+              "required": true,
+              "anchorObjectId": 652229
+            },
+            {
+              "types": [
+                25050
+              ],
+              "count": 2,
+              "range": 102198,
+              "required": true,
+              "anchorObjectId": 652229
+            },
+            {
+              "types": [
+                25085
+              ],
+              "count": 1,
+              "range": 102198,
+              "required": true,
+              "anchorObjectId": 652229
+            },
+            {
+              "types": [
+                16162
+              ],
+              "count": 2,
+              "range": 102198,
+              "required": true,
+              "anchorObjectId": 652229,
+              "lootTypeId": 3810,
+              "lootQuantity": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
       "missionId": 937,
       "level": 1,
       "difficulty": 500,

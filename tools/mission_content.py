@@ -11,6 +11,7 @@ from collections import Counter
 from math import dist
 from pathlib import Path
 from mission_fixed_agents import data_center_definitions
+from mission_unauthorized import unauthorized_military_presence_definitions
 
 # Build-3662168 destructible Habitat; the similarly named scenery is not an objective.
 HABITAT_TYPE = 19715
@@ -1143,6 +1144,7 @@ def extend(db, missions, group):
     missions.extend(drone_gas_mining_definitions(db, group))
     missions.extend(war_situation_definitions(db, group))
     missions.extend(cargo_delivery_definitions(db, group))
+    missions.extend(unauthorized_military_presence_definitions(db, group, source))
     admitted = {m['missionId'] for m in missions}
     encounters = {tuple(sorted(source(db, 'client/missions', m['missionId'])['killMission'].items())): m
                   for m in missions if m['waves'] and not m.get('mining') and not m.get('chain')}

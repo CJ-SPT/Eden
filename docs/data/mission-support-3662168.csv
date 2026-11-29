@@ -1025,23 +1025,23 @@ missionId,name,template,status,reason
 2386,Police Invasion,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 2387,Police Invasion,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 2388,Police Invasion,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2389,Unauthorized Military Presence,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
+2389,Unauthorized Military Presence,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 2390,Unauthorized Military Presence,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 2391,The Score,BasicKillMission,admitted,Catalog cargo or reviewed encounter
-2392,Unauthorized Military Presence,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
+2392,Unauthorized Military Presence,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 2393,Unauthorized Military Presence,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 2394,Unauthorized Military Presence,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2395,Unauthorized Military Presence,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2396,Unauthorized Military Presence,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2397,Unauthorized Military Presence,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
+2395,Unauthorized Military Presence,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2396,Unauthorized Military Presence,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2397,Unauthorized Military Presence,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 2398,Unauthorized Military Presence,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2399,Unauthorized Military Presence,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
+2399,Unauthorized Military Presence,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 2400,Unauthorized Military Presence,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 2401,Unauthorized Military Presence,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2402,Unauthorized Military Presence,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2403,Unauthorized Military Presence,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2404,Unauthorized Military Presence,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2405,Unauthorized Military Presence,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
+2402,Unauthorized Military Presence,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2403,Unauthorized Military Presence,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2404,Unauthorized Military Presence,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2405,Unauthorized Military Presence,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 2407,The Score,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 2408,The Score,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 2409,The Score,BasicKillMission,blocked,Requires verified NPC roster and objective scripts

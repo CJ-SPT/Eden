@@ -70,6 +70,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Agent missions and research
 
+- [Unauthorized Military Presence](protocol/agents.md#unauthorized-military-presence--november-29-2026)
 - [Cargo Delivery warehouse ambushes](protocol/agents.md#cargo-delivery-warehouse-ambushes--november-29-2026)
 - [Attack of the Drones](protocol/agents.md#attack-of-the-drones--november-29-2026)
 - [Black Market Hub and Disgruntled Employee](protocol/agents.md#black-market-hub-and-disgruntled-employee--november-29-2026)

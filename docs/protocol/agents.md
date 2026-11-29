@@ -2,6 +2,87 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Unauthorized Military Presence — November 29, 2026
+
+Ten build-3662168 `BasicKillMission` records bind to their own dungeons, transport hulls, and ten-unit cargo objectives.
+The transport wreck carries the native shipment. The mission requires the listed enemies and cargo at the agent.
+Native gate objects bind the room order. Angel level four locks its first gate until all seven entrance guards are
+destroyed. The Gallente level-one gates use default open access, and both combat pockets count toward completion.
+
+| Record | Faction and level | Dungeon | Required combat | Cargo |
+| --- | --- | --- | --- | --- |
+| 2389 | Guristas 1 | 943 | Transport after the final-pocket trigger | Militants |
+| 2392 | Gallente 1 | 945 | All 25 ships across both combat pockets | Marines |
+| 2395 | Ammatar 2 | 940 | Transport and six escorts | Marines |
+| 2396 | Angel 2 | 873 | Timed transport and six escorts | Militants |
+| 2397 | Blood Raider 2 | 939 | Transport and six escorts | Militants |
+| 2399 | Serpentis 3 | 953 | Transport | Militants |
+| 2402 | Blood Raider 4 | 902 | Timed transport and ten escorts | Militants |
+| 2403 | Angel 4 | 961 | Seven entrance guards, then the transport and eleven escorts | Militants |
+| 2404 | Gallente 4 | 960 | Transport and twelve escorts | Marines |
+| 2405 | Caldari 4 | 959 | Two transports and thirteen escorts | Marines |
+
+The Guristas level-one roster uses the documented Invader and Saboteur death triggers. The two gates are open.
+The second trigger launches the required transport while its escort ships stay optional. The Serpentis level-three
+transport alone meets the combat requirement, consistent with the latest blitz report. Its spawn uses the pinned
+Solar Harvester anchor, about 90 km from entry, which carries the distinct convoy grouping.
+[Guristas dated reports](https://eve-survival.org/wikka.php?show_comments=1&wakka=UnauthorizedMilitaryPresence1gu) ·
+[Serpentis revision 231945](https://wiki.eveuniversity.org/Unauthorized_Military_Presence_(Serpentis))
+
+The level-two Angel convoy arrives 20 seconds after entering its pocket. Level-four Blood Raider reports describe a
+short delay. Eden models five seconds and keeps the reported optional force together at the Holy Dome. Those reports
+give the combined roster for that cluster. The level-four Angel gate follows the April 2026 report. Older pilots
+reported an unlocked gate. For Caldari level four, the original overview image separates the far transport cohort
+from nearer groups. Eden uses the later requirement to clear the whole cohort and its standard single shipment in
+the last transport wreck.
+[Level-two Angel revision 231149](https://wiki.eveuniversity.org/Unauthorized_Military_Presence_(Angel_Cartel)_(Level_2)) ·
+[Level-four Blood Raider report](https://wiki.eveuniversity.org/Unauthorized_Military_Presence_(Blood_Raiders)_(Level_4)) ·
+[Level-four Angel revision 230471](https://wiki.eveuniversity.org/Unauthorized_Military_Presence_(Angel_Cartel)_(Level_4)) ·
+[Caldari report](https://eve-survival.org/wikka.php?wakka=UnauthorizedMilitaryPresence4ca) ·
+[Caldari entrance overview](https://eve-survival.org/missions/militarypresence4ca-1.jpg) ·
+[Caldari transport overview](https://eve-survival.org/missions/militarypresence4ca-2.jpg)
+
+The Ammatar level-two and Gallente level-four cargo follows the pinned Marines objective and briefing. Some
+reports call the cargo Militants. The local EVE.js packs mark the family provisional. For example, the Blood
+Raider level-four pack chooses a Corpus Apostle carrier. Eden binds the reported Blood Raider Personnel Transport
+and uses the pinned encounter geometry. These variants use Eden's shared NPC acquisition and incidental loot rules.
+[Mission reports by faction](https://wiki.eveuniversity.org/Unauthorized_Military_Presence) ·
+[EVE.js pack revisions](#mission-layout-corrections--november-9-2026)
+
+Six other catalog rows remain unresolved. Mordu level one needs the transport base hull and Sabre damage trigger.
+Guristas level three needs its independent group attack and clear triggers. The remaining Amarr, Minmatar, and
+Caldari variants need rosters and objective evidence tied to their own dungeons.
+
+### Automated validation
+
+The final exact run matched 14 cases in `Eden.Protocol.Tests.Agents.MissionContentTests`. The feature build took
+11.51 seconds with zero warnings or errors. All 14 passed in 21.29 seconds.
+
+- `UnauthorizedMilitaryPresenceUsesPinnedGatesAndTransportWreckForTurnIn`
+- `UnauthorizedMilitaryPresenceGuristasReinforcementsStayLocalAndSurviveCheckpoint`
+- `UnauthorizedMilitaryPresenceTimedConvoyKeepsItsRoomArrivalDeadlineAcrossCheckpoint`
+- `ExpandedContentLoadsEveryDefinitionAndCorrectsNuisanceFactionRosters`
+
+The cases exercise the native gate sequence, required guards, wreck inventory and one-time payment for all ten
+records. The checkpoint cases verify the two convoy deadlines and room-local kill triggers. All 39 Python policy
+tests passed across the mission, catalog, and formatting suites. Re-export from the read-only catalog reproduced
+the manifest, audit, and fixture byte for byte in 4.10 seconds. The fixture added 101 types and 337 source records.
+
+The solution built with zero warnings or errors. All **234 affected .NET cases passed in 166.90 seconds**.
+The filter matched `MissionGateTests`, `MissionGateAccessTests`, `MissionLayoutTests`, `MissionSpawnClearanceTests`,
+`MissionReinforcementTests`, `MissionHealthWaveTests`, `MissionRetrievalTests`, `MissionEncounterTests`, and
+`MissionStructureTests`. It also matched the `MissionContentTests.UnauthorizedMilitaryPresence` prefix, the exact
+catalog load above, and `EveryNewCombatVariantHasWorkingObjectivesCargoAndExactlyOnceTurnIn`.
+`Format.ps1 -Check` and `git diff --check` passed.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
 ## Cargo Delivery warehouse ambushes — November 29, 2026
 
 The build-3662168 catalog contains sixteen `BasicKillMission` records in eight exact encounter pairs. Each pair
