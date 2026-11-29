@@ -70,6 +70,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Agent missions and research
 
+- [Black Market Hub and Disgruntled Employee](protocol/agents.md#black-market-hub-and-disgruntled-employee--november-29-2026)
 - [War Situation](protocol/agents.md#war-situation--november-29-2026)
 - [Tidings of Conflict](protocol/agents.md#tidings-of-conflict--november-29-2026)
 - [Like Drones to a Cloud](protocol/agents.md#like-drones-to-a-cloud--november-29-2026)

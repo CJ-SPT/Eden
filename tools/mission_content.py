@@ -550,6 +550,44 @@ def extend(db, missions, group):
          group('Blood Raider Sentry Gun', 6, 27500, required=False),
          group('Blood Heavy Missile Battery', 6, 27500, required=False)])
 
+    black_market = source(db, 'client/missions', 1236)['killMission']
+    dungeon = source(db, 'client/dungeons', black_market['dungeonID'])
+    first_pocket, second_pocket = 15376, 15375
+    rooms = [(15374, 673101), (first_pocket, 673150), (second_pocket, 673102)]
+    gates = (673100, 673162)
+    tower, bestower = 673103, 673146
+    native_rooms = dungeon['rooms']
+    targets = native_rooms.get(str(second_pocket), {}).get('objects', {})
+    if (black_market != dict(dungeonID=325, objectiveTypeID=16044, objectiveQuantity=10)
+            or dungeon['difficulty'] != 3 or dungeon['factionID'] != 500021
+            or dungeon['entryObjectID'] != rooms[0][1] or len(native_rooms) != len(rooms)
+            or [g['fromObjectID'] for g in dungeon['connections']] != list(gates)
+            or any(str(entry) not in native_rooms[str(rid)]['objects'] for rid, entry in rooms)
+            or any(str(gate) not in native_rooms[str(rid)]['objects'] for (rid, _), gate in zip(rooms, gates))
+            or targets.get(str(tower), {}).get('typeID') != 17778 or targets.get(str(bestower), {}).get('typeID') != 17626):
+        raise ValueError('Unreviewed Black Market Hub topology or retrieval objective')
+    missions.append(dict(
+        missionId=1236, level=3, difficulty=500, storyline=False, offerOrder=1,
+        source='https://wiki.eveuniversity.org/The_Black_Market_Hub',
+        sourceRevision='oldid=205335; EVE-Survival BlackMarketHub3',
+        rooms=[dict(roomId=rid, entryObjectId=entry) for rid, entry in rooms],
+        gates=[dict(fromObjectId=gates[0], destinationRoomId=first_pocket),
+               dict(fromObjectId=gates[1], destinationRoomId=second_pocket, requiresClear=True)],
+        structures=[dict(objectId=tower), dict(objectId=bestower, required=True, completesMission=True,
+                                              drop=dict(typeId=black_market['objectiveTypeID'],
+                                                        quantity=black_market['objectiveQuantity']))],
+        waves=[
+            dict(roomId=first_pocket, groups=[
+                group('Mercenary Elite Fighter', 2, 11000), group('Mercenary Commander', 2, 11000),
+                group('Mercenary Commander', 3, 57500), group('Mercenary Commander', 3, 62500),
+                group('Caldari Heavy Missile Battery', 4, 60000, required=False)]),
+            dict(roomId=second_pocket, groups=[
+                group('Mercenary Elite Fighter', 2, 22000, required=False),
+                group('Mercenary Commander', 2, 22000, required=False),
+                group('Tower Sentry Caldari I', 1, 22000, required=False),
+                group('Tower Sentry Caldari II', 1, 22000, required=False)]),
+        ]))
+
     hidden = [
         (1227, 500020, 'Serpentis', 1, 192024, 590136, [('Coreli Initiate', 12, 15000)]),
         (1228, 500010, 'Guristas_Pirates', 1, 192019, 590184, [('Pithi Arrogator/Pithi Imputor', 5, 20000)]),
@@ -600,6 +638,12 @@ def extend(db, missions, group):
                group('Centii Savage/Centii Servant/Centii Slavehunter', 2, 50000)], 46891)
     encounter(919, 500020, 'Eliminate_a_Pirate_Nuisance_(Serpentis)', 191671,
               [group('Coreli Initiate', 2, 4000), group('Coreli Agent/Coreli Spy', 2, 40000)], 53120)
+    # The dated run observed exactly these two optional rogue drones.
+    encounter(921, 500021, 'The_Disgruntled_Employee', 209817,
+              [group('Infester Alvi', 1, 15540, npc_group=805, required=False, enemyFaction=500025),
+               group('Belphegor Apis', 1, 15540, required=False, enemyFaction=500025),
+               group('The Ex-Employee', 1, 36778)], 96977)
+    missions[-1]['sourceRevision'] += '; EVE-Survival DisgruntledEmployee1'
     encounter(894, 500020, 'The_Serpentis_Spies_(Level_2)', 192058,
               [group('Coreli Agent/Coreli Initiate/Coreli Safeguard', 5, 20000), group('Coreli Spy', 3, 70000)], 53179)
     encounter(888, 500010, 'The_Guristas_Spies_(Level_2)', 192010,

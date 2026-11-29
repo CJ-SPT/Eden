@@ -16270,6 +16270,286 @@
       ]
     },
     {
+      "id": 11594,
+      "name": "The Ex-Employee",
+      "groupId": 818,
+      "groupName": "Mission Generic Frigates",
+      "categoryId": 11,
+      "mass": 2250000.0,
+      "radius": 64.0,
+      "capacity": 75.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 100.0
+        },
+        {
+          "id": 37,
+          "value": 520.0
+        },
+        {
+          "id": 51,
+          "value": 2500.0
+        },
+        {
+          "id": 54,
+          "value": 800.0
+        },
+        {
+          "id": 55,
+          "value": 500000.0
+        },
+        {
+          "id": 64,
+          "value": 1.625
+        },
+        {
+          "id": 79,
+          "value": 3500.0
+        },
+        {
+          "id": 103,
+          "value": 0.0
+        },
+        {
+          "id": 105,
+          "value": 0.0
+        },
+        {
+          "id": 114,
+          "value": 0.0
+        },
+        {
+          "id": 116,
+          "value": 1.0
+        },
+        {
+          "id": 117,
+          "value": 3.0
+        },
+        {
+          "id": 118,
+          "value": 0.0
+        },
+        {
+          "id": 158,
+          "value": 4000.0
+        },
+        {
+          "id": 160,
+          "value": 0.3287
+        },
+        {
+          "id": 192,
+          "value": 1.0
+        },
+        {
+          "id": 193,
+          "value": 1.0
+        },
+        {
+          "id": 208,
+          "value": 6.0
+        },
+        {
+          "id": 209,
+          "value": 6.0
+        },
+        {
+          "id": 210,
+          "value": 6.0
+        },
+        {
+          "id": 211,
+          "value": 6.0
+        },
+        {
+          "id": 245,
+          "value": 484.0
+        },
+        {
+          "id": 246,
+          "value": 397.0
+        },
+        {
+          "id": 247,
+          "value": 2500.0
+        },
+        {
+          "id": 250,
+          "value": 0.0
+        },
+        {
+          "id": 252,
+          "value": 0.00125
+        },
+        {
+          "id": 263,
+          "value": 100.0
+        },
+        {
+          "id": 265,
+          "value": 100.0
+        },
+        {
+          "id": 267,
+          "value": 0.4
+        },
+        {
+          "id": 268,
+          "value": 1.0
+        },
+        {
+          "id": 269,
+          "value": 0.75
+        },
+        {
+          "id": 270,
+          "value": 0.65
+        },
+        {
+          "id": 271,
+          "value": 1.0
+        },
+        {
+          "id": 272,
+          "value": 0.4
+        },
+        {
+          "id": 273,
+          "value": 0.6
+        },
+        {
+          "id": 274,
+          "value": 0.8
+        },
+        {
+          "id": 416,
+          "value": 800.0
+        },
+        {
+          "id": 456,
+          "value": 1.0
+        },
+        {
+          "id": 457,
+          "value": 1.0
+        },
+        {
+          "id": 465,
+          "value": 1.0
+        },
+        {
+          "id": 466,
+          "value": 0.3
+        },
+        {
+          "id": 475,
+          "value": 7000.0
+        },
+        {
+          "id": 476,
+          "value": 18500.0
+        },
+        {
+          "id": 479,
+          "value": 500000.0
+        },
+        {
+          "id": 481,
+          "value": 1500.0
+        },
+        {
+          "id": 482,
+          "value": 75.0
+        },
+        {
+          "id": 484,
+          "value": 0.75
+        },
+        {
+          "id": 497,
+          "value": 0.0
+        },
+        {
+          "id": 504,
+          "value": 0.0
+        },
+        {
+          "id": 508,
+          "value": 260.0
+        },
+        {
+          "id": 525,
+          "value": 1.0
+        },
+        {
+          "id": 542,
+          "value": 2.0
+        },
+        {
+          "id": 552,
+          "value": 45.0
+        },
+        {
+          "id": 563,
+          "value": 5.0
+        },
+        {
+          "id": 620,
+          "value": 45.0
+        },
+        {
+          "id": 645,
+          "value": 1.5
+        },
+        {
+          "id": 646,
+          "value": 1.5
+        },
+        {
+          "id": 665,
+          "value": 0.0
+        },
+        {
+          "id": 798,
+          "value": 1.0
+        },
+        {
+          "id": 854,
+          "value": 1.0
+        },
+        {
+          "id": 1648,
+          "value": 1.0
+        },
+        {
+          "id": 1650,
+          "value": 1.0
+        },
+        {
+          "id": 1651,
+          "value": 0.0
+        },
+        {
+          "id": 1652,
+          "value": 1.0
+        },
+        {
+          "id": 1656,
+          "value": 0.7
+        },
+        {
+          "id": 1766,
+          "value": 25.0
+        },
+        {
+          "id": 1855,
+          "value": 50.0
+        }
+      ]
+    },
+    {
       "id": 11597,
       "name": "Kruul",
       "groupId": 817,
@@ -38043,6 +38323,94 @@
       ]
     },
     {
+      "id": 16775,
+      "name": "Caldari Elevator",
+      "groupId": 319,
+      "groupName": "Large Collidable Structure",
+      "categoryId": 11,
+      "mass": 100000.0,
+      "radius": 770.0,
+      "capacity": 10000.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 500.0
+        },
+        {
+          "id": 54,
+          "value": 0.0
+        },
+        {
+          "id": 158,
+          "value": 0.0
+        },
+        {
+          "id": 160,
+          "value": 0.0
+        },
+        {
+          "id": 247,
+          "value": 0.0
+        },
+        {
+          "id": 250,
+          "value": 5.0
+        },
+        {
+          "id": 251,
+          "value": 10.0
+        },
+        {
+          "id": 252,
+          "value": 0.0
+        },
+        {
+          "id": 263,
+          "value": 400.0
+        },
+        {
+          "id": 265,
+          "value": 300.0
+        },
+        {
+          "id": 416,
+          "value": 0.0
+        },
+        {
+          "id": 456,
+          "value": 5.0
+        },
+        {
+          "id": 457,
+          "value": 10.0
+        },
+        {
+          "id": 479,
+          "value": 86400000.0
+        },
+        {
+          "id": 524,
+          "value": 1.0
+        },
+        {
+          "id": 525,
+          "value": 1.0
+        },
+        {
+          "id": 552,
+          "value": 1000.0
+        },
+        {
+          "id": 665,
+          "value": 0.0
+        },
+        {
+          "id": 854,
+          "value": 1.0
+        }
+      ]
+    },
+    {
       "id": 16776,
       "name": "Caldari Junction",
       "groupId": 319,
@@ -38131,6 +38499,94 @@
       ]
     },
     {
+      "id": 16777,
+      "name": "Caldari Lookout",
+      "groupId": 319,
+      "groupName": "Large Collidable Structure",
+      "categoryId": 11,
+      "mass": 100000.0,
+      "radius": 970.0,
+      "capacity": 10000.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 500.0
+        },
+        {
+          "id": 54,
+          "value": 0.0
+        },
+        {
+          "id": 158,
+          "value": 0.0
+        },
+        {
+          "id": 160,
+          "value": 0.0
+        },
+        {
+          "id": 247,
+          "value": 0.0
+        },
+        {
+          "id": 250,
+          "value": 5.0
+        },
+        {
+          "id": 251,
+          "value": 10.0
+        },
+        {
+          "id": 252,
+          "value": 0.0
+        },
+        {
+          "id": 263,
+          "value": 400.0
+        },
+        {
+          "id": 265,
+          "value": 300.0
+        },
+        {
+          "id": 416,
+          "value": 0.0
+        },
+        {
+          "id": 456,
+          "value": 5.0
+        },
+        {
+          "id": 457,
+          "value": 10.0
+        },
+        {
+          "id": 479,
+          "value": 86400000.0
+        },
+        {
+          "id": 524,
+          "value": 1.0
+        },
+        {
+          "id": 525,
+          "value": 1.0
+        },
+        {
+          "id": 552,
+          "value": 1000.0
+        },
+        {
+          "id": 665,
+          "value": 0.0
+        },
+        {
+          "id": 854,
+          "value": 1.0
+        }
+      ]
+    },
+    {
       "id": 16779,
       "name": "Caldari Wall",
       "groupId": 319,
@@ -38138,6 +38594,182 @@
       "categoryId": 11,
       "mass": 100000.0,
       "radius": 350.0,
+      "capacity": 10000.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 300.0
+        },
+        {
+          "id": 54,
+          "value": 0.0
+        },
+        {
+          "id": 158,
+          "value": 0.0
+        },
+        {
+          "id": 160,
+          "value": 0.0
+        },
+        {
+          "id": 247,
+          "value": 0.0
+        },
+        {
+          "id": 250,
+          "value": 5.0
+        },
+        {
+          "id": 251,
+          "value": 10.0
+        },
+        {
+          "id": 252,
+          "value": 0.0
+        },
+        {
+          "id": 263,
+          "value": 200.0
+        },
+        {
+          "id": 265,
+          "value": 200.0
+        },
+        {
+          "id": 416,
+          "value": 0.0
+        },
+        {
+          "id": 456,
+          "value": 5.0
+        },
+        {
+          "id": 457,
+          "value": 10.0
+        },
+        {
+          "id": 479,
+          "value": 86400000.0
+        },
+        {
+          "id": 524,
+          "value": 1.0
+        },
+        {
+          "id": 525,
+          "value": 1.0
+        },
+        {
+          "id": 552,
+          "value": 1000.0
+        },
+        {
+          "id": 665,
+          "value": 0.0
+        },
+        {
+          "id": 854,
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "id": 16780,
+      "name": "Caldari Barricade",
+      "groupId": 319,
+      "groupName": "Large Collidable Structure",
+      "categoryId": 11,
+      "mass": 100000.0,
+      "radius": 584.0,
+      "capacity": 10000.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 300.0
+        },
+        {
+          "id": 54,
+          "value": 0.0
+        },
+        {
+          "id": 158,
+          "value": 0.0
+        },
+        {
+          "id": 160,
+          "value": 0.0
+        },
+        {
+          "id": 247,
+          "value": 0.0
+        },
+        {
+          "id": 250,
+          "value": 5.0
+        },
+        {
+          "id": 251,
+          "value": 10.0
+        },
+        {
+          "id": 252,
+          "value": 0.0
+        },
+        {
+          "id": 263,
+          "value": 200.0
+        },
+        {
+          "id": 265,
+          "value": 200.0
+        },
+        {
+          "id": 416,
+          "value": 0.0
+        },
+        {
+          "id": 456,
+          "value": 5.0
+        },
+        {
+          "id": 457,
+          "value": 10.0
+        },
+        {
+          "id": 479,
+          "value": 86400000.0
+        },
+        {
+          "id": 524,
+          "value": 1.0
+        },
+        {
+          "id": 525,
+          "value": 1.0
+        },
+        {
+          "id": 552,
+          "value": 1000.0
+        },
+        {
+          "id": 665,
+          "value": 0.0
+        },
+        {
+          "id": 854,
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "id": 16782,
+      "name": "Caldari Barrier",
+      "groupId": 319,
+      "groupName": "Large Collidable Structure",
+      "categoryId": 11,
+      "mass": 100000.0,
+      "radius": 623.0,
       "capacity": 10000.0,
       "attributes": [
         {
@@ -40991,6 +41623,94 @@
         {
           "id": 263,
           "value": 10.0
+        },
+        {
+          "id": 265,
+          "value": 1000.0
+        },
+        {
+          "id": 416,
+          "value": 0.0
+        },
+        {
+          "id": 456,
+          "value": 5.0
+        },
+        {
+          "id": 457,
+          "value": 10.0
+        },
+        {
+          "id": 479,
+          "value": 86400000.0
+        },
+        {
+          "id": 524,
+          "value": 1.0
+        },
+        {
+          "id": 525,
+          "value": 1.0
+        },
+        {
+          "id": 552,
+          "value": 1000.0
+        },
+        {
+          "id": 665,
+          "value": 0.0
+        },
+        {
+          "id": 854,
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "id": 16851,
+      "name": "Caldari Deadspace Repair Outpost",
+      "groupId": 319,
+      "groupName": "Large Collidable Structure",
+      "categoryId": 11,
+      "mass": 100000.0,
+      "radius": 220.0,
+      "capacity": 10000.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 3000.0
+        },
+        {
+          "id": 54,
+          "value": 0.0
+        },
+        {
+          "id": 158,
+          "value": 0.0
+        },
+        {
+          "id": 160,
+          "value": 0.0
+        },
+        {
+          "id": 247,
+          "value": 0.0
+        },
+        {
+          "id": 250,
+          "value": 5.0
+        },
+        {
+          "id": 251,
+          "value": 10.0
+        },
+        {
+          "id": 252,
+          "value": 0.0
+        },
+        {
+          "id": 263,
+          "value": 2000.0
         },
         {
           "id": 265,
@@ -73047,6 +73767,438 @@
       ]
     },
     {
+      "id": 17148,
+      "name": "Tower Sentry Caldari II",
+      "groupId": 383,
+      "groupName": "Destructible Sentry Gun",
+      "categoryId": 11,
+      "mass": 1000.0,
+      "radius": 340.0,
+      "capacity": 1000.0,
+      "attributes": [
+        {
+          "id": 6,
+          "value": 0.0
+        },
+        {
+          "id": 9,
+          "value": 1600.0
+        },
+        {
+          "id": 51,
+          "value": 2500.0
+        },
+        {
+          "id": 54,
+          "value": 250000.0
+        },
+        {
+          "id": 55,
+          "value": 500000.0
+        },
+        {
+          "id": 64,
+          "value": 4.0
+        },
+        {
+          "id": 114,
+          "value": 1.0
+        },
+        {
+          "id": 116,
+          "value": 0.0
+        },
+        {
+          "id": 117,
+          "value": 8.0
+        },
+        {
+          "id": 118,
+          "value": 6.0
+        },
+        {
+          "id": 154,
+          "value": 250000.0
+        },
+        {
+          "id": 158,
+          "value": 50000.0
+        },
+        {
+          "id": 160,
+          "value": 0.02
+        },
+        {
+          "id": 192,
+          "value": 8.0
+        },
+        {
+          "id": 193,
+          "value": 1.0
+        },
+        {
+          "id": 208,
+          "value": 100.0
+        },
+        {
+          "id": 209,
+          "value": 100.0
+        },
+        {
+          "id": 210,
+          "value": 100.0
+        },
+        {
+          "id": 211,
+          "value": 100.0
+        },
+        {
+          "id": 245,
+          "value": 366.0
+        },
+        {
+          "id": 247,
+          "value": 250000.0
+        },
+        {
+          "id": 252,
+          "value": 0.0
+        },
+        {
+          "id": 263,
+          "value": 500.0
+        },
+        {
+          "id": 265,
+          "value": 1600.0
+        },
+        {
+          "id": 267,
+          "value": 0.4
+        },
+        {
+          "id": 268,
+          "value": 0.9
+        },
+        {
+          "id": 269,
+          "value": 0.75
+        },
+        {
+          "id": 270,
+          "value": 0.65
+        },
+        {
+          "id": 272,
+          "value": 0.4
+        },
+        {
+          "id": 273,
+          "value": 0.6
+        },
+        {
+          "id": 274,
+          "value": 0.8
+        },
+        {
+          "id": 416,
+          "value": 0.0
+        },
+        {
+          "id": 479,
+          "value": 500000.0
+        },
+        {
+          "id": 481,
+          "value": 50000.0
+        },
+        {
+          "id": 482,
+          "value": 1000.0
+        },
+        {
+          "id": 484,
+          "value": 0.75
+        },
+        {
+          "id": 497,
+          "value": 0.05
+        },
+        {
+          "id": 525,
+          "value": 1.0
+        },
+        {
+          "id": 552,
+          "value": 200.0
+        },
+        {
+          "id": 562,
+          "value": 0.0
+        },
+        {
+          "id": 620,
+          "value": 100.0
+        },
+        {
+          "id": 645,
+          "value": 1.5
+        },
+        {
+          "id": 646,
+          "value": 1.5
+        },
+        {
+          "id": 665,
+          "value": 0.0
+        },
+        {
+          "id": 798,
+          "value": 1.0
+        },
+        {
+          "id": 854,
+          "value": 1.0
+        },
+        {
+          "id": 1648,
+          "value": 1.0
+        },
+        {
+          "id": 1650,
+          "value": 1.0
+        },
+        {
+          "id": 1651,
+          "value": 0.0
+        },
+        {
+          "id": 1652,
+          "value": 1.0
+        },
+        {
+          "id": 1656,
+          "value": 0.5
+        }
+      ]
+    },
+    {
+      "id": 17149,
+      "name": "Tower Sentry Caldari I",
+      "groupId": 383,
+      "groupName": "Destructible Sentry Gun",
+      "categoryId": 11,
+      "mass": 1000.0,
+      "radius": 340.0,
+      "capacity": 1000.0,
+      "attributes": [
+        {
+          "id": 6,
+          "value": 0.0
+        },
+        {
+          "id": 9,
+          "value": 800.0
+        },
+        {
+          "id": 51,
+          "value": 2500.0
+        },
+        {
+          "id": 54,
+          "value": 250000.0
+        },
+        {
+          "id": 55,
+          "value": 500000.0
+        },
+        {
+          "id": 64,
+          "value": 2.5
+        },
+        {
+          "id": 114,
+          "value": 1.0
+        },
+        {
+          "id": 116,
+          "value": 0.0
+        },
+        {
+          "id": 117,
+          "value": 8.0
+        },
+        {
+          "id": 118,
+          "value": 6.0
+        },
+        {
+          "id": 154,
+          "value": 250000.0
+        },
+        {
+          "id": 158,
+          "value": 50000.0
+        },
+        {
+          "id": 160,
+          "value": 0.04
+        },
+        {
+          "id": 192,
+          "value": 8.0
+        },
+        {
+          "id": 193,
+          "value": 1.0
+        },
+        {
+          "id": 208,
+          "value": 100.0
+        },
+        {
+          "id": 209,
+          "value": 100.0
+        },
+        {
+          "id": 210,
+          "value": 100.0
+        },
+        {
+          "id": 211,
+          "value": 100.0
+        },
+        {
+          "id": 245,
+          "value": 368.0
+        },
+        {
+          "id": 247,
+          "value": 250000.0
+        },
+        {
+          "id": 252,
+          "value": 0.0
+        },
+        {
+          "id": 263,
+          "value": 250.0
+        },
+        {
+          "id": 265,
+          "value": 800.0
+        },
+        {
+          "id": 267,
+          "value": 0.4
+        },
+        {
+          "id": 268,
+          "value": 0.9
+        },
+        {
+          "id": 269,
+          "value": 0.75
+        },
+        {
+          "id": 270,
+          "value": 0.65
+        },
+        {
+          "id": 272,
+          "value": 0.4
+        },
+        {
+          "id": 273,
+          "value": 0.6
+        },
+        {
+          "id": 274,
+          "value": 0.8
+        },
+        {
+          "id": 416,
+          "value": 0.0
+        },
+        {
+          "id": 479,
+          "value": 500000.0
+        },
+        {
+          "id": 481,
+          "value": 30000.0
+        },
+        {
+          "id": 482,
+          "value": 1000.0
+        },
+        {
+          "id": 484,
+          "value": 0.75
+        },
+        {
+          "id": 497,
+          "value": 0.05
+        },
+        {
+          "id": 525,
+          "value": 1.0
+        },
+        {
+          "id": 552,
+          "value": 100.0
+        },
+        {
+          "id": 562,
+          "value": 0.0
+        },
+        {
+          "id": 620,
+          "value": 100.0
+        },
+        {
+          "id": 645,
+          "value": 1.5
+        },
+        {
+          "id": 646,
+          "value": 1.5
+        },
+        {
+          "id": 665,
+          "value": 0.0
+        },
+        {
+          "id": 798,
+          "value": 1.0
+        },
+        {
+          "id": 854,
+          "value": 1.0
+        },
+        {
+          "id": 1648,
+          "value": 1.0
+        },
+        {
+          "id": 1650,
+          "value": 1.0
+        },
+        {
+          "id": 1651,
+          "value": 0.0
+        },
+        {
+          "id": 1652,
+          "value": 1.0
+        },
+        {
+          "id": 1656,
+          "value": 0.5
+        }
+      ]
+    },
+    {
       "id": 17153,
       "name": "Tower Sentry Guristas II",
       "groupId": 383,
@@ -78713,6 +79865,238 @@
       ]
     },
     {
+      "id": 17602,
+      "name": "Caldari Heavy Missile Battery",
+      "groupId": 383,
+      "groupName": "Destructible Sentry Gun",
+      "categoryId": 11,
+      "mass": 1000.0,
+      "radius": 371.0,
+      "capacity": 1000.0,
+      "attributes": [
+        {
+          "id": 6,
+          "value": 0.0
+        },
+        {
+          "id": 9,
+          "value": 800.0
+        },
+        {
+          "id": 20,
+          "value": -75.0
+        },
+        {
+          "id": 51,
+          "value": 20000000.0
+        },
+        {
+          "id": 54,
+          "value": 250000.0
+        },
+        {
+          "id": 55,
+          "value": 500000.0
+        },
+        {
+          "id": 64,
+          "value": 3.5
+        },
+        {
+          "id": 114,
+          "value": 0.0
+        },
+        {
+          "id": 116,
+          "value": 0.0
+        },
+        {
+          "id": 117,
+          "value": 0.0
+        },
+        {
+          "id": 118,
+          "value": 0.0
+        },
+        {
+          "id": 154,
+          "value": 250000.0
+        },
+        {
+          "id": 158,
+          "value": 50000.0
+        },
+        {
+          "id": 160,
+          "value": 0.04
+        },
+        {
+          "id": 192,
+          "value": 8.0
+        },
+        {
+          "id": 193,
+          "value": 3.0
+        },
+        {
+          "id": 208,
+          "value": 100.0
+        },
+        {
+          "id": 209,
+          "value": 100.0
+        },
+        {
+          "id": 210,
+          "value": 100.0
+        },
+        {
+          "id": 211,
+          "value": 100.0
+        },
+        {
+          "id": 212,
+          "value": 3.0
+        },
+        {
+          "id": 245,
+          "value": 372.0
+        },
+        {
+          "id": 247,
+          "value": 250000.0
+        },
+        {
+          "id": 252,
+          "value": 0.0
+        },
+        {
+          "id": 263,
+          "value": 500.0
+        },
+        {
+          "id": 265,
+          "value": 1600.0
+        },
+        {
+          "id": 267,
+          "value": 0.4
+        },
+        {
+          "id": 268,
+          "value": 0.9
+        },
+        {
+          "id": 269,
+          "value": 0.75
+        },
+        {
+          "id": 270,
+          "value": 0.65
+        },
+        {
+          "id": 272,
+          "value": 0.4
+        },
+        {
+          "id": 273,
+          "value": 0.6
+        },
+        {
+          "id": 274,
+          "value": 0.8
+        },
+        {
+          "id": 416,
+          "value": 0.0
+        },
+        {
+          "id": 479,
+          "value": 500000.0
+        },
+        {
+          "id": 481,
+          "value": 40000.0
+        },
+        {
+          "id": 482,
+          "value": 1000.0
+        },
+        {
+          "id": 484,
+          "value": 0.75
+        },
+        {
+          "id": 497,
+          "value": 0.1
+        },
+        {
+          "id": 506,
+          "value": 24000.0
+        },
+        {
+          "id": 507,
+          "value": 208.0
+        },
+        {
+          "id": 525,
+          "value": 1.0
+        },
+        {
+          "id": 552,
+          "value": 150.0
+        },
+        {
+          "id": 562,
+          "value": 0.0
+        },
+        {
+          "id": 620,
+          "value": 100.0
+        },
+        {
+          "id": 645,
+          "value": 1.5
+        },
+        {
+          "id": 646,
+          "value": 1.5
+        },
+        {
+          "id": 665,
+          "value": 0.0
+        },
+        {
+          "id": 798,
+          "value": 1.0
+        },
+        {
+          "id": 854,
+          "value": 1.0
+        },
+        {
+          "id": 1648,
+          "value": 1.0
+        },
+        {
+          "id": 1650,
+          "value": 1.0
+        },
+        {
+          "id": 1651,
+          "value": 0.0
+        },
+        {
+          "id": 1652,
+          "value": 1.0
+        },
+        {
+          "id": 1656,
+          "value": 0.5
+        }
+      ]
+    },
+    {
       "id": 17605,
       "name": "Angel Stasis Tower",
       "groupId": 383,
@@ -80257,6 +81641,94 @@
       ]
     },
     {
+      "id": 17626,
+      "name": "Stationary Bestower",
+      "groupId": 319,
+      "groupName": "Large Collidable Structure",
+      "categoryId": 11,
+      "mass": 100000.0,
+      "radius": 400.0,
+      "capacity": 10000.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 600.0
+        },
+        {
+          "id": 54,
+          "value": 0.0
+        },
+        {
+          "id": 158,
+          "value": 0.0
+        },
+        {
+          "id": 160,
+          "value": 0.0
+        },
+        {
+          "id": 247,
+          "value": 0.0
+        },
+        {
+          "id": 250,
+          "value": 5.0
+        },
+        {
+          "id": 251,
+          "value": 10.0
+        },
+        {
+          "id": 252,
+          "value": 0.0
+        },
+        {
+          "id": 263,
+          "value": 600.0
+        },
+        {
+          "id": 265,
+          "value": 600.0
+        },
+        {
+          "id": 416,
+          "value": 0.0
+        },
+        {
+          "id": 456,
+          "value": 5.0
+        },
+        {
+          "id": 457,
+          "value": 10.0
+        },
+        {
+          "id": 479,
+          "value": 86400000.0
+        },
+        {
+          "id": 524,
+          "value": 1.0
+        },
+        {
+          "id": 525,
+          "value": 1.0
+        },
+        {
+          "id": 552,
+          "value": 1000.0
+        },
+        {
+          "id": 665,
+          "value": 0.0
+        },
+        {
+          "id": 854,
+          "value": 1.0
+        }
+      ]
+    },
+    {
       "id": 17627,
       "name": "Stationary Mammoth",
       "groupId": 319,
@@ -80264,6 +81736,94 @@
       "categoryId": 11,
       "mass": 100000.0,
       "radius": 660.0,
+      "capacity": 10000.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 600.0
+        },
+        {
+          "id": 54,
+          "value": 0.0
+        },
+        {
+          "id": 158,
+          "value": 0.0
+        },
+        {
+          "id": 160,
+          "value": 0.0
+        },
+        {
+          "id": 247,
+          "value": 0.0
+        },
+        {
+          "id": 250,
+          "value": 5.0
+        },
+        {
+          "id": 251,
+          "value": 10.0
+        },
+        {
+          "id": 252,
+          "value": 0.0
+        },
+        {
+          "id": 263,
+          "value": 600.0
+        },
+        {
+          "id": 265,
+          "value": 600.0
+        },
+        {
+          "id": 416,
+          "value": 0.0
+        },
+        {
+          "id": 456,
+          "value": 5.0
+        },
+        {
+          "id": 457,
+          "value": 10.0
+        },
+        {
+          "id": 479,
+          "value": 86400000.0
+        },
+        {
+          "id": 524,
+          "value": 1.0
+        },
+        {
+          "id": 525,
+          "value": 1.0
+        },
+        {
+          "id": 552,
+          "value": 1000.0
+        },
+        {
+          "id": 665,
+          "value": 0.0
+        },
+        {
+          "id": 854,
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "id": 17628,
+      "name": "Stationary Iteron V",
+      "groupId": 319,
+      "groupName": "Large Collidable Structure",
+      "categoryId": 11,
+      "mass": 100000.0,
+      "radius": 553.0,
       "capacity": 10000.0,
       "attributes": [
         {
@@ -81045,6 +82605,110 @@
         {
           "id": 552,
           "value": 1000.0
+        },
+        {
+          "id": 665,
+          "value": 0.0
+        },
+        {
+          "id": 854,
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "id": 17781,
+      "name": "Starbase Hangar",
+      "groupId": 319,
+      "groupName": "Large Collidable Structure",
+      "categoryId": 11,
+      "mass": 100000.0,
+      "radius": 450.0,
+      "capacity": 8850.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 700.0
+        },
+        {
+          "id": 54,
+          "value": 0.0
+        },
+        {
+          "id": 55,
+          "value": 1000000.0
+        },
+        {
+          "id": 158,
+          "value": 0.0
+        },
+        {
+          "id": 160,
+          "value": 0.0
+        },
+        {
+          "id": 247,
+          "value": 0.0
+        },
+        {
+          "id": 250,
+          "value": 3.0
+        },
+        {
+          "id": 251,
+          "value": 6.0
+        },
+        {
+          "id": 252,
+          "value": 0.0
+        },
+        {
+          "id": 263,
+          "value": 600.0
+        },
+        {
+          "id": 265,
+          "value": 500.0
+        },
+        {
+          "id": 416,
+          "value": 0.0
+        },
+        {
+          "id": 456,
+          "value": 3.0
+        },
+        {
+          "id": 457,
+          "value": 6.0
+        },
+        {
+          "id": 479,
+          "value": 86400000.0
+        },
+        {
+          "id": 481,
+          "value": 0.0
+        },
+        {
+          "id": 482,
+          "value": 1.0
+        },
+        {
+          "id": 524,
+          "value": 1.0
+        },
+        {
+          "id": 525,
+          "value": 1.0
+        },
+        {
+          "id": 552,
+          "value": 1000.0
+        },
+        {
+          "id": 562,
+          "value": 0.0
         },
         {
           "id": 665,
@@ -87628,6 +89292,94 @@
       "categoryId": 11,
       "mass": 100000.0,
       "radius": 1913.0,
+      "capacity": 10000.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 5000.0
+        },
+        {
+          "id": 54,
+          "value": 0.0
+        },
+        {
+          "id": 158,
+          "value": 0.0
+        },
+        {
+          "id": 160,
+          "value": 0.0
+        },
+        {
+          "id": 247,
+          "value": 0.0
+        },
+        {
+          "id": 250,
+          "value": 5.0
+        },
+        {
+          "id": 251,
+          "value": 10.0
+        },
+        {
+          "id": 252,
+          "value": 0.0
+        },
+        {
+          "id": 263,
+          "value": 2000.0
+        },
+        {
+          "id": 265,
+          "value": 2500.0
+        },
+        {
+          "id": 416,
+          "value": 0.0
+        },
+        {
+          "id": 456,
+          "value": 5.0
+        },
+        {
+          "id": 457,
+          "value": 10.0
+        },
+        {
+          "id": 479,
+          "value": 86400000.0
+        },
+        {
+          "id": 524,
+          "value": 1.0
+        },
+        {
+          "id": 525,
+          "value": 1.0
+        },
+        {
+          "id": 552,
+          "value": 1000.0
+        },
+        {
+          "id": 665,
+          "value": 0.0
+        },
+        {
+          "id": 854,
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "id": 18568,
+      "name": "Dark Shipyard",
+      "groupId": 319,
+      "groupName": "Large Collidable Structure",
+      "categoryId": 11,
+      "mass": 100000.0,
+      "radius": 1857.0,
       "capacity": 10000.0,
       "attributes": [
         {
@@ -157251,6 +159003,266 @@
     },
     {
       "dataset": "client/dungeons",
+      "key": 229,
+      "data": {
+        "entryTypeID": 10124,
+        "entryObjectID": 96988,
+        "archetypeID": 20,
+        "connections": [
+          {
+            "fromObjectID": 96987
+          }
+        ],
+        "difficulty": 1,
+        "missionBriefingID": 114919,
+        "rooms": {
+          "4464": {
+            "messageIcon": "",
+            "roomName": "﻿Objective",
+            "messageTextID": 95523,
+            "objects": {
+              "96977": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 0.0,
+                  "x": -33407.0,
+                  "n_fields": 3,
+                  "z": 0.0
+                },
+                "guardCommand": {
+                  "entityMaxRespawnDelay": 86400,
+                  "objectMinRespawnDelay": 86400,
+                  "entitySpawnOnce": 0,
+                  "entityMinRespawnDelay": 86400,
+                  "objectMaxRespawnDelay": 86400,
+                  "aggressionRange": 1000.0,
+                  "orbitRange": 1000.0,
+                  "objectDelaySpawn": 0,
+                  "entityDelaySpawn": 0,
+                  "objectTriggerSpawn": 0
+                },
+                "roomID": 4464,
+                "objectID": 96977,
+                "typeID": 10124
+              },
+              "96978": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 0.0,
+                  "x": 97.49506378173828,
+                  "n_fields": 3,
+                  "z": 0.0
+                },
+                "roomID": 4464,
+                "objectID": 96978,
+                "typeID": 2612
+              },
+              "96979": {
+                "typeID": 16860,
+                "objectID": 96979,
+                "guardCommand": {
+                  "entityMaxRespawnDelay": 86400,
+                  "objectMinRespawnDelay": 86400,
+                  "entitySpawnOnce": 0,
+                  "entityMinRespawnDelay": 86400,
+                  "objectMaxRespawnDelay": 86400,
+                  "aggressionRange": 1000.0,
+                  "orbitRange": 1000.0,
+                  "objectDelaySpawn": 0,
+                  "entityDelaySpawn": 0,
+                  "objectTriggerSpawn": 0
+                },
+                "objectNameID": 191822,
+                "entities": {
+                  "23477": {
+                    "npcGroupingID": 29605,
+                    "entityID": 23477,
+                    "triggerSpawn": 0,
+                    "objectID": 96979
+                  }
+                },
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 0.0,
+                  "x": 3371.4560546875,
+                  "n_fields": 3,
+                  "z": 0.0
+                },
+                "roomID": 4464
+              },
+              "96980": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -10956.0,
+                  "x": 5176.0,
+                  "n_fields": 3,
+                  "z": 0.0
+                },
+                "roomID": 4464,
+                "typeID": 11209,
+                "objectID": 96980,
+                "objectNameID": 148537
+              },
+              "96981": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 0.0,
+                  "x": 1273.0,
+                  "n_fields": 3,
+                  "z": 0.0
+                },
+                "roomID": 4464,
+                "typeID": 13835,
+                "objectID": 96981,
+                "objectNameID": 148538
+              },
+              "96982": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 10701.0,
+                  "x": -4708.0,
+                  "n_fields": 3,
+                  "z": 0.0
+                },
+                "roomID": 4464,
+                "typeID": 10785,
+                "objectID": 96982,
+                "objectNameID": 148539
+              },
+              "96983": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -4667.0,
+                  "x": -13844.0,
+                  "n_fields": 3,
+                  "z": 0.0
+                },
+                "roomID": 4464,
+                "typeID": 10138,
+                "objectID": 96983,
+                "objectNameID": 148540
+              },
+              "96984": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 0.0,
+                  "x": 0.0,
+                  "n_fields": 3,
+                  "z": 0.0
+                },
+                "roomID": 4464,
+                "radius": 60000.0,
+                "objectID": 96984,
+                "typeID": 3073
+              },
+              "96985": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 19819.0,
+                  "x": -13849.0,
+                  "n_fields": 3,
+                  "z": 0.0
+                },
+                "roomID": 4464,
+                "typeID": 11209,
+                "objectID": 96985,
+                "objectNameID": 148541
+              },
+              "96986": {
+                "typeID": 11209,
+                "objectID": 96986,
+                "guardCommand": {
+                  "entityMaxRespawnDelay": 86400,
+                  "objectMinRespawnDelay": 86400,
+                  "entitySpawnOnce": 0,
+                  "entityMinRespawnDelay": 86400,
+                  "objectMaxRespawnDelay": 86400,
+                  "aggressionRange": 30000.0,
+                  "orbitRange": 1500.0,
+                  "objectDelaySpawn": 0,
+                  "entityDelaySpawn": 0,
+                  "objectTriggerSpawn": 0
+                },
+                "objectNameID": 148542,
+                "entities": {
+                  "23478": {
+                    "npcGroupingID": 29247,
+                    "entityID": 23478,
+                    "triggerSpawn": 0,
+                    "objectID": 96986
+                  }
+                },
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -15382.0,
+                  "x": -31194.0,
+                  "n_fields": 3,
+                  "z": 0.0
+                },
+                "roomID": 4464
+              }
+            },
+            "y": 0,
+            "x": 2,
+            "shortName": "Objective",
+            "z": 0,
+            "messageHeaderID": 125327
+          },
+          "4465": {
+            "messageIcon": "",
+            "roomName": "﻿Forward point",
+            "objects": {
+              "96987": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -750.0,
+                  "x": 0.0,
+                  "n_fields": 3,
+                  "z": 0.0
+                },
+                "roomID": 4465,
+                "objectID": 96987,
+                "typeID": 17831
+              },
+              "96988": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 750.0,
+                  "x": 0.0,
+                  "n_fields": 3,
+                  "z": 0.0
+                },
+                "roomID": 4465,
+                "objectID": 96988,
+                "typeID": 10124
+              }
+            },
+            "y": 0,
+            "x": 0,
+            "shortName": "Entrance",
+            "z": 0
+          }
+        },
+        "factionID": 500021,
+        "useDefaultSpaceMusic": 0,
+        "dungeonNameID": 113280,
+        "dungeonID": 229
+      }
+    },
+    {
+      "dataset": "client/dungeons",
       "key": 231,
       "data": {
         "entryObjectID": 46884,
@@ -174413,6 +176425,1173 @@
         "useDefaultSpaceMusic": 0,
         "dungeonNameID": 113332,
         "dungeonID": 323
+      }
+    },
+    {
+      "dataset": "client/dungeons",
+      "key": 325,
+      "data": {
+        "entryTypeID": 10124,
+        "entryObjectID": 673101,
+        "archetypeID": 20,
+        "connections": [
+          {
+            "fromObjectID": 673100
+          },
+          {
+            "fromObjectID": 673162
+          }
+        ],
+        "difficulty": 3,
+        "missionBriefingID": 114968,
+        "rooms": {
+          "15376": {
+            "messageIcon": "",
+            "roomName": "﻿Security Post",
+            "messageTextID": 95543,
+            "objects": {
+              "673152": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 0.0,
+                  "x": 0.0,
+                  "n_fields": 3,
+                  "z": 0.0
+                },
+                "guardCommand": {
+                  "entityMaxRespawnDelay": 86400,
+                  "objectMinRespawnDelay": 86400,
+                  "entitySpawnOnce": 0,
+                  "entityMinRespawnDelay": 86400,
+                  "objectMaxRespawnDelay": 86400,
+                  "aggressionRange": 30000.0,
+                  "orbitRange": 1500.0,
+                  "objectDelaySpawn": 0,
+                  "entityDelaySpawn": 0,
+                  "objectTriggerSpawn": 0
+                },
+                "roomID": 15376,
+                "objectID": 673152,
+                "typeID": 18567
+              },
+              "673153": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 0.0,
+                  "x": -141.0,
+                  "n_fields": 3,
+                  "z": 0.0
+                },
+                "roomID": 15376,
+                "typeID": 17628,
+                "objectID": 673153,
+                "objectNameID": 149686
+              },
+              "673154": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 0.0,
+                  "x": 809.0,
+                  "n_fields": 3,
+                  "z": -2153.0
+                },
+                "roomID": 15376,
+                "objectID": 673154,
+                "typeID": 16729
+              },
+              "673155": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 0.0,
+                  "x": 141.0,
+                  "n_fields": 3,
+                  "z": 0.0
+                },
+                "roomID": 15376,
+                "typeID": 17628,
+                "objectID": 673155,
+                "objectNameID": 149687
+              },
+              "673156": {
+                "typeID": 17602,
+                "objectID": 673156,
+                "guardCommand": {
+                  "entityMaxRespawnDelay": 86400,
+                  "objectMinRespawnDelay": 86400,
+                  "entitySpawnOnce": 0,
+                  "entityMinRespawnDelay": 86400,
+                  "objectMaxRespawnDelay": 86400,
+                  "aggressionRange": 40000.0,
+                  "orbitRange": 1500.0,
+                  "objectDelaySpawn": 0,
+                  "entityDelaySpawn": 0,
+                  "objectTriggerSpawn": 0
+                },
+                "objectNameID": 149688,
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 42161.0,
+                  "x": 37761.0,
+                  "n_fields": 3,
+                  "z": 0.0
+                },
+                "roomID": 15376
+              },
+              "673157": {
+                "typeID": 17602,
+                "objectID": 673157,
+                "guardCommand": {
+                  "entityMaxRespawnDelay": 86400,
+                  "objectMinRespawnDelay": 86400,
+                  "entitySpawnOnce": 0,
+                  "entityMinRespawnDelay": 86400,
+                  "objectMaxRespawnDelay": 86400,
+                  "aggressionRange": 40000.0,
+                  "orbitRange": 1500.0,
+                  "objectDelaySpawn": 0,
+                  "entityDelaySpawn": 0,
+                  "objectTriggerSpawn": 0
+                },
+                "objectNameID": 149689,
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 42161.0,
+                  "x": 37761.0,
+                  "n_fields": 3,
+                  "z": -13982.0
+                },
+                "roomID": 15376
+              },
+              "673158": {
+                "typeID": 17140,
+                "objectID": 673158,
+                "guardCommand": {
+                  "entityMaxRespawnDelay": 86400,
+                  "objectMinRespawnDelay": 86400,
+                  "entitySpawnOnce": 0,
+                  "entityMinRespawnDelay": 86400,
+                  "objectMaxRespawnDelay": 86400,
+                  "aggressionRange": 40000.0,
+                  "orbitRange": 1500.0,
+                  "objectDelaySpawn": 0,
+                  "entityDelaySpawn": 0,
+                  "objectTriggerSpawn": 0
+                },
+                "entities": {
+                  "82982": {
+                    "npcGroupingID": 30577,
+                    "entityID": 82982,
+                    "triggerSpawn": 1,
+                    "objectID": 673158
+                  }
+                },
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 38359.0,
+                  "x": 43375.0,
+                  "n_fields": 3,
+                  "z": 0.0
+                },
+                "roomID": 15376
+              },
+              "673159": {
+                "typeID": 17140,
+                "objectID": 673159,
+                "guardCommand": {
+                  "entityMaxRespawnDelay": 86400,
+                  "objectMinRespawnDelay": 86400,
+                  "entitySpawnOnce": 0,
+                  "entityMinRespawnDelay": 86400,
+                  "objectMaxRespawnDelay": 86400,
+                  "aggressionRange": 40000.0,
+                  "orbitRange": 1500.0,
+                  "objectDelaySpawn": 0,
+                  "entityDelaySpawn": 0,
+                  "objectTriggerSpawn": 0
+                },
+                "entities": {
+                  "82984": {
+                    "npcGroupingID": 29275,
+                    "entityID": 82984,
+                    "triggerSpawn": 1,
+                    "objectID": 673159
+                  },
+                  "82983": {
+                    "npcGroupingID": 31239,
+                    "entityID": 82983,
+                    "triggerSpawn": 1,
+                    "objectID": 673159
+                  }
+                },
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 38359.0,
+                  "x": -43506.0,
+                  "n_fields": 3,
+                  "z": 0.0
+                },
+                "roomID": 15376
+              },
+              "673160": {
+                "typeID": 17602,
+                "objectID": 673160,
+                "guardCommand": {
+                  "entityMaxRespawnDelay": 86400,
+                  "objectMinRespawnDelay": 86400,
+                  "entitySpawnOnce": 0,
+                  "entityMinRespawnDelay": 86400,
+                  "objectMaxRespawnDelay": 86400,
+                  "aggressionRange": 40000.0,
+                  "orbitRange": 1500.0,
+                  "objectDelaySpawn": 0,
+                  "entityDelaySpawn": 0,
+                  "objectTriggerSpawn": 0
+                },
+                "objectNameID": 149690,
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 42161.0,
+                  "x": -48525.0,
+                  "n_fields": 3,
+                  "z": -10470.0
+                },
+                "roomID": 15376
+              },
+              "673161": {
+                "typeID": 17602,
+                "objectID": 673161,
+                "guardCommand": {
+                  "entityMaxRespawnDelay": 86400,
+                  "objectMinRespawnDelay": 86400,
+                  "entitySpawnOnce": 0,
+                  "entityMinRespawnDelay": 86400,
+                  "objectMaxRespawnDelay": 86400,
+                  "aggressionRange": 40000.0,
+                  "orbitRange": 1500.0,
+                  "objectDelaySpawn": 0,
+                  "entityDelaySpawn": 0,
+                  "objectTriggerSpawn": 0
+                },
+                "objectNameID": 149691,
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 42161.0,
+                  "x": -48525.0,
+                  "n_fields": 3,
+                  "z": 6628.0
+                },
+                "roomID": 15376
+              },
+              "673162": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -3862.0,
+                  "x": 0.0,
+                  "n_fields": 3,
+                  "z": -9097.0
+                },
+                "roomID": 15376,
+                "objectID": 673162,
+                "typeID": 17831
+              },
+              "673163": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 10289.0,
+                  "x": -11639.0,
+                  "n_fields": 3,
+                  "z": -1613.0
+                },
+                "roomID": 15376,
+                "radius": 20000.0,
+                "objectID": 673163,
+                "typeID": 3073
+              },
+              "673149": {
+                "typeID": 13106,
+                "objectID": 673149,
+                "guardCommand": {
+                  "entityMaxRespawnDelay": 86400,
+                  "objectMinRespawnDelay": 86400,
+                  "entitySpawnOnce": 0,
+                  "entityMinRespawnDelay": 86400,
+                  "objectMaxRespawnDelay": 86400,
+                  "aggressionRange": 30000.0,
+                  "orbitRange": 1500.0,
+                  "objectDelaySpawn": 0,
+                  "entityDelaySpawn": 0,
+                  "objectTriggerSpawn": 0
+                },
+                "objectNameID": 149685,
+                "entities": {
+                  "82980": {
+                    "npcGroupingID": 31239,
+                    "entityID": 82980,
+                    "triggerSpawn": 1,
+                    "objectID": 673149
+                  },
+                  "82981": {
+                    "npcGroupingID": 31070,
+                    "entityID": 82981,
+                    "triggerSpawn": 1,
+                    "objectID": 673149
+                  }
+                },
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 934.0,
+                  "x": 0.0,
+                  "n_fields": 3,
+                  "z": -1003.0
+                },
+                "roomID": 15376
+              },
+              "673150": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 3644.0,
+                  "x": 560.0,
+                  "n_fields": 3,
+                  "z": 10411.0
+                },
+                "roomID": 15376,
+                "objectID": 673150,
+                "typeID": 10124
+              },
+              "673151": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 939.0,
+                  "x": 920.0,
+                  "n_fields": 3,
+                  "z": -385.0
+                },
+                "roomID": 15376,
+                "objectID": 673151,
+                "typeID": 13034
+              }
+            },
+            "y": 0,
+            "x": 0,
+            "shortName": "Room1",
+            "z": -1,
+            "messageHeaderID": 125347
+          },
+          "15374": {
+            "messageIcon": "",
+            "roomName": "﻿Forward Point",
+            "objects": {
+              "673100": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -750.0,
+                  "x": 0.0,
+                  "n_fields": 3,
+                  "z": 0.0
+                },
+                "roomID": 15374,
+                "objectID": 673100,
+                "typeID": 17831
+              },
+              "673101": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 750.0,
+                  "x": 0.0,
+                  "n_fields": 3,
+                  "z": 0.0
+                },
+                "roomID": 15374,
+                "objectID": 673101,
+                "typeID": 10124
+              }
+            },
+            "y": 0,
+            "x": 0,
+            "shortName": "Entrance",
+            "z": 0
+          },
+          "15375": {
+            "messageIcon": "",
+            "roomName": "﻿Trade Center",
+            "messageTextID": 95542,
+            "objects": {
+              "673102": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 0.0,
+                  "x": 22545.0,
+                  "n_fields": 3,
+                  "z": 4092.0
+                },
+                "roomID": 15375,
+                "objectID": 673102,
+                "typeID": 10124
+              },
+              "673103": {
+                "typeID": 17778,
+                "objectID": 673103,
+                "guardCommand": {
+                  "entityMaxRespawnDelay": 86400,
+                  "objectMinRespawnDelay": 86400,
+                  "entitySpawnOnce": 0,
+                  "entityMinRespawnDelay": 86400,
+                  "objectMaxRespawnDelay": 86400,
+                  "aggressionRange": 5000.0,
+                  "orbitRange": 1500.0,
+                  "objectDelaySpawn": 0,
+                  "entityDelaySpawn": 0,
+                  "objectTriggerSpawn": 0
+                },
+                "objectNameID": 149645,
+                "entities": {
+                  "82978": {
+                    "npcGroupingID": 31070,
+                    "entityID": 82978,
+                    "triggerSpawn": 0,
+                    "objectID": 673103
+                  },
+                  "82979": {
+                    "npcGroupingID": 31239,
+                    "entityID": 82979,
+                    "triggerSpawn": 0,
+                    "objectID": 673103
+                  }
+                },
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 0.0,
+                  "x": 0.0,
+                  "n_fields": 3,
+                  "z": 0.0
+                },
+                "roomID": 15375
+              },
+              "673104": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 0.0,
+                  "x": -3847.0,
+                  "n_fields": 3,
+                  "z": 0.0
+                },
+                "roomID": 15375,
+                "typeID": 16775,
+                "objectID": 673104,
+                "objectNameID": 149646
+              },
+              "673105": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -22.0,
+                  "x": -649.0,
+                  "n_fields": 3,
+                  "z": 5.0
+                },
+                "roomID": 15375,
+                "typeID": 16779,
+                "objectID": 673105,
+                "objectNameID": 149647
+              },
+              "673106": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -22.0,
+                  "x": -1370.0,
+                  "n_fields": 3,
+                  "z": 5.0
+                },
+                "roomID": 15375,
+                "typeID": 16779,
+                "objectID": 673106,
+                "objectNameID": 149648
+              },
+              "673107": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -22.0,
+                  "x": -2083.0,
+                  "n_fields": 3,
+                  "z": 5.0
+                },
+                "roomID": 15375,
+                "typeID": 16779,
+                "objectID": 673107,
+                "objectNameID": 149649
+              },
+              "673108": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -22.0,
+                  "x": -2778.0,
+                  "n_fields": 3,
+                  "z": 5.0
+                },
+                "roomID": 15375,
+                "typeID": 16779,
+                "objectID": 673108,
+                "objectNameID": 149650
+              },
+              "673109": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -22.0,
+                  "x": -3468.0,
+                  "n_fields": 3,
+                  "z": 5.0
+                },
+                "roomID": 15375,
+                "typeID": 16779,
+                "objectID": 673109,
+                "objectNameID": 149651
+              },
+              "673110": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 0.0,
+                  "x": -4242.0,
+                  "n_fields": 3,
+                  "z": -476.0
+                },
+                "roomID": 15375,
+                "typeID": 16780,
+                "objectID": 673110,
+                "objectNameID": 149652
+              },
+              "673111": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 0.0,
+                  "x": -4969.0,
+                  "n_fields": 3,
+                  "z": -1209.0
+                },
+                "roomID": 15375,
+                "typeID": 16780,
+                "objectID": 673111,
+                "objectNameID": 149653
+              },
+              "673112": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 0.0,
+                  "x": -5703.0,
+                  "n_fields": 3,
+                  "z": -1936.0
+                },
+                "roomID": 15375,
+                "typeID": 16780,
+                "objectID": 673112,
+                "objectNameID": 149654
+              },
+              "673113": {
+                "typeID": 16735,
+                "objectID": 673113,
+                "yaw": 360.0,
+                "pitch": -1.6675016922818031e-09,
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 926.0,
+                  "x": -2451.0,
+                  "n_fields": 3,
+                  "z": -835.0
+                },
+                "roomID": 15375,
+                "roll": 0.05595291033387184
+              },
+              "673114": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 0.0,
+                  "x": -6041.0,
+                  "n_fields": 3,
+                  "z": -2377.0
+                },
+                "roomID": 15375,
+                "typeID": 16776,
+                "objectID": 673114,
+                "objectNameID": 149655
+              },
+              "673115": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -328.0,
+                  "x": -7872.0,
+                  "n_fields": 3,
+                  "z": 2400.0
+                },
+                "roomID": 15375,
+                "typeID": 16831,
+                "objectID": 673115,
+                "objectNameID": 149656
+              },
+              "673116": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -22.0,
+                  "x": 2035.0,
+                  "n_fields": 3,
+                  "z": 5.0
+                },
+                "roomID": 15375,
+                "typeID": 16779,
+                "objectID": 673116,
+                "objectNameID": 149657
+              },
+              "673117": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -22.0,
+                  "x": 1340.0,
+                  "n_fields": 3,
+                  "z": 5.0
+                },
+                "roomID": 15375,
+                "typeID": 16779,
+                "objectID": 673117,
+                "objectNameID": 149658
+              },
+              "673118": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -22.0,
+                  "x": 650.0,
+                  "n_fields": 3,
+                  "z": 5.0
+                },
+                "roomID": 15375,
+                "typeID": 16779,
+                "objectID": 673118,
+                "objectNameID": 149659
+              },
+              "673119": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -22.0,
+                  "x": 3469.0,
+                  "n_fields": 3,
+                  "z": 5.0
+                },
+                "roomID": 15375,
+                "typeID": 16779,
+                "objectID": 673119,
+                "objectNameID": 149660
+              },
+              "673120": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -22.0,
+                  "x": 2748.0,
+                  "n_fields": 3,
+                  "z": 5.0
+                },
+                "roomID": 15375,
+                "typeID": 16779,
+                "objectID": 673120,
+                "objectNameID": 149661
+              },
+              "673121": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 0.0,
+                  "x": 3950.0,
+                  "n_fields": 3,
+                  "z": 0.0
+                },
+                "roomID": 15375,
+                "typeID": 16775,
+                "objectID": 673121,
+                "objectNameID": 149662
+              },
+              "673122": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 637.0,
+                  "x": -1206.0,
+                  "n_fields": 3,
+                  "z": 4039.0
+                },
+                "roomID": 15375,
+                "typeID": 16796,
+                "objectID": 673122,
+                "objectNameID": 149663
+              },
+              "673123": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -22.0,
+                  "x": 3469.0,
+                  "n_fields": 3,
+                  "z": 5.0
+                },
+                "roomID": 15375,
+                "typeID": 16779,
+                "objectID": 673123,
+                "objectNameID": 149664
+              },
+              "673124": {
+                "typeID": 16780,
+                "objectID": 673124,
+                "yaw": 270.0,
+                "objectNameID": 149665,
+                "pitch": 0.0,
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 0.0,
+                  "x": -5701.33349609375,
+                  "n_fields": 3,
+                  "z": 1947.3333740234375
+                },
+                "roomID": 15375,
+                "roll": 0.03956468030810356
+              },
+              "673125": {
+                "typeID": 16780,
+                "objectID": 673125,
+                "yaw": 270.0,
+                "objectNameID": 149666,
+                "pitch": 0.0,
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 0.0,
+                  "x": -4241.33349609375,
+                  "n_fields": 3,
+                  "z": 486.3336181640625
+                },
+                "roomID": 15375,
+                "roll": 0.03956468030810356
+              },
+              "673126": {
+                "typeID": 16780,
+                "objectID": 673126,
+                "yaw": 270.0,
+                "objectNameID": 149667,
+                "pitch": 0.0,
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 0.0,
+                  "x": -4968.33349609375,
+                  "n_fields": 3,
+                  "z": 1220.33349609375
+                },
+                "roomID": 15375,
+                "roll": 0.03956468030810356
+              },
+              "673127": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 0.0,
+                  "x": -6176.0,
+                  "n_fields": 3,
+                  "z": 2391.0
+                },
+                "roomID": 15375,
+                "typeID": 16776,
+                "objectID": 673127,
+                "objectNameID": 149668
+              },
+              "673128": {
+                "typeID": 16782,
+                "objectID": 673128,
+                "yaw": 270.0,
+                "objectNameID": 149669,
+                "pitch": 29.9999942779541,
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 224.00001525878906,
+                  "x": -5778.5,
+                  "n_fields": 3,
+                  "z": 2798.5
+                },
+                "roomID": 15375,
+                "roll": 0.03956468030810356
+              },
+              "673129": {
+                "typeID": 16782,
+                "objectID": 673129,
+                "yaw": 270.0,
+                "objectNameID": 149670,
+                "pitch": 29.9999942779541,
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 575.0,
+                  "x": -5170.5,
+                  "n_fields": 3,
+                  "z": 3513.5
+                },
+                "roomID": 15375,
+                "roll": 0.03956468030810356
+              },
+              "673130": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 801.0,
+                  "x": -2164.0,
+                  "n_fields": 3,
+                  "z": 4004.0
+                },
+                "roomID": 15375,
+                "typeID": 16779,
+                "objectID": 673130,
+                "objectNameID": 149671
+              },
+              "673131": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 803.0,
+                  "x": -4271.0,
+                  "n_fields": 3,
+                  "z": 4003.0
+                },
+                "roomID": 15375,
+                "typeID": 16779,
+                "objectID": 673131,
+                "objectNameID": 149672
+              },
+              "673132": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 803.0,
+                  "x": -3583.0,
+                  "n_fields": 3,
+                  "z": 4004.0
+                },
+                "roomID": 15375,
+                "typeID": 16779,
+                "objectID": 673132,
+                "objectNameID": 149673
+              },
+              "673133": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 803.0,
+                  "x": -2871.0,
+                  "n_fields": 3,
+                  "z": 4004.0
+                },
+                "roomID": 15375,
+                "typeID": 16779,
+                "objectID": 673133,
+                "objectNameID": 149674
+              },
+              "673134": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 801.0,
+                  "x": -4761.0,
+                  "n_fields": 3,
+                  "z": 3989.0
+                },
+                "roomID": 15375,
+                "typeID": 16776,
+                "objectID": 673134,
+                "objectNameID": 149675
+              },
+              "673135": {
+                "typeID": 16735,
+                "objectID": 673135,
+                "yaw": 90.0,
+                "pitch": 0.0,
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 772.0,
+                  "x": -34.0,
+                  "n_fields": 3,
+                  "z": 4019.0
+                },
+                "roomID": 15375,
+                "roll": 0.039587777107954025
+              },
+              "673136": {
+                "typeID": 16851,
+                "objectID": 673136,
+                "yaw": 180.0,
+                "objectNameID": 149676,
+                "pitch": 0.0,
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 931.0,
+                  "x": -1167.0,
+                  "n_fields": 3,
+                  "z": 3205.0
+                },
+                "roomID": 15375,
+                "roll": 0.0
+              },
+              "673137": {
+                "typeID": 16782,
+                "objectID": 673137,
+                "yaw": 319.1065979003906,
+                "objectNameID": 149677,
+                "pitch": 20.704809188842773,
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 701.0,
+                  "x": 5274.0,
+                  "n_fields": 3,
+                  "z": 52.0
+                },
+                "roomID": 15375,
+                "roll": 22.20769500732422
+              },
+              "673138": {
+                "typeID": 16782,
+                "objectID": 673138,
+                "yaw": 319.1065979003906,
+                "objectNameID": 149678,
+                "pitch": 20.704809188842773,
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 235.0,
+                  "x": 4462.0,
+                  "n_fields": 3,
+                  "z": 52.0
+                },
+                "roomID": 15375,
+                "roll": 22.20769500732422
+              },
+              "673139": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 992.0,
+                  "x": 5867.0,
+                  "n_fields": 3,
+                  "z": 46.0
+                },
+                "roomID": 15375,
+                "typeID": 16777,
+                "objectID": 673139,
+                "objectNameID": 149679
+              },
+              "673140": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 1085.0,
+                  "x": -2437.0,
+                  "n_fields": 3,
+                  "z": -2075.0
+                },
+                "roomID": 15375,
+                "objectID": 673140,
+                "typeID": 17781
+              },
+              "673141": {
+                "typeID": 16780,
+                "objectID": 673141,
+                "yaw": 360.0,
+                "objectNameID": 149680,
+                "pitch": -89.9720230102539,
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -268.0,
+                  "x": -6455.0,
+                  "n_fields": 3,
+                  "z": -2358.0
+                },
+                "roomID": 15375,
+                "roll": -0.03956468030810356
+              },
+              "673142": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -742.0,
+                  "x": -7995.0,
+                  "n_fields": 3,
+                  "z": -1205.0
+                },
+                "roomID": 15375,
+                "typeID": 18568,
+                "objectID": 673142,
+                "objectNameID": 149681
+              },
+              "673143": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 2.0,
+                  "x": -6531.0,
+                  "n_fields": 3,
+                  "z": 2405.0
+                },
+                "roomID": 15375,
+                "typeID": 16779,
+                "objectID": 673143,
+                "objectNameID": 149682
+              },
+              "673144": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 3.0,
+                  "x": -7166.0,
+                  "n_fields": 3,
+                  "z": 2405.0
+                },
+                "roomID": 15375,
+                "typeID": 16779,
+                "objectID": 673144,
+                "objectNameID": 149683
+              },
+              "673145": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -12631.0,
+                  "x": 0.0,
+                  "n_fields": 3,
+                  "z": 0.0
+                },
+                "roomID": 15375,
+                "radius": 30000.0,
+                "objectID": 673145,
+                "typeID": 10760
+              },
+              "673146": {
+                "typeID": 17626,
+                "objectID": 673146,
+                "guardCommand": {
+                  "entityMaxRespawnDelay": 86400,
+                  "objectMinRespawnDelay": 86400,
+                  "entitySpawnOnce": 0,
+                  "entityMinRespawnDelay": 86400,
+                  "objectMaxRespawnDelay": 86400,
+                  "aggressionRange": 150000.0,
+                  "orbitRange": 1500.0,
+                  "objectDelaySpawn": 0,
+                  "entityDelaySpawn": 0,
+                  "objectTriggerSpawn": 0
+                },
+                "objectNameID": 149684,
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": -677.0,
+                  "x": -7909.0,
+                  "n_fields": 3,
+                  "z": -1471.0
+                },
+                "roomID": 15375
+              },
+              "673147": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 1421.0,
+                  "x": -2263.0,
+                  "n_fields": 3,
+                  "z": -9002.0
+                },
+                "guardCommand": {
+                  "entityMaxRespawnDelay": 86400,
+                  "objectMinRespawnDelay": 86400,
+                  "entitySpawnOnce": 0,
+                  "entityMinRespawnDelay": 86400,
+                  "objectMaxRespawnDelay": 86400,
+                  "aggressionRange": 150000.0,
+                  "orbitRange": 1500.0,
+                  "objectDelaySpawn": 0,
+                  "entityDelaySpawn": 0,
+                  "objectTriggerSpawn": 0
+                },
+                "roomID": 15375,
+                "objectID": 673147,
+                "typeID": 17148
+              },
+              "673148": {
+                "position": {
+                  "n_sequence_fields": 3,
+                  "n_unnamed_fields": 0,
+                  "y": 2158.0,
+                  "x": 149.0,
+                  "n_fields": 3,
+                  "z": 7317.0
+                },
+                "guardCommand": {
+                  "entityMaxRespawnDelay": 86400,
+                  "objectMinRespawnDelay": 86400,
+                  "entitySpawnOnce": 0,
+                  "entityMinRespawnDelay": 86400,
+                  "objectMaxRespawnDelay": 86400,
+                  "aggressionRange": 150000.0,
+                  "orbitRange": 1500.0,
+                  "objectDelaySpawn": 0,
+                  "entityDelaySpawn": 0,
+                  "objectTriggerSpawn": 0
+                },
+                "roomID": 15375,
+                "objectID": 673148,
+                "typeID": 17149
+              }
+            },
+            "y": 0,
+            "x": -1,
+            "shortName": "Room2",
+            "z": -2,
+            "messageHeaderID": 125346
+          }
+        },
+        "factionID": 500021,
+        "useDefaultSpaceMusic": 0,
+        "dungeonNameID": 113331,
+        "dungeonID": 325
       }
     },
     {
@@ -232897,6 +236076,16 @@
     },
     {
       "dataset": "client/localization_fsd_en-us",
+      "key": 54288,
+      "data": {
+        "language": "en-us",
+        "text": "The Disgruntled Employee",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
       "key": 54289,
       "data": {
         "language": "en-us",
@@ -233257,6 +236446,16 @@
     },
     {
       "dataset": "client/localization_fsd_en-us",
+      "key": 54380,
+      "data": {
+        "language": "en-us",
+        "text": "The Black Market Hub",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
       "key": 54381,
       "data": {
         "language": "en-us",
@@ -233447,10 +236646,30 @@
     },
     {
       "dataset": "client/localization_fsd_en-us",
+      "key": 54580,
+      "data": {
+        "language": "en-us",
+        "text": "The Black Market Hub",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
       "key": 54654,
       "data": {
         "language": "en-us",
         "text": "The Spy Stash",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 54937,
+      "data": {
+        "language": "en-us",
+        "text": "The Disgruntled Employee",
         "metadata": null,
         "tokens": null
       }
@@ -238330,6 +241549,35 @@
     },
     {
       "dataset": "client/localization_fsd_en-us",
+      "key": 127483,
+      "data": {
+        "language": "en-us",
+        "text": "No problem, I'll do it.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 127484,
+      "data": {
+        "language": "en-us",
+        "text": "{[npcOrganization]agentCorpID.name} recently sacked one of its employees after a routine inspection revealed a large amount of indecent pictures stored in his personal database.  Sadly, this ex-employee wasn't all too pleased with our \ndecision, and has resorted to camping outside of our headquarters and harassing our customers.  Fortunately though, we dug up some old offenses this guy made and revealed them to the authorities, who promptly lowered his security rating quite a bit.  In effect, he's fair game.  Please warp over to the location on the bookmark I'm about to give you and squash this little pest.  I doubt he will survive for long, as some of our customers are \nheavily armed.  So hurry up and take him out if you want your reward.",
+        "metadata": null,
+        "tokens": {
+          "{[npcOrganization]agentCorpID.name}": {
+            "conditionalValues": [],
+            "variableType": 1,
+            "propertyName": "name",
+            "args": 0,
+            "kwargs": {},
+            "variableName": "agentCorpID"
+          }
+        }
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
       "key": 127485,
       "data": {
         "language": "en-us",
@@ -239176,6 +242424,41 @@
     },
     {
       "dataset": "client/localization_fsd_en-us",
+      "key": 127613,
+      "data": {
+        "language": "en-us",
+        "text": "We have reason to believe that equipment which was stolen from our storage silo near {[location]agentStationID.name} is going to be laundered through an unlicensed Merchants Hub in {[location]dungeonLocationID.name}.  It is a privately owned trading outpost which is renowned for attracting criminal elements, and I wouldn't be the least bit surprised that such activity is going on there.<br><br>We believe the goods are being transported to the outpost as we speak, in an industrial, a Bestower to be exact.  I want you to fly out there immediately and find the equipment and bring it back to us.  It may still be located in the same sealed containers as when it was stolen.<br><br>You have full authority to shoot anything that threatens you near the outpost, {[character]player.name}.  They might send some of their mercenary ships to intercept you, once they know what you're after.  After all, if we can prove the tycoon who owns that place had anything to do with the theft, we'll have the perfect excuse to bring that scrapheap down for good.",
+        "metadata": null,
+        "tokens": {
+          "{[location]dungeonLocationID.name}": {
+            "conditionalValues": [],
+            "variableType": 3,
+            "propertyName": "name",
+            "args": 0,
+            "kwargs": {},
+            "variableName": "dungeonLocationID"
+          },
+          "{[character]player.name}": {
+            "conditionalValues": [],
+            "variableType": 0,
+            "propertyName": "name",
+            "args": 0,
+            "kwargs": {},
+            "variableName": "player"
+          },
+          "{[location]agentStationID.name}": {
+            "conditionalValues": [],
+            "variableType": 3,
+            "propertyName": "name",
+            "args": 0,
+            "kwargs": {},
+            "variableName": "agentStationID"
+          }
+        }
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
       "key": 127614,
       "data": {
         "language": "en-us",
@@ -239928,6 +243211,41 @@
     },
     {
       "dataset": "client/localization_fsd_en-us",
+      "key": 128370,
+      "data": {
+        "language": "en-us",
+        "text": "We have reason to believe that equipment which was stolen from our storage silo near {[location]agentStationID.name} is going to be laundered through an unlicensed Merchants Hub in {[location]dungeonLocationID.name}.  It is a privately owned trading outpost which is renowned for attracting criminal elements, and I wouldn't be the least bit surprised that such activity is going on there.<br><br>We believe the goods are being transported to the outpost as we speak, in an industrial, a Bestower to be exact.  I want you to fly out there immediately and find the equipment and bring it back to us.  It may still be located in the same sealed containers as when it was stolen.<br><br>You have full authority to shoot anything that threatens you near the outpost, {[character]player.name}.  They might send some of their mercenary ships to intercept you, once they know what you're after.  After all, if we can prove the tycoon who owns that place had anything to do with the theft, we'll have the perfect excuse to bring that scrapheap down for good.",
+        "metadata": null,
+        "tokens": {
+          "{[location]dungeonLocationID.name}": {
+            "conditionalValues": [],
+            "variableType": 3,
+            "propertyName": "name",
+            "args": 0,
+            "kwargs": {},
+            "variableName": "dungeonLocationID"
+          },
+          "{[character]player.name}": {
+            "conditionalValues": [],
+            "variableType": 0,
+            "propertyName": "name",
+            "args": 0,
+            "kwargs": {},
+            "variableName": "player"
+          },
+          "{[location]agentStationID.name}": {
+            "conditionalValues": [],
+            "variableType": 3,
+            "propertyName": "name",
+            "args": 0,
+            "kwargs": {},
+            "variableName": "agentStationID"
+          }
+        }
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
       "key": 128600,
       "data": {
         "language": "en-us",
@@ -240566,6 +243884,35 @@
         "text": "I'm interested.  Give me more details.",
         "metadata": null,
         "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 130096,
+      "data": {
+        "language": "en-us",
+        "text": "No problem, I'll do it.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 130097,
+      "data": {
+        "language": "en-us",
+        "text": "{[npcOrganization]agentCorpID.name} recently sacked one of its employees after a routine inspection revealed a large amount of indecent pictures stored in his personal database.  Sadly, this ex-employee wasn't all too pleased with our \ndecision, and has resorted to camping outside of our headquarters and harassing our customers.  Fortunately though, we dug up some old offenses this guy made and revealed them to the authorities, who promptly lowered his security rating quite a bit.  In effect, he's fair game.  Please warp over to the location on the bookmark I'm about to give you and squash this little pest.  I doubt he will survive for long, as some of our customers are \nheavily armed.  So hurry up and take him out if you want your reward.",
+        "metadata": null,
+        "tokens": {
+          "{[npcOrganization]agentCorpID.name}": {
+            "conditionalValues": [],
+            "variableType": 1,
+            "propertyName": "name",
+            "args": 0,
+            "kwargs": {},
+            "variableName": "agentCorpID"
+          }
+        }
       }
     },
     {
@@ -271990,6 +275337,26 @@
     },
     {
       "dataset": "client/localization_fsd_en-us",
+      "key": 149645,
+      "data": {
+        "language": "en-us",
+        "text": "Starbase Control Tower",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 149684,
+      "data": {
+        "language": "en-us",
+        "text": "Docked Bestower",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
       "key": 153468,
       "data": {
         "language": "en-us",
@@ -274444,6 +277811,25 @@
     },
     {
       "dataset": "client/missions",
+      "key": 921,
+      "data": {
+        "contentTemplate": "agent.missionTemplatizedContent_BasicKillMission",
+        "hasStandingRewards": 1,
+        "fixedLpRewardAlpha": 0,
+        "messages": {
+          "messages.mission.accept.charsays": 127483,
+          "messages.mission.briefing": 127484
+        },
+        "fixedLpRewardOmega": 0,
+        "killMission": {
+          "dungeonID": 229,
+          "objectiveQuantity": 0
+        },
+        "nameID": 54288
+      }
+    },
+    {
+      "dataset": "client/missions",
       "key": 922,
       "data": {
         "contentTemplate": "agent.missionTemplatizedContent_BasicKillMission",
@@ -275276,6 +278662,25 @@
     },
     {
       "dataset": "client/missions",
+      "key": 1236,
+      "data": {
+        "contentTemplate": "agent.missionTemplatizedContent_BasicKillMission",
+        "hasStandingRewards": 1,
+        "fixedLpRewardAlpha": 0,
+        "messages": {
+          "messages.mission.briefing": 127613
+        },
+        "fixedLpRewardOmega": 0,
+        "killMission": {
+          "dungeonID": 325,
+          "objectiveTypeID": 16044,
+          "objectiveQuantity": 10
+        },
+        "nameID": 54380
+      }
+    },
+    {
+      "dataset": "client/missions",
       "key": 1237,
       "data": {
         "contentTemplate": "agent.missionTemplatizedContent_BasicKillMission",
@@ -275731,6 +279136,25 @@
     },
     {
       "dataset": "client/missions",
+      "key": 1579,
+      "data": {
+        "contentTemplate": "agent.missionTemplatizedContent_BasicKillMission",
+        "hasStandingRewards": 1,
+        "fixedLpRewardAlpha": 0,
+        "messages": {
+          "messages.mission.briefing": 128370
+        },
+        "fixedLpRewardOmega": 0,
+        "killMission": {
+          "dungeonID": 325,
+          "objectiveTypeID": 16044,
+          "objectiveQuantity": 10
+        },
+        "nameID": 54580
+      }
+    },
+    {
+      "dataset": "client/missions",
       "key": 1752,
       "data": {
         "contentTemplate": "agent.missionTemplatizedContent_StorylineTradeMission",
@@ -275888,6 +279312,25 @@
           "objectiveTypeID": 17210,
           "objectiveQuantity": 3
         }
+      }
+    },
+    {
+      "dataset": "client/missions",
+      "key": 2211,
+      "data": {
+        "contentTemplate": "agent.missionTemplatizedContent_BasicKillMission",
+        "hasStandingRewards": 1,
+        "fixedLpRewardAlpha": 0,
+        "messages": {
+          "messages.mission.accept.charsays": 130096,
+          "messages.mission.briefing": 130097
+        },
+        "fixedLpRewardOmega": 0,
+        "killMission": {
+          "dungeonID": 229,
+          "objectiveQuantity": 0
+        },
+        "nameID": 54937
       }
     },
     {
@@ -293692,6 +297135,16 @@
     },
     {
       "dataset": "client/spacecomponentsbytype",
+      "key": 11594,
+      "data": {
+        "entityStandings": {
+          "hostileResponseThreshold": 11.0,
+          "friendlyResponseThreshold": 11.0
+        }
+      }
+    },
+    {
+      "dataset": "client/spacecomponentsbytype",
       "key": 11597,
       "data": {
         "entityStandings": {
@@ -294532,6 +297985,16 @@
     },
     {
       "dataset": "client/spacecomponentsbytype",
+      "key": 16775,
+      "data": {
+        "entityStandings": {
+          "hostileResponseThreshold": -11.0,
+          "friendlyResponseThreshold": 11.0
+        }
+      }
+    },
+    {
+      "dataset": "client/spacecomponentsbytype",
       "key": 16776,
       "data": {
         "entityStandings": {
@@ -294542,7 +298005,37 @@
     },
     {
       "dataset": "client/spacecomponentsbytype",
+      "key": 16777,
+      "data": {
+        "entityStandings": {
+          "hostileResponseThreshold": -11.0,
+          "friendlyResponseThreshold": 11.0
+        }
+      }
+    },
+    {
+      "dataset": "client/spacecomponentsbytype",
       "key": 16779,
+      "data": {
+        "entityStandings": {
+          "hostileResponseThreshold": -11.0,
+          "friendlyResponseThreshold": 11.0
+        }
+      }
+    },
+    {
+      "dataset": "client/spacecomponentsbytype",
+      "key": 16780,
+      "data": {
+        "entityStandings": {
+          "hostileResponseThreshold": -11.0,
+          "friendlyResponseThreshold": 11.0
+        }
+      }
+    },
+    {
+      "dataset": "client/spacecomponentsbytype",
+      "key": 16782,
       "data": {
         "entityStandings": {
           "hostileResponseThreshold": -11.0,
@@ -294863,6 +298356,16 @@
     {
       "dataset": "client/spacecomponentsbytype",
       "key": 16848,
+      "data": {
+        "entityStandings": {
+          "hostileResponseThreshold": -11.0,
+          "friendlyResponseThreshold": 11.0
+        }
+      }
+    },
+    {
+      "dataset": "client/spacecomponentsbytype",
+      "key": 16851,
       "data": {
         "entityStandings": {
           "hostileResponseThreshold": -11.0,
@@ -295892,6 +299395,26 @@
     },
     {
       "dataset": "client/spacecomponentsbytype",
+      "key": 17148,
+      "data": {
+        "entityStandings": {
+          "hostileResponseThreshold": 11.0,
+          "friendlyResponseThreshold": 11.0
+        }
+      }
+    },
+    {
+      "dataset": "client/spacecomponentsbytype",
+      "key": 17149,
+      "data": {
+        "entityStandings": {
+          "hostileResponseThreshold": 11.0,
+          "friendlyResponseThreshold": 11.0
+        }
+      }
+    },
+    {
+      "dataset": "client/spacecomponentsbytype",
       "key": 17153,
       "data": {
         "entityStandings": {
@@ -296122,6 +299645,16 @@
     },
     {
       "dataset": "client/spacecomponentsbytype",
+      "key": 17602,
+      "data": {
+        "entityStandings": {
+          "hostileResponseThreshold": 11.0,
+          "friendlyResponseThreshold": 11.0
+        }
+      }
+    },
+    {
+      "dataset": "client/spacecomponentsbytype",
       "key": 17605,
       "data": {
         "entityStandings": {
@@ -296172,7 +299705,27 @@
     },
     {
       "dataset": "client/spacecomponentsbytype",
+      "key": 17626,
+      "data": {
+        "entityStandings": {
+          "hostileResponseThreshold": -11.0,
+          "friendlyResponseThreshold": 11.0
+        }
+      }
+    },
+    {
+      "dataset": "client/spacecomponentsbytype",
       "key": 17627,
+      "data": {
+        "entityStandings": {
+          "hostileResponseThreshold": -11.0,
+          "friendlyResponseThreshold": 11.0
+        }
+      }
+    },
+    {
+      "dataset": "client/spacecomponentsbytype",
+      "key": 17628,
       "data": {
         "entityStandings": {
           "hostileResponseThreshold": -11.0,
@@ -296213,6 +299766,16 @@
     {
       "dataset": "client/spacecomponentsbytype",
       "key": 17779,
+      "data": {
+        "entityStandings": {
+          "hostileResponseThreshold": -11.0,
+          "friendlyResponseThreshold": 11.0
+        }
+      }
+    },
+    {
+      "dataset": "client/spacecomponentsbytype",
+      "key": 17781,
       "data": {
         "entityStandings": {
           "hostileResponseThreshold": -11.0,
@@ -296443,6 +300006,16 @@
     {
       "dataset": "client/spacecomponentsbytype",
       "key": 18567,
+      "data": {
+        "entityStandings": {
+          "hostileResponseThreshold": -11.0,
+          "friendlyResponseThreshold": 11.0
+        }
+      }
+    },
+    {
+      "dataset": "client/spacecomponentsbytype",
+      "key": 18568,
       "data": {
         "entityStandings": {
           "hostileResponseThreshold": -11.0,
@@ -312220,6 +315793,288 @@
           {
             "attributeID": 542,
             "value": 9.0
+          },
+          {
+            "attributeID": 552,
+            "value": 45.0
+          },
+          {
+            "attributeID": 563,
+            "value": 5.0
+          },
+          {
+            "attributeID": 620,
+            "value": 45.0
+          },
+          {
+            "attributeID": 645,
+            "value": 1.5
+          },
+          {
+            "attributeID": 646,
+            "value": 1.5
+          },
+          {
+            "attributeID": 665,
+            "value": 0.0
+          },
+          {
+            "attributeID": 798,
+            "value": 1.0
+          },
+          {
+            "attributeID": 854,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1648,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1650,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1651,
+            "value": 0.0
+          },
+          {
+            "attributeID": 1652,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1656,
+            "value": 0.7
+          },
+          {
+            "attributeID": 1766,
+            "value": 25.0
+          },
+          {
+            "attributeID": 1855,
+            "value": 50.0
+          }
+        ],
+        "dogmaEffects": [
+          {
+            "effectID": 10,
+            "isDefault": 1
+          }
+        ]
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 11594,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 100.0
+          },
+          {
+            "attributeID": 37,
+            "value": 520.0
+          },
+          {
+            "attributeID": 51,
+            "value": 2500.0
+          },
+          {
+            "attributeID": 54,
+            "value": 800.0
+          },
+          {
+            "attributeID": 55,
+            "value": 500000.0
+          },
+          {
+            "attributeID": 64,
+            "value": 1.625
+          },
+          {
+            "attributeID": 79,
+            "value": 3500.0
+          },
+          {
+            "attributeID": 103,
+            "value": 0.0
+          },
+          {
+            "attributeID": 105,
+            "value": 0.0
+          },
+          {
+            "attributeID": 114,
+            "value": 0.0
+          },
+          {
+            "attributeID": 116,
+            "value": 1.0
+          },
+          {
+            "attributeID": 117,
+            "value": 3.0
+          },
+          {
+            "attributeID": 118,
+            "value": 0.0
+          },
+          {
+            "attributeID": 158,
+            "value": 4000.0
+          },
+          {
+            "attributeID": 160,
+            "value": 0.3287
+          },
+          {
+            "attributeID": 192,
+            "value": 1.0
+          },
+          {
+            "attributeID": 193,
+            "value": 1.0
+          },
+          {
+            "attributeID": 208,
+            "value": 6.0
+          },
+          {
+            "attributeID": 209,
+            "value": 6.0
+          },
+          {
+            "attributeID": 210,
+            "value": 6.0
+          },
+          {
+            "attributeID": 211,
+            "value": 6.0
+          },
+          {
+            "attributeID": 245,
+            "value": 484.0
+          },
+          {
+            "attributeID": 246,
+            "value": 397.0
+          },
+          {
+            "attributeID": 247,
+            "value": 2500.0
+          },
+          {
+            "attributeID": 250,
+            "value": 0.0
+          },
+          {
+            "attributeID": 252,
+            "value": 0.00125
+          },
+          {
+            "attributeID": 263,
+            "value": 100.0
+          },
+          {
+            "attributeID": 265,
+            "value": 100.0
+          },
+          {
+            "attributeID": 267,
+            "value": 0.4
+          },
+          {
+            "attributeID": 268,
+            "value": 1.0
+          },
+          {
+            "attributeID": 269,
+            "value": 0.75
+          },
+          {
+            "attributeID": 270,
+            "value": 0.65
+          },
+          {
+            "attributeID": 271,
+            "value": 1.0
+          },
+          {
+            "attributeID": 272,
+            "value": 0.4
+          },
+          {
+            "attributeID": 273,
+            "value": 0.6
+          },
+          {
+            "attributeID": 274,
+            "value": 0.8
+          },
+          {
+            "attributeID": 416,
+            "value": 800.0
+          },
+          {
+            "attributeID": 456,
+            "value": 1.0
+          },
+          {
+            "attributeID": 457,
+            "value": 1.0
+          },
+          {
+            "attributeID": 465,
+            "value": 1.0
+          },
+          {
+            "attributeID": 466,
+            "value": 0.3
+          },
+          {
+            "attributeID": 475,
+            "value": 7000.0
+          },
+          {
+            "attributeID": 476,
+            "value": 18500.0
+          },
+          {
+            "attributeID": 479,
+            "value": 500000.0
+          },
+          {
+            "attributeID": 481,
+            "value": 1500.0
+          },
+          {
+            "attributeID": 482,
+            "value": 75.0
+          },
+          {
+            "attributeID": 484,
+            "value": 0.75
+          },
+          {
+            "attributeID": 497,
+            "value": 0.0
+          },
+          {
+            "attributeID": 504,
+            "value": 0.0
+          },
+          {
+            "attributeID": 508,
+            "value": 260.0
+          },
+          {
+            "attributeID": 525,
+            "value": 1.0
+          },
+          {
+            "attributeID": 542,
+            "value": 2.0
           },
           {
             "attributeID": 552,
@@ -334368,6 +338223,91 @@
     },
     {
       "dataset": "client/typedogma",
+      "key": 16775,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 500.0
+          },
+          {
+            "attributeID": 54,
+            "value": 0.0
+          },
+          {
+            "attributeID": 158,
+            "value": 0.0
+          },
+          {
+            "attributeID": 160,
+            "value": 0.0
+          },
+          {
+            "attributeID": 247,
+            "value": 0.0
+          },
+          {
+            "attributeID": 250,
+            "value": 5.0
+          },
+          {
+            "attributeID": 251,
+            "value": 10.0
+          },
+          {
+            "attributeID": 252,
+            "value": 0.0
+          },
+          {
+            "attributeID": 263,
+            "value": 400.0
+          },
+          {
+            "attributeID": 265,
+            "value": 300.0
+          },
+          {
+            "attributeID": 416,
+            "value": 0.0
+          },
+          {
+            "attributeID": 456,
+            "value": 5.0
+          },
+          {
+            "attributeID": 457,
+            "value": 10.0
+          },
+          {
+            "attributeID": 479,
+            "value": 86400000.0
+          },
+          {
+            "attributeID": 524,
+            "value": 1.0
+          },
+          {
+            "attributeID": 525,
+            "value": 1.0
+          },
+          {
+            "attributeID": 552,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 665,
+            "value": 0.0
+          },
+          {
+            "attributeID": 854,
+            "value": 1.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
       "key": 16776,
       "data": {
         "dogmaAttributes": [
@@ -334453,7 +338393,262 @@
     },
     {
       "dataset": "client/typedogma",
+      "key": 16777,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 500.0
+          },
+          {
+            "attributeID": 54,
+            "value": 0.0
+          },
+          {
+            "attributeID": 158,
+            "value": 0.0
+          },
+          {
+            "attributeID": 160,
+            "value": 0.0
+          },
+          {
+            "attributeID": 247,
+            "value": 0.0
+          },
+          {
+            "attributeID": 250,
+            "value": 5.0
+          },
+          {
+            "attributeID": 251,
+            "value": 10.0
+          },
+          {
+            "attributeID": 252,
+            "value": 0.0
+          },
+          {
+            "attributeID": 263,
+            "value": 400.0
+          },
+          {
+            "attributeID": 265,
+            "value": 300.0
+          },
+          {
+            "attributeID": 416,
+            "value": 0.0
+          },
+          {
+            "attributeID": 456,
+            "value": 5.0
+          },
+          {
+            "attributeID": 457,
+            "value": 10.0
+          },
+          {
+            "attributeID": 479,
+            "value": 86400000.0
+          },
+          {
+            "attributeID": 524,
+            "value": 1.0
+          },
+          {
+            "attributeID": 525,
+            "value": 1.0
+          },
+          {
+            "attributeID": 552,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 665,
+            "value": 0.0
+          },
+          {
+            "attributeID": 854,
+            "value": 1.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
       "key": 16779,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 300.0
+          },
+          {
+            "attributeID": 54,
+            "value": 0.0
+          },
+          {
+            "attributeID": 158,
+            "value": 0.0
+          },
+          {
+            "attributeID": 160,
+            "value": 0.0
+          },
+          {
+            "attributeID": 247,
+            "value": 0.0
+          },
+          {
+            "attributeID": 250,
+            "value": 5.0
+          },
+          {
+            "attributeID": 251,
+            "value": 10.0
+          },
+          {
+            "attributeID": 252,
+            "value": 0.0
+          },
+          {
+            "attributeID": 263,
+            "value": 200.0
+          },
+          {
+            "attributeID": 265,
+            "value": 200.0
+          },
+          {
+            "attributeID": 416,
+            "value": 0.0
+          },
+          {
+            "attributeID": 456,
+            "value": 5.0
+          },
+          {
+            "attributeID": 457,
+            "value": 10.0
+          },
+          {
+            "attributeID": 479,
+            "value": 86400000.0
+          },
+          {
+            "attributeID": 524,
+            "value": 1.0
+          },
+          {
+            "attributeID": 525,
+            "value": 1.0
+          },
+          {
+            "attributeID": 552,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 665,
+            "value": 0.0
+          },
+          {
+            "attributeID": 854,
+            "value": 1.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 16780,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 300.0
+          },
+          {
+            "attributeID": 54,
+            "value": 0.0
+          },
+          {
+            "attributeID": 158,
+            "value": 0.0
+          },
+          {
+            "attributeID": 160,
+            "value": 0.0
+          },
+          {
+            "attributeID": 247,
+            "value": 0.0
+          },
+          {
+            "attributeID": 250,
+            "value": 5.0
+          },
+          {
+            "attributeID": 251,
+            "value": 10.0
+          },
+          {
+            "attributeID": 252,
+            "value": 0.0
+          },
+          {
+            "attributeID": 263,
+            "value": 200.0
+          },
+          {
+            "attributeID": 265,
+            "value": 200.0
+          },
+          {
+            "attributeID": 416,
+            "value": 0.0
+          },
+          {
+            "attributeID": 456,
+            "value": 5.0
+          },
+          {
+            "attributeID": 457,
+            "value": 10.0
+          },
+          {
+            "attributeID": 479,
+            "value": 86400000.0
+          },
+          {
+            "attributeID": 524,
+            "value": 1.0
+          },
+          {
+            "attributeID": 525,
+            "value": 1.0
+          },
+          {
+            "attributeID": 552,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 665,
+            "value": 0.0
+          },
+          {
+            "attributeID": 854,
+            "value": 1.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 16782,
       "data": {
         "dogmaAttributes": [
           {
@@ -337211,6 +341406,91 @@
           {
             "attributeID": 263,
             "value": 10.0
+          },
+          {
+            "attributeID": 265,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 416,
+            "value": 0.0
+          },
+          {
+            "attributeID": 456,
+            "value": 5.0
+          },
+          {
+            "attributeID": 457,
+            "value": 10.0
+          },
+          {
+            "attributeID": 479,
+            "value": 86400000.0
+          },
+          {
+            "attributeID": 524,
+            "value": 1.0
+          },
+          {
+            "attributeID": 525,
+            "value": 1.0
+          },
+          {
+            "attributeID": 552,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 665,
+            "value": 0.0
+          },
+          {
+            "attributeID": 854,
+            "value": 1.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 16851,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 3000.0
+          },
+          {
+            "attributeID": 54,
+            "value": 0.0
+          },
+          {
+            "attributeID": 158,
+            "value": 0.0
+          },
+          {
+            "attributeID": 160,
+            "value": 0.0
+          },
+          {
+            "attributeID": 247,
+            "value": 0.0
+          },
+          {
+            "attributeID": 250,
+            "value": 5.0
+          },
+          {
+            "attributeID": 251,
+            "value": 10.0
+          },
+          {
+            "attributeID": 252,
+            "value": 0.0
+          },
+          {
+            "attributeID": 263,
+            "value": 2000.0
           },
           {
             "attributeID": 265,
@@ -370013,6 +374293,442 @@
     },
     {
       "dataset": "client/typedogma",
+      "key": 17148,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 6,
+            "value": 0.0
+          },
+          {
+            "attributeID": 9,
+            "value": 1600.0
+          },
+          {
+            "attributeID": 51,
+            "value": 2500.0
+          },
+          {
+            "attributeID": 54,
+            "value": 250000.0
+          },
+          {
+            "attributeID": 55,
+            "value": 500000.0
+          },
+          {
+            "attributeID": 64,
+            "value": 4.0
+          },
+          {
+            "attributeID": 114,
+            "value": 1.0
+          },
+          {
+            "attributeID": 116,
+            "value": 0.0
+          },
+          {
+            "attributeID": 117,
+            "value": 8.0
+          },
+          {
+            "attributeID": 118,
+            "value": 6.0
+          },
+          {
+            "attributeID": 154,
+            "value": 250000.0
+          },
+          {
+            "attributeID": 158,
+            "value": 50000.0
+          },
+          {
+            "attributeID": 160,
+            "value": 0.02
+          },
+          {
+            "attributeID": 192,
+            "value": 8.0
+          },
+          {
+            "attributeID": 193,
+            "value": 1.0
+          },
+          {
+            "attributeID": 208,
+            "value": 100.0
+          },
+          {
+            "attributeID": 209,
+            "value": 100.0
+          },
+          {
+            "attributeID": 210,
+            "value": 100.0
+          },
+          {
+            "attributeID": 211,
+            "value": 100.0
+          },
+          {
+            "attributeID": 245,
+            "value": 366.0
+          },
+          {
+            "attributeID": 247,
+            "value": 250000.0
+          },
+          {
+            "attributeID": 252,
+            "value": 0.0
+          },
+          {
+            "attributeID": 263,
+            "value": 500.0
+          },
+          {
+            "attributeID": 265,
+            "value": 1600.0
+          },
+          {
+            "attributeID": 267,
+            "value": 0.4
+          },
+          {
+            "attributeID": 268,
+            "value": 0.9
+          },
+          {
+            "attributeID": 269,
+            "value": 0.75
+          },
+          {
+            "attributeID": 270,
+            "value": 0.65
+          },
+          {
+            "attributeID": 272,
+            "value": 0.4
+          },
+          {
+            "attributeID": 273,
+            "value": 0.6
+          },
+          {
+            "attributeID": 274,
+            "value": 0.8
+          },
+          {
+            "attributeID": 416,
+            "value": 0.0
+          },
+          {
+            "attributeID": 479,
+            "value": 500000.0
+          },
+          {
+            "attributeID": 481,
+            "value": 50000.0
+          },
+          {
+            "attributeID": 482,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 484,
+            "value": 0.75
+          },
+          {
+            "attributeID": 497,
+            "value": 0.05
+          },
+          {
+            "attributeID": 525,
+            "value": 1.0
+          },
+          {
+            "attributeID": 552,
+            "value": 200.0
+          },
+          {
+            "attributeID": 562,
+            "value": 0.0
+          },
+          {
+            "attributeID": 620,
+            "value": 100.0
+          },
+          {
+            "attributeID": 645,
+            "value": 1.5
+          },
+          {
+            "attributeID": 646,
+            "value": 1.5
+          },
+          {
+            "attributeID": 665,
+            "value": 0.0
+          },
+          {
+            "attributeID": 798,
+            "value": 1.0
+          },
+          {
+            "attributeID": 854,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1648,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1650,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1651,
+            "value": 0.0
+          },
+          {
+            "attributeID": 1652,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1656,
+            "value": 0.5
+          }
+        ],
+        "dogmaEffects": [
+          {
+            "effectID": 10,
+            "isDefault": 1
+          }
+        ]
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 17149,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 6,
+            "value": 0.0
+          },
+          {
+            "attributeID": 9,
+            "value": 800.0
+          },
+          {
+            "attributeID": 51,
+            "value": 2500.0
+          },
+          {
+            "attributeID": 54,
+            "value": 250000.0
+          },
+          {
+            "attributeID": 55,
+            "value": 500000.0
+          },
+          {
+            "attributeID": 64,
+            "value": 2.5
+          },
+          {
+            "attributeID": 114,
+            "value": 1.0
+          },
+          {
+            "attributeID": 116,
+            "value": 0.0
+          },
+          {
+            "attributeID": 117,
+            "value": 8.0
+          },
+          {
+            "attributeID": 118,
+            "value": 6.0
+          },
+          {
+            "attributeID": 154,
+            "value": 250000.0
+          },
+          {
+            "attributeID": 158,
+            "value": 50000.0
+          },
+          {
+            "attributeID": 160,
+            "value": 0.04
+          },
+          {
+            "attributeID": 192,
+            "value": 8.0
+          },
+          {
+            "attributeID": 193,
+            "value": 1.0
+          },
+          {
+            "attributeID": 208,
+            "value": 100.0
+          },
+          {
+            "attributeID": 209,
+            "value": 100.0
+          },
+          {
+            "attributeID": 210,
+            "value": 100.0
+          },
+          {
+            "attributeID": 211,
+            "value": 100.0
+          },
+          {
+            "attributeID": 245,
+            "value": 368.0
+          },
+          {
+            "attributeID": 247,
+            "value": 250000.0
+          },
+          {
+            "attributeID": 252,
+            "value": 0.0
+          },
+          {
+            "attributeID": 263,
+            "value": 250.0
+          },
+          {
+            "attributeID": 265,
+            "value": 800.0
+          },
+          {
+            "attributeID": 267,
+            "value": 0.4
+          },
+          {
+            "attributeID": 268,
+            "value": 0.9
+          },
+          {
+            "attributeID": 269,
+            "value": 0.75
+          },
+          {
+            "attributeID": 270,
+            "value": 0.65
+          },
+          {
+            "attributeID": 272,
+            "value": 0.4
+          },
+          {
+            "attributeID": 273,
+            "value": 0.6
+          },
+          {
+            "attributeID": 274,
+            "value": 0.8
+          },
+          {
+            "attributeID": 416,
+            "value": 0.0
+          },
+          {
+            "attributeID": 479,
+            "value": 500000.0
+          },
+          {
+            "attributeID": 481,
+            "value": 30000.0
+          },
+          {
+            "attributeID": 482,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 484,
+            "value": 0.75
+          },
+          {
+            "attributeID": 497,
+            "value": 0.05
+          },
+          {
+            "attributeID": 525,
+            "value": 1.0
+          },
+          {
+            "attributeID": 552,
+            "value": 100.0
+          },
+          {
+            "attributeID": 562,
+            "value": 0.0
+          },
+          {
+            "attributeID": 620,
+            "value": 100.0
+          },
+          {
+            "attributeID": 645,
+            "value": 1.5
+          },
+          {
+            "attributeID": 646,
+            "value": 1.5
+          },
+          {
+            "attributeID": 665,
+            "value": 0.0
+          },
+          {
+            "attributeID": 798,
+            "value": 1.0
+          },
+          {
+            "attributeID": 854,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1648,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1650,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1651,
+            "value": 0.0
+          },
+          {
+            "attributeID": 1652,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1656,
+            "value": 0.5
+          }
+        ],
+        "dogmaEffects": [
+          {
+            "effectID": 10,
+            "isDefault": 1
+          }
+        ]
+      }
+    },
+    {
+      "dataset": "client/typedogma",
       "key": 17153,
       "data": {
         "dogmaAttributes": [
@@ -375444,6 +380160,240 @@
     },
     {
       "dataset": "client/typedogma",
+      "key": 17602,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 6,
+            "value": 0.0
+          },
+          {
+            "attributeID": 9,
+            "value": 800.0
+          },
+          {
+            "attributeID": 20,
+            "value": -75.0
+          },
+          {
+            "attributeID": 51,
+            "value": 20000000.0
+          },
+          {
+            "attributeID": 54,
+            "value": 250000.0
+          },
+          {
+            "attributeID": 55,
+            "value": 500000.0
+          },
+          {
+            "attributeID": 64,
+            "value": 3.5
+          },
+          {
+            "attributeID": 114,
+            "value": 0.0
+          },
+          {
+            "attributeID": 116,
+            "value": 0.0
+          },
+          {
+            "attributeID": 117,
+            "value": 0.0
+          },
+          {
+            "attributeID": 118,
+            "value": 0.0
+          },
+          {
+            "attributeID": 154,
+            "value": 250000.0
+          },
+          {
+            "attributeID": 158,
+            "value": 50000.0
+          },
+          {
+            "attributeID": 160,
+            "value": 0.04
+          },
+          {
+            "attributeID": 192,
+            "value": 8.0
+          },
+          {
+            "attributeID": 193,
+            "value": 3.0
+          },
+          {
+            "attributeID": 208,
+            "value": 100.0
+          },
+          {
+            "attributeID": 209,
+            "value": 100.0
+          },
+          {
+            "attributeID": 210,
+            "value": 100.0
+          },
+          {
+            "attributeID": 211,
+            "value": 100.0
+          },
+          {
+            "attributeID": 212,
+            "value": 3.0
+          },
+          {
+            "attributeID": 245,
+            "value": 372.0
+          },
+          {
+            "attributeID": 247,
+            "value": 250000.0
+          },
+          {
+            "attributeID": 252,
+            "value": 0.0
+          },
+          {
+            "attributeID": 263,
+            "value": 500.0
+          },
+          {
+            "attributeID": 265,
+            "value": 1600.0
+          },
+          {
+            "attributeID": 267,
+            "value": 0.4
+          },
+          {
+            "attributeID": 268,
+            "value": 0.9
+          },
+          {
+            "attributeID": 269,
+            "value": 0.75
+          },
+          {
+            "attributeID": 270,
+            "value": 0.65
+          },
+          {
+            "attributeID": 272,
+            "value": 0.4
+          },
+          {
+            "attributeID": 273,
+            "value": 0.6
+          },
+          {
+            "attributeID": 274,
+            "value": 0.8
+          },
+          {
+            "attributeID": 416,
+            "value": 0.0
+          },
+          {
+            "attributeID": 479,
+            "value": 500000.0
+          },
+          {
+            "attributeID": 481,
+            "value": 40000.0
+          },
+          {
+            "attributeID": 482,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 484,
+            "value": 0.75
+          },
+          {
+            "attributeID": 497,
+            "value": 0.1
+          },
+          {
+            "attributeID": 506,
+            "value": 24000.0
+          },
+          {
+            "attributeID": 507,
+            "value": 208.0
+          },
+          {
+            "attributeID": 525,
+            "value": 1.0
+          },
+          {
+            "attributeID": 552,
+            "value": 150.0
+          },
+          {
+            "attributeID": 562,
+            "value": 0.0
+          },
+          {
+            "attributeID": 620,
+            "value": 100.0
+          },
+          {
+            "attributeID": 645,
+            "value": 1.5
+          },
+          {
+            "attributeID": 646,
+            "value": 1.5
+          },
+          {
+            "attributeID": 665,
+            "value": 0.0
+          },
+          {
+            "attributeID": 798,
+            "value": 1.0
+          },
+          {
+            "attributeID": 854,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1648,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1650,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1651,
+            "value": 0.0
+          },
+          {
+            "attributeID": 1652,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1656,
+            "value": 0.5
+          }
+        ],
+        "dogmaEffects": [
+          {
+            "effectID": 569,
+            "isDefault": 1
+          }
+        ]
+      }
+    },
+    {
+      "dataset": "client/typedogma",
       "key": 17605,
       "data": {
         "dogmaAttributes": [
@@ -377016,7 +381966,177 @@
     },
     {
       "dataset": "client/typedogma",
+      "key": 17626,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 600.0
+          },
+          {
+            "attributeID": 54,
+            "value": 0.0
+          },
+          {
+            "attributeID": 158,
+            "value": 0.0
+          },
+          {
+            "attributeID": 160,
+            "value": 0.0
+          },
+          {
+            "attributeID": 247,
+            "value": 0.0
+          },
+          {
+            "attributeID": 250,
+            "value": 5.0
+          },
+          {
+            "attributeID": 251,
+            "value": 10.0
+          },
+          {
+            "attributeID": 252,
+            "value": 0.0
+          },
+          {
+            "attributeID": 263,
+            "value": 600.0
+          },
+          {
+            "attributeID": 265,
+            "value": 600.0
+          },
+          {
+            "attributeID": 416,
+            "value": 0.0
+          },
+          {
+            "attributeID": 456,
+            "value": 5.0
+          },
+          {
+            "attributeID": 457,
+            "value": 10.0
+          },
+          {
+            "attributeID": 479,
+            "value": 86400000.0
+          },
+          {
+            "attributeID": 524,
+            "value": 1.0
+          },
+          {
+            "attributeID": 525,
+            "value": 1.0
+          },
+          {
+            "attributeID": 552,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 665,
+            "value": 0.0
+          },
+          {
+            "attributeID": 854,
+            "value": 1.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
       "key": 17627,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 600.0
+          },
+          {
+            "attributeID": 54,
+            "value": 0.0
+          },
+          {
+            "attributeID": 158,
+            "value": 0.0
+          },
+          {
+            "attributeID": 160,
+            "value": 0.0
+          },
+          {
+            "attributeID": 247,
+            "value": 0.0
+          },
+          {
+            "attributeID": 250,
+            "value": 5.0
+          },
+          {
+            "attributeID": 251,
+            "value": 10.0
+          },
+          {
+            "attributeID": 252,
+            "value": 0.0
+          },
+          {
+            "attributeID": 263,
+            "value": 600.0
+          },
+          {
+            "attributeID": 265,
+            "value": 600.0
+          },
+          {
+            "attributeID": 416,
+            "value": 0.0
+          },
+          {
+            "attributeID": 456,
+            "value": 5.0
+          },
+          {
+            "attributeID": 457,
+            "value": 10.0
+          },
+          {
+            "attributeID": 479,
+            "value": 86400000.0
+          },
+          {
+            "attributeID": 524,
+            "value": 1.0
+          },
+          {
+            "attributeID": 525,
+            "value": 1.0
+          },
+          {
+            "attributeID": 552,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 665,
+            "value": 0.0
+          },
+          {
+            "attributeID": 854,
+            "value": 1.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 17628,
       "data": {
         "dogmaAttributes": [
           {
@@ -377792,6 +382912,107 @@
           {
             "attributeID": 552,
             "value": 1000.0
+          },
+          {
+            "attributeID": 665,
+            "value": 0.0
+          },
+          {
+            "attributeID": 854,
+            "value": 1.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 17781,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 700.0
+          },
+          {
+            "attributeID": 54,
+            "value": 0.0
+          },
+          {
+            "attributeID": 55,
+            "value": 1000000.0
+          },
+          {
+            "attributeID": 158,
+            "value": 0.0
+          },
+          {
+            "attributeID": 160,
+            "value": 0.0
+          },
+          {
+            "attributeID": 247,
+            "value": 0.0
+          },
+          {
+            "attributeID": 250,
+            "value": 3.0
+          },
+          {
+            "attributeID": 251,
+            "value": 6.0
+          },
+          {
+            "attributeID": 252,
+            "value": 0.0
+          },
+          {
+            "attributeID": 263,
+            "value": 600.0
+          },
+          {
+            "attributeID": 265,
+            "value": 500.0
+          },
+          {
+            "attributeID": 416,
+            "value": 0.0
+          },
+          {
+            "attributeID": 456,
+            "value": 3.0
+          },
+          {
+            "attributeID": 457,
+            "value": 6.0
+          },
+          {
+            "attributeID": 479,
+            "value": 86400000.0
+          },
+          {
+            "attributeID": 481,
+            "value": 0.0
+          },
+          {
+            "attributeID": 482,
+            "value": 1.0
+          },
+          {
+            "attributeID": 524,
+            "value": 1.0
+          },
+          {
+            "attributeID": 525,
+            "value": 1.0
+          },
+          {
+            "attributeID": 552,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 562,
+            "value": 0.0
           },
           {
             "attributeID": 665,
@@ -384455,6 +389676,91 @@
     {
       "dataset": "client/typedogma",
       "key": 18567,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 5000.0
+          },
+          {
+            "attributeID": 54,
+            "value": 0.0
+          },
+          {
+            "attributeID": 158,
+            "value": 0.0
+          },
+          {
+            "attributeID": 160,
+            "value": 0.0
+          },
+          {
+            "attributeID": 247,
+            "value": 0.0
+          },
+          {
+            "attributeID": 250,
+            "value": 5.0
+          },
+          {
+            "attributeID": 251,
+            "value": 10.0
+          },
+          {
+            "attributeID": 252,
+            "value": 0.0
+          },
+          {
+            "attributeID": 263,
+            "value": 2000.0
+          },
+          {
+            "attributeID": 265,
+            "value": 2500.0
+          },
+          {
+            "attributeID": 416,
+            "value": 0.0
+          },
+          {
+            "attributeID": 456,
+            "value": 5.0
+          },
+          {
+            "attributeID": 457,
+            "value": 10.0
+          },
+          {
+            "attributeID": 479,
+            "value": 86400000.0
+          },
+          {
+            "attributeID": 524,
+            "value": 1.0
+          },
+          {
+            "attributeID": 525,
+            "value": 1.0
+          },
+          {
+            "attributeID": 552,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 665,
+            "value": 0.0
+          },
+          {
+            "attributeID": 854,
+            "value": 1.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 18568,
       "data": {
         "dogmaAttributes": [
           {
@@ -445945,6 +451251,26 @@
     },
     {
       "dataset": "client/types",
+      "key": 11594,
+      "data": {
+        "descriptionID": 80175,
+        "typeID": 11594,
+        "graphicID": 344,
+        "capacity": 75.0,
+        "raceID": 2,
+        "typeNameID": 68509,
+        "published": 0,
+        "radius": 64.0,
+        "volume": 22500.0,
+        "wreckTypeID": 26935,
+        "mass": 2250000.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 818
+      }
+    },
+    {
+      "dataset": "client/types",
       "key": 11597,
       "data": {
         "descriptionID": 80177,
@@ -448719,6 +454045,24 @@
     },
     {
       "dataset": "client/types",
+      "key": 16775,
+      "data": {
+        "descriptionID": 80627,
+        "typeID": 16775,
+        "graphicID": 2449,
+        "capacity": 10000.0,
+        "typeNameID": 69094,
+        "published": 0,
+        "radius": 770.0,
+        "volume": 100000000.0,
+        "mass": 100000.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 319
+      }
+    },
+    {
+      "dataset": "client/types",
       "key": 16776,
       "data": {
         "descriptionID": 95368,
@@ -448737,6 +454081,24 @@
     },
     {
       "dataset": "client/types",
+      "key": 16777,
+      "data": {
+        "descriptionID": 80628,
+        "typeID": 16777,
+        "graphicID": 2451,
+        "capacity": 10000.0,
+        "typeNameID": 69095,
+        "published": 0,
+        "radius": 970.0,
+        "volume": 100000000.0,
+        "mass": 100000.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 319
+      }
+    },
+    {
+      "dataset": "client/types",
       "key": 16779,
       "data": {
         "descriptionID": 95371,
@@ -448746,6 +454108,42 @@
         "typeNameID": 106967,
         "published": 0,
         "radius": 350.0,
+        "volume": 100000000.0,
+        "mass": 100000.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 319
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 16780,
+      "data": {
+        "descriptionID": 83577,
+        "typeID": 16780,
+        "graphicID": 2454,
+        "capacity": 10000.0,
+        "typeNameID": 72623,
+        "published": 0,
+        "radius": 584.0,
+        "volume": 100000000.0,
+        "mass": 100000.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 319
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 16782,
+      "data": {
+        "descriptionID": 80629,
+        "typeID": 16782,
+        "graphicID": 2456,
+        "capacity": 10000.0,
+        "typeNameID": 69096,
+        "published": 0,
+        "radius": 623.0,
         "volume": 100000000.0,
         "mass": 100000.0,
         "basePrice": 0.0,
@@ -449335,6 +454733,25 @@
         "typeNameID": 72747,
         "published": 0,
         "radius": 3103.0,
+        "volume": 100000000.0,
+        "mass": 100000.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 319
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 16851,
+      "data": {
+        "descriptionID": 95365,
+        "typeID": 16851,
+        "graphicID": 1707,
+        "capacity": 10000.0,
+        "raceID": 1,
+        "typeNameID": 106961,
+        "published": 0,
+        "radius": 220.0,
         "volume": 100000000.0,
         "mass": 100000.0,
         "basePrice": 0.0,
@@ -451462,6 +456879,42 @@
     },
     {
       "dataset": "client/types",
+      "key": 17148,
+      "data": {
+        "descriptionID": 80667,
+        "typeID": 17148,
+        "graphicID": 2416,
+        "capacity": 1000.0,
+        "typeNameID": 69135,
+        "published": 0,
+        "radius": 340.0,
+        "volume": 1000.0,
+        "mass": 1000.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 383
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 17149,
+      "data": {
+        "descriptionID": 80668,
+        "typeID": 17149,
+        "graphicID": 2416,
+        "capacity": 1000.0,
+        "typeNameID": 69136,
+        "published": 0,
+        "radius": 340.0,
+        "volume": 1000.0,
+        "mass": 1000.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 383
+      }
+    },
+    {
+      "dataset": "client/types",
       "key": 17153,
       "data": {
         "descriptionID": 80672,
@@ -452555,6 +458008,24 @@
     },
     {
       "dataset": "client/types",
+      "key": 17602,
+      "data": {
+        "descriptionID": 80753,
+        "typeID": 17602,
+        "graphicID": 2452,
+        "capacity": 1000.0,
+        "typeNameID": 69229,
+        "published": 0,
+        "radius": 371.0,
+        "volume": 1000.0,
+        "mass": 1000.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 383
+      }
+    },
+    {
+      "dataset": "client/types",
       "key": 17605,
       "data": {
         "descriptionID": 83717,
@@ -452679,6 +458150,25 @@
     },
     {
       "dataset": "client/types",
+      "key": 17626,
+      "data": {
+        "descriptionID": 80760,
+        "typeID": 17626,
+        "graphicID": 1064,
+        "capacity": 10000.0,
+        "raceID": 4,
+        "typeNameID": 69237,
+        "published": 0,
+        "radius": 400.0,
+        "volume": 100000000.0,
+        "mass": 100000.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 319
+      }
+    },
+    {
+      "dataset": "client/types",
       "key": 17627,
       "data": {
         "descriptionID": 80761,
@@ -452689,6 +458179,25 @@
         "typeNameID": 69238,
         "published": 0,
         "radius": 660.0,
+        "volume": 100000000.0,
+        "mass": 100000.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 319
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 17628,
+      "data": {
+        "descriptionID": 80762,
+        "typeID": 17628,
+        "graphicID": 328,
+        "capacity": 10000.0,
+        "raceID": 8,
+        "typeNameID": 69239,
+        "published": 0,
+        "radius": 553.0,
         "volume": 100000000.0,
         "mass": 100000.0,
         "basePrice": 0.0,
@@ -452797,6 +458306,25 @@
         "typeNameID": 69314,
         "published": 0,
         "radius": 3666.0,
+        "volume": 1150.0,
+        "mass": 100000.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 319
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 17781,
+      "data": {
+        "descriptionID": 80795,
+        "typeID": 17781,
+        "graphicID": 2595,
+        "capacity": 8850.0,
+        "isDynamicType": 0,
+        "typeNameID": 69316,
+        "published": 0,
+        "radius": 450.0,
         "volume": 1150.0,
         "mass": 100000.0,
         "basePrice": 0.0,
@@ -453333,6 +458861,26 @@
         "typeNameID": 72718,
         "published": 0,
         "radius": 1913.0,
+        "volume": 100000000.0,
+        "soundID": 20195,
+        "mass": 100000.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 319
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 18568,
+      "data": {
+        "descriptionID": 80840,
+        "typeID": 18568,
+        "graphicID": 2625,
+        "capacity": 10000.0,
+        "raceID": 2,
+        "typeNameID": 69389,
+        "published": 0,
+        "radius": 1857.0,
         "volume": 100000000.0,
         "soundID": 20195,
         "mass": 100000.0,
@@ -462821,6 +468369,15 @@
     },
     {
       "dataset": "sde/missions",
+      "key": 921,
+      "data": {
+        "name": {
+          "en": "The Disgruntled Employee"
+        }
+      }
+    },
+    {
+      "dataset": "sde/missions",
       "key": 922,
       "data": {
         "name": {
@@ -463217,6 +468774,15 @@
     },
     {
       "dataset": "sde/missions",
+      "key": 1236,
+      "data": {
+        "name": {
+          "en": "The Black Market Hub"
+        }
+      }
+    },
+    {
+      "dataset": "sde/missions",
       "key": 1237,
       "data": {
         "name": {
@@ -463424,6 +468990,15 @@
     },
     {
       "dataset": "sde/missions",
+      "key": 1579,
+      "data": {
+        "name": {
+          "en": "The Black Market Hub"
+        }
+      }
+    },
+    {
+      "dataset": "sde/missions",
       "key": 1752,
       "data": {
         "name": {
@@ -463473,6 +469048,15 @@
       "data": {
         "name": {
           "en": "Keeping Crime In Check"
+        }
+      }
+    },
+    {
+      "dataset": "sde/missions",
+      "key": 2211,
+      "data": {
+        "name": {
+          "en": "The Disgruntled Employee"
         }
       }
     },

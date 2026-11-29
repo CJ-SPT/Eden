@@ -2,6 +2,62 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Black Market Hub and Disgruntled Employee — November 29, 2026
+
+*The Black Market Hub* records 1236 and 1579 share level-three dungeon 325. Gate 673100 leads from lobby
+15374 to pocket 15376. Gate 673162 opens into pocket 15375 after all ten mercenary ships in the first combat
+pocket are destroyed. The four missile batteries and the final pocket's escorts are optional. The reports identify
+the Docked Bestower, pinned object 673146 (Stationary Bestower, type 17626), as the objective. Destroying it puts
+ten Small Sealed Cargo Containers (type 16044, 100 m³ total) in the mission-owned recovery container. The nearby
+Caldari Starbase Control Tower is independently destructible. Eden uses its usual aggression and wreck rules for
+incidental combat. The reports describe battery-specific aggro and missile drops with details that remain unverified.
+[UniWiki revision 205335](https://wiki.eveuniversity.org/The_Black_Market_Hub) ·
+[EVE-Survival report](https://eve-survival.org/wikka.php?wakka=BlackMarketHub3)
+
+*The Disgruntled Employee* records 921 and 2211 share level-one dungeon 229. Gate 96987 leads from lobby
+4465 to room 4464. The Ex-Employee (type 11594) is the required target. Two optional Rogue Drones use their own
+faction. Eden selects the recorded Infester Alvi and Belphegor Apis pair. Their pinned anchor is 15.54 km from the
+combat-room entry, while The Ex-Employee's anchor is 36.78 km away and has a 1 km acquisition range. Destroying
+The Ex-Employee is enough to satisfy the encounter objective.
+[UniWiki revision 209817](https://wiki.eveuniversity.org/The_Disgruntled_Employee) ·
+[EVE-Survival player report](https://eve-survival.org/wikka.php?show_comments=1&wakka=DisgruntledEmployee1)
+
+The pinned `killMission` payload matches in full within each pair. The exporter binds each reviewed encounter to
+both records and retains their own native briefing IDs. The provisional EVE.js level-one pack suggests a full clear
+for The Disgruntled Employee. Both player reports identify the named frigate as the sole completion target. The
+provisional level-three pack assigns Black Market Hub's cargo to a Mercenary Commander. Both published
+walkthroughs recover it from the Docked Bestower.
+[EVE.js pack revisions](#mission-layout-corrections--november-9-2026)
+
+### Automated validation
+
+`Test-Feature.ps1` matched five cases using exact filters in `Eden.Protocol.Tests.Agents.MissionContentTests`.
+The feature build took 13.54 seconds with zero warnings or errors. All five cases passed in 13.43 seconds.
+
+- `BlackMarketHubReleasesItsCargoAfterDestroyingTheBestower`
+- `DisgruntledEmployeeRequiresItsNamedTargetBehindTheGateAcrossCheckpoint`
+- `ExpandedContentLoadsEveryDefinitionAndCorrectsNuisanceFactionRosters`
+
+The cases check locked gate access, optional enemies, rollback, recovery through a checkpoint, and exactly-once
+turn-in. The mission, catalog and formatting Python policies passed 22, 8 and 9 cases. Both exporters reproduced the
+manifest, support audit and fixture in 3.34 seconds against the installed read-only catalog. The fixture adds 13 types
+and 61 source records.
+
+The solution build took 13.78 seconds with zero warnings or errors. All **211 affected .NET cases passed in
+142.87 seconds**. The filter matched classes `MissionGateTests`, `MissionGateAccessTests`, `MissionLayoutTests`,
+`MissionStructureTests`, `MissionRetrievalTests` and `MissionEncounterTests`, the three exact methods above and
+`MissionContentTests.EveryNewCombatVariantHasWorkingObjectivesCargoAndExactlyOnceTurnIn`. The shared cargo
+test locates the recovery container from the mission site so it also covers the Bestower as the second destructible
+structure. `Format.ps1 -Check` and `git diff --check` passed.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
 ## War Situation — November 29, 2026
 
 The two level-four Minmatar Security stages are 1384 → 1388. The pinned `BasicKillMission` rows name

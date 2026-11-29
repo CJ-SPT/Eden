@@ -3256,6 +3256,134 @@
       ]
     },
     {
+      "missionId": 1236,
+      "level": 3,
+      "difficulty": 500,
+      "storyline": false,
+      "offerOrder": 1,
+      "source": "https://wiki.eveuniversity.org/The_Black_Market_Hub",
+      "sourceRevision": "oldid=205335; EVE-Survival BlackMarketHub3",
+      "rooms": [
+        {
+          "roomId": 15374,
+          "entryObjectId": 673101
+        },
+        {
+          "roomId": 15376,
+          "entryObjectId": 673150
+        },
+        {
+          "roomId": 15375,
+          "entryObjectId": 673102
+        }
+      ],
+      "gates": [
+        {
+          "fromObjectId": 673100,
+          "destinationRoomId": 15376
+        },
+        {
+          "fromObjectId": 673162,
+          "destinationRoomId": 15375,
+          "requiresClear": true
+        }
+      ],
+      "structures": [
+        {
+          "objectId": 673103
+        },
+        {
+          "objectId": 673146,
+          "required": true,
+          "completesMission": true,
+          "drop": {
+            "typeId": 16044,
+            "quantity": 10
+          }
+        }
+      ],
+      "waves": [
+        {
+          "roomId": 15376,
+          "groups": [
+            {
+              "types": [
+                13163
+              ],
+              "count": 2,
+              "range": 11000
+            },
+            {
+              "types": [
+                12835
+              ],
+              "count": 2,
+              "range": 11000
+            },
+            {
+              "types": [
+                12835
+              ],
+              "count": 3,
+              "range": 57500
+            },
+            {
+              "types": [
+                12835
+              ],
+              "count": 3,
+              "range": 62500
+            },
+            {
+              "types": [
+                17602
+              ],
+              "count": 4,
+              "range": 60000,
+              "required": false
+            }
+          ]
+        },
+        {
+          "roomId": 15375,
+          "groups": [
+            {
+              "types": [
+                13163
+              ],
+              "count": 2,
+              "range": 22000,
+              "required": false
+            },
+            {
+              "types": [
+                12835
+              ],
+              "count": 2,
+              "range": 22000,
+              "required": false
+            },
+            {
+              "types": [
+                17149
+              ],
+              "count": 1,
+              "range": 22000,
+              "required": false
+            },
+            {
+              "types": [
+                17148
+              ],
+              "count": 1,
+              "range": 22000,
+              "required": false
+            }
+          ]
+        }
+      ]
+    },
+    {
       "missionId": 1227,
       "level": 1,
       "difficulty": 500,
@@ -4539,6 +4667,64 @@
         {
           "fromObjectId": 53129,
           "destinationRoomId": 2732
+        }
+      ]
+    },
+    {
+      "missionId": 921,
+      "level": 1,
+      "difficulty": 500,
+      "storyline": false,
+      "source": "https://wiki.eveuniversity.org/The_Disgruntled_Employee",
+      "sourceRevision": "oldid=209817; EVE-Survival DisgruntledEmployee1",
+      "offerOrder": 1,
+      "deadspace": true,
+      "waves": [
+        {
+          "groups": [
+            {
+              "types": [
+                3750
+              ],
+              "count": 1,
+              "range": 15540,
+              "required": false,
+              "enemyFaction": 500025
+            },
+            {
+              "types": [
+                10995
+              ],
+              "count": 1,
+              "range": 15540,
+              "required": false,
+              "enemyFaction": 500025
+            },
+            {
+              "types": [
+                11594
+              ],
+              "count": 1,
+              "range": 36778
+            }
+          ],
+          "roomId": 4464
+        }
+      ],
+      "rooms": [
+        {
+          "roomId": 4465,
+          "entryObjectId": 96988
+        },
+        {
+          "roomId": 4464,
+          "entryObjectId": 96977
+        }
+      ],
+      "gates": [
+        {
+          "fromObjectId": 96987,
+          "destinationRoomId": 4464
         }
       ]
     },
@@ -10752,6 +10938,192 @@
               "required": false
             }
           ]
+        }
+      ]
+    },
+    {
+      "missionId": 1579,
+      "level": 3,
+      "difficulty": 500,
+      "storyline": false,
+      "offerOrder": 1,
+      "source": "https://wiki.eveuniversity.org/The_Black_Market_Hub",
+      "sourceRevision": "oldid=205335; EVE-Survival BlackMarketHub3",
+      "rooms": [
+        {
+          "roomId": 15374,
+          "entryObjectId": 673101
+        },
+        {
+          "roomId": 15376,
+          "entryObjectId": 673150
+        },
+        {
+          "roomId": 15375,
+          "entryObjectId": 673102
+        }
+      ],
+      "gates": [
+        {
+          "fromObjectId": 673100,
+          "destinationRoomId": 15376
+        },
+        {
+          "fromObjectId": 673162,
+          "destinationRoomId": 15375,
+          "requiresClear": true
+        }
+      ],
+      "structures": [
+        {
+          "objectId": 673103
+        },
+        {
+          "objectId": 673146,
+          "required": true,
+          "completesMission": true,
+          "drop": {
+            "typeId": 16044,
+            "quantity": 10
+          }
+        }
+      ],
+      "waves": [
+        {
+          "roomId": 15376,
+          "groups": [
+            {
+              "types": [
+                13163
+              ],
+              "count": 2,
+              "range": 11000
+            },
+            {
+              "types": [
+                12835
+              ],
+              "count": 2,
+              "range": 11000
+            },
+            {
+              "types": [
+                12835
+              ],
+              "count": 3,
+              "range": 57500
+            },
+            {
+              "types": [
+                12835
+              ],
+              "count": 3,
+              "range": 62500
+            },
+            {
+              "types": [
+                17602
+              ],
+              "count": 4,
+              "range": 60000,
+              "required": false
+            }
+          ]
+        },
+        {
+          "roomId": 15375,
+          "groups": [
+            {
+              "types": [
+                13163
+              ],
+              "count": 2,
+              "range": 22000,
+              "required": false
+            },
+            {
+              "types": [
+                12835
+              ],
+              "count": 2,
+              "range": 22000,
+              "required": false
+            },
+            {
+              "types": [
+                17149
+              ],
+              "count": 1,
+              "range": 22000,
+              "required": false
+            },
+            {
+              "types": [
+                17148
+              ],
+              "count": 1,
+              "range": 22000,
+              "required": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "missionId": 2211,
+      "level": 1,
+      "difficulty": 500,
+      "storyline": false,
+      "source": "https://wiki.eveuniversity.org/The_Disgruntled_Employee",
+      "sourceRevision": "oldid=209817; EVE-Survival DisgruntledEmployee1",
+      "offerOrder": 1,
+      "deadspace": true,
+      "waves": [
+        {
+          "groups": [
+            {
+              "types": [
+                3750
+              ],
+              "count": 1,
+              "range": 15540,
+              "required": false,
+              "enemyFaction": 500025
+            },
+            {
+              "types": [
+                10995
+              ],
+              "count": 1,
+              "range": 15540,
+              "required": false,
+              "enemyFaction": 500025
+            },
+            {
+              "types": [
+                11594
+              ],
+              "count": 1,
+              "range": 36778
+            }
+          ],
+          "roomId": 4464
+        }
+      ],
+      "rooms": [
+        {
+          "roomId": 4465,
+          "entryObjectId": 96988
+        },
+        {
+          "roomId": 4464,
+          "entryObjectId": 96977
+        }
+      ],
+      "gates": [
+        {
+          "fromObjectId": 96987,
+          "destinationRoomId": 4464
         }
       ]
     },

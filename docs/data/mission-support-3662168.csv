@@ -27,7 +27,7 @@ missionId,name,template,status,reason
 918,Eliminate a Pirate Nuisance,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 919,Eliminate a Pirate Nuisance,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 920,Eliminate a Pirate Nuisance,BasicKillMission,admitted,Catalog cargo or reviewed encounter
-921,The Disgruntled Employee,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
+921,The Disgruntled Employee,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 922,Seek and Destroy,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 923,Seek and Destroy,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 924,Seek and Destroy,BasicKillMission,admitted,Catalog cargo or reviewed encounter
@@ -133,7 +133,7 @@ missionId,name,template,status,reason
 1233,The Hidden Stash,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 1234,The Hidden Stash,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 1235,The Hidden Stash,BasicKillMission,admitted,Catalog cargo or reviewed encounter
-1236,The Black Market Hub,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
+1236,The Black Market Hub,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 1237,The Roving Rogue Drones,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 1238,Duo of Death,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 1239,Duo of Death,BasicKillMission,admitted,Catalog cargo or reviewed encounter
@@ -392,7 +392,7 @@ missionId,name,template,status,reason
 1575,Rogue Drone Harassment,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 1576,Rogue Drone Harassment,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 1578,Rogue Drone Harassment,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-1579,The Black Market Hub,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
+1579,The Black Market Hub,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 1580,Vengeance,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 1581,Whispers in the Dark - First Contact (1 of 4),GenericStorylineKillMission,blocked,Requires another mission or agent lifecycle
 1582,Whispers in the Dark - First Contact (1 of 4),GenericStorylineKillMission,blocked,Requires another mission or agent lifecycle
@@ -885,7 +885,7 @@ missionId,name,template,status,reason
 2208,The Uprising - The Disappearance (1 of 4),BasicKillMission,blocked,Requires complete mission-chain bindings or additional part mechanics
 2209,The Uprising - The Disappearance (1 of 4),BasicKillMission,blocked,Requires complete mission-chain bindings or additional part mechanics
 2210,The Uprising - The Disappearance (1 of 4),BasicKillMission,blocked,Requires complete mission-chain bindings or additional part mechanics
-2211,The Disgruntled Employee,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
+2211,The Disgruntled Employee,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 2216,Success Comes At A Price,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 2217,What Comes Around Goes Around,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 2218,What Comes Around Goes Around,BasicKillMission,blocked,Requires verified NPC roster and objective scripts

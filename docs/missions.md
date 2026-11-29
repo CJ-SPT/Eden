@@ -2,11 +2,11 @@
 
 [Documentation index](README.md) / [Implementation and validation record](protocol/agents.md#supported-mission-content-expansion--november-9-2026)
 
-The build-3662168 audit admits **959 definitions**. That includes **118 combat encounters, 196 ordinary deliveries, 92 delivery
+The build-3662168 audit admits **963 definitions**. That includes **122 combat encounters, 196 ordinary deliveries, 92 delivery
 storylines, four trade storylines, 50 Data Center missions, 30 mining definitions, 41 Paragon hull exchanges, five R&D bonus
 missions, 16 militia encounters, 180 career stages, and 227 epic arc stages**.
 The [complete catalog audit](data/mission-support-3662168.csv) lists all **2,892** records and explains why the other
-**1,933** are blocked. Militia missions use their own [enlistment and offer rules](protocol/faction-warfare.md).
+**1,929** are blocked. Militia missions use their own [enlistment and offer rules](protocol/faction-warfare.md).
 
 Ordinary offers with a base ISK reward include a timed bonus of **50% of the quoted base reward** for turn-in within **six hours of acceptance**.
 The base reward remains available after that window. Existing saved offers keep their original rewards.
@@ -114,6 +114,8 @@ offer slots as their older counterparts. [Pirate-agent mining variants](protocol
 | Dread Pirate Scarlet | Both catalog templates, level 4, same reviewed dungeon | 2 |
 | Stop the Thief | Mercenaries, levels 2–4 | 3 |
 | War Situation | Amarr targets, two level-four Minmatar Security stages | 2 |
+| The Black Market Hub | Mercenaries, two level-three catalog variants | 2 |
+| The Disgruntled Employee | Mixed mercenary and drone pocket, two level-one catalog variants | 2 |
 | The Spy Stash | Guristas, level 3 | 1 |
 | The Hidden Stash | Angel, Blood, Guristas, Sansha, Serpentis; levels 1 and 2 | 10 |
 | Duo of Death | Angel, Blood, Guristas, Sansha, Serpentis; levels 3 and 4 | 10 |
@@ -179,6 +181,11 @@ ship on grid if it has room. Otherwise the wreck holds the Reports. Return the R
 *War Situation* requires destroying the Amarr Lookout and its defenders in part one. In part two, clear the
 first combat pocket to unlock the inner gate, then destroy the General's Quarters and the remaining defenders.
 [War Situation encounter record](protocol/agents.md#war-situation--november-29-2026)
+
+In *The Black Market Hub*, destroy all ten mercenary ships in the first combat pocket to open the second gate.
+The four missile batteries can survive. Destroy the Docked Bestower in the final pocket and return its ten Small
+Sealed Cargo Containers. In *The Disgruntled Employee*, take the entrance gate and destroy The Ex-Employee.
+The two Rogue Drones can survive. [Encounter records](protocol/agents.md#black-market-hub-and-disgruntled-employee--november-29-2026)
 
 The Blood Raider Spies requires the six ships in the third group. Attack the Angel Hideout requires the Angel cruiser
 and its five escorts. The Seven's Brothel and Prison Facility each require a named leader and one bodyguard.
