@@ -1,3 +1,5 @@
+using System.Globalization;
+using Eden.Data.World.Characters;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Mining;
 using Eden.Data.World.Skills;
@@ -15,6 +17,7 @@ using Eden.Protocol.Serialization;
 using Eden.Protocol.Tests.Fixtures;
 using Eden.World.Agents;
 using Eden.World.Catalog;
+using Eden.World.Runtime;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,6 +29,7 @@ public sealed class MiningMissionTests
     private const int AsteroidCatastrophe = 4804;
     private const int Augumene = 28618;
     private const int Venture = 32880;
+    private const int Archangels = 1000138;
     private const int OwnerAccount = 1000001;
     private const int ObserverAccount = 1000002;
     private static readonly MiningCollection s_cycle = new(1, true, new(.5, 0, .5, 0, .5));
@@ -53,6 +57,131 @@ public sealed class MiningMissionTests
                 Assert.Equal(type != 28629, deposit.Contact.Solid);
             }
         );
+    }
+
+    [Theory]
+    [InlineData(15600, 4813, 1, 2453, Augumene, 3600, 1, 144609)]
+    [InlineData(15601, 4811, 2, 2460, 28619, 10000, 1, 144626)]
+    [InlineData(15602, 4803, 2, 2461, 28617, 18000, 10, 144643)]
+    public void NativeMiningVariantsOfferHarvestAndTurnInAtTheirPinnedLevels(
+        int id,
+        int original,
+        int level,
+        int dungeon,
+        int type,
+        int quantity,
+        int deposits,
+        int completionMessage
+    )
+    {
+        const long empireAgent = MissionFixture.StorylineId;
+        using MissionFixture f = new(
+            level,
+            MissionRules.MiningDivision,
+            live: true,
+            configure: catalog =>
+            {
+                PassiveCatalogFixture.LoadMining(catalog.Database.GetDbConnection().DataSource);
+                string key = id.ToString(CultureInfo.InvariantCulture);
+                string originalKey = original.ToString(CultureInfo.InvariantCulture);
+                catalog.Database.ExecuteSql(
+                    $"DELETE FROM SourceRecord WHERE Dataset='client/missions' AND Key NOT IN ({key},{originalKey})"
+                );
+                MissionFixture.Agent(catalog, empireAgent, AgentType.Basic, level, MissionRules.MiningDivision);
+                string pirateKey = MissionFixture.AgentId.ToString(CultureInfo.InvariantCulture);
+                catalog.Database.ExecuteSql(
+                    $"""
+                    UPDATE SourceRecord SET Data=json_set(Data,'$.corporationID',{Archangels})
+                    WHERE Dataset='client/npccharacters' AND Key={pirateKey};
+                    """
+                );
+                // Harvest each deposit from one position and hold the complete objective for one return trip.
+                catalog.Database.ExecuteSql(
+                    $"""
+                    UPDATE TypeAttribute SET Value=7500 WHERE ItemTypeId={(int)MiningLaserType.Civilian}
+                        AND AttributeId={(int)DogmaAttributeId.MiningAmount};
+                    UPDATE TypeAttribute SET Value=20000 WHERE ItemTypeId={(int)MiningLaserType.Civilian}
+                        AND AttributeId={(int)DogmaAttributeId.MaxRange};
+                    UPDATE TypeAttribute SET Value=10000 WHERE ItemTypeId={Venture}
+                        AND AttributeId={(int)DogmaAttributeId.GeneralMiningHoldCapacity};
+                    """
+                );
+            }
+        );
+        long module = Equip(f, OwnerAccount);
+        using (var action = LiveWorld.Find(f.Db.Path)!.Economy.Begin(new(pilots: [MissionFixture.PilotId])))
+        {
+            action.Add(
+                new SavedNpcStanding
+                {
+                    PilotId = MissionFixture.PilotId,
+                    SourceId = MissionFixture.AgentId,
+                    Value = 8,
+                }
+            );
+            action.Add(
+                new SavedNpcStanding
+                {
+                    PilotId = MissionFixture.PilotId,
+                    SourceId = empireAgent,
+                    Value = 8,
+                }
+            );
+            action.Commit();
+        }
+
+        var empireOffer = f.Request(empireAgent);
+        Assert.Equal(original, empireOffer.MissionId);
+        var offer = f.Request();
+        Assert.Equal(id, offer.MissionId);
+        Assert.Equal((int)AgentStandingFaction.AngelCartel, offer.Agent.FactionId);
+        Assert.Equal(MissionKind.Mining, offer.Kind);
+        Assert.Equal(level, offer.Level);
+        Assert.Equal(dungeon, offer.DungeonId);
+        Assert.Equal(completionMessage, offer.Dialogue.Completed);
+        using (CatalogDbContext catalog = new(new WorldDatabase(f.Db.Path).CatalogPath))
+        {
+            var profile = MissionCatalog.Find(catalog, id);
+            Assert.Equal(original, profile.Definition.PirateVariantOf);
+            Assert.False(profile.AvailableTo(empireOffer.Agent));
+            Assert.False(profile.AvailableTo(empireOffer.Agent with { FactionId = null }));
+            Assert.True(profile.AvailableTo(offer.Agent));
+        }
+        f.Clock.AdvanceWallTime(TimeSpan.FromMinutes(1));
+        var mission = f.Accept(offer);
+        Assert.Equal(f.Clock.Now + TimeSpan.TicksPerDay * 7, mission.ExpiresAt);
+        var retrieval = Assert.IsType<MissionRetrieval>(mission.Retrieval);
+        Assert.Equal(type, retrieval.TypeId);
+        Assert.Equal(quantity, retrieval.Quantity);
+        Assert.False(retrieval.HasCargo);
+        Assert.Throws<InvalidDataException>(() => Complete(f, mission));
+
+        var site = Assert.Single(f.Missions.Sites(mission.SystemId));
+        var rocks = site.Objects.Where(item => MissionMiningRules.IsDeposit(item.Id)).ToArray();
+        Assert.Equal(deposits, rocks.Length);
+        Move(f, OwnerAccount, mission, rocks[0].Position);
+        int harvested = 0;
+        foreach (var rock in rocks)
+        {
+            Assert.Equal(type, rock.TypeId);
+            var cycle = Mine(f, module, rock.Id);
+            Assert.True(cycle.Depleted);
+            Assert.Equal((int)InventoryFlag.GeneralMiningHold, cycle.Cargo!.Item.FlagId);
+            harvested += cycle.Extracted;
+        }
+        Assert.Equal(quantity, harvested);
+        Assert.True(f.Missions.Current(MissionFixture.PilotId, mission.Agent.Id)!.ObjectiveComplete);
+
+        f.Dock(MissionFixture.StationId);
+        var complete = Complete(f, mission);
+        Assert.Equal(MissionState.Completed, complete.Offer!.State);
+        var consumed = Assert.Single(complete.Items);
+        Assert.Equal(type, consumed.Item.TypeId);
+        Assert.Equal(quantity, consumed.Previous!.Quantity);
+        Assert.Equal(0, consumed.Item.Quantity);
+        Assert.Equal(mission.Rewards.LoyaltyPoints, complete.PointsAfter - complete.PointsBefore);
+        Assert.Throws<InvalidDataException>(() => Complete(f, mission));
+        Assert.Empty(f.Missions.Sites(mission.SystemId));
     }
 
     [Theory]

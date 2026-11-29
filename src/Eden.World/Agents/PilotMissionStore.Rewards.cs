@@ -77,7 +77,7 @@ internal sealed partial class PilotMissionStore
                 .Where(p => p.Kind != MissionKind.Trade && p.Definition.ItemReward is null || world is EconomyTransaction)
                 .OrderBy(p => p.Definition.OfferOrder)
                 .ThenBy(p => p.Definition.Gates.IsEmpty ? 0 : 1)
-                .ThenBy(p => p.Definition.MissionId)
+                .ThenBy(p => p.Definition.PirateVariantOf ?? p.Definition.MissionId)
                 .ToArray();
         if (!special && continuation is null && profiles.Length == 0)
         {
@@ -239,7 +239,7 @@ internal sealed partial class PilotMissionStore
             return MissionCatalog.ForMilitia(catalog, agent).Where(profile => profile.AvailableTo(agent));
         }
         var kind = MissionRules.KindForDivision(agent.DivisionId);
-        return MissionCatalog
+        var profiles = MissionCatalog
             .ForLevel(catalog, level, storyline)
             .Where(profile =>
                 (storyline || profile.Kind == kind)
@@ -248,6 +248,11 @@ internal sealed partial class PilotMissionStore
                 && (profile.Definition.Chain is null || profile.Definition.Chain.PreviousMissionId == 0)
                 && MissionCatalog.ChainAvailable(catalog, profile, agent)
             );
+        return kind == MissionKind.Mining && !storyline
+            ? profiles
+                .GroupBy(p => p.Definition.PirateVariantOf ?? p.Definition.MissionId)
+                .Select(group => group.MaxBy(p => p.Definition.PirateVariantOf.HasValue)!)
+            : profiles;
     }
 
     private static int MilitiaDestination(WorldAction world, CatalogDbContext catalog, int start, MilitiaFaction faction, int sequence)

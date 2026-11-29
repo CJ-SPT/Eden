@@ -2,6 +2,56 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Pirate-agent mining variants — November 29, 2026
+
+CCP's Incarna notes describe four existing mining missions made available across pirate factions. Build 3662168
+has four consecutive records with those names and identical objective payloads to their older counterparts. Eden
+offers the three standalone variants through the Mining division of the five classic pirate factions. The catalog
+leaves supplier faction implicit for these records. The five-faction mapping is Eden's interpretation of the patch notes.
+[CCP's Incarna patch notes](https://www.eveonline.com/news/view/patch-notes-for-incarna-1-1)
+
+| Pirate record | Earlier record | Level | Dungeon / room | Objective | Deposits |
+| --- | --- | --- | --- | --- | --- |
+| 15600, Oh, the Augumene! | 4813 | 1 | 2453 / 19524 | 3,600 Augumene (28618) | 1 |
+| 15601, Mercium Belt | 4811 | 2 | 2460 / 19534 | 10,000 Mercium (28619) | 1 |
+| 15602, I Don't Ask | 4803 | 2 | 2461 / 19535 | 18,000 Banidine (28617) | 10 |
+
+Each variant uses its own catalog dialogue and explicit seven-day deadline. For pirate agents, the variant occupies
+the corresponding earlier record's slot in the offer rotation. Earlier offers and acceptances keep their saved mission
+IDs. All three variants reuse the resident private-pocket, harvesting, and turn-in flow. The exporter verifies that
+each pair has the same title, full objective, and reward fields and that the pocket's deposit stock matches the hand-in.
+[CCP March 2016 mining fix](https://www.eveonline.com/news/view/patch-notes-for-march-2016-release) ·
+[Mercium Belt report](https://wiki.eveuniversity.org/Mercium_Belt)
+
+EVE.js `evejs-mining-missions-1.0.0.json`, based on client build 3475087, agrees on the three pockets and quantities
+(SHA-256 `07d6818d37d78fb6ddcb5c77b1746d3aebe5a11ef742774b0eb4db609a176dba`). The fourth pair, *Like Drones to a Cloud*
+(15603 and 4861), requires scripted drone waves. The pinned pocket has five trigger entities but the timing and roster
+still need verification. [EVE-Survival encounter report](https://eve-survival.org/?wakka=LikeDronestoaCloud4)
+
+**Automated validation**
+
+- The exact `NativeMiningVariantsOfferHarvestAndTurnInAtTheirPinnedLevels` and
+  `ExpandedContentLoadsEveryDefinitionAndCorrectsNuisanceFactionRosters` filters passed all four cases
+  (8.49 s build, 11.14 s tests). The resident cases cover pirate and empire offer selection, the acceptance
+  deadline, harvesting the full deposit stock, and one-time cargo consumption and LP settlement. The fixture
+  extends the test laser's range and yield and the ship's hold to cover the deposits in one trip.
+- The `MiningMissionTests`, `MissionCatalogLookupTests`, `MissionDeadlineTests`, `MissionProtocolTests`,
+  `MissionPersistenceTests`, `MissionTrackerTests`, and the exact supplier restriction and catalog aggregate
+  filters passed all 131 cases in 72.74 s. The solution built in 0.94 s with zero warnings or errors.
+- The catalog, formatting policy, and mission content Python suites passed 8, 9, and 20 checks. The manifest,
+  audit, and mission fixture reproduced byte for byte in 6.43 s. The manifest SHA-256 is
+  `e3194bd70a3b10160ea6101ee0edde94ae88e1e358a0ed558bbb056a6cd79112`. `Format.ps1 -Check`, the added
+  documentation anchors, and `git diff --check` passed.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+- Request a level-two Mining offer from an eligible Angel Cartel agent and check the seven-day deadline and
+  mining objective in Opportunities.
+
 ## Stop the Thief — November 29, 2026
 
 Levels two through four are single-pocket, ungated security encounters. Dungeons 205, 206, and 1970

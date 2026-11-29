@@ -230708,6 +230708,36 @@
     },
     {
       "dataset": "client/localization_fsd_en-us",
+      "key": 58552,
+      "data": {
+        "language": "en-us",
+        "text": "Oh, the Augumene!",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 58553,
+      "data": {
+        "language": "en-us",
+        "text": "Mercium Belt",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 58554,
+      "data": {
+        "language": "en-us",
+        "text": "I Don't Ask",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
       "key": 58601,
       "data": {
         "language": "en-us",
@@ -262721,6 +262751,550 @@
     },
     {
       "dataset": "client/localization_fsd_en-us",
+      "key": 144604,
+      "data": {
+        "language": "en-us",
+        "text": "You're a little twisted. And I'm okay with that. Yeah, I'll get you your Augumene.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144605,
+      "data": {
+        "language": "en-us",
+        "text": "Excellent. Go get me some of that magnificent ore.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144606,
+      "data": {
+        "language": "en-us",
+        "text": "You seem happy. What is it?",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144607,
+      "data": {
+        "language": "en-us",
+        "text": "I was talking to some blowhard in {[location]dungeonLocationID.name} when his station was destroyed. So, I'm thinking raiders, right? But no, it's even better. I send a few probes out that way, 'cause I want to know who to send the thank you card to. Turns out there were no raiders. Turns out that the whole damn station was hit by an asteroid full of Augumene! Luckily, I know a guy who's willing to pay decent kreds for the stuff, even though it's pretty much worthless! Heh! <br><br> \nIt's like some angry, ironic god came down and crushed that jerk with a giant wad of kred notes, all for me! I want you to go out there, and bring me back all of that Augumene. <br><br>",
+        "metadata": null,
+        "tokens": {
+          "{[location]dungeonLocationID.name}": {
+            "conditionalValues": [],
+            "variableType": 3,
+            "propertyName": "name",
+            "args": 0,
+            "kwargs": {},
+            "variableName": "dungeonLocationID"
+          }
+        }
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144608,
+      "data": {
+        "language": "en-us",
+        "text": "Here's the Augumene. Where's my ISK?",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144609,
+      "data": {
+        "language": "en-us",
+        "text": "Ah, it even feels like providence. And cold, hard kredits. Speaking of which, here's yours.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144610,
+      "data": {
+        "language": "en-us",
+        "text": "You seem entirely too happy with all this. And that troubles me. I'm going to decline, I'm afraid.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144611,
+      "data": {
+        "language": "en-us",
+        "text": "What? You don't like free ISK?",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144612,
+      "data": {
+        "language": "en-us",
+        "text": "Augumene is an extremely toxic ore; fortunately, it is also extremely rare. It can be mined safely from a starship, but proves very deadly when handled directly unless one takes very expensive safety precautions. For this reason, even black market operators generally won't deal in it, and it is never found for sale on the open market.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144613,
+      "data": {
+        "language": "en-us",
+        "text": "Augumene",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144614,
+      "data": {
+        "language": "en-us",
+        "text": "I'm on the comm, talking to this blowhard I knew back from my days at the academy, right...? So he's going on and on about how his corporation in {[location]dungeonLocationID.name} is going to make ISK hand over fist mining some rare ore, blah blah blah. Then all these alarms start going off on his end. And I'm thinking his stupid corp is getting raided or something. Then, all of a sudden, the wall behind him disappears and he's ripped away from the screen! The blowhard got spaced right in front of my eyes! <br><br>\nNow, here's the best part. I send a few probes out that way, 'cause I want to know who to send the thank you card to. Turns out there were no raiders. Turns out that the whole damn station was hit by an asteroid full of Augumene! Luckily, I know a guy who's willing to pay decent kreds for the stuff, even though it's pretty much worthless! Heh! It's like some angry, ironic god came down and crushed that jerk with a giant wad of kred notes, all for me! <br><br>\nSo, anyway, I want you to go out there and bring me back all of that Augumene. Do that, and I'll have a nice reward here for you when your come back, alright?",
+        "metadata": null,
+        "tokens": {
+          "{[location]dungeonLocationID.name}": {
+            "conditionalValues": [],
+            "variableType": 3,
+            "propertyName": "name",
+            "args": 0,
+            "kwargs": {},
+            "variableName": "dungeonLocationID"
+          }
+        }
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144615,
+      "data": {
+        "language": "en-us",
+        "text": "I don't have time to wait for you to decide whether you like ISK or not. I'll get someone else to mine my lucky rock. So you can just get lost, okay?",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144616,
+      "data": {
+        "language": "en-us",
+        "text": "My lucky rock",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144617,
+      "data": {
+        "language": "en-us",
+        "text": "This is more than a little weird. I'm not mining this Augumene anymore.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144618,
+      "data": {
+        "language": "en-us",
+        "text": "Don't tell me you're scared of a little rock?",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144619,
+      "data": {
+        "language": "en-us",
+        "text": "Great. You took just long enough for some other vultures to get all the Augumene. That rock was meant for me, but no, you had to prance around until it was too late. Thanks for nothing.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144620,
+      "data": {
+        "language": "en-us",
+        "text": "The Augumene is gone.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144621,
+      "data": {
+        "language": "en-us",
+        "text": "Sounds like a good deal. I'm in.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144622,
+      "data": {
+        "language": "en-us",
+        "text": "Remember, move fast. Time's of the essence, huh?",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144623,
+      "data": {
+        "language": "en-us",
+        "text": "What \"thing\" might that be?",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144624,
+      "data": {
+        "language": "en-us",
+        "text": "Seems like every government around wants some of this Mercium stuff. I don't know why, but if they all want it, then it might be worth a bundle to me down the road if I can get it first. I mean, no one's willing to pay for it now, but I'm thinking ahead: All four sides bidding, you got any idea how high that might drive the auction prices? <br><br>\nNow, I happen to have the location of some of this stuff. Thing is, I don't have a ship to handle it, so I need you, and I'm willing to put some money up front against this future \"investment.\" Get in, get me that ore, and get out before somebody else pops in there for it. Simple. <br><br>\n<font color = #EE3B3B>Be aware that this amount of raw Mercium ore may require multiple trips unless you have a large amount of cargo space. </font>",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144625,
+      "data": {
+        "language": "en-us",
+        "text": "Here's your Mercium. So, where's my cut?",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144626,
+      "data": {
+        "language": "en-us",
+        "text": "Here you go. Oh, this is gonna be just like hacking into that SCC station computer and <i>making</i> ISK for myself! <br><br>\r\nUh, I mean, not that I've ever done that....",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144627,
+      "data": {
+        "language": "en-us",
+        "text": "I'm not interested in getting caught in a four-way crossfire just to mine some rocks that <i>might</i> be worth something to someone at some point.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144628,
+      "data": {
+        "language": "en-us",
+        "text": "Not everybody's got what it takes. I knew that when I first looked at you.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144629,
+      "data": {
+        "language": "en-us",
+        "text": "Mercium Research",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144630,
+      "data": {
+        "language": "en-us",
+        "text": "This thing: Seems like every government around wants some of this Mercium stuff. I don't know why, but if they all want it, then it might be worth a bundle to me down the road if I can get it first. I mean, no one's willing to pay for it now, but I'm thinking ahead: All four sides bidding, you got any idea how high that might drive the auction prices? <br><br>\r\nNow, I happen to have the location of some of this stuff. Thing is, I don't have a ship to handle it, so I need you, and I'm willing to put some money up front against this future \"investment.\" Alright? You gotta get in, get me that ore, and get out before somebody else pops in there for it. Simple.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144631,
+      "data": {
+        "language": "en-us",
+        "text": "I don't have this kinda time, {[character]player.name}. I gotta move on this Mercium before it's gone.",
+        "metadata": null,
+        "tokens": {
+          "{[character]player.name}": {
+            "conditionalValues": [],
+            "variableType": 0,
+            "propertyName": "name",
+            "args": 0,
+            "kwargs": {},
+            "variableName": "player"
+          }
+        }
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144632,
+      "data": {
+        "language": "en-us",
+        "text": "Going, going, gone",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144633,
+      "data": {
+        "language": "en-us",
+        "text": "Selling to all four of the big empires? Uh... even I don't want to piss off that many people. Nah, I quit.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144634,
+      "data": {
+        "language": "en-us",
+        "text": "Don't worry, I'll find someone who's willing to make some decent ISK.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144635,
+      "data": {
+        "language": "en-us",
+        "text": "Somebody else already beat you to that Mercium, bonehead. Way to go.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144636,
+      "data": {
+        "language": "en-us",
+        "text": "Mercium's gone",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144637,
+      "data": {
+        "language": "en-us",
+        "text": "Though Mercium is not commercially viable at present, it remains of scientific interest (and thus potentially of future financial interest) to agents of virtually all factions.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144638,
+      "data": {
+        "language": "en-us",
+        "text": "Yeah, I'm game.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144639,
+      "data": {
+        "language": "en-us",
+        "text": "Get it quick. I don't like waiting.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144640,
+      "data": {
+        "language": "en-us",
+        "text": "You have anything for me?",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144641,
+      "data": {
+        "language": "en-us",
+        "text": "Mine 18,000 units of Banidine at {[location]dungeonLocationID.name} and bring it to {[character]agentID.name}.",
+        "metadata": null,
+        "tokens": {
+          "{[location]dungeonLocationID.name}": {
+            "conditionalValues": [],
+            "variableType": 3,
+            "propertyName": "name",
+            "args": 0,
+            "kwargs": {},
+            "variableName": "dungeonLocationID"
+          },
+          "{[character]agentID.name}": {
+            "conditionalValues": [],
+            "variableType": 0,
+            "propertyName": "name",
+            "args": 0,
+            "kwargs": {},
+            "variableName": "agentID"
+          }
+        }
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144642,
+      "data": {
+        "language": "en-us",
+        "text": "I've got your Banidine right here, pal.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144643,
+      "data": {
+        "language": "en-us",
+        "text": "Nice job. I'll remember this.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144644,
+      "data": {
+        "language": "en-us",
+        "text": "I don't work for crazy people. ",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144645,
+      "data": {
+        "language": "en-us",
+        "text": "Most people don't go looking for Banidine: It's virtually worthless, so you won't find it on the market. If you're having trouble finding the Banidine at the mission location, you can right-click the \"Banidine\" icon in the mission details in your Opportunities interface  and select \"Add to Overview.\" ",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144646,
+      "data": {
+        "language": "en-us",
+        "text": "Finding Banidine",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144647,
+      "data": {
+        "language": "en-us",
+        "text": "Look, I need some… ah, building materials, but I've got a client who's a bit particular. He wants it special, from some asteroids that already destroyed a shuttle of his, I guess. He gave me a location; you just go there, mine all 18,000 units of the Banidine that's there, and bring it back. Now, you won't find this stuff anywhere else, so don't go looking to bring me back something similar and easier to come across — you try and rip me off on this, and I'll know. Got it? Alright. <br> <br>\r\nSo, you game?",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144648,
+      "data": {
+        "language": "en-us",
+        "text": "I got no time for games. I'll find somebody who can get it done.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144649,
+      "data": {
+        "language": "en-us",
+        "text": "I'm done waiting",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144650,
+      "data": {
+        "language": "en-us",
+        "text": "I'm done with this weird stuff. Banidine? It's worthless! So I get to wondering… who the hell wants this stuff, and for what? And I decide, maybe I ought not to do this, huh?",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144651,
+      "data": {
+        "language": "en-us",
+        "text": "Thanks a bundle. I didn't pay ya to think. That's my job. Remember that next time. ",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144652,
+      "data": {
+        "language": "en-us",
+        "text": "I need this done yesterday. I found someone else who can do the job faster.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 144653,
+      "data": {
+        "language": "en-us",
+        "text": "Too slow",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
       "key": 144957,
       "data": {
         "language": "en-us",
@@ -276868,6 +277442,113 @@
           "objectiveTypeID": 20,
           "objectiveQuantity": 8000
         }
+      }
+    },
+    {
+      "dataset": "client/missions",
+      "key": 15600,
+      "data": {
+        "contentTemplate": "agent.missionTemplatizedContent_BasicMiningMission",
+        "hasStandingRewards": 1,
+        "fixedLpRewardAlpha": 0,
+        "messages": {
+          "messages.mission.offerexpired.email.header": 144616,
+          "messages.mission.briefing": 144607,
+          "messages.mission.offered.agentsays": 144614,
+          "messages.mission.complete.charsays": 144608,
+          "messages.mission.extrainfo.header": 144613,
+          "messages.mission.quitted.agentsays": 144618,
+          "messages.mission.declined.agentsays": 144611,
+          "messages.mission.accept.charsays": 144604,
+          "messages.mission.extrainfo.body": 144612,
+          "messages.mission.timeout.emailheader": 144620,
+          "messages.mission.decline.charsays": 144610,
+          "messages.mission.quit.charsays": 144617,
+          "messages.mission.accepted.agentsays": 144605,
+          "messages.mission.ask.charsays": 144606,
+          "messages.mission.timeout.emailbody": 144619,
+          "messages.mission.completed.agentsays": 144609,
+          "messages.mission.offerexpired.email.body": 144615
+        },
+        "fixedLpRewardOmega": 0,
+        "killMission": {
+          "dungeonID": 2453,
+          "objectiveTypeID": 28618,
+          "objectiveQuantity": 3600
+        },
+        "expirationTime": 10080,
+        "nameID": 58552
+      }
+    },
+    {
+      "dataset": "client/missions",
+      "key": 15601,
+      "data": {
+        "contentTemplate": "agent.missionTemplatizedContent_BasicMiningMission",
+        "hasStandingRewards": 1,
+        "fixedLpRewardAlpha": 0,
+        "messages": {
+          "messages.mission.offerexpired.email.header": 144632,
+          "messages.mission.briefing": 144624,
+          "messages.mission.offered.agentsays": 144630,
+          "messages.mission.complete.charsays": 144625,
+          "messages.mission.extrainfo.header": 144629,
+          "messages.mission.quitted.agentsays": 144634,
+          "messages.mission.declined.agentsays": 144628,
+          "messages.mission.accept.charsays": 144621,
+          "messages.mission.extrainfo.body": 144637,
+          "messages.mission.timeout.emailheader": 144636,
+          "messages.mission.decline.charsays": 144627,
+          "messages.mission.quit.charsays": 144633,
+          "messages.mission.accepted.agentsays": 144622,
+          "messages.mission.ask.charsays": 144623,
+          "messages.mission.timeout.emailbody": 144635,
+          "messages.mission.completed.agentsays": 144626,
+          "messages.mission.offerexpired.email.body": 144631
+        },
+        "fixedLpRewardOmega": 0,
+        "killMission": {
+          "dungeonID": 2460,
+          "objectiveTypeID": 28619,
+          "objectiveQuantity": 10000
+        },
+        "expirationTime": 10080,
+        "nameID": 58553
+      }
+    },
+    {
+      "dataset": "client/missions",
+      "key": 15602,
+      "data": {
+        "contentTemplate": "agent.missionTemplatizedContent_BasicMiningMission",
+        "hasStandingRewards": 1,
+        "fixedLpRewardAlpha": 0,
+        "messages": {
+          "messages.mission.offerexpired.email.header": 144649,
+          "messages.mission.timeout.emailbody": 144652,
+          "messages.mission.offered.agentsays": 144647,
+          "messages.mission.complete.charsays": 144642,
+          "messages.mission.extrainfo.header": 144646,
+          "messages.mission.quitted.agentsays": 144651,
+          "messages.mission.accept.charsays": 144638,
+          "messages.mission.extrainfo.body": 144645,
+          "messages.mission.timeout.emailheader": 144653,
+          "messages.mission.decline.charsays": 144644,
+          "messages.mission.quit.charsays": 144650,
+          "messages.mission.accepted.agentsays": 144639,
+          "messages.mission.ask.charsays": 144640,
+          "messages.mission.briefing": 144641,
+          "messages.mission.completed.agentsays": 144643,
+          "messages.mission.offerexpired.email.body": 144648
+        },
+        "fixedLpRewardOmega": 0,
+        "killMission": {
+          "dungeonID": 2461,
+          "objectiveTypeID": 28617,
+          "objectiveQuantity": 18000
+        },
+        "expirationTime": 10080,
+        "nameID": 58554
       }
     },
     {
@@ -452006,6 +452687,33 @@
       "data": {
         "name": {
           "en": "Materials For War Preparation"
+        }
+      }
+    },
+    {
+      "dataset": "sde/missions",
+      "key": 15600,
+      "data": {
+        "name": {
+          "en": "Oh, the Augumene!"
+        }
+      }
+    },
+    {
+      "dataset": "sde/missions",
+      "key": 15601,
+      "data": {
+        "name": {
+          "en": "Mercium Belt"
+        }
+      }
+    },
+    {
+      "dataset": "sde/missions",
+      "key": 15602,
+      "data": {
+        "name": {
+          "en": "I Don't Ask"
         }
       }
     },

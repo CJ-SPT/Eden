@@ -13620,6 +13620,42 @@
       "waves": []
     },
     {
+      "missionId": 15600,
+      "level": 1,
+      "difficulty": 500,
+      "storyline": false,
+      "mining": true,
+      "deadspace": false,
+      "source": "https://www.eveonline.com/news/view/patch-notes-for-incarna-1-1",
+      "sourceRevision": "Incarna availability and build-3662168 matching catalog objectives",
+      "waves": [],
+      "pirateVariantOf": 4813
+    },
+    {
+      "missionId": 15601,
+      "level": 2,
+      "difficulty": 500,
+      "storyline": false,
+      "mining": true,
+      "deadspace": false,
+      "source": "https://www.eveonline.com/news/view/patch-notes-for-incarna-1-1",
+      "sourceRevision": "Incarna availability and build-3662168 matching catalog objectives",
+      "waves": [],
+      "pirateVariantOf": 4811
+    },
+    {
+      "missionId": 15602,
+      "level": 2,
+      "difficulty": 500,
+      "storyline": false,
+      "mining": true,
+      "deadspace": false,
+      "source": "https://www.eveonline.com/news/view/patch-notes-for-incarna-1-1",
+      "sourceRevision": "Incarna availability and build-3662168 matching catalog objectives",
+      "waves": [],
+      "pirateVariantOf": 4803
+    },
+    {
       "missionId": 15666,
       "level": 3,
       "difficulty": 500,

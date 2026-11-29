@@ -111,6 +111,7 @@ public sealed record MissionDefinition(
     public bool Deadspace { get; init; } = true;
     public int OfferOrder { get; init; }
     public bool Mining { get; init; }
+    public int? PirateVariantOf { get; init; }
     public ImmutableArray<CareerMissionDeposit> CareerDeposits { get; init; } = [];
     public long? SalvageObjectId { get; init; }
     public MissionChainPart? Chain { get; init; }

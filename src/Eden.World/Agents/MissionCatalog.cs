@@ -83,6 +83,15 @@ internal sealed record MissionProfile(
         && Definition.EpicArcId.HasValue == (agent.Type == AgentType.EpicArc)
         && (SupplierFaction == 0 || SupplierFaction == agent.FactionId)
         && (SupplierCorporation == 0 || SupplierCorporation == agent.CorporationId)
+        && (
+            Definition.PirateVariantOf is null
+            || (AgentStandingFaction?)agent.FactionId
+                is AgentStandingFaction.Guristas
+                    or AgentStandingFaction.AngelCartel
+                    or AgentStandingFaction.BloodRaiders
+                    or AgentStandingFaction.Sansha
+                    or AgentStandingFaction.Serpentis
+        )
         && (Definition.FixedAgentIds.IsEmpty || Definition.FixedAgentIds.Contains(agent.Id));
 
     internal bool AttacksFaction(int? faction) =>

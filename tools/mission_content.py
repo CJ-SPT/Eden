@@ -33,12 +33,16 @@ KNOWN_BLOCKERS = {
     15552: 'Requires level-five storyline reward policy',
 }
 
-# Reviewed standalone mining pockets. The other mining dungeons contain
-# scripted encounters, chain stages or duplicate content for the same pocket.
+# Reviewed standalone mining records. Alternate records for the same
+# pockets need an explicit binding, and scripted or chained pockets need their own evidence.
 MINING_MISSIONS = {
     4800, 4801, 4802, 4803, 4804, 4805, 4806, 4807, 4808, 4809, 4810, 4811, 4812, 4813, 4814,
     4859, 4862, 4863, 4864, 4865, 4866, 4884, 13822,
 }
+
+# The three standalone variants in CCP's Incarna pirate-agent expansion.
+MINING_PIRATE_VARIANTS = {15600: 4813, 15601: 4811, 15602: 4803}
+MINING_PIRATE_VARIANT_LIFETIME_MINUTES = 7 * 24 * 60
 
 # Complete, unambiguous native sequences. The first three reports independently
 # describe each part; Hauling Fur's numbered records and next-mission messages
@@ -194,6 +198,25 @@ def mining_definition(db, mission_id, mission):
     return dict(missionId=mission_id, level=level, difficulty=500, storyline=False, mining=True, deadspace=False,
                 source='build-3662168 client/missions and client/dungeons; Eden mining reward policy',
                 sourceRevision='3662168', waves=[])
+
+
+def mining_variant_definition(db, mission_id, mission, name):
+    original_id = MINING_PIRATE_VARIANTS[mission_id]
+    original = source(db, 'client/missions', original_id) or {}
+    original_name = (source(db, 'sde/missions', original_id) or {}).get('name', {}).get('en')
+    metadata = {'nameID', 'messages', 'expirationTime'}
+    objective_fields = {'contentTemplate', 'hasStandingRewards', 'fixedLpRewardAlpha', 'fixedLpRewardOmega', 'killMission'}
+    messages = mission.get('messages', {})
+    if (name != original_name or mission.keys() - metadata != objective_fields or original.keys() - metadata != objective_fields
+            or mission.get('expirationTime') != MINING_PIRATE_VARIANT_LIFETIME_MINUTES
+            or original.get('expirationTime', MINING_PIRATE_VARIANT_LIFETIME_MINUTES) != MINING_PIRATE_VARIANT_LIFETIME_MINUTES
+            or any(mission[field] != original[field] for field in objective_fields)
+            or messages.keys() != original.get('messages', {}).keys() or any('nextmission' in key for key in messages)):
+        raise ValueError(f'Unreviewed pirate mining variant {mission_id} for mission {original_id}')
+    definition = mining_definition(db, mission_id, mission)
+    definition.update(pirateVariantOf=original_id, source='https://www.eveonline.com/news/view/patch-notes-for-incarna-1-1',
+                      sourceRevision='Incarna availability and build-3662168 matching catalog objectives')
+    return definition
 
 
 def extend(db, missions, group):
@@ -782,6 +805,9 @@ def extend(db, missions, group):
             if mid in MINING_MISSIONS:
                 missions.append(mining_definition(db, mid, data))
                 reason = None
+            elif mid in MINING_PIRATE_VARIANTS:
+                missions.append(mining_variant_definition(db, mid, data, name))
+                reason = None
             else:
                 reason = 'Requires verified mining scripts, chain progression or a distinct pocket'
         elif 'CourierMission' in template:
@@ -815,7 +841,8 @@ def extend(db, missions, group):
         else:
             reason = 'Requires another mission or agent lifecycle'
         audit.append(dict(missionId=mid, name=name, template=template, status='blocked' if reason else 'admitted',
-                          reason=reason or special_agent or ('Catalog mining deposits' if template == 'BasicMiningMission'
+                          reason=reason or special_agent or ('Reviewed pirate mining variant' if mid in MINING_PIRATE_VARIANTS
+                                            else 'Catalog mining deposits' if template == 'BasicMiningMission'
                                             else 'Catalog cargo or reviewed encounter')))
     return audit
 

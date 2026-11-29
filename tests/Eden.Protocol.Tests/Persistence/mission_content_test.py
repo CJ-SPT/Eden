@@ -1,4 +1,4 @@
-"""Admission regressions for catalog-complete mission delivery content."""
+"""Admission regressions for catalog-backed mission content."""
 import copy
 import csv
 import json
@@ -11,13 +11,37 @@ from contextlib import closing
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / 'tools'))
 from mission_content import (
-    career_mission_ids, courier_chain_definitions, delivery_rejection, epic_mission_ids, militia_mission_ids, special_agent_mission,
-    trade_definitions,
+    career_mission_ids, courier_chain_definitions, delivery_rejection, epic_mission_ids, militia_mission_ids, mining_variant_definition,
+    special_agent_mission, trade_definitions,
 )
 from mission_fixed_agents import data_center_definitions
 
 
 class MissionAdmissionTests(unittest.TestCase):
+    def test_pirate_mining_variants_share_reviewed_pockets_and_reject_catalog_drift(self):
+        fixture = json.loads((ROOT / 'tests/Eden.Protocol.Tests/Fixtures/MissionCatalog.json').read_text(encoding='utf-8'))
+        manifest = json.loads((ROOT / 'src/Eden.World/Agents/missions-3662168.json').read_text(encoding='utf-8'))
+        missions = {m['missionId']: m for m in manifest['missions']}
+        records = {(r['dataset'], r['key']): r['data'] for r in fixture['records']}
+        with closing(sqlite3.connect(':memory:')) as db:
+            db.execute('CREATE TABLE SourceRecord (Dataset TEXT, Key TEXT, Data TEXT, PRIMARY KEY(Dataset,Key))')
+            db.executemany('INSERT INTO SourceRecord VALUES (?,?,?)',
+                           [(dataset, str(key), json.dumps(data)) for (dataset, key), data in records.items()])
+            for variant, original in [(15600, 4813), (15601, 4811), (15602, 4803)]:
+                with self.subTest(variant=variant):
+                    mission = records['client/missions', variant]
+                    name = records['sde/missions', variant]['name']['en']
+                    definition = mining_variant_definition(db, variant, mission, name)
+                    self.assertEqual(original, definition['pirateVariantOf'])
+                    self.assertEqual(missions[original]['level'], definition['level'])
+                    self.assertEqual(missions[variant], definition)
+                    for change in [dict(expirationTime=0), dict(nodeGraphID=1),
+                                   dict(killMission={**mission['killMission'], 'objectiveQuantity': 1})]:
+                        with self.subTest(change=change), self.assertRaises(ValueError):
+                            mining_variant_definition(db, variant, {**mission, **change}, name)
+        self.assertNotIn(15603, missions)
+        self.assertNotIn(4861, missions)
+
     def test_complete_data_center_family_binds_all_native_agents_and_rejects_catalog_drift(self):
         fixture = json.loads((ROOT / 'tests/Eden.Protocol.Tests/Fixtures/MissionCatalog.json').read_text(encoding='utf-8'))
         with closing(sqlite3.connect(':memory:')) as db:
