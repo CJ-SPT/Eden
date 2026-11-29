@@ -2,6 +2,46 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Fleet shares of mission agent standing — November 29, 2026
+
+Choosing **Share with fleet** on an ordinary mission or an eligible Epic Arc turn-in divides the agent standing
+gain among the completer and the same fleetmates who share the other rewards. Eden divides the accepted quote's
+standing fraction, which includes the owner's Social bonus, and applies each fraction to that pilot's prior
+standing with the issuing agent. The new standing and its completion history commit with the other rewards.
+Active recipients receive the new standing through fleet standing updates. The storyline agent standing reward,
+direct storyline faction standing and storyline progress belong to the completer.
+[Fleet reward rules](fleets.md#shared-mission-rewards-bounties-loot-and-watchlist-damage)
+
+The build-3662168 Agents localization records identify **Share with fleet** as
+`UI/Agents/StandardMission/ShareWithFleetYes` (235503), alongside prompt body 235497 and **Keep rewards** 235505.
+The pinned `code.ccp` SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+
+Local EVE.js build 3396210 divides the agent and corporation standing fractions through
+`splitMissionRewardSettlementOptions` in `agentMissionRuntime.js`
+(SHA-256 `f9039040331e109b166e9e73d916e11b58c16f13b652d40ba1fa0c4838daf7fa`) and
+`shareMissionCompletionDirectChanges` in `standingRuntime.js`
+(SHA-256 `dabcd86fdfce48b68c7e9848c0f88edf8cc87963b8aa0b53605f00710f943be5`). Pilots report receiving standing
+with both the issuing agent and corporation through normal mission sharing. CCP describes the separate faction
+standing rules for Storyline and Epic Arc missions.
+[Player mission sharing account](https://forums.eveonline.com/t/building-npc-corporation-standings/61026) ·
+[CCP Epic Arc reward rules](https://support.eveonline.com/hc/en-us/articles/360009908300-Epic-Arc)
+
+**Automated validation**
+
+`FullyQualifiedName=Eden.Protocol.Tests.Agents.MissionProtocolTests.FleetTurnInSplitsResidentRewardsOnceAndPersistsBothShares`
+passed both cases in 10.11 s. They verify that a fleetmate in another system receives an agent standing update exactly
+once and that both pilots' transactions survive a checkpoint. The surrounding mission protocol, standing, storyline,
+bonus, Epic Arc progression and delivery, research agent and fleet rules filter passed 121 cases in 50.87 s.
+The solution build, 8 catalog checks, 9 formatting policy checks, `Format.ps1 -Check` and documentation links passed.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+- Complete an ordinary mission with a fleetmate and compare both pilots' standing transactions for the issuing agent.
+
 ## Mission gate ship restrictions window — November 29, 2026
 
 Mission rooms now supply the dungeon context used by the stock ship restrictions window. Reconnecting pilots read

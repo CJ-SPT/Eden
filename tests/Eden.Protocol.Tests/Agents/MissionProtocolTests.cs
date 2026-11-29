@@ -3,6 +3,7 @@ using Eden.Data.World.Characters;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Market;
 using Eden.Gameplay.Agents;
+using Eden.Gameplay.Characters;
 using Eden.Gameplay.Fleets;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Market;
@@ -496,21 +497,25 @@ public sealed class MissionProtocolTests
         using MissionFixture f = new(live: true);
         var offer = f.Accept(f.Request());
         var live = f.Services.GetRequiredService<LiveWorld>();
+        using (var action = live.Economy.Begin(new(pilots: [MissionFixture.PilotId])))
+        {
+            var cargo = action
+                .Set<OwnedItem>()
+                .Single(item => item.OwnerId == MissionFixture.PilotId && item.TypeId == offer.Cargo!.TypeId);
+            cargo.LocationId = MissionFixture.DestinationId;
+            action.Commit();
+        }
+        f.Dock(MissionFixture.DestinationId);
         var owner = f.Context.Pilot;
         var member = f.Db.Store.FindPilot(1000002)!;
+        Assert.NotEqual(owner.SystemId, member.SystemId);
         var fleets = f.Services.GetRequiredService<ICooperativeFleets>();
         fleets.Update(Guid.NewGuid(), new(owner.PilotId, owner.CorpId, owner.ShipId, owner.ShipTypeId, owner.SystemId, null));
         fleets.Update(Guid.NewGuid(), new(member.PilotId, member.CorpId, member.ShipId, member.ShipTypeId, member.SystemId, null));
         var fleet = fleets.Create(owner.PilotId);
         fleets.Invite(owner.PilotId, fleet.Id, member.PilotId, fleet.Members[0].Placement with { Role = FleetRole.Member });
         fleets.Accept(member.PilotId, fleet.Id);
-        using (var action = live.Economy.Begin(new(pilots: [owner.PilotId])))
-        {
-            var cargo = action.Set<OwnedItem>().Single(item => item.OwnerId == owner.PilotId && item.TypeId == offer.Cargo!.TypeId);
-            cargo.LocationId = MissionFixture.DestinationId;
-            action.Commit();
-        }
-        f.Dock(MissionFixture.DestinationId);
+
         string service = $"@agent:{MissionFixture.AgentId}";
         long token = offer.Id * MissionRules.ActionStride + (int)MissionAction.Complete;
         var cancelled = Assert.IsType<PilotCallResult.ClientCall>(f.Call(service, "DoAction", [token]));
@@ -522,9 +527,20 @@ public sealed class MissionProtocolTests
         {
             f.Clock.AdvanceWallTime(MissionBonusRules.Window);
         }
+        Assert.Empty(f.Context.Notifications.OfType<NpcStandingSet>());
+        Assert.Empty(DrainMemberStandings());
+        long completedAt = f.Clock.Now;
         object?[] answer = [true, "radioboxOption1Selected"];
         Assert.IsType<PilotCallResult.Success>(prompt.Dialog.Complete(answer));
+        double splitStanding = MissionRules.Gain(0, offer.Rewards.CorporationFraction / 2);
+        var ownerGain = Assert.Single(f.Context.Notifications.OfType<NpcStandingSet>(), gain => gain.SourceId == offer.Agent.Id);
+        Assert.Equal(owner.PilotId, ownerGain.PilotId);
+        Assert.Equal(splitStanding, ownerGain.Value, 10);
+        var memberGain = Assert.Single(DrainMemberStandings(), gain => gain.SourceId == offer.Agent.Id);
+        Assert.Equal(splitStanding, memberGain.Value, 10);
         Assert.IsType<PilotCallResult.Failure>(prompt.Dialog.Complete(answer));
+        Assert.Single(f.Context.Notifications.OfType<NpcStandingSet>(), gain => gain.SourceId == offer.Agent.Id);
+        Assert.Empty(DrainMemberStandings());
         long bonus = expireDuringPrompt ? 0 : offer.Bonus!.IskCents;
         long total = offer.Rewards.IskCents + bonus;
         Assert.Equal(total / 2, live.WalletBalance(member.PilotId));
@@ -548,7 +564,21 @@ public sealed class MissionProtocolTests
             saved.Set<SavedNpcStanding>().Find(member.PilotId, (long)offer.Agent.CorporationId)!.Value,
             10
         );
-        Assert.Null(saved.Set<SavedNpcStanding>().Find(member.PilotId, offer.Agent.Id));
+        foreach (long pilotId in new[] { owner.PilotId, member.PilotId })
+        {
+            Assert.Equal(splitStanding, saved.Set<SavedNpcStanding>().Find(pilotId, offer.Agent.Id)!.Value, 10);
+            var transaction = Assert.Single(
+                saved.Set<SavedStandingTransaction>().Where(row => row.PilotId == pilotId && row.SourceId == offer.Agent.Id)
+            );
+            Assert.Equal(StandingEvent.AgentMissionCompleted, transaction.Event);
+            Assert.Equal(completedAt, transaction.Time);
+            Assert.Equal(offer.NameId, transaction.VictimTypeId);
+            Assert.Equal(0, transaction.Before);
+            Assert.Equal(splitStanding, transaction.After, 10);
+        }
+
+        IEnumerable<FleetEvent.StandingChanged> DrainMemberStandings() =>
+            fleets.Drain(member.PilotId).Select(delivery => delivery.Event).OfType<FleetEvent.StandingChanged>();
     }
 
     [Fact]

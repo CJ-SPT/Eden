@@ -288,10 +288,22 @@ internal sealed partial class PilotMissionStore
         long bonusShare = bonus / count;
         long lpShare = mission.LoyaltyPoints / count;
         double standingShare = mission.CorporationFraction / count;
+        bool splitAgentGain = !mission.Storyline && mission.CorporationFraction > 0;
         foreach (long recipient in sharers)
         {
             Credit(world, recipient, agent, mission, now, iskShare, bonusShare, lpShare);
             List<MissionStandingChange> gains = [];
+            ApplyMissionStanding(
+                world,
+                recipient,
+                agent.Id,
+                splitAgentGain ? standingShare : 0,
+                now,
+                corporation,
+                mission.SystemId,
+                gains,
+                missionTitleId: missionTitleId
+            );
             ApplyMissionStanding(
                 world,
                 recipient,
@@ -326,7 +338,7 @@ internal sealed partial class PilotMissionStore
             world,
             pilot.Id,
             agent.Id,
-            mission.CorporationFraction,
+            splitAgentGain ? standingShare : mission.CorporationFraction,
             now,
             corporation,
             mission.SystemId,

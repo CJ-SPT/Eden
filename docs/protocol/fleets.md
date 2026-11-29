@@ -452,9 +452,11 @@ Catalog and formatting policy suites passed 8 and 9 cases, respectively. Formatt
 
 - A ready mission turn-in offers **Share with fleet** or **Keep rewards**. Cancel leaves the mission accepted. Sharing divides
   ISK, LP and NPC corporation standing among the completing pilot and up to nine other online fleet members, including
-  pilots in another system. If more than nine qualify, Eden selects nine at random. The completer receives rounding remainders,
-  agent and direct storyline faction standing, and storyline progression. Settlement checks the accepted offer again after
-  the dialog and commits cargo consumption, all credits, standing history and mission closure together.
+  pilots in another system. Ordinary and eligible Epic Arc turn-ins also divide the issuing agent's standing gain equally.
+  If more than nine qualify, Eden selects nine at random. The completer receives rounding remainders, the storyline agent's
+  standing reward, direct storyline faction standing, and storyline progression. Settlement checks the accepted offer again
+  after the dialog and commits cargo consumption, all credits, standing history and mission closure together.
+  [Fleet shares of mission agent standing](agents.md#fleet-shares-of-mission-agent-standing--november-29-2026)
 - NPC bounties divide among the final-blow pilot and active fleetmates within Eden's observer grid of the defeated NPC.
   Docked and traveling members are excluded. Each share has its own wallet history and uses the recipient's corporation
   bounty tax rules. The final-blow pilot receives any remainder and the existing kill progression credit. World version 155
