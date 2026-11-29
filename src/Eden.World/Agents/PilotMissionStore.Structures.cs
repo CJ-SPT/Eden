@@ -142,7 +142,7 @@ internal sealed partial class PilotMissionStore
                 drop.Quantity
             );
         }
-        if (!mission.ObjectiveComplete)
+        if (!mission.ObjectiveComplete && !profile.RequiresContainerLoot)
         {
             mission.ObjectiveComplete = MissionStructureRules.Complete(
                 EnemiesComplete(world, mission, profile),

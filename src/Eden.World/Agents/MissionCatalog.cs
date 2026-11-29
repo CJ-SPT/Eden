@@ -40,7 +40,13 @@ internal sealed record MissionProfile(
         Definition
             .Waves.Select((wave, index) => (Wave: index, Trigger: wave.DeathTrigger))
             .Where(entry => entry.Trigger is not null)
-            .ToLookup(entry => (entry.Trigger!.SourceWave, entry.Trigger.NpcTypeId), entry => (entry.Wave, entry.Trigger!));
+            .SelectMany(
+                entry => entry.Trigger!.NpcTypeIds.IsDefaultOrEmpty ? [entry.Trigger.NpcTypeId] : entry.Trigger.NpcTypeIds,
+                (entry, typeId) => (entry.Wave, Trigger: entry.Trigger!, TypeId: typeId)
+            )
+            .ToLookup(entry => (entry.Trigger.SourceWave, entry.TypeId), entry => (entry.Wave, entry.Trigger));
+
+    internal bool RequiresContainerLoot { get; } = Definition.Containers.Any(c => c.CompletesOnTake);
 
     internal MissionKind Kind =>
         ArcInteraction
@@ -282,6 +288,25 @@ internal static class MissionCatalog
         int quantity =
             definition.ObjectiveQuantity
             ?? checked((int)(mission.CourierMission?.ObjectiveQuantity ?? mission.KillMission?.ObjectiveQuantity ?? 0));
+        var requiredPickups = definition.Containers.Where(c => c.CompletesOnTake).ToArray();
+        if (
+            requiredPickups.Length != 0
+            && !epic
+            && (
+                definition.Career
+                || definition.Mining
+                || dungeonId is null
+                || mission.KillMission is null
+                || requiredPickups is not [{ TypeId: var pickupType, Quantity: var pickupQuantity }]
+                || pickupType != cargoType
+                || pickupQuantity != quantity
+                || definition.Waves.Any(w => w.Groups.Any(g => g.Required || g.CompletesMission))
+                || definition.Structures.Any(s => s.Required || s.CompletesMission)
+            )
+        )
+        {
+            throw new InvalidDataException("An ordinary warehouse pickup must supply the full mission cargo and have optional combat.");
+        }
         bool singleton = (mission.CourierMission?.ObjectiveSingleton ?? 0) switch
         {
             0 => false,
@@ -766,8 +791,7 @@ internal static class MissionCatalog
                 || container.DepositTypeId < 0
                 || container.CompletesOnHack && (definition.EpicArcId is null || container.Analyzer is null || deposit)
                 || container.RequiresMiningDepletion && (!container.CompletesOnHack || definition.CareerDeposits.IsEmpty)
-                || container.CompletesOnTake
-                    && (definition.EpicArcId is null || container.TypeId <= 0 || container.RequiresClear || deposit)
+                || container.CompletesOnTake && (definition.Career || container.TypeId <= 0 || container.RequiresClear || deposit)
                 || !deposit
                     && (
                         container.TypeId == 0 && !container.CompletesOnHack
@@ -868,6 +892,10 @@ internal static class MissionCatalog
         {
             var wave = definition.Waves[i];
             var waveRoom = rooms.Single(room => room.Id == (wave.RoomId == 0 ? rooms[0].Id : wave.RoomId));
+            if (wave.Trigger != MissionWaveTrigger.ContainerApproach && wave.TriggerRange != 0)
+            {
+                throw new InvalidDataException("Mission wave range requires a container approach trigger.");
+            }
             foreach (var group in wave.Groups.Where(group => group.AnchorObjectId.HasValue))
             {
                 if (
@@ -898,6 +926,24 @@ internal static class MissionCatalog
             if (wave.HealthTrigger is not null)
             {
                 throw new InvalidDataException("Mission wave health thresholds require an NPC health trigger.");
+            }
+            if (wave.Trigger is MissionWaveTrigger.ContainerApproach or MissionWaveTrigger.ContainerLooted)
+            {
+                if (
+                    wave.DelayTicks != 0
+                    || wave.Groups.IsDefaultOrEmpty
+                    || wave.Groups.Any(g => g.Count <= 0 || g.Types.IsDefaultOrEmpty || g.Required || g.CompletesMission)
+                    || !definition.Containers.Any(c => c.ObjectId == wave.TriggerObjectId && c.CompletesOnTake)
+                    || !waveRoom.Objects.Any(o => o.Id == wave.TriggerObjectId)
+                    || wave.Trigger == MissionWaveTrigger.ContainerApproach
+                        && (!double.IsFinite(wave.TriggerRange) || wave.TriggerRange <= 0)
+                )
+                {
+                    throw new InvalidDataException(
+                        "A container-triggered wave needs an optional roster and a pickup container in its room."
+                    );
+                }
+                continue;
             }
             if (wave.Trigger == MissionWaveTrigger.RoomArrivalDelay)
             {
@@ -988,9 +1034,27 @@ internal static class MissionCatalog
             throw new InvalidDataException("Invalid NPC destruction wave trigger or roster.");
         }
         var source = definition.Waves[trigger.SourceWave];
+        var types = trigger.NpcTypeIds;
+        if (
+            !types.IsDefaultOrEmpty
+            && (
+                trigger.NpcTypeId != 0
+                || trigger.SourceSlot.HasValue
+                || trigger.KillCount != 1
+                || types.Any(type => type <= 0)
+                || types.Distinct().Count() != types.Length
+            )
+        )
+        {
+            throw new InvalidDataException("A mission NPC destruction type list must select the first casualty of any listed type.");
+        }
         long guaranteed = source
             .Groups.Where(g => g.Count > 0 && !g.Types.IsDefaultOrEmpty)
-            .Where(g => trigger.NpcTypeId == 0 || g.Types.All(type => type == trigger.NpcTypeId))
+            .Where(g =>
+                types.IsDefaultOrEmpty
+                    ? trigger.NpcTypeId == 0 || g.Types.All(type => type == trigger.NpcTypeId)
+                    : g.Types.All(types.Contains)
+            )
             .Sum(g => (long)g.Count);
         if (trigger.SourceSlot is int slot && (slot < 0 || slot >= guaranteed || trigger.NpcTypeId != 0 || trigger.KillCount != 1))
         {

@@ -78,6 +78,7 @@ internal sealed partial class PilotMissionStore
     {
         internal MissionContainerDefinition? Definition { get; init; }
         internal SavedMission? Mission { get; init; }
+        internal MissionProfile? Profile { get; init; }
         internal SavedMission? Objective { get; init; }
         internal int ObjectiveType { get; init; }
         internal ExplorationKind? Analyzer { get; init; }
@@ -177,6 +178,7 @@ internal sealed partial class PilotMissionStore
         {
             Definition = definition,
             Mission = mission,
+            Profile = profile,
             Analyzer = definition.Analyzer,
             Objective =
                 profile.Definition.Scan is not null
@@ -297,7 +299,8 @@ internal sealed partial class PilotMissionStore
             using WorldActionScope transaction = new(database, new(pilots: [pilotId], ships: [shipId]));
             var world = transaction.World;
             using CatalogDbContext catalog = new(database.CatalogPath);
-            var access = AccessContainer(world, catalog, pilotId, request.SourceId, Now);
+            long now = Now;
+            var access = AccessContainer(world, catalog, pilotId, request.SourceId, now);
             if (
                 access.Definition is { DepositTypeId: > 0 } delivery
                 && request.ItemIds.Any(id => world.Set<OwnedItem>().Find(id)?.TypeId == delivery.DepositTypeId)
@@ -316,9 +319,38 @@ internal sealed partial class PilotMissionStore
                 (InventoryFlag)request.FlagId
             );
             world.SaveChanges();
+            bool tookObjectiveCargo = changes.Any(change => change.Item.TypeId == access.ObjectiveType);
+            if (
+                tookObjectiveCargo
+                && access.Definition is { CompletesOnTake: true } pickup
+                && access.Mission is { } warehouseMission
+                && access.Profile is { } profile
+                && profile.Definition.Waves.Any(w =>
+                    w.TriggerObjectId == pickup.ObjectId
+                    && w.Trigger is MissionWaveTrigger.ContainerApproach or MissionWaveTrigger.ContainerLooted
+                )
+            )
+            {
+                var ship = access.Pilot.ActiveShip;
+                var position = ship.Position!;
+                var center = new SpacePosition(position.X, position.Y, position.Z);
+                double distance =
+                    center.DistanceTo(access.Container.Position) - access.Container.Radius - (catalog.RequireItem(ship.TypeId).Radius ?? 0);
+                SpawnTriggeredWaves(
+                    world,
+                    catalog,
+                    warehouseMission,
+                    profile,
+                    MissionWaveTrigger.ContainerApproach,
+                    pickup.ObjectId,
+                    now,
+                    distance
+                );
+                SpawnTriggeredWaves(world, catalog, warehouseMission, profile, MissionWaveTrigger.ContainerLooted, pickup.ObjectId, now);
+            }
             if (
                 access.Objective is { } mission
-                && changes.Any(change => change.Item.TypeId == access.ObjectiveType)
+                && tookObjectiveCargo
                 && !world.Filter<OwnedItem>(item => item.LocationId == request.SourceId && item.TypeId == access.ObjectiveType).Any()
             )
             {

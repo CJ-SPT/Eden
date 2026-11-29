@@ -696,7 +696,9 @@ internal sealed partial class PilotMissionStore(
                 if (mission.Kind is MissionKind.Combat or MissionKind.Mining && !row.ObjectiveComplete)
                 {
                     throw new InvalidDataException(
-                        mission.MiningCombatRequired ? "Clear the mission's required hostiles and mine the required deposits first."
+                        mission.RequiresContainerLoot && !mission.Definition.Scripted
+                            ? "Retrieve the required cargo from the mission warehouse first."
+                        : mission.MiningCombatRequired ? "Clear the mission's required hostiles and mine the required deposits first."
                         : mission.Kind == MissionKind.Mining ? "Mine the required deposits in your mission pocket first."
                         : "The mission's combat objective is not complete."
                     );
@@ -1048,7 +1050,8 @@ internal sealed partial class PilotMissionStore(
                         profile.CargoType,
                         profile.CargoQuantity,
                         profile.CargoVolume,
-                        hasCargo || row.State == MissionState.Completed,
+                        hasCargo && (!profile.RequiresContainerLoot || profile.Definition.Scripted || row.ObjectiveComplete)
+                            || row.State == MissionState.Completed,
                         agent.Space?.TypeId ?? catalog.RequireStation(agent.StationId!.Value).TypeId
                     )
                     : null,

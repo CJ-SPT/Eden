@@ -38,6 +38,8 @@ public enum MissionWaveTrigger
     RoomArrivalDelay,
     NpcHealthThreshold,
     NpcDestroyed,
+    ContainerApproach,
+    ContainerLooted,
 }
 
 public sealed record MissionNpcHealthTrigger(int SourceWave, int NpcTypeId, MissionHealthLayer Layer, double RemainingFraction);
@@ -46,6 +48,7 @@ public sealed record MissionNpcDeathTrigger(int SourceWave, int NpcTypeId, int K
 {
     // A slot selects one NPC in the source wave. Without a slot, a zero type ID counts every NPC in that wave.
     public int? SourceSlot { get; init; }
+    public ImmutableArray<int> NpcTypeIds { get; init; } = [];
 }
 
 public sealed record MissionWave(
@@ -56,7 +59,10 @@ public sealed record MissionWave(
     long DelayTicks = 0,
     MissionNpcHealthTrigger? HealthTrigger = null,
     MissionNpcDeathTrigger? DeathTrigger = null
-);
+)
+{
+    public double TriggerRange { get; init; }
+}
 
 public sealed record MissionCareerVisitDefinition(long ObjectId, double Range, bool RemoveObject = false, double ThermalDamage = 0)
 {

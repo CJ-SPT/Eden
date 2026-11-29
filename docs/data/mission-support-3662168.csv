@@ -1451,22 +1451,22 @@ missionId,name,template,status,reason
 2956,The Damsel In Distress,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 2957,The Damsel In Distress,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 2958,The Damsel In Distress,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2959,Cargo Delivery,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2960,Cargo Delivery,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2961,Cargo Delivery,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2962,Cargo Delivery,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2963,Cargo Delivery,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2964,Cargo Delivery,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2965,Cargo Delivery,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2966,Cargo Delivery,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2967,Cargo Delivery,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2968,Cargo Delivery,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2969,Cargo Delivery,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2970,Cargo Delivery,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2971,Cargo Delivery,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2972,Cargo Delivery,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2973,Cargo Delivery,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2974,Cargo Delivery,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
+2959,Cargo Delivery,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2960,Cargo Delivery,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2961,Cargo Delivery,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2962,Cargo Delivery,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2963,Cargo Delivery,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2964,Cargo Delivery,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2965,Cargo Delivery,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2966,Cargo Delivery,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2967,Cargo Delivery,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2968,Cargo Delivery,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2969,Cargo Delivery,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2970,Cargo Delivery,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2971,Cargo Delivery,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2972,Cargo Delivery,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2973,Cargo Delivery,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2974,Cargo Delivery,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 2984,Recon (1 of 3),BasicKillMission,blocked,Requires complete mission-chain bindings or additional part mechanics
 2987,Angel Taghunter,StorylineTradeMission,blocked,Requires verified trade content or another agent lifecycle
 2988,Angel Taghunter,StorylineTradeMission,blocked,Requires verified trade content or another agent lifecycle

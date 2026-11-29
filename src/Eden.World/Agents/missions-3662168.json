@@ -9977,6 +9977,863 @@
       }
     },
     {
+      "missionId": 2959,
+      "level": 1,
+      "difficulty": 500,
+      "storyline": false,
+      "offerOrder": 1,
+      "deadspace": true,
+      "source": "https://wiki.eveuniversity.org/Cargo_Delivery_(Angel_Cartel)_(Level_1)",
+      "sourceRevision": "oldid=230790; EVE-Survival CargoDelivery1an; build-3662168",
+      "containers": [
+        {
+          "objectId": 576942,
+          "typeId": 2652,
+          "quantity": 1,
+          "completesOnTake": true
+        }
+      ],
+      "waves": [
+        {
+          "groups": [
+            {
+              "types": [
+                16883,
+                16888,
+                16885
+              ],
+              "count": 6,
+              "range": 57107,
+              "required": false,
+              "anchorObjectId": 576974
+            },
+            {
+              "types": [
+                16874,
+                16885
+              ],
+              "count": 1,
+              "range": 16546,
+              "required": false,
+              "anchorObjectId": 576978
+            }
+          ],
+          "trigger": "ContainerLooted",
+          "triggerObjectId": 576942
+        },
+        {
+          "groups": [
+            {
+              "types": [
+                16877,
+                16886,
+                16888,
+                16883
+              ],
+              "count": 10,
+              "range": 28359,
+              "required": false,
+              "anchorObjectId": 577007
+            },
+            {
+              "types": [
+                16886
+              ],
+              "count": 1,
+              "range": 54532,
+              "required": false,
+              "anchorObjectId": 577027,
+              "nameId": 118133
+            }
+          ],
+          "trigger": "NpcDestroyed",
+          "deathTrigger": {
+            "sourceWave": 0,
+            "npcTypeId": 0,
+            "killCount": 1
+          }
+        }
+      ]
+    },
+    {
+      "missionId": 2961,
+      "level": 1,
+      "difficulty": 500,
+      "storyline": false,
+      "offerOrder": 1,
+      "deadspace": true,
+      "source": "https://wiki.eveuniversity.org/Cargo_Delivery_(Blood_Raiders)_(Level_1)",
+      "sourceRevision": "oldid=218047; EVE-Survival CargoDelivery1br; build-3662168",
+      "containers": [
+        {
+          "objectId": 577033,
+          "typeId": 2652,
+          "quantity": 1,
+          "completesOnTake": true
+        }
+      ],
+      "waves": [
+        {
+          "groups": [
+            {
+              "types": [
+                16946,
+                16933
+              ],
+              "count": 8,
+              "range": 57107,
+              "required": false,
+              "anchorObjectId": 577065
+            },
+            {
+              "types": [
+                16945
+              ],
+              "count": 2,
+              "range": 16546,
+              "required": false,
+              "anchorObjectId": 577069
+            }
+          ],
+          "trigger": "ContainerApproach",
+          "triggerObjectId": 577033,
+          "triggerRange": 15000
+        },
+        {
+          "groups": [
+            {
+              "types": [
+                16950
+              ],
+              "count": 8,
+              "range": 28359,
+              "required": false,
+              "anchorObjectId": 577098
+            },
+            {
+              "types": [
+                16940
+              ],
+              "count": 1,
+              "range": 54532,
+              "required": false,
+              "anchorObjectId": 577118,
+              "nameId": 118134
+            }
+          ],
+          "trigger": "NpcDestroyed",
+          "deathTrigger": {
+            "sourceWave": 0,
+            "npcTypeId": 16945,
+            "killCount": 1
+          }
+        }
+      ]
+    },
+    {
+      "missionId": 2963,
+      "level": 2,
+      "difficulty": 500,
+      "storyline": false,
+      "offerOrder": 1,
+      "deadspace": true,
+      "source": "https://wiki.eveuniversity.org/Cargo_Delivery_(Angel_Cartel)_(Level_2)",
+      "sourceRevision": "oldid=231122; EVE-Survival CargoDelivery2an; build-3662168",
+      "containers": [
+        {
+          "objectId": 576851,
+          "typeId": 2732,
+          "quantity": 1,
+          "completesOnTake": true
+        }
+      ],
+      "waves": [
+        {
+          "groups": [
+            {
+              "types": [
+                24035,
+                24036
+              ],
+              "count": 2,
+              "range": 57107,
+              "required": false,
+              "anchorObjectId": 576883
+            },
+            {
+              "types": [
+                16874,
+                16879,
+                16885
+              ],
+              "count": 1,
+              "range": 16546,
+              "required": false,
+              "anchorObjectId": 576887
+            },
+            {
+              "types": [
+                23976,
+                23975,
+                23977
+              ],
+              "count": 3,
+              "range": 63833,
+              "required": false,
+              "anchorObjectId": 576898
+            },
+            {
+              "types": [
+                16875,
+                16884
+              ],
+              "count": 2,
+              "range": 61512,
+              "required": false,
+              "anchorObjectId": 576904
+            }
+          ],
+          "trigger": "ContainerLooted",
+          "triggerObjectId": 576851
+        },
+        {
+          "groups": [
+            {
+              "types": [
+                16874,
+                16878,
+                16879,
+                16885
+              ],
+              "count": 6,
+              "range": 28359,
+              "required": false,
+              "anchorObjectId": 576916
+            },
+            {
+              "types": [
+                23977,
+                23969,
+                23978
+              ],
+              "count": 4,
+              "range": 16150,
+              "required": false,
+              "anchorObjectId": 576920
+            },
+            {
+              "types": [
+                24038
+              ],
+              "count": 1,
+              "range": 54532,
+              "required": false,
+              "anchorObjectId": 576936,
+              "nameId": 118135
+            }
+          ],
+          "trigger": "NpcDestroyed",
+          "deathTrigger": {
+            "sourceWave": 0,
+            "npcTypeId": 0,
+            "killCount": 1,
+            "npcTypeIds": [
+              23976,
+              23975,
+              23977,
+              16875,
+              16884
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "missionId": 2964,
+      "level": 2,
+      "difficulty": 500,
+      "storyline": false,
+      "offerOrder": 1,
+      "deadspace": true,
+      "source": "https://wiki.eveuniversity.org/Cargo_Delivery_(Blood_Raiders)_(Level_2)",
+      "sourceRevision": "oldid=216597; EVE-Survival CargoDelivery2br; build-3662168",
+      "containers": [
+        {
+          "objectId": 577215,
+          "typeId": 2732,
+          "quantity": 1,
+          "completesOnTake": true
+        }
+      ],
+      "waves": [
+        {
+          "groups": [
+            {
+              "types": [
+                16953
+              ],
+              "count": 2,
+              "range": 57107,
+              "required": false,
+              "anchorObjectId": 577247
+            },
+            {
+              "types": [
+                16932
+              ],
+              "count": 4,
+              "range": 16546,
+              "required": false,
+              "anchorObjectId": 577251
+            },
+            {
+              "types": [
+                23980
+              ],
+              "count": 4,
+              "range": 63833,
+              "required": false,
+              "anchorObjectId": 577262
+            }
+          ],
+          "trigger": "ContainerApproach",
+          "triggerObjectId": 577215,
+          "triggerRange": 15000
+        },
+        {
+          "groups": [
+            {
+              "types": [
+                23979,
+                23982,
+                23980
+              ],
+              "count": 6,
+              "range": 28359,
+              "required": false,
+              "anchorObjectId": 577280
+            },
+            {
+              "types": [
+                16927
+              ],
+              "count": 2,
+              "range": 16150,
+              "required": false,
+              "anchorObjectId": 577284
+            },
+            {
+              "types": [
+                24044
+              ],
+              "count": 1,
+              "range": 54532,
+              "required": false,
+              "anchorObjectId": 577300,
+              "nameId": 118136
+            }
+          ],
+          "trigger": "NpcDestroyed",
+          "deathTrigger": {
+            "sourceWave": 0,
+            "npcTypeId": 0,
+            "killCount": 1
+          }
+        }
+      ]
+    },
+    {
+      "missionId": 2968,
+      "level": 3,
+      "difficulty": 500,
+      "storyline": false,
+      "offerOrder": 1,
+      "deadspace": true,
+      "source": "https://wiki.eveuniversity.org/Cargo_Delivery_(Blood_Raiders)_(Level_3)",
+      "sourceRevision": "oldid=204018; EVE-Survival CargoDelivery3br; build-3662168",
+      "containers": [
+        {
+          "objectId": 577397,
+          "typeId": 42,
+          "quantity": 10,
+          "completesOnTake": true
+        }
+      ],
+      "waves": [
+        {
+          "groups": [
+            {
+              "types": [
+                24040,
+                24039
+              ],
+              "count": 2,
+              "range": 57107,
+              "required": false,
+              "anchorObjectId": 577429
+            },
+            {
+              "types": [
+                23983,
+                23982
+              ],
+              "count": 2,
+              "range": 16546,
+              "required": false,
+              "anchorObjectId": 577433
+            },
+            {
+              "types": [
+                16928,
+                16930
+              ],
+              "count": 3,
+              "range": 63833,
+              "required": false,
+              "anchorObjectId": 577444
+            },
+            {
+              "types": [
+                24011,
+                24010
+              ],
+              "count": 4,
+              "range": 61512,
+              "required": false,
+              "anchorObjectId": 577450
+            }
+          ],
+          "trigger": "ContainerLooted",
+          "triggerObjectId": 577397
+        },
+        {
+          "groups": [
+            {
+              "types": [
+                23983,
+                23982,
+                23980
+              ],
+              "count": 4,
+              "range": 28359,
+              "required": false,
+              "anchorObjectId": 577462
+            },
+            {
+              "types": [
+                16944,
+                16949
+              ],
+              "count": 2,
+              "range": 16150,
+              "required": false,
+              "anchorObjectId": 577466
+            },
+            {
+              "types": [
+                24000,
+                24009
+              ],
+              "count": 3,
+              "range": 28689,
+              "required": false,
+              "anchorObjectId": 577472
+            },
+            {
+              "types": [
+                24110
+              ],
+              "count": 1,
+              "range": 54532,
+              "required": false,
+              "anchorObjectId": 577482,
+              "nameId": 118137
+            }
+          ],
+          "trigger": "NpcDestroyed",
+          "deathTrigger": {
+            "sourceWave": 0,
+            "npcTypeId": 0,
+            "killCount": 1,
+            "npcTypeIds": [
+              23983,
+              23982
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "missionId": 2967,
+      "level": 3,
+      "difficulty": 500,
+      "storyline": false,
+      "offerOrder": 1,
+      "deadspace": true,
+      "source": "https://wiki.eveuniversity.org/Cargo_Delivery_(Serpentis)_(Level_3)",
+      "sourceRevision": "oldid=204017; EVE-Survival CargoDelivery3se; build-3662168",
+      "containers": [
+        {
+          "objectId": 577852,
+          "typeId": 42,
+          "quantity": 10,
+          "completesOnTake": true
+        }
+      ],
+      "waves": [
+        {
+          "groups": [
+            {
+              "types": [
+                24058,
+                24057
+              ],
+              "count": 2,
+              "range": 57107,
+              "required": false,
+              "anchorObjectId": 577884
+            },
+            {
+              "types": [
+                23998,
+                23995
+              ],
+              "count": 1,
+              "range": 16546,
+              "required": false,
+              "anchorObjectId": 577888
+            },
+            {
+              "types": [
+                24069,
+                24070
+              ],
+              "count": 1,
+              "range": 63833,
+              "required": false,
+              "anchorObjectId": 577899
+            },
+            {
+              "types": [
+                24063
+              ],
+              "count": 2,
+              "range": 61512,
+              "required": false,
+              "anchorObjectId": 577905
+            },
+            {
+              "types": [
+                24025
+              ],
+              "count": 1,
+              "range": 61512,
+              "required": false,
+              "anchorObjectId": 577905
+            }
+          ],
+          "trigger": "ContainerLooted",
+          "triggerObjectId": 577852
+        },
+        {
+          "groups": [
+            {
+              "types": [
+                23996
+              ],
+              "count": 4,
+              "range": 28359,
+              "required": false,
+              "anchorObjectId": 577917
+            },
+            {
+              "types": [
+                24063,
+                24064
+              ],
+              "count": 5,
+              "range": 16150,
+              "required": false,
+              "anchorObjectId": 577921
+            },
+            {
+              "types": [
+                24070
+              ],
+              "count": 1,
+              "range": 54532,
+              "required": false,
+              "anchorObjectId": 577937,
+              "nameId": 118139
+            }
+          ],
+          "trigger": "NpcDestroyed",
+          "deathTrigger": {
+            "sourceWave": 0,
+            "npcTypeId": 0,
+            "killCount": 1,
+            "npcTypeIds": [
+              23998,
+              23995
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "missionId": 2971,
+      "level": 4,
+      "difficulty": 500,
+      "storyline": false,
+      "offerOrder": 1,
+      "deadspace": true,
+      "source": "https://wiki.eveuniversity.org/Cargo_Delivery_(Blood_Raiders)_(Level_4)",
+      "sourceRevision": "oldid=191606; EVE-Survival CargoDelivery4br; build-3662168",
+      "containers": [
+        {
+          "objectId": 577488,
+          "typeId": 12865,
+          "quantity": 10,
+          "completesOnTake": true
+        }
+      ],
+      "waves": [
+        {
+          "groups": [
+            {
+              "types": [
+                16939
+              ],
+              "count": 2,
+              "range": 57107,
+              "required": false,
+              "anchorObjectId": 577520
+            },
+            {
+              "types": [
+                23983,
+                23982
+              ],
+              "count": 2,
+              "range": 16546,
+              "required": false,
+              "anchorObjectId": 577524
+            },
+            {
+              "types": [
+                24109,
+                24110
+              ],
+              "count": 3,
+              "range": 63833,
+              "required": false,
+              "anchorObjectId": 577535
+            },
+            {
+              "types": [
+                24013,
+                24012
+              ],
+              "count": 3,
+              "range": 61512,
+              "required": false,
+              "anchorObjectId": 577541
+            }
+          ],
+          "trigger": "ContainerLooted",
+          "triggerObjectId": 577488
+        },
+        {
+          "groups": [
+            {
+              "types": [
+                24042,
+                24044
+              ],
+              "count": 3,
+              "range": 28359,
+              "required": false,
+              "anchorObjectId": 577553
+            },
+            {
+              "types": [
+                16928,
+                16930
+              ],
+              "count": 2,
+              "range": 16150,
+              "required": false,
+              "anchorObjectId": 577557
+            },
+            {
+              "types": [
+                24013
+              ],
+              "count": 1,
+              "range": 28689,
+              "required": false,
+              "anchorObjectId": 577563
+            },
+            {
+              "types": [
+                24135,
+                24136
+              ],
+              "count": 5,
+              "range": 28689,
+              "required": false,
+              "anchorObjectId": 577563
+            },
+            {
+              "types": [
+                24140
+              ],
+              "count": 1,
+              "range": 54532,
+              "required": false,
+              "anchorObjectId": 577573,
+              "nameId": 118138
+            }
+          ],
+          "trigger": "NpcDestroyed",
+          "deathTrigger": {
+            "sourceWave": 0,
+            "npcTypeId": 0,
+            "killCount": 1,
+            "npcTypeIds": [
+              23983,
+              23982
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "missionId": 2972,
+      "level": 4,
+      "difficulty": 500,
+      "storyline": false,
+      "offerOrder": 1,
+      "deadspace": true,
+      "source": "https://wiki.eveuniversity.org/Cargo_Delivery_(Serpentis)_(Level_4)",
+      "sourceRevision": "oldid=223305; EVE-Survival CargoDelivery4se; build-3662168",
+      "containers": [
+        {
+          "objectId": 669019,
+          "typeId": 12865,
+          "quantity": 10,
+          "completesOnTake": true
+        }
+      ],
+      "waves": [
+        {
+          "groups": [
+            {
+              "types": [
+                17036,
+                17034
+              ],
+              "count": 2,
+              "range": 57107,
+              "required": false,
+              "anchorObjectId": 669051
+            },
+            {
+              "types": [
+                24063
+              ],
+              "count": 1,
+              "range": 16546,
+              "required": false,
+              "anchorObjectId": 669055
+            }
+          ]
+        },
+        {
+          "groups": [
+            {
+              "types": [
+                24028
+              ],
+              "count": 2,
+              "range": 63833,
+              "required": false,
+              "anchorObjectId": 669066
+            },
+            {
+              "types": [
+                24069
+              ],
+              "count": 1,
+              "range": 61512,
+              "required": false,
+              "anchorObjectId": 669072
+            },
+            {
+              "types": [
+                17034
+              ],
+              "count": 1,
+              "range": 61512,
+              "required": false,
+              "anchorObjectId": 669072
+            },
+            {
+              "types": [
+                24057
+              ],
+              "count": 1,
+              "range": 28359,
+              "required": false,
+              "anchorObjectId": 669084
+            }
+          ],
+          "trigger": "ContainerLooted",
+          "triggerObjectId": 669019
+        },
+        {
+          "groups": [
+            {
+              "types": [
+                24071,
+                24072
+              ],
+              "count": 4,
+              "range": 16150,
+              "required": false,
+              "anchorObjectId": 669088
+            },
+            {
+              "types": [
+                17036,
+                17034
+              ],
+              "count": 2,
+              "range": 28689,
+              "required": false,
+              "anchorObjectId": 669094
+            },
+            {
+              "types": [
+                17034
+              ],
+              "count": 1,
+              "range": 54532,
+              "required": false,
+              "anchorObjectId": 669104,
+              "nameId": 118140
+            }
+          ],
+          "trigger": "NpcDestroyed",
+          "deathTrigger": {
+            "sourceWave": 0,
+            "npcTypeId": 24063,
+            "killCount": 1
+          }
+        }
+      ]
+    },
+    {
       "missionId": 937,
       "level": 1,
       "difficulty": 500,
@@ -13435,6 +14292,863 @@
       "source": "build-3662168 client/missions; Eden delivery volume-band policy",
       "sourceRevision": "3662168",
       "waves": []
+    },
+    {
+      "missionId": 2960,
+      "level": 1,
+      "difficulty": 500,
+      "storyline": false,
+      "offerOrder": 1,
+      "deadspace": true,
+      "source": "https://wiki.eveuniversity.org/Cargo_Delivery_(Angel_Cartel)_(Level_1)",
+      "sourceRevision": "oldid=230790; EVE-Survival CargoDelivery1an; build-3662168",
+      "containers": [
+        {
+          "objectId": 576942,
+          "typeId": 2652,
+          "quantity": 1,
+          "completesOnTake": true
+        }
+      ],
+      "waves": [
+        {
+          "groups": [
+            {
+              "types": [
+                16883,
+                16888,
+                16885
+              ],
+              "count": 6,
+              "range": 57107,
+              "required": false,
+              "anchorObjectId": 576974
+            },
+            {
+              "types": [
+                16874,
+                16885
+              ],
+              "count": 1,
+              "range": 16546,
+              "required": false,
+              "anchorObjectId": 576978
+            }
+          ],
+          "trigger": "ContainerLooted",
+          "triggerObjectId": 576942
+        },
+        {
+          "groups": [
+            {
+              "types": [
+                16877,
+                16886,
+                16888,
+                16883
+              ],
+              "count": 10,
+              "range": 28359,
+              "required": false,
+              "anchorObjectId": 577007
+            },
+            {
+              "types": [
+                16886
+              ],
+              "count": 1,
+              "range": 54532,
+              "required": false,
+              "anchorObjectId": 577027,
+              "nameId": 118133
+            }
+          ],
+          "trigger": "NpcDestroyed",
+          "deathTrigger": {
+            "sourceWave": 0,
+            "npcTypeId": 0,
+            "killCount": 1
+          }
+        }
+      ]
+    },
+    {
+      "missionId": 2962,
+      "level": 1,
+      "difficulty": 500,
+      "storyline": false,
+      "offerOrder": 1,
+      "deadspace": true,
+      "source": "https://wiki.eveuniversity.org/Cargo_Delivery_(Blood_Raiders)_(Level_1)",
+      "sourceRevision": "oldid=218047; EVE-Survival CargoDelivery1br; build-3662168",
+      "containers": [
+        {
+          "objectId": 577033,
+          "typeId": 2652,
+          "quantity": 1,
+          "completesOnTake": true
+        }
+      ],
+      "waves": [
+        {
+          "groups": [
+            {
+              "types": [
+                16946,
+                16933
+              ],
+              "count": 8,
+              "range": 57107,
+              "required": false,
+              "anchorObjectId": 577065
+            },
+            {
+              "types": [
+                16945
+              ],
+              "count": 2,
+              "range": 16546,
+              "required": false,
+              "anchorObjectId": 577069
+            }
+          ],
+          "trigger": "ContainerApproach",
+          "triggerObjectId": 577033,
+          "triggerRange": 15000
+        },
+        {
+          "groups": [
+            {
+              "types": [
+                16950
+              ],
+              "count": 8,
+              "range": 28359,
+              "required": false,
+              "anchorObjectId": 577098
+            },
+            {
+              "types": [
+                16940
+              ],
+              "count": 1,
+              "range": 54532,
+              "required": false,
+              "anchorObjectId": 577118,
+              "nameId": 118134
+            }
+          ],
+          "trigger": "NpcDestroyed",
+          "deathTrigger": {
+            "sourceWave": 0,
+            "npcTypeId": 16945,
+            "killCount": 1
+          }
+        }
+      ]
+    },
+    {
+      "missionId": 2965,
+      "level": 2,
+      "difficulty": 500,
+      "storyline": false,
+      "offerOrder": 1,
+      "deadspace": true,
+      "source": "https://wiki.eveuniversity.org/Cargo_Delivery_(Blood_Raiders)_(Level_2)",
+      "sourceRevision": "oldid=216597; EVE-Survival CargoDelivery2br; build-3662168",
+      "containers": [
+        {
+          "objectId": 577215,
+          "typeId": 2732,
+          "quantity": 1,
+          "completesOnTake": true
+        }
+      ],
+      "waves": [
+        {
+          "groups": [
+            {
+              "types": [
+                16953
+              ],
+              "count": 2,
+              "range": 57107,
+              "required": false,
+              "anchorObjectId": 577247
+            },
+            {
+              "types": [
+                16932
+              ],
+              "count": 4,
+              "range": 16546,
+              "required": false,
+              "anchorObjectId": 577251
+            },
+            {
+              "types": [
+                23980
+              ],
+              "count": 4,
+              "range": 63833,
+              "required": false,
+              "anchorObjectId": 577262
+            }
+          ],
+          "trigger": "ContainerApproach",
+          "triggerObjectId": 577215,
+          "triggerRange": 15000
+        },
+        {
+          "groups": [
+            {
+              "types": [
+                23979,
+                23982,
+                23980
+              ],
+              "count": 6,
+              "range": 28359,
+              "required": false,
+              "anchorObjectId": 577280
+            },
+            {
+              "types": [
+                16927
+              ],
+              "count": 2,
+              "range": 16150,
+              "required": false,
+              "anchorObjectId": 577284
+            },
+            {
+              "types": [
+                24044
+              ],
+              "count": 1,
+              "range": 54532,
+              "required": false,
+              "anchorObjectId": 577300,
+              "nameId": 118136
+            }
+          ],
+          "trigger": "NpcDestroyed",
+          "deathTrigger": {
+            "sourceWave": 0,
+            "npcTypeId": 0,
+            "killCount": 1
+          }
+        }
+      ]
+    },
+    {
+      "missionId": 2966,
+      "level": 2,
+      "difficulty": 500,
+      "storyline": false,
+      "offerOrder": 1,
+      "deadspace": true,
+      "source": "https://wiki.eveuniversity.org/Cargo_Delivery_(Angel_Cartel)_(Level_2)",
+      "sourceRevision": "oldid=231122; EVE-Survival CargoDelivery2an; build-3662168",
+      "containers": [
+        {
+          "objectId": 576851,
+          "typeId": 2732,
+          "quantity": 1,
+          "completesOnTake": true
+        }
+      ],
+      "waves": [
+        {
+          "groups": [
+            {
+              "types": [
+                24035,
+                24036
+              ],
+              "count": 2,
+              "range": 57107,
+              "required": false,
+              "anchorObjectId": 576883
+            },
+            {
+              "types": [
+                16874,
+                16879,
+                16885
+              ],
+              "count": 1,
+              "range": 16546,
+              "required": false,
+              "anchorObjectId": 576887
+            },
+            {
+              "types": [
+                23976,
+                23975,
+                23977
+              ],
+              "count": 3,
+              "range": 63833,
+              "required": false,
+              "anchorObjectId": 576898
+            },
+            {
+              "types": [
+                16875,
+                16884
+              ],
+              "count": 2,
+              "range": 61512,
+              "required": false,
+              "anchorObjectId": 576904
+            }
+          ],
+          "trigger": "ContainerLooted",
+          "triggerObjectId": 576851
+        },
+        {
+          "groups": [
+            {
+              "types": [
+                16874,
+                16878,
+                16879,
+                16885
+              ],
+              "count": 6,
+              "range": 28359,
+              "required": false,
+              "anchorObjectId": 576916
+            },
+            {
+              "types": [
+                23977,
+                23969,
+                23978
+              ],
+              "count": 4,
+              "range": 16150,
+              "required": false,
+              "anchorObjectId": 576920
+            },
+            {
+              "types": [
+                24038
+              ],
+              "count": 1,
+              "range": 54532,
+              "required": false,
+              "anchorObjectId": 576936,
+              "nameId": 118135
+            }
+          ],
+          "trigger": "NpcDestroyed",
+          "deathTrigger": {
+            "sourceWave": 0,
+            "npcTypeId": 0,
+            "killCount": 1,
+            "npcTypeIds": [
+              23976,
+              23975,
+              23977,
+              16875,
+              16884
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "missionId": 2969,
+      "level": 3,
+      "difficulty": 500,
+      "storyline": false,
+      "offerOrder": 1,
+      "deadspace": true,
+      "source": "https://wiki.eveuniversity.org/Cargo_Delivery_(Blood_Raiders)_(Level_3)",
+      "sourceRevision": "oldid=204018; EVE-Survival CargoDelivery3br; build-3662168",
+      "containers": [
+        {
+          "objectId": 577397,
+          "typeId": 42,
+          "quantity": 10,
+          "completesOnTake": true
+        }
+      ],
+      "waves": [
+        {
+          "groups": [
+            {
+              "types": [
+                24040,
+                24039
+              ],
+              "count": 2,
+              "range": 57107,
+              "required": false,
+              "anchorObjectId": 577429
+            },
+            {
+              "types": [
+                23983,
+                23982
+              ],
+              "count": 2,
+              "range": 16546,
+              "required": false,
+              "anchorObjectId": 577433
+            },
+            {
+              "types": [
+                16928,
+                16930
+              ],
+              "count": 3,
+              "range": 63833,
+              "required": false,
+              "anchorObjectId": 577444
+            },
+            {
+              "types": [
+                24011,
+                24010
+              ],
+              "count": 4,
+              "range": 61512,
+              "required": false,
+              "anchorObjectId": 577450
+            }
+          ],
+          "trigger": "ContainerLooted",
+          "triggerObjectId": 577397
+        },
+        {
+          "groups": [
+            {
+              "types": [
+                23983,
+                23982,
+                23980
+              ],
+              "count": 4,
+              "range": 28359,
+              "required": false,
+              "anchorObjectId": 577462
+            },
+            {
+              "types": [
+                16944,
+                16949
+              ],
+              "count": 2,
+              "range": 16150,
+              "required": false,
+              "anchorObjectId": 577466
+            },
+            {
+              "types": [
+                24000,
+                24009
+              ],
+              "count": 3,
+              "range": 28689,
+              "required": false,
+              "anchorObjectId": 577472
+            },
+            {
+              "types": [
+                24110
+              ],
+              "count": 1,
+              "range": 54532,
+              "required": false,
+              "anchorObjectId": 577482,
+              "nameId": 118137
+            }
+          ],
+          "trigger": "NpcDestroyed",
+          "deathTrigger": {
+            "sourceWave": 0,
+            "npcTypeId": 0,
+            "killCount": 1,
+            "npcTypeIds": [
+              23983,
+              23982
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "missionId": 2970,
+      "level": 3,
+      "difficulty": 500,
+      "storyline": false,
+      "offerOrder": 1,
+      "deadspace": true,
+      "source": "https://wiki.eveuniversity.org/Cargo_Delivery_(Serpentis)_(Level_3)",
+      "sourceRevision": "oldid=204017; EVE-Survival CargoDelivery3se; build-3662168",
+      "containers": [
+        {
+          "objectId": 577852,
+          "typeId": 42,
+          "quantity": 10,
+          "completesOnTake": true
+        }
+      ],
+      "waves": [
+        {
+          "groups": [
+            {
+              "types": [
+                24058,
+                24057
+              ],
+              "count": 2,
+              "range": 57107,
+              "required": false,
+              "anchorObjectId": 577884
+            },
+            {
+              "types": [
+                23998,
+                23995
+              ],
+              "count": 1,
+              "range": 16546,
+              "required": false,
+              "anchorObjectId": 577888
+            },
+            {
+              "types": [
+                24069,
+                24070
+              ],
+              "count": 1,
+              "range": 63833,
+              "required": false,
+              "anchorObjectId": 577899
+            },
+            {
+              "types": [
+                24063
+              ],
+              "count": 2,
+              "range": 61512,
+              "required": false,
+              "anchorObjectId": 577905
+            },
+            {
+              "types": [
+                24025
+              ],
+              "count": 1,
+              "range": 61512,
+              "required": false,
+              "anchorObjectId": 577905
+            }
+          ],
+          "trigger": "ContainerLooted",
+          "triggerObjectId": 577852
+        },
+        {
+          "groups": [
+            {
+              "types": [
+                23996
+              ],
+              "count": 4,
+              "range": 28359,
+              "required": false,
+              "anchorObjectId": 577917
+            },
+            {
+              "types": [
+                24063,
+                24064
+              ],
+              "count": 5,
+              "range": 16150,
+              "required": false,
+              "anchorObjectId": 577921
+            },
+            {
+              "types": [
+                24070
+              ],
+              "count": 1,
+              "range": 54532,
+              "required": false,
+              "anchorObjectId": 577937,
+              "nameId": 118139
+            }
+          ],
+          "trigger": "NpcDestroyed",
+          "deathTrigger": {
+            "sourceWave": 0,
+            "npcTypeId": 0,
+            "killCount": 1,
+            "npcTypeIds": [
+              23998,
+              23995
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "missionId": 2973,
+      "level": 4,
+      "difficulty": 500,
+      "storyline": false,
+      "offerOrder": 1,
+      "deadspace": true,
+      "source": "https://wiki.eveuniversity.org/Cargo_Delivery_(Blood_Raiders)_(Level_4)",
+      "sourceRevision": "oldid=191606; EVE-Survival CargoDelivery4br; build-3662168",
+      "containers": [
+        {
+          "objectId": 577488,
+          "typeId": 12865,
+          "quantity": 10,
+          "completesOnTake": true
+        }
+      ],
+      "waves": [
+        {
+          "groups": [
+            {
+              "types": [
+                16939
+              ],
+              "count": 2,
+              "range": 57107,
+              "required": false,
+              "anchorObjectId": 577520
+            },
+            {
+              "types": [
+                23983,
+                23982
+              ],
+              "count": 2,
+              "range": 16546,
+              "required": false,
+              "anchorObjectId": 577524
+            },
+            {
+              "types": [
+                24109,
+                24110
+              ],
+              "count": 3,
+              "range": 63833,
+              "required": false,
+              "anchorObjectId": 577535
+            },
+            {
+              "types": [
+                24013,
+                24012
+              ],
+              "count": 3,
+              "range": 61512,
+              "required": false,
+              "anchorObjectId": 577541
+            }
+          ],
+          "trigger": "ContainerLooted",
+          "triggerObjectId": 577488
+        },
+        {
+          "groups": [
+            {
+              "types": [
+                24042,
+                24044
+              ],
+              "count": 3,
+              "range": 28359,
+              "required": false,
+              "anchorObjectId": 577553
+            },
+            {
+              "types": [
+                16928,
+                16930
+              ],
+              "count": 2,
+              "range": 16150,
+              "required": false,
+              "anchorObjectId": 577557
+            },
+            {
+              "types": [
+                24013
+              ],
+              "count": 1,
+              "range": 28689,
+              "required": false,
+              "anchorObjectId": 577563
+            },
+            {
+              "types": [
+                24135,
+                24136
+              ],
+              "count": 5,
+              "range": 28689,
+              "required": false,
+              "anchorObjectId": 577563
+            },
+            {
+              "types": [
+                24140
+              ],
+              "count": 1,
+              "range": 54532,
+              "required": false,
+              "anchorObjectId": 577573,
+              "nameId": 118138
+            }
+          ],
+          "trigger": "NpcDestroyed",
+          "deathTrigger": {
+            "sourceWave": 0,
+            "npcTypeId": 0,
+            "killCount": 1,
+            "npcTypeIds": [
+              23983,
+              23982
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "missionId": 2974,
+      "level": 4,
+      "difficulty": 500,
+      "storyline": false,
+      "offerOrder": 1,
+      "deadspace": true,
+      "source": "https://wiki.eveuniversity.org/Cargo_Delivery_(Serpentis)_(Level_4)",
+      "sourceRevision": "oldid=223305; EVE-Survival CargoDelivery4se; build-3662168",
+      "containers": [
+        {
+          "objectId": 669019,
+          "typeId": 12865,
+          "quantity": 10,
+          "completesOnTake": true
+        }
+      ],
+      "waves": [
+        {
+          "groups": [
+            {
+              "types": [
+                17036,
+                17034
+              ],
+              "count": 2,
+              "range": 57107,
+              "required": false,
+              "anchorObjectId": 669051
+            },
+            {
+              "types": [
+                24063
+              ],
+              "count": 1,
+              "range": 16546,
+              "required": false,
+              "anchorObjectId": 669055
+            }
+          ]
+        },
+        {
+          "groups": [
+            {
+              "types": [
+                24028
+              ],
+              "count": 2,
+              "range": 63833,
+              "required": false,
+              "anchorObjectId": 669066
+            },
+            {
+              "types": [
+                24069
+              ],
+              "count": 1,
+              "range": 61512,
+              "required": false,
+              "anchorObjectId": 669072
+            },
+            {
+              "types": [
+                17034
+              ],
+              "count": 1,
+              "range": 61512,
+              "required": false,
+              "anchorObjectId": 669072
+            },
+            {
+              "types": [
+                24057
+              ],
+              "count": 1,
+              "range": 28359,
+              "required": false,
+              "anchorObjectId": 669084
+            }
+          ],
+          "trigger": "ContainerLooted",
+          "triggerObjectId": 669019
+        },
+        {
+          "groups": [
+            {
+              "types": [
+                24071,
+                24072
+              ],
+              "count": 4,
+              "range": 16150,
+              "required": false,
+              "anchorObjectId": 669088
+            },
+            {
+              "types": [
+                17036,
+                17034
+              ],
+              "count": 2,
+              "range": 28689,
+              "required": false,
+              "anchorObjectId": 669094
+            },
+            {
+              "types": [
+                17034
+              ],
+              "count": 1,
+              "range": 54532,
+              "required": false,
+              "anchorObjectId": 669104,
+              "nameId": 118140
+            }
+          ],
+          "trigger": "NpcDestroyed",
+          "deathTrigger": {
+            "sourceWave": 0,
+            "npcTypeId": 24063,
+            "killCount": 1
+          }
+        }
+      ]
     },
     {
       "missionId": 3258,

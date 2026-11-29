@@ -2,11 +2,11 @@
 
 [Documentation index](README.md) / [Implementation and validation record](protocol/agents.md#supported-mission-content-expansion--november-9-2026)
 
-The build-3662168 audit admits **964 definitions**. That includes **123 combat encounters, 196 ordinary deliveries, 92 delivery
+The build-3662168 audit admits **980 definitions**. That includes **139 combat encounters, 196 ordinary deliveries, 92 delivery
 storylines, four trade storylines, 50 Data Center missions, 30 mining definitions, 41 Paragon hull exchanges, five R&D bonus
 missions, 16 militia encounters, 180 career stages, and 227 epic arc stages**.
 The [complete catalog audit](data/mission-support-3662168.csv) lists all **2,892** records and explains why the other
-**1,928** are blocked. Militia missions use their own [enlistment and offer rules](protocol/faction-warfare.md).
+**1,912** are blocked. Militia missions use their own [enlistment and offer rules](protocol/faction-warfare.md).
 
 Ordinary offers with a base ISK reward include a timed bonus of **50% of the quoted base reward** for turn-in within **six hours of acceptance**.
 The base reward remains available after that window. Existing saved offers keep their original rewards.
@@ -128,6 +128,7 @@ offer slots as their older counterparts. [Pirate-agent mining variants](protocol
 | The Roving Rogue Drones and The Drone Infestation | Level 1 | 2 |
 | Rogue Drone Harassment | Levels 2 and 3, four templates per level | 8 |
 | Attack of the Drones | Rogue Drones, level 4 | 1 |
+| Cargo Delivery | Angel levels 1–2, Blood levels 1–4, Serpentis levels 3–4 | 16 |
 | Smuggler Interception | Angel and Sansha level 2 | 2 |
 
 Avenge a Fallen Comrade requires destruction of the **Habitat** in the Angel, Guristas, Serpentis and level-two DED pockets; guards are optional and no cargo is required. Level-one DED instead requires all six DED soldiers. Each variant retains its empty entrance room and acceleration gate. The remaining variants with unverified reinforcement triggers stay blocked. See the [evejs comparison and validation](protocol/agents.md#avenge-a-fallen-comrade--november-14-2026).
@@ -198,6 +199,11 @@ Alvum optional. [Encounter evidence](protocol/agents.md#rogue-drone-harassment--
 
 In *Attack of the Drones*, each of the four opening ships brings in a separate reinforcement group. Destroy all four
 opening ships and their reinforcements to finish the mission. [Encounter record](protocol/agents.md#attack-of-the-drones--november-29-2026)
+
+In *Cargo Delivery*, take the shipment from the mission warehouse about 39 km from the warp-in and return it to the agent.
+The Blood Raider level-one and level-two patrols respond when your ship approaches. The other ambushes respond when you
+take cargo. The level-four Serpentis defenders are already on grid when you arrive. All combat is optional.
+[Encounter record](protocol/agents.md#cargo-delivery-warehouse-ambushes--november-29-2026)
 
 Eliminate the Stargate Campers requires defeating the DED patrol in a single normal-space pocket.
 The Small Armory and Ritualist Raids require clearing the ships guarding the second gate. Destroy the

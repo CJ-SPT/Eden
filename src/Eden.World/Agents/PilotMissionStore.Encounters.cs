@@ -122,6 +122,28 @@ internal sealed partial class PilotMissionStore
                                 || !RoomStartsOnArrival(profile, room.Id)
                                 || progress.ContainsKey(room.Id)
                                 || profile.Rooms.Length == 1 && m.Wave >= 0;
+                            var nearbyReinforcements =
+                                started && !m.ObjectiveComplete
+                                    ? profile
+                                        .Definition.Waves.Select((wave, index) => (wave, index))
+                                        .Where(entry =>
+                                            entry.wave.Trigger == MissionWaveTrigger.ContainerApproach
+                                            && profile.WaveRoom(entry.index) == room.Id
+                                            && !WaveStarted(world, m, profile, entry.index)
+                                        )
+                                        .Select(entry =>
+                                        {
+                                            var warehouse = room.Objects.Single(o => o.Id == entry.wave.TriggerObjectId);
+                                            return new MissionVisitPoint(
+                                                position + warehouse.Position,
+                                                entry.wave.TriggerRange,
+                                                SceneObjectId(profile, m.Id, warehouse.Id, indices[warehouse.Id]),
+                                                warehouse.Radius
+                                            );
+                                        })
+                                        .Distinct()
+                                        .ToArray()
+                                    : [];
                             return new MissionSite(m.Id, m.PilotId, m.SystemId, position + room.Position, started, objects)
                             {
                                 RoomId = room.Id,
@@ -137,6 +159,7 @@ internal sealed partial class PilotMissionStore
                                 ),
                                 CareerHazard = ScenePoint(room.CareerHazard),
                                 CareerScanner = CareerScanner(catalog, m, profile, room, objects),
+                                NearbyReinforcements = nearbyReinforcements,
                             };
                         })
                         .ToArray();
@@ -230,7 +253,7 @@ internal sealed partial class PilotMissionStore
             return;
         }
         var profile = MissionCatalog.Find(catalog, mission.MissionId);
-        if (profile.DeathWaves.Count != 0 || profile.MiningCombatRequired)
+        if (profile.DeathWaves.Count != 0 || profile.MiningCombatRequired || profile.RequiresContainerLoot)
         {
             Killed(new SqlWorldAction(world), catalog, npc, now);
             return;

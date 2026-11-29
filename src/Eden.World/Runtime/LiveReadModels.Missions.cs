@@ -45,4 +45,6 @@ internal sealed partial class LiveReadModels
 
     internal MissionSitesView MissionSites(int systemId, long now, Func<MissionSitesView> load) =>
         Read(_missionSites, systemId, load, now, view => view.ExpiresAt);
+
+    internal void InvalidateMissionSites(int systemId) => _missionSites.Remove(systemId);
 }

@@ -193,7 +193,7 @@ internal sealed partial class PilotMissionStore
         if (
             decision.Complete
             && profile.Definition.SalvageObjectId is null
-            && EpicCombatObjectivesReady(world, mission, profile)
+            && CombatObjectivesReady(world, mission, profile)
             && (!profile.Definition.Mining || profile.Definition.Scripted || MiningDepositsDepleted(world, mission))
         )
         {
@@ -222,7 +222,7 @@ internal sealed partial class PilotMissionStore
         var waves = profile.DeathWaves[anyType].Concat(profile.DeathWaves[matchingType]).OrderBy(entry => entry.Wave).ToArray();
         int destroyed = 0;
         int matching = 0;
-        if (waves.Any(entry => entry.Trigger.SourceSlot is null))
+        if (waves.Any(entry => entry.Trigger.SourceSlot is null && entry.Trigger.NpcTypeIds.IsDefaultOrEmpty))
         {
             _ = world.Filter<SavedMissionMember>(m => m.MissionId == mission.Id && m.Wave == sourceWave).ToArray();
             foreach (var source in world.Set<SavedMissionMember>().Local.Where(m => m.MissionId == mission.Id && m.Wave == sourceWave))
@@ -240,8 +240,9 @@ internal sealed partial class PilotMissionStore
 
         foreach (var (wave, trigger) in waves)
         {
-            bool reached = trigger.SourceSlot is int slot
-                ? destroyedNpc.SpawnSlot == slot && destroyedNpc.DestroyedAt.HasValue
+            bool reached =
+                trigger.SourceSlot is int slot ? destroyedNpc.SpawnSlot == slot && destroyedNpc.DestroyedAt.HasValue
+                : !trigger.NpcTypeIds.IsDefaultOrEmpty ? destroyedNpc.DestroyedAt.HasValue
                 : (trigger.NpcTypeId == 0 ? destroyed : matching) >= trigger.KillCount;
             if (reached && !WaveStarted(world, mission, profile, wave))
             {
@@ -258,29 +259,43 @@ internal sealed partial class PilotMissionStore
                 -1
             );
 
-    private static void SpawnTriggeredWaves(
+    private static bool SpawnTriggeredWaves(
         WorldAction world,
         CatalogDbContext catalog,
         SavedMission mission,
         MissionProfile profile,
         MissionWaveTrigger trigger,
         long objectId,
-        long now
+        long now,
+        double? approachDistance = null
     )
     {
+        bool spawned = false;
         for (int index = 0; index < profile.Definition.Waves.Length; index++)
         {
             var wave = profile.Definition.Waves[index];
-            if (wave.Trigger != trigger || wave.TriggerObjectId != objectId)
+            if (
+                wave.Trigger != trigger
+                || wave.TriggerObjectId != objectId
+                || trigger == MissionWaveTrigger.ContainerApproach && !(approachDistance <= wave.TriggerRange)
+            )
             {
                 continue;
             }
-            int active = world.Set<SavedMissionRoom>().Find(mission.Id, profile.WaveRoom(index))?.Wave ?? -1;
-            if (active < index)
+            bool started = IsIndependentWave(wave)
+                ? WaveStarted(world, mission, profile, index)
+                : (world.Set<SavedMissionRoom>().Find(mission.Id, profile.WaveRoom(index))?.Wave ?? -1) >= index;
+            if (!started)
             {
                 Spawn(world, catalog, mission, profile, index, now);
+                spawned = true;
             }
         }
+        if (spawned && trigger == MissionWaveTrigger.ContainerApproach && LiveWorld.Find(world.WorldPath)?.Reads is { } reads)
+        {
+            world.AfterCommit(() => reads.InvalidateMissionSites(mission.SystemId));
+        }
+        return spawned;
     }
 
     private static bool TryDeliverObjectiveCargo(

@@ -200,6 +200,7 @@ public sealed record MissionSite(
     public CombatAnomaly? CareerScanner { get; init; }
     public MissionVisitPoint? CareerVisit { get; init; }
     public MissionVisitPoint? CareerHazard { get; init; }
+    public IReadOnlyList<MissionVisitPoint> NearbyReinforcements { get; init; } = [];
 }
 
 public sealed record MissionVisitPoint(SpacePosition Position, double Range, long ObjectId, double Radius = 0)
@@ -246,6 +247,7 @@ public interface IPilotMissions
         Sites(systemId).Where(site => site.PilotId == pilotId).Select(site => site.CareerScanner).OfType<CombatAnomaly>().ToArray();
     void Arrive(int systemId, SpacePosition position);
     bool VisitCareerSite(long pilotId, int systemId, long missionId) => false;
+    bool TriggerNearbyReinforcements(long pilotId, int systemId, long missionId) => false;
     MissionGate Gate(long pilotId, long gateId);
     MissionGateActivation ActivateGate(long pilotId, long gateId, SpacePosition destination);
     SpacePosition WarpDestination(int systemId, SpacePosition origin, SpacePosition destination);

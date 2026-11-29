@@ -124,7 +124,7 @@ internal sealed class CombatAnomalyHandler(
         }
         var position = context.Pilot.Position;
         var missionSites = missions.Sites(system).Where(s => !s.Private || s.PilotId == context.Pilot.PilotId).ToArray();
-        if (
+        bool missionSceneChanged =
             context.Flight.CanTarget
             && position is not null
             && Array.Find(
@@ -137,8 +137,24 @@ internal sealed class CombatAnomalyHandler(
                     )
             )
                 is { } visit
-            && missions.VisitCareerSite(context.Pilot.PilotId, system, visit.Id)
-        )
+            && missions.VisitCareerSite(context.Pilot.PilotId, system, visit.Id);
+        if (context.Flight.CanUseSelfModules && !context.Flight.InWarp && position is not null)
+        {
+            long pilotId = context.Pilot.PilotId;
+            double shipRadius = context.Pilot.Flight.ShipRadius;
+            foreach (var site in missionSites)
+            {
+                if (
+                    site.PilotId == pilotId
+                    && site.NearbyReinforcements.Count != 0
+                    && site.NearbyReinforcements.Any(point => point.Contains(position, shipRadius))
+                )
+                {
+                    missionSceneChanged |= missions.TriggerNearbyReinforcements(pilotId, system, site.Id);
+                }
+            }
+        }
+        if (missionSceneChanged)
         {
             missionSites = missions.Sites(system).Where(s => !s.Private || s.PilotId == context.Pilot.PilotId).ToArray();
         }

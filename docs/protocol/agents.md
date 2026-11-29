@@ -2,6 +2,83 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Cargo Delivery warehouse ambushes — November 29, 2026
+
+The build-3662168 catalog contains sixteen `BasicKillMission` records in eight exact encounter pairs. Each pair
+shares one ungated pocket, a named warehouse 38.89 km from the entry, and a native cargo objective. Acceptance
+seeds only the mission-owned warehouse. Retrieve its full shipment and return the required quantity to the agent.
+Buying the same commodity leaves the warehouse objective pending. [EVE-Survival blitz report](https://eve-survival.org/?wakka=CargoDeliveryBlitz)
+
+| Encounter | Mission records | Dungeon | Warehouse | Shipment |
+| --- | --- | --- | --- | --- |
+| Angel, level 1 | 2959, 2960 | 1982 | 576942 | 1 crate of Synthetic Oil (2652) |
+| Blood, level 1 | 2961, 2962 | 1983 | 577033 | 1 crate of Synthetic Oil (2652) |
+| Angel, level 2 | 2963, 2966 | 1984 | 576851 | 1 crate of Silicate Glass (2732) |
+| Blood, level 2 | 2964, 2965 | 1986 | 577215 | 1 crate of Silicate Glass (2732) |
+| Blood, level 3 | 2968, 2969 | 1987 | 577397 | 10 Spiced Wine (42) |
+| Serpentis, level 3 | 2967, 2970 | 1989 | 577852 | 10 Spiced Wine (42) |
+| Blood, level 4 | 2971, 2973 | 1988 | 577488 | 10 Quafe Ultra (12865) |
+| Serpentis, level 4 | 2972, 2974 | 1990 | 669019 | 10 Quafe Ultra (12865) |
+
+Eden uses a 15 km surface threshold for the two low-level Blood Raider patrols. The level-one report gives the
+distance, and the level-two report confirms an approach trigger in the same warehouse layout. The other six
+encounters trigger the warehouse ambush on the first successful transfer, including a partial transfer. Opening the
+warehouse leaves the ambush pending. The level-four Serpentis room also has three initial defenders. Its Chief
+Infantry casualty can bring in an independent wave before or after pickup.
+[Cargo Delivery reports by variant](https://wiki.eveuniversity.org/Cargo_Delivery) ·
+[Serpentis level-four player observations](https://eve-survival.org/wikka.php?show_comments=1&wakka=CargoDelivery4se)
+
+For Angel level one, Eden follows the 2026 pickup report. The older report describes an approach trigger. For
+Blood level four, the sources identify both Cleric and Friar destroyers, so either authored type can call the
+reinforcements. The eight named enemies keep their pinned display names. Eden selects reported base hulls where
+identified and compatible hulls for the other names. Blood level two uses the Corpii Diviner frigate for the
+reported Corpii Devoter slot. The pinned Devoter is a destroyer. The EVE.js security packs mark these entries
+provisional and model cargo from NPCs. The native warehouses and the pickup reports govern the Eden bindings.
+[Angel level-one report](https://wiki.eveuniversity.org/Cargo_Delivery_(Angel_Cartel)_(Level_1)) ·
+[Blood level-four report](https://wiki.eveuniversity.org/Cargo_Delivery_(Blood_Raiders)_(Level_4)) ·
+[EVE.js pack revisions](#mission-layout-corrections--november-9-2026)
+
+The resident transaction commits each trigger with its wave. The same transaction settles cargo, pickup progress, and
+the pickup ambush. Saved wave membership makes repeat approach and partial transfers idempotent across checkpoint
+reload. The warm mission view exposes pending approach points to the owner’s flight session and refreshes them after
+the commit. Combat progress can bring in optional reinforcements while the pilot retrieves cargo or leaves the pocket.
+
+### Automated validation
+
+`Test-Feature.ps1` built the affected project in 6.10 seconds with zero warnings or errors. All 26 focused cases passed
+in 30.41 seconds using these exact methods on `Eden.Protocol.Tests.Agents.MissionContentTests`.
+
+- `CargoDeliveryTakesPinnedWarehouseCargoAndTurnsInWithSurvivingGuards`
+- `CargoDeliveryBloodPatrolTriggersOnlyNearTheWarehouse`
+- `CargoDeliverySerpentisRespondsIndependentlyToPickupAndDefenderClear`
+- `CargoDeliveryPurchasedCargoLeavesTheWarehouseObjectivePending`
+- `CargoDeliveryAngelReinforcementsRespondToEitherReportedHullClassOnce`
+- `ExpandedContentLoadsEveryDefinitionAndCorrectsNuisanceFactionRosters`
+
+The cases cover all sixteen warehouse turn-ins, the 15 km flight boundary and cached point refresh, failed and
+partial transfers, checkpoints, each of the two level-two Angel trigger classes, and the level-four Serpentis waves
+in either order. All 22 mission policy, eight catalog policy, and nine formatting policy cases passed. The exporters
+reproduced the manifest, audit, and fixture byte for byte in 3.77 seconds. The fixture adds 34 types and 200 records.
+
+The four Blood Raider cases passed again in 13.78 seconds with an added check for three identical warm flight
+updates outside the patrol boundary. Those updates used zero SQL commands, database connections, or fitting rebuilds.
+
+The solution built in 10.81 seconds with zero warnings or errors. All **237 affected .NET cases passed in
+180.74 seconds**. The filter matched `MissionRetrievalTests`, `MissionReinforcementTests`, `MissionHealthWaveTests`,
+`MissionLayoutTests`, `MissionSpawnClearanceTests`, `MissionEncounterTests`, `MissionStructureTests`,
+`EpicArcDeliveryTests`, `EpicArcHackingTests`, `EpicArcProgressionTests`, `CombatAnomalyTests`, and
+`IdleAnomalyFrameTests`. It also matched the `MissionContentTests.CargoDelivery` prefix, the exact catalog load above,
+`EveryNewCombatVariantHasWorkingObjectivesCargoAndExactlyOnceTurnIn`, and
+`AttackOfTheDronesSpawnsOnlyTheDestroyedOpeningShipsWaveAcrossCheckpoint`. `Format.ps1 -Check` and `git diff --check` passed.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
 ## Attack of the Drones — November 29, 2026
 
 Level-four mission 3060 uses dungeon 2022, room 14355 and entry 611858. The native `BasicKillMission` has no
