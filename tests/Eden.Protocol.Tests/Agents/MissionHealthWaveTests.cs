@@ -218,6 +218,83 @@ public sealed class MissionHealthWaveTests
             MissionCatalog.BindRooms(catalog, profile.Definition with { Waves = [source, wave] }, dungeon, profile.EnemyCorporation);
     }
 
+    [Fact]
+    public void NpcDeathWaveSourceSlotRequiresAnEarlierGuaranteedRoomLocalMember()
+    {
+        const int gatedMission = 875;
+        const int reliefDrone = 9010025;
+        using MissionFixture fixture = new();
+        using CatalogDbContext catalog = new(new WorldDatabase(fixture.Db.Path).CatalogPath);
+        var profile = MissionCatalog.Find(catalog, gatedMission);
+        var dungeon = catalog.Require(CatalogData.Client.Dungeons, (long)profile.DungeonId!.Value);
+        int sourceRoom = profile.Rooms[0].Id;
+        int otherRoom = profile.Rooms[1].Id;
+        MissionWave source = new([new([Drone], 2, 15000), new([reliefDrone], 2, 20000)], sourceRoom);
+
+        Validate(new(0, 0) { SourceSlot = 0 });
+        Validate(new(0, 0) { SourceSlot = 2 });
+        Validate(new(0, 0) { SourceSlot = 3 });
+        Validate(new(0, Drone, 2));
+        Validate(new(0, 0, 4));
+
+        MissionNpcDeathTrigger[] invalid =
+        [
+            new(0, 0) { SourceSlot = -1 },
+            new(0, 0) { SourceSlot = 4 },
+            new(0, 0, 2) { SourceSlot = 1 },
+            new(0, Drone) { SourceSlot = 1 },
+            new(1, 0) { SourceSlot = 1 },
+        ];
+        foreach (var trigger in invalid)
+        {
+            Assert.Throws<InvalidDataException>(() => Validate(trigger));
+        }
+        Assert.Throws<InvalidDataException>(() => Validate(new(0, 0) { SourceSlot = 1 }, otherRoom));
+
+        void Validate(MissionNpcDeathTrigger trigger, int? roomId = null)
+        {
+            MissionWave dependent = new(
+                [new([Drone], 1, 15000)],
+                roomId ?? sourceRoom,
+                MissionWaveTrigger.NpcDestroyed,
+                DeathTrigger: trigger
+            );
+            MissionCatalog.BindRooms(catalog, profile.Definition with { Waves = [source, dependent] }, dungeon, profile.EnemyCorporation);
+        }
+    }
+
+    [Fact]
+    public void MissionSpawnGroupAnchorMustReferenceAMobileAnchorInItsRoom()
+    {
+        const int missionWithSentries = 892;
+        using MissionFixture fixture = new();
+        using CatalogDbContext catalog = new(new WorldDatabase(fixture.Db.Path).CatalogPath);
+        var profile = MissionCatalog.Find(catalog, missionWithSentries);
+        var dungeon = catalog.Require(CatalogData.Client.Dungeons, (long)profile.DungeonId!.Value);
+        var room = Assert.Single(profile.Rooms);
+        var mobile = room.SpawnAnchors.First(anchor => anchor.SentryTypeId is null);
+        var sentry = room.SpawnAnchors.First(anchor => anchor.SentryTypeId is not null);
+        var group = profile
+            .Definition.Waves.SelectMany(wave => wave.Groups)
+            .First(candidate => candidate.Types.All(type => catalog.RequireItem(type).GroupId != NpcEncounterDefinitions.SentryGroup));
+
+        Validate(group);
+        Validate(group with { AnchorObjectId = mobile.ObjectId });
+        Assert.Throws<InvalidDataException>(() => Validate(group with { AnchorObjectId = sentry.ObjectId }));
+        Assert.Throws<InvalidDataException>(() => Validate(group with { AnchorObjectId = long.MaxValue }));
+
+        void Validate(MissionSpawnGroup spawn) =>
+            MissionCatalog.BindRooms(
+                catalog,
+                profile.Definition with
+                {
+                    Waves = [new([spawn], room.Id)],
+                },
+                dungeon,
+                profile.EnemyCorporation
+            );
+    }
+
     private static void DroneCatalog(CatalogDbContext catalog)
     {
         string definition = JsonSerializer.Serialize(new { wreckTypeID = Wreck });

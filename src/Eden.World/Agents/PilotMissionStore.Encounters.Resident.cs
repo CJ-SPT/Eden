@@ -114,7 +114,7 @@ internal sealed partial class PilotMissionStore
         var profile = MissionCatalog.Find(catalog, mission.MissionId);
         SettleMissionReinforcements(world, catalog, mission, profile, now);
         var member = world.Set<SavedMissionMember>().Find(npc.Id)!;
-        SpawnNpcDeathWaves(world, catalog, mission, profile, member.Wave, npc.TypeId, now);
+        SpawnNpcDeathWaves(world, catalog, mission, profile, member.Wave, npc, now);
         _ = world.Set<SavedMissionMember>().Where(m => m.MissionId == mission.Id).ToArray();
         var members = world
             .Set<SavedMissionMember>()
@@ -208,36 +208,42 @@ internal sealed partial class PilotMissionStore
         SavedMission mission,
         MissionProfile profile,
         int sourceWave,
-        int destroyedType,
+        WorldNpc destroyedNpc,
         long now
     )
     {
         var anyType = (sourceWave, 0);
-        var matchingType = (sourceWave, destroyedType);
+        var matchingType = (sourceWave, destroyedNpc.TypeId);
         if (!profile.DeathWaves.Contains(anyType) && !profile.DeathWaves.Contains(matchingType))
         {
             return;
         }
 
+        var waves = profile.DeathWaves[anyType].Concat(profile.DeathWaves[matchingType]).OrderBy(entry => entry.Wave).ToArray();
         int destroyed = 0;
         int matching = 0;
-        _ = world.Filter<SavedMissionMember>(m => m.MissionId == mission.Id && m.Wave == sourceWave).ToArray();
-        foreach (var source in world.Set<SavedMissionMember>().Local.Where(m => m.MissionId == mission.Id && m.Wave == sourceWave))
+        if (waves.Any(entry => entry.Trigger.SourceSlot is null))
         {
-            if (world.Set<WorldNpc>().Find(source.NpcId) is { DestroyedAt: not null } npc)
+            _ = world.Filter<SavedMissionMember>(m => m.MissionId == mission.Id && m.Wave == sourceWave).ToArray();
+            foreach (var source in world.Set<SavedMissionMember>().Local.Where(m => m.MissionId == mission.Id && m.Wave == sourceWave))
             {
-                destroyed++;
-                if (npc.TypeId == destroyedType)
+                if (world.Set<WorldNpc>().Find(source.NpcId) is { DestroyedAt: not null } npc)
                 {
-                    matching++;
+                    destroyed++;
+                    if (npc.TypeId == destroyedNpc.TypeId)
+                    {
+                        matching++;
+                    }
                 }
             }
         }
 
-        foreach (var (wave, trigger) in profile.DeathWaves[anyType].Concat(profile.DeathWaves[matchingType]).OrderBy(entry => entry.Wave))
+        foreach (var (wave, trigger) in waves)
         {
-            int count = trigger.NpcTypeId == 0 ? destroyed : matching;
-            if (count >= trigger.KillCount && !WaveStarted(world, mission, profile, wave))
+            bool reached = trigger.SourceSlot is int slot
+                ? destroyedNpc.SpawnSlot == slot && destroyedNpc.DestroyedAt.HasValue
+                : (trigger.NpcTypeId == 0 ? destroyed : matching) >= trigger.KillCount;
+            if (reached && !WaveStarted(world, mission, profile, wave))
             {
                 Spawn(world, catalog, mission, profile, wave, now);
             }
@@ -366,6 +372,7 @@ internal sealed partial class PilotMissionStore
                         new(type, groupIndex, group.Range, npcProfile.Type.GroupId == NpcEncounterDefinitions.SentryGroup)
                         {
                             Radius = (float)(npcProfile.Type.Radius ?? 0),
+                            AnchorObjectId = group.AnchorObjectId,
                         },
                         npcProfile,
                         name

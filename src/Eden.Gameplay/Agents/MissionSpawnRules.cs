@@ -16,6 +16,7 @@ public sealed record MissionSpawnAnchor(
 public sealed record MissionSpawnMember(int TypeId, int Group, double Range, bool Sentry)
 {
     public float Radius { get; init; }
+    public long? AnchorObjectId { get; init; }
 }
 
 public sealed record MissionSpawnPlacement(SpacePosition Position, double AcquisitionRange);
@@ -53,9 +54,10 @@ public static partial class MissionSpawnRules
                 || member.Range < 0
                 || !float.IsFinite(member.Radius)
                 || member.Radius < 0
+                || member.Sentry && member.AnchorObjectId.HasValue
             )
             {
-                throw new InvalidDataException("Invalid mission spawn group, range or hull radius.");
+                throw new InvalidDataException("Invalid mission spawn group, range, hull radius or anchor binding.");
             }
             if (member.Sentry)
             {
@@ -72,7 +74,10 @@ public static partial class MissionSpawnRules
             {
                 if (!groups.TryGetValue(member.Group, out var anchor))
                 {
-                    anchor = Nearest(candidates, member);
+                    anchor = member.AnchorObjectId is long objectId
+                        ? mobile.FirstOrDefault(a => a.ObjectId == objectId)
+                            ?? throw new InvalidDataException("A mission spawn anchor binding needs a mobile anchor in the same room.")
+                        : Nearest(candidates, member);
                     groups[member.Group] = anchor;
                 }
                 if (anchor is not null)

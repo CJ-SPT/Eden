@@ -6477,6 +6477,187 @@
       ]
     },
     {
+      "missionId": 3060,
+      "level": 4,
+      "difficulty": 500,
+      "storyline": false,
+      "source": "https://wiki.eveuniversity.org/Attack_of_the_Drones",
+      "sourceRevision": "oldid=223905; EVE-Survival AttackoftheDrones4 2021-12-04 11:50 UTC",
+      "offerOrder": 1,
+      "deadspace": false,
+      "waves": [
+        {
+          "groups": [
+            {
+              "types": [
+                18078
+              ],
+              "count": 1,
+              "range": 27735,
+              "enemyFaction": 500025,
+              "anchorObjectId": 611864
+            },
+            {
+              "types": [
+                18078
+              ],
+              "count": 1,
+              "range": 27975,
+              "enemyFaction": 500025,
+              "anchorObjectId": 611879
+            },
+            {
+              "types": [
+                18073
+              ],
+              "count": 1,
+              "range": 29490,
+              "enemyFaction": 500025,
+              "anchorObjectId": 611894
+            },
+            {
+              "types": [
+                18073
+              ],
+              "count": 1,
+              "range": 23045,
+              "enemyFaction": 500025,
+              "anchorObjectId": 611910
+            }
+          ]
+        },
+        {
+          "trigger": "NpcDestroyed",
+          "deathTrigger": {
+            "sourceWave": 0,
+            "npcTypeId": 0,
+            "sourceSlot": 0,
+            "killCount": 1
+          },
+          "groups": [
+            {
+              "types": [
+                3748,
+                18070
+              ],
+              "count": 3,
+              "range": 23695,
+              "enemyFaction": 500025,
+              "anchorObjectId": 611866
+            },
+            {
+              "types": [
+                23500,
+                23501
+              ],
+              "count": 2,
+              "range": 23695,
+              "enemyFaction": 500025,
+              "anchorObjectId": 611866
+            }
+          ]
+        },
+        {
+          "trigger": "NpcDestroyed",
+          "deathTrigger": {
+            "sourceWave": 0,
+            "npcTypeId": 0,
+            "sourceSlot": 1,
+            "killCount": 1
+          },
+          "groups": [
+            {
+              "types": [
+                23478,
+                23479
+              ],
+              "count": 3,
+              "range": 26516,
+              "enemyFaction": 500025,
+              "anchorObjectId": 611882
+            },
+            {
+              "types": [
+                23500,
+                23501
+              ],
+              "count": 2,
+              "range": 26516,
+              "enemyFaction": 500025,
+              "anchorObjectId": 611882
+            }
+          ]
+        },
+        {
+          "trigger": "NpcDestroyed",
+          "deathTrigger": {
+            "sourceWave": 0,
+            "npcTypeId": 0,
+            "sourceSlot": 2,
+            "killCount": 1
+          },
+          "groups": [
+            {
+              "types": [
+                23488
+              ],
+              "count": 3,
+              "range": 26708,
+              "enemyFaction": 500025,
+              "anchorObjectId": 611899
+            },
+            {
+              "types": [
+                23500,
+                23501
+              ],
+              "count": 3,
+              "range": 26708,
+              "enemyFaction": 500025,
+              "anchorObjectId": 611899
+            }
+          ]
+        },
+        {
+          "trigger": "NpcDestroyed",
+          "deathTrigger": {
+            "sourceWave": 0,
+            "npcTypeId": 0,
+            "sourceSlot": 3,
+            "killCount": 1
+          },
+          "groups": [
+            {
+              "types": [
+                18075,
+                3747
+              ],
+              "count": 3,
+              "range": 26814,
+              "enemyFaction": 500025,
+              "anchorObjectId": 611915
+            },
+            {
+              "types": [
+                23500,
+                23501
+              ],
+              "count": 3,
+              "range": 26814,
+              "enemyFaction": 500025,
+              "anchorObjectId": 611915
+            }
+          ]
+        }
+      ],
+      "rooms": [
+        {
+          "roomId": 14355,
+          "entryObjectId": 611858
+        }
+      ]
+    },
+    {
       "missionId": 1214,
       "level": 1,
       "difficulty": 500,

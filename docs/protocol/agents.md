@@ -2,6 +2,72 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Attack of the Drones — November 29, 2026
+
+Level-four mission 3060 uses dungeon 2022, room 14355 and entry 611858. The native `BasicKillMission` has no
+cargo objective. The encounter occupies one ungated, normal-space pocket. The client dungeon uses faction 500021.
+Its four opening anchors share NPC grouping 30914. Four separate groupings supply the reinforcement anchors.
+Every Eden spawn uses the Rogue Drone faction 500025.
+
+Each opening ship brings in its own reinforcement group when destroyed. The current UniWiki report calls for
+a full clear, consistent with December 2015 player reports of clearing all four groups to complete the mission.
+Earlier accounts describe using the position of an opening ship to select a particular reinforcement. The older
+EVE.js level-four security pack ties 3060 to the same dungeon and treats the roster and wave triggers as provisional.
+[UniWiki revision 223905](https://wiki.eveuniversity.org/Attack_of_the_Drones) ·
+[EVE-Survival report and player comments](https://eve-survival.org/?show_comments=3&wakka=AttackoftheDrones4) ·
+[EVE.js pack revisions](#mission-layout-corrections--november-9-2026)
+
+Pinned build-3662168 source record SHA-256 values are `a37c28dde20bd924584c0b1479c571b13e8c23b5b053bd2a328932c79869ce48`
+for mission 3060 and `81378ec0e989b94c642877a65638a2a8cd9241c9fb0bbd358b20679073e7bdff` for dungeon 2022.
+
+The pinned anchors carry the same trigger flag and supply no mapping from an opening ship to its reinforcement.
+Eden uses the associations below and selects compatible hulls from the reported roster. The four ships appear
+on arrival. Player reports describe a short opening delay without a duration. The modeled groups add ten
+battleships in total, consistent with the current UniWiki report.
+
+| Opening ship and anchor | Reinforcement anchor | Reinforcements |
+| --- | --- | --- |
+| Bomber Alvum, 611864 | 611866 | Three elite frigates and two battleships |
+| Bomber Alvum, 611879 | 611882 | Three destroyers and two battleships |
+| Defeater Alvatis, 611894 | 611899 | Three cruisers and three battleships |
+| Defeater Alvatis, 611910 | 611915 | Three battlecruisers and three battleships |
+
+An authored group can bind to a specific mobile anchor in its own room. A death trigger can select the zero-based
+spawn slot of one member of an earlier wave in the same room. The slot is part of the saved NPC, so ships with the
+same hull can cause different reinforcements in any kill order. The kill and new group commit together through the
+resident mission transaction. The saved wave membership guards against repeated spawns after checkpoint reload.
+
+### Automated validation
+
+`Test-Feature.ps1` built the feature in 6.24 seconds with zero warnings or errors. All six cases passed in 11.44
+seconds using these exact methods in `Eden.Protocol.Tests.Agents`.
+
+- `MissionContentTests.AttackOfTheDronesSpawnsOnlyTheDestroyedOpeningShipsWaveAcrossCheckpoint`
+- `MissionContentTests.ExpandedContentLoadsEveryDefinitionAndCorrectsNuisanceFactionRosters`
+- `MissionHealthWaveTests.NpcDeathWaveSourceSlotRequiresAnEarlierGuaranteedRoomLocalMember`
+- `MissionHealthWaveTests.MissionSpawnGroupAnchorMustReferenceAMobileAnchorInItsRoom`
+- `MissionReinforcementTests.CountedNpcDeathsSpawnIndependentWavesAcrossRollbackAndReopen`
+
+The mission test checks the four waves in nonsequential order, rollback, checkpoint reopen, anchor positions, all 26
+required kills and one-time payouts. The mission, catalog and formatting policy suites passed 22, eight and nine
+cases. Both exporters reproduced the manifest, support audit and fixture in 3.38 seconds against the installed
+read-only catalog. The fixture adds ten types and 34 source records.
+
+The solution built with zero warnings or errors. All **200 affected .NET cases passed in 132.29 seconds**.
+The filter matched `MissionReinforcementTests`, `MissionHealthWaveTests`, `MissionSpawnRuleTests`,
+`MissionSpawnClearanceTests`, `MissionLayoutTests`, `MissionEncounterTests`, `MissionGateTests`, `MissionStructureTests`,
+the `MissionContentTests.StopTheThief` method prefix, both exact `MissionContentTests` methods above, and
+`MissionContentTests.EveryNewCombatVariantHasWorkingObjectivesCargoAndExactlyOnceTurnIn`. The layout and spawn
+clearance tests use the authored anchor bindings when checking each wave. `Format.ps1 -Check` and `git diff --check` passed.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
 ## Black Market Hub and Disgruntled Employee — November 29, 2026
 
 *The Black Market Hub* records 1236 and 1579 share level-three dungeon 325. Gate 673100 leads from lobby
@@ -1417,7 +1483,7 @@ catalog binds that report's mission ID 3060 to dungeon 2022. The EVE.js level-fo
 provisional. Its server `dungeonUniverseSiteService.js`, SHA-256
 `9e2e62853ea4a9fb7eb36bb185c8df88ce151ab443cc3eba8004ff19f9ffeba6`, publishes entity destruction before wave
 clear and supports a source-wave prerequisite. The regression uses a synthetic encounter to exercise casualty
-counting. Catalog admission for mission 3060 remains open.
+counting. [Attack of the Drones](#attack-of-the-drones--november-29-2026) now uses the slot-based trigger in the supported catalog.
 [Attack of the Drones report, UniWiki revision 223905](https://wiki.eveuniversity.org/index.php?title=Attack_of_the_Drones&oldid=223905)
 
 **Automated validation**

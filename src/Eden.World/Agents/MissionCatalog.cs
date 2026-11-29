@@ -867,6 +867,20 @@ internal static class MissionCatalog
         for (int i = 0; i < definition.Waves.Length; i++)
         {
             var wave = definition.Waves[i];
+            var waveRoom = rooms.Single(room => room.Id == (wave.RoomId == 0 ? rooms[0].Id : wave.RoomId));
+            foreach (var group in wave.Groups.Where(group => group.AnchorObjectId.HasValue))
+            {
+                if (
+                    !waveRoom.SpawnAnchors.Any(a => a.ObjectId == group.AnchorObjectId && a.SentryTypeId is null)
+                    || group.Types.IsDefaultOrEmpty
+                    || group.Types.Any(typeId => catalog.RequireItem(typeId).GroupId == NpcEncounterDefinitions.SentryGroup)
+                )
+                {
+                    throw new InvalidDataException(
+                        "A mission spawn anchor binding needs mobile NPCs and a mobile anchor in the same room."
+                    );
+                }
+            }
             if (wave.Trigger == MissionWaveTrigger.NpcDestroyed)
             {
                 ValidateDeathWave(definition, i, rooms[0].Id);
@@ -901,7 +915,6 @@ internal static class MissionCatalog
             {
                 continue;
             }
-            var waveRoom = rooms.Single(room => room.Id == (wave.RoomId == 0 ? rooms[0].Id : wave.RoomId));
             bool valid = wave.Trigger switch
             {
                 MissionWaveTrigger.Visit => waveRoom.CareerVisit is not null,
@@ -979,6 +992,10 @@ internal static class MissionCatalog
             .Groups.Where(g => g.Count > 0 && !g.Types.IsDefaultOrEmpty)
             .Where(g => trigger.NpcTypeId == 0 || g.Types.All(type => type == trigger.NpcTypeId))
             .Sum(g => (long)g.Count);
+        if (trigger.SourceSlot is int slot && (slot < 0 || slot >= guaranteed || trigger.NpcTypeId != 0 || trigger.KillCount != 1))
+        {
+            throw new InvalidDataException("A mission NPC destruction slot must identify one source NPC without a type or count filter.");
+        }
         if (!IsSameRoom(source, wave, firstRoom) || trigger.KillCount > guaranteed)
         {
             throw new InvalidDataException("An NPC destruction wave needs enough guaranteed source NPCs in the same room.");

@@ -827,6 +827,45 @@ def extend(db, missions, group):
     encounter(1237, 500021, 'The_Roving_Rogue_Drones', 203054,
               [group('Belphegor Apis/Mammon Apis', 4, 55000, enemyFaction=drone_faction),
                group('Infester Alvi', 1, 55000, npc_group=infester_group, enemyFaction=drone_faction)], 59191)
+
+    attack = source(db, 'client/missions', 3060)
+    attack_dungeon = source(db, 'client/dungeons', 2022)
+    room_id, entry = 14355, 611858
+    opening = [
+        (611864, 27735, 'Bomber Alvum', 803), (611879, 27975, 'Bomber Alvum', 803),
+        (611894, 29490, 'Defeater Alvatis', 801), (611910, 23045, 'Defeater Alvatis', 801),
+    ]
+    reinforcements = [
+        (611866, 23695, 3677, 'Strain Infester Alvi/Strain Splinter Alvi', 805, 2),
+        (611882, 26516, 3687, 'Predator Alvior/Marauder Alvior', 804, 2),
+        (611899, 26708, 3727, 'Nuker Alvum', 803, 3),
+        (611915, 26814, 3657, 'Striker Alvatis/Enforcer Alvatis', 801, 3),
+    ]
+    expected_anchors = {anchor: 30914 for anchor, *_ in opening}
+    expected_anchors.update({anchor: grouping for anchor, _, grouping, *_ in reinforcements})
+    native_rooms = attack_dungeon['rooms']
+    native_objects = native_rooms.get(str(room_id), {}).get('objects', {})
+    actual_anchors = {o['objectID']: [(entity['npcGroupingID'], entity['triggerSpawn']) for entity in o['entities'].values()]
+                      for o in native_objects.values() if o.get('entities')}
+    if (attack['contentTemplate'] != 'agent.missionTemplatizedContent_BasicKillMission'
+            or attack['killMission'] != dict(dungeonID=2022, objectiveQuantity=0)
+            or attack_dungeon['difficulty'] != 4 or attack_dungeon['factionID'] != 500021
+            or attack_dungeon['entryObjectID'] != entry or set(native_rooms) != {str(room_id)} or attack_dungeon.get('connections')
+            or actual_anchors != {anchor: [(grouping, 1)] for anchor, grouping in expected_anchors.items()}):
+        raise ValueError('Unreviewed Attack of the Drones topology or trigger anchors')
+    # Arrival starts the four triggers because the reports do not quantify the opening delay.
+    # The source-slot order is Eden's fixed association for the reported variable waves.
+    encounter(3060, 500021, 'Attack_of_the_Drones', 223905,
+              [drone_group(name, 1, distance, npc_group, anchorObjectId=anchor) for anchor, distance, name, npc_group in opening],
+              deadspace=False)
+    missions[-1]['sourceRevision'] += '; EVE-Survival AttackoftheDrones4 2021-12-04 11:50 UTC'
+    missions[-1]['rooms'] = [dict(roomId=room_id, entryObjectId=entry)]
+    for slot, (anchor, distance, _, name, npc_group, battleships) in enumerate(reinforcements):
+        missions[-1]['waves'].append(dict(
+            trigger='NpcDestroyed', deathTrigger=dict(sourceWave=0, npcTypeId=0, sourceSlot=slot, killCount=1),
+            groups=[drone_group(name, 3, distance, npc_group, anchorObjectId=anchor),
+                    drone_group('Supreme Alvus Parasite/Alvus Ruler', battleships, distance, 802, anchorObjectId=anchor)]))
+
     encounter(1214, 500021, 'The_Drone_Infestation_(Level_1)', 230772,
               [group('Belphegor Apis/Mammon Apis', 2, 30000, required=False, enemyFaction=drone_faction),
                group('Infester Alvi', 1, 30000, npc_group=infester_group, required=False, enemyFaction=drone_faction),

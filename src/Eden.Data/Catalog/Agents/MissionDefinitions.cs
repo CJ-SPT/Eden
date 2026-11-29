@@ -20,7 +20,10 @@ public sealed record MissionSpawnGroup(
     bool CareerPassive = false,
     string? CareerName = null,
     int? NameId = null
-);
+)
+{
+    public long? AnchorObjectId { get; init; }
+}
 
 [JsonConverter(typeof(JsonStringEnumConverter<MissionWaveTrigger>))]
 public enum MissionWaveTrigger
@@ -39,8 +42,11 @@ public enum MissionWaveTrigger
 
 public sealed record MissionNpcHealthTrigger(int SourceWave, int NpcTypeId, MissionHealthLayer Layer, double RemainingFraction);
 
-// A zero type ID counts every NPC from the source wave.
-public sealed record MissionNpcDeathTrigger(int SourceWave, int NpcTypeId, int KillCount = 1);
+public sealed record MissionNpcDeathTrigger(int SourceWave, int NpcTypeId, int KillCount = 1)
+{
+    // A slot selects one NPC in the source wave. Without a slot, a zero type ID counts every NPC in that wave.
+    public int? SourceSlot { get; init; }
+}
 
 public sealed record MissionWave(
     ImmutableArray<MissionSpawnGroup> Groups,

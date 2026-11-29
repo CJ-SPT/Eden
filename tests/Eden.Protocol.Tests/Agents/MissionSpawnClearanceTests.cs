@@ -111,6 +111,7 @@ public sealed class MissionSpawnClearanceTests
                                     new MissionSpawnMember(typeId, index, group.Range, type.GroupId == NpcEncounterDefinitions.SentryGroup)
                                     {
                                         Radius = (float)(type.Radius ?? 0),
+                                        AnchorObjectId = group.AnchorObjectId,
                                     },
                                     group.Count
                                 );
