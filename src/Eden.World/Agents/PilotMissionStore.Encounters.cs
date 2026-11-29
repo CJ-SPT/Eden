@@ -160,6 +160,8 @@ internal sealed partial class PilotMissionStore
                                 CareerHazard = ScenePoint(room.CareerHazard),
                                 CareerScanner = CareerScanner(catalog, m, profile, room, objects),
                                 NearbyReinforcements = nearbyReinforcements,
+                                NearbyNpcReinforcements =
+                                    started && !m.ObjectiveComplete ? NpcApproachPoints(world, m, profile, room.Id).ToArray() : [],
                             };
                         })
                         .ToArray();
@@ -253,7 +255,7 @@ internal sealed partial class PilotMissionStore
             return;
         }
         var profile = MissionCatalog.Find(catalog, mission.MissionId);
-        if (profile.DeathWaves.Count != 0 || profile.MiningCombatRequired || profile.RequiresContainerLoot)
+        if (profile.Definition.Waves.Any(IsIndependentWave) || profile.MiningCombatRequired || profile.RequiresContainerLoot)
         {
             Killed(new SqlWorldAction(world), catalog, npc, now);
             return;
@@ -292,6 +294,7 @@ internal sealed partial class PilotMissionStore
         );
         if (
             member.LootQuantity > 0
+            && ReadSpawnGroup(profile.Definition.Waves[member.Wave], npc.SpawnSlot)?.LootEachMember != true
             && world
                 .Set<SavedMissionMember>()
                 .Local.Any(m =>

@@ -146,8 +146,15 @@ internal sealed class CombatAnomalyHandler(
             {
                 if (
                     site.PilotId == pilotId
-                    && site.NearbyReinforcements.Count != 0
-                    && site.NearbyReinforcements.Any(point => point.Contains(position, shipRadius))
+                    && (
+                        site.NearbyReinforcements.Count != 0 && site.NearbyReinforcements.Any(point => point.Contains(position, shipRadius))
+                        || site.NearbyNpcReinforcements.Count != 0
+                            && site.NearbyNpcReinforcements.Any(point =>
+                                context.Flight.VisibleNpcs.Any(npc =>
+                                    npc.Id == point.NpcId && point.Contains(position, shipRadius, npc.Position, npc.Radius)
+                                )
+                            )
+                    )
                 )
                 {
                     missionSceneChanged |= missions.TriggerNearbyReinforcements(pilotId, system, site.Id);

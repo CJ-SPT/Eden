@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.Json;
 using Eden.Data.Catalog;
 using Eden.Data.Catalog.Agents;
@@ -145,6 +146,40 @@ public sealed class MissionHealthWaveTests
 
         CombatShot Fire(double roll) =>
             combat.Fire(MissionFixture.PilotId, gun.Id, target.Id, SpacePosition.Zero, fixture.Clock.Now, roll, WeaponActivation.Laser);
+    }
+
+    [Fact]
+    public void NpcHealthWaveOnlyTriggersForTheSelectedGroupIncludingOnLethalDamage()
+    {
+        using MissionFixture fixture = new(configure: DroneCatalog);
+        WorldDatabase database = new(fixture.Db.Path);
+        using var registration = CatalogProvider.Retain(database.CatalogPath);
+        InstallProfile(
+            database,
+            [
+                new([new([Drone], 1, 15000), new([Drone], 2, 35000)], SourceRoom),
+                Threshold(MissionHealthLayer.Armor, 1) with
+                {
+                    HealthTrigger = new(0, 0, MissionHealthLayer.Armor, 1) { SourceGroup = 1 },
+                },
+            ]
+        );
+        long now = fixture.Clock.Now;
+        using var services = ServerServices.Build(database, fixture.Clock, liveWorld: true);
+        var live = services.GetRequiredService<LiveWorld>();
+        Seed(live, now);
+        services.GetRequiredService<IPilotMissions>().Arrive(System, s_position);
+        Assert.Equal([0, 0, 0], Spawned(live));
+
+        Assert.True(Hit(live, database, wave: 0, amount: 256, now, slot: 0).Destroyed);
+        Assert.Equal(Capacity, Hit(live, database, wave: 0, amount: Capacity, now, slot: 1).Health.Remaining.Armor);
+        Assert.Equal([0, 0, 0], Spawned(live));
+
+        Assert.True(Hit(live, database, wave: 0, amount: 256, now, slot: 2).Destroyed);
+        Assert.Equal([0, 0, 0, 1], Spawned(live));
+        Assert.True(Hit(live, database, wave: 0, amount: 256, now, slot: 1).Destroyed);
+        Assert.Equal([0, 0, 0, 1], Spawned(live));
+        Assert.False(Complete(live));
     }
 
     [Fact]
@@ -316,7 +351,7 @@ public sealed class MissionHealthWaveTests
         );
     }
 
-    private static void InstallProfile(WorldDatabase database)
+    private static void InstallProfile(WorldDatabase database, ImmutableArray<MissionWave>? waves = null)
     {
         using CatalogDbContext catalog = new(database.CatalogPath);
         MissionProfile profile = new(
@@ -327,15 +362,17 @@ public sealed class MissionHealthWaveTests
                 false,
                 "Test authored",
                 "1",
-                [
-                    new([new([Drone], 1, 15000)], SourceRoom),
-                    new([new([Drone], 1, 15000, Required: false)], DecoyRoom),
-                    Threshold(MissionHealthLayer.Shield, 0.75),
-                    Threshold(MissionHealthLayer.Armor, 0.5),
-                    Threshold(MissionHealthLayer.Hull, 1),
-                    Threshold(MissionHealthLayer.Hull, 0),
-                    new([new([Drone], 1, 15000, Required: false)], SourceRoom),
-                ]
+                waves
+                    ??
+                    [
+                        new([new([Drone], 1, 15000)], SourceRoom),
+                        new([new([Drone], 1, 15000, Required: false)], DecoyRoom),
+                        Threshold(MissionHealthLayer.Shield, 0.75),
+                        Threshold(MissionHealthLayer.Armor, 0.5),
+                        Threshold(MissionHealthLayer.Hull, 1),
+                        Threshold(MissionHealthLayer.Hull, 0),
+                        new([new([Drone], 1, 15000, Required: false)], SourceRoom),
+                    ]
             ),
             "Emergency relay drill",
             0,
@@ -379,12 +416,20 @@ public sealed class MissionHealthWaveTests
         action.Commit();
     }
 
-    private static CombatDamageSettlement Hit(LiveWorld live, WorldDatabase database, int wave, int amount, long now, bool commit = true)
+    private static CombatDamageSettlement Hit(
+        LiveWorld live,
+        WorldDatabase database,
+        int wave,
+        int amount,
+        long now,
+        bool commit = true,
+        int slot = 0
+    )
     {
         using var action = live.Economy.Begin(new(systems: [System]));
         using CatalogDbContext catalog = new(database.CatalogPath);
         var pilot = action.Pilots.Find(MissionFixture.PilotId)!;
-        var npc = FindNpc(action, wave);
+        var npc = FindNpc(action, wave, slot);
         var profile = new NpcProfileCatalog().Read(catalog, npc.TypeId);
         var result = NpcDamagePersistence.Apply(
             action,
@@ -404,11 +449,11 @@ public sealed class MissionHealthWaveTests
         return result;
     }
 
-    private static WorldNpc FindNpc(WorldAction action, int wave)
-    {
-        var member = action.Filter<SavedMissionMember>(m => m.MissionId == Mission && m.Wave == wave).Single();
-        return action.Set<WorldNpc>().Find(member.NpcId)!;
-    }
+    private static WorldNpc FindNpc(WorldAction action, int wave, int slot = 0) =>
+        action
+            .Filter<SavedMissionMember>(m => m.MissionId == Mission && m.Wave == wave)
+            .Select(member => action.Set<WorldNpc>().Find(member.NpcId)!)
+            .Single(npc => npc.SpawnSlot == slot);
 
     private static int[] Spawned(LiveWorld live) =>
         live.Economy.Inspect(action =>

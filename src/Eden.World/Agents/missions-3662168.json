@@ -10834,6 +10834,1087 @@
       ]
     },
     {
+      "missionId": 2541,
+      "level": 1,
+      "difficulty": 500,
+      "storyline": false,
+      "deadspace": true,
+      "offerOrder": 1,
+      "source": "https://wiki.eveuniversity.org/Smuggler_Interception_(Serpentis)_(Level_1)",
+      "sourceRevision": "oldid=231155; EVE-Survival SmugglerInterception1se; build-3662168",
+      "rooms": [
+        {
+          "roomId": 15299,
+          "entryObjectId": 669470
+        },
+        {
+          "roomId": 15300,
+          "entryObjectId": 669472
+        }
+      ],
+      "gates": [
+        {
+          "fromObjectId": 669471,
+          "destinationRoomId": 15300,
+          "requiresClear": false
+        }
+      ],
+      "waves": [
+        {
+          "roomId": 15300,
+          "groups": [
+            {
+              "types": [
+                23995,
+                23994,
+                23973
+              ],
+              "count": 3,
+              "range": 29518,
+              "required": true,
+              "anchorObjectId": 669482
+            },
+            {
+              "types": [
+                16168
+              ],
+              "count": 2,
+              "range": 29518,
+              "required": true,
+              "anchorObjectId": 669482,
+              "lootTypeId": 25373,
+              "lootQuantity": 10,
+              "lootEachMember": true
+            }
+          ]
+        },
+        {
+          "roomId": 15300,
+          "groups": [
+            {
+              "types": [
+                17279
+              ],
+              "count": 2,
+              "range": 30004,
+              "required": false,
+              "anchorObjectId": 669473
+            },
+            {
+              "types": [
+                17118
+              ],
+              "count": 2,
+              "range": 30004,
+              "required": false,
+              "anchorObjectId": 669473
+            }
+          ],
+          "trigger": "NpcApproach",
+          "approachTrigger": {
+            "sourceWave": 0,
+            "sourceGroup": 1,
+            "range": 15000
+          }
+        },
+        {
+          "roomId": 15300,
+          "groups": [
+            {
+              "types": [
+                17279
+              ],
+              "count": 2,
+              "range": 29518,
+              "required": false,
+              "anchorObjectId": 669482
+            },
+            {
+              "types": [
+                17118
+              ],
+              "count": 2,
+              "range": 29518,
+              "required": false,
+              "anchorObjectId": 669482
+            }
+          ],
+          "trigger": "NpcApproach",
+          "approachTrigger": {
+            "sourceWave": 0,
+            "sourceGroup": 1,
+            "range": 15000
+          }
+        }
+      ]
+    },
+    {
+      "missionId": 2543,
+      "level": 3,
+      "difficulty": 500,
+      "storyline": false,
+      "deadspace": true,
+      "offerOrder": 1,
+      "source": "https://wiki.eveuniversity.org/Smuggler_Interception_(Serpentis)_(Level_3)",
+      "sourceRevision": "oldid=212819; EVE-Survival SmugglerInterception3se; build-3662168",
+      "rooms": [
+        {
+          "roomId": 10628,
+          "entryObjectId": 332250
+        },
+        {
+          "roomId": 10629,
+          "entryObjectId": 332252
+        },
+        {
+          "roomId": 10630,
+          "entryObjectId": 332310
+        }
+      ],
+      "gates": [
+        {
+          "fromObjectId": 332802,
+          "destinationRoomId": 10629,
+          "requiresClear": false
+        },
+        {
+          "fromObjectId": 332803,
+          "destinationRoomId": 10630,
+          "requiresClear": false
+        }
+      ],
+      "waves": [
+        {
+          "roomId": 10629,
+          "groups": [
+            {
+              "types": [
+                17279,
+                17118,
+                17278,
+                17113
+              ],
+              "count": 6,
+              "range": 63285,
+              "required": false,
+              "anchorObjectId": 332262
+            },
+            {
+              "types": [
+                17039,
+                17042
+              ],
+              "count": 1,
+              "range": 63285,
+              "required": false,
+              "anchorObjectId": 332262
+            },
+            {
+              "types": [
+                17278,
+                17113
+              ],
+              "count": 4,
+              "range": 70423,
+              "required": false,
+              "anchorObjectId": 332307
+            },
+            {
+              "types": [
+                17044,
+                17033
+              ],
+              "count": 2,
+              "range": 70423,
+              "required": false,
+              "anchorObjectId": 332307
+            }
+          ]
+        },
+        {
+          "roomId": 10630,
+          "groups": [
+            {
+              "types": [
+                23995,
+                23994
+              ],
+              "count": 3,
+              "range": 50785,
+              "required": false,
+              "anchorObjectId": 332403
+            },
+            {
+              "types": [
+                17044,
+                17033
+              ],
+              "count": 2,
+              "range": 50785,
+              "required": false,
+              "anchorObjectId": 332403
+            },
+            {
+              "types": [
+                17110,
+                17111
+              ],
+              "count": 5,
+              "range": 48008,
+              "required": true,
+              "anchorObjectId": 332315
+            },
+            {
+              "types": [
+                24025,
+                24024
+              ],
+              "count": 1,
+              "range": 48008,
+              "required": true,
+              "anchorObjectId": 332315
+            },
+            {
+              "types": [
+                16168
+              ],
+              "count": 2,
+              "range": 48008,
+              "required": true,
+              "anchorObjectId": 332315,
+              "lootTypeId": 25373,
+              "lootQuantity": 10,
+              "lootEachMember": true
+            },
+            {
+              "types": [
+                17279,
+                17118,
+                17278,
+                17113
+              ],
+              "count": 9,
+              "range": 48017,
+              "required": false,
+              "anchorObjectId": 332418
+            },
+            {
+              "types": [
+                23995,
+                23994
+              ],
+              "count": 3,
+              "range": 48017,
+              "required": false,
+              "anchorObjectId": 332418
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "missionId": 2544,
+      "level": 4,
+      "difficulty": 500,
+      "storyline": false,
+      "deadspace": true,
+      "offerOrder": 1,
+      "source": "https://wiki.eveuniversity.org/Smuggler_Interception_(Angel_Cartel)_(Level_4)",
+      "sourceRevision": "oldid=213658; EVE-Survival SmugglerInterception4an; build-3662168",
+      "rooms": [
+        {
+          "roomId": 14957,
+          "entryObjectId": 650814
+        },
+        {
+          "roomId": 14958,
+          "entryObjectId": 650816
+        },
+        {
+          "roomId": 14959,
+          "entryObjectId": 650838
+        }
+      ],
+      "gates": [
+        {
+          "fromObjectId": 650815,
+          "destinationRoomId": 14958,
+          "requiresClear": false
+        },
+        {
+          "fromObjectId": 921342,
+          "destinationRoomId": 14959,
+          "requiresClear": true
+        }
+      ],
+      "waves": [
+        {
+          "roomId": 14958,
+          "groups": [
+            {
+              "types": [
+                16874
+              ],
+              "count": 2,
+              "range": 122943,
+              "required": true,
+              "anchorObjectId": 650818
+            },
+            {
+              "types": [
+                16896
+              ],
+              "count": 2,
+              "range": 122943,
+              "required": true,
+              "anchorObjectId": 650818
+            },
+            {
+              "types": [
+                16891
+              ],
+              "count": 1,
+              "range": 122943,
+              "required": true,
+              "anchorObjectId": 650818
+            },
+            {
+              "types": [
+                16892
+              ],
+              "count": 2,
+              "range": 122943,
+              "required": true,
+              "anchorObjectId": 650818
+            },
+            {
+              "types": [
+                16889,
+                24112,
+                16898
+              ],
+              "count": 3,
+              "range": 96004,
+              "required": true,
+              "anchorObjectId": 650837
+            },
+            {
+              "types": [
+                16889,
+                16898
+              ],
+              "count": 3,
+              "range": 78192,
+              "required": true,
+              "anchorObjectId": 650831
+            },
+            {
+              "types": [
+                23999
+              ],
+              "count": 2,
+              "range": 78192,
+              "required": true,
+              "anchorObjectId": 650831
+            },
+            {
+              "types": [
+                16880,
+                16881
+              ],
+              "count": 3,
+              "range": 89823,
+              "required": true,
+              "anchorObjectId": 650817
+            },
+            {
+              "types": [
+                16892,
+                16893,
+                16900
+              ],
+              "count": 3,
+              "range": 89823,
+              "required": true,
+              "anchorObjectId": 650817
+            }
+          ]
+        },
+        {
+          "roomId": 14959,
+          "groups": [
+            {
+              "types": [
+                16879
+              ],
+              "count": 2,
+              "range": 66919,
+              "required": false,
+              "anchorObjectId": 650867
+            },
+            {
+              "types": [
+                16897
+              ],
+              "count": 2,
+              "range": 66919,
+              "required": false,
+              "anchorObjectId": 650867
+            },
+            {
+              "types": [
+                23976
+              ],
+              "count": 2,
+              "range": 66919,
+              "required": false,
+              "anchorObjectId": 650867
+            },
+            {
+              "types": [
+                16874,
+                16885
+              ],
+              "count": 2,
+              "range": 87484,
+              "required": false,
+              "anchorObjectId": 650840
+            },
+            {
+              "types": [
+                24007,
+                24006
+              ],
+              "count": 2,
+              "range": 87484,
+              "required": false,
+              "anchorObjectId": 650840
+            },
+            {
+              "types": [
+                24005
+              ],
+              "count": 2,
+              "range": 69238,
+              "required": true,
+              "anchorObjectId": 650854
+            },
+            {
+              "types": [
+                16892,
+                16900
+              ],
+              "count": 4,
+              "range": 69238,
+              "required": true,
+              "anchorObjectId": 650854
+            },
+            {
+              "types": [
+                16165
+              ],
+              "count": 2,
+              "range": 69238,
+              "required": true,
+              "anchorObjectId": 650854,
+              "lootTypeId": 25373,
+              "lootQuantity": 10
+            },
+            {
+              "types": [
+                24006
+              ],
+              "count": 2,
+              "range": 76178,
+              "required": false,
+              "anchorObjectId": 650848
+            },
+            {
+              "types": [
+                16892,
+                16893
+              ],
+              "count": 4,
+              "range": 76178,
+              "required": false,
+              "anchorObjectId": 650848
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "missionId": 2545,
+      "level": 1,
+      "difficulty": 500,
+      "storyline": false,
+      "deadspace": true,
+      "offerOrder": 1,
+      "source": "https://wiki.eveuniversity.org/Smuggler_Interception_(Blood_Raiders)_(Level_1)",
+      "sourceRevision": "oldid=191940; EVE-Survival SmugglerInterception1br; build-3662168",
+      "rooms": [
+        {
+          "roomId": 15040,
+          "entryObjectId": 653808
+        },
+        {
+          "roomId": 15041,
+          "entryObjectId": 653810
+        }
+      ],
+      "gates": [
+        {
+          "fromObjectId": 653809,
+          "destinationRoomId": 15041,
+          "requiresClear": false
+        }
+      ],
+      "waves": [
+        {
+          "roomId": 15041,
+          "groups": [
+            {
+              "types": [
+                16946,
+                16933
+              ],
+              "count": 4,
+              "range": 57736,
+              "required": true,
+              "anchorObjectId": 653820
+            },
+            {
+              "types": [
+                23979,
+                23970
+              ],
+              "count": 1,
+              "range": 57736,
+              "required": true,
+              "anchorObjectId": 653820
+            },
+            {
+              "types": [
+                16166
+              ],
+              "count": 2,
+              "range": 57736,
+              "required": true,
+              "anchorObjectId": 653820,
+              "lootTypeId": 25373,
+              "lootQuantity": 10
+            },
+            {
+              "types": [
+                23980,
+                23979
+              ],
+              "count": 2,
+              "range": 53839,
+              "required": false,
+              "anchorObjectId": 653811
+            }
+          ]
+        },
+        {
+          "roomId": 15041,
+          "groups": [
+            {
+              "types": [
+                16946,
+                16933
+              ],
+              "count": 4,
+              "range": 53839,
+              "required": false,
+              "anchorObjectId": 653811
+            }
+          ],
+          "trigger": "NpcHealthThreshold",
+          "healthTrigger": {
+            "sourceWave": 0,
+            "npcTypeId": 0,
+            "sourceGroup": 3,
+            "layer": "Shield",
+            "remainingFraction": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "missionId": 2547,
+      "level": 3,
+      "difficulty": 500,
+      "storyline": false,
+      "deadspace": true,
+      "offerOrder": 1,
+      "source": "https://wiki.eveuniversity.org/Smuggler_Interception_(Guristas_Pirates)_(Level_3)",
+      "sourceRevision": "oldid=214690; EVE-Survival SmugglerInterception3gu; build-3662168",
+      "rooms": [
+        {
+          "roomId": 18407,
+          "entryObjectId": 810748
+        },
+        {
+          "roomId": 18408,
+          "entryObjectId": 810750
+        },
+        {
+          "roomId": 18409,
+          "entryObjectId": 810808
+        }
+      ],
+      "gates": [
+        {
+          "fromObjectId": 810749,
+          "destinationRoomId": 18408,
+          "requiresClear": false
+        },
+        {
+          "fromObjectId": 810751,
+          "destinationRoomId": 18409,
+          "requiresClear": true
+        }
+      ],
+      "waves": [
+        {
+          "roomId": 18408,
+          "groups": [
+            {
+              "types": [
+                17006,
+                17001
+              ],
+              "count": 4,
+              "range": 38904,
+              "required": true,
+              "anchorObjectId": 810805
+            },
+            {
+              "types": [
+                16996,
+                16997,
+                17006,
+                17001
+              ],
+              "count": 6,
+              "range": 29130,
+              "required": true,
+              "anchorObjectId": 810760
+            },
+            {
+              "types": [
+                16995
+              ],
+              "count": 1,
+              "range": 29130,
+              "required": true,
+              "anchorObjectId": 810760
+            }
+          ]
+        },
+        {
+          "roomId": 18408,
+          "groups": [
+            {
+              "types": [
+                17004
+              ],
+              "count": 3,
+              "range": 37667,
+              "required": true,
+              "anchorObjectId": 810751
+            }
+          ],
+          "trigger": "NpcHealthThreshold",
+          "healthTrigger": {
+            "sourceWave": 0,
+            "npcTypeId": 0,
+            "sourceGroup": 2,
+            "layer": "Armor",
+            "remainingFraction": 1.0
+          }
+        },
+        {
+          "roomId": 18408,
+          "groups": [
+            {
+              "types": [
+                16996,
+                16997,
+                17006,
+                17001
+              ],
+              "count": 4,
+              "range": 37667,
+              "required": true,
+              "anchorObjectId": 810751
+            },
+            {
+              "types": [
+                16980,
+                17000
+              ],
+              "count": 2,
+              "range": 37667,
+              "required": true,
+              "anchorObjectId": 810751
+            }
+          ],
+          "trigger": "NpcHealthThreshold",
+          "healthTrigger": {
+            "sourceWave": 1,
+            "npcTypeId": 0,
+            "sourceGroup": 0,
+            "layer": "Armor",
+            "remainingFraction": 1.0
+          }
+        },
+        {
+          "roomId": 18409,
+          "groups": [
+            {
+              "types": [
+                16169
+              ],
+              "count": 2,
+              "range": 14562,
+              "required": true,
+              "anchorObjectId": 810813,
+              "lootTypeId": 25373,
+              "lootQuantity": 10
+            },
+            {
+              "types": [
+                24015
+              ],
+              "count": 1,
+              "range": 14562,
+              "required": true,
+              "anchorObjectId": 810813
+            }
+          ]
+        },
+        {
+          "roomId": 18409,
+          "groups": [
+            {
+              "types": [
+                16982,
+                17004,
+                16980,
+                17000
+              ],
+              "count": 5,
+              "range": 18875,
+              "required": true,
+              "anchorObjectId": 810913
+            },
+            {
+              "types": [
+                16996,
+                16997,
+                17006,
+                17001
+              ],
+              "count": 5,
+              "range": 25607,
+              "required": true,
+              "anchorObjectId": 810898
+            }
+          ],
+          "trigger": "NpcHealthThreshold",
+          "healthTrigger": {
+            "sourceWave": 3,
+            "npcTypeId": 0,
+            "sourceGroup": 1,
+            "layer": "Hull",
+            "remainingFraction": 1.0
+          }
+        },
+        {
+          "roomId": 18409,
+          "groups": [
+            {
+              "types": [
+                16995
+              ],
+              "count": 1,
+              "range": 25607,
+              "required": false,
+              "anchorObjectId": 810898
+            },
+            {
+              "types": [
+                16991
+              ],
+              "count": 1,
+              "range": 25607,
+              "required": false,
+              "anchorObjectId": 810898
+            }
+          ],
+          "trigger": "NpcDestroyed",
+          "deathTrigger": {
+            "sourceWave": 4,
+            "npcTypeId": 0,
+            "killCount": 10
+          }
+        },
+        {
+          "roomId": 18409,
+          "groups": [
+            {
+              "types": [
+                16995,
+                16991,
+                16980,
+                17000
+              ],
+              "count": 4,
+              "range": 18875,
+              "required": false,
+              "anchorObjectId": 810913
+            }
+          ],
+          "trigger": "NpcHealthThreshold",
+          "healthTrigger": {
+            "sourceWave": 5,
+            "npcTypeId": 0,
+            "sourceGroup": 1,
+            "layer": "Armor",
+            "remainingFraction": 0.3
+          }
+        }
+      ]
+    },
+    {
+      "missionId": 2548,
+      "level": 4,
+      "difficulty": 500,
+      "storyline": false,
+      "deadspace": true,
+      "offerOrder": 1,
+      "source": "https://wiki.eveuniversity.org/Smuggler_Interception_(Blood_Raiders)_(Level_4)",
+      "sourceRevision": "oldid=216684; EVE-Survival SmugglerInterception4br; build-3662168",
+      "rooms": [
+        {
+          "roomId": 14927,
+          "entryObjectId": 649743
+        },
+        {
+          "roomId": 14928,
+          "entryObjectId": 649745
+        },
+        {
+          "roomId": 14929,
+          "entryObjectId": 649767
+        }
+      ],
+      "gates": [
+        {
+          "fromObjectId": 649744,
+          "destinationRoomId": 14928,
+          "requiresClear": false
+        },
+        {
+          "fromObjectId": 921343,
+          "destinationRoomId": 14929,
+          "requiresClear": true
+        }
+      ],
+      "waves": [
+        {
+          "roomId": 14928,
+          "groups": [
+            {
+              "types": [
+                16932,
+                16945,
+                16946
+              ],
+              "count": 2,
+              "range": 110534,
+              "required": true,
+              "anchorObjectId": 649747
+            },
+            {
+              "types": [
+                16930,
+                16928
+              ],
+              "count": 2,
+              "range": 110534,
+              "required": true,
+              "anchorObjectId": 649747
+            },
+            {
+              "types": [
+                16934,
+                16952
+              ],
+              "count": 2,
+              "range": 110534,
+              "required": true,
+              "anchorObjectId": 649747
+            },
+            {
+              "types": [
+                16930,
+                16928
+              ],
+              "count": 3,
+              "range": 78192,
+              "required": true,
+              "anchorObjectId": 649760
+            },
+            {
+              "types": [
+                24000,
+                24009
+              ],
+              "count": 2,
+              "range": 78192,
+              "required": true,
+              "anchorObjectId": 649760
+            },
+            {
+              "types": [
+                16948,
+                16931
+              ],
+              "count": 3,
+              "range": 89823,
+              "required": true,
+              "anchorObjectId": 649746
+            },
+            {
+              "types": [
+                16934,
+                16952,
+                16938
+              ],
+              "count": 3,
+              "range": 89823,
+              "required": true,
+              "anchorObjectId": 649746
+            },
+            {
+              "types": [
+                16944,
+                16949,
+                24099
+              ],
+              "count": 3,
+              "range": 104475,
+              "required": true,
+              "anchorObjectId": 649766
+            }
+          ]
+        },
+        {
+          "roomId": 14929,
+          "groups": [
+            {
+              "types": [
+                16933,
+                16932,
+                16945,
+                16946
+              ],
+              "count": 8,
+              "range": 66919,
+              "required": false,
+              "anchorObjectId": 649792
+            },
+            {
+              "types": [
+                16951
+              ],
+              "count": 2,
+              "range": 66919,
+              "required": false,
+              "anchorObjectId": 649792
+            },
+            {
+              "types": [
+                16930,
+                16928,
+                16948,
+                16931
+              ],
+              "count": 10,
+              "range": 72340,
+              "required": false,
+              "anchorObjectId": 649777
+            },
+            {
+              "types": [
+                16934,
+                16952
+              ],
+              "count": 2,
+              "range": 72340,
+              "required": false,
+              "anchorObjectId": 649777
+            },
+            {
+              "types": [
+                16930,
+                16928
+              ],
+              "count": 6,
+              "range": 69238,
+              "required": true,
+              "anchorObjectId": 649779
+            },
+            {
+              "types": [
+                16934,
+                16952,
+                16938,
+                16941
+              ],
+              "count": 4,
+              "range": 69238,
+              "required": true,
+              "anchorObjectId": 649779
+            },
+            {
+              "types": [
+                16166
+              ],
+              "count": 2,
+              "range": 69238,
+              "required": true,
+              "anchorObjectId": 649779,
+              "lootTypeId": 25373,
+              "lootQuantity": 10
+            },
+            {
+              "types": [
+                16946,
+                16933
+              ],
+              "count": 4,
+              "range": 87484,
+              "required": false,
+              "anchorObjectId": 649769
+            },
+            {
+              "types": [
+                16949
+              ],
+              "count": 5,
+              "range": 87484,
+              "required": false,
+              "anchorObjectId": 649769
+            }
+          ]
+        }
+      ]
+    },
+    {
       "missionId": 2392,
       "level": 1,
       "difficulty": 500,

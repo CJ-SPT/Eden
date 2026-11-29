@@ -1075,14 +1075,14 @@ missionId,name,template,status,reason
 2538,The Assault,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 2539,The Assault,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 2540,The Assault,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2541,Smuggler Interception,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
+2541,Smuggler Interception,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 2542,Smuggler Interception,BasicKillMission,admitted,Catalog cargo or reviewed encounter
-2543,Smuggler Interception,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2544,Smuggler Interception,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2545,Smuggler Interception,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
+2543,Smuggler Interception,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2544,Smuggler Interception,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2545,Smuggler Interception,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 2546,Smuggler Interception,BasicKillMission,admitted,Catalog cargo or reviewed encounter
-2547,Smuggler Interception,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2548,Smuggler Interception,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
+2547,Smuggler Interception,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2548,Smuggler Interception,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 2550,The Mordus Headhunters,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 2551,The Mordus Headhunters,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 2552,The Mordus Headhunters,BasicKillMission,blocked,Requires verified NPC roster and objective scripts

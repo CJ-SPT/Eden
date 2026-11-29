@@ -117,7 +117,8 @@ internal sealed partial class PilotMissionStore
                 or MissionWaveTrigger.NpcHealthThreshold
                 or MissionWaveTrigger.NpcDestroyed
                 or MissionWaveTrigger.ContainerApproach
-                or MissionWaveTrigger.ContainerLooted;
+                or MissionWaveTrigger.ContainerLooted
+                or MissionWaveTrigger.NpcApproach;
 
     internal static bool WaveStarted(WorldAction world, SavedMission mission, MissionProfile profile, int wave) =>
         IsIndependentWave(profile.Definition.Waves[wave])

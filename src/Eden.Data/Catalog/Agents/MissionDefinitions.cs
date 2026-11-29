@@ -23,6 +23,7 @@ public sealed record MissionSpawnGroup(
 )
 {
     public long? AnchorObjectId { get; init; }
+    public bool LootEachMember { get; init; }
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<MissionWaveTrigger>))]
@@ -40,9 +41,14 @@ public enum MissionWaveTrigger
     NpcDestroyed,
     ContainerApproach,
     ContainerLooted,
+    NpcApproach,
 }
 
-public sealed record MissionNpcHealthTrigger(int SourceWave, int NpcTypeId, MissionHealthLayer Layer, double RemainingFraction);
+public sealed record MissionNpcHealthTrigger(int SourceWave, int NpcTypeId, MissionHealthLayer Layer, double RemainingFraction)
+{
+    // A zero type ID selects any member of this zero-based source wave group.
+    public int? SourceGroup { get; init; }
+}
 
 public sealed record MissionNpcDeathTrigger(int SourceWave, int NpcTypeId, int KillCount = 1)
 {
@@ -50,6 +56,8 @@ public sealed record MissionNpcDeathTrigger(int SourceWave, int NpcTypeId, int K
     public int? SourceSlot { get; init; }
     public ImmutableArray<int> NpcTypeIds { get; init; } = [];
 }
+
+public sealed record MissionNpcApproachTrigger(int SourceWave, int SourceGroup, double Range);
 
 public sealed record MissionWave(
     ImmutableArray<MissionSpawnGroup> Groups,
@@ -62,6 +70,7 @@ public sealed record MissionWave(
 )
 {
     public double TriggerRange { get; init; }
+    public MissionNpcApproachTrigger? ApproachTrigger { get; init; }
 }
 
 public sealed record MissionCareerVisitDefinition(long ObjectId, double Range, bool RemoveObject = false, double ThermalDamage = 0)

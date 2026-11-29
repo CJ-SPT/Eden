@@ -2,6 +2,88 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Smuggler Interception — November 29, 2026
+
+Six additions complete the eight build-3662168 entries in this family. Each mission asks for ten Militants, type
+25373, from two transport ships. The level-one and level-three Serpentis encounters supply ten in each transport
+wreck, as reported by players. The remaining variants use Eden's shared rule for a single shipment in the final
+transport wreck. The level-three Serpentis gates use native ship type list 451.
+
+| Record | Faction and level | Dungeon | Required combat |
+| --- | --- | --- | --- |
+| 2541 | Serpentis 1 | 969 | Both transports and three destroyers |
+| 2543 | Serpentis 3 | 973 | Both transports and six escorts in the final pocket |
+| 2544 | Angel 4 | 975 | All 21 first-pocket ships, then both transports and six escorts |
+| 2545 | Blood Raider 1 | 968 | Both transports and five escorts |
+| 2547 | Guristas 3 | 972 | All 20 first-pocket ships, then the two transports, battlecruiser, and ten reinforcements |
+| 2548 | Blood Raider 4 | 974 | All 20 first-pocket ships, then both transports and ten escorts |
+
+Level-one Serpentis spawns two four-frigate groups when a ship approaches either living transport. The source
+reports give the arrival trigger and reinforcement positions. Eden uses the native 15 km acquisition value for
+the approach threshold. Level-one Blood Raider reinforcements respond to initial shield damage on either of the two
+optional patrol destroyers. Damage to identically typed convoy escorts leaves the patrol wave pending. The EVE.js
+Blood Raider capture infers a timer and a pickup beside the superstructure from separated log events. Eden uses
+the observed destroyer attack and transport wreck rules from the player reports.
+[Serpentis revision 231155](https://wiki.eveuniversity.org/Smuggler_Interception_(Serpentis)_(Level_1)) ·
+[Blood Raider revision 191940](https://wiki.eveuniversity.org/Smuggler_Interception_(Blood_Raiders)_(Level_1)) ·
+[Blood Raider firsthand report](https://eve-survival.org/wikka.php?show_comments=1&wakka=SmugglerInterception1br) ·
+[EVE.js pack revisions](#mission-layout-corrections--november-9-2026)
+
+The Guristas level-three sequence follows the detailed 2014 playthrough. In the first pocket, damage the
+Mortifier's armor and then the armor of any reinforcement Silencer to bring in the two groups. In the final
+pocket, hull damage to the Assaulter brings in ten required enemies. Their destruction brings in an optional
+Mortifier and Inferno. At 30% armor, the Inferno can bring in four more optional cruisers. Later reports give
+different rosters and completion conditions. Eden uses one documented branch at the pinned room-local anchors.
+[Guristas revision 214690](https://wiki.eveuniversity.org/Smuggler_Interception_(Guristas_Pirates)_(Level_3)) ·
+[Guristas dated walkthrough](https://eve-survival.org/?wakka=SmugglerInterception3gu)
+
+The level-four Blood Raider roster follows the detailed EVE-Survival report. Both level-four reports agree on
+the full first-pocket clear and the final transport group. The level-three Serpentis objective uses the middle
+group. Eden uses its shared NPC acquisition and incidental loot behavior for all six additions.
+[Serpentis level-three report](https://eve-survival.org/?wakka=SmugglerInterception3se) ·
+[Angel level-four report](https://wiki.eveuniversity.org/Smuggler_Interception_(Angel_Cartel)_(Level_4)) ·
+[Blood Raider level-four report](https://eve-survival.org/?wakka=SmugglerInterception4br)
+
+The flight session matches pending approach targets against visible NPC contacts. The resident mission store checks
+the current positions of the owner and live targets before committing the new groups. Health events can target a
+source group by saved NPC slot. Approaches and qualifying damage settle with the spawned wave, and persisted
+membership guards against duplicate reinforcements after checkpoint reload.
+
+### Automated validation
+
+The exact feature build took 9.53 seconds with no warnings or errors. All **16 focused cases passed in 22.67 seconds**.
+The filters used the following methods in `Eden.Protocol.Tests.Agents`.
+
+- `MissionContentTests.SmugglerInterceptionUsesPinnedGatesAndCompletesAfterItsConvoy`
+- `MissionContentTests.SmugglerInterceptionSerpentisPatrolsRespondToLiveTransportProximity`
+- `MissionContentTests.SmugglerInterceptionBloodRaidersReinforceOnTheFirstHitToEitherOptionalDestroyer`
+- `MissionContentTests.SmugglerInterceptionGuristasReinforcementsTrackHealthAndClearanceAcrossCheckpoint`
+- `MissionHealthWaveTests.NpcHealthWaveOnlyTriggersForTheSelectedGroupIncludingOnLethalDamage`
+- `MissionContentTests.ExpandedContentLoadsEveryDefinitionAndCorrectsNuisanceFactionRosters`
+- `MissionContentTests.CargoDeliveryBloodPatrolTriggersOnlyNearTheWarehouse`
+
+The cases verify pickup from both wrecks where authored, ten-unit turn-in, gate passage and clearance, group-only
+damage and rollback, and progress across checkpoints. Three identical warmed flight updates outside the transport
+boundary used zero SQL commands, database connections, or fitting rebuilds. The 39 Python policy cases passed.
+Fresh read-only catalog exports reproduced all three artifacts in 4.46 seconds. The fixture adds 16 types and
+75 source records.
+
+The solution build took 0.73 seconds with no warnings or errors. The affected .NET suite passed all **256 cases
+in 202.28 seconds**. It covered `MissionGateTests`, `MissionGateAccessTests`, `MissionLayoutTests`,
+`MissionSpawnClearanceTests`, `MissionReinforcementTests`, `MissionHealthWaveTests`, `MissionRetrievalTests`,
+`MissionEncounterTests`, `MissionStructureTests`, `CombatAnomalyTests`, `IdleAnomalyFrameTests`, and the
+Smuggler Interception methods in `MissionContentTests`. The filter also included the Cargo Delivery proximity,
+Attack of the Drones checkpoint, expanded catalog, and shared combat objective cases in that class.
+`tools/Format.ps1 -Check` and `git diff --check` passed.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
 ## Unauthorized Military Presence — November 29, 2026
 
 Ten build-3662168 `BasicKillMission` records bind to their own dungeons, transport hulls, and ten-unit cargo objectives.

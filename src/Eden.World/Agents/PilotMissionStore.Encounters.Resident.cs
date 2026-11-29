@@ -50,7 +50,10 @@ internal sealed partial class PilotMissionStore
             && world.Set<SavedMissionMember>().Find(npc.Id) is { } member
             && profile
                 .HealthWaves[npc.TypeId]
-                .Any(entry => entry.Trigger.SourceWave == member.Wave && !WaveStarted(world, mission, profile, entry.Wave));
+                .Any(entry =>
+                    MatchesHealthSource(profile, entry.Trigger, member.Wave, npc.SpawnSlot)
+                    && !WaveStarted(world, mission, profile, entry.Wave)
+                );
     }
 
     internal static void NpcHealthChanged(
@@ -79,7 +82,7 @@ internal sealed partial class PilotMissionStore
         foreach (var (wave, trigger) in profile.HealthWaves[npc.TypeId])
         {
             if (
-                member.Wave == trigger.SourceWave
+                MatchesHealthSource(profile, trigger, member.Wave, npc.SpawnSlot)
                 && MissionEncounterRules.CrossesHealthThreshold(before, after, defense, trigger.Layer, trigger.RemainingFraction)
                 && !WaveStarted(world, mission, profile, wave)
             )
@@ -87,6 +90,24 @@ internal sealed partial class PilotMissionStore
                 Spawn(world, catalog, mission, profile, wave, now);
             }
         }
+    }
+
+    private static bool MatchesHealthSource(MissionProfile profile, MissionNpcHealthTrigger trigger, int wave, int slot)
+    {
+        if (trigger.SourceWave != wave)
+        {
+            return false;
+        }
+        if (trigger.SourceGroup is not int groupIndex)
+        {
+            return true;
+        }
+        var groups = profile.Definition.Waves[wave].Groups;
+        for (int index = 0; index < groupIndex; index++)
+        {
+            slot -= groups[index].Count;
+        }
+        return slot >= 0 && slot < groups[groupIndex].Count;
     }
 
     internal static void Killed(WorldAction world, CatalogDbContext catalog, WorldNpc npc, long now)
@@ -148,6 +169,7 @@ internal sealed partial class PilotMissionStore
         );
         if (
             member.LootQuantity > 0
+            && ReadSpawnGroup(profile.Definition.Waves[member.Wave], npc.SpawnSlot)?.LootEachMember != true
             && world
                 .Set<SavedMissionMember>()
                 .Local.Any(m =>
@@ -309,7 +331,8 @@ internal sealed partial class PilotMissionStore
     {
         if (
             world is not EconomyTransaction
-            || !DeliversToPilotCargo(profile.Definition.Waves[member.Wave], npc.SpawnSlot, member.LootTypeId)
+            || ReadSpawnGroup(profile.Definition.Waves[member.Wave], npc.SpawnSlot) is not { LootToPilotCargo: true } group
+            || group.LootTypeId != member.LootTypeId
             || world.Pilots.Find(mission.PilotId)?.ActiveShip is not { Position: { } saved } ship
             || (saved.SystemId ?? catalog.RequireStation(ship.StationId).SolarSystemId) != mission.SystemId
         )
@@ -346,17 +369,17 @@ internal sealed partial class PilotMissionStore
         return true;
     }
 
-    private static bool DeliversToPilotCargo(MissionWave wave, int remainingSlot, int lootType)
+    private static MissionSpawnGroup? ReadSpawnGroup(MissionWave wave, int remainingSlot)
     {
         foreach (var group in wave.Groups)
         {
             if (remainingSlot < group.Count)
             {
-                return group.LootToPilotCargo && group.LootTypeId == lootType;
+                return group;
             }
             remainingSlot -= group.Count;
         }
-        return false;
+        return null;
     }
 
     private static void Spawn(WorldAction world, CatalogDbContext catalog, SavedMission mission, MissionProfile profile, int wave, long now)
@@ -461,6 +484,15 @@ internal sealed partial class PilotMissionStore
                 ?? world.Add(new SavedMissionRoom { MissionId = mission.Id, RoomId = roomId }).Entity;
             progress.Wave = wave;
             mission.Wave = Math.Max(mission.Wave, wave);
+        }
+        if (
+            (
+                profile.Definition.Waves[wave].ApproachTrigger is not null
+                || profile.Definition.Waves.Any(candidate => candidate.ApproachTrigger?.SourceWave == wave)
+            ) && LiveWorld.Find(world.WorldPath)?.Reads is { } reads
+        )
+        {
+            world.AfterCommit(() => reads.InvalidateMissionSites(mission.SystemId));
         }
     }
 

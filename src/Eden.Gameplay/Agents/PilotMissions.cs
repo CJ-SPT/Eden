@@ -201,11 +201,18 @@ public sealed record MissionSite(
     public MissionVisitPoint? CareerVisit { get; init; }
     public MissionVisitPoint? CareerHazard { get; init; }
     public IReadOnlyList<MissionVisitPoint> NearbyReinforcements { get; init; } = [];
+    public IReadOnlyList<MissionNpcApproachPoint> NearbyNpcReinforcements { get; init; } = [];
 }
 
 public sealed record MissionVisitPoint(SpacePosition Position, double Range, long ObjectId, double Radius = 0)
 {
     public bool Contains(SpacePosition position, double shipRadius = 0) => Position.DistanceTo(position) - Radius - shipRadius <= Range;
+}
+
+public sealed record MissionNpcApproachPoint(long NpcId, int Wave, double Range)
+{
+    public bool Contains(SpacePosition ship, double shipRadius, SpacePosition npc, double npcRadius) =>
+        ship.DistanceTo(npc) - shipRadius - npcRadius <= Range;
 }
 
 public sealed record MissionGate(long Id, SpacePosition Position, float Radius, SpacePosition Destination, bool RequiresClear)

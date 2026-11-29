@@ -34,7 +34,15 @@ internal sealed record MissionProfile(
         Definition
             .Waves.Select((wave, index) => (Wave: index, Trigger: wave.HealthTrigger))
             .Where(entry => entry.Trigger is not null)
-            .ToLookup(entry => entry.Trigger!.NpcTypeId, entry => (entry.Wave, entry.Trigger!));
+            .Select(entry => (entry.Wave, Trigger: entry.Trigger!))
+            .SelectMany(
+                entry =>
+                    entry.Trigger.SourceGroup is int group
+                        ? Definition.Waves[entry.Trigger.SourceWave].Groups[group].Types.Distinct()
+                        : [entry.Trigger.NpcTypeId],
+                (entry, typeId) => (entry.Wave, entry.Trigger, TypeId: typeId)
+            )
+            .ToLookup(entry => entry.TypeId, entry => (entry.Wave, entry.Trigger));
 
     internal ILookup<(int SourceWave, int NpcTypeId), (int Wave, MissionNpcDeathTrigger Trigger)> DeathWaves { get; } =
         Definition
@@ -854,6 +862,10 @@ internal static class MissionCatalog
         }
         foreach (var group in definition.Waves.SelectMany(w => w.Groups))
         {
+            if (group.LootEachMember && group.LootQuantity <= 0)
+            {
+                throw new InvalidDataException("Per-member mission loot needs a positive drop quantity.");
+            }
             if (group.LootTypeId != 0 || group.LootQuantity != 0)
             {
                 if (group.LootTypeId <= 0 || group.LootQuantity <= 0)
@@ -896,6 +908,10 @@ internal static class MissionCatalog
             {
                 throw new InvalidDataException("Mission wave range requires a container approach trigger.");
             }
+            if (wave.ApproachTrigger is not null && wave.Trigger != MissionWaveTrigger.NpcApproach)
+            {
+                throw new InvalidDataException("An NPC approach target requires an NPC approach wave.");
+            }
             foreach (var group in wave.Groups.Where(group => group.AnchorObjectId.HasValue))
             {
                 if (
@@ -926,6 +942,11 @@ internal static class MissionCatalog
             if (wave.HealthTrigger is not null)
             {
                 throw new InvalidDataException("Mission wave health thresholds require an NPC health trigger.");
+            }
+            if (wave.Trigger == MissionWaveTrigger.NpcApproach)
+            {
+                ValidateNpcApproach(definition, i, rooms[0].Id);
+                continue;
             }
             if (wave.Trigger is MissionWaveTrigger.ContainerApproach or MissionWaveTrigger.ContainerLooted)
             {
@@ -990,7 +1011,7 @@ internal static class MissionCatalog
             wave.HealthTrigger is not { } trigger
             || trigger.SourceWave < 0
             || trigger.SourceWave >= index
-            || trigger.NpcTypeId <= 0
+            || (trigger.SourceGroup.HasValue ? trigger.NpcTypeId != 0 : trigger.NpcTypeId <= 0)
             || !double.IsFinite(trigger.RemainingFraction)
             || trigger.RemainingFraction is < 0 or > 1
             || !Enum.IsDefined(trigger.Layer)
@@ -1003,15 +1024,40 @@ internal static class MissionCatalog
             throw new InvalidDataException("Invalid NPC health wave threshold or roster.");
         }
         var source = definition.Waves[trigger.SourceWave];
-        var candidates = source.Groups.Where(g => g.Types.Contains(trigger.NpcTypeId)).ToArray();
+        if (!IsSameRoom(source, wave, firstRoom))
+        {
+            throw new InvalidDataException("An NPC health wave must select targets in the same room.");
+        }
+        ImmutableArray<int> targetTypes;
+        if (trigger.SourceGroup is int groupIndex)
+        {
+            if (
+                groupIndex < 0
+                || groupIndex >= source.Groups.Length
+                || source.Groups[groupIndex] is not { Count: > 0, Types.IsDefaultOrEmpty: false } group
+            )
+            {
+                throw new InvalidDataException("An NPC health wave needs a nonempty source group.");
+            }
+            targetTypes = group.Types;
+        }
+        else
+        {
+            var candidates = source.Groups.Where(g => g.Types.Contains(trigger.NpcTypeId)).ToArray();
+            if (candidates is not [{ Count: 1, Types.Length: 1 }])
+            {
+                throw new InvalidDataException("An NPC health wave must select one guaranteed NPC by type.");
+            }
+            targetTypes = [trigger.NpcTypeId];
+        }
+        var npcs = new NpcProfileCatalog();
         if (
-            candidates is not [{ Count: 1, Types.Length: 1 }]
-            || !IsSameRoom(source, wave, firstRoom)
-            || MissionEncounterRules.LayerHealth(new NpcProfileCatalog().Read(catalog, trigger.NpcTypeId).Defense.Undamaged, trigger.Layer)
-                <= 0
+            targetTypes.Any(type =>
+                type <= 0 || MissionEncounterRules.LayerHealth(npcs.Read(catalog, type).Defense.Undamaged, trigger.Layer) <= 0
+            )
         )
         {
-            throw new InvalidDataException("An NPC health wave needs one guaranteed NPC with that health layer in the same room.");
+            throw new InvalidDataException("Every target of an NPC health wave must have the selected health layer.");
         }
     }
 
@@ -1068,6 +1114,36 @@ internal static class MissionCatalog
 
     private static bool IsSameRoom(MissionWave first, MissionWave second, int firstRoom) =>
         (first.RoomId == 0 ? firstRoom : first.RoomId) == (second.RoomId == 0 ? firstRoom : second.RoomId);
+
+    private static void ValidateNpcApproach(MissionDefinition definition, int index, int firstRoom)
+    {
+        var wave = definition.Waves[index];
+        if (
+            wave.ApproachTrigger is not { } trigger
+            || trigger.SourceWave < 0
+            || trigger.SourceWave >= index
+            || trigger.SourceGroup < 0
+            || !double.IsFinite(trigger.Range)
+            || trigger.Range <= 0
+            || wave.TriggerObjectId != 0
+            || wave.DelayTicks != 0
+            || wave.Groups.IsDefaultOrEmpty
+            || wave.Groups.Any(group => group.Count <= 0 || group.Types.IsDefaultOrEmpty || group.Required || group.CompletesMission)
+        )
+        {
+            throw new InvalidDataException("An NPC approach wave needs an earlier target group, a positive range and optional enemies.");
+        }
+        var source = definition.Waves[trigger.SourceWave];
+        if (
+            !IsSameRoom(source, wave, firstRoom)
+            || source.Groups.IsDefaultOrEmpty
+            || trigger.SourceGroup >= source.Groups.Length
+            || source.Groups[trigger.SourceGroup] is { Count: <= 0 } or { Types.IsDefaultOrEmpty: true }
+        )
+        {
+            throw new InvalidDataException("An NPC approach wave needs a populated source group in its own room.");
+        }
+    }
 
     private static SpacePosition Position(ClientAtomsParametersInputsItemDefaultValueObject position) =>
         new(position.X ?? 0, position.Y ?? 0, position.Z ?? 0);

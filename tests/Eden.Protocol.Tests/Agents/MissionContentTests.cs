@@ -45,6 +45,7 @@ public sealed partial class MissionContentTests
                             && m.Chain is null
                             && !m.Containers.Any(container => container.CompletesOnTake)
                             && !IsUnauthorizedMilitaryPresence(m.MissionId)
+                            && !IsNewSmugglerInterception(m.MissionId)
                             && m.MissionId != AttackOfTheDrones
                             && m.MissionId is not (StopTheThiefLevelTwo or StopTheThiefLevelThree or StopTheThiefLevelFour)
                         : m.Waves.IsEmpty && !m.Mining && !m.Trade && m.Chain is null
@@ -63,7 +64,7 @@ public sealed partial class MissionContentTests
         using CatalogDbContext catalog = new(new WorldDatabase(f.Db.Path).CatalogPath);
         var profiles = MissionCatalog.Read(catalog);
         Assert.Equal(Content().Missions.Length, profiles.Length);
-        Assert.Equal(149, profiles.Count(p => p.Kind == MissionKind.Combat));
+        Assert.Equal(155, profiles.Count(p => p.Kind == MissionKind.Combat));
         Assert.Equal(288, profiles.Count(p => p.Kind == MissionKind.Courier));
         Assert.Equal(30, profiles.Count(p => p.Kind == MissionKind.Mining));
         Assert.Equal(54, profiles.Count(p => p.Kind == MissionKind.Trade));
@@ -193,12 +194,20 @@ public sealed partial class MissionContentTests
         Assert.Empty(missions.Sites(offer.SystemId));
     }
 
-    private static MissionFixture Create(int id, int level, int division, bool live = false, long? issuerCorporation = null)
+    private static MissionFixture Create(
+        int id,
+        int level,
+        int division,
+        bool live = false,
+        long? issuerCorporation = null,
+        bool combatScene = false
+    )
     {
         var f = new MissionFixture(
             level,
             division,
             live: live,
+            combatScene: combatScene,
             configure: catalog =>
             {
                 var mission = catalog.Require(CatalogData.Client.Missions, (long)id);
