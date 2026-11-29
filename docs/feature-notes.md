@@ -137,7 +137,7 @@ Other ships, wallet and skills stay in place. New pilots retain their starting s
 [Home stations](protocol/characters.md#persistent-home-stations-and-docked-clone-transfer) ·
 [Remote corporation offices](protocol/characters.md#remote-home-station-selection-at-corporation-offices)
 
-Task tracking now retains per-pilot client counters and catalog task completions across restarts. Supported server gameplay records its own progress, and the first-warp camera query reflects actual warp entry. Build 3662168 disables its legacy achievement UI; these routes do not enable that interface. See the [task tracking notes](protocol/characters.md#persistent-task-tracking).
+Task tracking now retains per-pilot client counters and catalog task completions across restarts. Supported server gameplay records its own progress, and the first-warp camera query reflects actual warp entry. Build 3662168 disables its legacy achievement UI; the newer achievement-reward API reports no rewards because Eden does not issue or persist them. See the [task tracking notes](protocol/characters.md#persistent-task-tracking) and [reward-read contract](protocol/characters.md#unclaimed-achievement-reward-read-november-29-2026).
 
 Character settings support the stock client's read, save and delete calls. Each pilot's opaque text or binary values survive reconnects and server restarts, with the client's 100 KiB value limit. Native settings presentation remains unverified; see the [placeholder route implementation record](protocol/compatibility.md#placeholder-route-implementation-november-4-2026).
 

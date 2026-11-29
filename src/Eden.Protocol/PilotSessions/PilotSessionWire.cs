@@ -60,7 +60,10 @@ internal static class PilotSessionWire
     {
         var before = previous is null ? new Dictionary<string, object?>() : SessionFields(previous, previousControlledStructureId);
         var after = pilot is null
-            ? before.ToDictionary(field => field.Key, _ => (object?)null)
+            ? before.ToDictionary(
+                field => field.Key,
+                field => (object?)(field.Key is "rolesAtAll" or "rolesAtHQ" or "rolesAtBase" or "rolesAtOther" ? 0L : null)
+            )
             : SessionFields(pilot, controlledStructureId);
         var changes = after
             .Where(field => !Equals(before.GetValueOrDefault(field.Key), field.Value))

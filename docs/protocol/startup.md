@@ -27,6 +27,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [First flight](#first-flight)
 - [Two pilots in Jita, November 2, 2026](#two-pilots-in-jita-november-2-2026)
 - [Character logoff to selection, November 4, 2026](#character-logoff-to-selection-november-4-2026)
+- [Character logoff reset sequencing follow-up, November 29, 2026](#character-logoff-reset-sequencing-follow-up-november-29-2026)
 - [Client-requested exit logging, November 4, 2026](#client-requested-exit-logging-november-4-2026)
 
 ## Location priming before character selection (November 15, 2026)
@@ -454,7 +455,7 @@ The user reported an **Invalid Packet Destination** dialog for `userSvc.UserLogO
 
 `CharacterLogoffHandler` now owns this account-phase call. For a selected pilot it checkpoints motion, cancels connection-owned module repeats and NPC combat, removes shared target locks, resets industry monitoring and deferred inventory primes, and disposes the flight using the existing disconnect save/removal behavior. It clears pilot/location bindings, queued old-pilot notifications, the active pilot and the session's next skill deadline. Account bindings, authentication and the monotonically allocated binding IDs remain. The roster is reloaded from persistence so reselection sees the saved ship/location. Saved training is neither paused nor deleted and continues by UTC deadlines.
 
-Before replying True, the session sends the existing Macho session-change envelope with the previous character/ship/location fields changing to None. Account ID and roles remain intact. Selected-pilot calls are gated until a new owned pilot is selected; old bound references remain invalid even after reselection. A logoff request without a selected pilot returns False, and malformed arguments are rejected without deselecting the pilot. This uses the existing Blue/Macho delta encoding, rather than changing the transport or serializer.
+The initial implementation sent the existing Macho session-change envelope before replying True, clearing the previous character/ship/location fields. The supplied November 29 client log showed this preempted the client's own `DoCharacterLogoff` reset; the follow-up below supersedes that packet behavior. Selected-pilot calls are gated until a new owned pilot is selected; old bound references remain invalid even after reselection. A logoff request without a selected pilot returns False, and malformed arguments are rejected without deselecting the pilot.
 
 **Automated validation.** Tool restore, solution restore, Release build (zero warnings/errors), 175 focused .NET tests (29 seconds), both Python policy suites (3 catalog and 9 formatting cases), and `Format.ps1 -Check` passed in 41.65 seconds overall. Focused simulated-session tests cover docked/in-space logoff, session-field clearing before the True reply, repeated logoff/reselection and switching to another owned pilot on the same connection, malformed requests, stale binding rejection, observer ship removal, target-lock cleanup, pending notification cleanup, saved positions, continued training and stopping an active afterburner's repeats across reselection. Development checks initially caught incomplete test setup (targeting attributes, a dock-only inventory request and a baseline-versus-active-speed assertion); the corrected cases pass. Release output avoids the running Debug server's locked files; that process remains on its existing binaries. No full .NET regression run was requested or performed. The final filter was:
 
@@ -465,6 +466,43 @@ dotnet test --no-build -c Release --filter 'FullyQualifiedName~Eden.Protocol.Tes
 **Live acceptance.** Not performed; agent client testing is disabled. The user's screenshot establishes the original error, not acceptance of this implementation. Native session reset, rendering and return to character selection remain unverified.
 
 **Optional maintainer checks.** Rebuild/restart the server; choose Log Off while docked and select another owned character; repeat from space and confirm the old ship disappears for an observer and the next selection has no old module/target state.
+
+## Character logoff reset sequencing follow-up, November 29, 2026
+
+The supplied `session.lsw` shows the server's pre-reply `SessionChangeNotification` clearing location fields before the
+pinned client's `DoCharacterLogoff` runs. `crimewatchSvc.ProcessSessionChange` and `clientDogmaIM.ProcessSessionChange`
+then fail while looking up the now-cleared location, and `sessionMgr.ProcessSessionReset` reports a subsequent reset
+error. Successful `userSvc.UserLogOffCharacter` now clears server-side pilot state and returns True without sending
+that redundant notification; the pinned client performs its own reset after the reply. Server-driven pilot loss still
+uses the remote notification. Those remote exits clear corporation role masks to integer zero, avoiding the earlier
+`None | None` failure.
+
+Build 3662168 `code.ccp` (SHA-256 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`) confirms
+the sequencing in `eve/client/script/parklife/gameui.pyj`. `LogOffCharacter` passes `UserLogOffCharacter` to
+`PerformSessionChange` before calling `DoCharacterLogoff` (offsets 115–145). `DoCharacterLogoff` then chains
+`ProcessSessionReset` (offsets 60–63).
+
+The log also showed the character selector calling `shipCosmeticsMgr.GetEnabledCosmetics` after deselection. The
+account-phase compatibility handler now returns the expected empty dictionary for this call without weakening the
+selected-pilot skin operations.
+
+**Automated validation.** Three focused cases passed: both station/space
+`CharacterLogoffUsesClientSessionResetAndAllowsAnotherOwnedPilotOnTheSameConnection` cases and
+`ServerInitiatedSessionExitClearsCorporationRoleMasksToZero`. They verify the redundant notification is absent during
+explicit logoff, account selection continues on the same connection, and role masks remain valid for server-driven
+exits.
+
+**Unresolved log entries.** The capture also reports a `set object doesn't support item deletion` error in the
+client's `ProcessSessionReset`; the server-side regression cannot confirm whether avoiding the duplicate delta removes
+it, so native acceptance is still needed. XMPP close/lost-connection exceptions originate in client packages not
+present in this repository. The capture and preceding report also show 501 responses for payment schedules,
+career-goal definitions and achievement/title content APIs; those endpoints remain unimplemented and are independent
+of the Macho logout reset.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Restart the server and verify logout reaches character selection without remote
+session-change callbacks; separately validate chat shutdown and the public content APIs if those features are in scope.
 
 ## Client-requested exit logging, November 4, 2026
 

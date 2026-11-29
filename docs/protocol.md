@@ -348,6 +348,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Characters and skills
 
+- [Unclaimed achievement-reward read, November 29, 2026](protocol/characters.md#unclaimed-achievement-reward-read-november-29-2026)
 - [Character equipped-title gateway read, November 29, 2026](protocol/characters.md#character-equipped-title-gateway-read-november-29-2026)
 - [Docked progression items and skill queue refresh](protocol/characters.md#docked-progression-items-and-skill-queue-refresh)
 - [Clone jump station cache updates](protocol/characters.md#clone-jump-station-cache-updates)
@@ -540,6 +541,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Corporations
 
+- [Logout session role-mask clearing, November 29, 2026](protocol/social.md#logout-session-role-mask-clearing-november-29-2026)
 - [Corporation and alliance UI audit](protocol/corporations.md#corporation-and-alliance-ui-audit)
 - [Alliance contacts, applications and calendar audit](protocol/alliances.md#alliance-contacts-applications-and-calendar-audit)
 - [Corporation office asset search](protocol/corporations.md#corporation-office-asset-search)
@@ -1184,6 +1186,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - <a id="first-flight-acceptance-november-2-2026"></a>[First-flight acceptance, November 2, 2026](protocol/startup.md#first-flight-acceptance-november-2-2026)
 - <a id="two-pilots-in-jita-november-2-2026"></a>[Two pilots in Jita, November 2, 2026](protocol/startup.md#two-pilots-in-jita-november-2-2026)
 - <a id="character-logoff-to-selection-november-4-2026"></a>[Character logoff to selection, November 4, 2026](protocol/startup.md#character-logoff-to-selection-november-4-2026)
+- [Character logoff reset sequencing follow-up, November 29, 2026](protocol/startup.md#character-logoff-reset-sequencing-follow-up-november-29-2026)
 - <a id="client-requested-exit-logging-november-4-2026"></a>[Client-requested exit logging, November 4, 2026](protocol/startup.md#client-requested-exit-logging-november-4-2026)
 - [Resident launcher authentication](protocol/startup.md#resident-launcher-authentication-november-14-2026)
 

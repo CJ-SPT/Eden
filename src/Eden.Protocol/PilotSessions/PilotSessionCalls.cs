@@ -135,9 +135,12 @@ internal sealed class PilotSessionCalls(
         // Its durable capsule transition still has to reach the client.
         if (previous is not null && !context.Selected)
         {
-            await output.WriteAsync(
-                new PilotSessionChange(accountId, clientId, null, previous, PreviousControlledStructureId: previousControl).ToBlue()
-            );
+            if (result is not PilotCallResult.Success { Reply: CharacterLogoffReply })
+            {
+                await output.WriteAsync(
+                    new PilotSessionChange(accountId, clientId, null, previous, PreviousControlledStructureId: previousControl).ToBlue()
+                );
+            }
             (diagnostics?.Information ?? report)(
                 $"Logged off pilot {previous.PilotId}; returned account {accountId} to character selection."
             );
