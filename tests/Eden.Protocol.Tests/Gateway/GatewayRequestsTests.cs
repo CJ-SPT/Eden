@@ -22,7 +22,7 @@ public sealed class GatewayRequestsTests
     private const string MercenaryDenActivityApi = "type.googleapis.com/eve_public.sovereignty.mercenaryden.activity.api.";
     private const string FreelanceApi = "type.googleapis.com/eve_public.freelance.project.api.";
     private const string CharacterTitleApi = "type.googleapis.com/eve_public.cosmetic.character.title.api.";
-    private const string AchievementApi = "type.googleapis.com/eve_public.achievement.api.";
+    private const string AchievementRewardApi = "type.googleapis.com/eve_public.achievement.reward.api.";
     private const string StargateLockApi = "type.googleapis.com/eve_public.stargate.lock.api.";
     private const string StructurePaintworkApi = "type.googleapis.com/eve_public.cosmetic.structure.paintwork.api.";
     private const string CorruptionApi = "type.googleapis.com/eve_public.pirate.corruption.api.";
@@ -66,7 +66,7 @@ public sealed class GatewayRequestsTests
             CorrelationUuid = ByteString.CopyFrom(Guid.NewGuid().ToByteArray()),
             Payload = new Any
             {
-                TypeUrl = AchievementApi + "GetUnclaimedRewardsRequest",
+                TypeUrl = AchievementRewardApi + "GetUnclaimedRequest",
                 Value = ByteString.CopyFrom(0x0a, 0x02, 0x08, 0x64),
             },
         };
@@ -75,11 +75,48 @@ public sealed class GatewayRequestsTests
         Assert.Equal(200u, response.StatusCode);
         Assert.Equal(request.ApplicationInstanceUuid, response.ApplicationInstanceUuid);
         Assert.Equal(request.CorrelationUuid, response.CorrelationUuid);
-        Assert.Equal(AchievementApi + "GetUnclaimedRewardsResponse", response.Payload.TypeUrl);
+        Assert.Equal(AchievementRewardApi + "GetUnclaimedResponse", response.Payload.TypeUrl);
         Assert.Empty(response.Payload.Value);
 
         request.Payload.Value = ByteString.CopyFrom(0x0a);
         Assert.Equal(400u, world.Services.GetRequiredService<GatewayRequests>().Handle(request).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("eve_public.campaign.api.GetAllRequest", "eve_public.campaign.api.GetAllResponse")]
+    [InlineData("eve_public.dailygoal.api.GetAllWithRewardsRequest", "eve_public.dailygoal.api.GetAllWithRewardsResponse")]
+    [InlineData("eve_public.payment.schedule.api.GetActiveByTypeRequest", "eve_public.payment.schedule.api.GetActiveByTypeResponse")]
+    [InlineData("eve_public.payment.schedule.api.GetRequest", "eve_public.payment.schedule.api.GetResponse")]
+    public void UnsupportedLoginReadsReturnEmptyDefaultResponses(string requestType, string responseType)
+    {
+        using TestWorld world = new();
+        var request = new Request
+        {
+            Payload = new Any { TypeUrl = "type.googleapis.com/" + requestType, Value = ByteString.CopyFrom(0x0a, 0x02, 0x08, 0x64) },
+        };
+        var gateway = world.Services.GetRequiredService<GatewayRequests>();
+
+        var response = gateway.Handle(request);
+        Assert.Equal(200u, response.StatusCode);
+        Assert.Equal("type.googleapis.com/" + responseType, response.Payload.TypeUrl);
+        Assert.Empty(response.Payload.Value);
+
+        request.Payload.Value = ByteString.CopyFrom(0x0a);
+        Assert.Equal(400u, gateway.Handle(request).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("eve_public.career.goal.api.GetDefinitionsRequest")]
+    [InlineData("eve_public.career.goal.api.GetAllRequest")]
+    public void CareerGoalReadsRequireNativeDefinitionsAndProgress(string requestType)
+    {
+        using TestWorld world = new();
+        var response = world
+            .Services.GetRequiredService<GatewayRequests>()
+            .Handle(new Request { Payload = new Any { TypeUrl = "type.googleapis.com/" + requestType } });
+
+        Assert.Equal(501u, response.StatusCode);
+        Assert.Null(response.Payload);
     }
 
     [Fact]

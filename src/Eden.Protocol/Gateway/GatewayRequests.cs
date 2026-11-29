@@ -95,6 +95,7 @@ public sealed class GatewayRequests(
             ?? StructurePaintworkRequests.Read(type, payload)
             ?? AchievementRewardRequests.Read(type, payload)
             ?? UserLicenseRequests.Read(type, payload, authenticatedAccount, pilots)
+            ?? EmptyLoginReadRequests.Read(type, payload)
             ?? CharacterTitleRequests.Read(type, payload, request.AuthoritativeContext)
             ?? shipSkins?.Read(type, payload, request.AuthoritativeContext, authenticatedAccount)
             ?? CorporationGoalRequests.Read(type, payload)

@@ -115,13 +115,19 @@ C# and project files.
 ## Unclaimed achievement-reward read, November 29, 2026
 
 The original compatibility read used `eve_public.achievement.api.GetUnclaimedRewardsRequest` and returned a successful
-empty protobuf response or a bad-request status for malformed data. The
-[pinned gateway follow-up](#pinned-achievement-rewards-and-account-license-gateway-reads) records the exact request name
-used by the Neocom achievement badge.
+empty protobuf response or a bad-request status for malformed data. Build 3662168 requests
+`eve_public.achievement.reward.api.GetUnclaimedRequest` to update the Neocom achievement badge. Eden does not issue or
+persist rewards for the newer achievement system, so this read returns an empty `GetUnclaimedResponse` instead of
+`Not Implemented(501)`. It does not award, claim, or imply support for achievements. Malformed protobuf data still
+receives a bad-request status. The
+[pinned gateway follow-up](#pinned-achievement-rewards-and-account-license-gateway-reads) records the exact current
+request name used by the Neocom achievement badge.
 
-**Automated validation.** The filter `FullyQualifiedName~Eden.Protocol.Tests.Gateway.GatewayRequestsTests` passed all
-24 cases in six seconds. `UnclaimedAchievementRewardsReturnAnEmptyPagedResponse` verifies the page request, empty
-response type and payload, and malformed-message rejection. `Format.ps1 -Check` passed across 3,377 files.
+The pinned login capture showed the earlier handler targeting a different API and method; the exact reward endpoint is
+now handled alongside the legacy compatibility read.
+
+**Automated validation.** `UnclaimedAchievementRewardsReturnAnEmptyPagedResponse` verifies the native page request,
+empty response type and payload, and malformed-message rejection.
 
 **Live acceptance.** Not performed; agent client testing is disabled.
 
