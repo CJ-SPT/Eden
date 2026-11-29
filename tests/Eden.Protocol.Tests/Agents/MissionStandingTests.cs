@@ -3,6 +3,7 @@ using Eden.Data.World.Characters;
 using Eden.Data.World.Inventory;
 using Eden.Gameplay.Agents;
 using Eden.Gameplay.Characters;
+using Eden.Gameplay.Fleets;
 using Eden.Gameplay.Inventory;
 using Eden.Protocol.Characters;
 using Eden.Protocol.Fleets;
@@ -105,9 +106,15 @@ public sealed class MissionStandingTests
         object? DeclineTime() => BlueRead.Fields(MissionFixture.Reply(fixture.Call(service, "GetMissionBriefingInfo", [])))["Decline Time"];
     }
 
-    [Fact]
-    public async Task StorylineDerivedChangesUseTheIncomingRelationshipSizeRatioAndDirectionalCaps()
+    [Theory]
+    [InlineData(AgentType.GenericStoryline, false)]
+    [InlineData(AgentType.GenericStoryline, true)]
+    [InlineData(AgentType.Storyline, false)]
+    [InlineData(AgentType.Storyline, true)]
+    public async Task StorylineDerivedChangesUseTheIncomingRelationshipSizeRatioAndDirectionalCaps(AgentType issuerType, bool share)
     {
+        const long pilot = MissionFixture.PilotId;
+        const double priorPersonalStanding = 1.25;
         const int caldari = 500001;
         const int minmatar = 500002;
         const int amarr = 500003;
@@ -115,7 +122,7 @@ public sealed class MissionStandingTests
         const int ammatar = 500007;
         const int mordusLegion = 500018;
         const int veldspar = 1230;
-        using var fixture = CreateStorylineStandingFixture();
+        using var fixture = CreateStorylineStandingFixture(issuerType);
         var live = LiveWorld.Find(fixture.Db.Path)!;
         var regular = fixture.Accept(fixture.Request());
         using (var action = live.Economy.Begin(new(pilots: [MissionFixture.PilotId])))
@@ -163,6 +170,9 @@ public sealed class MissionStandingTests
         var storyline = Assert.Single(fixture.Missions.Journal(MissionFixture.PilotId));
         Assert.Equal(15553, storyline.MissionId);
         Assert.True(storyline.Storyline);
+        Assert.Equal(issuerType, storyline.Agent.Type);
+        long issuer = storyline.Agent.Id;
+        long corporation = storyline.Agent.CorporationId;
         using (var action = live.Economy.Begin(new(pilots: [MissionFixture.PilotId])))
         {
             action.Pilots.Find(MissionFixture.PilotId)!.ActiveShip.StationId = MissionFixture.StationId;
@@ -177,20 +187,88 @@ public sealed class MissionStandingTests
                     Quantity = 1_000,
                 }
             );
+            action.Add(
+                new SavedNpcStanding
+                {
+                    PilotId = pilot,
+                    SourceId = issuer,
+                    Value = priorPersonalStanding,
+                }
+            );
             action.Commit();
         }
         fixture.Accept(storyline);
-        var update = fixture.Missions.Act(MissionFixture.PilotId, storyline.Agent.Id, MissionAction.Complete, storyline.Id);
-        Assert.Equal(5, Assert.Single(update.Standings, s => s.SourceId == amarr).After);
-        Assert.Equal(-5, Assert.Single(update.Standings, s => s.SourceId == gallente).After);
-        Assert.DoesNotContain(update.Standings, s => s.SourceId is minmatar or ammatar);
+        var currentHistory = fixture.Services.GetRequiredService<IPilotInteractionHistory>();
+        double priorCorporation = Assert.Single(currentHistory.Standings(pilot), row => row.SourceId == corporation).Value;
+        string service = $"@agent:{issuer}";
+        var preview = Assert.IsType<Dictionary<long, object?>>(
+            MissionFixture.Reply(fixture.Call(service, "GetStandingGainsForMission", [(long)storyline.MissionId]))
+        );
+        Assert.DoesNotContain(issuer, preview.Keys);
+        Assert.True(Assert.IsType<double>(preview[corporation]) > 0);
+        Assert.True(Assert.IsType<double>(preview[caldari]) > 0);
+
+        long? recipient = null;
+        var fleets = fixture.Services.GetRequiredService<ICooperativeFleets>();
+        if (share)
+        {
+            var owner = fixture.Context.Pilot;
+            var member = fixture.Db.Store.FindPilot(1000002)!;
+            fleets.Update(Guid.NewGuid(), new(owner.PilotId, owner.CorpId, owner.ShipId, owner.ShipTypeId, owner.SystemId, null));
+            fleets.Update(Guid.NewGuid(), new(member.PilotId, member.CorpId, member.ShipId, member.ShipTypeId, member.SystemId, null));
+            var fleet = fleets.Create(pilot);
+            fleets.Invite(pilot, fleet.Id, member.PilotId, fleet.Members[0].Placement with { Role = FleetRole.Member });
+            fleets.Accept(member.PilotId, fleet.Id);
+            recipient = member.PilotId;
+        }
+        long token = storyline.Id * MissionRules.ActionStride + (int)MissionAction.Complete;
+        var result = fixture.Call(service, "DoAction", [token]);
+        if (share)
+        {
+            var prompt = Assert.IsType<PilotCallResult.ClientCall>(result);
+            result = prompt.Dialog.Complete(new object?[] { true, "radioboxOption1Selected" });
+        }
+        Assert.IsType<PilotCallResult.Success>(result);
+        Assert.Equal(MissionState.Completed, fixture.Missions.Current(pilot, issuer)!.State);
+
+        var standingUpdates = fixture.Context.Notifications.OfType<NpcStandingSet>().ToArray();
+        double corporateFraction = storyline.Rewards.CorporationFraction / (share ? 2 : 1);
+        double expectedCorporation = MissionRules.Gain(priorCorporation, corporateFraction);
+        Assert.DoesNotContain(standingUpdates, update => update.SourceId == issuer);
+        Assert.Equal(expectedCorporation, Assert.Single(standingUpdates, update => update.SourceId == corporation).Value, 12);
+        Assert.Equal(
+            MissionRules.Gain(0, storyline.Rewards.FactionFraction),
+            Assert.Single(standingUpdates, row => row.SourceId == caldari).Value,
+            12
+        );
+        Assert.Equal(5, Assert.Single(standingUpdates, row => row.SourceId == amarr).Value);
+        Assert.Equal(-5, Assert.Single(standingUpdates, row => row.SourceId == gallente).Value);
+        Assert.DoesNotContain(standingUpdates, row => row.SourceId is minmatar or ammatar);
         double expectedMordusChange = 10 * storyline.Rewards.FactionFraction * (9d / 10) * (5d / 3);
-        Assert.Equal(expectedMordusChange, Assert.Single(update.Standings, s => s.SourceId == mordusLegion).After, 12);
+        Assert.Equal(expectedMordusChange, Assert.Single(standingUpdates, row => row.SourceId == mordusLegion).Value, 12);
+        if (recipient is long memberId)
+        {
+            var deliveries = fleets.Drain(memberId).Select(delivery => delivery.Event).OfType<FleetEvent.StandingChanged>().ToArray();
+            Assert.DoesNotContain(deliveries, update => update.SourceId == issuer);
+            Assert.Equal(MissionRules.Gain(0, corporateFraction), Assert.Single(deliveries, row => row.SourceId == corporation).Value, 12);
+        }
         await live.FlushAsync();
         fixture.StopResident();
 
         using var reopened = ServerServices.Build(new(fixture.Db.Path), fixture.Clock, liveWorld: true);
         var history = reopened.GetRequiredService<IPilotInteractionHistory>();
+        Assert.Empty(history.Transactions(pilot, issuer));
+        Assert.Equal(priorPersonalStanding, Assert.Single(history.Standings(pilot), row => row.SourceId == issuer).Value);
+        var corporationTransaction = Assert.Single(history.Transactions(pilot, corporation), row => row.MissionTitleId == storyline.NameId);
+        Assert.Equal(StandingEvent.AgentMissionCompleted, corporationTransaction.Event);
+        Assert.Equal(expectedCorporation, corporationTransaction.After, 12);
+        if (recipient is long recipientId)
+        {
+            Assert.Empty(history.Transactions(recipientId, issuer));
+            var recipientCorporation = Assert.Single(history.Transactions(recipientId, corporation));
+            Assert.Equal(StandingEvent.AgentMissionCompleted, recipientCorporation.Event);
+            Assert.Equal(MissionRules.Gain(0, corporateFraction), recipientCorporation.After, 12);
+        }
         Assert.Equal(StandingEvent.AgentMissionCompleted, Assert.Single(history.Transactions(MissionFixture.PilotId, caldari)).Event);
         Assert.Equal(StandingEvent.DerivedModificationPositive, Assert.Single(history.Transactions(MissionFixture.PilotId, amarr)).Event);
         Assert.Equal(
@@ -200,6 +278,64 @@ public sealed class MissionStandingTests
         Assert.Equal(expectedMordusChange, Assert.Single(history.Transactions(MissionFixture.PilotId, mordusLegion)).After, 12);
         Assert.Empty(history.Transactions(MissionFixture.PilotId, minmatar));
         Assert.Empty(history.Transactions(MissionFixture.PilotId, ammatar));
+    }
+
+    [Fact]
+    public void FixedEventTurnInRetainsPersonalStandingGains()
+    {
+        const long issuer = 3018480;
+        const long pilot = MissionFixture.PilotId;
+        const double priorStanding = 8;
+        using MissionFixture fixture = new(live: true);
+        var agent = fixture.Services.GetRequiredService<INpcDirectory>().Agent(issuer)!;
+        Assert.Equal(AgentType.Event, agent.Type);
+        var live = LiveWorld.Find(fixture.Db.Path)!;
+        using (var action = live.Economy.Begin(new(pilots: [pilot])))
+        {
+            action.Add(
+                new SavedNpcStanding
+                {
+                    PilotId = pilot,
+                    SourceId = issuer,
+                    Value = priorStanding,
+                }
+            );
+            action.Commit();
+        }
+        var contact = agent.Space!;
+        fixture.Relocate(contact.SystemId, contact.Position);
+        var mission = fixture.Accept(fixture.Request(issuer));
+        Assert.True(mission.Storyline);
+        var objective = mission.Retrieval!;
+        using (var action = live.Economy.Begin(new(pilots: [pilot])))
+        {
+            action.Add(
+                new OwnedItem
+                {
+                    Id = action.NextItemId(),
+                    OwnerId = pilot,
+                    LocationId = fixture.Context.Pilot.ShipId,
+                    FlagId = (int)InventoryFlag.Cargo,
+                    TypeId = objective.TypeId,
+                    Quantity = objective.Quantity,
+                }
+            );
+            action.Commit();
+        }
+
+        string service = $"@agent:{issuer}";
+        var preview = Assert.IsType<Dictionary<long, object?>>(
+            MissionFixture.Reply(fixture.Call(service, "GetStandingGainsForMission", [(long)mission.MissionId]))
+        );
+        double expected = MissionRules.Gain(priorStanding, mission.Rewards.CorporationFraction);
+        Assert.True(expected > priorStanding);
+        Assert.Equal(expected - priorStanding, Assert.IsType<double>(preview[issuer]), 12);
+        long token = mission.Id * MissionRules.ActionStride + (int)MissionAction.Complete;
+        Assert.IsType<PilotCallResult.Success>(fixture.Call(service, "DoAction", [token]));
+        var personal = Assert.Single(fixture.Context.Notifications.OfType<NpcStandingSet>(), row => row.SourceId == issuer);
+        Assert.Equal(expected, personal.Value, 12);
+        var history = fixture.Services.GetRequiredService<IPilotInteractionHistory>();
+        Assert.Equal(expected, Assert.Single(history.Transactions(pilot, issuer)).After, 12);
     }
 
     [Theory]
@@ -357,10 +493,12 @@ public sealed class MissionStandingTests
         }
     }
 
-    private static MissionFixture CreateStorylineStandingFixture() =>
+    private static MissionFixture CreateStorylineStandingFixture(AgentType issuerType = AgentType.GenericStoryline) =>
         new(
             live: true,
             configure: catalog =>
+            {
+                MissionFixture.Agent(catalog, MissionFixture.StorylineId, issuerType, 1, MissionRules.DistributionDivision);
                 catalog.Database.ExecuteSqlRaw(
                     """
                     DELETE FROM SourceRecord WHERE Dataset='client/missions' AND Key NOT IN ('2912','15553');
@@ -372,7 +510,8 @@ public sealed class MissionStandingTests
                         ('client/factions','500007',json_object('sizeFactor',4)),
                         ('client/factions','500018',json_object('sizeFactor',3));
                     """
-                )
+                );
+            }
         );
 
     private static void AssertFailureTransactions(IPilotInteractionHistory history, MissionOffer mission, long now)

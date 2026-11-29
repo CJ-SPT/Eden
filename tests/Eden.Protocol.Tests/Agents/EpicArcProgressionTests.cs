@@ -159,6 +159,82 @@ public sealed class EpicArcProgressionTests
     }
 
     [Fact]
+    public void EpicArcHandoffEarnsTheOwnersStorylineWithoutAdvancingTheFleetmate()
+    {
+        using var fixture = Create();
+        var live = LiveWorld.Find(fixture.Db.Path)!;
+        long offer = Seed(live, Referral, ReferralAgent, MissionState.Accepted, fixture.Clock.Now, iskCents: TurnInReward);
+        var source = fixture.Missions.Current(Pilot, ReferralAgent)!;
+        int faction = source.Agent.FactionId!.Value;
+        int level = source.Level;
+        long member = JoinFleet(fixture);
+        const int prior = MissionRules.StorylineInterval - 1;
+        using (var world = live.Economy.Begin(new(pilots: [Pilot, member])))
+        {
+            foreach (
+                var (pilot, sourceFaction, missionLevel) in new[]
+                {
+                    (Pilot, faction, level),
+                    (Pilot, faction, level - 1),
+                    (Pilot, ExitFaction, level),
+                    (member, faction, level),
+                }
+            )
+            {
+                world.Add(
+                    new SavedMissionProgress
+                    {
+                        PilotId = pilot,
+                        FactionId = sourceFaction,
+                        Level = missionLevel,
+                        Completed = prior,
+                    }
+                );
+            }
+            world.Commit();
+        }
+
+        Assert.IsType<PilotCallResult.Success>(Open(fixture, FinaleAgent));
+        Assert.Equal(offer, Assert.Single(fixture.Missions.Journal(Pilot)).Id);
+        Dock(fixture, MissionFixture.DestinationId);
+        var prompt = FleetPrompt(Open(fixture, FinaleAgent), ReferralAgent, Referral);
+        Assert.IsType<PilotCallResult.Success>(prompt.Complete(FleetAnswer(share: true)));
+        Assert.IsType<PilotCallResult.Failure>(prompt.Complete(FleetAnswer(share: true)));
+        Assert.Equal(TurnInReward / 2, live.WalletBalance(member));
+
+        var journal = fixture.Missions.Journal(Pilot);
+        var next = Assert.Single(journal, mission => mission.Agent.Id == FinaleAgent);
+        Assert.Equal((AfterReferral, MissionState.Offered), (next.MissionId, next.State));
+        var storyline = Assert.Single(journal, mission => mission.Storyline);
+        Assert.Equal((MissionFixture.StorylineId, level, MissionState.Offered), (storyline.Agent.Id, storyline.Level, storyline.State));
+        Assert.Empty(fixture.Missions.Journal(member));
+
+        var inbox = fixture.Services.GetRequiredService<IPilotInbox>();
+        InboxQuery agents = new(Group: InboxGroup.Agents);
+        Assert.Empty(inbox.Read(member, agents));
+        var history = Assert.IsType<List<object?>>(
+            MissionFixture.Reply(fixture.Call("notificationMgr", "GetByGroupID", [(long)InboxGroup.Agents]))
+        );
+        var notice = BlueRead.Fields(Assert.IsType<BlueInstance>(Assert.Single(history)).State);
+        Assert.Equal(73L, notice["typeID"]);
+        Assert.Equal(storyline.Agent.Id, notice["senderID"]);
+        Assert.Equal(Pilot, notice["receiverID"]);
+
+        live.Economy.Inspect(world =>
+        {
+            var counters = world
+                .Set<SavedMissionProgress>()
+                .ToDictionary(row => (row.PilotId, row.FactionId, row.Level), row => row.Completed);
+            Assert.Equal(4, counters.Count);
+            Assert.Equal(0, counters[(Pilot, faction, level)]);
+            Assert.Equal(prior, counters[(Pilot, faction, level - 1)]);
+            Assert.Equal(prior, counters[(Pilot, ExitFaction, level)]);
+            Assert.Equal(prior, counters[(member, faction, level)]);
+            return true;
+        });
+    }
+
+    [Fact]
     public void FleetReferralRequiresInteractionRangeAtTheSpaceContact()
     {
         using var fixture = Create(turnInRewards: true, spaceContacts: true);

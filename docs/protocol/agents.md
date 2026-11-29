@@ -2,6 +2,77 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Storyline progress and completion standings — November 29, 2026
+
+Completing a stage in one of the seven narrative Epic Arcs adds one completion to the same per-pilot,
+faction-and-level tally used for ordinary storyline invitations. The stage's issuing agent supplies the faction
+and the saved mission supplies the level. Combat, courier, Talk to Agent and branch stages all qualify on
+successful settlement. A branch choice credits the interaction stage it completes. The chosen stage earns
+its own credit when completed. The owner receives the credit even when sharing the reward with fleetmates.
+Credit starts with new settlements. The ORE *Fractured Legacy* and AIR *Visions of Greatness* training arcs
+are outside the scope of the cited tally and do not add credit.
+
+At 16 completions, the offer goes to a nearby eligible, unoccupied storyline agent of the same faction. Eden
+uses shortest gate distance from the issuing agent's system and agent ID to break ties. A high-security
+issuer selects a high-security storyline contact. The counter retains earned completions while all eligible
+contacts are busy or unreachable. When an offer can be issued, the mission settlement, credit, offer and native
+Agents notification type **73** commit together, consuming 16 completions. The offer retains the completed
+missions' level.
+[UniWiki Missions, revision 230834](https://wiki.eveuniversity.org/index.php?title=Missions&oldid=230834) ·
+[UniWiki Epic arcs, revision 231647](https://wiki.eveuniversity.org/index.php?title=Epic_arcs&oldid=231647) ·
+[Native invitation history](#research-and-storyline-invitation-history--november-29-2026)
+
+A fresh-character run records a Sisters of EVE storyline invitation during *The Blood-Stained Stars*. Each pinned
+route contains 12 Sisters-issued encounter stages and three courier stages, plus six conversation stages. The
+report supports counting conversation stages as part of the arc, although the source omits per-stage counter data.
+[Firsthand Blood-Stained Stars run](https://sparkomarcogaming.wordpress.com/2023/08/29/eve-online-the-blood-stained-stars/)
+
+Successful turn-in at a Generic Storyline agent (type **6**) or Storyline agent (type **7**) gives zero personal
+standing gain with that agent. The owner receives direct faction standing and applicable derived faction changes.
+Corporation standing remains eligible for the same fleet share as other shared rewards. A fixed Event assignment
+(type **8**) retains its personal agent standing reward even if marked important. The existing failure and
+decline rules govern losses, and prior transactions stay in the pilot's standing history.
+[CCP Crucible patch notes](https://www.eveonline.com/news/view/patch-notes-for-crucible-1) ·
+[Storyline failure standings](#storyline-failure-standings--november-29-2026)
+
+The pinned `appConst` distinguishes agent types 6, 7 and 8. The `GetStandingGainsForMission` reply omits the
+personal gain entry for types 6 and 7. The native `Standing.GetNewAndCurrentStandings` initializes the faction,
+corporation and agent values from current standings, applies the supplied deltas, then calculates the skill
+bonuses. The absent entry therefore produces zero projected change for the agent. The build-3662168 archive
+SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+
+EVE.js build 3396210 also records storyline progress during settlement, under the issuing faction and level.
+Its `missionRuntimeState.js` qualifies Basic and Research agents
+(SHA-256 `832356bec80a8ab79fc1bc9e4a7be115e464ea18f101f471ae6a9001f77822be`).
+Its `agentMissionRuntime.js` quotes personal agent standing even for important missions
+(SHA-256 `f9039040331e109b166e9e73d916e11b58c16f13b652d40ba1fa0c4838daf7fa`).
+Eden uses UniWiki's narrative-arc tally and CCP's storyline-agent reward rule.
+
+**Automated validation**
+
+Three exact method filters passed six cases in 14.79 seconds.
+
+- `EpicArcProgressionTests.EpicArcHandoffEarnsTheOwnersStorylineWithoutAdvancingTheFleetmate` checks the owner-only
+  threshold, faction and level isolation, native invitation, arc continuation and duplicate reply handling.
+- `MissionStandingTests.StorylineDerivedChangesUseTheIncomingRelationshipSizeRatioAndDirectionalCaps` checks both
+  storyline agent types, solo and fleet settlements, and standing history across a checkpoint.
+- `MissionStandingTests.FixedEventTurnInRetainsPersonalStandingGains` checks that a fixed assignment continues to
+  quote and award its Event agent's personal gain.
+
+The focused Epic Arc, standing, storyline, mission protocol, chain, trade, Research, Data Center and militia
+mission filter passed 225 cases in 132.42 seconds. The solution build, 8 catalog checks, 9 formatting policy
+checks, `Format.ps1 -Check` and documentation links passed.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+- Complete fifteen qualifying missions of one faction and level, then turn in a matching narrative Epic Arc stage.
+  Check Notification History for the selected storyline agent's invitation.
+- Complete a storyline while sharing rewards and check the corporation and faction standing transactions.
+
 ## Epic Arc remote actions — November 29, 2026
 
 Open an eligible mission's agent conversation away from the issuing contact to **Accept Remotely** or
@@ -208,9 +279,11 @@ Choosing **Share with fleet** on an ordinary mission or an eligible Epic Arc tur
 gain among the completer and the same fleetmates who share the other rewards. Eden divides the accepted quote's
 standing fraction, which includes the owner's Social bonus, and applies each fraction to that pilot's prior
 standing with the issuing agent. The new standing and its completion history commit with the other rewards.
-Active recipients receive the new standing through fleet standing updates. The storyline agent standing reward,
-direct storyline faction standing and storyline progress belong to the completer.
-[Fleet reward rules](fleets.md#shared-mission-rewards-bounties-loot-and-watchlist-damage)
+Active recipients receive the new standing through fleet standing updates. On a storyline turn-in the completer
+receives direct and derived faction standing changes, and corporation standing is shareable. Each pilot earns
+storyline progress for their own qualifying turn-ins.
+[Fleet reward rules](fleets.md#shared-mission-rewards-bounties-loot-and-watchlist-damage) ·
+[Storyline progress and completion standings](#storyline-progress-and-completion-standings--november-29-2026)
 
 The build-3662168 Agents localization records identify **Share with fleet** as
 `UI/Agents/StandardMission/ShareWithFleetYes` (235503), alongside prompt body 235497 and **Keep rewards** 235505.
@@ -1225,7 +1298,8 @@ objectives whose private scripts are unavailable use Eden implementations. ORE a
 environmental and module lessons, and AIR issues fit supplies directly. The audit measures coverage of the authored
 mission graphs.
 [Epic Arc branch acceptance](#epic-arc-branch-acceptance--november-29-2026) ·
-[Epic Arc remote actions](#epic-arc-remote-actions--november-29-2026)
+[Epic Arc remote actions](#epic-arc-remote-actions--november-29-2026) ·
+[Storyline progress and completion standings](#storyline-progress-and-completion-standings--november-29-2026)
 
 ### Automated validation
 
@@ -3228,7 +3302,10 @@ These are the user-agreed base completion rewards. A saved template difficulty w
 
 Negotiation adds 5% ISK per effective skill level; the relevant division Connections skill adds 10% LP per level; Social adds 5% per level to positive standing gains. Quotes include these skills at offer creation and are retained on acceptance. Agent standing uses the same percentage as corporation standing for this initial cohort. A gain of fraction `g` changes raw standing `s` to `s + (10-s)*g`, capped at +10. Native standing reads remain raw; the client applies effective-standing display bonuses. Rewards commit with mission completion, cargo consumption and standing history. Duplicate/stale completion cannot pay again. LP belongs to the offering agent's corporation and can be spent through the existing LP store.
 
-Regular missions do not grant faction standing. After 16 completions of the same level for the same faction, a reachable, unoccupied storyline agent receives a saved delivery offer at that level. Selection uses shortest gate distance, then stable agent ID; a high-security issuing agent selects a high-security storyline destination. Busy/no reachable candidates leave the earned counter pending. Storyline completion grants agent/corporation and direct faction standing, with no LP, following the [mission](https://wiki.eveuniversity.org/Missions) and [standing](https://wiki.eveuniversity.org/NPC_standings) reference distinction. Derived faction changes await a sourced faction-relationship matrix.
+Regular missions do not grant faction standing. After 16 completions of the same level for the same faction, a reachable, unoccupied storyline agent receives a saved delivery offer at that level. Selection uses shortest gate distance, then stable agent ID; a high-security issuing agent selects a high-security storyline destination. Busy/no reachable candidates leave the earned counter pending. This first implementation paid agent, corporation and direct faction standing for storylines with zero LP. It preceded faction relationship propagation and the current storyline standing and tally rules.
+[UniWiki mission rules](https://wiki.eveuniversity.org/Missions) ·
+[UniWiki standings](https://wiki.eveuniversity.org/NPC_standings) ·
+[Storyline progress and completion standings](#storyline-progress-and-completion-standings--november-29-2026)
 
 Bounties, loot and salvage are additional to mission completion ISK. This cohort does not add time bonuses or corporation mission tax. Offers and accepted missions each have a saved seven-day deadline. One free decline per agent is available every four hours; a second decline inside that interval is explicitly rejected instead of inventing an unsourced penalty. Quitting and expiry close the mission without rewards. Negative mission-standing penalties remain unimplemented; the access checks and positive reward rules above are implemented.
 

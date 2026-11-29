@@ -114,6 +114,8 @@ Mission gates supply the catalog restrictions window for prohibited hulls and id
 [Nine epic arcs](missions.md#epic-arcs) offer branching progression, cross-agent handoffs and a 90-day replay interval.
 Supported stages in seven arcs allow remote acceptance or turn-in.
 [Epic Arc remote actions](protocol/agents.md#epic-arc-remote-actions--november-29-2026)
+Completions in those seven narrative arcs count toward storyline invitations.
+[Storyline progress and completion standings](protocol/agents.md#storyline-progress-and-completion-standings--november-29-2026)
 [Supported missions](missions.md) · [Agent and research records](protocol/agents.md)
 
 Home stations persist independently of ship travel. Select the current NPC station or your school corporation’s headquarters

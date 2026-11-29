@@ -288,7 +288,8 @@ internal sealed partial class PilotMissionStore
         long bonusShare = bonus / count;
         long lpShare = mission.LoyaltyPoints / count;
         double standingShare = mission.CorporationFraction / count;
-        bool splitAgentGain = !mission.Storyline && mission.CorporationFraction > 0;
+        double agentGain = MissionStandingRules.GrantsAgentStandingOnCompletion(agent.Type) ? mission.CorporationFraction : 0;
+        bool splitAgentGain = !mission.Storyline && agentGain > 0;
         foreach (long recipient in sharers)
         {
             Credit(world, recipient, agent, mission, now, iskShare, bonusShare, lpShare);
@@ -338,7 +339,7 @@ internal sealed partial class PilotMissionStore
             world,
             pilot.Id,
             agent.Id,
-            splitAgentGain ? standingShare : mission.CorporationFraction,
+            splitAgentGain ? standingShare : agentGain,
             now,
             corporation,
             mission.SystemId,
@@ -456,7 +457,7 @@ internal sealed partial class PilotMissionStore
 
     private long? Progress(WorldAction world, CatalogDbContext catalog, Pilot pilot, CatalogAgent agent, int level, long now)
     {
-        if (agent.FactionId is not int faction || level > 4)
+        if (agent.FactionId is not int faction || agent.SystemId is not int system || level > 4)
         {
             return null;
         }
@@ -477,12 +478,11 @@ internal sealed partial class PilotMissionStore
         {
             return null;
         }
-        // Native storyline agents are level one. The offer inherits the regular mission level.
+        // Native storyline agents are level one. The offer inherits the completed mission's level.
         var active = world.Filter<SavedMission>(m => m.PilotId == pilot.Id && m.ClosedAt == null).ToArray();
         var busy = active.Where(m => !Expire(world, catalog, m, now)).Select(m => m.AgentId).ToHashSet();
-        var distances = Distances(catalog, agent.SystemId!.Value);
-        bool highSecurity =
-            (catalog.Read(CatalogData.Client.Systems, (long)agent.SystemId.Value)?.SecurityStatus ?? 0) >= CrimewatchRules.HighSecurity;
+        var distances = Distances(catalog, system);
+        bool highSecurity = (catalog.Read(CatalogData.Client.Systems, (long)system)?.SecurityStatus ?? 0) >= CrimewatchRules.HighSecurity;
         var next = directory
             .Agents()
             .Where(a =>

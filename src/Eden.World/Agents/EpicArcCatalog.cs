@@ -14,6 +14,7 @@ internal sealed record EpicArc(int Id, long ReplayTicks, ImmutableDictionary<int
 
 internal static class EpicArcCatalog
 {
+    private const int FracturedLegacy = 128;
     private const int VisionsOfGreatness = 132;
     private static readonly Lazy<ImmutableDictionary<int, MissionDefinition>> s_content = new(() =>
     {
@@ -42,6 +43,10 @@ internal static class EpicArcCatalog
     internal static MissionDefinition? Find(int missionId) => s_content.Value.GetValueOrDefault(missionId);
 
     internal static bool IsSimulation(int missionId) => Find(missionId)?.EpicArcId == VisionsOfGreatness;
+
+    // The documented storyline tally covers the seven narrative arcs. The ORE and AIR lessons use separate content.
+    internal static bool CountsForStoryline(int missionId) =>
+        Find(missionId)?.EpicArcId is not (null or FracturedLegacy or VisionsOfGreatness);
 
     internal static IEnumerable<EpicArc> ForAgent(CatalogDbContext catalog, long agentId) =>
         s_agents.Value[agentId].Select(id => RequireArc(catalog, id));

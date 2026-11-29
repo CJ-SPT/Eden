@@ -707,7 +707,8 @@ internal sealed partial class PilotMissionStore(
                 Close(world, row, MissionState.Completed, now);
                 if (
                     !row.Storyline
-                    && agent.Type is not (AgentType.FactionalWarfare or AgentType.Heraldry or AgentType.Career or AgentType.EpicArc)
+                    && agent.Type is not (AgentType.FactionalWarfare or AgentType.Heraldry or AgentType.Career)
+                    && (agent.Type != AgentType.EpicArc || EpicArcCatalog.CountsForStoryline(row.MissionId))
                 )
                 {
                     storylineAgentId = Progress(world, catalog, pilot, agent, row.Level, now);

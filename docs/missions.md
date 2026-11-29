@@ -55,6 +55,9 @@ completion to begin a new run.
 
 The higher-level entry contacts use effective standings. Later contacts unlock through the chain. Epic arc payouts
 use the catalog's ISK, item and timed rewards. Faction rewards apply directly to the faction designated by the branch.
+Each completed stage in the seven narrative arcs counts toward a storyline invitation for its issuing agent's faction
+and the mission's level. The tally excludes the ORE and AIR training arcs.
+[Storyline progress and completion standings](protocol/agents.md#storyline-progress-and-completion-standings--november-29-2026) ·
 [Epic arc implementation record](protocol/agents.md#epic-arc-chains--november-22-2026) ·
 [Branch acceptance](protocol/agents.md#epic-arc-branch-acceptance--november-29-2026) ·
 [Remote actions](protocol/agents.md#epic-arc-remote-actions--november-29-2026)
@@ -216,10 +219,12 @@ implant to the issuing pilot's personal hangar at the agent station. Duplicate t
 The implant is a normal reward and remains payable after the six-hour ISK bonus expires, until mission expiry.
 Decline, quit and expiry grant nothing. Native objectives use fetch, with no acceptance gift or dungeon bookmark.
 
-The report supplies the ore and implant grades; existing Eden ISK, direct standing and bonus policy also applies,
-with no storyline LP. Item rewards are personal. Standard storyline faction gains also apply capped, single-hop derived
-standing changes for known faction relationships. Quitting an accepted storyline or letting its completion timer
-expire costs standing with the issuing faction and its friends.
+The report supplies the ore and implant grades. Completion pays the existing ISK and time bonus, grants
+corporation and faction standing, and gives no personal agent standing or LP. Item rewards are personal.
+Storyline faction gains also apply capped, single-hop derived changes for known faction relationships.
+Quitting an accepted storyline or letting its completion timer expire costs standing with the issuing faction
+and its friends.
+[Storyline progress and completion standings](protocol/agents.md#storyline-progress-and-completion-standings--november-29-2026) ·
 [Storyline failure standings](protocol/agents.md#storyline-failure-standings--november-29-2026)
 
 Level-five storylines, other special-agent trade lifecycles, blueprint-copy rewards and timed item rewards remain unavailable.

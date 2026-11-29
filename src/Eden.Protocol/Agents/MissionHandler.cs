@@ -376,11 +376,12 @@ internal sealed partial class MissionHandler(
     private BlueModel StandingGains(long pilotId, MissionOffer offer)
     {
         var current = history.Standings(pilotId).ToDictionary(s => s.SourceId, s => s.Value);
-        Dictionary<long, double> gains = new()
+        Dictionary<long, double> gains = [];
+        if (MissionStandingRules.GrantsAgentStandingOnCompletion(offer.Agent.Type))
         {
-            [offer.Agent.Id] = (10 - current.GetValueOrDefault(offer.Agent.Id)) * offer.Rewards.CorporationFraction,
-            [offer.Agent.CorporationId] = (10 - current.GetValueOrDefault(offer.Agent.CorporationId)) * offer.Rewards.CorporationFraction,
-        };
+            gains[offer.Agent.Id] = (10 - current.GetValueOrDefault(offer.Agent.Id)) * offer.Rewards.CorporationFraction;
+        }
+        gains[offer.Agent.CorporationId] = (10 - current.GetValueOrDefault(offer.Agent.CorporationId)) * offer.Rewards.CorporationFraction;
         if (
             (offer.Storyline || offer.Rewards.FactionFraction > 0)
             && (offer.EpicArcStandingFactionId ?? offer.Agent.FactionId) is int faction
