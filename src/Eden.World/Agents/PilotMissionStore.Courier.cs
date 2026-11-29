@@ -11,6 +11,11 @@ namespace Eden.World.Agents;
 
 internal sealed partial class PilotMissionStore
 {
+    private static int CourierPickupStation(SavedMission mission, MissionProfile profile, CatalogAgent agent) =>
+        mission.PickupStation
+        ?? (!profile.Definition.PickupFromRemoteStation ? profile.Definition.PickupStationId ?? agent.StationId : null)
+        ?? throw new InvalidDataException("The mission has no saved courier pickup station.");
+
     internal static IEnumerable<MissionProfile> StarterCourierProfiles(CatalogDbContext catalog, CatalogAgent agent, double room) =>
         ProfilesForAgent(catalog, agent, agent.Level, false)
             .Where(profile =>

@@ -84,6 +84,7 @@ internal sealed record MissionProfile(
         && Definition.EpicArcId.HasValue == (agent.Type == AgentType.EpicArc)
         && (SupplierFaction == 0 || SupplierFaction == agent.FactionId)
         && (SupplierCorporation == 0 || SupplierCorporation == agent.CorporationId)
+        && (!Definition.PickupFromRemoteStation || agent is { StationId: not null, Space: null })
         && (
             Definition.PirateVariantOf is null
             || (AgentStandingFaction?)agent.FactionId
@@ -241,6 +242,20 @@ internal static class MissionCatalog
             }
             : null;
         int? dungeonId = definition.DungeonId ?? checked((int?)mission.KillMission?.DungeonID);
+        if (
+            definition.PickupFromRemoteStation
+            && (
+                mission.CourierMission is null
+                || dungeonId is not null
+                || definition.Scripted
+                || definition.Trade
+                || definition.PickupStationId.HasValue
+                || definition.DeliveryStationId.HasValue
+            )
+        )
+        {
+            throw new InvalidDataException("Remote pickup requires an ordinary courier mission with generated station endpoints.");
+        }
         if (definition.Trade && (dungeonId is not null || definition.Mining || !definition.Waves.IsEmpty))
         {
             throw new InvalidDataException("Trade missions require a cargo objective without a dungeon.");

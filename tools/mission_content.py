@@ -48,15 +48,18 @@ DRONE_GAS_MINING_MISSIONS = {4860: 2476, 4861: 2475, 4868: 2476, 15603: 2475}
 # Complete, unambiguous native sequences. The first three reports independently
 # describe each part; Hauling Fur's numbered records and next-mission messages
 # identify its sequence, under the University's general mission-chain contract.
+TIDINGS_OF_CONFLICT_ROOT = 1382
 COURIER_CHAINS = [
-    ('Save the Trees', 'Save_the_Trees', 215978, 500002,
+    ('Save the Trees', 'Save_the_Trees', 215978, 500002, 1,
      [(4838, 45, True), (4839, 28972, True), (4840, 28973, False)]),
-    ('Hauling Fur', 'Missions', 230834, 500004,
+    ('Hauling Fur', 'Missions', 230834, 500004, 1,
      [(4841, 11068, True), (4842, 2653, False), (4843, 28975, True)]),
-    ('Hunting a Heretic', 'Hunting_a_Heretic', 192145, 500003,
+    ('Hunting a Heretic', 'Hunting_a_Heretic', 192145, 500003, 1,
      [(4844, 28827, True), (4845, 28996, False), (4846, 28886, True)]),
-    ('For the Troops', 'For_the_Troops', 231115, 500001,
+    ('For the Troops', 'For_the_Troops', 231115, 500001, 1,
      [(4847, 2610, False), (4849, 28995, False), (4853, 22208, False)]),
+    ('Tidings of Conflict', 'Making_Money_with_Hauling_-_Level_4_Cargo_Missions', 231079, 500002, 4,
+     [(TIDINGS_OF_CONFLICT_ROOT, 3814, False), (1383, 3814, True)]),
 ]
 
 
@@ -159,7 +162,8 @@ def delivery_rejection(mission, name, volume, reviewed_chain=False):
 
 def courier_chain_definitions(db):
     definitions = []
-    for family, report, revision, faction, parts in COURIER_CHAINS:
+    for family, report, revision, faction, level, parts in COURIER_CHAINS:
+        root = parts[0][0]
         for index, (mid, cargo_type, singleton) in enumerate(parts):
             mission = source(db, 'client/missions', mid)
             sde = source(db, 'sde/missions', mid) or {}
@@ -168,18 +172,26 @@ def courier_chain_definitions(db):
             item = source(db, 'client/types', cargo_type) or {}
             volume = item.get('volume', 0) * cargo.get('objectiveQuantity', 0)
             next_message = any('nextmission' in k for k in (mission or {}).get('messages', {}))
-            if (not mission or not name.startswith(family) or f'({index + 1} of {len(parts)})' not in name
+            part = f'({index + 1} of {len(parts)})'
+            # Tidings binds its two numbered native records without a next-mission message.
+            if (not mission or not name.startswith(family) or part not in name
                     or mission['contentTemplate'] != 'agent.missionTemplatizedContent_BasicCourierMission'
                     or mission.get('factionID') != faction or mission.get('corporationID')
                     or cargo != dict(objectiveTypeID=cargo_type, objectiveQuantity=1, objectiveSingleton=int(singleton))
-                    or next_message != (index < len(parts) - 1)
+                    or next_message != (index < len(parts) - 1 and root != TIDINGS_OF_CONFLICT_ROOT)
                     or not 0 < volume <= 320 or delivery_rejection(mission, name, volume, reviewed_chain=True)):
                 raise ValueError(f'Unreviewed courier chain part {mid}: {family}')
-            definitions.append(dict(missionId=mid, level=1, difficulty=500, storyline=False, offerOrder=1,
-                                    source='https://wiki.eveuniversity.org/' + report,
-                                    sourceRevision=f'oldid={revision}; build-3662168 numbered chain and cargo', waves=[],
-                                    chain=dict(rootMissionId=parts[0][0], previousMissionId=parts[index - 1][0] if index else 0,
-                                               nextMissionId=parts[index + 1][0] if index < len(parts) - 1 else 0)))
+            if (root == TIDINGS_OF_CONFLICT_ROOT and (name != f'{family} {part}' or mission.get('agentTypeID')
+                    or mission.get('expirationTime') != 10080 or mission.get('hasStandingRewards') != 1)):
+                raise ValueError(f'Unreviewed Tidings of Conflict metadata for mission {mid}')
+            definition = dict(missionId=mid, level=level, difficulty=500, storyline=False, offerOrder=1,
+                              source='https://wiki.eveuniversity.org/' + report,
+                              sourceRevision=f'oldid={revision}; build-3662168 numbered chain and cargo', waves=[],
+                              chain=dict(rootMissionId=root, previousMissionId=parts[index - 1][0] if index else 0,
+                                         nextMissionId=parts[index + 1][0] if index < len(parts) - 1 else 0))
+            if mid == TIDINGS_OF_CONFLICT_ROOT:
+                definition['pickupFromRemoteStation'] = True
+            definitions.append(definition)
     return definitions
 
 

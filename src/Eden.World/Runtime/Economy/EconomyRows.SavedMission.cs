@@ -31,7 +31,8 @@ internal sealed record EconomySavedMission(
     long BonusIskCents,
     long BonusWindowTicks,
     int ItemRewardTypeId,
-    int ItemRewardQuantity
+    int ItemRewardQuantity,
+    int? PickupStation
 );
 
 internal sealed partial class ResidentEconomy
@@ -103,7 +104,7 @@ internal sealed partial class ResidentEconomy
                     INSERT INTO WorldMission(
                         Id,AcceptedAt,AgentId,ClosedAt,CorporationFraction,DestinationStation,ExpiresAt,FactionFraction,
                         IskCents,Level,LoyaltyPoints,MissionId,ObjectiveComplete,OfferedAt,PilotId,State,Storyline,SystemId,
-                        Wave,X,Y,Z,BonusIskCents,BonusWindowTicks,ItemRewardTypeId,ItemRewardQuantity
+                        Wave,X,Y,Z,BonusIskCents,BonusWindowTicks,ItemRewardTypeId,ItemRewardQuantity,PickupStation
                     )
                     SELECT
                         json_extract(value,'$.Id'),json_extract(value,'$.AcceptedAt'),json_extract(value,'$.AgentId'),
@@ -116,7 +117,8 @@ internal sealed partial class ResidentEconomy
                         json_extract(value,'$.Storyline'),json_extract(value,'$.SystemId'),json_extract(value,'$.Wave'),
                         json_extract(value,'$.X'),json_extract(value,'$.Y'),json_extract(value,'$.Z'),
                         json_extract(value,'$.BonusIskCents'),json_extract(value,'$.BonusWindowTicks'),
-                        json_extract(value,'$.ItemRewardTypeId'),json_extract(value,'$.ItemRewardQuantity')
+                        json_extract(value,'$.ItemRewardTypeId'),json_extract(value,'$.ItemRewardQuantity'),
+                        json_extract(value,'$.PickupStation')
                     FROM json_each({values}) WHERE 1
                     ON CONFLICT(Id) DO UPDATE SET
                         AcceptedAt=excluded.AcceptedAt,AgentId=excluded.AgentId,ClosedAt=excluded.ClosedAt,
@@ -127,7 +129,8 @@ internal sealed partial class ResidentEconomy
                         State=excluded.State,Storyline=excluded.Storyline,SystemId=excluded.SystemId,Wave=excluded.Wave,
                         X=excluded.X,Y=excluded.Y,Z=excluded.Z,
                         BonusIskCents=excluded.BonusIskCents,BonusWindowTicks=excluded.BonusWindowTicks,
-                        ItemRewardTypeId=excluded.ItemRewardTypeId,ItemRewardQuantity=excluded.ItemRewardQuantity
+                        ItemRewardTypeId=excluded.ItemRewardTypeId,ItemRewardQuantity=excluded.ItemRewardQuantity,
+                        PickupStation=excluded.PickupStation
                     """
                 );
             }

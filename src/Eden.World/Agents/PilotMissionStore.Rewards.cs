@@ -129,11 +129,16 @@ internal sealed partial class PilotMissionStore
             ? catalog.FindStation(agent.StationId!.Value) ?? throw new InvalidDataException("The agent's station is unavailable.")
             : null;
         var destination = station;
+        int? pickupStation = null;
         int? warzoneDestination =
             agent.Type == AgentType.FactionalWarfare
                 ? MilitiaDestination(world, catalog, station!.SolarSystemId, (MilitiaFaction)agent.FactionId!.Value, sequence)
                 : null;
-        if (profile.Kind == MissionKind.Courier && courierDestination is int selected)
+        if (profile.Definition.PickupFromRemoteStation)
+        {
+            pickupStation = NearbyCourierStation(catalog, station!, agent.CorporationId).Id;
+        }
+        else if (profile.Kind == MissionKind.Courier && courierDestination is int selected)
         {
             destination = catalog.RequireStation(selected);
         }
@@ -150,18 +155,7 @@ internal sealed partial class PilotMissionStore
         }
         else if (profile.Kind == MissionKind.Courier)
         {
-            var neighbors = catalog.GatesInSystem(station!.SolarSystemId).Select(g => g.DestinationSystemId).ToHashSet();
-            var destinations = catalog
-                .Stations()
-                .Where(s => s.Id != station.Id && neighbors.Contains(s.SolarSystemId))
-                .OrderByDescending(s => s.OwnerId == agent.CorporationId)
-                .ThenBy(s => s.Id)
-                .ToArray();
-            destination =
-                destinations.FirstOrDefault()
-                ?? catalog.StationsInSystem(station.SolarSystemId).FirstOrDefault(s => s.Id != station.Id)
-                ?? NearestCourierDestination(catalog, station, agent.CorporationId)
-                ?? throw new InvalidDataException("This agent has no supported courier destination.");
+            destination = NearbyCourierStation(catalog, station!, agent.CorporationId);
         }
         long serial = world.Next("WorldMission");
         var space = profile.Kind == MissionKind.Courier && destination is not null ? null : agent.Space;
@@ -180,6 +174,7 @@ internal sealed partial class PilotMissionStore
             OfferedAt = now,
             ExpiresAt = Deadline(profile, now),
             DestinationStation = destination?.Id ?? 0,
+            PickupStation = pickupStation,
             SystemId = systemId,
             X = position.X,
             Y = position.Y,
@@ -204,7 +199,21 @@ internal sealed partial class PilotMissionStore
         return row;
     }
 
-    private static CatalogStationDefinition? NearestCourierDestination(CatalogDbContext catalog, CatalogStationDefinition origin, int owner)
+    private static CatalogStationDefinition NearbyCourierStation(CatalogDbContext catalog, CatalogStationDefinition origin, int owner)
+    {
+        var neighbors = catalog.GatesInSystem(origin.SolarSystemId).Select(g => g.DestinationSystemId).ToHashSet();
+        return catalog
+                .Stations()
+                .Where(station => station.Id != origin.Id && neighbors.Contains(station.SolarSystemId))
+                .OrderByDescending(station => station.OwnerId == owner)
+                .ThenBy(station => station.Id)
+                .FirstOrDefault()
+            ?? catalog.StationsInSystem(origin.SolarSystemId).FirstOrDefault(station => station.Id != origin.Id)
+            ?? NearestCourierStation(catalog, origin, owner)
+            ?? throw new InvalidDataException("This agent has no supported courier destination.");
+    }
+
+    private static CatalogStationDefinition? NearestCourierStation(CatalogDbContext catalog, CatalogStationDefinition origin, int owner)
     {
         var distances = Distances(catalog, origin.SolarSystemId);
         return catalog

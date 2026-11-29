@@ -17,7 +17,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Eden.Protocol.Tests.Agents;
 
-public sealed class MissionChainTests
+public sealed partial class MissionChainTests
 {
     public static TheoryData<int, int, int> CourierChains =>
         new()

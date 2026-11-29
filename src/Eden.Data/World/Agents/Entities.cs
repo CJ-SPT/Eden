@@ -16,6 +16,7 @@ public sealed class SavedMission
     public long ExpiresAt { get; set; }
     public long? ClosedAt { get; set; }
     public int DestinationStation { get; set; }
+    public int? PickupStation { get; set; }
     public int SystemId { get; set; }
     public double X { get; set; }
     public double Y { get; set; }

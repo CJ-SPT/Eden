@@ -8125,6 +8125,37 @@
       }
     },
     {
+      "missionId": 1382,
+      "level": 4,
+      "difficulty": 500,
+      "storyline": false,
+      "offerOrder": 1,
+      "source": "https://wiki.eveuniversity.org/Making_Money_with_Hauling_-_Level_4_Cargo_Missions",
+      "sourceRevision": "oldid=231079; build-3662168 numbered chain and cargo",
+      "waves": [],
+      "chain": {
+        "rootMissionId": 1382,
+        "previousMissionId": 0,
+        "nextMissionId": 1383
+      },
+      "pickupFromRemoteStation": true
+    },
+    {
+      "missionId": 1383,
+      "level": 4,
+      "difficulty": 500,
+      "storyline": false,
+      "offerOrder": 1,
+      "source": "https://wiki.eveuniversity.org/Making_Money_with_Hauling_-_Level_4_Cargo_Missions",
+      "sourceRevision": "oldid=231079; build-3662168 numbered chain and cargo",
+      "waves": [],
+      "chain": {
+        "rootMissionId": 1382,
+        "previousMissionId": 1382,
+        "nextMissionId": 0
+      }
+    },
+    {
       "missionId": 15553,
       "level": 1,
       "difficulty": 500,

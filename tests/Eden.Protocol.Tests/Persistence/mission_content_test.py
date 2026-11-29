@@ -150,16 +150,23 @@ class MissionAdmissionTests(unittest.TestCase):
             db.execute('CREATE TABLE SourceRecord (Dataset TEXT, Key TEXT, Data TEXT, PRIMARY KEY(Dataset,Key))')
             db.executemany('INSERT INTO SourceRecord VALUES (?,?,?)',
                            [(r['dataset'], str(r['key']), json.dumps(r['data'])) for r in fixture['records']])
-            self.assertEqual(12, len(courier_chain_definitions(db)))
-            original = db.execute("SELECT Data FROM SourceRecord WHERE Dataset='client/missions' AND Key='4839'").fetchone()[0]
-            for field, value in [('factionID', 500003), ('courierMission.objectiveTypeID', 34),
-                                 ('courierMission.objectiveSingleton', 0)]:
-                with self.subTest(field=field):
-                    db.execute("UPDATE SourceRecord SET Data=json_set(Data,?,?) WHERE Dataset='client/missions' AND Key='4839'",
-                               ('$.' + field, value))
+            self.assertEqual(14, len(courier_chain_definitions(db)))
+            for key, field, value in [
+                ('4839', 'factionID', 500003),
+                ('4839', 'courierMission.objectiveTypeID', 34),
+                ('4839', 'courierMission.objectiveSingleton', 0),
+                ('1382', 'messages."messages.mission.completed.nextmission.agentsays"', 127962),
+                ('1382', 'expirationTime', 60),
+                ('1383', 'hasStandingRewards', 0),
+                ('1383', 'courierMission.objectiveSingleton', 0),
+            ]:
+                with self.subTest(key=key, field=field):
+                    original = db.execute("SELECT Data FROM SourceRecord WHERE Dataset='client/missions' AND Key=?", (key,)).fetchone()[0]
+                    db.execute("UPDATE SourceRecord SET Data=json_set(Data,?,?) WHERE Dataset='client/missions' AND Key=?",
+                               ('$.' + field, value, key))
                     with self.assertRaises(ValueError):
                         courier_chain_definitions(db)
-                    db.execute("UPDATE SourceRecord SET Data=? WHERE Dataset='client/missions' AND Key='4839'", (original,))
+                    db.execute("UPDATE SourceRecord SET Data=? WHERE Dataset='client/missions' AND Key=?", (original, key))
             db.execute("DELETE FROM SourceRecord WHERE Dataset='client/missions' AND Key='4839'")
             with self.assertRaises(ValueError):
                 courier_chain_definitions(db)
@@ -167,16 +174,18 @@ class MissionAdmissionTests(unittest.TestCase):
     def test_chain_manifest_preserves_all_ordered_links_and_excludes_unreviewed_chains(self):
         manifest = json.loads((ROOT / 'src/Eden.World/Agents/missions-3662168.json').read_text(encoding='utf-8'))
         missions = {m['missionId']: m for m in manifest['missions']}
-        chains = [(4838, 4839, 4840), (4841, 4842, 4843), (4844, 4845, 4846), (4847, 4849, 4853)]
-        self.assertEqual(12, sum('chain' in m for m in missions.values()))
-        for parts in chains:
+        chains = [(1, (4838, 4839, 4840)), (1, (4841, 4842, 4843)), (1, (4844, 4845, 4846)),
+                  (1, (4847, 4849, 4853)), (4, (1382, 1383))]
+        self.assertEqual(14, sum('chain' in m for m in missions.values()))
+        for level, parts in chains:
             for index, mid in enumerate(parts):
                 mission = missions[mid]
                 self.assertEqual(dict(rootMissionId=parts[0], previousMissionId=parts[index - 1] if index else 0,
                                       nextMissionId=parts[index + 1] if index < len(parts) - 1 else 0), mission['chain'])
-                self.assertEqual(1, mission['level'])
+                self.assertEqual(level, mission['level'])
                 self.assertFalse(mission['storyline'])
-        for mid in [1280, 1285, 1382, 1383, 2091, 13516, 13517, 13519]:
+        self.assertEqual([1382], [m['missionId'] for m in missions.values() if m.get('pickupFromRemoteStation')])
+        for mid in [1280, 1285, 1384, 1388, 2091, 13516, 13517, 13519]:
             self.assertNotIn(mid, missions)
 
     def test_trade_admission_binds_four_storylines_and_five_implants_per_grade(self):

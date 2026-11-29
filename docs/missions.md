@@ -2,11 +2,11 @@
 
 [Documentation index](README.md) / [Implementation and validation record](protocol/agents.md#supported-mission-content-expansion--november-9-2026)
 
-The build-3662168 audit admits **955 definitions**. That includes **116 combat encounters, 194 ordinary deliveries, 92 delivery
+The build-3662168 audit admits **957 definitions**. That includes **116 combat encounters, 196 ordinary deliveries, 92 delivery
 storylines, four trade storylines, 50 Data Center missions, 30 mining definitions, 41 Paragon hull exchanges, five R&D bonus
 missions, 16 militia encounters, 180 career stages, and 227 epic arc stages**.
 The [complete catalog audit](data/mission-support-3662168.csv) lists all **2,892** records and explains why the other
-**1,937** are blocked. Militia missions use their own [enlistment and offer rules](protocol/faction-warfare.md).
+**1,935** are blocked. Militia missions use their own [enlistment and offer rules](protocol/faction-warfare.md).
 
 Ordinary offers with a base ISK reward include a timed bonus of **50% of the quoted base reward** for turn-in within **six hours of acceptance**.
 The base reward remains available after that window. Existing saved offers keep their original rewards.
@@ -290,15 +290,15 @@ blockers. See the [complete-family implementation and validation record](protoco
 
 ## Mission chains
 
-Ordinary mission chains now have reusable, resident-backed sequential progression. Four complete level-one
-Distribution chains contribute **12 stages**, included in the 194 ordinary deliveries above:
+Five Distribution chains contribute **14 stages**, included in the 196 ordinary deliveries above.
 
-| Chain | Ordered catalog mission IDs | Supplier faction |
-| --- | --- | --- |
-| Save the Trees | 4838 → 4839 → 4840 | Minmatar |
-| Hauling Fur | 4841 → 4842 → 4843 | Gallente |
-| Hunting a Heretic | 4844 → 4845 → 4846 | Amarr |
-| For the Troops | 4847 → 4849 → 4853 | Caldari |
+| Chain | Ordered catalog mission IDs | Level | Supplier faction |
+| --- | --- | --- | --- |
+| Save the Trees | 4838 → 4839 → 4840 | 1 | Minmatar |
+| Hauling Fur | 4841 → 4842 → 4843 | 1 | Gallente |
+| Hunting a Heretic | 4844 → 4845 → 4846 | 1 | Amarr |
+| For the Troops | 4847 → 4849 → 4853 | 1 | Caldari |
+| Tidings of Conflict | 1382 → 1383 | 4 | Minmatar |
 
 Only the first stage enters the ordinary offer pool. Completing a stage atomically pays its rewards, consumes its
 cargo and offers the next stage through the same agent. Reopen the conversation or request the next mission to view
@@ -307,31 +307,35 @@ stage for the same pilot and agent; they cannot be rolled independently. Missing
 the whole chain. Checkpoints retain offers, progression and exactly-once settlement.
 
 Declining, quitting or expiring a stage ends that run; the agent returns to its ordinary root pool. Existing Eden
-reward, supplier and route rules apply per stage, including the issuing-station pickup policy. Each completed ordinary
+reward, supplier and route rules apply per stage. Each completed ordinary
 stage advances the storyline counter once. Each stage uses its own seven-day offer and acceptance deadline and
 six-hour bonus; shared chain timers and alternate branches are not inferred from mission titles.
 See the [engine, evidence and validation record](protocol/agents.md#resident-mission-chain-progression--november-15-2026).
 
-The previous blanket chain-progression exclusion covered 278 ordinary definitions. The engine now handles complete
-linear sequences, while the remaining **266** require complete verified bindings or additional mechanics for their
-parts. Special agents and epic arcs use their own progression rules and eligibility.
+In *Tidings of Conflict*, collect packaged Reports from the nearby pickup station and return them to the issuing agent.
+The second stage issues singleton Reports in the agent's station for delivery to a nearby station.
+[Route evidence](protocol/agents.md#tidings-of-conflict--november-29-2026)
+
+The remaining ordinary chains require verified bindings or additional mechanics for their parts. Special agents and epic
+arcs use their own progression rules and eligibility.
 
 ## Singleton courier cargo
 
-Nine definitions require a single indivisible item rather than a packaged stack:
+Ten definitions require a single indivisible item:
 
 | Mission | Catalog IDs | Definitions | Cargo |
 | --- | --- | --- | --- |
 | Transaction Data Delivery | 2305–2312 | 8 delivery storylines | One Transaction And Salary Logs |
 | Salve for Sis | 4837 | 1 ordinary delivery | One Secure Coded Package |
+| Tidings of Conflict (2 of 2) | 1383 | 1 ordinary delivery | One Reports |
 
 Acceptance creates a distinct item in the issuing station's personal hangar. It cannot be stacked or repackaged.
 Move it through the normal ship cargo inventory and deliver it from the active ship's Cargo Hold or the personal
 destination hangar. Packaged lookalikes, foreign-owned items, nested containers and specialized holds do not satisfy
 these objectives. Its identity and singleton state survive checkpoints; turn-in consumes one eligible item once.
 
-These definitions use Eden's existing volume-based level policy (level one for these cargo volumes), station route,
-ISK/LP/standing rewards and six-hour bonus. Transaction Data Delivery still requires sixteen completed missions of
+The volume-based level policy puts the first two families at level one. Tidings of Conflict uses its reported level four.
+All three use Eden's station route, ISK/LP/standing rewards and six-hour bonus. Transaction Data Delivery still requires sixteen completed missions of
 the same faction and level. Published reports also describe different pickup routes, collateral and random implant
 rewards; those are not implemented by this inventory milestone. See the [implementation record](protocol/agents.md#singleton-mission-cargo--november-14-2026),
 [Transaction Data Delivery report](https://wiki.eveuniversity.org/Transaction_Data_Delivery) and
@@ -365,7 +369,7 @@ The client catalog omits courier agent-level assignments. Existing eight level a
 | Above 1,000 through 5,000 m³ | 3 |
 | Above 5,000 m³ | 4 |
 
-These bands are not CCP level assignments. Rewards use Eden's existing level/difficulty/social-skill rules. Pickup is the issuing agent's station. Eden first selects a neighboring station, preferring the corporation, then checks for another station in the same system. When neither is available, it selects a station at the shortest reachable gate distance, preferring the corporation among equally distant stations. Missing catalog deadlines retain seven days. Authored positive deadlines apply to both the offer and the completion window; acceptance starts a fresh window. The existing twenty definitions stay first in their eligible offer pools, followed by the expansion in stable order. Supplier restrictions mean an individual agent offers only a subset of the total pool. Generic delivery storylines still require sixteen completed missions for the same faction and level.
+These bands are not CCP level assignments. Rewards use Eden's existing level/difficulty/social-skill rules. Outbound cargo starts at the issuing agent's station. Eden first selects a neighboring station, preferring the corporation, then checks for another station in the same system. When neither is available, it selects a station at the shortest reachable gate distance, preferring the corporation among equally distant stations. The inbound part of Tidings of Conflict uses this selection for its pickup. Missing catalog deadlines retain seven days. Authored positive deadlines apply to both the offer and the completion window; acceptance starts a fresh window. The existing twenty definitions stay first in their eligible offer pools, followed by the expansion in stable order. Supplier restrictions mean an individual agent offers only a subset of the total pool. Generic delivery storylines still require sixteen completed missions for the same faction and level.
 
 Chain parts outside the complete reviewed sequences above, scripted objectives/node graphs, initial gifts, other singleton forms, non-expiring or longer-than-seven-day lifecycles and fixed item rewards are excluded from the ordinary courier pool. Specialized lifecycles use their own agents and eligibility. Non-Data-Center COSMOS and level-five combat remain unavailable. Many excluded combat records reference hidden `npcGroupingID` values without publishing roster contents or objective triggers. Those need verified reports and explicit bindings.
 

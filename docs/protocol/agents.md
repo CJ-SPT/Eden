@@ -2,6 +2,58 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Tidings of Conflict — November 29, 2026
+
+Level-four Minmatar Distribution agents can offer *Tidings of Conflict*. Part one (1382) places one unit of
+stackable Reports (type 3814, 0.1 m³) in the pilot's personal pickup hangar on acceptance. The pilot delivers
+it to the issuing station. Turn-in consumes the Reports, settles the stage reward, and opens part two (1383)
+with the same agent. That stage creates a new singleton Reports item at the issuing station for outbound
+delivery. Each stage uses the pinned seven-day deadline.
+
+The historical EVE Info listing marks the first part as a reverse courier and the second as an ordinary courier.
+The pinned second briefing (127962) refers to the reports delivered to the issuer and asks the pilot to take
+the information to a nearby agent. CCP's Incarna notes identify this courier series by its earlier *War Situation*
+name. UniWiki revision 231079 identifies it as level four and records a same-system destination for part two.
+The pinned catalog retains the separate *War Situation* combat records 1384 and 1388.
+[First historical report](https://eveinfo.com/missions/277/war-situation---part-1) ·
+[Second historical report](https://eveinfo.com/missions/278/war-situation---part-2) ·
+[Incarna patch notes](https://www.eveonline.com/news/view/patch-notes-for-incarna-1-1) ·
+[Level-four courier report](https://wiki.eveuniversity.org/Making_Money_with_Hauling_-_Level_4_Cargo_Missions)
+
+The pinned mission rows specify cargo, faction, and message IDs. No named endpoint is exposed for either new
+route. Eden uses its ordinary nearby-station selection to choose the inbound pickup and outbound destination.
+The offered inbound pickup is saved on `WorldMission` and reused in the briefing keywords, transport objectives,
+journal bookmarks, and cargo delivery. The additive nullable column leaves legacy outbound rows using their
+established pickup lookup. Both catalog rows omit a next-mission message. The existing chain engine opens the
+second offer after the first stage's default completion dialogue and uses message 127963 for the last turn-in.
+EVE.js `missionAuthority/data.json` corroborates the IDs, item forms, and deadline (SHA-256
+`245b39ba32992c280e3d486211b29a6622b078276ffa0324328b396375c6f4f3`).
+
+**Automated validation**
+
+- The exact `TidingsOfConflictKeepsItsInboundRouteAndAdvancesToTheOutboundOfferAfterCheckpoint`,
+  `ExistingCourierOfferKeepsIssuerPickupAfterRouteSchemaUpgrade`, and
+  `ExpandedContentLoadsEveryDefinitionAndCorrectsNuisanceFactionRosters` filters passed all four cases
+  (13.30 s build, 10.19 s tests). They cover both checkpoint phases, native route descriptors, station
+  checks, both cargo forms, one continuation and payout per stage, and the nullable pickup migration.
+- The `MissionChainTests`, `MissionProtocolTests`, `MissionPersistenceTests`, `MissionSingletonTests`,
+  `EpicArcCourierTests`, `MissionTrackerTests`, `MissionDeadlineTests`, and the standalone delivery, supplier
+  restriction, and catalog aggregate filters passed all 437 cases in 283.84 s. The solution built in 1.16 s
+  with zero warnings or errors.
+- The catalog, formatting policy, and mission content Python suites passed 8, 9, and 21 checks. The manifest,
+  audit, and test fixture reproduced byte for byte in 5.08 s. The manifest SHA-256 is
+  `53c44b268dda3fe2f113b48273c98afe3d20e37eacf5e4e1b3c491ad8f95a6cf`. `Format.ps1 -Check`, the added
+  documentation anchors, and `git diff --check` passed.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+- Accept part one from a level-four Minmatar Distribution agent. Check that the journal's pickup leads to
+  the Reports and that part two appears after delivery back to the issuing agent.
+
 ## Like Drones to a Cloud — November 29, 2026
 
 All four level-four mining records require 425 units of Chartreuse Cytoserocin (type 28630) and the clearance

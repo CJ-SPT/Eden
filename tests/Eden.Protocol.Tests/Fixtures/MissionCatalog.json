@@ -233807,6 +233807,26 @@
     },
     {
       "dataset": "client/localization_fsd_en-us",
+      "key": 58607,
+      "data": {
+        "language": "en-us",
+        "text": "Tidings of Conflict (1 of 2)",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 58608,
+      "data": {
+        "language": "en-us",
+        "text": "Tidings of Conflict (2 of 2)",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
       "key": 58609,
       "data": {
         "language": "en-us",
@@ -235746,6 +235766,76 @@
             "variableName": "player"
           }
         }
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 127957,
+      "data": {
+        "language": "en-us",
+        "text": "The Republic needs you! Communications have been down all day, I need you to go and get me today's status reports, I have a feeling something big is going to happen today.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 127958,
+      "data": {
+        "language": "en-us",
+        "text": "The Republic needs you! Communications have been down all day, I need you to go and get me today's status reports, I have a feeling something big is going to happen today.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 127959,
+      "data": {
+        "language": "en-us",
+        "text": "You disappoint me soldier.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 127960,
+      "data": {
+        "language": "en-us",
+        "text": "I need work.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 127961,
+      "data": {
+        "language": "en-us",
+        "text": "I'm sorry, it's too hard, I can't do it.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 127962,
+      "data": {
+        "language": "en-us",
+        "text": "Those reports you just delivered to me were of great importance, it seems as though the Amarrians have made a huge mistake and want us to correct it for them. Before I can tell you more I need you to pass this info on to a nearby agent.",
+        "metadata": null,
+        "tokens": null
+      }
+    },
+    {
+      "dataset": "client/localization_fsd_en-us",
+      "key": 127963,
+      "data": {
+        "language": "en-us",
+        "text": "Those messages you delivered were essential, thank you. The Amarrians screwed up and want us to clean up their mess, what a day.\r\n<br><br>\r\nOne of their generals has gone crazy. He ignored orders, broke communications with his commanding officers and then disappeared into thin air. They believe he might be heading our way, apparently he thinks an all-out war has started and wants to be a part of it.  Anyway I'll have someone take care of the rest, thank you.",
+        "metadata": null,
+        "tokens": null
       }
     },
     {
@@ -271518,6 +271608,53 @@
           "objectiveQuantity": 0
         },
         "nameID": 54394
+      }
+    },
+    {
+      "dataset": "client/missions",
+      "key": 1382,
+      "data": {
+        "hasStandingRewards": 1,
+        "contentTemplate": "agent.missionTemplatizedContent_BasicCourierMission",
+        "fixedLpRewardAlpha": 0,
+        "messages": {
+          "messages.mission.ask.charsays": 127960,
+          "messages.mission.briefing": 127958,
+          "messages.mission.offered.agentsays": 127957,
+          "messages.mission.quit.charsays": 127961,
+          "messages.mission.quitted.agentsays": 127959
+        },
+        "fixedLpRewardOmega": 0,
+        "factionID": 500002,
+        "expirationTime": 10080,
+        "nameID": 58607,
+        "courierMission": {
+          "objectiveSingleton": 0,
+          "objectiveTypeID": 3814,
+          "objectiveQuantity": 1
+        }
+      }
+    },
+    {
+      "dataset": "client/missions",
+      "key": 1383,
+      "data": {
+        "hasStandingRewards": 1,
+        "contentTemplate": "agent.missionTemplatizedContent_BasicCourierMission",
+        "fixedLpRewardAlpha": 0,
+        "messages": {
+          "messages.mission.briefing": 127962,
+          "messages.mission.completed.agentsays": 127963
+        },
+        "fixedLpRewardOmega": 0,
+        "factionID": 500002,
+        "expirationTime": 10080,
+        "nameID": 58608,
+        "courierMission": {
+          "objectiveSingleton": 1,
+          "objectiveTypeID": 3814,
+          "objectiveQuantity": 1
+        }
       }
     },
     {
@@ -455598,6 +455735,24 @@
       "data": {
         "name": {
           "en": "The Small Armory"
+        }
+      }
+    },
+    {
+      "dataset": "sde/missions",
+      "key": 1382,
+      "data": {
+        "name": {
+          "en": "Tidings of Conflict (1 of 2)"
+        }
+      }
+    },
+    {
+      "dataset": "sde/missions",
+      "key": 1383,
+      "data": {
+        "name": {
+          "en": "Tidings of Conflict (2 of 2)"
         }
       }
     },

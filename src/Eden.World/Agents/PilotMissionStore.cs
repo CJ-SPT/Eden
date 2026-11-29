@@ -847,9 +847,7 @@ internal sealed partial class PilotMissionStore(
         }
         if (profile.Kind == MissionKind.Courier && (!profile.Definition.EpicArcId.HasValue || profile.ArcSuppliesCourierCargo))
         {
-            changes.Add(
-                CreateCourierCargo(world, catalog, pilot.Id, profile.Definition.PickupStationId ?? agent.StationId!.Value, profile)
-            );
+            changes.Add(CreateCourierCargo(world, catalog, pilot.Id, CourierPickupStation(row, profile, agent), profile));
         }
         if (!profile.Deposits.IsEmpty)
         {
@@ -953,24 +951,23 @@ internal sealed partial class PilotMissionStore(
         var profile = MissionCatalog.Find(catalog, row.MissionId);
         var agent = Agent(row.AgentId);
         var handoff = profile.Kind == MissionKind.AgentHandoff ? EpicArcHandoff(catalog, profile, agent) : null;
-        int? pickupStation = profile.Definition.PickupStationId ?? agent.StationId;
+        var pickupStation = profile.Kind == MissionKind.Courier ? catalog.RequireStation(CourierPickupStation(row, profile, agent)) : null;
         bool toSpaceAgent = profile.Definition.DeliverToAgent && agent.Space is not null;
         var deliveryStation = profile.Kind == MissionKind.Courier && !toSpaceAgent ? catalog.RequireStation(row.DestinationStation) : null;
-        MissionCargo? cargo =
-            profile.Kind == MissionKind.Courier
-                ? new(
-                    profile.CargoType,
-                    profile.CargoQuantity,
-                    profile.CargoVolume,
-                    pickupStation!.Value,
-                    toSpaceAgent ? checked((int)agent.Id) : row.DestinationStation
-                )
-                {
-                    PickupTypeId = catalog.RequireStation(pickupStation.Value).TypeId,
-                    DestinationTypeId = deliveryStation?.TypeId ?? agent.Space!.TypeId,
-                    PickupSystemId = catalog.RequireStation(pickupStation.Value).SolarSystemId,
-                }
-                : null;
+        MissionCargo? cargo = pickupStation is not null
+            ? new(
+                profile.CargoType,
+                profile.CargoQuantity,
+                profile.CargoVolume,
+                pickupStation.Id,
+                toSpaceAgent ? checked((int)agent.Id) : row.DestinationStation
+            )
+            {
+                PickupTypeId = pickupStation.TypeId,
+                DestinationTypeId = deliveryStation?.TypeId ?? agent.Space!.TypeId,
+                PickupSystemId = pickupStation.SolarSystemId,
+            }
+            : null;
         bool atAgent = AtAgentLocation(pilot, agent);
         bool hasCargo =
             profile.CargoType > 0

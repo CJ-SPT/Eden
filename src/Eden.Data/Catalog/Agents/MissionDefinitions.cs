@@ -125,6 +125,7 @@ public sealed record MissionDefinition(
     public int? SiteSystemId { get; init; }
     public int? DeliveryStationId { get; init; }
     public int? PickupStationId { get; init; }
+    public bool PickupFromRemoteStation { get; init; }
     public bool PreserveObjectiveCargo { get; init; }
     public bool FailOnCargoLoss { get; init; }
     public int? CargoLossRetryMissionId { get; init; }

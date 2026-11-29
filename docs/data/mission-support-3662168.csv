@@ -222,8 +222,8 @@ missionId,name,template,status,reason
 1379,The Gallente Archaeologist - The New Demands (7 of 9),GenericStorylineCourierMission,blocked,Requires complete mission-chain bindings or additional part mechanics
 1380,The Gallente Archaeologist - Final Attempt (8 of 9),GenericStorylineKillMission,blocked,Requires another mission or agent lifecycle
 1381,The Gallente Archaeologist - The Conclusion (9 of 9),GenericStorylineCourierMission,blocked,Requires complete mission-chain bindings or additional part mechanics
-1382,Tidings of Conflict (1 of 2),BasicCourierMission,blocked,Requires complete mission-chain bindings or additional part mechanics
-1383,Tidings of Conflict (2 of 2),BasicCourierMission,blocked,Requires complete mission-chain bindings or additional part mechanics
+1382,Tidings of Conflict (1 of 2),BasicCourierMission,admitted,Catalog cargo or reviewed encounter
+1383,Tidings of Conflict (2 of 2),BasicCourierMission,admitted,Catalog cargo or reviewed encounter
 1384,War Situation (1 of 2),BasicKillMission,blocked,Requires complete mission-chain bindings or additional part mechanics
 1385,The Numon Claim - First Attack (1 of 5),GenericStorylineKillMission,blocked,Requires another mission or agent lifecycle
 1386,The Numon Claim - Imperial Intervention (3 of 5),GenericStorylineKillMission,blocked,Requires another mission or agent lifecycle
