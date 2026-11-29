@@ -43,8 +43,8 @@ conversation. Each choice is final for the current run. A referral to another ag
 receiving contact. Supported stages show **Accept Remotely** or **Complete Remotely** in the issuing agent's
 conversation when you are away. The mission journal marks those permissions with a speech balloon. Travel to
 the required contact or delivery point for physical hand-ins. Return to a starting agent 90 days after
-completion to begin a new run. In *Angel Sound* and *Smash and Grab*, confirming a decline or quit also
-starts the 90-day wait, including a decline of the first offer. Every starting contact observes that wait.
+completion and choose **Yes** to begin a new run. In *Angel Sound* and *Smash and Grab*, confirming a decline
+or quit also starts the 90-day wait, including a decline of the first offer. Every starting contact observes that wait.
 The starting agents of the other five narrative arcs can immediately reoffer a declined entry mission. A repeat
 decline from the same agent within four hours costs agent and corporation standings.
 
@@ -69,7 +69,8 @@ and the mission's level. The tally excludes the ORE and AIR training arcs.
 [Branch acceptance](protocol/agents.md#epic-arc-branch-acceptance--november-29-2026) ·
 [Remote actions](protocol/agents.md#epic-arc-remote-actions--november-29-2026) ·
 [Pirate Epic Arc decline and quit](protocol/agents.md#pirate-epic-arc-decline-and-quit--november-29-2026) ·
-[Repeat entry declines](protocol/agents.md#repeat-epic-arc-entry-declines--november-29-2026)
+[Repeat entry declines](protocol/agents.md#repeat-epic-arc-entry-declines--november-29-2026) ·
+[Confirming Epic Arc replays](protocol/agents.md#confirming-epic-arc-replays--november-29-2026)
 
 ## Mining content
 

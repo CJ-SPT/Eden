@@ -561,7 +561,8 @@ internal sealed partial class PilotMissionStore(
         long now,
         IReadOnlyList<long> sharers,
         int? epicChoice = null,
-        bool requireQuitLocation = false
+        bool requireQuitLocation = false,
+        long? completedReplayOfferId = null
     )
     {
         long pilotId = pilot.Id;
@@ -598,13 +599,34 @@ internal sealed partial class PilotMissionStore(
         switch (action)
         {
             case MissionAction.Request:
+                if (completedReplayOfferId.HasValue && row is not null)
+                {
+                    throw new InvalidDataException("This epic arc replay confirmation is stale.");
+                }
                 if (row is null)
                 {
                     RequireAgentAccess(world, catalog, pilot, agent, now);
-                    var epicOffer = agent.Type == AgentType.EpicArc ? EpicArcOfferProfile(world, catalog, pilot, agent, now) : null;
+                    MissionProfile? epicOffer = null;
+                    EpicArcReplay? replay = null;
+                    if (agent.Type == AgentType.EpicArc)
+                    {
+                        var next =
+                            FindEpicArcOffer(world, catalog, pilotId, agentId, now)
+                            ?? throw new InvalidDataException("This agent has no epic arc assignment for you.");
+                        epicOffer = MissionCatalog.Find(catalog, next.Stage.Id);
+                        replay = next.Replay;
+                    }
+                    if (completedReplayOfferId is long completed && replay?.CompletedOfferId != completed)
+                    {
+                        throw new InvalidDataException("This epic arc replay confirmation is stale.");
+                    }
                     if (epicOffer?.RemoteAccept != true)
                     {
                         RequireAgentLocation(pilot, agent);
+                    }
+                    if (replay is not null && !completedReplayOfferId.HasValue)
+                    {
+                        return new(null, "", [], []) { ReplayConfirmation = replay };
                     }
                     row = Offer(world, catalog, pilot, agent, agent.Level, false, now, epicOffer);
                     if (researchProject is not null)

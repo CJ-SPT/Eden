@@ -2,6 +2,61 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Confirming Epic Arc replays — November 29, 2026
+
+After completing an Epic Arc and waiting its replay interval, talk to an eligible starting contact to begin again.
+The conversation asks whether to restart the arc. **No** keeps the previous run in the Epic Journal. **Yes**
+offers the starting mission for the contact you chose and begins a fresh Epic Journal run. Rewards and standing
+transactions are recorded independently of the Epic Journal. The pinned graphs set the wait to 129,600 minutes
+(90 days) for all nine admitted arcs. This prompt applies to completed runs. Cancelled runs and recoverable
+failures follow their existing restart and retry rules.
+[CCP Epic Arc support](https://support.eveonline.com/hc/en-us/articles/360009908300-Epic-Arc) ·
+[Angel Sound screenshot, page 4](https://eve-files.com/media/1109/guristasepicarcguide.pdf#page=4) ·
+[Blood-Stained Stars restart report](https://forums-archive.eveonline.com/topic/50603/)
+
+The Angel Sound screenshot shows the warning in Arajna Ashia's conversation with **Yes** and **No** in the
+action strip. Its source PDF has SHA-256 `c79d7805b1b1b305b03596d7a4eb5ef6a6081c286048183e440e10ba8f1c317b`.
+Build 3662168 `UI/Agents/DefaultMessages/MissionConfirmArcRestart` (236718) matches the warning and takes
+the `player` keyword. The pinned `appConst` and agent `LABEL_BY_BUTTON_TYPE` identify **Yes** as 18 and
+**No** as 19. Their retained disassemblies have SHA-256 values
+`482d73606712cbfecb47fc8c71242808fbe5dfe590ba7ce5750cc1b4e822adfa` and
+`7ced827d8acc988271d3ca00b5c2016299efd234de1d08f24abfd4e831175322`.
+
+`OldMissionController.update_mission` follows the initial Request action and needs a mission content ID
+to render the response. The Request reply pairs 236718 with the chosen entry content ID and returns the
+two choices as standard `(actionToken, buttonType)` pairs. A starting contact with no saved copy of that
+entry supplies the `player` keyword while the completed replay is eligible. Yes revalidates the saved
+completion, deadline, access, location, and entry assignment in the resident transaction before the
+offer is created. That offer becomes the new Epic Journal boundary. A second confirmation against the
+same completed run fails, including from another starting contact for that arc.
+
+The pinned `client/epicarcs` dataset has SHA-256
+`c6bc2c80c330c8cce00ded046e051da1a1ba00db608a07ecebe34dd5ee6d985b`.
+EVE.js build 3396210 `missionRuntimeState.js` independently records the completion cooldown
+(SHA-256 `832356bec80a8ab79fc1bc9e4a7be115e464ea18f101f471ae6a9001f77822be`). The pinned
+labels and historical narrative-arc captures inform Eden's shared completed-run prompt, including the two
+newer training arcs.
+
+**Automated validation**
+
+- The exact `BranchSettlementSurvivesCheckpointAndReplaysOnlyAfterNinetyDays` and
+  `CompletedAngelSoundReplayAtAnAlternateStarterConsumesTheOriginalRunOnce` filters passed both cases
+  (13.15 s build, 10.28 s tests). They cover the deadline boundary, the two conversation choices,
+  keywords at an alternate starting agent, standing history, saved rows, and duplicate confirmations.
+- The `EpicArc`, `MissionProtocolTests`, `MissionChainTests`, `MissionStandingTests`,
+  `MissionDeadlineTests`, and `CareerMissionTests` filters passed all 148 cases in 71.52 s.
+- The solution built in 1.28 s with zero warnings and errors. The catalog setup and formatting policy suites
+  passed all 8 and 9 checks, respectively. `Format.ps1 -Check`, the documentation anchors, and `git diff --check` passed.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+- Open a completed arc at its starter after the cooldown. Choose **No** and inspect the old Epic Journal run.
+- Reopen the conversation, choose **Yes**, and verify the new entry offer and the fresh Epic Journal run.
+
 ## Authored mission dialogue — November 29, 2026
 
 Agent conversations use the mission's authored offer, acceptance, in-progress, completion, decline, and quit
@@ -130,7 +185,8 @@ sample for these starters. Its SHA-256 is `00a9f29315ea1e9ee855236c0760eb76509f9
 
 Pinned build 3662168 `client/epicarcs` supplies the starting missions through the graph roots. Its SHA-256 is
 `c6bc2c80c330c8cce00ded046e051da1a1ba00db608a07ecebe34dd5ee6d985b`. The relevant pairs of arc ID and
-entry mission ID are 29/14117, 40/14849, 48/14916, 52/14831, and 53/14851. The pinned
+entry mission ID are 29/14117 (*The Blood-Stained Stars*), 40/14849 (*Penumbra*), 48/14916 (*Right to Rule*),
+52/14831 (*Syndication*), and 53/14851 (*Wildfire*). The pinned
 `OldMissionController._build_mission_time` in `evemissions/client/missioncontroller.pyj` reads positive
 remaining `Decline Time` ticks and renders `UI/Agents/StandardMission/DeclineMessageTimeLeft` (235496).
 `AgentDialogueWindow.GetMissionTimeText` also reads the generic `-1` sentinel when a decline is free.

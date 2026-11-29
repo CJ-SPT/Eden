@@ -88,7 +88,8 @@ internal sealed partial class PilotMissionStore
         long? offerId,
         bool share = false,
         int? epicChoice = null,
-        bool requireQuitLocation = false
+        bool requireQuitLocation = false,
+        long? completedReplayOfferId = null
     )
     {
         using CatalogDbContext catalog = new(database.CatalogPath);
@@ -107,8 +108,23 @@ internal sealed partial class PilotMissionStore
             Random.Shared.Shuffle(recipients.AsSpan());
             recipients = recipients[..MaximumOtherMissionRecipients];
         }
-        var result = Act(transaction, catalog, pilot, agent, action, offerId, now, recipients, epicChoice, requireQuitLocation);
-        transaction.Commit();
+        var result = Act(
+            transaction,
+            catalog,
+            pilot,
+            agent,
+            action,
+            offerId,
+            now,
+            recipients,
+            epicChoice,
+            requireQuitLocation,
+            completedReplayOfferId
+        );
+        if (result.ReplayConfirmation is null)
+        {
+            transaction.Commit();
+        }
         return result;
     }
 

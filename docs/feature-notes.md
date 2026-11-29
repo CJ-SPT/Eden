@@ -116,6 +116,8 @@ Locked acceleration gates tell the pilot which key they need or whether to clear
 Mission gates supply the catalog restrictions window for prohibited hulls and identify prohibited fitted modules.
 [Gate ship restrictions](protocol/agents.md#mission-gate-ship-restrictions-window--november-29-2026)
 [Nine epic arcs](missions.md#epic-arcs) offer branching progression, cross-agent handoffs and a 90-day replay interval.
+Restarting a completed arc asks for confirmation before the Epic Journal switches to the new run.
+[Confirming Epic Arc replays](protocol/agents.md#confirming-epic-arc-replays--november-29-2026)
 Supported stages in seven arcs allow remote acceptance or turn-in.
 [Epic Arc remote actions](protocol/agents.md#epic-arc-remote-actions--november-29-2026)
 Completions in those seven narrative arcs count toward storyline invitations.

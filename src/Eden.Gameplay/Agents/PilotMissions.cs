@@ -173,6 +173,7 @@ public sealed record MissionUpdate(
 )
 {
     public MissionOffer? Continuation { get; init; }
+    public EpicArcReplay? ReplayConfirmation { get; init; }
     public bool Expired { get; init; }
     public long? StorylineAgentId { get; init; }
     public IReadOnlyList<long> RetiredAgentIds { get; init; } = [];
@@ -223,6 +224,9 @@ public interface IPilotMissions
     MissionUpdate ChooseEpicArc(long pilotId, long agentId, long offerId, int missionId, bool share = false) =>
         throw new InvalidDataException("This epic arc choice is unavailable.");
     long? EpicArcReplayAt(long pilotId, long agentId) => null;
+    bool IsPendingEpicArcReplay(long pilotId, long agentId, int missionId) => false;
+    MissionUpdate ConfirmEpicArcReplay(long pilotId, long agentId, long completedOfferId) =>
+        throw new InvalidDataException("This epic arc replay is unavailable.");
     EpicArcHandoffTurnIn? PendingEpicArcHandoff(long pilotId, long receivingAgentId) => null;
     IReadOnlyList<MissionTrackingEntry> Tracking(long pilotId);
     AgentAccess Access(long pilotId, long agentId);

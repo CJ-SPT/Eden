@@ -17,6 +17,7 @@ using Eden.Server;
 using Eden.World.Agents;
 using Eden.World.Catalog;
 using Eden.World.Runtime;
+using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -84,14 +85,86 @@ public sealed class EpicArcProgressionTests
         var settled = missions.Act(Pilot, FinaleAgent, MissionAction.Complete, terminal.Id);
         Assert.Null(settled.Continuation);
         Assert.Equal(0.5, Assert.Single(settled.Standings, change => change.SourceId == ExitFaction).After, 8);
-        Assert.Contains(missions.ArcStatus(Pilot), row => row.ArcId == Arc && row.MissionId == FirstBranch && row.CompletedAt.HasValue);
-        Assert.Equal(fixture.Clock.Now + TimeSpan.FromDays(90).Ticks, missions.EpicArcReplayAt(Pilot, StartingAgent));
-        fixture.Clock.AdvanceWallTime(TimeSpan.FromDays(90) - TimeSpan.FromSeconds(1));
-        Assert.Throws<InvalidDataException>(() => missions.Act(Pilot, StartingAgent, MissionAction.Request));
-        fixture.Clock.AdvanceWallTime(TimeSpan.FromSeconds(1));
-        Dock(LiveWorld.Find(fixture.Db.Path)!, MissionFixture.StationId);
-        Assert.Equal(Root, missions.Act(Pilot, StartingAgent, MissionAction.Request).Offer!.MissionId);
+        long completedAt = fixture.Clock.Now;
+        long deadline = completedAt + TimeSpan.FromDays(90).Ticks;
+        var completedRun = missions.ArcStatus(Pilot).ToArray();
+        Assert.Contains(completedRun, row => row.ArcId == Arc && row.MissionId == FirstBranch && row.CompletedAt == completedAt);
+        Assert.Equal(deadline, missions.EpicArcReplayAt(Pilot, StartingAgent));
+
+        var reopenedWorld = reopened.GetRequiredService<LiveWorld>();
+        Dock(reopenedWorld, MissionFixture.StationId);
+        using var scope = reopened.CreateScope();
+        const int account = 1000001;
+        var pilot = fixture.Db.Store.FindPilot(account)!;
+        using var context = new PilotCallContext(
+            account,
+            pilot.Account,
+            [pilot],
+            p => new(fixture.Db.Store, p, fixture.Clock, new(), fixture.Db.Objects, missions: missions),
+            42,
+            SignedSettings.Empty
+        );
+        context.Select(pilot);
+        var router = scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
+        const int replayMessageId = 236718;
+        const long yes = 18;
+        const long no = 19;
+        long yesToken = terminal.Id * MissionRules.ActionStride + yes;
+        long noToken = terminal.Id * MissionRules.ActionStride + no;
+
+        fixture.Clock.UtcNow = DateTimeOffset.FromFileTime(deadline - 1);
+        var blocked = BlueRead.Tuple(MissionFixture.Reply(Call("DoAction", [null])), 2);
+        Assert.Equal(1L, BlueRead.Fields(blocked[1])["missionCantReplay"]);
+        Assert.Empty(Assert.IsType<List<object?>>(BlueRead.Tuple(blocked[0], 2)[1]));
+        Assert.IsType<PilotCallResult.Failure>(Call("DoAction", [(long)MissionAction.Request]));
+        Assert.IsType<PilotCallResult.Failure>(Call("DoAction", [yesToken]));
+
+        fixture.Clock.UtcNow = DateTimeOffset.FromFileTime(deadline);
+        Assert.Null(missions.EpicArcReplayAt(Pilot, StartingAgent));
+        var conversation = Dialogue(Call("DoAction", [null]));
+        var request = BlueRead.Tuple(Assert.Single(Assert.IsType<List<object?>>(conversation[1])), 2);
+        Assert.Equal((long)MissionAction.Request, request[1]);
+        long requestToken = Assert.IsType<long>(request[0]);
+        AssertReplayPrompt();
+        Assert.Equal(Pilot, BlueRead.Fields(MissionFixture.Reply(Call("GetMissionKeywords", [(long)Root])))["player"]);
+        Assert.IsType<PilotCallResult.Success>(Call("DoAction", [noToken]));
+        Assert.Empty(missions.Journal(Pilot));
+        Assert.Equal(completedRun, missions.ArcStatus(Pilot));
+        Assert.Empty(context.Notifications);
+
+        AssertReplayPrompt();
+        Assert.IsType<PilotCallResult.Success>(Call("DoAction", [yesToken]));
+        var restarted = Assert.Single(missions.Journal(Pilot));
+        Assert.Equal((Root, MissionState.Offered, deadline), (restarted.MissionId, restarted.State, restarted.OfferedAt));
         Assert.Equal(Root, Assert.Single(missions.ArcStatus(Pilot)).MissionId);
+        Assert.IsType<PilotCallResult.Failure>(Call("DoAction", [yesToken]));
+        Assert.Equal(restarted.Id, Assert.Single(missions.Journal(Pilot)).Id);
+        Assert.Single(context.Notifications.OfType<EpicArcJournalChanged>());
+        Assert.Equal(new AgentMissionChanged("offered", StartingAgent), Assert.Single(context.Notifications.OfType<AgentMissionChanged>()));
+        var history = reopened.GetRequiredService<IPilotInteractionHistory>();
+        Assert.Equal(0.5, Assert.Single(history.Standings(Pilot), standing => standing.SourceId == ExitFaction).Value, 8);
+
+        await reopenedWorld.FlushAsync();
+        using var saved = new WorldDbContext(fixture.Db.Path);
+        Assert.Equal(completedAt, saved.Set<SavedMission>().Find(terminal.Id)!.ClosedAt);
+        Assert.Equal(MissionState.Completed, saved.Set<SavedMission>().Find(terminal.Id)!.State);
+        Assert.Equal(MissionState.Offered, saved.Set<SavedMission>().Find(restarted.Id)!.State);
+
+        PilotCallResult Call(string method, object?[] args) =>
+            router.Call(context, $"@agent:{StartingAgent}", method, BlueMarshal.Decode(BlueMarshal.Encode(args)), _ => { });
+
+        static object?[] Dialogue(PilotCallResult reply) => BlueRead.Tuple(BlueRead.Tuple(MissionFixture.Reply(reply), 2)[0], 2);
+
+        void AssertReplayPrompt()
+        {
+            var prompt = Dialogue(Call("DoAction", [requestToken]));
+            Assert.Equal(new object?[] { (long)replayMessageId, (long)Root }, BlueRead.Tuple(prompt[0], 2));
+            Assert.Collection(
+                Assert.IsType<List<object?>>(prompt[1]),
+                action => Assert.Equal(new object?[] { yesToken, yes }, BlueRead.Tuple(action, 2)),
+                action => Assert.Equal(new object?[] { noToken, no }, BlueRead.Tuple(action, 2))
+            );
+        }
     }
 
     [Theory]

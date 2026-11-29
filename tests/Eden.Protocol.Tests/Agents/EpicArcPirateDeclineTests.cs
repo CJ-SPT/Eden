@@ -86,45 +86,11 @@ public sealed class EpicArcPirateDeclineTests
         var starters = stages.Where(stage => startingMissions.Contains(stage.Mission)).ToArray();
         var successors = stages.SelectMany(stage => stage.Next).ToHashSet();
         long[] rootAgents = stages.Where(stage => !successors.Contains(stage.Mission)).Select(stage => stage.Agent).ToArray();
-        using MissionFixture fixture = new(
-            live: true,
-            configure: catalog =>
-            {
-                foreach (long agent in stages.Select(stage => stage.Agent).Distinct())
-                {
-                    MissionFixture.Agent(catalog, agent, AgentType.EpicArc, 3, MissionRules.SecurityDivision);
-                }
-                var missions = stages.ToDictionary(
-                    stage => stage.Mission,
-                    stage => new { agentID = stage.Agent, nextMissions = stage.Next }
-                );
-                string graph = JsonSerializer.Serialize(new { arcRestartInterval = ReplayMinutes, missions });
-                string arcKey = arc.ToString(CultureInfo.InvariantCulture);
-                catalog.Database.ExecuteSql($"INSERT OR REPLACE INTO SourceRecord VALUES ('client/epicarcs',{arcKey},{graph})");
-                const string root = """{"contentTemplate":"agent.missionTemplatizedContent_EpicArcTalkToAgentMission"}""";
-                foreach (int mission in startingMissions)
-                {
-                    string key = mission.ToString(CultureInfo.InvariantCulture);
-                    catalog.Database.ExecuteSql($"INSERT OR REPLACE INTO SourceRecord VALUES ('client/missions',{key},{root})");
-                }
-            }
-        );
-        var directory = fixture.Services.GetRequiredService<INpcDirectory>();
+        using MissionFixture fixture = CreatePirateArc(arc, stages, startingMissions);
         var issuer = starters[0];
         var alternate = starters[1];
         var live = LiveWorld.Find(fixture.Db.Path)!;
-        using (var world = live.Economy.Begin(new(pilots: [Pilot])))
-        {
-            world.Add(
-                new SavedNpcStanding
-                {
-                    PilotId = Pilot,
-                    SourceId = directory.Agent(issuer.Agent)!.CorporationId,
-                    Value = 8,
-                }
-            );
-            world.Commit();
-        }
+        GrantStarterStanding(fixture, issuer.Agent);
 
         foreach (long agent in rootAgents)
         {
@@ -218,6 +184,124 @@ public sealed class EpicArcPirateDeclineTests
             Assert.Equal((long)offer.MissionId, arguments[3]);
             return dialog;
         }
+    }
+
+    [Fact]
+    public void CompletedAngelSoundReplayAtAnAlternateStarterConsumesTheOriginalRunOnce()
+    {
+        const int firstRoot = 15030;
+        const int alternateRoot = 15031;
+        const int finale = 15144;
+        const long restartText = 236718;
+        const long yes = 18;
+        const long no = 19;
+        var first = s_angelSound.Single(stage => stage.Mission == firstRoot);
+        var alternate = s_angelSound.Single(stage => stage.Mission == alternateRoot);
+        var last = s_angelSound.Single(stage => stage.Mission == finale);
+        using MissionFixture fixture = CreatePirateArc(AngelSound, s_angelSound, [firstRoot, alternateRoot]);
+        GrantStarterStanding(fixture, first.Agent);
+        var original = fixture.Request(first.Agent);
+        long completedAt = fixture.Clock.Now;
+        using (var world = LiveWorld.Find(fixture.Db.Path)!.Economy.Begin(new(pilots: [Pilot])))
+        {
+            var root = world.Set<SavedMission>().Find(original.Id)!;
+            root.State = MissionState.Completed;
+            root.AcceptedAt = completedAt;
+            root.ClosedAt = completedAt;
+            world.Add(
+                new SavedMission
+                {
+                    PilotId = Pilot,
+                    AgentId = last.Agent,
+                    MissionId = finale,
+                    Level = 3,
+                    State = MissionState.Completed,
+                    OfferedAt = completedAt,
+                    AcceptedAt = completedAt,
+                    ClosedAt = completedAt,
+                    ExpiresAt = long.MaxValue,
+                    DestinationStation = MissionFixture.StationId,
+                    SystemId = 30000142,
+                }
+            );
+            world.Commit();
+        }
+
+        long deadline = completedAt + TimeSpan.FromDays(90).Ticks;
+        fixture.Clock.UtcNow = DateTimeOffset.FromFileTime(deadline - 1);
+        Assert.Equal(1L, Conversation(Action(first.Agent, null)).Flags["missionCantReplay"]);
+        Assert.IsType<PilotCallResult.Failure>(Action(alternate.Agent, (long)MissionAction.Request));
+
+        fixture.Clock.UtcNow = DateTimeOffset.FromFileTime(deadline);
+        long staleYes = RestartYes(first.Agent, firstRoot);
+        long alternateYes = RestartYes(alternate.Agent, alternateRoot);
+        Assert.Empty(fixture.Missions.Journal(Pilot));
+        Assert.Equal(2, fixture.Missions.ArcStatus(Pilot).Count);
+        Assert.Null(fixture.Missions.Current(Pilot, alternate.Agent, alternateRoot));
+        var keywords = fixture.Call($"@agent:{alternate.Agent}", "GetMissionKeywords", [(long)alternateRoot]);
+        Assert.Equal(Pilot, BlueRead.Fields(MissionFixture.Reply(keywords))["player"]);
+
+        Assert.IsType<PilotCallResult.Success>(Action(alternate.Agent, alternateYes));
+        var restarted = Assert.Single(fixture.Missions.Journal(Pilot));
+        Assert.Equal(alternateRoot, restarted.MissionId);
+        Assert.Equal(alternate.Agent, restarted.Agent.Id);
+        Assert.Equal(deadline, restarted.OfferedAt);
+        Assert.Equal(alternateRoot, Assert.Single(fixture.Missions.ArcStatus(Pilot)).MissionId);
+        Assert.IsType<PilotCallResult.Failure>(Action(first.Agent, staleYes));
+        Assert.Equal(restarted.Id, Assert.Single(fixture.Missions.Journal(Pilot)).Id);
+
+        PilotCallResult Action(long agent, long? token) => fixture.Call($"@agent:{agent}", "DoAction", [token]);
+
+        long RestartYes(long agent, int root)
+        {
+            var reply = BlueRead.Tuple(MissionFixture.Reply(Action(agent, (long)MissionAction.Request)), 2);
+            var conversation = BlueRead.Tuple(reply[0], 2);
+            Assert.Equal(new object?[] { restartText, (long)root }, BlueRead.Tuple(conversation[0], 2));
+            Assert.Equal(false, BlueRead.Fields(reply[1])["missionCantReplay"]);
+            var actions = Assert.IsType<List<object?>>(conversation[1]);
+            Assert.Equal(new[] { yes, no }, actions.Select(action => Assert.IsType<long>(BlueRead.Tuple(action, 2)[1])));
+            return Assert.IsType<long>(BlueRead.Tuple(actions[0], 2)[0]);
+        }
+    }
+
+    private static MissionFixture CreatePirateArc(int arc, (int Mission, long Agent, int[] Next)[] stages, int[] startingMissions) =>
+        new(
+            live: true,
+            configure: catalog =>
+            {
+                foreach (long agent in stages.Select(stage => stage.Agent).Distinct())
+                {
+                    MissionFixture.Agent(catalog, agent, AgentType.EpicArc, 3, MissionRules.SecurityDivision);
+                }
+                var missions = stages.ToDictionary(
+                    stage => stage.Mission,
+                    stage => new { agentID = stage.Agent, nextMissions = stage.Next }
+                );
+                string graph = JsonSerializer.Serialize(new { arcRestartInterval = ReplayMinutes, missions });
+                string arcKey = arc.ToString(CultureInfo.InvariantCulture);
+                catalog.Database.ExecuteSql($"INSERT OR REPLACE INTO SourceRecord VALUES ('client/epicarcs',{arcKey},{graph})");
+                const string root = """{"contentTemplate":"agent.missionTemplatizedContent_EpicArcTalkToAgentMission"}""";
+                foreach (int mission in startingMissions)
+                {
+                    string key = mission.ToString(CultureInfo.InvariantCulture);
+                    catalog.Database.ExecuteSql($"INSERT OR REPLACE INTO SourceRecord VALUES ('client/missions',{key},{root})");
+                }
+            }
+        );
+
+    private static void GrantStarterStanding(MissionFixture fixture, long agent)
+    {
+        var directory = fixture.Services.GetRequiredService<INpcDirectory>();
+        using var world = LiveWorld.Find(fixture.Db.Path)!.Economy.Begin(new(pilots: [Pilot]));
+        world.Add(
+            new SavedNpcStanding
+            {
+                PilotId = Pilot,
+                SourceId = directory.Agent(agent)!.CorporationId,
+                Value = 8,
+            }
+        );
+        world.Commit();
     }
 
     private static (List<object?> Actions, Dictionary<string, object?> Flags) Conversation(PilotCallResult result)

@@ -16,9 +16,9 @@ internal static class EpicArcCatalog
 {
     private const int TheBloodStainedStars = 29;
     private const int Penumbra = 40;
-    private const int Wildfire = 48;
-    private const int RightToRule = 52;
-    private const int Syndication = 53;
+    private const int RightToRule = 48;
+    private const int Syndication = 52;
+    private const int Wildfire = 53;
     private const int SmashAndGrab = 55;
     private const int AngelSound = 56;
     private const int FracturedLegacy = 128;

@@ -98,24 +98,40 @@ internal sealed partial class PilotMissionStore
         return access with { Allowed = false, Reason = reason };
     }
 
-    private static MissionProfile EpicArcOfferProfile(
+    private static (EpicArcNode Stage, EpicArcReplay? Replay)? FindEpicArcOffer(
         WorldAction world,
         CatalogDbContext catalog,
-        Pilot pilot,
-        CatalogAgent agent,
+        long pilotId,
+        long agentId,
         long now
     )
     {
-        var history = EpicArcHistory(world, pilot.Id);
-        foreach (var arc in EpicArcCatalog.ForAgent(catalog, agent.Id))
+        var history = EpicArcHistory(world, pilotId);
+        foreach (var arc in EpicArcCatalog.ForAgent(catalog, agentId))
         {
             var last = history.FirstOrDefault(row => arc.Nodes.ContainsKey(row.MissionId));
-            if (EpicArcRequest(arc, last, agent.Id, now) is { } offer)
+            if (EpicArcRequest(arc, last, agentId, now) is { } offer)
             {
-                return MissionCatalog.Find(catalog, offer.Id);
+                return (offer, last is { State: MissionState.Completed } ? new(last.Id, offer.Id) : null);
             }
         }
-        throw new InvalidDataException("This agent has no epic arc assignment for you.");
+        return null;
+    }
+
+    public bool IsPendingEpicArcReplay(long pilotId, long agentId, int missionId)
+    {
+        if (LiveWorld.Find(database.Path) is not { } live)
+        {
+            return false;
+        }
+        using CatalogDbContext catalog = new(database.CatalogPath);
+        return live.Economy.Inspect(world => FindEpicArcOffer(world, catalog, pilotId, agentId, Now)?.Replay?.EntryMissionId == missionId);
+    }
+
+    public MissionUpdate ConfirmEpicArcReplay(long pilotId, long agentId, long completedOfferId)
+    {
+        var live = LiveWorld.Find(database.Path) ?? throw new InvalidDataException("Epic arcs require the resident world.");
+        return ActResident(live, pilotId, agentId, MissionAction.Request, null, completedReplayOfferId: completedOfferId);
     }
 
     private static EpicArcNode? HandoffTarget(CatalogDbContext catalog, EpicArc arc, int missionId) =>

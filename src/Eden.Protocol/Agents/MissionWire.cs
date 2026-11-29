@@ -62,10 +62,12 @@ internal sealed record MissionConversation(MissionOffer? Offer, string Event, st
     private const int DefaultFailed = 236695;
     private const int DefaultQuit = 236800;
     private const int DefaultCompleted = 635087;
+    private const int ConfirmArcRestart = 236718;
 
     internal long? ReplayDelay { get; init; }
     internal bool SuppressRequest { get; init; }
     internal bool HasContinuation { get; init; }
+    internal EpicArcReplay? ReplayConfirmation { get; init; }
     internal IReadOnlyList<EpicArcChoice> EpicChoices { get; init; } = [];
 
     internal static object?[] Action(MissionOffer offer, MissionAction action) =>
@@ -74,7 +76,12 @@ internal sealed record MissionConversation(MissionOffer? Offer, string Event, st
     public override object ToBlue()
     {
         List<object?> actions = [];
-        if (Offer?.State == MissionState.Offered)
+        if (ReplayConfirmation is { } replay)
+        {
+            actions.Add(new EpicArcReplayAction(replay.CompletedOfferId, EpicArcReplayChoice.Yes).Button());
+            actions.Add(new EpicArcReplayAction(replay.CompletedOfferId, EpicArcReplayChoice.No).Button());
+        }
+        else if (Offer?.State == MissionState.Offered)
         {
             actions.Add(Action(Offer, Offer.RemoteAccept && !Offer.AtAgentLocation ? MissionAction.AcceptRemotely : MissionAction.Accept));
             actions.Add(Action(Offer, MissionAction.Defer));
@@ -130,7 +137,9 @@ internal sealed record MissionConversation(MissionOffer? Offer, string Event, st
         // Pinned OldMissionController.update_mission unpacks ((message, actions), lastActionInfo).
         // A message is (localization ID or literal text, catalog mission ID).
         object?[] message =
-            Offer is { } offer && (!SuppressRequest || Event.Length != 0) ? [AgentSays(offer), offer.MissionId] : [Greeting, null];
+            ReplayConfirmation is { } confirmation ? [ConfirmArcRestart, confirmation.EntryMissionId]
+            : Offer is { } offer && (!SuppressRequest || Event.Length != 0) ? [AgentSays(offer), offer.MissionId]
+            : [Greeting, null];
         return new object?[] { new object?[] { message, actions }, last };
     }
 

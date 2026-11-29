@@ -70,6 +70,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Agent missions and research
 
+- [Confirming Epic Arc replays](protocol/agents.md#confirming-epic-arc-replays--november-29-2026)
 - [Authored mission dialogue](protocol/agents.md#authored-mission-dialogue--november-29-2026)
 - [Quit confirmation at mission agents](protocol/agents.md#quit-confirmation-at-mission-agents--november-29-2026)
 - [Repeat Epic Arc entry declines](protocol/agents.md#repeat-epic-arc-entry-declines--november-29-2026)

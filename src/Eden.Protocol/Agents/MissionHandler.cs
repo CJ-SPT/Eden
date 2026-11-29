@@ -206,6 +206,20 @@ internal sealed partial class MissionHandler(
                 {
                     throw new InvalidDataException("Invalid mission action token.");
                 }
+                if (EpicArcReplayAction.Read(token) is { } replay)
+                {
+                    if (agent.Type != AgentType.EpicArc)
+                    {
+                        throw new InvalidDataException("Choose a replay from the starting agent's conversation.");
+                    }
+                    if (replay.Choice == EpicArcReplayChoice.No)
+                    {
+                        return Conversation(pilotId, agent, missions.Current(pilotId, agentId), "");
+                    }
+                    var update = missions.ConfirmEpicArcReplay(pilotId, agentId, replay.CompletedOfferId);
+                    Notify(context, agentId, update);
+                    return UpdatedConversation(pilotId, agent, update);
+                }
                 if (EpicArcChoiceAction.Read(token) is { } selected)
                 {
                     if (agent.Type != AgentType.EpicArc)
@@ -246,6 +260,10 @@ internal sealed partial class MissionHandler(
                         share ? missions.CompleteWithFleet(pilotId, agentId, instanceId, remote)
                         : localQuit ? missions.QuitAtAgent(pilotId, agentId, instanceId)
                         : missions.Act(pilotId, agentId, operation, instanceId == 0 ? null : instanceId);
+                    if (update.ReplayConfirmation is { } confirmation)
+                    {
+                        return new MissionConversation(null, "", "") { ReplayConfirmation = confirmation };
+                    }
                     Notify(context, agentId, update);
                     if (
                         agent.Type == AgentType.Heraldry
@@ -332,11 +350,18 @@ internal sealed partial class MissionHandler(
             }
             if (method == "GetMissionKeywords")
             {
-                return
-                    args is [long and > 0 and <= int.MaxValue and var content]
-                    && missions.Current(pilotId, agentId, (int)content) is { } keywordOffer
-                    ? new MissionKeywords(keywordOffer)
-                    : new PilotCallResult.Failure("Choose a mission this agent issued to you.");
+                if (args is [long and > 0 and <= int.MaxValue and var content])
+                {
+                    if (missions.Current(pilotId, agentId, (int)content) is { } keywordOffer)
+                    {
+                        return new MissionKeywords(keywordOffer);
+                    }
+                    if (agent.Type == AgentType.EpicArc && missions.IsPendingEpicArcReplay(pilotId, agentId, (int)content))
+                    {
+                        return new EpicArcReplayKeywords(pilotId);
+                    }
+                }
+                return new PilotCallResult.Failure("Choose a mission this agent issued to you.");
             }
             var offer = missions.Current(pilotId, agentId);
             if (method == "GetMissionBriefingInfo" && args.Length == 0)

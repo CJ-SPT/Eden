@@ -91,7 +91,7 @@ internal sealed partial class PilotMissionStore
                 {
                     AgentType.Research => ResearchMissionProfile(world, catalog, pilot, agent, now),
                     AgentType.Career => CareerOfferProfile(world, catalog, pilot, agent, now),
-                    AgentType.EpicArc => EpicArcOfferProfile(world, catalog, pilot, agent, now),
+                    AgentType.EpicArc => throw new InvalidDataException("Choose the available epic arc stage before issuing an offer."),
                     _ => profiles[sequence % profiles.Length],
                 }
             );
