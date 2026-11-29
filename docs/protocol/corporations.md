@@ -1815,8 +1815,11 @@ The client applies the live update through `CorporationsO.OnCorporationChanged`.
 `BaseCorpObject.GetAddRemoveFromChange` classifier (64–158) treats an all-None previous side as an insertion and an
 all-None new side as a removal. A first rename from localized defaults supplied an insertion-shaped partial delta.
 The corporation cache rejected it because the update lacked the complete DBRow (39–91). Clearing every name could
-also remove the cached row. Nullable-only updates now carry the unchanged `corporationID` pair, so both the CEO's
-and current members' caches apply the changes to the existing row.
+also remove the cached row. The follow-up log exposed a second client quirk: any `corporationID` key in the change
+dictionary makes `OnCorporationChanged` assign into `cfg.corptickernames.data`, whose rows are tuples, raising
+`TypeError`. Nullable-only detail updates and alliance changes now carry an unchanged `description` pair instead.
+This keeps the classifier in update mode without touching the static corporation row, so both the CEO's and
+current members' caches apply changes to the existing corporation.
 
 The signed archive SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
 Local EVE.js 261108.1 `corpRegistryRuntime.js` (`41d691387ff4`) also uses fourteen positional fields.
@@ -1827,6 +1830,10 @@ nullable so the pinned client can use localized labels. [Corporation divisions](
 passed in the combined five-case exact run. It replays the pinned classifier against the CEO and member updates
 after both a first save and a clear, and checks that an ordinary member cannot edit names. The build took 15.83 seconds
 and the tests took 9.70 seconds.
+
+**November 29 follow-up validation.** The exact division-name and alliance-affiliation regressions passed **2 tests**.
+Both verify that `corporationID` is absent from deltas and the unchanged description pair remains non-null. Formatting
+verification passed for **3,379 files** and `git diff --check` passed.
 
 ## Persistent corporation administration
 

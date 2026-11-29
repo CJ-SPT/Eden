@@ -134,8 +134,8 @@ internal sealed record CorporationDetailsChanged(CorporationAdministrationChange
                 .ToDictionary(p => p.Key, p => (object?)new object?[] { before[p.Key], p.Value });
             if (changes.Count > 0 && (changes.Keys.All(key => before[key] is null) || changes.Keys.All(key => after[key] is null)))
             {
-                // The client treats all-None old or new values as insertion or removal, respectively.
-                changes.Add("corporationID", new object?[] { Change.CorporationId, Change.CorporationId });
+                // Keep null transitions classified as updates without changing the client's static corporation row.
+                changes["description"] = new object?[] { before["description"], after["description"] };
             }
             return [Change.CorporationId, changes];
         }
