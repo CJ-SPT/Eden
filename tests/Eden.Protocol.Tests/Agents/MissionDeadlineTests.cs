@@ -155,7 +155,7 @@ public sealed class MissionDeadlineTests
 
         await LiveWorld.Find(f.Db.Path)!.FlushAsync();
         f.StopResident();
-        InboxNotification? firstNotice = null;
+        InboxNotification firstNotice;
         using (var reopened = ServerServices.Build(new(f.Db.Path), f.Clock, liveWorld: true))
         {
             var live = reopened.GetRequiredService<LiveWorld>();
@@ -166,6 +166,7 @@ public sealed class MissionDeadlineTests
                 f.Clock.UtcNow = DateTimeOffset.FromFileTime(offer.ExpiresAt);
                 ticks.Advance();
                 AssertStored(live, expired: false);
+                Assert.Empty(inbox.Read(pilot, new(Group: InboxGroup.Agents)));
             }
 
             f.Clock.UtcNow = DateTimeOffset.FromFileTime(mission.ExpiresAt - 1);
@@ -176,11 +177,11 @@ public sealed class MissionDeadlineTests
             f.Clock.UtcNow = DateTimeOffset.FromFileTime(mission.ExpiresAt);
             ticks.Advance();
             AssertStored(live, expired: true);
-            firstNotice = ReadOfferExpiryNotice(inbox, mission, expected: !accepted);
+            firstNotice = ReadDeadlineNotice(inbox, mission);
             f.Clock.AdvanceWallTime(TimeSpan.FromSeconds(1));
             ticks.Advance();
             AssertStored(live, expired: true);
-            Assert.Equal(firstNotice, ReadOfferExpiryNotice(inbox, mission, expected: !accepted));
+            Assert.Equal(firstNotice, ReadDeadlineNotice(inbox, mission));
             Assert.Empty(reopened.GetRequiredService<IPilotMail>().Sync(pilot, null, 0).New);
             await live.FlushAsync();
         }
@@ -188,7 +189,7 @@ public sealed class MissionDeadlineTests
         using var restored = ServerServices.Build(new(f.Db.Path), f.Clock, liveWorld: true);
         restored.GetRequiredService<IMissionExpiryTicks>().Advance();
         AssertStored(restored.GetRequiredService<LiveWorld>(), expired: true);
-        Assert.Equal(firstNotice, ReadOfferExpiryNotice(restored.GetRequiredService<IPilotInbox>(), mission, expected: !accepted));
+        Assert.Equal(firstNotice, ReadDeadlineNotice(restored.GetRequiredService<IPilotInbox>(), mission));
 
         void AssertStored(LiveWorld live, bool expired) =>
             live.Economy.Inspect(world =>
@@ -300,6 +301,7 @@ public sealed class MissionDeadlineTests
         tracker.Advance(f.Context);
         Assert.Equal(offer.State, f.Missions.Current(pilot, agent)!.State);
         Assert.Empty(f.Context.Notifications.OfType<AgentMissionChanged>());
+        Assert.Empty(inbox.Read(pilot, new(Group: InboxGroup.Agents)));
 
         var live = LiveWorld.Find(f.Db.Path)!;
         f.Clock.UtcNow = deadline;
@@ -328,31 +330,37 @@ public sealed class MissionDeadlineTests
         Assert.Empty(f.Missions.Journal(pilot));
         inboxHandler.Advance(f.Context);
         inboxHandler.Advance(f.Context);
-        var notice = ReadOfferExpiryNotice(inbox, offer, expected: !accepted);
-        var delivered = f.Context.Notifications.OfType<InboxNotificationReceived>();
-        if (notice is null)
+        var notice = ReadDeadlineNotice(inbox, offer);
+        long type = accepted ? 72 : 71;
+        var received = Assert.Single(f.Context.Notifications.OfType<InboxNotificationReceived>());
+        Assert.Equal("OnNotificationReceived", received.Name);
+        var args = BlueRead.Tuple(BlueMarshal.Decode(BlueMarshal.Encode(received.Arguments)), 5);
+        Assert.Equal(notice.Id, args[0]);
+        Assert.Equal(type, args[1]);
+        Assert.Equal(agent, args[2]);
+        Assert.Equal(offer.ExpiresAt, args[3]);
+
+        var history = Assert.IsType<List<object?>>(
+            MissionFixture.Reply(f.Call("notificationMgr", "GetByGroupID", [(long)InboxGroup.Agents]))
+        );
+        var row = BlueRead.Fields(Assert.IsType<BlueInstance>(Assert.Single(history)).State);
+        Assert.Equal(notice.Id, row["notificationID"]);
+        Assert.Equal(type, row["typeID"]);
+        Assert.Equal(agent, row["senderID"]);
+        Assert.Equal(pilot, row["receiverID"]);
+        Assert.Equal(offer.ExpiresAt, row["created"]);
+        Assert.Equal(false, row["processed"]);
+        var pushedData = BlueRead.Fields(args[4]);
+        var historyData = BlueRead.Fields(row["data"]);
+        if (accepted)
         {
-            Assert.Empty(delivered);
+            Assert.Empty(pushedData);
+            Assert.Empty(historyData);
         }
         else
         {
-            var received = Assert.Single(delivered);
-            Assert.Equal("OnNotificationReceived", received.Name);
-            var args = BlueRead.Tuple(BlueMarshal.Decode(BlueMarshal.Encode(received.Arguments)), 5);
-            Assert.Equal(notice.Id, args[0]);
-            Assert.Equal(71L, args[1]);
-            Assert.Equal(agent, args[2]);
-            Assert.Equal(offer.ExpiresAt, args[3]);
-            AssertOfferExpiryPayload(notice, BlueRead.Fields(args[4]));
-
-            var history = Assert.IsType<List<object?>>(
-                MissionFixture.Reply(f.Call("notificationMgr", "GetByGroupID", [(long)InboxGroup.Agents]))
-            );
-            var row = BlueRead.Fields(Assert.IsType<BlueInstance>(Assert.Single(history)).State);
-            Assert.Equal(notice.Id, row["notificationID"]);
-            Assert.Equal(71L, row["typeID"]);
-            Assert.Equal(false, row["processed"]);
-            AssertOfferExpiryPayload(notice, BlueRead.Fields(row["data"]));
+            AssertOfferExpiryPayload(notice, pushedData);
+            AssertOfferExpiryPayload(notice, historyData);
         }
         Assert.Empty(f.Services.GetRequiredService<IPilotMail>().Sync(pilot, null, 0).New);
         tracker.Advance(f.Context);
@@ -379,23 +387,34 @@ public sealed class MissionDeadlineTests
         var reply = Assert.IsType<object?[]>(MissionFixture.Reply(f.Call($"@agent:{offer.Agent.Id}", "DoAction", [token])));
         Assert.Equal(true, BlueRead.Fields(reply[1])["missionFailed"]);
         AssertExpiryNotice(f, offer.Agent.Id);
+        var inbox = f.Services.GetRequiredService<IPilotInbox>();
+        var notice = ReadDeadlineNotice(inbox, offer);
 
         tracker.Advance(f.Context);
         Assert.Single(f.Context.Notifications.OfType<AgentMissionChanged>());
+        Assert.Equal(notice, ReadDeadlineNotice(inbox, offer));
     }
 
-    [Fact]
-    public void DeclinedOfferDoesNotPostExpiryNotice()
+    [Theory]
+    [InlineData(MissionAction.Decline, MissionState.Declined)]
+    [InlineData(MissionAction.Quit, MissionState.Quit)]
+    public void ManualMissionClosureDoesNotPostDeadlineNotice(MissionAction action, MissionState state)
     {
         using var f = Create(2912, 1);
         const long pilot = MissionFixture.PilotId;
         var offer = f.Request();
-        var declined = f.Missions.Act(pilot, offer.Agent.Id, MissionAction.Decline, offer.Id);
-        Assert.Equal(MissionState.Declined, declined.Offer!.State);
+        if (action == MissionAction.Quit)
+        {
+            offer = f.Accept(offer);
+        }
+        var closed = f.Missions.Act(pilot, offer.Agent.Id, action, offer.Id);
+        Assert.Equal(state, closed.Offer!.State);
+        var inbox = f.Services.GetRequiredService<IPilotInbox>();
+        Assert.Empty(inbox.Read(pilot, new(Group: InboxGroup.Agents)));
 
         f.Clock.UtcNow = DateTimeOffset.FromFileTime(offer.ExpiresAt);
         f.Services.GetRequiredService<IMissionExpiryTicks>().Advance();
-        Assert.Empty(f.Services.GetRequiredService<IPilotInbox>().Read(pilot, new(Group: InboxGroup.Agents)));
+        Assert.Empty(inbox.Read(pilot, new(Group: InboxGroup.Agents)));
         Assert.Empty(f.Services.GetRequiredService<IPilotMail>().Sync(pilot, null, 0).New);
     }
 
@@ -510,25 +529,23 @@ public sealed class MissionDeadlineTests
         Assert.Throws<InvalidDataException>(() => MissionRules.Lifetime(minutes));
     }
 
-    private static InboxNotification? ReadOfferExpiryNotice(IPilotInbox inbox, MissionOffer offer, bool expected)
+    private static InboxNotification ReadDeadlineNotice(IPilotInbox inbox, MissionOffer mission)
     {
         const long pilot = MissionFixture.PilotId;
-        var history = inbox.Read(pilot, new(Group: InboxGroup.Agents));
-        if (!expected)
-        {
-            Assert.Empty(history);
-            return null;
-        }
-        var notice = Assert.Single(history);
-        Assert.Equal(InboxNotificationType.MissionOfferExpired, notice.Type);
-        Assert.Equal(offer.Agent.Id, notice.SenderId);
+        var notice = Assert.Single(inbox.Read(pilot, new(Group: InboxGroup.Agents)));
+        bool accepted = mission.State == MissionState.Accepted;
+        Assert.Equal(accepted ? InboxNotificationType.MissionTimedOut : InboxNotificationType.MissionOfferExpired, notice.Type);
+        Assert.Equal(mission.Agent.Id, notice.SenderId);
         Assert.Equal(pilot, notice.ReceiverId);
-        Assert.Equal(offer.ExpiresAt, notice.Created);
+        Assert.Equal(mission.ExpiresAt, notice.Created);
         Assert.False(notice.Processed);
         Assert.False(notice.Deleted);
-        var content = Assert.IsType<MissionOfferExpirationContent>(notice.MissionOfferExpiration);
-        Assert.False(string.IsNullOrWhiteSpace(content.Header));
-        Assert.False(string.IsNullOrWhiteSpace(content.Body));
+        if (!accepted)
+        {
+            var content = Assert.IsType<MissionOfferExpirationContent>(notice.MissionOfferExpiration);
+            Assert.False(string.IsNullOrWhiteSpace(content.Header));
+            Assert.False(string.IsNullOrWhiteSpace(content.Body));
+        }
         return notice;
     }
 

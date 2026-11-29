@@ -82,13 +82,15 @@ public sealed class EpicArcProgressionTests
         Assert.Equal(update.Continuation.Id, Assert.Single(fixture.Missions.Journal(Pilot)).Id);
     }
 
-    [Fact]
-    public void FiniteEpicOfferExpiresWithoutAnAgentNotification()
+    [Theory]
+    [InlineData(MissionState.Offered)]
+    [InlineData(MissionState.Accepted)]
+    public void FiniteEpicMissionExpiresWithoutAnAgentNotification(MissionState state)
     {
         using var fixture = Create();
         var live = LiveWorld.Find(fixture.Db.Path)!;
         long deadline = fixture.Clock.Now + TimeSpan.FromDays(1).Ticks;
-        long offer = Seed(live, Root, StartingAgent, MissionState.Offered, fixture.Clock.Now, expiresAt: deadline);
+        long offer = Seed(live, Root, StartingAgent, state, fixture.Clock.Now, expiresAt: deadline);
         fixture.Clock.UtcNow = DateTimeOffset.FromFileTime(deadline);
         fixture.Services.GetRequiredService<IMissionExpiryTicks>().Advance();
 
@@ -100,7 +102,10 @@ public sealed class EpicArcProgressionTests
             return true;
         });
         var inbox = fixture.Services.GetRequiredService<IPilotInbox>();
-        Assert.DoesNotContain(inbox.Read(Pilot, new()), item => item.Type == InboxNotificationType.MissionOfferExpired);
+        Assert.DoesNotContain(
+            inbox.Read(Pilot, new()),
+            item => item.Type is InboxNotificationType.MissionOfferExpired or InboxNotificationType.MissionTimedOut
+        );
     }
 
     private static MissionFixture Create() =>

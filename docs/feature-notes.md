@@ -97,8 +97,10 @@ and bonus assignments with agent inbox invitations. Storyline agents send inbox 
 an offer. Mission progress, direct mission penalties, and capped derived faction changes for ordinary storylines persist
 through resident checkpoints.
 [Storyline inbox delivery](protocol/agents.md#storyline-offer-inbox-mail--november-29-2026)
-An unaccepted mission offer that expires while the pilot is offline appears in the Agents group of Notification History.
-Epic arc agents are exempt. [Expired offer history](protocol/agents.md#expired-mission-offer-history--november-29-2026)
+Expired offers and accepted mission timeouts appear in the Agents group of Notification History, including while the pilot is offline.
+Epic arc agents are exempt.
+[Expired offer history](protocol/agents.md#expired-mission-offer-history--november-29-2026) ·
+[Accepted mission timeout history](protocol/agents.md#accepted-mission-timeout-history--november-29-2026)
 The station Agents tab checks Event agents against the pilot's current mission and Eden's supported assignments.
 [Nine epic arcs](missions.md#epic-arcs) offer branching progression, cross-agent handoffs and a 90-day replay interval.
 [Supported missions](missions.md) · [Agent and research records](protocol/agents.md)

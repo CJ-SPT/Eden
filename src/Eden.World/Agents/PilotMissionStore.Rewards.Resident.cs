@@ -112,12 +112,9 @@ internal sealed partial class PilotMissionStore
     {
         if (mission.ClosedAt is null && now >= mission.ExpiresAt)
         {
-            bool expiredOffer = mission.State == MissionState.Offered;
-            if (
-                mission.State == MissionState.Accepted
-                && world is EconomyTransaction
-                && NpcDirectory.Agent(catalog, mission.AgentId) is { } agent
-            )
+            MissionState state = mission.State;
+            var agent = world is EconomyTransaction ? NpcDirectory.Agent(catalog, mission.AgentId) : null;
+            if (state == MissionState.Accepted && agent is not null)
             {
                 var changes = standings ?? [];
                 ApplyMissionPenalty(world, catalog, agent, mission, StandingEvent.AgentMissionFailed, now, changes);
@@ -130,13 +127,15 @@ internal sealed partial class PilotMissionStore
                 }
             }
             Close(world, mission, MissionState.Failed, now);
-            if (
-                expiredOffer
-                && world is EconomyTransaction
-                && NpcDirectory.Agent(catalog, mission.AgentId) is { Type: not AgentType.EpicArc }
-            )
+            if (state is MissionState.Offered or MissionState.Accepted && agent is { Type: not AgentType.EpicArc })
             {
-                PilotInboxStore.AddMissionOfferExpiration(world, mission.AgentId, mission.PilotId, now);
+                PilotInboxStore.AddMissionDeadlineNotice(
+                    world,
+                    mission.AgentId,
+                    mission.PilotId,
+                    now,
+                    accepted: state == MissionState.Accepted
+                );
             }
             if (standings is null && LiveWorld.Find(world.WorldPath)?.MissionExpiryEvents is { } events)
             {

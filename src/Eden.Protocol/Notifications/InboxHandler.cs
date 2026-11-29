@@ -341,6 +341,7 @@ internal sealed record InboxNotificationReply(InboxNotification Notification) : 
         : notification.CorporationWar is { } war ? new InboxCorporationWarData(notification.Type, war, notification.Created)
         : notification.MedalAward is { } medal ? new InboxMedalAwardData(medal)
         : notification.MissionOfferExpiration is { } expiration ? new InboxMissionOfferExpirationData(expiration)
+        : notification.Type == InboxNotificationType.MissionTimedOut ? BlueEmpty.Dictionary
         : notification.CorporationApplication is { } application ? new InboxCorporationApplicationData(application)
         : new InboxContactData(notification.Content);
 

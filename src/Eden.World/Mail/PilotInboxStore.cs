@@ -94,17 +94,21 @@ internal sealed class PilotInboxStore(WorldDatabase database, InboxChangeSignal 
             }
         );
 
-    internal static void AddMissionOfferExpiration(WorldAction world, long sender, long receiver, long time)
+    internal static void AddMissionDeadlineNotice(WorldAction world, long sender, long receiver, long time, bool accepted)
     {
-        MissionOfferExpirationContent content = new("Mission offer expired", "The time to accept my mission offer has passed.");
         world.Add(
             new SavedInboxNotification
             {
-                Type = InboxNotificationType.MissionOfferExpired,
+                Type = accepted ? InboxNotificationType.MissionTimedOut : InboxNotificationType.MissionOfferExpired,
                 SenderId = sender,
                 ReceiverId = receiver,
                 Created = time,
-                Message = JsonSerializer.Serialize(content),
+                // The timeout formatter uses client labels and the notification's outer fields.
+                Message = accepted
+                    ? ""
+                    : JsonSerializer.Serialize(
+                        new MissionOfferExpirationContent("Mission offer expired", "The time to accept my mission offer has passed.")
+                    ),
             }
         );
         PublishResident(world);
@@ -126,7 +130,9 @@ internal sealed class PilotInboxStore(WorldDatabase database, InboxChangeSignal 
         {
             null => rows,
             InboxGroup.Unread => rows.Where(n => !n.Processed),
-            InboxGroup.Agents => rows.Where(n => n.Type == InboxNotificationType.MissionOfferExpired),
+            InboxGroup.Agents => rows.Where(n =>
+                n.Type == InboxNotificationType.MissionOfferExpired || n.Type == InboxNotificationType.MissionTimedOut
+            ),
             InboxGroup.Contacts => rows.Where(n =>
                 n.Type == InboxNotificationType.ContactAdded || n.Type == InboxNotificationType.ContactEdited
             ),

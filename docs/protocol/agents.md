@@ -2,12 +2,54 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Accepted mission timeout history — November 29, 2026
+
+A finite accepted mission that reaches its completion deadline creates an Agents entry in Notification History.
+Eden saves the notice with the mission closure and standing penalty, then publishes it to connected pilots after
+commit. Offline pilots can read it when they sign in. The trigger is natural deadline settlement, and epic arc
+agents are exempt.
+
+Build 3662168 maps `notificationTypeMissionTimeoutMsg = 72` to `Notifications/subjMissionTimeout` and
+`Notifications/bodyMissionTimeout` in `notificationUtil.pyj`. The generic formatter takes sender, receiver and
+creation time from the notification itself. The subject uses the receiver's name, and an empty `data` dictionary
+lets the client display both localized labels. The pinned `code.ccp` SHA-256 is
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+
+The EVE.js `agentMissionRuntime.js` comparison, SHA-256
+`f9039040331e109b166e9e73d916e11b58c16f13b652d40ba1fa0c4838daf7fa`, closes accepted missions through the
+same deadline path used for unaccepted offers and emits the journal refresh event. EVE University documents the
+standing penalty on expiry of the completion timer. CCP's Apocrypha 1.1 notes confirm that epic arc missions have
+no expiry.
+[EVE University mission timers, revision 230834](https://wiki.eveuniversity.org/index.php?title=Missions&oldid=230834#Completion_timer) ·
+[CCP patch notes](https://www.eveonline.com/news/view/patch-notes-for-apocrypha-1.1-1)
+
+**Automated validation**
+
+The exact `BackgroundExpirySettlesOfflineMissionAtTheExactDeadline`, `AmbientExpiryNotifiesOnlyAtTheCommittedDeadline`,
+`DirectExpiryPreservesTheFailureReplyAndNotifiesOnce`, `ManualMissionClosureDoesNotPostDeadlineNotice`, and
+`FiniteEpicMissionExpiresWithoutAnAgentNotification` filters passed 10 cases in 15.03 seconds after a 12.71-second
+feature build. They cover native live and history payloads, exact deadlines, rollback, checkpoint recovery, manual
+closure and the epic arc exception.
+
+The solution built with zero warnings and errors. The dependency filter covered `MissionDeadlineTests`,
+`MissionProtocolTests`, `EpicArcProgressionTests`, `ResearchAgentTests`, `MissionStorylineProgressTests`,
+`InboxServiceTests`, and `Persistence.InboxTests`. All 138 cases passed in 71.91 seconds. The catalog and formatting
+policy suites passed 17 cases, and `Format.ps1 -Check` passed.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+Let an accepted mission reach its completion deadline while signed out. After signing in, check Notification History
+and the agent standing transaction.
+
 ## Expired mission offer history — November 29, 2026
 
 An unaccepted finite mission offer now creates one Agents entry in the pilot's Notification History when
 its deadline closes it. The closure and notice commit together. Selected sessions receive `OnNotificationReceived`
 after commit, and pilots who were offline can read the notice after signing back in. Epic arc agents are exempt.
-Accepted mission timeouts retain their existing failure handling.
 
 Build 3662168 defines `notificationTypeMissionOfferExpirationMsg = 71` in `notificationconst.pyj` and formats it
 with the `header` and `body` fields in `FormatMissionOfferExpiredNotification`. Eden sends generic Unicode
