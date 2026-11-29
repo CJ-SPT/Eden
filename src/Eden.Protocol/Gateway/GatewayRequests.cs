@@ -14,7 +14,7 @@ using Google.Protobuf.WellKnownTypes;
 
 namespace Eden.Protocol.Gateway;
 
-internal sealed record GatewayReply(HttpStatusCode Status, IMessage? Payload = null, Notice? Notification = null);
+internal sealed record GatewayReply(HttpStatusCode Status, IMessage? Payload = null, IReadOnlyList<Notice>? Notifications = null);
 
 [Injectable(InjectionType.Singleton)]
 public sealed class GatewayRequests(
@@ -121,14 +121,19 @@ public sealed class GatewayRequests(
                 type,
                 payload,
                 request.AuthoritativeContext,
+                authenticatedAccount,
                 characters,
                 corporations,
                 corporationAdministration
             )
             ?? CelestialResourceRequests.Read(type, payload, celestialResources);
-        if (reply is { Status: HttpStatusCode.OK, Notification: { } notification } && authenticatedAccount is long account)
+        if (reply is { Status: HttpStatusCode.OK, Notifications: { } notifications } && authenticatedAccount is long account)
         {
-            _pendingNotices.GetOrAdd(account, static _ => new()).Enqueue(notification);
+            var pending = _pendingNotices.GetOrAdd(account, static _ => new());
+            foreach (Notice notification in notifications)
+            {
+                pending.Enqueue(notification);
+            }
         }
         IMessage? result =
             reply?.Payload

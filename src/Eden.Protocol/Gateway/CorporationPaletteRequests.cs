@@ -16,6 +16,7 @@ internal static class CorporationPaletteRequests
         string type,
         ByteString payload,
         AuthoritativeContext? context,
+        long? account,
         ICharacterDirectory characters,
         IPlayerCorporations corporations,
         ICorporationAdministration? administration
@@ -75,10 +76,18 @@ internal static class CorporationPaletteRequests
                     {
                         return new(HttpStatusCode.Unauthorized);
                     }
+                    if (account is not long accountId || accountId <= 0)
+                    {
+                        return new(HttpStatusCode.Unauthorized);
+                    }
                     try
                     {
-                        administration.UpdatePalette((long)actor.Value, colors);
+                        administration.UpdatePalette(accountId, (long)actor.Value, colors);
                         return new(HttpStatusCode.OK, new SetResponse());
+                    }
+                    catch (UnauthorizedAccessException)
+                    {
+                        return new(HttpStatusCode.Forbidden);
                     }
                     catch (InvalidDataException)
                     {

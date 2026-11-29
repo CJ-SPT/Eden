@@ -48,8 +48,8 @@ public interface ICorporationGoals
 {
     IReadOnlyList<CorporationGoal> List(CorporationGoalOwner owner, bool includeInactive, uint? state);
     CorporationGoal Read(CorporationGoalOwner owner, Guid goalId);
-    Guid Create(CorporationGoalOwner owner, CorporationGoalDraft draft);
-    void SetCurrentProgress(CorporationGoalOwner owner, Guid goalId, ulong expected, ulong current);
+    CorporationGoal Create(CorporationGoalOwner owner, CorporationGoalDraft draft);
+    CorporationGoal? SetCurrentProgress(CorporationGoalOwner owner, Guid goalId, ulong expected, ulong current);
     void Close(CorporationGoalOwner owner, Guid goalId);
     void Delete(CorporationGoalOwner owner, Guid goalId);
     int ActiveCount(CorporationGoalOwner owner);

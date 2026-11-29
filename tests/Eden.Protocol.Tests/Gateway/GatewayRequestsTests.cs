@@ -379,10 +379,27 @@ public sealed class GatewayRequestsTests
             {
                 Goal = goalId,
                 CurrentProgress = 0,
-                NewProgress = 100,
+                NewProgress = 40,
             }
         );
         Assert.Equal(200u, progress.StatusCode);
+        var progressedNotice = Assert.Single(gateway.DrainPendingNotices(1000001)).Payload.Unpack<GoalTypes.ProgressedNotice>();
+        Assert.Equal(goalId, progressedNotice.Goal);
+        Assert.Equal(40ul, progressedNotice.CurrentProgress);
+        var completion = Send(
+            new GoalTypes.SetCurrentProgressRequest
+            {
+                Goal = goalId,
+                CurrentProgress = 40,
+                NewProgress = 100,
+            }
+        );
+        Assert.Equal(200u, completion.StatusCode);
+        Assert.Collection(
+            gateway.DrainPendingNotices(1000001).Select(notice => notice.Payload),
+            notice => Assert.Equal(goalId, notice.Unpack<GoalTypes.ProgressedNotice>().Goal),
+            notice => Assert.Equal(goalId, notice.Unpack<GoalTypes.CompletedNotice>().Goal)
+        );
         Assert.Equal(3u, Send(new GoalTypes.GetRequest { Goal = goalId }).Payload.Unpack<GoalTypes.GetResponse>().Goal.State);
         Assert.Empty(
             Send(new Protocol.Gateway.CorporationGoals.GetActiveRequest())
@@ -402,6 +419,17 @@ public sealed class GatewayRequestsTests
             Assert.Single(Send(new GoalTypes.GetAllRequest { ShowOnlyState = 3 }).Payload.Unpack<GoalTypes.GetAllResponse>().Goals).Id
         );
         Assert.Empty(Send(new GoalTypes.GetAllRequest { ShowOnlyState = 1 }).Payload.Unpack<GoalTypes.GetAllResponse>().Goals);
+
+        var closeRequest = create.Clone();
+        closeRequest.Name = "Close and delete";
+        var closeGoal = Send(closeRequest).Payload.Unpack<GoalTypes.CreateResponse>().Goal;
+        Assert.Single(gateway.DrainPendingNotices(1000001));
+        Assert.Equal(200u, Send(new GoalTypes.CloseRequest { Goal = closeGoal }).StatusCode);
+        var closedNotice = Assert.Single(gateway.DrainPendingNotices(1000001)).Payload.Unpack<GoalTypes.ClosedNotice>();
+        Assert.Equal(closeGoal, closedNotice.Goal);
+        Assert.Equal(AllianceCreationTests.Ceo, checked((long)closedNotice.Closer.Sequential));
+        Assert.Equal(200u, Send(new GoalTypes.DeleteRequest { Goal = closeGoal }).StatusCode);
+        Assert.Equal(closeGoal, Assert.Single(gateway.DrainPendingNotices(1000001)).Payload.Unpack<GoalTypes.DeletedNotice>().Goal);
 
         await world.Services.GetRequiredService<Eden.World.Runtime.LiveWorld>().FlushAsync();
         world.Services.Dispose();
@@ -470,6 +498,34 @@ public sealed class GatewayRequestsTests
                 Assert.Equal(1ul, progress.Denominator);
             }
         );
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void InactiveCorporationGoalsRejectTimespansWithMissingNestedFields(bool hasStart, bool hasDuration)
+    {
+        using TestWorld world = new(liveWorld: true);
+        _ = AllianceCreationTests.Corporation(world);
+        var span = new Protocol.Gateway.CorporationGoals.Timespan();
+        if (hasStart)
+        {
+            span.StartTime = Timestamp.FromDateTimeOffset(DateTimeOffset.UnixEpoch);
+        }
+        if (hasDuration)
+        {
+            span.Duration = Duration.FromTimeSpan(TimeSpan.FromDays(1));
+        }
+        var request = new Request
+        {
+            AuthoritativeContext = new()
+            {
+                Identity = new() { Character = new() { Sequential = checked((uint)AllianceCreationTests.Ceo) } },
+            },
+            Payload = Any.Pack(new Protocol.Gateway.CorporationGoals.GetInactiveRequest { EndedTimespan = span }),
+        };
+
+        Assert.Equal(400u, world.Services.GetRequiredService<GatewayRequests>().Handle(request, 1000001).StatusCode);
     }
 
     [Fact]
@@ -717,7 +773,10 @@ public sealed class GatewayRequestsTests
             Payload = Any.Pack(new Palette.SetRequest { Attributes = attributes }),
         };
 
-        var response = gateway.Handle(request);
+        Assert.Equal(403u, gateway.Handle(request, 1000002).StatusCode);
+        Assert.Null(world.Services.GetRequiredService<IPlayerCorporations>().Read(corporationId)!.Details.Palette);
+
+        var response = gateway.Handle(request, 1000001);
         Assert.Equal(200u, response.StatusCode);
         Assert.Equal(PaletteApi + "SetResponse", response.Payload.TypeUrl);
         Assert.Empty(response.Payload.Value);
@@ -743,7 +802,7 @@ public sealed class GatewayRequestsTests
             Identity = new ActiveIdentity { Character = new CharacterIdentifier { Sequential = 90000002 } },
         };
         request.Payload = Any.Pack(new Palette.SetRequest { Attributes = attributes });
-        Assert.Equal(403u, gateway.Handle(request).StatusCode);
+        Assert.Equal(403u, gateway.Handle(request, 1000002).StatusCode);
     }
 
     [Fact]
@@ -762,12 +821,12 @@ public sealed class GatewayRequestsTests
         var incompleteAttributes = ValidPaletteAttributes();
         incompleteAttributes.NoSecondaryColor = false;
         request.Payload = Any.Pack(new Palette.SetRequest { Attributes = incompleteAttributes });
-        Assert.Equal(400u, gateway.Handle(request).StatusCode);
+        Assert.Equal(400u, gateway.Handle(request, 1000001).StatusCode);
 
         var invalidAttributes = ValidPaletteAttributes();
         invalidAttributes.MainColor = new() { Red = 256 };
         request.Payload = Any.Pack(new Palette.SetRequest { Attributes = invalidAttributes });
-        Assert.Equal(400u, gateway.Handle(request).StatusCode);
+        Assert.Equal(400u, gateway.Handle(request, 1000001).StatusCode);
     }
 
     private static Palette.Attributes ValidPaletteAttributes() =>

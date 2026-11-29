@@ -110,18 +110,6 @@ internal sealed class RequestStream(
             if (authentication is DevelopmentIdentity identity)
             {
                 authenticatedAccount = identity.Account(authorization, out authenticationFailure);
-                if (
-                    authenticatedAccount is null
-                    && authorization.Length == 0
-                    && request.AuthoritativeContext?.AuthenticatedUser is { } fallbackUser
-                )
-                {
-                    authenticatedAccount = identity.ActiveAccount(fallbackUser.Sequential);
-                    if (authenticatedAccount is not null)
-                    {
-                        authenticationFailure = null;
-                    }
-                }
             }
             else
             {

@@ -153,23 +153,27 @@ The pinned client sends `eve_public.goal.api.CreateRequest` when a Project Manag
 now saves goal definitions, progress and lifecycle state in the resident world, with a ten-active-goal limit.
 Authenticated corporation members can read their corporation's goals; active/inactive reads are paged, and goal
 details survive checkpoints. A successful creation publishes the pinned `eve_public.goal.api.CreatedNotice` to the
-creator's character so the client refreshes its active-goal cache. Project Managers can manually set progress, close
-goals and delete them. `GetMineWithRewardsRequest` remains empty because Eden does not track contributions or issue rewards;
-requests that include reward pools are rejected with 501 rather than silently discarding the promised payouts.
+creator's character with the committed goal snapshot. Project Managers can manually set progress, close goals and
+delete them; committed changes publish the pinned `ProgressedNotice`, `CompletedNotice`, `ClosedNotice` and
+`DeletedNotice` lifecycle messages so connected clients can refresh goal state. `GetMineWithRewardsRequest` remains
+empty because Eden does not track contributions or issue rewards; requests that include reward pools are rejected
+with 501 rather than silently discarding the promised payouts.
 
 The pinned public-gateway client sends a local-development HS256 JWT signed with its `"dev"` key, not the game-login
 ticket. On loopback, Eden verifies that format and maps the token only to an account with an active, validated game
-session. The authenticated-user field is a client projection, not a credential; authorization uses the bearer account
-and verifies that the selected pilot belongs to it. If the client omits authorization metadata, Eden resolves that
-projection only when it matches an active validated game session on the loopback gateway. Context alone never grants
-access, and local-development tokens are not accepted by a remotely bound gateway. The gateway envelope preserves the
-client's tenant, authenticated-user and active-pilot fields.
-Goal-request 401 responses distinguish an unrecognized bearer, a user-context mismatch and a missing active character
-without exposing token values.
+session. The authenticated-user field is a client projection, never a credential: account-scoped handlers require a
+validated gateway credential, and mutating handlers verify that the selected pilot belongs to that account. Missing
+authorization metadata is rejected rather than resolved from client context. Local-development tokens are not
+accepted by a remotely bound gateway. The gateway envelope preserves the client's tenant, authenticated-user and
+active-pilot fields.
+Goal-request 401 responses distinguish an unrecognized or missing bearer from a missing active character without
+exposing token values.
 
-**Reference.** [EVE.js `corpGoalsProto.js`](https://github.com/evejs-emu/evejs/blob/a57aa32437710af8e2eb2e1360fbc88b8b65c42f/server/src/_secondary/express/gatewayServices/corpGoalsProto.js). The create request, response, goal attributes and `CreatedNotice` fields (`id=1`, `goal=2`) were verified against pinned client build **3662168**, including the `goalMessenger` subscription and corporation goal form.
+**Reference.** [EVE.js `corpGoalsProto.js`](https://github.com/evejs-emu/evejs/blob/a57aa32437710af8e2eb2e1360fbc88b8b65c42f/server/src/_secondary/express/gatewayServices/corpGoalsProto.js). The create request, response, goal attributes, and `CreatedNotice` (`id=1`, `goal=2`), `DeletedNotice` (`goal=1`), `ClosedNotice` (`goal=1`, `closer=2`), `CompletedNotice` (`goal=1`) and `ProgressedNotice` (`goal=1`, `current_progress=2`) fields were verified against pinned client build **3662168**, including the `goalMessenger` subscription and corporation goal form.
 
-**Automated validation.** `GatewayRequestsTests` covers creation notices, manager authorization, native response shapes, manual progress, state filters, checkpoint persistence, empty corporation reads, capacity and reward-request rejection. `GatewayTransportTests.LocalDevelopmentGatewayUsesBearerAccountForGoalAccess` covers the production HTTP/2 request and notice streams; `ProofBoundGatewayCredentialExpiresWithItsGameConnectionLease` covers session expiry.
+**Automated validation.** `GatewayRequestsTests` covers creation and lifecycle notices, palette account ownership, malformed inactive timespans, manager authorization, native response shapes, state filters, checkpoint persistence, empty corporation reads, capacity and reward-request rejection. `GatewayTransportTests.LocalDevelopmentGatewayUsesBearerAccountForGoalAccess` covers the production HTTP/2 request and notice streams, including rejection of client context without a gateway credential; `ProofBoundGatewayCredentialExpiresWithItsGameConnectionLease` covers session expiry.
+
+The focused `GatewayRequestsTests` and `LocalDevelopmentGatewayUsesBearerAccountForGoalAccess` filter matched 40 tests; all passed. Build took 14.71 seconds and tests took 15.35 seconds. `Format.ps1 -Check` passed, including the 140-character line-width check.
 
 **Live acceptance.** Not performed; agent client testing is disabled.
 

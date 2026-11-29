@@ -3,8 +3,27 @@ package eve_public.goal.api;
 option csharp_namespace = "Eden.Protocol.Gateway.Goals";
 
 import "corporation_goal.proto";
+import "public_character.proto";
 
 message CreatedNotice {
   eve_public.goal.Identifier id = 1;
   eve_public.goal.Attributes goal = 2;
+}
+
+message DeletedNotice {
+  eve_public.goal.Identifier goal = 1;
+}
+
+message ClosedNotice {
+  eve_public.goal.Identifier goal = 1;
+  eve_public.character.Identifier closer = 2;
+}
+
+message CompletedNotice {
+  eve_public.goal.Identifier goal = 1;
+}
+
+message ProgressedNotice {
+  eve_public.goal.Identifier goal = 1;
+  uint64 current_progress = 2;
 }

@@ -44,7 +44,7 @@ internal sealed class CorporationGoalStore(WorldDatabase database, TimeProvider 
             return row is null ? throw new KeyNotFoundException("Corporation goal not found.") : EffectiveState(row.Snapshot(), Now);
         });
 
-    public Guid Create(CorporationGoalOwner owner, CorporationGoalDraft draft)
+    public CorporationGoal Create(CorporationGoalOwner owner, CorporationGoalDraft draft)
     {
         draft = CorporationGoalRules.Validate(draft);
         using var world = Economy.Begin(TransactionParticipants.None);
@@ -91,10 +91,10 @@ internal sealed class CorporationGoalStore(WorldDatabase database, TimeProvider 
         var row = world.Add(new SavedCorporationGoal { Id = world.Next(Table), CorporationId = corporation.Id });
         row.Entity.Write(goal);
         world.Commit();
-        return goal.Id;
+        return goal;
     }
 
-    public void SetCurrentProgress(CorporationGoalOwner owner, Guid goalId, ulong expected, ulong current)
+    public CorporationGoal? SetCurrentProgress(CorporationGoalOwner owner, Guid goalId, ulong expected, ulong current)
     {
         using var world = Economy.Begin(TransactionParticipants.None);
         SavedCorporation corporation = RequireManager(world, owner);
@@ -114,18 +114,18 @@ internal sealed class CorporationGoalStore(WorldDatabase database, TimeProvider 
         }
         if (current == expected)
         {
-            return;
+            return null;
         }
         long now = Now;
-        row.Write(
-            before with
-            {
-                CurrentProgress = current,
-                State = current == before.DesiredProgress ? CorporationGoalState.Completed : CorporationGoalState.Active,
-                FinishedAt = current == before.DesiredProgress ? now : null,
-            }
-        );
+        CorporationGoal updated = before with
+        {
+            CurrentProgress = current,
+            State = current == before.DesiredProgress ? CorporationGoalState.Completed : CorporationGoalState.Active,
+            FinishedAt = current == before.DesiredProgress ? now : null,
+        };
+        row.Write(updated);
         world.Commit();
+        return updated;
     }
 
     public void Close(CorporationGoalOwner owner, Guid goalId)

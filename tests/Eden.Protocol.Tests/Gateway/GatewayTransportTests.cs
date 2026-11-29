@@ -291,6 +291,7 @@ public sealed class GatewayTransportTests
         };
         localRequest.Content.Headers.ContentType = new("application/grpc");
         localRequest.Headers.TE.ParseAdd("trailers");
+        localRequest.Headers.TryAddWithoutValidation("Authorization", token);
         using var localResponse = await client.SendAsync(localRequest, timeout.Token);
         Assert.Equal(HttpStatusCode.OK, localResponse.StatusCode);
         byte[] localBody = await localResponse.Content.ReadAsByteArrayAsync(timeout.Token);
@@ -298,6 +299,25 @@ public sealed class GatewayTransportTests
         int localLength = BinaryPrimitives.ReadInt32BigEndian(localBody.AsSpan(1, 4));
         Response localResult = Response.Parser.ParseFrom(localBody.AsSpan(5, localLength));
         Assert.Equal(200u, localResult.StatusCode);
+
+        using HttpRequestMessage uncredentialedRequest = new(
+            HttpMethod.Post,
+            new Uri(new Uri(Assert.Single(app.Urls)), "/eve_public.gateway.Requests/Send")
+        )
+        {
+            Version = HttpVersion.Version20,
+            VersionPolicy = HttpVersionPolicy.RequestVersionExact,
+            Content = new ByteArrayContent(Frame(CreateRequest(1000001, name: "Context without credential"))),
+        };
+        uncredentialedRequest.Content.Headers.ContentType = new("application/grpc");
+        uncredentialedRequest.Headers.TE.ParseAdd("trailers");
+        using var uncredentialedResponse = await client.SendAsync(uncredentialedRequest, timeout.Token);
+        Assert.Equal(HttpStatusCode.OK, uncredentialedResponse.StatusCode);
+        byte[] uncredentialedBody = await uncredentialedResponse.Content.ReadAsByteArrayAsync(timeout.Token);
+        int uncredentialedLength = BinaryPrimitives.ReadInt32BigEndian(uncredentialedBody.AsSpan(1, 4));
+        Response uncredentialedResult = Response.Parser.ParseFrom(uncredentialedBody.AsSpan(5, uncredentialedLength));
+        Assert.Equal(401u, uncredentialedResult.StatusCode);
+        Assert.Equal("The gateway request did not include authorization metadata.", uncredentialedResult.StatusMessage);
 
         using OpenStreamContent noticeBody = new();
         using HttpRequestMessage noticeRequest = new(

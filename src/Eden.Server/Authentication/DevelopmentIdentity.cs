@@ -128,16 +128,6 @@ internal sealed class DevelopmentIdentity(TimeProvider clock, LauncherStore acco
         }
     }
 
-    internal long? ActiveAccount(long accountId)
-    {
-        if (!IsLoopbackListener() || accountId <= 0)
-        {
-            return null;
-        }
-
-        return _gatewayCredentials.Values.Any(credential => credential.AccountId == accountId) ? accountId : null;
-    }
-
     private bool IsLoopbackListener() => IPAddress.TryParse(options.ListenAddress, out IPAddress? address) && IPAddress.IsLoopback(address);
 
     private static string? ReadString(JsonElement value, string name) =>

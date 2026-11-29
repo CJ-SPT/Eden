@@ -51,9 +51,9 @@ internal static class CorporationGoalRequests
                 GoalApi + "GetRequest" => ReadGoal(payload, owner, goals),
                 GoalApi + "GetAllRequest" => ReadAllStates(payload, owner, goals),
                 GoalApi + "GetCapacityRequest" => ReadCapacity(payload, owner, goals),
-                GoalApi + "SetCurrentProgressRequest" => SetCurrentProgress(payload, owner, goals),
-                GoalApi + "CloseRequest" => Close(payload, owner, goals),
-                GoalApi + "DeleteRequest" => Delete(payload, owner, goals),
+                GoalApi + "SetCurrentProgressRequest" => SetCurrentProgress(payload, owner, goals, clock),
+                GoalApi + "CloseRequest" => Close(payload, owner, goals, clock),
+                GoalApi + "DeleteRequest" => Delete(payload, owner, goals, clock),
                 _ => null,
             };
         }
@@ -116,8 +116,17 @@ internal static class CorporationGoalRequests
             .Where(goal => goal.State != CorporationGoalState.Active);
         if (request.EndedTimespan is { } span)
         {
+            if (span.StartTime is null || span.Duration is null)
+            {
+                throw new InvalidDataException("Choose a start time and duration for the ended timespan.");
+            }
             long start = TimestampFileTime(span.StartTime);
-            long end = checked(start + span.Duration.ToTimeSpan().Ticks);
+            TimeSpan duration = span.Duration.ToTimeSpan();
+            if (duration < TimeSpan.Zero)
+            {
+                throw new InvalidDataException("Choose a non-negative ended timespan.");
+            }
+            long end = checked(start + duration.Ticks);
             inactive = inactive.Where(goal => goal.FinishedAt is long finished && finished >= start && finished < end);
         }
         var (items, next) = Slice(inactive.ToArray(), request.Page);
@@ -140,20 +149,12 @@ internal static class CorporationGoalRequests
         {
             return new(HttpStatusCode.NotImplemented);
         }
-        Guid id = goals.Create(owner, ReadDraft(request));
-        var goalId = WriteId(id);
-        var goal = WriteAttributes(goals.Read(owner, id));
+        CorporationGoal goal = goals.Create(owner, ReadDraft(request));
+        var goalId = WriteId(goal.Id);
         return new(
             HttpStatusCode.OK,
             new GoalTypes.CreateResponse { Goal = goalId },
-            new Notice
-            {
-                Dispatched = Timestamp.FromDateTimeOffset(clock.GetUtcNow()),
-                Uuid = ByteString.CopyFrom(Guid.NewGuid().ToByteArray(bigEndian: true)),
-                InternalOrigin = "eden",
-                TargetGroup = new() { Character = checked((uint)owner.PilotId) },
-                Payload = Any.Pack(new GoalTypes.CreatedNotice { Id = goalId, Goal = goal }),
-            }
+            [Notice(owner.PilotId, new GoalTypes.CreatedNotice { Id = goalId, Goal = WriteAttributes(goal) }, clock)]
         );
     }
 
@@ -241,26 +242,75 @@ internal static class CorporationGoalRequests
         );
     }
 
-    private static GatewayReply SetCurrentProgress(ByteString payload, CorporationGoalOwner owner, ICorporationGoals goals)
+    private static GatewayReply SetCurrentProgress(
+        ByteString payload,
+        CorporationGoalOwner owner,
+        ICorporationGoals goals,
+        TimeProvider clock
+    )
     {
         var request = GoalTypes.SetCurrentProgressRequest.Parser.ParseFrom(payload);
-        goals.SetCurrentProgress(owner, ReadId(request.Goal), request.CurrentProgress, request.NewProgress);
-        return new(HttpStatusCode.OK, new GoalTypes.SetCurrentProgressResponse());
+        Guid goalId = ReadId(request.Goal);
+        CorporationGoal? updated = goals.SetCurrentProgress(owner, goalId, request.CurrentProgress, request.NewProgress);
+        if (updated is null)
+        {
+            return new(HttpStatusCode.OK, new GoalTypes.SetCurrentProgressResponse());
+        }
+        var id = WriteId(goalId);
+        List<Notice> notices =
+        [
+            Notice(owner.PilotId, new GoalTypes.ProgressedNotice { Goal = id, CurrentProgress = updated.CurrentProgress }, clock),
+        ];
+        if (updated.State == CorporationGoalState.Completed)
+        {
+            notices.Add(Notice(owner.PilotId, new GoalTypes.CompletedNotice { Goal = id }, clock));
+        }
+        return new(HttpStatusCode.OK, new GoalTypes.SetCurrentProgressResponse(), notices);
     }
 
-    private static GatewayReply Close(ByteString payload, CorporationGoalOwner owner, ICorporationGoals goals)
+    private static GatewayReply Close(ByteString payload, CorporationGoalOwner owner, ICorporationGoals goals, TimeProvider clock)
     {
         var request = GoalTypes.CloseRequest.Parser.ParseFrom(payload);
-        goals.Close(owner, ReadId(request.Goal));
-        return new(HttpStatusCode.OK, new GoalTypes.CloseResponse());
+        Guid goalId = ReadId(request.Goal);
+        goals.Close(owner, goalId);
+        return new(
+            HttpStatusCode.OK,
+            new GoalTypes.CloseResponse(),
+            [
+                Notice(
+                    owner.PilotId,
+                    new GoalTypes.ClosedNotice
+                    {
+                        Goal = WriteId(goalId),
+                        Closer = new Eden.Protocol.Gateway.PublicCharacter.Identifier { Sequential = checked((ulong)owner.PilotId) },
+                    },
+                    clock
+                ),
+            ]
+        );
     }
 
-    private static GatewayReply Delete(ByteString payload, CorporationGoalOwner owner, ICorporationGoals goals)
+    private static GatewayReply Delete(ByteString payload, CorporationGoalOwner owner, ICorporationGoals goals, TimeProvider clock)
     {
         var request = GoalTypes.DeleteRequest.Parser.ParseFrom(payload);
-        goals.Delete(owner, ReadId(request.Goal));
-        return new(HttpStatusCode.OK, new GoalTypes.DeleteResponse());
+        Guid goalId = ReadId(request.Goal);
+        goals.Delete(owner, goalId);
+        return new(
+            HttpStatusCode.OK,
+            new GoalTypes.DeleteResponse(),
+            [Notice(owner.PilotId, new GoalTypes.DeletedNotice { Goal = WriteId(goalId) }, clock)]
+        );
     }
+
+    private static Notice Notice(long pilotId, IMessage payload, TimeProvider clock) =>
+        new()
+        {
+            Dispatched = Timestamp.FromDateTimeOffset(clock.GetUtcNow()),
+            Uuid = ByteString.CopyFrom(Guid.NewGuid().ToByteArray(bigEndian: true)),
+            InternalOrigin = "eden",
+            TargetGroup = new() { Character = checked((uint)pilotId) },
+            Payload = Any.Pack(payload),
+        };
 
     private static GoalTypes.Attributes WriteAttributes(CorporationGoal goal)
     {
