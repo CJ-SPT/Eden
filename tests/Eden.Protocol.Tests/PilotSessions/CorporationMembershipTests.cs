@@ -277,6 +277,52 @@ public sealed partial class CorporationMembershipTests
     }
 
     [Fact]
+    public void BulkAggressionSettingsUseNativeSetAndExistingCorporationPreferences()
+    {
+        using TestWorld db = new(liveWorld: true);
+        PlayerCorporationTests.Prepare(db);
+        var corporations = db.Services.GetRequiredService<IPlayerCorporations>();
+        long id = corporations.Create(Ceo, PlayerCorporationTests.Details() with { FriendlyFireEnabled = true }).Corporation.Id;
+        using Client applicant = new(db, 1000002);
+        var router = applicant.Services.GetRequiredService<PilotCallRouter>();
+        var context = applicant.Context;
+
+        PilotCallResult Call(object selection, Dictionary<string, object?>? keywords = null) =>
+            router.Call(
+                context,
+                "corpmgr",
+                "GetAggressionSettingsForCorps",
+                BlueMarshal.Decode(BlueMarshal.Encode(new object?[] { selection })),
+                _ => { },
+                keywords
+            );
+        static BlueConstructor Set(params long[] ids) => new("__builtin__.set", [ids.Cast<object?>().ToList()]);
+        static Dictionary<long, object?> Decode(PilotCallResult result) =>
+            Assert.IsType<Dictionary<long, object?>>(
+                BlueMarshal.Decode(Assert.IsType<PilotCallResult.Success>(result).Reply.EncodeReply())
+            );
+
+        var results = Decode(Call(Set(id, NpcCorporation, id)));
+        Assert.Equal(new[] { (long)NpcCorporation, id }, results.Keys);
+        foreach ((long corporation, object? settings) in results)
+        {
+            var reply = Assert.IsType<BlueInstance>(settings);
+            Assert.Equal("crimewatch.corp_aggression.settings.AggressionSettings", reply.Name);
+            var scalar = router.CallWire(context, "corpmgr", "GetAggressionSettings", new object?[] { corporation }, _ => { });
+            Assert.Equal(BlueMarshal.Encode(scalar), BlueMarshal.Encode(reply));
+            var fields = BlueRead.Fields(reply.State);
+            Assert.Equal(corporation == id ? 0L : null, fields["_enableAfter"]);
+            Assert.Equal(corporation == id ? null : 0L, fields["_disableAfter"]);
+        }
+        Assert.Empty(BlueRead.Fields(BlueMarshal.Decode(Assert.IsType<PilotCallResult.Success>(Call(Set())).Reply.EncodeReply())));
+        Assert.IsType<PilotCallResult.Failure>(Call(Set(0)));
+        Assert.IsType<PilotCallResult.Failure>(Call(Set((long)int.MaxValue + 1)));
+        Assert.IsType<PilotCallResult.Failure>(Call(Set(id), new() { ["invalid"] = true }));
+        Assert.IsType<PilotCallResult.Failure>(Call(new List<object?> { id }));
+        Assert.Empty(context.Notifications);
+    }
+
+    [Fact]
     public async Task ConnectedSessionsReceiveOrderedChangesOnceAndMoveChatBeforeTheNextRequest()
     {
         TestClock clock = new();

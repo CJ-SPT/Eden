@@ -10,7 +10,7 @@
 @inventory,DestroyFitting,handler-candidate,1,src/Eden.Protocol/Docking/ShipRigHandler.cs; src/Eden.Protocol/Structures/StructureInventoryHandler.cs,eve/client/script/ui/shared/fitting/fittingSlotController.pyj:<module>.FittingSlotController.Unfit@206
 @inventory,FitFitting,handler-candidate,1,src/Eden.Protocol/Fittings/ApplyFittingHandler.cs,eve/client/script/environment/fittingSvc.pyj:<module>.fittingSvc.LoadFitting@913
 @inventory,GetAvailableTurretSlots,handler-candidate,1,src/Eden.Protocol/Docking/InventoryHandler.cs,monolith_task_tracker/client/eventHandler.pyj:<module>.EventHandler.OnHighSlotFittingChanged@93
-@inventory,GetPriceForItems,no-handler-found,1,,eve/client/script/environment/invCache.pyj:<module>.invCache.AcceptPossibleRemovalTax@157
+@inventory,GetPriceForItems,handler-candidate,1,src/Eden.Protocol/Structures/AssetSafetyHandler.cs,eve/client/script/environment/invCache.pyj:<module>.invCache.AcceptPossibleRemovalTax@157
 @inventory,GetSelfInvItem,handler-candidate,1,src/Eden.Protocol/Docking/InventoryHandler.cs,eve/client/script/environment/invCache.pyj:<module>.invCacheContainer._SetItemData@76
 @inventory,ImportExportWithPlanet,handler-candidate,2,src/Eden.Protocol/Planetary/PlanetaryInventoryHandler.cs,eve/client/script/ui/shared/planet/importExportUI.pyj:<module>.PlanetaryImportExportUI.ConfirmCommodityTransfer@222
 @inventory,List,handler-candidate,1,src/Eden.Protocol/Docking/InventoryHandler.cs,eve/client/script/environment/invCache.pyj:<module>.invCacheContainer.List@101
@@ -226,7 +226,7 @@ beyonce,CmdOrbit,handler-candidate,1,src/Eden.Protocol/Flight/FlightRequestWire.
 beyonce,CmdSelfDestructStructure,no-handler-found,1,,eve/client/script/ui/services/menuSvcExtras/menuFunctions.pyj:<module>.SelfDestructStructure@163
 beyonce,CmdSetSpeedFraction,handler-candidate,6,src/Eden.Protocol/Flight/FlightRequestWire.cs,eve/client/script/parklife/autopilot.pyj:<module>.AutoPilot.AP_ApproachDestID@34
 beyonce,CmdStargateJump,handler-candidate,3,src/Eden.Protocol/Flight/FlightRequestWire.cs,eve/client/script/parklife/autopilot.pyj:<module>.AutoPilot.Update@1088
-beyonce,CmdSteerDirection,no-handler-found,1,,eve/client/script/ui/services/flightControls.pyj:<module>.FlightControls.OnGotoDirection@24
+beyonce,CmdSteerDirection,handler-candidate,1,src/Eden.Protocol/Flight/FlightRequestWire.cs,eve/client/script/ui/services/flightControls.pyj:<module>.FlightControls.OnGotoDirection@24
 beyonce,CmdStop,handler-candidate,2,src/Eden.Protocol/Flight/FlightRequestWire.cs,eve/client/script/ui/eveCommands.pyj:<module>.EveCommandService.CmdStopShip@91
 beyonce,CmdTransferCorpAssetOwnership,no-handler-found,2,,eve/client/script/ui/services/menuSvcExtras/menuFunctions.pyj:<module>.TransferCorporationOwnership@217
 beyonce,CmdTurboDock,no-handler-found,1,,eve/client/script/ui/services/menuSvcExtras/movementFunctions.pyj:<module>.RealDock@212
@@ -440,7 +440,7 @@ corpStationMgr,MachoResolveObject,handler-candidate,1,src/Eden.Protocol/PilotSes
 corpStationMgr,MoveCorpHQHere,handler-candidate,1,src/Eden.Protocol/Corporations/CorporationHeadquartersHandler.cs,eve/client/script/ui/shared/dockedUI/controllers/stationController.pyj:<module>.StationController.SetHQ@48
 corpmgr,AuditMember,handler-candidate,1,src/Eden.Protocol/Corporations/CorporationMemberAuditHandler.cs,eve/client/script/ui/shared/neocom/corporation/corp_ui_member_auditing.pyj:<module>.CorpAuditing.ShowJournal@761
 corpmgr,GetAggressionSettings,handler-candidate,1,src/Eden.Protocol/Corporations/CorporationMembershipHandler.cs,eve/client/script/ui/services/corporation/base_corporation.pyj:<module>.Corporation.GetAggressionSettings@38
-corpmgr,GetAggressionSettingsForCorps,no-handler-found,1,,eve/client/script/ui/services/corporation/base_corporation.pyj:<module>.Corporation.GetAggressionSettingsForCorps@98
+corpmgr,GetAggressionSettingsForCorps,handler-candidate,1,src/Eden.Protocol/Corporations/CorporationMembershipHandler.cs,eve/client/script/ui/services/corporation/base_corporation.pyj:<module>.Corporation.GetAggressionSettingsForCorps@98
 corpmgr,GetAssetInventory,handler-candidate,8,src/Eden.Protocol/Corporations/CorporationAssetsHandler.cs,eve/client/script/ui/shared/mapView/filters/mapFilterCorpAssets.pyj:<module>.MapFilterCorpOffices._ConstructDataBySolarSystemID@12
 corpmgr,GetAssetInventoryForLocation,handler-candidate,5,src/Eden.Protocol/Corporations/CorporationAssetsHandler.cs,eve/client/script/ui/shared/neocom/corporation/corp_ui_accounts.pyj:<module>.CorpAccounts.GetSubContent@25
 corpmgr,GetCorporationIDForCharacter,handler-candidate,3,src/Eden.Protocol/Characters/HomeStationHandler.cs,eve/client/script/ui/shared/info/characterInfoWindow.pyj:<module>.CharacterInfoWindow.construct_header_character@957
@@ -490,7 +490,7 @@ dogmaIM,DestroyImplant,handler-candidate,3,src/Eden.Protocol/Characters/ImplantH
 dogmaIM,DestroyWeaponBank,handler-candidate,1,src/Eden.Protocol/Combat/WeaponBankHandler.cs,eve/client/script/dogma/clientDogmaLocation.pyj:<module>.DogmaLocation.DestroyWeaponBank@6
 dogmaIM,FullyDescribeAttribute,no-handler-found,1,,eve/client/script/environment/godma.pyj:<module>.StateManager.LogAttributeViaStateManager@151
 dogmaIM,GetAllInfo,handler-candidate,3,src/Eden.Protocol/Docking/InventoryHandler.cs,eve/client/script/dogma/clientDogmaIM.pyj:<module>.ClientDogmaInstanceManager._GetBrainForGhostFitting@52
-dogmaIM,GetRequiredSkillLevels,no-handler-found,1,,eve/devtools/script/dna.pyj:<module>.Ship.SkillCheck@159
+dogmaIM,GetRequiredSkillLevels,handler-candidate,1,src/Eden.Protocol/Skills/SkillHandler.cs,eve/devtools/script/dna.pyj:<module>.Ship.SkillCheck@159
 dogmaIM,GetTargeters,handler-candidate,1,src/Eden.Protocol/Targeting/TargetingHandler.cs,eve/client/script/environment/godma.pyj:<module>.StateManager.RefreshTargets@60
 dogmaIM,GetTargets,handler-candidate,1,src/Eden.Protocol/Targeting/TargetingHandler.cs,eve/client/script/environment/godma.pyj:<module>.StateManager.RefreshTargets@12
 dogmaIM,InitiateModuleRepair,handler-candidate,1,src/Eden.Protocol/Repair/NaniteRepairHandler.cs,eve/client/script/environment/godma.pyj:<module>.StateManager.RepairModule@24
@@ -509,9 +509,9 @@ dogmaIM,OverloadRack,handler-candidate,1,src/Eden.Protocol/Repair/OverloadHandle
 dogmaIM,PeelAndLink,handler-candidate,1,src/Eden.Protocol/Combat/WeaponBankHandler.cs,eve/client/script/dogma/clientDogmaLocation.pyj:<module>.DogmaLocation.LinkWeapons@313
 dogmaIM,RemoveTarget,handler-candidate,1,src/Eden.Protocol/Targeting/TargetingHandler.cs,eve/client/script/parklife/targetMgr.pyj:<module>.TargetMgr.UnlockTarget@24
 dogmaIM,RemoveTargetOBO,no-handler-found,1,,eve/client/script/parklife/playerOwnedTargetMgr.pyj:<module>.PlayerOwnedTargetMgr.UnLockTargetOBO@12
-dogmaIM,RemoveTargets,no-handler-found,1,,eve/client/script/parklife/targetMgr.pyj:<module>.TargetMgr.UnlockTargets@30
+dogmaIM,RemoveTargets,handler-candidate,1,src/Eden.Protocol/Targeting/TargetingHandler.cs,eve/client/script/parklife/targetMgr.pyj:<module>.TargetMgr.UnlockTargets@30
 dogmaIM,SetModuleOnline,handler-candidate,1,src/Eden.Protocol/Docking/InventoryHandler.cs,eve/client/script/dogma/clientDogmaLocation.pyj:<module>.DogmaLocation.OnlineModule@41
-dogmaIM,ShipOnlineModules,no-handler-found,1,,eve/client/script/environment/godma.pyj:<module>.Godma.ShipOnlineModules@9
+dogmaIM,ShipOnlineModules,handler-candidate,1,src/Eden.Protocol/Docking/InventoryHandler.cs,eve/client/script/environment/godma.pyj:<module>.Godma.ShipOnlineModules@9
 dogmaIM,StopModuleRepair,handler-candidate,1,src/Eden.Protocol/Repair/NaniteRepairHandler.cs,eve/client/script/environment/godma.pyj:<module>.StateManager.StopRepairModule@27
 dogmaIM,StopOverload,handler-candidate,1,src/Eden.Protocol/Repair/OverloadHandler.cs,eve/client/script/environment/godma.pyj:<module>.StateManager.StopOverload@9
 dogmaIM,StopOverloadRack,handler-candidate,1,src/Eden.Protocol/Repair/OverloadHandler.cs,eve/client/script/environment/godma.pyj:<module>.StateManager.StopOverloadRack@9
@@ -704,7 +704,7 @@ invbroker,DepositPlexToVault,handler-candidate,4,src/Eden.Protocol/Docking/PlexV
 invbroker,GetContainerContents,handler-candidate,3,src/Eden.Protocol/Docking/InventoryHandler.cs,eve/client/script/environment/fittingSvc.pyj:<module>.fittingSvc.FittingDictForRemoteShip@24
 invbroker,GetDamageForCrystals,handler-candidate,1,src/Eden.Protocol/Docking/InventoryHandler.cs,eve/client/script/ui/services/inventorysvc.pyj:<module>.CrystalDamageTracker.PrimeCrystals@60
 invbroker,GetItemDescriptor,handler-candidate,1,src/Eden.Protocol/Docking/InventoryHandler.cs,eve/client/script/environment/invCache.pyj:<module>.invCache.GetItemHeader@33
-invbroker,IsMyItemAtDockableLocation,no-handler-found,1,,eve/client/script/environment/invCache.pyj:<module>.invCache.IsMyItemAtCurrentDockable@116
+invbroker,IsMyItemAtDockableLocation,handler-candidate,1,src/Eden.Protocol/Docking/InventoryHandler.cs,eve/client/script/environment/invCache.pyj:<module>.invCache.IsMyItemAtCurrentDockable@116
 invbroker,MachoBindObject,handler-candidate,2,src/Eden.Protocol/PilotSessions/PilotCallRouter.cs,eve/common/script/net/eveMoniker.pyj:<module>.GetSolarSystemInventoryMgr@18
 invbroker,MachoResolveObject,handler-candidate,2,src/Eden.Protocol/PilotSessions/PilotCallRouter.cs,eve/common/script/net/eveMoniker.pyj:<module>.GetSolarSystemInventoryMgr@18
 invbroker,SetLabel,handler-candidate,4,src/Eden.Protocol/Docking/FleetHandler.cs,eve/client/script/environment/fittingSvc.pyj:<module>.fittingSvc.LoadFitting@1042
@@ -760,13 +760,13 @@ localizationServer,UpdateLocalizationQAWrap,handler-candidate,2,src/Eden.Protoco
 loginCampaignManager,claim_reward,no-handler-found,1,,loginrewards/client/loginCampaignService.pyj:<module>.LoginCampaignService.claim_reward@31
 loginCampaignManager,get_client_campaign_state,compatibility-review,1,src/Eden.Protocol/PilotSessions/AccountCompatibilityHandler.cs,loginrewards/client/loginCampaignService.pyj:<module>.LoginCampaignService._get_campaign_state@49
 loginRewardFacilities,get_my_clone_grade,handler-candidate,1,src/Eden.Protocol/PilotSessions/SubscriptionHandler.cs,loginrewards/client/seasonalLoginCampaignService.pyj:<module>.SeasonalLoginCampaignService._get_my_clone_grade_from_sever@6
-lookupSvc,LookupCharacters,no-handler-found,2,,eve/devtools/script/svc_slash.pyj:<module>.GetCharacter@12
+lookupSvc,LookupCharacters,handler-candidate,2,src/Eden.Protocol/Characters/PlayerOwnerLookupHandler.cs,eve/devtools/script/svc_slash.pyj:<module>.GetCharacter@12
 lookupSvc,LookupCorporations,no-handler-found,1,,eve/devtools/script/svc_slash.pyj:<module>.SlashService.cmd_massstanding@247
-lookupSvc,LookupEvePlayerCharacters,no-handler-found,1,,eve/client/script/ui/shared/neocom/corporation/corp_ui_applications.pyj:<module>.InviteToCorpWnd.Search@116
+lookupSvc,LookupEvePlayerCharacters,handler-candidate,1,src/Eden.Protocol/Characters/PlayerOwnerLookupHandler.cs,eve/client/script/ui/shared/neocom/corporation/corp_ui_applications.pyj:<module>.InviteToCorpWnd.Search@116
 lookupSvc,LookupFactions,no-handler-found,1,,eve/devtools/script/svc_slash.pyj:<module>.SlashService.cmd_massstanding@299
 lookupSvc,LookupKnownLocationsByGroup,no-handler-found,1,,eve/client/script/ui/util/searchOld.pyj:<module>.__Search@490
 lookupSvc,LookupLocationsByGroup,no-handler-found,1,,eve/devtools/script/insider.pyj:<module>.InsiderService.RegionGateTest@522
-lookupSvc,LookupNoneNPCAccountOwners,no-handler-found,1,,eve/client/script/ui/shared/neocom/wallet/noneNPCAccountOwnerDialog.pyj:<module>.NoneNPCAccountOwnerDialog.Search@103
+lookupSvc,LookupNoneNPCAccountOwners,handler-candidate,1,src/Eden.Protocol/Characters/PlayerOwnerLookupHandler.cs,eve/client/script/ui/shared/neocom/wallet/noneNPCAccountOwnerDialog.pyj:<module>.NoneNPCAccountOwnerDialog.Search@103
 lookupSvc,LookupOwners,no-handler-found,2,,eve/client/script/ui/util/searchOld.pyj:<module>.SearchOwners@602
 lookupSvc,LookupPCOwners,handler-candidate,1,src/Eden.Protocol/Characters/PlayerOwnerLookupHandler.cs,eve/client/script/ui/util/searchOld.pyj:<module>.SearchOwners@572
 lookupSvc,LookupWarableCorporationsOrAlliances,handler-candidate,1,src/Eden.Protocol/Corporations/CorporationWarsHandler.cs,eve/client/script/ui/services/wars/war_cso.pyj:<module>.Wars.SearchForWarableEntity@42
@@ -1157,7 +1157,7 @@ starterShipcasterTravelMgr,CanCharacterJump,no-handler-found,1,,eve/client/scrip
 starterShipcasterTravelMgr,CmdJumpThroughStarterShipcaster,no-handler-found,1,,eve/client/script/parklife/shipcasterSvc.pyj:<module>.ShipcasterSvc.JumpThroughStarterShipcaster@40
 station,GetGuests,handler-candidate,1,src/Eden.Protocol/Docking/StationGuestHandler.cs,eve/client/script/ui/station/base.pyj:<module>.StationSvc.GetGuests@59
 stationSvc,GetAllianceSystems,handler-candidate,2,src/Eden.Protocol/Maps/MapStartupHandler.cs,eve/client/script/ui/shared/mapView/mapViewData.pyj:<module>.MapViewData.GetAllianceSolarSystems@18
-stationSvc,GetSolarSystem,no-handler-found,1,,eve/devtools/script/insider.pyj:<module>.InsiderService.RegionBunkerTest@775
+stationSvc,GetSolarSystem,handler-candidate,1,src/Eden.Protocol/Docking/StationDirectoryHandler.cs,eve/devtools/script/insider.pyj:<module>.InsiderService.RegionBunkerTest@775
 stationSvc,GetStation,handler-candidate,2,src/Eden.Protocol/Docking/StationDirectoryHandler.cs,eve/client/script/ui/shared/maps/mapSvc.pyj:<module>.MapSvc.GetStation@12
 stationSvc,GetStationItemBits,compatibility-review,1,src/Eden.Protocol/Docking/DockedCompatibilityHandler.cs,eve/client/script/ui/station/base.pyj:<module>.StationSvc.GetStationItem@39
 stationSvc,GetStationsForOwner,handler-candidate,1,src/Eden.Protocol/Docking/StationDirectoryHandler.cs,eve/client/script/ui/station/loyaltyPointStore/lpStoreSvc.pyj:<module>.LPStoreSvc.GetNearestDockableWithLPStoreForCorp@85

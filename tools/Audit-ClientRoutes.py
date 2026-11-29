@@ -68,6 +68,7 @@ INDIRECT_DISPATCH = {
     "PilotSessions/CharacterSelectionHandler.cs": ("populationCap", {"GetCharacterLoadSlot"}),
     "Planetary/PlanetaryInventoryHandler.cs": ("@inventory", {"ImportExportWithPlanet"}),
     "Reprocessing/ReprocessingHandler.cs": ("@inventory", {"Reprocess"}),
+    "Structures/AssetSafetyHandler.cs": ("@inventory", {"GetPriceForItems"}),
     "Structures/StructureInventoryHandler.cs": ("@inventory", {"DestroyFitting"}),
 }
 
@@ -482,7 +483,7 @@ def write_results(output, root, archive, inspector, module_count, code_count):
     for route in routes:
         if route["status"] == "no-handler-found":
             missing[route["service"]].append(route["method"])
-    lines = ["# Client RPC route inventory", "", f"Client build: **3662168**. Eden source: `{revision}`.", "",
+    lines = ["# Client RPC route inventory", "", f"Client build: **3662168**. Eden comparison base: `{revision}`.", "",
              f"Archive SHA-256: `{metadata['archive_sha256']}`.", "",
              f"Scanned **{module_count:,} modules** / **{code_count:,} code objects** without executing client code.", "",
              "| Classification | Unique service/method pairs |", "| --- | ---: |"]

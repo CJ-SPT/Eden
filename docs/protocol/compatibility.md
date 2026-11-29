@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Routes backed by existing Eden operations](#routes-backed-by-existing-eden-operations)
 - [Pinned client route recognition, November 29, 2026](#pinned-client-route-recognition-november-29-2026)
 - [Faction warfare map zone information, November 29, 2026](#faction-warfare-map-zone-information-november-29-2026)
 - [Corporation goal reward polling, November 29, 2026](#corporation-goal-reward-polling-november-29-2026)
@@ -27,6 +28,43 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Console logging cleanup (November 5, 2026)](#console-logging-cleanup-november-5-2026)
 - [Placeholder route implementation (November 4, 2026)](#placeholder-route-implementation-november-4-2026)
 - [Gameplay rejection dialogs, November 2, 2026](#gameplay-rejection-dialogs-november-2-2026)
+
+## Routes backed by existing Eden operations
+
+The follow-up to the pinned client audit adds dispatch for eleven MachoNet calls and two public gateway request types:
+
+| Existing capability | Routes |
+| --- | --- |
+| Flight and targeting | `beyonce.CmdSteerDirection`, `dogmaIM.RemoveTargets` |
+| Fitting and inventory | `dogmaIM.GetRequiredSkillLevels`, `dogmaIM.ShipOnlineModules`, `invbroker.IsMyItemAtDockableLocation`, bound asset safety `GetPriceForItems` |
+| Catalog geography | `stationSvc.GetSolarSystem` |
+| Corporation and character lookup | `corpmgr.GetAggressionSettingsForCorps`, `lookupSvc.LookupCharacters`, `lookupSvc.LookupEvePlayerCharacters`, `lookupSvc.LookupNoneNPCAccountOwners` |
+| Public gateway | `eve_public.achievement.reward.api.GetUnclaimedRequest`, `eve_public.user.license.api.GetRequest` |
+
+The [refreshed MachoNet comparison](../client-routes/README.md) identifies 888 handler candidates, 35 compatibility-only
+candidates and 441 pairs with no handler candidate. The [gateway comparison](../client-routes/gateway.md) identifies
+57 handler candidates and 238 request types without one. The same pinned archive supplies both runtime registries.
+
+**Automated validation**
+
+- Tool and solution restores passed. The solution build passed in 7.95 seconds with zero warnings or errors.
+- Exact route tests passed after correcting fixture assumptions about target limits, item ownership and starter fitting state.
+  The combined filter below passed all **195 tests** in **53.43 seconds**, including the corrected cases.
+- The 49.80-second MachoNet scan confirmed all eleven candidate changes, zero decode failures and an identical runtime
+  route registry. The gateway scan confirmed both adapter matches. All 20 route audit, 8 catalog policy and 9 formatting
+  policy tests passed. Style, CSharpier and line-width checks passed with the pre-existing `.artifacts` scratch tree excluded.
+
+```text
+FullyQualifiedName~FlightSessionTests|FullyQualifiedName~TargetingTests|FullyQualifiedName~PilotTrainingTests|FullyQualifiedName~GatewayRequestsTests|FullyQualifiedName~DockedServicesTests|FullyQualifiedName~StationDirectoryTests|FullyQualifiedName~CargoContainerAssemblyTests|FullyQualifiedName~AssetSafetyTests|FullyQualifiedName~CorporationMembershipTests|FullyQualifiedName~CharacterSearchTests|FullyQualifiedName~TypedCallResultTests
+```
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+None.
 
 ## Pinned client route recognition, November 29, 2026
 

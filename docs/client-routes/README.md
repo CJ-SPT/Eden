@@ -1,6 +1,6 @@
 # Client RPC route inventory
 
-Client build: **3662168**. Eden source: `2a6a934fc42f7ce2de5dc44681c90529d551a118`.
+Client build: **3662168**. Eden comparison base: `eceb7a3e88d8da981ed6ece18fb2c2fe4bd8d1be`.
 
 Archive SHA-256: `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
 
@@ -9,8 +9,8 @@ Scanned **12,789 modules** / **171,678 code objects** without executing client c
 | Classification | Unique service/method pairs |
 | --- | ---: |
 | compatibility-review | 35 |
-| handler-candidate | 877 |
-| no-handler-found | 452 |
+| handler-candidate | 888 |
+| no-handler-found | 441 |
 
 Unresolved dynamic selectors: **30**. Decode/analysis failures: **0**.
 
@@ -48,13 +48,12 @@ A source candidate may represent a different guard branch. Argument/location/rol
 | `userSvc` | 14 | `ActivateCharacterReSculpt`, `ActivateMultiTraining`, `ActivateSoulboundMultiTraining`, `CastDownvote`, `CastUpvote`, `CreateRedeemTokenQA`, `GetSessionPlaytimeMinutes`, `GetUpdatedMultiCharacterTraining`, `GetUserName`, `GetUserToken`, `InvalidateMultiCharacterTrainingCache`, `ProcessEVESessionCreated`, `ReportBot`, `ReportISKSpammer` |
 | `bountyProxy` | 13 | `AddToBounty`, `GMClearBountyCache`, `GMReimburseBounties`, `GetMyBounties`, `GetTopAllianceBounties`, `GetTopAllianceBountyHunters`, `GetTopCorpBounties`, `GetTopCorporationBountyHunters`, `GetTopPilotBounties`, `GetTopPilotBountyHunters`, `SearchAllianceBounties`, `SearchCharBounties`, `SearchCorpBounties` |
 | `seasonManager` | 13 | `challenge_is_dormant`, `claim_challenge_rewards`, `claim_goal_reward`, `fill_up_and_return_challenges_for_character`, `get_challenge`, `get_challenge_expiration_date`, `get_character_progress_by_character_id`, `get_loot_table_by_typeID`, `get_max_active_challenges`, `get_season_end_time`, `process_client_event`, `reload_fsd_data`, `select_season` |
-| `beyonce` | 11 | `AdminGetBubbleID`, `CmdAbortSelfDestructStructure`, `CmdSelfDestructStructure`, `CmdSteerDirection`, `CmdTransferCorpAssetOwnership`, `CmdTurboDock`, `GetCapacityOfSiphon`, `GetContainerExpiryDate`, `GetFleetState`, `GetOperationSpawnpointPosition`, `GetRelativity` |
 | `machoNet` | 11 | `CheckACL`, `ForwardCharacterNotification`, `GetConnectedClusterMode`, `GetConnectedClusterName`, `GetConnectionProperties`, `GetGlobalConfig`, `GetNodeFromAddress`, `GetPolarisExternalTunnelingAddress`, `NoBlock`, `ReloadClientCodeHash`, `SetGlobalConfigValue` |
+| `beyonce` | 10 | `AdminGetBubbleID`, `CmdAbortSelfDestructStructure`, `CmdSelfDestructStructure`, `CmdTransferCorpAssetOwnership`, `CmdTurboDock`, `GetCapacityOfSiphon`, `GetContainerExpiryDate`, `GetFleetState`, `GetOperationSpawnpointPosition`, `GetRelativity` |
 | `kiringMgr` | 9 | `ActivateRedeemingCode`, `GetAntiAddictionCode`, `GetEveGuardServerAddress`, `GetKiringConfiguration`, `GetSAuthAid`, `IsMonochromeStyleEnabled`, `PerformKiringServerSideAuthenticationFromCode`, `PlaceKiringOrder`, `ShouldKickCheater` |
 | `pvpFilamentMgr` | 9 | `AbyssalPVPEndGateActivation`, `GetActiveEvents`, `GetAllEvents`, `GetCharacterStatistics`, `GetLeaderboard`, `GetMostRecentEvent`, `GetNextEventDate`, `JoinPVPQueue`, `LeavePVPQueue` |
 | `essMgr` | 8 | `AttemptLinkToMainBank`, `AttemptLinkToReserveBank`, `GetMainBankTheftsForClientSolarSystem`, `GetReserveBankTheftsForClientSolarSystem`, `IsClientLinkedToReserveBank`, `RequestMainBankUnlink`, `RequestReserveBankUnlink`, `RequestUnlockReserveBank` |
 | `ingamereport` | 8 | `report_exploit_abuse`, `report_gambling`, `report_inappropriate_character_name`, `report_inappropriate_language`, `report_macro_use`, `report_offensive_mail`, `report_other`, `report_questionable_transaction` |
-| `lookupSvc` | 8 | `LookupCharacters`, `LookupCorporations`, `LookupEvePlayerCharacters`, `LookupFactions`, `LookupKnownLocationsByGroup`, `LookupLocationsByGroup`, `LookupNoneNPCAccountOwners`, `LookupOwners` |
 | `node_graph` | 8 | `process_client_blackboard_request`, `process_client_graph_message`, `qa_start_node`, `qa_stop_active_nodes`, `qa_stop_node`, `qa_stop_node_graph`, `qa_subscribe`, `qa_unsubscribe` |
 | `crateService` | 7 | `ClaimFitting`, `ClaimLoot`, `ClaimLootFromCrateStack`, `ClaimSkillBundle`, `GetCrateLocation`, `OpenCrate`, `PeekInsideFixedCrate` |
 | `keeper` | 7 | `GetLevelEditor`, `GetOperationSpawnpointSolarSystem`, `GotoRoom`, `IsOperationSite`, `MachoBindObject`, `MachoResolveObject`, `PlayDungeon` |
@@ -62,21 +61,22 @@ A source candidate may represent a different guard branch. Argument/location/rol
 | `warRegistry` | 7 | `GMActivateDefender`, `GMDeactivateDefender`, `GMExtendAllyContract`, `GMJoinDefender`, `GMSetDeclareTime`, `GMSetWarFinishTime`, `UnBind` |
 | `abyssal_content_manager` | 6 | `GenerateAbyssEncounterContent`, `GenerateContentFromExistingPlan`, `GetContentDetailsForShipLocation`, `MachoBindObject`, `MachoResolveObject`, `generate_abyss_npc_spawn_report` |
 | `contextualOfferMgr` | 6 | `TrackOfferBuyPress`, `TrackOfferClosed`, `TrackOfferDelivered`, `TrackOfferPurchased`, `TrackOfferPurchasedSeen`, `TrackOfferSeen` |
-| `dogmaIM` | 6 | `AddTargetOBO`, `FullyDescribeAttribute`, `GetRequiredSkillLevels`, `RemoveTargetOBO`, `RemoveTargets`, `ShipOnlineModules` |
 | `planetMgr` | 6 | `GMAddCommodity`, `GMConvertCommandCenter`, `GMForceInstallProgram`, `GMGetLocalDistributionReport`, `GMGetSynchedServerState`, `GMRunDepletionSim` |
 | `alert` | 5 | `BeanDelivery`, `GetLogModeForError`, `GroupBeanDelivery`, `SendClientStackTraceAlert`, `SendProxyStackTraceAlert` |
 | `authentication` | 5 | `AccruedTime`, `AmUnderage`, `Login`, `Logout`, `SetLanguageID` |
 | `dungeon` | 5 | `DEGetArchetypes`, `DEGetDungeons`, `DEGetFactions`, `DEGetRoomObjectPaletteData`, `DEGetRooms` |
+| `lookupSvc` | 5 | `LookupCorporations`, `LookupFactions`, `LookupKnownLocationsByGroup`, `LookupLocationsByGroup`, `LookupOwners` |
 | `map` | 5 | `GetConstellationLPData`, `GetCurrentSovData`, `GetDeadspaceAgentsMap`, `GetDeadspaceComplexMap`, `GetRecentSovActivity` |
-| `@inventory` | 4 | `ClearCharges`, `GetPriceForItems`, `QALockItem`, `QAUnlockItem` |
 | `XmppChatMgr` | 4 | `EnsureResourceWarsChannelExists`, `GMMute`, `GMUnmute`, `GrantChannelOwnership` |
 | `activityMgr` | 4 | `ActivitySeen`, `GetActivitiesPopState`, `GetActivityBadgeStatuses`, `SetActivitiesPopState` |
 | `charUnboundMgr` | 4 | `GetCharacterInfo`, `ToggleValidation`, `UpdateCharacterBloodline`, `UpdateCharacterGender` |
 | `i2` | 4 | `GetItem`, `IsPrimed`, `MachoBindObject`, `MachoResolveObject` |
+| `@inventory` | 3 | `ClearCharges`, `QALockItem`, `QAUnlockItem` |
 | `@systemScan` | 3 | `QAOverrideProbeExpiry`, `QAScanSites`, `SetActivityState` |
 | `bannedwords` | 3 | `check_search_words_allowed`, `check_words_allowed`, `fetch_regexes` |
 | `charMgr` | 3 | `GetCohortsForCharacter`, `GetPaperdollState`, `LogSettings` |
 | `corpRegistry` | 3 | `RegisterNewAcceptStructureSettings`, `RegisterNewAggressionSettings`, `UnBind` |
+| `dogmaIM` | 3 | `AddTargetOBO`, `FullyDescribeAttribute`, `RemoveTargetOBO` |
 | `paperDollServer` | 3 | `GetMyPaperDollData`, `UpdateExistingCharacterFull`, `UpdateExistingCharacterLimited` |
 | `planetOrbitalRegistryBroker` | 3 | `GetSettingsInfo`, `RevertOrbitalsToInterBus`, `UpdateSettings` |
 | `serviceGatewayMgr` | 3 | `qa_disable_hijack_mode`, `qa_enable_hijack_mode`, `qa_is_hijack_mode_enabled` |
@@ -117,14 +117,12 @@ A source candidate may represent a different guard branch. Argument/location/rol
 | `billMgr` | 1 | `CharPayBill` |
 | `characterEnergyMgr` | 1 | `GetMyEnergyState` |
 | `contractProxy` | 1 | `GM_ExpireContract` |
-| `corpmgr` | 1 | `GetAggressionSettingsForCorps` |
 | `debug` | 1 | `Exec` |
 | `eject` | 1 | `LaunchShipOrContainerFromWreckOrContainer` |
 | `encodedItems` | 1 | `DecodeItem` |
 | `eventLog` | 1 | `LogClientEvent` |
 | `externalQueueMgr` | 1 | `PublishProxyEvent` |
 | `fleetObjectHandler` | 1 | `LoadFleetSetup` |
-| `invbroker` | 1 | `IsMyItemAtDockableLocation` |
 | `loginCampaignManager` | 1 | `claim_reward` |
 | `mailMgr` | 1 | `PokePlayerAboutChatMsgGm` |
 | `milestoneMgr` | 1 | `ClaimRewards` |
@@ -138,7 +136,6 @@ A source candidate may represent a different guard branch. Argument/location/rol
 | `shipStanceMgr` | 1 | `SetShipStance` |
 | `shipcasterTravelMgr` | 1 | `CmdJumpThroughShipcaster` |
 | `standingMgr` | 1 | `GetStandingCompositions` |
-| `stationSvc` | 1 | `GetSolarSystem` |
 | `structureAssetSafety` | 1 | `MoveEjectTimeGM` |
 | `structureVulnerability` | 1 | `UpdateReinforceTimesFromClient` |
 | `tcpRawProxyService` | 1 | `GetESPTunnelingAddressByNodeID` |

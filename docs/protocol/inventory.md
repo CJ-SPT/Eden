@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Native dockable item, fitted-module and recovery fee reads](#native-dockable-item-fitted-module-and-recovery-fee-reads)
 - [Ship insurance cancellation deadline](#ship-insurance-cancellation-deadline)
 - [Corporation Market Delivery withdrawal](#corporation-market-delivery-withdrawal)
 - [Crystal damage in inventory](#crystal-damage-in-inventory)
@@ -42,6 +43,23 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Venture ownership, boarding and mining holds](#venture-ownership-boarding-and-mining-holds)
 - [Native recovery corvettes, November 2, 2026](#native-recovery-corvettes-november-2-2026)
 - [Inventory refresh during capsule adoption, November 2, 2026](#inventory-refresh-during-capsule-adoption-november-2-2026)
+
+## Native dockable item, fitted-module and recovery fee reads
+
+| Route | Build 3662168 evidence | Eden reply |
+| --- | --- | --- |
+| `invbroker.IsMyItemAtDockableLocation(dockableID, item)` | `eve/client/script/environment/invCache.pyj`, `invCache.IsMyItemAtCurrentDockable` at bytecode offset 116. The client first tries walking cached parent items and uses this route if an ancestor is missing. | Boolean from the resident item and ship locations. The request reads the ID from the inventory DBRow and checks the saved owner and the selected pilot's current dockable. A nested item in a docked ship or container resolves through its parents. |
+| `dogmaIM.ShipOnlineModules()` | `eve/client/script/environment/godma.pyj`, `Godma.ShipOnlineModules` at offset 9. The wrapper passes no arguments and discards the reply. | Python list of online fitted item IDs in the selected pilot's active hull. EVE.js `dogmaService/moduleOperation.js` uses its current ship fit for the same call (SHA-256 prefix `c27f281deb63`). |
+| `GetPriceForItems([itemID, ...])` on the bound asset safety wrap | `invCache.AcceptPossibleRemovalTax` at offset 157. The client compares the result to zero and passes the same value as `tax` in the confirmation prompt. | Floating-point ISK from existing asset safety recovery valuation and fee rules, quoted for the full quantity of each stack. The read checks wrap access and the delivered location. Recovery separately validates the transfer and calculates the charge for the quantity actually moved. |
+
+The pinned `code.ccp` archive has SHA-256 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+EVE.js **261108.1** `invBroker/assetSafetyRecovery.js` (SHA-256 prefix `42903cb8ebe2`) also returns the fee as a marshalled
+real. The existing Carbon row descriptor supplies the incoming item ID layout. [Carbon Blue Marshal.cpp, af0d65b](https://github.com/carbonengine/blue/blob/af0d65b29f951260ea09140ca11adf5d40566997/src/Marshal.cpp) ·
+[EVE University asset context](https://wiki.eveuniversity.org/Managing_Your_Assets) ·
+[EVE University asset safety](https://wiki.eveuniversity.org/Asset_safety)
+
+The focused tests cover nested item locations, forged row fields, foreign ownership, undocking, fitted-module state changes
+and matching a read-only safety quote to the charge at recovery. [Validation record](compatibility.md#routes-backed-by-existing-eden-operations)
 
 ## Corporation Market Delivery withdrawal
 

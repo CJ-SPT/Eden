@@ -11,14 +11,14 @@ runtime reachability and argument acceptance remain unverified. [Gateway invento
 
 | Eden source classification | Static class references | Schema only | Total |
 | --- | ---: | ---: | ---: |
-| Handler candidate | 53 | 2 | 55 |
-| No handler found | 181 | 59 | 240 |
+| Handler candidate | 55 | 2 | 57 |
+| No handler found | 179 | 59 | 238 |
 | Total client payload types | 234 | 61 | 295 |
 
 The source comparison matches complete request type literals and constant-prefix dispatch branches under `Eden.Protocol/Gateway`.
 The CSV records the schema module, reference count, first module/function/bytecode offset, and any matching Eden source. It also
-records one server-only type, `eve_public.achievement.api.GetUnclaimedRewardsRequest`. The pinned achievements messenger references
-`eve_public.achievement.reward.api.GetUnclaimedRequest` in `get_unclaimed_rewards_request` at offset 0, which is recorded as a gap.
+records one server-only compatibility type, `eve_public.achievement.api.GetUnclaimedRewardsRequest`. The pinned reward read
+and account license read now have adapters. [Pinned gateway reads](../protocol/characters.md#pinned-achievement-rewards-and-account-license-gateway-reads)
 
 The client sends the typed request to the native gateway broker in `publicGateway/grpc/requestBroker.pyj`, `_send_request`.
 Eden's public gateway still returns the existing payload-free status 501 envelope for unimplemented types. The server loads the

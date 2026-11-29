@@ -10,6 +10,7 @@ using Eden.World.Corporations;
 using Eden.World.Economy;
 using Eden.World.Inventory;
 using Eden.World.Market;
+using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
 
 namespace Eden.World.Structures;
@@ -17,6 +18,44 @@ namespace Eden.World.Structures;
 internal sealed partial class AssetSafetyStore
 {
     private sealed record ValuationItem(long Id, int? Quantity);
+
+    public long QuoteRecoveryFee(long pilotId, long wrapId, IReadOnlyList<long> itemIds)
+    {
+        var live = LiveWorld.Find(database.Path) ?? throw new InvalidDataException("Asset safety requires the resident world.");
+        using CatalogDbContext catalog = new(database.CatalogPath);
+        return live.Economy.Inspect(
+            world =>
+            {
+                var wrap = Authorize(world, pilotId, wrapId);
+                var ship = world.Pilots.Find(pilotId)?.ActiveShip ?? throw new InvalidDataException("Choose a selected pilot.");
+                RequireDeliveredWrap(world, wrap, ship);
+                if (!ValidRecoveryItems(itemIds))
+                {
+                    throw new InvalidDataException("Choose distinct safety items.");
+                }
+                var items = world.Set<OwnedItem>();
+                long? source = null;
+                foreach (long id in itemIds)
+                {
+                    var item = items.Find(id);
+                    var hull = item is null ? world.Ships.Find(id) : null;
+                    long? parent = item?.LocationId ?? hull?.StoredInId;
+                    if (parent is null || source is not null && source != parent || (item?.OwnerId ?? hull?.OwnerId) != wrap.OwnerId)
+                    {
+                        throw new InvalidDataException("Choose owned items from the same safety inventory.");
+                    }
+                    source = parent;
+                }
+                if (source is not long sourceId || Ancestor(world, sourceId)?.Id != wrap.Id)
+                {
+                    throw new InvalidDataException("Choose items inside the selected asset safety wrap.");
+                }
+                RequireRecoverySource(world, catalog, wrap, sourceId);
+                return RecoveryFee(world, catalog, wrap, itemIds, null);
+            },
+            new(pilots: [pilotId])
+        );
+    }
 
     public AssetSafetyRecovery Recover(long pilotId, long destinationId, InventoryMoveRequest request) =>
         Execute(pilotId, (world, catalog, now) => Recover(world, catalog, pilotId, destinationId, request, now));
@@ -34,36 +73,12 @@ internal sealed partial class AssetSafetyStore
         var wrap = Authorize(world, pilotId, source.Id);
         var pilot = world.Pilots.Find(pilotId)!;
         var ship = pilot.ActiveShip;
-        if (
-            wrap.DeliveredAt is null
-            || wrap.DestinationId != ship.DockedLocationId
-            || ship.Position is not null
-            || world.Set<OwnedItem>().Find(wrap.Id)?.LocationId != wrap.DestinationId
-        )
-        {
-            throw new InvalidDataException("Recover assets while docked at their delivered wrap.");
-        }
-        if (
-            request.ItemIds.Count is 0 or > AssetSafetyRules.MaximumItemsPerCall
-            || request.ItemIds.Distinct().Count() != request.ItemIds.Count
-            || request.Quantity is <= 0
-            || request.Quantity.HasValue && request.ItemIds.Count != 1
-        )
+        RequireDeliveredWrap(world, wrap, ship);
+        if (!ValidRecoveryItems(request.ItemIds) || request.Quantity is <= 0 || request.Quantity.HasValue && request.ItemIds.Count != 1)
         {
             throw new InvalidDataException("Choose distinct safety items and a valid quantity.");
         }
-        if (request.SourceId != wrap.Id)
-        {
-            var parent = world.Set<OwnedItem>().Find(request.SourceId);
-            if (
-                parent is null
-                || parent.OwnerId != wrap.OwnerId
-                || !Enum.IsDefined((PersonalAssetContainerGroup)catalog.RequireItem(parent.TypeId).GroupId)
-            )
-            {
-                throw new InvalidDataException("The source must be this wrap or an owned container inside it.");
-            }
-        }
+        RequireRecoverySource(world, catalog, wrap, request.SourceId);
         bool corporation = wrap.OwnerId != pilotId;
         var office = corporation ? world.Set<SavedCorporationOffice>().Find(destinationId) : null;
         bool hangar = destinationId == ship.DockedLocationId && request.FlagId == (int)InventoryFlag.Hangar && !corporation;
@@ -110,14 +125,9 @@ internal sealed partial class AssetSafetyStore
                 throw new InvalidDataException("The selected items do not fit the destination hold.");
             }
         }
-        var prices = MarketValuations.ReferencePrices(catalog);
-        decimal value = selected.Sum(item => Value(world, catalog, prices, item.Id, wrap.OwnerId, request.Quantity));
-        int destinationSystem =
-            catalog.FindStation(wrap.DestinationId!.Value)?.SolarSystemId
-            ?? world.Set<SavedStructure>().Find(wrap.DestinationId.Value)!.SystemId;
-        long fee = AssetSafetyRules.RecoveryFee(value, destinationSystem == wrap.SystemId);
+        long fee = RecoveryFee(world, catalog, wrap, request.ItemIds, request.Quantity);
         long counterparty =
-            catalog.FindStation(wrap.DestinationId.Value)?.OwnerId
+            catalog.FindStation(wrap.DestinationId!.Value)?.OwnerId
             ?? world.Set<SavedStructure>().Find(wrap.DestinationId.Value)!.CorporationId;
         long balance;
         if (corporation)
@@ -202,6 +212,52 @@ internal sealed partial class AssetSafetyStore
             world.Remove(wrap);
         }
         return new(changes, wrap.OwnerId, balance);
+    }
+
+    private static void RequireDeliveredWrap(WorldAction world, SavedAssetSafety wrap, Ship ship)
+    {
+        if (
+            wrap.DeliveredAt is null
+            || wrap.DestinationId != ship.DockedLocationId
+            || ship.Position is not null
+            || world.Set<OwnedItem>().Find(wrap.Id)?.LocationId != wrap.DestinationId
+        )
+        {
+            throw new InvalidDataException("Recover assets while docked at their delivered wrap.");
+        }
+    }
+
+    private static bool ValidRecoveryItems(IReadOnlyList<long> ids) =>
+        ids.Count is > 0 and <= AssetSafetyRules.MaximumItemsPerCall && ids.Distinct().Count() == ids.Count;
+
+    private static void RequireRecoverySource(WorldAction world, CatalogDbContext catalog, SavedAssetSafety wrap, long source)
+    {
+        if (
+            source != wrap.Id
+            && (
+                world.Set<OwnedItem>().Find(source) is not { } parent
+                || parent.OwnerId != wrap.OwnerId
+                || !Enum.IsDefined((PersonalAssetContainerGroup)catalog.RequireItem(parent.TypeId).GroupId)
+            )
+        )
+        {
+            throw new InvalidDataException("The source must be this wrap or an owned container inside it.");
+        }
+    }
+
+    private static long RecoveryFee(
+        WorldAction world,
+        CatalogDbContext catalog,
+        SavedAssetSafety wrap,
+        IReadOnlyList<long> ids,
+        int? quantity
+    )
+    {
+        var prices = MarketValuations.ReferencePrices(catalog);
+        decimal value = ids.Sum(id => Value(world, catalog, prices, id, wrap.OwnerId, quantity));
+        long destination = wrap.DestinationId!.Value;
+        int destinationSystem = catalog.FindStation(destination)?.SolarSystemId ?? world.Set<SavedStructure>().Find(destination)!.SystemId;
+        return AssetSafetyRules.RecoveryFee(value, destinationSystem == wrap.SystemId);
     }
 
     private static decimal Value(

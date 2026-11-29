@@ -23,6 +23,42 @@ namespace Eden.World.Inventory;
 
 internal sealed partial class PilotInventoryStore
 {
+    public bool IsItemAtCurrentDockable(long pilotId, long dockableId, long itemId)
+    {
+        var live = LiveWorld.Find(database.Path) ?? throw new InvalidDataException("Item location checks require the resident world.");
+        return live.Economy.Inspect(
+            world =>
+            {
+                if (world.Pilots.Find(pilotId)?.ActiveShip is not { Position: null } active || active.DockedLocationId != dockableId)
+                {
+                    return false;
+                }
+                var items = world.Set<OwnedItem>();
+                var item = items.Find(itemId);
+                var ship = item is null ? world.Ships.Find(itemId) : null;
+                if ((item?.OwnerId ?? ship?.OwnerId) != pilotId)
+                {
+                    return false;
+                }
+                long location = item?.LocationId ?? ShipStoragePersistence.Location(ship!).LocationId;
+                HashSet<long> visited = [itemId];
+                while (location > 0 && visited.Add(location))
+                {
+                    if (location == dockableId)
+                    {
+                        return true;
+                    }
+                    location =
+                        items.Find(location) is { } parent ? parent.LocationId
+                        : world.Ships.Find(location) is { } hull ? ShipStoragePersistence.Location(hull).LocationId
+                        : 0;
+                }
+                return false;
+            },
+            new(pilots: [pilotId])
+        );
+    }
+
     public IReadOnlyList<InventoryItem> PreviewDockedShip(long pilotId, long shipId, long dockableId, int systemId)
     {
         using CatalogDbContext catalog = new(database.CatalogPath);

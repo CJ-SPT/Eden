@@ -8,6 +8,8 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Fitting skill requirements](#fitting-skill-requirements)
+- [Pinned achievement rewards and account license gateway reads](#pinned-achievement-rewards-and-account-license-gateway-reads)
 - [Unclaimed achievement-reward read, November 29, 2026](#unclaimed-achievement-reward-read-november-29-2026)
 - [Character equipped-title gateway read, November 29, 2026](#character-equipped-title-gateway-read-november-29-2026)
 - [Docked progression items and skill queue refresh](#docked-progression-items-and-skill-queue-refresh)
@@ -60,12 +62,62 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Character creation and first spawn, November 2, 2026](#character-creation-and-first-spawn-november-2-2026)
 - [Initial corvette fitting](#initial-corvette-fitting)
 
+## Fitting skill requirements
+
+Build 3662168's `eve/devtools/script/dna.pyj`, `Ship.SkillCheck` at offset 159, passes one type ID to
+`dogmaIM.GetRequiredSkillLevels`, then iterates the returned dictionary of skill type IDs and required levels.
+Eden serves that integer dictionary from the cached `requiredskillsfortypes` catalog, including its existing dogma
+attribute fallback. The route uses the selected-pilot gate and reads catalog prerequisites independently of the pilot's
+current skill levels. See the [pinned route inventory](../client-routes/README.md).
+
+EVE.js 261108.1 `services/dogma/dogmaService/requiredSkillLevels.js` (SHA-256 prefix `1413cf389d48`) confirms the
+native dictionary shape. The legacy `CharStartTrainingSkill` route supplies a skill inventory item ID and location in
+`SkillsSvc.Train` at offset 103. Eden's pinned `CharacterSkillEntry` projection is keyed by skill type, so that route
+still needs a verified mapping from legacy item identity. [EVE University skills and learning](https://wiki.eveuniversity.org/Skills_and_learning)
+
+## Pinned achievement rewards and account license gateway reads
+
+Build **3662168** calls `eve_public.achievement.reward.api.GetUnclaimedRequest` with a `Page` at field 1.
+`AchievementRequestMessenger.get_unclaimed_rewards_request` in `achievement_system/client/repository/message_bus/request_messenger.pyj`
+constructs that request at offsets 0–24 and reads the repeated rewards and next-page token at offsets 139–409. The
+generated `eveProto/generated/eve_public/achievement/reward/api/requests_pb2.pyj` descriptor places rewards at field 1
+and the next page at field 2. Eden serves the current empty achievement reward collection with the exact response type,
+an empty page and no continuation. The legacy compatible read remains available. A malformed nested page returns 400.
+Achievement progression and claims still require their own saved state.
+
+`PublicUserLicenseRequestMessenger.get_user_license_request` in `user_licenses/client/messenger/request_messenger.pyj` creates
+`eve_public.user.license.api.GetRequest` at offsets 0–18. The `UserLicenseType` class in
+`user_licenses/client/user_license_type.pyj` names the license `eve_clonestate_omega`.
+Eden uses the authenticated account from the gateway session to read its saved clone grade. An unauthenticated
+request receives 401. An Alpha account or a different license type receives 404. An Omega account receives the
+pinned `GetResponse` with `license.expiry_date` and `license.last_modified`. The client uses `datetime.fromtimestamp` in
+`user_licenses/client/user_license.pyj` (`UserLicense.build_from_proto`, offsets 21–63), so the gateway uses a fixed
+2999-12-31 UTC display expiry within the Windows timestamp range. The Unix epoch is stable last-modified metadata.
+Saved Omega status retains its permanent gameplay semantics. [Microsoft C runtime date limits](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/localtime-localtime32-localtime64)
+· [EVE University clone states](https://wiki.eveuniversity.org/Clone_States)
+
+Evidence comes from inert inspection of the original archive with SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. EVE.js **261108.1** uses the same reward payload
+type in `achievementGatewayService.js` (SHA-256 prefix `bbf7f414f1ce`) and the same user license payload type in
+`publicGatewayLocal.js` (`2af418ccfcdf`). The pinned generated user license descriptors provide the message fields.
+[Gateway inventory](../client-routes/gateway.md) · [EVE.js reference](https://github.com/evejs-emu/evejs)
+
+**Automated validation.** Both gateway methods passed in the exact-filter run (9.84 seconds for the run).
+The filter selected `GatewayRequestsTests.PinnedAchievementRewardReadReturnsAnEmptyPageAndValidatesNestedPayload`
+and `GatewayRequestsTests.UserLicenseReadUsesTheAuthenticatedAccountsSavedCloneGrade` alongside the other route reuse
+checks. The gateway audit classified both names as handler candidates after the change, and CSharpier checked the changed
+C# and project files.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.
+
 ## Unclaimed achievement-reward read, November 29, 2026
 
-The client requests `eve_public.achievement.api.GetUnclaimedRewardsRequest` to update the Neocom achievement badge.
-Eden does not issue or persist rewards for the newer achievement system, so this read returns a successful empty
-protobuf response instead of `Not Implemented(501)`. It does not award, claim, or imply support for achievements.
-Malformed protobuf data still receives a bad-request status.
+The original compatibility read used `eve_public.achievement.api.GetUnclaimedRewardsRequest` and returned a successful
+empty protobuf response or a bad-request status for malformed data. The
+[pinned gateway follow-up](#pinned-achievement-rewards-and-account-license-gateway-reads) records the exact request name
+used by the Neocom achievement badge.
 
 **Automated validation.** The filter `FullyQualifiedName~Eden.Protocol.Tests.Gateway.GatewayRequestsTests` passed all
 24 cases in six seconds. `UnclaimedAchievementRewardsReturnAnEmptyPagedResponse` verifies the page request, empty

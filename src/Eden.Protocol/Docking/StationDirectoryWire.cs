@@ -1,7 +1,23 @@
 using Eden.Gameplay.Docking;
+using Eden.Gameplay.Sovereignty;
 using Eden.Protocol.Serialization;
 
 namespace Eden.Protocol.Docking;
+
+internal sealed record StationSolarSystemReply(SovereigntySystem System) : BlueModel
+{
+    public override object ToBlue() =>
+        new BlueInstance(
+            "utillib.KeyVal",
+            new Dictionary<string, object?>
+            {
+                ["solarSystemID"] = System.SystemId,
+                ["regionID"] = System.RegionId,
+                ["security"] = System.Security,
+                ["factionID"] = System.FactionId,
+            }
+        );
+}
 
 internal sealed record StationCountReply(IReadOnlyList<SystemStationCount> Counts) : BlueModel
 {

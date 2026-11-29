@@ -1,6 +1,7 @@
 using Eden.Gameplay.Characters;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
+using Eden.Protocol.Tests.Alliances;
 using Eden.Protocol.Tests.Persistence;
 
 namespace Eden.Protocol.Tests.PilotSessions;
@@ -88,6 +89,46 @@ public sealed class CharacterSearchTests
         Assert.IsType<PilotCallResult.Failure>(
             client.Call("Query", ["Eden", new List<object?> { 2L }], "search", new() { ["ownerID"] = 1L })
         );
+    }
+
+    [Fact]
+    public void NativeCorporateInviteAndWalletRecipientLookupsReturnEligibleOwners()
+    {
+        var clock = CalendarTestData.Clock();
+        using TestWorld db = new(clock: clock, liveWorld: true);
+        var setup = AllianceSocialTests.Admit(db, clock);
+        using CourierServiceTests.Client client = new(db, clock, 1000001);
+        const string Lookup = "lookupSvc";
+        const string FindCharacter = "LookupEvePlayerCharacters";
+        const string FindRecipient = "LookupNoneNPCAccountOwners";
+        object?[] pilotQuery = [new BlueUnicode("Eden Wing"), 0L];
+        Assert.Same(PilotCallResult.Unsupported, client.Call(FindCharacter, pilotQuery, Lookup));
+        client.Refresh();
+
+        var pilot = Assert.Single(Rows(FindCharacter, pilotQuery));
+        Assert.Equal(MailTestData.Recipient, pilot["characterID"]);
+        Assert.Equal("Eden Wing", pilot["characterName"]);
+        Assert.Equal((long)setup.Member, pilot["corporationID"]);
+        Assert.Equal((long)setup.Alliance, pilot["allianceID"]);
+        Assert.Equal(
+            BlueMarshal.Encode(Reply(client.Call(FindCharacter, pilotQuery, Lookup))),
+            BlueMarshal.Encode(Reply(client.Call("LookupCharacters", pilotQuery, Lookup)))
+        );
+        Assert.Empty(Rows(FindCharacter, ["Applicant Corporation", 3L]));
+
+        Assert.Equal(MailTestData.Recipient, Assert.Single(Rows(FindRecipient, pilotQuery))["ownerID"]);
+        var corporation = Assert.Single(Rows(FindRecipient, ["Applicant Corporation", 3L]));
+        Assert.Equal((long)setup.Member, corporation["ownerID"]);
+        Assert.Equal(2L, corporation["groupID"]);
+        Assert.Empty(Rows(FindRecipient, ["Eden Alliance", 3L]));
+        Assert.Equal((long)setup.Alliance, Assert.Single(Rows("LookupPCOwners", ["Eden Alliance", 3L]))["ownerID"]);
+        Assert.IsType<PilotCallResult.Failure>(client.Call(FindCharacter, ["Eden Wing", 4L], Lookup));
+        Assert.IsType<PilotCallResult.Failure>(client.Call(FindRecipient, ["Eden Wing", 0L], Lookup, new() { ["invalid"] = true }));
+
+        IEnumerable<Dictionary<string, object?>> Rows(string method, object?[] args) =>
+            Assert
+                .IsType<List<object?>>(Reply(client.Call(method, args, Lookup)))
+                .Select(row => BlueRead.Fields(Assert.IsType<BlueInstance>(row).State));
     }
 
     private static object? Reply(PilotCallResult result) =>

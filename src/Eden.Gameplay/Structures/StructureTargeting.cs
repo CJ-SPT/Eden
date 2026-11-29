@@ -15,6 +15,7 @@ public interface IPilotStructureTargeting
     StructureTargetingState Add(StructureControlToken token, long targetId);
     StructureTargetingState Read(StructureControlToken token);
     StructureTargetingState Remove(StructureControlToken token, long targetId);
+    StructureTargetingState Remove(StructureControlToken token, IReadOnlyList<long> targetIds);
     StructureTargetingState Clear(StructureControlToken token);
     void RequireLocked(StructureControlToken token, long targetId);
 }

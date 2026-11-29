@@ -178,6 +178,22 @@ internal sealed class InventoryHandler(
             : new BlueMap<long, double>(inventory.CrystalDamage(pilot.PilotId, items));
     }
 
+    private PilotCallResult IsMyItemAtDockableLocation(DockedPilot pilot, object?[] args, Dictionary<string, object?>? keywords)
+    {
+        try
+        {
+            if (args is not [long dockable, BluePackedRow row] || dockable <= 0 || keywords is { Count: > 0 })
+            {
+                throw new InvalidDataException("Choose a dockable location and inventory row.");
+            }
+            return inventory.IsItemAtCurrentDockable(pilot.PilotId, dockable, InventoryWire.ReadItemId(row));
+        }
+        catch (InvalidDataException error)
+        {
+            return new PilotCallResult.Failure(error.Message);
+        }
+    }
+
     private PilotCallResult PreviewDockedShip(DockedPilot pilot, object?[] args, Dictionary<string, object?>? keywords)
     {
         // Build 3662168 fittingSvc.FittingDictForRemoteShip passes ship, dockable location and solar system.
@@ -534,6 +550,7 @@ internal sealed class InventoryHandler(
         {
             ("invbroker", "SplitStack") => SplitFromWire(context, args, keywords),
             ("invbroker", "GetDamageForCrystals") => CrystalDamage(pilot, args, keywords),
+            ("invbroker", "IsMyItemAtDockableLocation") => IsMyItemAtDockableLocation(pilot, args, keywords),
             ("invbroker", "GetContainerContents") when args.Length == 3 => PreviewDockedShip(pilot, args, keywords),
             ("corpStationMgr", "DoStandingCheckForStationService") when pilot.Position is null && args is [(long)StationService.Fitting] =>
                 PilotCallResult.None,
@@ -597,6 +614,13 @@ internal sealed class InventoryHandler(
             ("@hangar" or "@ship" or "@pilot", "GetSelfInvItem") => ShipDogmaBuilder.Item(pilot, service[1..]),
             ("dogmaIM", "GetAllInfo") when DogmaFittingBrain.IsRequested(pilot.PilotId, args, keywords) => dogma.FittingBrain(pilot),
             ("dogmaIM", "GetAllInfo") when context.ControlledStructureId is null && !pilot.InStructure => dogma.AllInfo(pilot),
+            ("dogmaIM", "ShipOnlineModules") when args is [] && keywords is not { Count: > 0 } => new BlueList<long>(
+                inventory
+                    .List(pilot.PilotId, pilot.ShipId)
+                    .Where(item => InventoryDefinitions.IsFittedSlot(item.FlagId) && item.Online)
+                    .Select(item => item.Id)
+                    .ToArray()
+            ),
             ("dogmaIM", "GetLayerDamageValuesByItems") when args is [HashSet<long> ids] => dogma.DroneBayDamage(pilot, ids),
             ("dogmaIM", "ItemGetInfo")
                 when args is [long id] && id != context.ControlledStructureId && !(pilot.InStructure && id == pilot.DockedLocationId) =>

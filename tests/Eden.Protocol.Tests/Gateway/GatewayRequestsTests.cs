@@ -1,13 +1,18 @@
+using Eden.Data.World.Characters;
 using Eden.Gameplay.Corporations;
+using Eden.Gameplay.Docking;
 using Eden.Protocol.Gateway;
 using Eden.Protocol.Gateway.CharacterTitles.Api;
 using Eden.Protocol.Gateway.Plans;
 using Eden.Protocol.Gateway.StargateLocks.Api;
 using Eden.Protocol.Gateway.StructurePaintwork.Api;
 using Eden.Protocol.Tests.PilotSessions;
+using Eden.World.Runtime.Economy;
 using Google.Protobuf;
 using Google.Protobuf.WellKnownTypes;
 using Microsoft.Extensions.DependencyInjection;
+using AchievementRewards = Eden.Protocol.Gateway.AchievementRewards.Api;
+using UserLicense = Eden.Protocol.Gateway.UserLicenses;
 
 namespace Eden.Protocol.Tests.Gateway;
 
@@ -29,8 +34,8 @@ public sealed class GatewayRequestsTests
     {
         using TestWorld world = new();
         var gateway = world.Services.GetRequiredService<GatewayRequests>();
-        const string known = "eve_public.achievement.reward.api.GetUnclaimedRequest";
-        const string unknown = "eve_public.achievement.reward.api.GetunclaimedRequest";
+        const string known = "eve_public.achievement.reward.api.ClaimRequest";
+        const string unknown = "eve_public.achievement.reward.api.Claimrequest";
         Assert.True(GatewayRequests.IsKnownClientRequestType(known));
         Assert.False(GatewayRequests.IsKnownClientRequestType(unknown));
         Assert.False(GatewayRequests.IsKnownClientRequestType("eve_public.Request"));
@@ -75,6 +80,74 @@ public sealed class GatewayRequestsTests
 
         request.Payload.Value = ByteString.CopyFrom(0x0a);
         Assert.Equal(400u, world.Services.GetRequiredService<GatewayRequests>().Handle(request).StatusCode);
+    }
+
+    [Fact]
+    public void PinnedAchievementRewardReadReturnsAnEmptyPageAndValidatesNestedPayload()
+    {
+        using TestWorld world = new(liveWorld: true);
+        var gateway = world.Services.GetRequiredService<GatewayRequests>();
+        var request = new Request
+        {
+            ApplicationInstanceUuid = ByteString.CopyFrom(1, 2, 3),
+            CorrelationUuid = ByteString.CopyFrom(4, 5, 6),
+            Payload = Any.Pack(
+                new AchievementRewards.GetUnclaimedRequest
+                {
+                    Page = new Page { Size = 100, Token = "1" },
+                }
+            ),
+        };
+
+        var response = Response.Parser.ParseFrom(gateway.Handle(request, 1000001).ToByteArray());
+        Assert.Equal(200u, response.StatusCode);
+        Assert.Equal(request.ApplicationInstanceUuid, response.ApplicationInstanceUuid);
+        Assert.Equal(request.CorrelationUuid, response.CorrelationUuid);
+        Assert.Empty(response.Payload.Value);
+        Assert.Null(response.Payload.Unpack<AchievementRewards.GetUnclaimedResponse>().NextPage);
+
+        request.Payload.Value = ByteString.CopyFrom(0x0A, 0x01, 0x08);
+        var invalid = gateway.Handle(request, 1000001);
+        Assert.Equal(400u, invalid.StatusCode);
+        Assert.Null(invalid.Payload);
+    }
+
+    [Fact]
+    public void UserLicenseReadUsesTheAuthenticatedAccountsSavedCloneGrade()
+    {
+        const long omegaAccount = 1000001;
+        const long alphaAccount = 1000002;
+        using TestWorld world = new(liveWorld: true);
+        using (var setup = new WorldActionScope(new(world.Path)))
+        {
+            setup.World.Set<Account>().Find(omegaAccount)!.CloneGrade = AccountCloneGrade.Omega;
+            setup.Commit();
+        }
+        var gateway = world.Services.GetRequiredService<GatewayRequests>();
+        var request = new Request
+        {
+            AuthoritativeContext = new() { Identity = new() { Character = new() { Sequential = 90000001 } } },
+            Payload = Any.Pack(new UserLicense.Api.GetRequest { License = new() { LicenseType = "eve_clonestate_omega" } }),
+        };
+
+        Assert.Equal(401u, gateway.Handle(request).StatusCode);
+        Assert.Equal(401u, gateway.Handle(request, long.MaxValue).StatusCode);
+        Assert.Equal(404u, gateway.Handle(request, alphaAccount).StatusCode);
+        request.AuthoritativeContext = null; // The gateway credential also works before character selection.
+        var response = Response.Parser.ParseFrom(gateway.Handle(request, omegaAccount).ToByteArray());
+        Assert.Equal(200u, response.StatusCode);
+        var license = response.Payload.Unpack<UserLicense.Api.GetResponse>().License;
+        Assert.Equal(UserLicense.Attributes.HasExpiryDateOneofCase.ExpiryDate, license.HasExpiryDateCase);
+        Assert.Equal(new DateTime(2999, 12, 31, 0, 0, 0, DateTimeKind.Utc), license.ExpiryDate.ToDateTime());
+        Assert.Equal(DateTime.UnixEpoch, license.LastModified.ToDateTime());
+        Assert.Equal(response.Payload, gateway.Handle(request, omegaAccount).Payload);
+
+        request.Payload = Any.Pack(new UserLicense.Api.GetRequest { License = new() { LicenseType = "unavailable" } });
+        Assert.Equal(404u, gateway.Handle(request, omegaAccount).StatusCode);
+        request.Payload = Any.Pack(new UserLicense.Api.GetRequest());
+        Assert.Equal(400u, gateway.Handle(request, omegaAccount).StatusCode);
+        request.Payload.Value = ByteString.CopyFrom(0xFF);
+        Assert.Equal(400u, gateway.Handle(request, omegaAccount).StatusCode);
     }
 
     [Fact]

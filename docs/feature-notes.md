@@ -572,6 +572,11 @@ dotnet run --no-build --artifacts-path artifacts/feature-tests --project src/Ede
 
 ## Protocol coverage
 
+The pinned client can now use existing Eden operations through keyboard steering, bulk target unlocks, fitting reads,
+item location and asset safety quotes, solar-system lookup, corporation settings and recipient searches. The native
+gateway can read the authenticated user's clone license and request the unclaimed achievement rewards page.
+[Implemented routes and evidence](protocol/compatibility.md#routes-backed-by-existing-eden-operations)
+
 Eden recognizes statically identified MachoNet routes from pinned build 3662168. Calls that reach the router's fallback
 retain the native unsupported-destination error and identify known routes in verbose diagnostics. The
 [client RPC inventory](client-routes/README.md) records missing handler candidates, compatibility routes and client call sites.

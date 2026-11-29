@@ -1,5 +1,6 @@
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.FactionWarfare;
+using Eden.Gameplay.Sovereignty;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.PilotSessions;
 
@@ -9,7 +10,8 @@ namespace Eden.Protocol.Docking;
 internal sealed class StationDirectoryHandler(
     IStationDirectory stations,
     Eden.Gameplay.Structures.IPilotStructures structures,
-    IFactionWarzones warzones
+    IFactionWarzones warzones,
+    ISovereignty sovereignty
 ) : ISelectedPilotCallHandler
 {
     // Pinned build 3662168 structures/services.pyj SERVICE_DOCKING, distinct from station service IDs.
@@ -23,6 +25,14 @@ internal sealed class StationDirectoryHandler(
         Dictionary<string, object?>? keywords = null
     )
     {
+        if (service == "stationSvc" && method == "GetSolarSystem")
+        {
+            if (args is not [long systemId] || systemId is <= 0 or > int.MaxValue || keywords is { Count: > 0 })
+            {
+                return new PilotCallResult.Failure("Choose a valid solar system ID.");
+            }
+            return sovereignty.System((int)systemId) is { } system ? new StationSolarSystemReply(system) : PilotCallResult.None;
+        }
         if (service == "structureSettings" && method == "CharacterHasService")
         {
             if (args is not [long locationId, long serviceId] || locationId < 0 || serviceId <= 0 || keywords is { Count: > 0 })

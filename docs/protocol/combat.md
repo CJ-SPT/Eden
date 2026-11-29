@@ -535,6 +535,8 @@ dotnet test tests/Eden.Protocol.Tests/Eden.Protocol.Tests.csproj --no-build --ar
 
 ## Contents
 
+- [Bulk target unlock](#bulk-target-unlock)
+
 - [Silent bounty SP rewards, November 9, 2026](#silent-bounty-sp-rewards-november-9-2026)
 
 - [NPC bounty skill point rewards, November 9, 2026](#npc-bounty-skill-point-rewards-november-9-2026)
@@ -1045,6 +1047,17 @@ The broader 349-case filter passed 347 cases and skipped one optional case.
 training-queue assertion at the same line on both the worktree and baseline `7eb62ab9`.
 
 **Live acceptance.** Not performed; agent client testing is disabled.
+
+## Bulk target unlock
+
+Build 3662168's `eve/client/script/parklife/targetMgr.pyj`, `TargetMgr.UnlockTargets` at offset 30, passes a Python list
+from `targetsByID.keys()` to `dogmaIM.RemoveTargets` and discards the reply. Eden validates the entire list before
+dispatching through the existing ship or controlled-structure target owner. Listed locks and scans use the same removal
+and notification rules as single-target unlock. The call returns Python None. Duplicate IDs are safe to retry and
+unlisted targets retain their locks. Pinned archive SHA-256 is recorded in the [route inventory](../client-routes/README.md).
+
+EVE.js 261108.1 `services/dogma/dogmaService/targeting.js` (SHA-256 prefix `8ad39ae7bf26`) also uses the existing
+target-removal path with source and target notifications. See [EVE University targeting](https://wiki.eveuniversity.org/Targeting).
 
 ## Native target locking, November 2, 2026
 

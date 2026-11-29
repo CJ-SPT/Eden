@@ -186,6 +186,70 @@ public sealed class TargetingTests
     }
 
     [Fact]
+    public void NativeSkillRequirementReadReturnsAnIntegerMapFromThePinnedCatalog()
+    {
+        using Fixture fixture = new();
+        using (CatalogDbContext catalog = new(new WorldDatabase(fixture.Db.Path).CatalogPath, writable: true))
+        {
+            catalog.Add(
+                new SourceRecord
+                {
+                    Dataset = CatalogData.Client.Requiredskillsfortypes.Name,
+                    Key = "601",
+                    Data = """{"3428": 3, "3429": 2}""",
+                }
+            );
+            catalog.SaveChanges();
+        }
+        using var scope = fixture.Db.Services.CreateScope();
+        var (context, _) = fixture.Client(1000001, undock: false);
+        var router = scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
+        var result = Assert.IsType<PilotCallResult.Success>(Call(601L));
+        var levels = Assert.IsType<Dictionary<long, object?>>(BlueMarshal.Decode(BlueMarshal.Encode(result.Reply)));
+        Assert.Equal(2, levels.Count);
+        Assert.Equal(3L, levels[3428]);
+        Assert.Equal(2L, levels[3429]);
+        Assert.Same(PilotCallResult.Unsupported, Call("601"));
+
+        PilotCallResult Call(object type) => router.Call(context, "dogmaIM", "GetRequiredSkillLevels", new object?[] { type }, _ => { });
+    }
+
+    [Fact]
+    public async Task NativeBulkUnlockRemovesOnlyListedTargetsAndCancelsPendingScans()
+    {
+        using Fixture fixture = new();
+        var (context, handler) = fixture.Client(1000001);
+        PilotCallResult Call(string method, params object?[] args) => handler.Call(context, "dogmaIM", method, args);
+        const long first = 70000001;
+        const long keep = 70000002;
+        const long pending = 70000003;
+        Assert.IsType<PilotCallResult.Success>(Call("AddTarget", first));
+        Assert.IsType<PilotCallResult.Success>(Call("AddTarget", keep));
+        fixture.Clock.Seconds = 10;
+        handler.Advance(context);
+        context.Notifications.Clear();
+
+        Assert.IsType<PilotCallResult.Failure>(Call("RemoveTargets", new List<object?> { first, "invalid" }));
+        Assert.True(handler.IsLocked(first));
+        Assert.Empty(context.Notifications);
+
+        Assert.Same(PilotCallResult.None, Call("RemoveTargets", new List<object?> { first, first, long.MaxValue }));
+        var scan = Assert.IsType<TargetLockReply>(Assert.IsType<PilotCallResult.Success>(Call("AddTarget", pending)).Reply);
+        Assert.False(scan.Completion!.IsCompleted);
+        Assert.Same(PilotCallResult.None, Call("RemoveTargets", new List<object?> { pending }));
+        Assert.Equal("TargetingAttemptCancelled", Assert.IsType<PilotCallResult.NamedFailure>(await scan.Completion).Name);
+        Assert.False(handler.IsLocked(first));
+        Assert.True(handler.IsLocked(keep));
+        Assert.Equal(
+            [first, pending],
+            context
+                .Notifications.OfType<TargetChanged>()
+                .Where(change => change.Change == TargetChange.Lost)
+                .Select(change => change.TargetId)
+        );
+    }
+
+    [Fact]
     public void LockUsesScanTimeAndNotifiesBothPilotsUntilUnlocked()
     {
         using Fixture fixture = new();

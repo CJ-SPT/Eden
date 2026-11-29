@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using Eden.Gameplay.Contracts;
 using Eden.Gameplay.Inventory;
 using Eden.Protocol.Serialization;
@@ -66,4 +67,18 @@ internal static class InventoryWire
 
     internal static bool IsInventoryDescriptor(BlueRowDescriptor descriptor) =>
         descriptor.InventoryVirtuals && descriptor.Columns.SequenceEqual(s_columns);
+
+    internal static long ReadItemId(BluePackedRow row)
+    {
+        if (!IsInventoryDescriptor(row.Descriptor))
+        {
+            throw new InvalidDataException("Expected a native inventory row.");
+        }
+        Span<byte> data = stackalloc byte[PackedSize];
+        row.Unpack(data);
+        // Carbon packs the 64-bit item ID first. Bit zero of the null bitmap belongs to that ID.
+        const int NullBitmapOffset = 38;
+        long id = BinaryPrimitives.ReadInt64LittleEndian(data);
+        return id > 0 && (data[NullBitmapOffset] & 1) == 0 ? id : throw new InvalidDataException("Expected a positive inventory item ID.");
+    }
 }

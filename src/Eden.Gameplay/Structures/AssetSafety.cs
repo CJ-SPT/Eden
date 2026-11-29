@@ -36,6 +36,7 @@ public interface IPilotAssetSafety
     AssetSafetyTargets Destinations(long pilotId, int systemId);
     IReadOnlyDictionary<long, string?> Names(long pilotId, IReadOnlyList<long> ids);
     AssetSafetyContents Inventory(long pilotId, long wrapId);
+    long QuoteRecoveryFee(long pilotId, long wrapId, IReadOnlyList<long> itemIds);
     AssetSafetyRecovery Recover(long pilotId, long destinationId, InventoryMoveRequest request);
 }
 

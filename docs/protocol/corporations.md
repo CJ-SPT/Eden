@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Corporate invite, wallet recipient and aggression lookups](#corporate-invite-wallet-recipient-and-aggression-lookups)
 - [Corporation and alliance UI audit](#corporation-and-alliance-ui-audit)
 - [Corporation office asset search](#corporation-office-asset-search)
 - [Corporation Kill Reports](#corporation-kill-reports)
@@ -59,6 +60,39 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Corporation window voting-capability startup correction](#corporation-window-voting-capability-startup-correction)
 - [Player corporation applications and membership](#player-corporation-applications-and-membership)
 - [Player corporations: creation foundation](#player-corporations-creation-foundation)
+
+## Corporate invite, wallet recipient and aggression lookups
+
+The corporation invitation selector gets local player characters from `lookupSvc.LookupEvePlayerCharacters`.
+`LookupCharacters` uses the same directory and character-row reply. Rows include `characterID`, names, owner type,
+corporation and alliance. The corporation wallet recipient picker uses `LookupNoneNPCAccountOwners` to find local
+player characters and active player corporations. Its owner rows carry `ownerID`; alliances are available through
+the existing `LookupPCOwners` route. These selected-pilot lookups feed the existing invitation and payment workflows.
+
+`corpmgr.GetAggressionSettingsForCorps` accepts the client's integer set of up to 1,000 corporation IDs and returns
+a dictionary from corporation ID to the same `AggressionSettings` object used by the scalar read. Both routes report
+the saved creation preference for player corporations and the disabled default used by the scalar read for other IDs.
+This is a settings read. Combat legality and scheduled preference changes require separate gameplay support.
+
+Build **3662168**, `code.ccp` SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+`corp_ui_applications.InviteToCorpWnd.Search` calls the character lookup at offset 116 and reads `characterID`.
+`noneNPCAccountOwnerDialog.Search` calls the account-owner lookup at offset 103 and reads `ownerID`.
+`svc_slash.GetCharacter` calls `LookupCharacters` at offset 12 and also reads `characterID`.
+`base_corporation.Corporation.GetAggressionSettingsForCorps` builds a Python set for missing cache entries,
+calls the server at offset 98 and iterates the returned dictionary. EVE.js **261108.1** confirms the row and
+dictionary forms in `lookupSvcService.js` (SHA-256 prefix `5ab15e89a91a`) and `corpmgrService.js`
+(`0ceac2c9c098`). [EVE.js](https://github.com/evejs-emu/evejs) ·
+[EVE University corporation formation and friendly-fire settings](https://wiki.eveuniversity.org/Forming_a_corporation)
+
+**Automated validation** — Exact methods `CharacterSearchTests.NativeCorporateInviteAndWalletRecipientLookupsReturnEligibleOwners`
+and `CorporationMembershipTests.BulkAggressionSettingsUseNativeSetAndExistingCorporationPreferences` passed in 4.66 and
+0.66 seconds respectively. They exercise the native row and dictionary payloads, character and organization filtering,
+request validation, selection gating, and equality with the scalar aggression read.
+
+**Live acceptance** — Not performed; agent client testing is disabled.
+
+**Optional maintainer checks** — None.
 
 ## Corporation and alliance UI audit
 

@@ -80,6 +80,11 @@ internal static class FlightRequestWire
             ),
             ("UpdateStateRequest", _) => new FlightCommand.RefreshState(),
             ("CmdGotoDirection", [double x, double y, double z]) => new FlightCommand.Heading(x, y, z),
+            ("CmdSteerDirection", [double x, double y, double z]) when keywords is null or { Count: 0 } => new FlightCommand.Heading(
+                x,
+                y,
+                z
+            ),
             ("CmdFollowBall" or "CmdOrbit", [long target, var distance]) when distance is double or long => new FlightCommand.Follow(
                 target,
                 Convert.ToDouble(distance),

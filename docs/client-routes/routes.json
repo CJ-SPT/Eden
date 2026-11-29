@@ -2,13 +2,13 @@
   "metadata": {
     "client_build": 3662168,
     "archive_sha256": "37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368",
-    "eden_revision": "2a6a934fc42f7ce2de5dc44681c90529d551a118",
+    "eden_revision": "eceb7a3e88d8da981ed6ece18fb2c2fe4bd8d1be",
     "modules_scanned": 12789,
     "code_objects_scanned": 171678,
     "route_counts": {
       "compatibility-review": 35,
-      "handler-candidate": 877,
-      "no-handler-found": 452
+      "handler-candidate": 888,
+      "no-handler-found": 441
     },
     "unresolved_selectors": 30,
     "failures": []
@@ -181,8 +181,10 @@
     {
       "service": "@inventory",
       "method": "GetPriceForItems",
-      "status": "no-handler-found",
-      "server_candidates": [],
+      "status": "handler-candidate",
+      "server_candidates": [
+        "src/Eden.Protocol/Structures/AssetSafetyHandler.cs"
+      ],
       "client_sites": [
         {
           "module": "eve/client/script/environment/invCache.pyj",
@@ -3795,8 +3797,10 @@
     {
       "service": "beyonce",
       "method": "CmdSteerDirection",
-      "status": "no-handler-found",
-      "server_candidates": [],
+      "status": "handler-candidate",
+      "server_candidates": [
+        "src/Eden.Protocol/Flight/FlightRequestWire.cs"
+      ],
       "client_sites": [
         {
           "module": "eve/client/script/ui/services/flightControls.pyj",
@@ -7252,8 +7256,10 @@
     {
       "service": "corpmgr",
       "method": "GetAggressionSettingsForCorps",
-      "status": "no-handler-found",
-      "server_candidates": [],
+      "status": "handler-candidate",
+      "server_candidates": [
+        "src/Eden.Protocol/Corporations/CorporationMembershipHandler.cs"
+      ],
       "client_sites": [
         {
           "module": "eve/client/script/ui/services/corporation/base_corporation.pyj",
@@ -8182,8 +8188,10 @@
     {
       "service": "dogmaIM",
       "method": "GetRequiredSkillLevels",
-      "status": "no-handler-found",
-      "server_candidates": [],
+      "status": "handler-candidate",
+      "server_candidates": [
+        "src/Eden.Protocol/Skills/SkillHandler.cs"
+      ],
       "client_sites": [
         {
           "module": "eve/devtools/script/dna.pyj",
@@ -8493,8 +8501,10 @@
     {
       "service": "dogmaIM",
       "method": "RemoveTargets",
-      "status": "no-handler-found",
-      "server_candidates": [],
+      "status": "handler-candidate",
+      "server_candidates": [
+        "src/Eden.Protocol/Targeting/TargetingHandler.cs"
+      ],
       "client_sites": [
         {
           "module": "eve/client/script/parklife/targetMgr.pyj",
@@ -8521,8 +8531,10 @@
     {
       "service": "dogmaIM",
       "method": "ShipOnlineModules",
-      "status": "no-handler-found",
-      "server_candidates": [],
+      "status": "handler-candidate",
+      "server_candidates": [
+        "src/Eden.Protocol/Docking/InventoryHandler.cs"
+      ],
       "client_sites": [
         {
           "module": "eve/client/script/environment/godma.pyj",
@@ -11655,8 +11667,10 @@
     {
       "service": "invbroker",
       "method": "IsMyItemAtDockableLocation",
-      "status": "no-handler-found",
-      "server_candidates": [],
+      "status": "handler-candidate",
+      "server_candidates": [
+        "src/Eden.Protocol/Docking/InventoryHandler.cs"
+      ],
       "client_sites": [
         {
           "module": "eve/client/script/environment/invCache.pyj",
@@ -12537,8 +12551,10 @@
     {
       "service": "lookupSvc",
       "method": "LookupCharacters",
-      "status": "no-handler-found",
-      "server_candidates": [],
+      "status": "handler-candidate",
+      "server_candidates": [
+        "src/Eden.Protocol/Characters/PlayerOwnerLookupHandler.cs"
+      ],
       "client_sites": [
         {
           "module": "eve/devtools/script/svc_slash.pyj",
@@ -12568,8 +12584,10 @@
     {
       "service": "lookupSvc",
       "method": "LookupEvePlayerCharacters",
-      "status": "no-handler-found",
-      "server_candidates": [],
+      "status": "handler-candidate",
+      "server_candidates": [
+        "src/Eden.Protocol/Characters/PlayerOwnerLookupHandler.cs"
+      ],
       "client_sites": [
         {
           "module": "eve/client/script/ui/shared/neocom/corporation/corp_ui_applications.pyj",
@@ -12620,8 +12638,10 @@
     {
       "service": "lookupSvc",
       "method": "LookupNoneNPCAccountOwners",
-      "status": "no-handler-found",
-      "server_candidates": [],
+      "status": "handler-candidate",
+      "server_candidates": [
+        "src/Eden.Protocol/Characters/PlayerOwnerLookupHandler.cs"
+      ],
       "client_sites": [
         {
           "module": "eve/client/script/ui/shared/neocom/wallet/noneNPCAccountOwnerDialog.pyj",
@@ -19281,8 +19301,10 @@
     {
       "service": "stationSvc",
       "method": "GetSolarSystem",
-      "status": "no-handler-found",
-      "server_candidates": [],
+      "status": "handler-candidate",
+      "server_candidates": [
+        "src/Eden.Protocol/Docking/StationDirectoryHandler.cs"
+      ],
       "client_sites": [
         {
           "module": "eve/devtools/script/insider.pyj",

@@ -349,6 +349,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Characters and skills
 
+- [Fitting skill requirements](protocol/characters.md#fitting-skill-requirements)
+- [Pinned achievement rewards and account license gateway reads](protocol/characters.md#pinned-achievement-rewards-and-account-license-gateway-reads)
 - [Unclaimed achievement-reward read, November 29, 2026](protocol/characters.md#unclaimed-achievement-reward-read-november-29-2026)
 - [Character equipped-title gateway read, November 29, 2026](protocol/characters.md#character-equipped-title-gateway-read-november-29-2026)
 - [Docked progression items and skill queue refresh](protocol/characters.md#docked-progression-items-and-skill-queue-refresh)
@@ -489,6 +491,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - <a id="npc-population-foundation"></a>[NPC population foundation](protocol/combat.md#npc-population-foundation)
 - <a id="persistent-security-status-from-pirate-kills"></a>[Persistent security status from pirate kills](protocol/combat.md#persistent-security-status-from-pirate-kills)
 - [Character kill rights](protocol/combat.md#character-kill-rights)
+- [Bulk target unlock](protocol/combat.md#bulk-target-unlock)
 - <a id="native-target-locking-november-2-2026"></a>[Native target locking, November 2, 2026](protocol/combat.md#native-target-locking-november-2-2026)
 - <a id="combat-calculation-groundwork-november-2-2026"></a>[Combat calculation groundwork, November 2, 2026](protocol/combat.md#combat-calculation-groundwork-november-2-2026)
 - <a id="saved-ship-health-november-2-2026"></a>[Saved ship health, November 2, 2026](protocol/combat.md#saved-ship-health-november-2-2026)
@@ -504,6 +507,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Compatibility and route audits
 
+- [Routes backed by existing Eden operations](protocol/compatibility.md#routes-backed-by-existing-eden-operations)
 - [Pinned client route recognition, November 29, 2026](protocol/compatibility.md#pinned-client-route-recognition-november-29-2026)
 - [Faction warfare map zone information, November 29, 2026](protocol/compatibility.md#faction-warfare-map-zone-information-november-29-2026)
 - [Corporation goal reward polling, November 29, 2026](protocol/compatibility.md#corporation-goal-reward-polling-november-29-2026)
@@ -574,6 +578,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Corporation offices and shared storage, November 6, 2026](protocol/corporations.md#corporation-offices-and-shared-storage-november-6-2026)
 - [Resident corporation services](protocol/corporations.md#resident-corporation-services)
 - [Corporation registry lifetime and application replies](protocol/corporations.md#corporation-registry-lifetime-and-application-replies)
+- [Corporate invite, wallet recipient and aggression lookups](protocol/corporations.md#corporate-invite-wallet-recipient-and-aggression-lookups)
 - [Update corporation with CEO skills](protocol/corporations.md#update-corporation-with-ceo-skills)
 - [Current recruitment filters and inbox notices](protocol/corporations.md#current-recruitment-filters-and-inbox-notices)
 - [Corporation contacts and standings, November 11, 2026](protocol/corporations.md#corporation-contacts-and-standings--november-11-2026)
@@ -755,6 +760,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Inventory and ship ownership
 
+- [Native dockable item, fitted-module and recovery fee reads](protocol/inventory.md#native-dockable-item-fitted-module-and-recovery-fee-reads)
 - [Ship insurance cancellation deadline](protocol/inventory.md#ship-insurance-cancellation-deadline)
 - [Corporation Market Deliveries withdrawal](protocol/inventory.md#corporation-market-delivery-withdrawal)
 - [Fitted ship repackaging](protocol/inventory.md#fitted-ship-repackaging)
@@ -878,6 +884,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Navigation and travel
 
+- [Keyboard steering](protocol/navigation.md#keyboard-steering)
+- [Native solar-system faction read](protocol/navigation.md#native-solar-system-faction-read)
 - [Personal agent and corporation map filters](protocol/navigation.md#personal-agent-and-corporation-map-filters)
 - [Fleet boosts during same-system translocation](protocol/navigation.md#fleet-boosts-during-same-system-translocation)
 - [Cynosural cycles and travel restrictions](protocol/navigation.md#cynosural-cycles-and-travel-restrictions)

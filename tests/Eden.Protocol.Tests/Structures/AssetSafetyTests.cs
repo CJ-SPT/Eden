@@ -138,12 +138,47 @@ public sealed class AssetSafetyTests
         Assert.True(partial.BalanceCents < Budget);
         Assert.Contains(partial.Changes, c => c.Item.LocationId == StationId && c.Item.TypeId == 34 && c.Item.Quantity == 25);
         Assert.Equal(75, safety.Inventory(f.PilotId, wrap.Id).Items.Single(i => i.Id == ore).Quantity);
+        Assert.IsType<PilotCallResult.Failure>(
+            router.Call(
+                context,
+                binding,
+                "GetPriceForItems",
+                new object?[]
+                {
+                    new List<object?> { ore, ore },
+                },
+                _ => { }
+            )
+        );
+        Assert.IsType<PilotCallResult.Failure>(
+            router.Call(
+                context,
+                binding,
+                "GetPriceForItems",
+                new object?[]
+                {
+                    new List<object?> { ore, nested },
+                },
+                _ => { }
+            )
+        );
+        int notificationCount = context.Notifications.Count;
+        double quote = Assert.IsType<double>(
+            router.CallWire(context, binding, "GetPriceForItems", new object?[] { new List<object?> { ore } }, _ => { })
+        );
+        Assert.True(quote > 0);
+        Assert.Equal(notificationCount, context.Notifications.Count);
+        using (WorldActionScope balance = Scope(f))
+        {
+            Assert.Equal(partial.BalanceCents, balance.World.Set<PilotWallet>().Find(f.PilotId)!.Cents);
+        }
         Assert.IsType<PilotCallResult.Success>(router.Call(context, "@hangar", "Add", new object?[] { ore, wrap.Id }, _ => { }));
         long paid;
         using (WorldActionScope balance = Scope(f))
         {
             paid = balance.World.Set<PilotWallet>().Find(f.PilotId)!.Cents;
         }
+        Assert.Equal(quote, (partial.BalanceCents - paid) / 100d, 8);
         Assert.Throws<InvalidDataException>(() =>
             safety.Recover(f.PilotId, StationId, new([ore], wrap.Id, (int)InventoryFlag.Hangar, null))
         );

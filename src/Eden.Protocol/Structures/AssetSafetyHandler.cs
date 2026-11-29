@@ -1,5 +1,6 @@
 using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Market;
 using Eden.Gameplay.Structures;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Docking;
@@ -107,6 +108,19 @@ internal sealed class AssetSafetyHandler(IPilotAssetSafety safety, TimeProvider 
             long pilot = context.Pilot.PilotId;
             if (inventory is long container)
             {
+                if (method == "GetPriceForItems")
+                {
+                    // Build 3662168 invCache.AcceptPossibleRemovalTax sends just the selected item IDs.
+                    if (
+                        args is not [List<object?> { Count: > 0 and <= AssetSafetyRules.MaximumItemsPerCall } ids]
+                        || ids.Any(id => id is not long itemId || itemId <= 0)
+                        || keywords is { Count: > 0 }
+                    )
+                    {
+                        throw new InvalidDataException("Choose safety inventory items for a recovery quote.");
+                    }
+                    return safety.QuoteRecoveryFee(pilot, container, ids.Cast<long>().ToArray()) / (double)MarketDefinitions.CentsPerIsk;
+                }
                 if (keywords is { Count: > 0 } || args.Length > 1 || args.Length == 1 && args[0] is not (null or long))
                 {
                     throw new InvalidDataException("Invalid safety inventory arguments.");

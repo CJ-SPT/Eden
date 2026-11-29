@@ -8,6 +8,8 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Keyboard steering](#keyboard-steering)
+- [Native solar-system faction read](#native-solar-system-faction-read)
 - [Personal agent and corporation map filters](#personal-agent-and-corporation-map-filters)
 - [Fleet boosts during same-system translocation](#fleet-boosts-during-same-system-translocation)
 - [Cynosural cycles and travel restrictions](#cynosural-cycles-and-travel-restrictions)
@@ -59,6 +61,20 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Stargate travel, November 2, 2026](#stargate-travel-november-2-2026)
 - [Native player Orbit and moving navigation targets](#native-player-orbit-and-moving-navigation-targets)
 - [Shared ship motion and collision correction](#shared-ship-motion-and-collision-correction)
+
+## Native solar-system faction read
+
+`stationSvc.GetSolarSystem(systemID)` reads the requested catalog system and returns a `utillib.KeyVal` with
+`solarSystemID`, `regionID`, `security` and `factionID`. It shares the sovereignty catalog projection, including
+constellation and region fallback for faction ownership. An unknown system returns Python None.
+
+Build **3662168** `eve/devtools/script/insider.pyj`, `InsiderService.RegionBunkerTest` at bytecode offsets 775–784, supplies
+one system ID and reads `factionID` for the QA test report. EVE.js **261108.1** `station/stationService.js` (SHA-256 prefix
+`34c675bfafdf`) uses a KeyVal with the same field. The inspected archive has SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. [EVE University system security context](https://wiki.eveuniversity.org/System_Security)
+
+The focused test reads a remote catalog system and checks selection, invalid IDs and unknown systems.
+[Validation record](compatibility.md#routes-backed-by-existing-eden-operations)
 
 ## Fleet boosts during same-system translocation
 
@@ -1874,6 +1890,17 @@ removes the departed hull and sends the warping ship's timed state through a sin
 The same partial-state mechanism already handles NPC warps. The automated check exercises both events in
 one refresh and checks that a second refresh emits nothing. The original in-client reset remains unconfirmed.
 [Carbon Destiny state stream at 27ee40b](https://github.com/carbonengine/destiny/blob/27ee40b38a563d29054b32f64c3ebc87fabaec1f/src/Thunkers.cpp)
+
+## Keyboard steering
+
+Build 3662168's `eve/client/script/ui/services/flightControls.pyj`, `FlightControls.OnGotoDirection` at offset 24,
+expands the direction vector into three arguments to `beyonce.CmdSteerDirection`. Eden feeds those components into
+the existing authoritative flight heading and sends the normal Destiny heading and throttle updates. The same flight
+restrictions and visibility rules apply. The [route inventory](../client-routes/README.md) records the pinned archive hash.
+
+EVE.js 261108.1 `services/ship/beyonceService.js` (SHA-256 prefix `5c13b78749bd`) also calls the shared heading operation.
+Its steering caller marks the owner's heading as locally predicted. Eden sends its usual authoritative heading update to
+the owner and observers. [EVE University manual piloting](https://wiki.eveuniversity.org/Manual_piloting)
 
 ## Personal agent and corporation map filters
 

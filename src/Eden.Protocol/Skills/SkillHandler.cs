@@ -1,5 +1,6 @@
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.Dogma;
+using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Skills;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Characters;
@@ -19,6 +20,7 @@ internal sealed class SkillHandler(
     PilotBrain brain,
     PropulsionHandler propulsion,
     FittingOperations fittingOperations,
+    IPilotFitting fitting,
     IPilotCharacterSheet sheet,
     IPilotJumpCloneSkills cloneSkills,
     IPilotExpertSystems? expertSystems = null
@@ -39,6 +41,10 @@ internal sealed class SkillHandler(
             {
                 ("skillMgr2", "GetMySkillHandler") => context.Reference("@skills", PilotBindingLifetime.Pilot),
                 ("dogmaIM", "InjectSkillIntoBrain") => Inject(context, args),
+                ("dogmaIM", "GetRequiredSkillLevels")
+                    when args is [long and > 0 and <= int.MaxValue and var type] && keywords is not { Count: > 0 } => new BlueMap<int, int>(
+                    fitting.RequiredSkills((int)type)
+                ),
                 ("@skills", "GetSkills" or "GetAllSkills") when args.Length == 0 => Current(context, pilotId),
                 ("@skills", "GetAttributes") when args.Length == 0 => new BlueMap<DogmaAttributeId, int>(
                     sheet.ReadEffectiveAttributes(pilotId).ToDogma()

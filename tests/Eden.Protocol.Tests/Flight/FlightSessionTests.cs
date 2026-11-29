@@ -596,6 +596,30 @@ public sealed class FlightSessionTests
     }
 
     [Fact]
+    public void KeyboardSteeringUsesTheAuthoritativeFlightHeading()
+    {
+        Clock clock = new();
+        using TestWorld db = new(clock: clock, liveWorld: true);
+        using var scope = db.Services.CreateScope();
+        var factory = scope.ServiceProvider.GetRequiredService<FlightSessionFactory>();
+        var pilot = db.Store.FindPilot(1000001)!;
+        using PilotCallContext context = new(1000001, pilot.Account, [pilot], factory.Create, 42, SignedSettings.Empty);
+        context.Select(pilot);
+        var router = scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
+        Assert.Same(PilotCallResult.None, router.Call(context, "ship", "Undock", new object?[] { pilot.ShipId }, _ => { }));
+        context.Flight.Snapshot();
+        context.Flight.Updates.Clear();
+        var launch = context.Pilot.Position!;
+
+        Assert.Same(PilotCallResult.None, router.Call(context, "beyonce", "CmdSteerDirection", new object?[] { 0d, 1d, 0d }, _ => { }));
+        Assert.Equal(new SpacePosition(0, 1, 0), context.Flight.Heading);
+        Assert.Contains(context.Flight.Updates, update => update.Command is DestinyCommand.GotoDirection);
+        clock.Seconds = 3;
+        context.Flight.Checkpoint();
+        Assert.True(context.Pilot.Position!.Y > launch.Y);
+    }
+
+    [Fact]
     public void UndockFlyStopAndDockSurviveWorldReopens()
     {
         using TestWorld db = new();
