@@ -21,7 +21,7 @@
     <PackageReference Include="ZLinq" Version="1.6.1" />
     <PackageReference Include="Grpc.Tools" Version="2.85.0" PrivateAssets="all" />
     <Protobuf
-      Include="Gateway/envelope.proto;Gateway/plans.proto;Gateway/fraction.proto;Gateway/corruption.proto"
+      Include="Gateway/envelope.proto;Gateway/plans.proto;Gateway/fraction.proto;Gateway/corruption.proto;Gateway/suppression.proto"
       ProtoRoot="Gateway"
       GrpcServices="None"
     />

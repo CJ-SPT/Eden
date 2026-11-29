@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Pirate suppression threshold reads, November 29, 2026](#pirate-suppression-threshold-reads-november-29-2026)
 - [Structure paintwork solar-system read, November 29, 2026](#structure-paintwork-solar-system-read-november-29-2026)
 - [Restricted stargate system list, November 29, 2026](#restricted-stargate-system-list-november-29-2026)
 - [Ping service keepalive reply, November 29, 2026](#ping-service-keepalive-reply-november-29-2026)
@@ -23,6 +24,20 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Console logging cleanup (November 5, 2026)](#console-logging-cleanup-november-5-2026)
 - [Placeholder route implementation (November 4, 2026)](#placeholder-route-implementation-november-4-2026)
 - [Gameplay rejection dialogs, November 2, 2026](#gameplay-rejection-dialogs-november-2-2026)
+
+## Pirate suppression threshold reads, November 29, 2026
+
+The Insurgency client requests stage thresholds before reading suppression progress. Eden now returns the native
+`GetStageThresholdsResponse` with an empty `thresholds` collection for both corruption and suppression. Suppression
+system-info reads also return the existing zero-stage baseline with unit-denominator zero-progress fractions.
+Insurgency progression and threshold configuration are not simulated.
+
+**Automated validation.** `Eden.Protocol.Tests.Gateway.GatewayRequestsTests.CorruptionAndSuppressionThresholdRequestsReturnEmptyNativeCollections`
+and `SuppressionSystemInfoUsesTheZeroStageBaseline` cover response shapes and malformed input.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Open a station in an insurgency region and confirm corruption/suppression state loads without an exception.
 
 ## Structure paintwork solar-system read, November 29, 2026
 

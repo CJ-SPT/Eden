@@ -19,6 +19,58 @@ public sealed class GatewayRequestsTests
     private const string CharacterTitleApi = "type.googleapis.com/eve_public.cosmetic.character.title.api.";
     private const string StargateLockApi = "type.googleapis.com/eve_public.stargate.lock.api.";
     private const string StructurePaintworkApi = "type.googleapis.com/eve_public.cosmetic.structure.paintwork.api.";
+    private const string CorruptionApi = "type.googleapis.com/eve_public.pirate.corruption.api.";
+    private const string SuppressionApi = "type.googleapis.com/eve_public.pirate.suppression.api.";
+
+    [Fact]
+    public void CorruptionAndSuppressionThresholdRequestsReturnEmptyNativeCollections()
+    {
+        using TestWorld world = new();
+        var gateway = world.Services.GetRequiredService<GatewayRequests>();
+
+        var corruption = gateway.Handle(new Request { Payload = new Any { TypeUrl = CorruptionApi + "GetStageThresholdsRequest" } });
+        Assert.Equal(200u, corruption.StatusCode);
+        Assert.Equal(CorruptionApi + "GetStageThresholdsResponse", corruption.Payload.TypeUrl);
+        Assert.Empty(corruption.Payload.Unpack<Protocol.Gateway.Corruption.GetStageThresholdsResponse>().Thresholds);
+
+        var suppressionRequest = new Request { Payload = new Any { TypeUrl = SuppressionApi + "GetStageThresholdsRequest" } };
+        var suppression = gateway.Handle(suppressionRequest);
+        Assert.Equal(200u, suppression.StatusCode);
+        Assert.Equal(SuppressionApi + "GetStageThresholdsResponse", suppression.Payload.TypeUrl);
+        Assert.Empty(suppression.Payload.Unpack<Protocol.Gateway.Suppression.GetStageThresholdsResponse>().Thresholds);
+
+        suppressionRequest.Payload = new Any { TypeUrl = SuppressionApi + "GetStageThresholdsRequest", Value = ByteString.CopyFrom(0x0a) };
+        Assert.Equal(400u, gateway.Handle(suppressionRequest).StatusCode);
+    }
+
+    [Fact]
+    public void SuppressionSystemInfoUsesTheZeroStageBaseline()
+    {
+        using TestWorld world = new();
+        var request = new Request
+        {
+            Payload = Any.Pack(
+                new Protocol.Gateway.Suppression.GetSystemInfoRequest
+                {
+                    System = new Eden.Protocol.Gateway.SolarSystems.Identifier { Sequential = 30002544 },
+                }
+            ),
+        };
+        request.Payload.TypeUrl = SuppressionApi + "GetSystemInfoRequest";
+        var result = world.Services.GetRequiredService<GatewayRequests>().Handle(request);
+        Assert.Equal(200u, result.StatusCode);
+        Assert.Equal(SuppressionApi + "GetSystemInfoResponse", result.Payload.TypeUrl);
+        var system = result.Payload.Unpack<Protocol.Gateway.Suppression.GetSystemInfoResponse>();
+        Assert.Equal(0u, system.Stage);
+        Assert.All(
+            new[] { system.TotalProgress, system.EveContribution, system.VanguardContribution },
+            progress =>
+            {
+                Assert.Equal(0ul, progress.Numerator);
+                Assert.Equal(1ul, progress.Denominator);
+            }
+        );
+    }
 
     [Fact]
     public void StructurePaintworkReadReturnsAnEmptySolarSystemCollection()
