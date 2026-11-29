@@ -65,12 +65,13 @@ history after checkpoint reopen, and repeated startup reconciliation of a legacy
 A client log from the supplied v24.01 session showed `TypeError: unsupported operand type(s) for |: 'NoneType' and
 'NoneType'` while recalculating `rolesAtAll` during logout. `PilotSessionWire` previously cleared every changed
 session field to Python `None`; the client combines the corporation role masks as integers during dependent-attribute
-recalculation. Logout now clears `rolesAtAll`, `rolesAtHQ`, `rolesAtBase` and `rolesAtOther` to integer zero, while
-other session fields still clear to `None`.
+recalculation. Server-driven session exits clear `rolesAtAll`, `rolesAtHQ`, `rolesAtBase` and `rolesAtOther` to integer
+zero, while other session fields still clear to `None`. Explicit `UserLogOffCharacter` now relies on the client's
+post-reply reset instead of sending a duplicate session delta; see the [logout sequencing follow-up](startup.md#character-logoff-reset-sequencing-follow-up-november-29-2026).
 
-**Automated validation.** `CharacterLogoffClearsSessionFieldsBeforeReplyAndAllowsAnotherOwnedPilotOnTheSameConnection`
-passed both cases, covering in-station and in-space logoff. The regression asserts the four masks become zero and all
-other changed fields remain cleared.
+**Automated validation.** Both station/space cases of
+`CharacterLogoffUsesClientSessionResetAndAllowsAnotherOwnedPilotOnTheSameConnection` and
+`ServerInitiatedSessionExitClearsCorporationRoleMasksToZero` passed.
 
 **Live acceptance.** Not performed; agent client testing is disabled.
 

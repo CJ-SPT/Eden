@@ -49,6 +49,7 @@ internal sealed class AccountCompatibilityHandler(
             ("config", "GetMultiLocationsEx") when !context.Selected => LocationRows(context, arguments, keywords),
             ("config", "GetMultiCorpTickerNamesEx") => CorporationRows(context, arguments),
             ("config", "GetMultiAllianceShortNamesEx") => AllianceRows(arguments),
+            ("shipCosmeticsMgr", "GetEnabledCosmetics") when !context.Selected => BlueEmpty.Dictionary,
             ("config", "GetBlackListedPlanets" or "GetOldStationData") => BlueEmpty.List,
             ("air_npe", "is_air_npe_enabled") => false,
             ("subscriptionMgr", "GetCloneGrade") => (int)context.Account.CloneGrade,
