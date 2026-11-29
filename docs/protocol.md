@@ -70,6 +70,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Agent missions and research
 
+- [QA mission picker](protocol/agents.md#qa-mission-picker)
 - [Cargo drops on NPC destruction](protocol/agents.md#cargo-drops-on-npc-destruction--november-29-2026)
 - [Smuggler Interception](protocol/agents.md#smuggler-interception--november-29-2026)
 - [Unauthorized Military Presence](protocol/agents.md#unauthorized-military-presence--november-29-2026)
@@ -507,6 +508,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Compatibility and route audits
 
+- [Fleet, facility and QA state reads](protocol/compatibility.md#fleet-facility-and-qa-state-reads)
 - [Routes backed by existing Eden operations](protocol/compatibility.md#routes-backed-by-existing-eden-operations)
 - [Pinned client route recognition, November 29, 2026](protocol/compatibility.md#pinned-client-route-recognition-november-29-2026)
 - [Faction warfare map zone information, November 29, 2026](protocol/compatibility.md#faction-warfare-map-zone-information-november-29-2026)
@@ -795,6 +797,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Mining, industry and markets
 
+- [Facility tax reads](protocol/industry.md#facility-tax-reads)
 - [CONCORD exchange location](protocol/industry.md#concord-exchange-location)
 - [Market delivery and industry job corrections](protocol/industry.md#market-delivery-and-industry-job-corrections)
 - [Packaged equipment and Metal Scraps reprocessing](protocol/industry.md#packaged-equipment-and-metal-scraps-reprocessing)
@@ -973,6 +976,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Planetary industry
 
+- [QA planetary simulation verification](protocol/planetary.md#qa-planetary-simulation-verification)
 - [Customs access, tax quotes and transit routes](protocol/planetary.md#customs-access-tax-quotes-and-transit-routes)
 - [PI customs quantities and transfer refresh](protocol/planetary.md#customs-quantity-parsing-and-staged-transfer-refresh--november-16-2026)
 - [PI customs capacity and tax](protocol/planetary.md#customs-storage-and-tax-configuration--november-16-2026)

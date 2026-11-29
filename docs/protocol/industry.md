@@ -7,6 +7,24 @@ Asteroids, mining, reprocessing, manufacturing, markets, loyalty balances and LP
 [Planetary industry](planetary.md) now covers surface colonies, extraction, all 68 processing schematics,
 command launches and NPC customs import/export. Earlier milestone scope statements below remain historical.
 
+## Facility tax reads
+
+Build 3662168's `eve/client/script/industry/facilitySvc.pyj` calls
+`facilityManager.GetFacilityTaxes(facilityID, session.corpid)` in `FacilityService.GetFacilityTaxes` at offset 6.
+`FacilityTaxWindow.ApplyAttributes` reads `taxCorporation` at offset 82 as a fractional rate and presents it as a
+percentage. Eden validates the selected pilot's corporation and uses the resident facility ID lookup, which applies
+structure access and excludes destroyed facilities. The returned rate comes from existing industry facility pricing.
+The `KeyVal` carries `taxCorporation` and Python None for `taxAlliance` and the five standings-specific rate fields.
+See the [pinned archive hash and route inventory](../client-routes/README.md).
+
+EVE.js 261108.1 reads the same pair in `facilityManagerService.js` (SHA-256 prefix `0bc9e82c2384`) and projects the
+seven fields from `industryPayloads.js` (SHA-256 prefix `8b150a61632f`). See
+[EVE University facility tax and manufacturing costs](https://wiki.eveuniversity.org/Manufacturing#Total_job_cost).
+
+Validation covers the fractional rate under the committed policy, the native reply shape and rejection of malformed
+requests, another corporation's ID and unavailable structures. See the
+[route implementation validation](compatibility.md#fleet-facility-and-qa-state-reads).
+
 ## Market delivery and industry job corrections
 
 - Station ask summaries now use the current NPC station while docked. Undocking clears the station summary while

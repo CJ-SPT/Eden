@@ -58,6 +58,10 @@ internal sealed class FlightCallHandler(
         {
             return fleets.Locations(context, args, keywords);
         }
+        if (service == "beyonce" && method == "GetFleetState")
+        {
+            return fleets.ReadState(context, args, keywords);
+        }
         var request = FlightRequestWire.Read(service, method, args, keywords);
         if (request.Command is not { } command)
         {

@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Fleet, facility and QA state reads](#fleet-facility-and-qa-state-reads)
 - [Routes backed by existing Eden operations](#routes-backed-by-existing-eden-operations)
 - [Pinned client route recognition, November 29, 2026](#pinned-client-route-recognition-november-29-2026)
 - [Faction warfare map zone information, November 29, 2026](#faction-warfare-map-zone-information-november-29-2026)
@@ -28,6 +29,46 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Console logging cleanup (November 5, 2026)](#console-logging-cleanup-november-5-2026)
 - [Placeholder route implementation (November 4, 2026)](#placeholder-route-implementation-november-4-2026)
 - [Gameplay rejection dialogs, November 2, 2026](#gameplay-rejection-dialogs-november-2-2026)
+
+## Fleet, facility and QA state reads
+
+Four more pinned routes now use Eden's existing state and rules:
+
+| Route | Existing state |
+| --- | --- |
+| `beyonce.GetFleetState` | Current target tags visible to the fleet member in space |
+| `facilityManager.GetFacilityTaxes` | The effective tax rate for an accessible industry facility |
+| `planetMgr.GMGetSynchedServerState` | The QA pilot's synchronized colony on the planet bound to that connection |
+| `agentMgr.GetPlausibleMissionIDs` | Mission IDs from the existing offer catalog for the agent in the QA picker |
+
+The mission picker lookup ends at the list of eligible templates. The separate offer command remains a follow-up.
+The [refreshed route inventory](../client-routes/README.md) records 892 handler candidates, 35 compatibility-only candidates,
+and 437 pairs without a handler candidate.
+
+Build-specific wire evidence is in the [fleet tag notes](fleets.md#fleet-target-tags-november-14-2026),
+[facility tax notes](industry.md#facility-tax-reads), [planetary QA notes](planetary.md#qa-planetary-simulation-verification),
+and [mission picker notes](agents.md#qa-mission-picker).
+
+**Automated validation**
+
+- Tool and solution restore passed. The isolated solution build passed in 1.00 second with zero warnings and errors.
+- The exact methods passed all six cases across three runs of 10.20, 10.03 and 10.04 seconds.
+- The focused filter below passed all **120 tests** in **81.62 seconds**.
+- The pinned client scan took 62.00 seconds, decoded all 12,789 modules without failures and reproduced the runtime
+  route registry byte for byte. All 20 route audit, eight catalog policy and nine formatting policy tests passed.
+  Style, CSharpier and line-width checks passed with the pre-existing `.artifacts` scratch tree excluded.
+
+```text
+FullyQualifiedName~CooperativeFleetTests|FullyQualifiedName~SpatialModuleOperationTests|FullyQualifiedName~IndustryFacilityLookupTests|FullyQualifiedName~PlanetaryProtocolTests|FullyQualifiedName~MissionCatalogLookupTests|FullyQualifiedName~AgencyAgentTests
+```
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+None.
 
 ## Routes backed by existing Eden operations
 

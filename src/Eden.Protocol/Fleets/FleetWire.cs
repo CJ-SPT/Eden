@@ -225,13 +225,16 @@ internal sealed record FleetPortalChanged(Eden.Gameplay.Flight.JumpPortal Portal
 
 internal sealed record FleetStateNotification(IReadOnlyList<FleetTargetTag> Tags) : FleetNotification("OnFleetStateChange")
 {
-    public override object?[] Arguments =>
-        [
-            new BlueInstance(
-                "util.KeyVal",
-                new Dictionary<string, object?> { ["targetTags"] = Tags.ToDictionary(tag => tag.ItemId, tag => (object?)tag.Tag) }
-            ),
-        ];
+    public override object?[] Arguments => [new FleetStateReply(Tags)];
+}
+
+internal sealed record FleetStateReply(IReadOnlyList<FleetTargetTag> Tags) : BlueModel
+{
+    public override object ToBlue() =>
+        new BlueInstance(
+            "util.KeyVal",
+            new Dictionary<string, object?> { ["targetTags"] = Tags.ToDictionary(tag => tag.ItemId, tag => (object?)tag.Tag) }
+        );
 }
 
 internal sealed record FleetLocationsReply(IReadOnlyList<FleetMember> Members) : BlueModel

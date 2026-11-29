@@ -144,7 +144,7 @@ agentMgr,GetDisabledMissions,handler-candidate,1,src/Eden.Protocol/Agents/Missio
 agentMgr,GetMessagesForEpicArcMissions,handler-candidate,1,src/Eden.Protocol/Agents/AgentDirectoryHandler.cs,eve/client/script/ui/shared/epicArcs/epicArcController.pyj:<module>.EpicArcController._GetMissionMessageID@12
 agentMgr,GetMyEpicArcStatus,handler-candidate,1,src/Eden.Protocol/Agents/AgentDirectoryHandler.cs,eve/client/script/ui/shared/epicArcSvc.pyj:<module>.EpicArcSvc.ReconstructController@12
 agentMgr,GetMyJournalDetails,handler-candidate,2,src/Eden.Protocol/Agents/MissionHandler.cs,eve/client/script/ui/shared/neocom/journal.pyj:<module>.JournalSvc._UpdateMissionDataFull@12
-agentMgr,GetPlausibleMissionIDs,no-handler-found,1,,evemissions/client/qa_tools.pyj:<module>._select_mission@12
+agentMgr,GetPlausibleMissionIDs,handler-candidate,1,src/Eden.Protocol/Agents/AgentDirectoryHandler.cs,evemissions/client/qa_tools.pyj:<module>._select_mission@12
 agentMgr,GetSolarSystemOfAgent,handler-candidate,1,src/Eden.Protocol/Agents/AgentDirectoryHandler.cs,eve/client/script/ui/station/agents/agents.pyj:<module>.Agents.GetSolarSystemOfAgent@27
 agentMgr,MachoBindObject,handler-candidate,1,src/Eden.Protocol/PilotSessions/PilotCallRouter.cs,eve/common/script/net/eveMoniker.pyj:<module>.GetAgent@91
 agentMgr,MachoResolveObject,handler-candidate,1,src/Eden.Protocol/PilotSessions/PilotCallRouter.cs,eve/common/script/net/eveMoniker.pyj:<module>.GetAgent@91
@@ -236,7 +236,7 @@ beyonce,GetCapacityOfSiphon,no-handler-found,1,,eve/client/script/ui/inflight/br
 beyonce,GetContainerExpiryDate,no-handler-found,1,,eve/client/script/ui/shared/info/infosvc.pyj:<module>.Info.UpdateDataSecureContainer@118
 beyonce,GetCynoJammerState,handler-candidate,1,src/Eden.Protocol/Flight/FlightCallHandler.cs,sovDashboard/cynoJammerIcon.pyj:<module>.CynoJammerIcon._UpdateFromServer@18
 beyonce,GetFleetLocationAndInfo,handler-candidate,1,src/Eden.Protocol/Flight/FlightCallHandler.cs,eve/client/script/parklife/fleetSvc.pyj:<module>.FleetSvc.GetFleetLocationAndInfo@18
-beyonce,GetFleetState,no-handler-found,1,,eve/client/script/remote/michelle.pyj:<module>.Michelle.GetFleetState@65
+beyonce,GetFleetState,handler-candidate,1,src/Eden.Protocol/Flight/FlightCallHandler.cs,eve/client/script/remote/michelle.pyj:<module>.Michelle.GetFleetState@65
 beyonce,GetFormations,compatibility-review,1,src/Eden.Protocol/Docking/DockedCompatibilityHandler.cs,eve/client/script/remote/michelle.pyj:<module>.Michelle.AddBallpark@202
 beyonce,GetOperationSpawnpointPosition,no-handler-found,1,,eve/client/script/remote/michelle.pyj:<module>.Michelle.CanWarpToOperationSite@24
 beyonce,GetRelativity,no-handler-found,1,,eve/client/script/remote/michelle.pyj:<module>.Michelle.GetRelativity@105
@@ -584,7 +584,7 @@ facilityManager,GetFacilities,handler-candidate,1,src/Eden.Protocol/Industry/Ind
 facilityManager,GetFacilitiesByID,handler-candidate,1,src/Eden.Protocol/Industry/IndustryHandler.cs,eve/client/script/industry/facilitySvc.pyj:<module>.FacilityService.GetFacilities@92
 facilityManager,GetFacility,handler-candidate,3,src/Eden.Protocol/Industry/IndustryHandler.cs,eve/client/script/industry/facilitySvc.pyj:<module>.FacilityService.GetFacility@67
 facilityManager,GetFacilityLocations,handler-candidate,1,src/Eden.Protocol/Industry/IndustryHandler.cs,eve/client/script/industry/facilitySvc.pyj:<module>.FacilityService.GetFacilityLocations@22
-facilityManager,GetFacilityTaxes,no-handler-found,1,,eve/client/script/industry/facilitySvc.pyj:<module>.FacilityService.GetFacilityTaxes@6
+facilityManager,GetFacilityTaxes,handler-candidate,1,src/Eden.Protocol/Industry/IndustryHandler.cs,eve/client/script/industry/facilitySvc.pyj:<module>.FacilityService.GetFacilityTaxes@6
 facilityManager,GetMaxActivityModifiers,handler-candidate,1,src/Eden.Protocol/Industry/IndustryHandler.cs,eve/client/script/industry/facilitySvc.pyj:<module>.FacilityService.InitMaxActivityModifiers@21
 facilityManager,SetFacilityTaxes,no-handler-found,1,,eve/client/script/industry/facilitySvc.pyj:<module>.FacilityService.SetFacilityTaxes@6
 fighterMgr,CmdAbandonFighter,no-handler-found,1,,eve/client/script/parklife/fightersSvc.pyj:<module>.FightersSvc.AbandonFighter@40
@@ -1010,7 +1010,7 @@ planetMgr,GMAddCommodity,no-handler-found,1,,eve/client/script/environment/plane
 planetMgr,GMConvertCommandCenter,no-handler-found,1,,eve/client/script/environment/planet/clientPlanet.pyj:<module>.ClientPlanet.GMConvertCommandCenter@6
 planetMgr,GMForceInstallProgram,no-handler-found,1,,eve/client/script/environment/planet/clientPlanet.pyj:<module>.ClientPlanet.GMInstallProgram@626
 planetMgr,GMGetLocalDistributionReport,no-handler-found,1,,eve/client/script/environment/planet/clientPlanet.pyj:<module>.ClientPlanet.GetLocalDistributionReport@6
-planetMgr,GMGetSynchedServerState,no-handler-found,1,,eve/client/script/environment/planet/clientPlanet.pyj:<module>.ClientPlanet.GMVerifySimulation@19
+planetMgr,GMGetSynchedServerState,handler-candidate,1,src/Eden.Protocol/Planetary/PlanetaryIndustryHandler.cs,eve/client/script/environment/planet/clientPlanet.pyj:<module>.ClientPlanet.GMVerifySimulation@19
 planetMgr,GMRunDepletionSim,no-handler-found,1,,eve/client/script/environment/planet/clientPlanet.pyj:<module>.ClientPlanet.GMRunDepletionSim@6
 planetMgr,GetCommandPinsForPlanet,handler-candidate,1,src/Eden.Protocol/Planetary/PlanetaryIndustryHandler.cs,eve/client/script/environment/planetSvc.pyj:<module>.PlanetService.GetPlanetCommandPins@125
 planetMgr,GetExtractorsForPlanet,handler-candidate,1,src/Eden.Protocol/Planetary/PlanetaryIndustryHandler.cs,eve/client/script/environment/planetSvc.pyj:<module>.PlanetService.GetExtractorsForPlanet@125

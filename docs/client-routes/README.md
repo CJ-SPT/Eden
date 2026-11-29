@@ -1,6 +1,6 @@
 # Client RPC route inventory
 
-Client build: **3662168**. Eden comparison base: `eceb7a3e88d8da981ed6ece18fb2c2fe4bd8d1be`.
+Client build: **3662168**. Eden comparison base: `fb9d43dd0ca907084c66958dbbf8f5ee63bb9759`.
 
 Archive SHA-256: `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
 
@@ -9,8 +9,8 @@ Scanned **12,789 modules** / **171,678 code objects** without executing client c
 | Classification | Unique service/method pairs |
 | --- | ---: |
 | compatibility-review | 35 |
-| handler-candidate | 888 |
-| no-handler-found | 441 |
+| handler-candidate | 892 |
+| no-handler-found | 437 |
 
 Unresolved dynamic selectors: **30**. Decode/analysis failures: **0**.
 
@@ -49,7 +49,7 @@ A source candidate may represent a different guard branch. Argument/location/rol
 | `bountyProxy` | 13 | `AddToBounty`, `GMClearBountyCache`, `GMReimburseBounties`, `GetMyBounties`, `GetTopAllianceBounties`, `GetTopAllianceBountyHunters`, `GetTopCorpBounties`, `GetTopCorporationBountyHunters`, `GetTopPilotBounties`, `GetTopPilotBountyHunters`, `SearchAllianceBounties`, `SearchCharBounties`, `SearchCorpBounties` |
 | `seasonManager` | 13 | `challenge_is_dormant`, `claim_challenge_rewards`, `claim_goal_reward`, `fill_up_and_return_challenges_for_character`, `get_challenge`, `get_challenge_expiration_date`, `get_character_progress_by_character_id`, `get_loot_table_by_typeID`, `get_max_active_challenges`, `get_season_end_time`, `process_client_event`, `reload_fsd_data`, `select_season` |
 | `machoNet` | 11 | `CheckACL`, `ForwardCharacterNotification`, `GetConnectedClusterMode`, `GetConnectedClusterName`, `GetConnectionProperties`, `GetGlobalConfig`, `GetNodeFromAddress`, `GetPolarisExternalTunnelingAddress`, `NoBlock`, `ReloadClientCodeHash`, `SetGlobalConfigValue` |
-| `beyonce` | 10 | `AdminGetBubbleID`, `CmdAbortSelfDestructStructure`, `CmdSelfDestructStructure`, `CmdTransferCorpAssetOwnership`, `CmdTurboDock`, `GetCapacityOfSiphon`, `GetContainerExpiryDate`, `GetFleetState`, `GetOperationSpawnpointPosition`, `GetRelativity` |
+| `beyonce` | 9 | `AdminGetBubbleID`, `CmdAbortSelfDestructStructure`, `CmdSelfDestructStructure`, `CmdTransferCorpAssetOwnership`, `CmdTurboDock`, `GetCapacityOfSiphon`, `GetContainerExpiryDate`, `GetOperationSpawnpointPosition`, `GetRelativity` |
 | `kiringMgr` | 9 | `ActivateRedeemingCode`, `GetAntiAddictionCode`, `GetEveGuardServerAddress`, `GetKiringConfiguration`, `GetSAuthAid`, `IsMonochromeStyleEnabled`, `PerformKiringServerSideAuthenticationFromCode`, `PlaceKiringOrder`, `ShouldKickCheater` |
 | `pvpFilamentMgr` | 9 | `AbyssalPVPEndGateActivation`, `GetActiveEvents`, `GetAllEvents`, `GetCharacterStatistics`, `GetLeaderboard`, `GetMostRecentEvent`, `GetNextEventDate`, `JoinPVPQueue`, `LeavePVPQueue` |
 | `essMgr` | 8 | `AttemptLinkToMainBank`, `AttemptLinkToReserveBank`, `GetMainBankTheftsForClientSolarSystem`, `GetReserveBankTheftsForClientSolarSystem`, `IsClientLinkedToReserveBank`, `RequestMainBankUnlink`, `RequestReserveBankUnlink`, `RequestUnlockReserveBank` |
@@ -61,12 +61,12 @@ A source candidate may represent a different guard branch. Argument/location/rol
 | `warRegistry` | 7 | `GMActivateDefender`, `GMDeactivateDefender`, `GMExtendAllyContract`, `GMJoinDefender`, `GMSetDeclareTime`, `GMSetWarFinishTime`, `UnBind` |
 | `abyssal_content_manager` | 6 | `GenerateAbyssEncounterContent`, `GenerateContentFromExistingPlan`, `GetContentDetailsForShipLocation`, `MachoBindObject`, `MachoResolveObject`, `generate_abyss_npc_spawn_report` |
 | `contextualOfferMgr` | 6 | `TrackOfferBuyPress`, `TrackOfferClosed`, `TrackOfferDelivered`, `TrackOfferPurchased`, `TrackOfferPurchasedSeen`, `TrackOfferSeen` |
-| `planetMgr` | 6 | `GMAddCommodity`, `GMConvertCommandCenter`, `GMForceInstallProgram`, `GMGetLocalDistributionReport`, `GMGetSynchedServerState`, `GMRunDepletionSim` |
 | `alert` | 5 | `BeanDelivery`, `GetLogModeForError`, `GroupBeanDelivery`, `SendClientStackTraceAlert`, `SendProxyStackTraceAlert` |
 | `authentication` | 5 | `AccruedTime`, `AmUnderage`, `Login`, `Logout`, `SetLanguageID` |
 | `dungeon` | 5 | `DEGetArchetypes`, `DEGetDungeons`, `DEGetFactions`, `DEGetRoomObjectPaletteData`, `DEGetRooms` |
 | `lookupSvc` | 5 | `LookupCorporations`, `LookupFactions`, `LookupKnownLocationsByGroup`, `LookupLocationsByGroup`, `LookupOwners` |
 | `map` | 5 | `GetConstellationLPData`, `GetCurrentSovData`, `GetDeadspaceAgentsMap`, `GetDeadspaceComplexMap`, `GetRecentSovActivity` |
+| `planetMgr` | 5 | `GMAddCommodity`, `GMConvertCommandCenter`, `GMForceInstallProgram`, `GMGetLocalDistributionReport`, `GMRunDepletionSim` |
 | `XmppChatMgr` | 4 | `EnsureResourceWarsChannelExists`, `GMMute`, `GMUnmute`, `GrantChannelOwnership` |
 | `activityMgr` | 4 | `ActivitySeen`, `GetActivitiesPopState`, `GetActivityBadgeStatuses`, `SetActivitiesPopState` |
 | `charUnboundMgr` | 4 | `GetCharacterInfo`, `ToggleValidation`, `UpdateCharacterBloodline`, `UpdateCharacterGender` |
@@ -95,7 +95,6 @@ A source candidate may represent a different guard branch. Argument/location/rol
 | `dynamicResourceCacheMgr` | 2 | `GetESSReserveBankKeys`, `GetESSSystemDetails` |
 | `entity` | 2 | `CmdUnanchor`, `GetDebugSpawnPoolFleetEnemyClusters` |
 | `eveguard_report` | 2 | `heartbeat_started`, `heartbeat_stopped` |
-| `facilityManager` | 2 | `GetFacilityTaxes`, `SetFacilityTaxes` |
 | `fighterMgr` | 2 | `CmdAbandonFighter`, `CmdScoopAbandonedFighterFromSpace` |
 | `infoGatheringMgr` | 2 | `GetStateAndConfig`, `LogInfoEventsFromClient` |
 | `jumpCloneSvc` | 2 | `GetNumClonesInPilotsStructure`, `InstallCloneInStructure` |
@@ -111,7 +110,6 @@ A source candidate may represent a different guard branch. Argument/location/rol
 | `taleMgr` | 2 | `GetGlobalWorldEventTales`, `get_active_tales_by_template` |
 | `DB2` | 1 | `CallProc` |
 | `RWManager` | 1 | `get_closest_rw_stations` |
-| `agentMgr` | 1 | `GetPlausibleMissionIDs` |
 | `air_npe` | 1 | `skip_air_npe` |
 | `allianceRegistry` | 1 | `GMForceAcceptApplication` |
 | `billMgr` | 1 | `CharPayBill` |
@@ -122,6 +120,7 @@ A source candidate may represent a different guard branch. Argument/location/rol
 | `encodedItems` | 1 | `DecodeItem` |
 | `eventLog` | 1 | `LogClientEvent` |
 | `externalQueueMgr` | 1 | `PublishProxyEvent` |
+| `facilityManager` | 1 | `SetFacilityTaxes` |
 | `fleetObjectHandler` | 1 | `LoadFleetSetup` |
 | `loginCampaignManager` | 1 | `claim_reward` |
 | `mailMgr` | 1 | `PokePlayerAboutChatMsgGm` |

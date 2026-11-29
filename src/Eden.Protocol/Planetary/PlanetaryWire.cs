@@ -96,6 +96,11 @@ internal sealed record PlanetaryColonyReply(PlanetaryColony Colony) : BlueModel
     public override object ToBlue() => PlanetaryWire.KeyVal(PlanetaryWire.Colony(Colony));
 }
 
+internal sealed record PlanetarySimulationVerificationReply(long DurationTicks, PlanetaryColony Colony) : BlueModel
+{
+    public override object ToBlue() => new object?[] { DurationTicks, new PlanetaryColonyReply(Colony) };
+}
+
 internal sealed record PlanetaryPlanetReply(PlanetarySnapshot Snapshot) : BlueModel
 {
     public override object ToBlue()

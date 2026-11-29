@@ -323,6 +323,14 @@ Build **3662168** was inspected inertly from the original archive, SHA-256
 `fleetSvc.OnFleetStateChange` replaces its state and `GetTargetTag` indexes `targetTags` by item ID.
 The existing Blue dictionary, byte-string and notification adapters are unchanged. No client code was launched.
 
+The pinned `eve/client/script/remote/michelle.pyj` loads `beyonce.GetFleetState` in `Michelle.GetFleetState` at offset
+65. It calls with zero arguments when a fleet member's ballpark cache is empty and stores the reply directly in
+`fleetState`. `FleetSvc.GetTargetTag` reads the reply's `targetTags` dictionary. Eden now uses the same typed KeyVal
+and observer filter for this read and for `OnFleetStateChange`. The read can fill a new cache as soon as the target is
+visible and in command range. Nonmembers and observers without eligible contacts receive an empty dictionary.
+EVE.js 261108.1 `services/fleets/fleetPayloads.js` (SHA-256 prefix `bad4210618f0`) also uses a KeyVal containing the
+target tag dictionary for state changes. [EVE University overview tags](https://wiki.eveuniversity.org/Overview#Tagging)
+
 The local evejs **261108.1** snapshot has no Git revision. Independently authored Eden code uses its own
 fleet owner and observer model; comparison evidence comes from:
 

@@ -572,6 +572,10 @@ dotnet run --no-build --artifacts-path artifacts/feature-tests --project src/Ede
 
 ## Protocol coverage
 
+The client can initialize its visible fleet target tags and read the effective tax of an accessible industry facility.
+QA clients can verify their synchronized planetary colony and list the mission templates Eden can offer through an agent.
+[Route coverage](protocol/compatibility.md#fleet-facility-and-qa-state-reads)
+
 The pinned client can now use existing Eden operations through keyboard steering, bulk target unlocks, fitting reads,
 item location and asset safety quotes, solar-system lookup, corporation settings and recipient searches. The native
 gateway can read the authenticated user's clone license and request the unclaimed achievement rewards page.

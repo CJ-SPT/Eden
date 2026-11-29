@@ -2,13 +2,13 @@
   "metadata": {
     "client_build": 3662168,
     "archive_sha256": "37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368",
-    "eden_revision": "eceb7a3e88d8da981ed6ece18fb2c2fe4bd8d1be",
+    "eden_revision": "fb9d43dd0ca907084c66958dbbf8f5ee63bb9759",
     "modules_scanned": 12789,
     "code_objects_scanned": 171678,
     "route_counts": {
       "compatibility-review": 35,
-      "handler-candidate": 888,
-      "no-handler-found": 441
+      "handler-candidate": 892,
+      "no-handler-found": 437
     },
     "unresolved_selectors": 30,
     "failures": []
@@ -2405,8 +2405,10 @@
     {
       "service": "agentMgr",
       "method": "GetPlausibleMissionIDs",
-      "status": "no-handler-found",
-      "server_candidates": [],
+      "status": "handler-candidate",
+      "server_candidates": [
+        "src/Eden.Protocol/Agents/AgentDirectoryHandler.cs"
+      ],
       "client_sites": [
         {
           "module": "evemissions/client/qa_tools.pyj",
@@ -3954,8 +3956,10 @@
     {
       "service": "beyonce",
       "method": "GetFleetState",
-      "status": "no-handler-found",
-      "server_candidates": [],
+      "status": "handler-candidate",
+      "server_candidates": [
+        "src/Eden.Protocol/Flight/FlightCallHandler.cs"
+      ],
       "client_sites": [
         {
           "module": "eve/client/script/remote/michelle.pyj",
@@ -9805,8 +9809,10 @@
     {
       "service": "facilityManager",
       "method": "GetFacilityTaxes",
-      "status": "no-handler-found",
-      "server_candidates": [],
+      "status": "handler-candidate",
+      "server_candidates": [
+        "src/Eden.Protocol/Industry/IndustryHandler.cs"
+      ],
       "client_sites": [
         {
           "module": "eve/client/script/industry/facilitySvc.pyj",
@@ -16503,8 +16509,10 @@
     {
       "service": "planetMgr",
       "method": "GMGetSynchedServerState",
-      "status": "no-handler-found",
-      "server_candidates": [],
+      "status": "handler-candidate",
+      "server_candidates": [
+        "src/Eden.Protocol/Planetary/PlanetaryIndustryHandler.cs"
+      ],
       "client_sites": [
         {
           "module": "eve/client/script/environment/planet/clientPlanet.pyj",
