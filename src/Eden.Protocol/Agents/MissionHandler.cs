@@ -219,7 +219,7 @@ internal sealed partial class MissionHandler(
                         Notify(context, agentId, update);
                         return update.Continuation is { State: MissionState.Accepted } next && next.Agent.Id == agentId
                             ? Conversation(pilotId, agent, next, "accepted")
-                            : Conversation(pilotId, agent, update.Offer, update.Event, "Request a mission from this agent.");
+                            : UpdatedConversation(pilotId, agent, update);
                     }
                     return missions.CanShareReward(pilotId, agentId, selected.OfferId, selected.MissionId)
                         ? FleetTurnInDialog(
@@ -255,7 +255,7 @@ internal sealed partial class MissionHandler(
                     {
                         return ParagonCooldown(update.Offer, replayAt);
                     }
-                    return Conversation(pilotId, agent, update.Offer, update.Event, "Request a mission from this agent.");
+                    return UpdatedConversation(pilotId, agent, update);
                 }
                 if (
                     (localQuit || arcAbandonment)
@@ -330,14 +330,18 @@ internal sealed partial class MissionHandler(
                     ? PilotCallResult.None
                     : new MissionJournalInfo(journal, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
             }
+            if (method == "GetMissionKeywords")
+            {
+                return
+                    args is [long and > 0 and <= int.MaxValue and var content]
+                    && missions.Current(pilotId, agentId, (int)content) is { } keywordOffer
+                    ? new MissionKeywords(keywordOffer)
+                    : new PilotCallResult.Failure("Choose a mission this agent issued to you.");
+            }
             var offer = missions.Current(pilotId, agentId);
             if (method == "GetMissionBriefingInfo" && args.Length == 0)
             {
                 return offer is null ? PilotCallResult.None : new MissionBriefing(offer, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
-            }
-            if (method == "GetMissionKeywords" && args is [long content] && offer?.MissionId == content)
-            {
-                return new MissionKeywords(offer);
             }
             if (method == "GetStandingGainsForMission" && args is [long missionId] && offer?.MissionId == missionId)
             {
@@ -481,6 +485,12 @@ internal sealed partial class MissionHandler(
                 answer => ResearchDialog.Choice(answer, 2) is int choice ? finish(choice == 0) : cancel()
             )
         );
+
+    private MissionConversation UpdatedConversation(long pilotId, CatalogAgent agent, MissionUpdate update) =>
+        Conversation(pilotId, agent, update.Offer, update.Event, "Request a mission from this agent.") with
+        {
+            HasContinuation = update.Continuation is not null,
+        };
 
     private MissionConversation Conversation(long pilotId, CatalogAgent agent, MissionOffer? offer, string action, string? greeting = null)
     {

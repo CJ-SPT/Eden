@@ -54,6 +54,7 @@ internal sealed record MissionProfile(
     internal bool RemoteAccept => Definition.EpicArcId.HasValue && Definition.RemoteAccept;
     internal bool RemoteComplete => Definition.EpicArcId.HasValue && Definition.RemoteComplete && Kind == MissionKind.Combat;
 
+    internal MissionDialogue Dialogue { get; init; }
     internal bool CargoSingleton { get; init; }
     internal TimeSpan Lifetime { get; init; }
     internal int SupplierFaction { get; init; }
@@ -243,7 +244,8 @@ internal static class MissionCatalog
             }
         }
         int nameId = checked((int)(mission.NameID ?? 0));
-        int briefingId = checked((int)(mission.Messages?.GetValueOrDefault("messages.mission.briefing") ?? 0));
+        int Message(string key) => checked((int)(mission.Messages?.GetValueOrDefault(key) ?? 0));
+        int briefingId = Message("messages.mission.briefing");
         string name =
             catalog.Read(CatalogData.Client.LocalizationFsdEnUs, (long)nameId)?.Text
             ?? catalog.Read(CatalogData.Sde.Missions, (long)definition.MissionId)?.Name?.En
@@ -310,6 +312,15 @@ internal static class MissionCatalog
             && mission.InitialAgentGiftQuantity == quantity;
         return new(definition, name, nameId, briefingId, briefing, dungeonId, faction, corporation, cargoType, quantity, volume, rooms)
         {
+            Dialogue = new(
+                Message("messages.mission.offered.agentsays"),
+                Message("messages.mission.accepted.agentsays"),
+                Message("messages.root.missioninprogress.agentsays"),
+                Message("messages.mission.completed.agentsays"),
+                Message("messages.mission.completed.nextmission.agentsays"),
+                Message("messages.mission.declined.agentsays"),
+                Message("messages.mission.quitted.agentsays")
+            ),
             Paragon = paragon is not null,
             CargoSingleton = singleton,
             Lifetime =

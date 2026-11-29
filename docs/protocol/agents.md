@@ -2,6 +2,62 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Authored mission dialogue — November 29, 2026
+
+Agent conversations use the mission's authored offer, acceptance, in-progress, completion, decline, and quit
+lines where the pinned catalog supplies them. A completion that creates a continuation can use the completed
+stage's `completed.nextmission` line. Reopening the conversation shows the new offer. Accepting an Epic Arc
+branch in the choice turn-in shows the accepted branch's dialogue immediately. An active offer or mission can
+fall back to its briefing. Generic terminal replies use the pinned default completion, decline, quit, or failure
+message. CCP's Apocrypha notes describe post-mission agent dialogue and separate completed mission journal text.
+[CCP Apocrypha patch notes](https://www.eveonline.com/news/view/patchnotes-for-apocrypha-1.0.2-1) ·
+[EVE University mission types](https://wiki.eveuniversity.org/Mission#Mission_types)
+
+The audited build-3662168 `client/missions` dataset has SHA-256
+`74f45cc5b752364add1071e756a73a0d5c0508aec3342f1fffa3b219b8d3eaa3`. Among the 945 admitted definitions,
+466 supply `messages.mission.offered.agentsays`, 407 supply `accepted`, 428 supply `completed`,
+198 supply `completed.nextmission`, 291 supply `declined`, and 297 supply `quitted` under the same path.
+Another 55 supply `messages.root.missioninprogress.agentsays`. These counts overlap. The native fallback IDs
+are `MissionCompleted` 635087, `OfferDeclined` 236693, `MissionQuitted1` 236800, and `MissionFailed` 236695.
+
+The pinned `OldMissionController.update_mission` reads `((message, actions), lastActionInfo)`. Its
+`Agents.ProcessMessage` resolves a message pair of numeric localization ID and mission content ID by priming
+the corresponding agent and mission keywords. `GetMissionKeywords` looks up the selected pilot's latest saved
+instance of the requested content from that issuing agent, so a completed part remains localizable after a
+continuation replaces it. Transport keywords expose the pickup station and system as `objectiveLocationID`
+and `objectiveLocationSystemID`. The destination keeps its own keys. This covers the pinned `Evacuation`
+offers (15312 and 15326), which use the pickup system in the authored line.
+
+EVE.js build 3396210 `agentMissionRuntime.js` provides the offer and accepted conversation key selection and
+transport keyword reference (SHA-256 `f9039040331e109b166e9e73d916e11b58c16f13b652d40ba1fa0c4838daf7fa`).
+Eden gives the acceptance line priority in the immediate Accept reply and the in-progress line priority when
+reopening. It prefers `completed.nextmission` when a continuation exists. These priorities follow the pinned
+field names and their text. The retained build-3662168 `Agents` disassembly has SHA-256
+`2441c72c6bc5499f2caed4c1080af753dab8d1f6ce18f852fac412c27a3c53fc` and the `OldMissionController` disassembly
+has SHA-256 `ca6453c96a1359d62ecceba0bf00a0a278dab684df38726bfc301e4b1514873b`.
+
+**Automated validation**
+
+- The exact `CombatOfferAndAbandonmentUseAuthoredDialogue`,
+  `StorylineCourierDialogueDistinguishesAcceptanceReopeningAndCompletion`,
+  `NativeCompletionPublishesTheNextOfferAfterCompletionAndRejectsTheOldToken`, and
+  `DirectExpiryPreservesTheFailureReplyAndNotifiesOnce` filters passed all 6 cases (6.07 s build, 11.82 s tests).
+- The `MissionProtocolTests`, `MissionChainTests`, `MissionDeadlineTests`, `EpicArc`, `MissionStandingTests`,
+  `MissionTradeTests`, `ParagonMissionTests`, and `CareerMissionTests` filters passed all 173 cases in 89.77 s.
+- The pinned audit verified all 2,142 references for the seven dialogue fields across the 945 admitted definitions.
+  The solution built in 3.35 s with zero warnings and errors. The catalog setup and formatting policy suites
+  passed all 8 and 9 checks, respectively.
+  `Format.ps1 -Check`, the documentation anchors, and `git diff --check` passed.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+- Accept an *Evacuation* offer, reopen the conversation, and verify it uses the current stage's authored line.
+- Complete the first part of *Save the Trees* and verify its closing line precedes the next offer.
+
 ## Quit confirmation at mission agents — November 29, 2026
 
 Accepted ordinary and storyline missions show **Quit Mission** in the conversation at the issuing agent.

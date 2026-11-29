@@ -99,6 +99,16 @@ public sealed record MissionCargo(int TypeId, int Quantity, double Volume, int P
 
 public sealed record MissionRetrieval(int TypeId, int Quantity, double Volume, bool HasCargo, int StationTypeId);
 
+public readonly record struct MissionDialogue(
+    int Offered,
+    int Accepted,
+    int InProgress,
+    int Completed,
+    int NextMission,
+    int Declined,
+    int Quit
+);
+
 public sealed record MissionOffer(
     long Id,
     int MissionId,
@@ -122,6 +132,7 @@ public sealed record MissionOffer(
 {
     public int NameId { get; init; }
     public int BriefingId { get; init; }
+    public MissionDialogue Dialogue { get; init; }
     public long PilotId { get; init; }
     public MissionRetrieval? Retrieval { get; init; }
     public bool CombatComplete { get; init; }
@@ -217,7 +228,7 @@ public interface IPilotMissions
     AgentAccess Access(long pilotId, long agentId);
     AgentServiceInformation Information(long pilotId, long agentId);
     IReadOnlyList<MissionOffer> Journal(long pilotId, long? agentId = null);
-    MissionOffer? Current(long pilotId, long agentId);
+    MissionOffer? Current(long pilotId, long agentId, int? missionId = null);
     MissionOffer? SharedMission(long viewerId, long ownerId, long agentId);
     SpacePosition? EntryPoint(long pilotId, long agentId);
     MissionShipRestrictions ShipRestrictions(long pilotId, long agentId, int dungeonId, long? gateId = null);

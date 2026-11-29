@@ -13,6 +13,8 @@ The base reward remains available after that window. Existing saved offers keep 
 See [timed bonus rules and validation](protocol/agents.md#timed-mission-bonuses--november-14-2026).
 To quit an accepted ordinary or storyline mission, return to the issuing agent and confirm **Quit Mission**.
 [Quit confirmations](protocol/agents.md#quit-confirmation-at-mission-agents--november-29-2026)
+Agents use catalog dialogue for mission offers and outcomes when a stage supplies it.
+[Authored mission dialogue](protocol/agents.md#authored-mission-dialogue--november-29-2026)
 
 ## Career agents
 

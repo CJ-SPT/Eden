@@ -439,11 +439,11 @@ internal sealed partial class PilotMissionStore(
         }
     }
 
-    public MissionOffer? Current(long pilotId, long agentId)
+    public MissionOffer? Current(long pilotId, long agentId, int? missionId = null)
     {
         if (LiveWorld.Find(database.Path) is not { } live)
         {
-            return CurrentOwned(pilotId, agentId);
+            return CurrentOwned(pilotId, agentId, missionId);
         }
         _ = Agent(agentId);
         using CatalogDbContext catalog = new(database.CatalogPath);
@@ -451,7 +451,9 @@ internal sealed partial class PilotMissionStore(
             world =>
             {
                 var row = world
-                    .Filter<SavedMission>(m => m.PilotId == pilotId && m.AgentId == agentId)
+                    .Filter<SavedMission>(m =>
+                        m.PilotId == pilotId && m.AgentId == agentId && (missionId == null || m.MissionId == missionId)
+                    )
                     .OrderByDescending(m => m.Id)
                     .FirstOrDefault();
                 if (row is null)
@@ -491,7 +493,7 @@ internal sealed partial class PilotMissionStore(
         });
     }
 
-    private MissionOffer? CurrentOwned(long pilotId, long agentId)
+    private MissionOffer? CurrentOwned(long pilotId, long agentId, int? missionId)
     {
         _ = Agent(agentId);
         _ = Journal(pilotId, agentId);
@@ -503,7 +505,7 @@ internal sealed partial class PilotMissionStore(
             var pilot = Pilot(world, pilotId);
             var row = world
                 .Set<SavedMission>()
-                .Where(m => m.PilotId == pilotId && m.AgentId == agentId)
+                .Where(m => m.PilotId == pilotId && m.AgentId == agentId && (missionId == null || m.MissionId == missionId))
                 .OrderByDescending(m => m.Id)
                 .FirstOrDefault();
             return row is null ? null : Snapshot(world, catalog, pilot, row);
@@ -981,6 +983,7 @@ internal sealed partial class PilotMissionStore(
         {
             NameId = profile.NameId,
             BriefingId = profile.BriefingId,
+            Dialogue = profile.Dialogue,
             PilotId = row.PilotId,
             CombatComplete = row.ObjectiveComplete,
             Bonus = Bonus(row, profile.CareerBonusItem is not null),
