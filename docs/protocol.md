@@ -70,6 +70,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Agent missions and research
 
+- [Pirate Epic Arc decline and quit](protocol/agents.md#pirate-epic-arc-decline-and-quit--november-29-2026)
 - [Storyline progress and completion standings](protocol/agents.md#storyline-progress-and-completion-standings--november-29-2026)
 - [Epic Arc remote actions](protocol/agents.md#epic-arc-remote-actions--november-29-2026)
 - [Epic Arc branch acceptance](protocol/agents.md#epic-arc-branch-acceptance--november-29-2026)

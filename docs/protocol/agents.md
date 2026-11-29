@@ -2,6 +2,67 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Pirate Epic Arc decline and quit — November 29, 2026
+
+Declining an offer or quitting an accepted mission in *Smash and Grab* or *Angel Sound* ends the run.
+This includes an unaccepted first offer from any of the starting contacts. All contacts for that arc share
+the cooldown. At exactly **129,600 minutes (90 days)** after closure, a starting contact can offer a new run
+after the usual access checks. Eden calculates the deadline from the saved mission closure timestamp,
+which also applies to previously saved pirate entry declines. Starting offers in other arcs retain their
+existing reoffer rules.
+
+The pinned `client/epicarcs` records supply the interval and have no `failMissionID` rewind edges in either
+pirate graph. Each graph has four entry stages, including a direct start with the pirate agent who receives
+the other three routes. CCP's pirate arc introduction lists all four starting agents per arc.
+[CCP Epic Pirates Use Speed Boats](https://www.eveonline.com/news/view/epic-pirates-use-speed-boats)
+
+| Arc | Pinned entry mission IDs and contacts |
+| --- | --- |
+| Smash and Grab (55) | 15015 Arment Caute, 15017 Yada Vinjivas, 15026 Atma Aulato, 15143 Kori Latamaki |
+| Angel Sound (56) | 15030 Arajna Ashia, 15031 Ellar Stin, 15032 Aton Hordner, 15058 Abdiel Verat |
+
+The Dominion content devblog says declining or quitting a pirate arc mission ends the arc and starts the
+three-month wait. The general Dominion patch notes say an initial Epic Arc decline can be reoffered and a
+repeat decline can cost standing. Later CCP support describes the cooldown for cancelling a mission or
+offer during an arc. Eden applies the pirate-specific wording to all offers in those two arcs, including
+their entries. This interpretation has no direct retail capture of a pirate first-offer decline.
+[CCP Dominion content devblog](https://www.eveonline.com/news/view/content-buckshot-imprecise-accuracy) ·
+[CCP Dominion patch notes](https://www.eveonline.com/news/view/patch-notes-for-dominion-1) ·
+[CCP Epic Arc support](https://support.eveonline.com/hc/en-us/articles/360009908300-Epic-Arc)
+
+The bound conversation's **Decline** and **Quit Mission** actions and the journal's `RemoveOfferFromJournal`
+route send `agents.YesNo(title, body, agentID, contentID, suppressID)`. The title is the localized decline
+or quit title. Both actions use `UI/Agents/EpicArcs/QuitMissionTerminateArc` (**235786**), which warns that
+the run ends and can restart after three months. The localized title and body are each sent as a label and
+keyword dictionary. The call supplies the issuing agent ID, catalog mission ID and `None` for suppression.
+The pinned `Agents.YesNo` returns a Boolean. Yes rechecks the exact saved offer and its state before
+closing it. No keeps the mission and its progress. The build-3662168 client archive SHA-256 is
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+
+EVE.js build 3396210 also uses `agents.YesNo` for quit in `agentMgrService.js`
+(SHA-256 `34544351a7ad85567ba55a4626aa5db4304cbc10546466b547dbd271b3772c66`).
+The pinned localization supplies Eden's pirate-specific warning.
+
+**Automated validation**
+
+- Exact method filters `AbandoningPirateArcEntryBlocksAllStartingAgentsUntilExactReplayDeadline` and
+  `DecliningWildfireEntryAllowsAnImmediateReoffer` passed all 5 cases (6.05 s build, 12.61 s tests). They cover
+  both pirate arcs, every starting agent, conversation and journal confirmation, accepted quit, saved closure,
+  stale replies and the exact restart boundary. Wildfire still allows an immediate reoffer at its starting agent.
+- The `EpicArc`, `MissionProtocolTests`, `MissionStandingTests`, `MissionGateTests`, `MissionDeadlineTests`
+  and `MissionStorylineProgressTests` filters passed all 157 cases in 81.14 s.
+- The solution built with zero warnings and errors. The catalog setup and formatting policy suites passed
+  all 8 and 9 checks, respectively. `Format.ps1 -Check`, the documentation anchors and `git diff --check` passed.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+- Open a pirate arc entry offer and choose **No** in the decline dialog. Confirm the offer stays in the journal.
+- Confirm the decline, then try another starting contact for the same arc and verify it observes the cooldown.
+
 ## Storyline progress and completion standings — November 29, 2026
 
 Completing a stage in one of the seven narrative Epic Arcs adds one completion to the same per-pilot,

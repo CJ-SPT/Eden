@@ -38,8 +38,9 @@ unaccepted offers have no expiry. Confirming a branch choice accepts the chosen 
 conversation. Each choice is final for the current run. A referral to another agent opens an offer at the
 receiving contact. Supported stages show **Accept Remotely** or **Complete Remotely** in the issuing agent's
 conversation when you are away. The mission journal marks those permissions with a speech balloon. Travel to
-the required contact or delivery point for physical hand-ins. Return to the starting agent 90 days after
-completion to begin a new run.
+the required contact or delivery point for physical hand-ins. Return to a starting agent 90 days after
+completion to begin a new run. In *Angel Sound* and *Smash and Grab*, confirming a decline or quit also
+starts the 90-day wait, including a decline of the first offer. Every starting contact observes that wait.
 
 | Arc | Level | Starting contact | Stages across all branches |
 | --- | ---: | --- | ---: |
@@ -60,7 +61,8 @@ and the mission's level. The tally excludes the ORE and AIR training arcs.
 [Storyline progress and completion standings](protocol/agents.md#storyline-progress-and-completion-standings--november-29-2026) ·
 [Epic arc implementation record](protocol/agents.md#epic-arc-chains--november-22-2026) ·
 [Branch acceptance](protocol/agents.md#epic-arc-branch-acceptance--november-29-2026) ·
-[Remote actions](protocol/agents.md#epic-arc-remote-actions--november-29-2026)
+[Remote actions](protocol/agents.md#epic-arc-remote-actions--november-29-2026) ·
+[Pirate Epic Arc decline and quit](protocol/agents.md#pirate-epic-arc-decline-and-quit--november-29-2026)
 
 ## Mining content
 

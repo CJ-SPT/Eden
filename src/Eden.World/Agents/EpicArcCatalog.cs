@@ -14,6 +14,8 @@ internal sealed record EpicArc(int Id, long ReplayTicks, ImmutableDictionary<int
 
 internal static class EpicArcCatalog
 {
+    private const int SmashAndGrab = 55;
+    private const int AngelSound = 56;
     private const int FracturedLegacy = 128;
     private const int VisionsOfGreatness = 132;
     private static readonly Lazy<ImmutableDictionary<int, MissionDefinition>> s_content = new(() =>
@@ -43,6 +45,9 @@ internal static class EpicArcCatalog
     internal static MissionDefinition? Find(int missionId) => s_content.Value.GetValueOrDefault(missionId);
 
     internal static bool IsSimulation(int missionId) => Find(missionId)?.EpicArcId == VisionsOfGreatness;
+
+    // CCP's Dominion devblog makes declining a pirate arc offer end the run, including its entry offer.
+    internal static bool IsPirateArc(int? arcId) => arcId is SmashAndGrab or AngelSound;
 
     // The documented storyline tally covers the seven narrative arcs. The ORE and AIR lessons use separate content.
     internal static bool CountsForStoryline(int missionId) =>

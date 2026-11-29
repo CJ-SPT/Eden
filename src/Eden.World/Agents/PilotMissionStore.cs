@@ -973,6 +973,7 @@ internal sealed partial class PilotMissionStore(
             RequiresScanner = profile.Definition.Scan is not null,
             CareerBonusItem = profile.CareerBonusItem,
             EpicArcId = profile.Definition.EpicArcId,
+            WarnOnArcAbandonment = EpicArcCatalog.IsPirateArc(profile.Definition.EpicArcId),
             RemoteAccept = profile.RemoteAccept,
             RemoteComplete = profile.RemoteComplete,
             AtAgentLocation = atAgent,

@@ -94,6 +94,22 @@ public sealed class EpicArcProgressionTests
     }
 
     [Fact]
+    public void DecliningWildfireEntryAllowsAnImmediateReoffer()
+    {
+        using var fixture = Create();
+        var offer = fixture.Request(StartingAgent);
+        Assert.Equal(Root, offer.MissionId);
+        long token = offer.Id * MissionRules.ActionStride + (int)MissionAction.Decline;
+        Assert.IsType<PilotCallResult.Success>(fixture.Call($"@agent:{StartingAgent}", "DoAction", [token]));
+        Assert.Empty(fixture.Missions.Journal(Pilot));
+        Assert.Null(fixture.Missions.EpicArcReplayAt(Pilot, StartingAgent));
+
+        var reopened = fixture.Request(StartingAgent);
+        Assert.Equal(Root, reopened.MissionId);
+        Assert.NotEqual(offer.Id, reopened.Id);
+    }
+
+    [Fact]
     public void ReferralCompletesOnlyAtTheTargetAgentAndCreatesOneOffer()
     {
         using var fixture = Create();

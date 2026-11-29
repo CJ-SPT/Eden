@@ -251,6 +251,21 @@ internal sealed partial class MissionHandler(
                     return Conversation(pilotId, agent, update.Offer, update.Event, "Request a mission from this agent.");
                 }
                 if (
+                    agent.Type == AgentType.EpicArc
+                    && operation is MissionAction.Decline or MissionAction.Quit
+                    && missions.Current(pilotId, agentId) is { WarnOnArcAbandonment: true } abandoned
+                    && abandoned.Id == instanceId
+                    && abandoned.State == (operation == MissionAction.Decline ? MissionState.Offered : MissionState.Accepted)
+                )
+                {
+                    return ArcAbandonmentDialog(
+                        abandoned,
+                        operation == MissionAction.Decline ? "DeclineMissionTitle" : "QuitMissionTitle",
+                        () => Finish(false),
+                        () => Conversation(pilotId, agent, missions.Current(pilotId, agentId), "")
+                    );
+                }
+                if (
                     operation is MissionAction.Complete or MissionAction.CompleteRemotely
                     && missions.CanShareReward(pilotId, agentId, instanceId, remote: remote)
                 )
@@ -308,9 +323,15 @@ internal sealed partial class MissionHandler(
             }
             if (method == "RemoveOfferFromJournal" && args.Length == 0 && offer?.State == MissionState.Offered)
             {
-                var update = missions.Act(pilotId, agentId, MissionAction.Decline, offer.Id);
-                Notify(context, agentId, update);
-                return PilotCallResult.None;
+                PilotCallResult RemoveOffer()
+                {
+                    var update = missions.Act(pilotId, agentId, MissionAction.Decline, offer.Id);
+                    Notify(context, agentId, update);
+                    return PilotCallResult.None;
+                }
+                return offer.WarnOnArcAbandonment
+                    ? ArcAbandonmentDialog(offer, "DeclineMissionTitle", RemoveOffer, () => PilotCallResult.None)
+                    : RemoveOffer();
             }
             if (method == "WarpToLocation")
             {
@@ -392,7 +413,29 @@ internal sealed partial class MissionHandler(
         return new MissionStandingGains(gains);
     }
 
-    private static object?[] FleetRewardLabel(string name) => [$"UI/Agents/StandardMission/{name}", BlueEmpty.Dictionary];
+    private static object?[] StandardMissionLabel(string name) => [$"UI/Agents/StandardMission/{name}", BlueEmpty.Dictionary];
+
+    private static PilotCallResult ArcAbandonmentDialog(
+        MissionOffer offer,
+        string title,
+        Func<PilotCallResult> confirm,
+        Func<PilotCallResult> cancel
+    ) =>
+        new PilotCallResult.ClientCall(
+            new ResearchDialog(
+                "YesNo",
+                [
+                    StandardMissionLabel(title),
+                    // Build 3662168 UI/Agents/EpicArcs/QuitMissionTerminateArc (235786).
+                    new object?[] { "UI/Agents/EpicArcs/QuitMissionTerminateArc", BlueEmpty.Dictionary },
+                    offer.Agent.Id,
+                    offer.MissionId,
+                    null,
+                ],
+                [],
+                answer => answer is true ? confirm() : cancel()
+            )
+        );
 
     private static PilotCallResult FleetTurnInDialog(
         long agentId,
@@ -405,8 +448,8 @@ internal sealed partial class MissionHandler(
                 "SingleChoiceBox",
                 [
                     "",
-                    FleetRewardLabel("CompleteShareWithFleetMessage"),
-                    new List<object?> { FleetRewardLabel("ShareWithFleetYes"), FleetRewardLabel("ShareWithFleetNo") },
+                    StandardMissionLabel("CompleteShareWithFleetMessage"),
+                    new List<object?> { StandardMissionLabel("ShareWithFleetYes"), StandardMissionLabel("ShareWithFleetNo") },
                     agentId,
                     missionId,
                     null,

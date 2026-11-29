@@ -37,14 +37,17 @@ internal sealed partial class PilotMissionStore
     }
 
     private static bool ArcCanRestart(EpicArc arc, SavedMission last, long now) =>
-        last.State == MissionState.Declined && arc.Roots.Any(root => root.Id == last.MissionId)
+        last.State == MissionState.Declined && ReoffersAfterDecline(arc, last.MissionId)
         || ArcReplayDeadline(arc, last) is long deadline && now >= deadline;
+
+    private static bool ReoffersAfterDecline(EpicArc arc, int missionId) =>
+        !EpicArcCatalog.IsPirateArc(arc.Id) && arc.Roots.Any(root => root.Id == missionId);
 
     private static long? ArcReplayDeadline(EpicArc arc, SavedMission last) =>
         last.ClosedAt is long closed
         && (
             last.State == MissionState.Quit
-            || last.State == MissionState.Declined && !arc.Roots.Any(root => root.Id == last.MissionId)
+            || last.State == MissionState.Declined && !ReoffersAfterDecline(arc, last.MissionId)
             || last.State == MissionState.Failed && EpicFailureDestination(arc, last.MissionId) is null
             || last.State == MissionState.Completed && arc.Nodes[last.MissionId].Successors.IsEmpty
         )
