@@ -2,6 +2,35 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Courier transport owner sentinels — November 28, 2026
+
+The supplied `RecordNotFound, 0` trace was from opening agent **3014018**. The local catalog identifies this
+agent as a Basic Level 1 distribution agent (division 22); its saved offer is Basic Courier mission **2912**
+(objective type **16044**, quantity **10**). That routes the failing objective renderer through the `transport`
+entry, not combat dungeon metadata.
+
+Static inspection of build **3662168** `agentDialogueUtil.pyj` confirmed `_ProcessObjectiveEntry` unpacks a
+transport entry as `(pickupOwnerID, pickupLocation, dropoffOwnerID, dropoffLocation, cargo)` and passes both
+owner IDs to `_OwnerWrap`. `_OwnerWrap` treats `None` as an absent owner; `False` falls through to
+`cfg.eveowners.Get(False)`, which resolves to missing key **0**. Courier transport objectives now send `None`
+for both unavailable endpoint owners. Other objective fields and mission state are unchanged.
+
+The inspected `code.ccp` SHA-256 is **37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368**.
+
+### Automated validation
+
+`dotnet test tests/Eden.Protocol.Tests/Eden.Protocol.Tests.csproj --no-restore --filter
+"FullyQualifiedName=Eden.Protocol.Tests.Agents.MissionProtocolTests.CourierTransportObjectiveUsesNullForMissingEndpointOwners"`
+passed **1/1 tests in 11 seconds**.
+
+### Live acceptance
+
+The maintainer manually tested the change; the missing-owner lookup error no longer occurs.
+
+### Optional maintainer checks
+
+None; the reported client check passed.
+
 ## NPC health reinforcement triggers — November 23, 2026
 
 A mission definition can start an independent wave when applied damage reduces a specific earlier NPC's shield, armor,
