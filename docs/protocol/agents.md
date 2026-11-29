@@ -2,6 +2,34 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Deferred mission retirement before SQL projection — November 29, 2026
+
+If the mission system is busy during a remote quit, it receives the committed NPC retirement on its next owner entry.
+The SQL projection path now applies those pending changes under the system owner before it flushes resident state.
+This lets the existing retirement observer discard uncommitted NPC repair, damage, and aggression before a database
+transaction can save them. Checkpoint capture already applies pending changes at the same boundary.
+
+**Automated validation**
+
+The exact
+`FullyQualifiedName=Eden.Protocol.Tests.Agents.MissionGateTests.RemoteQuitDiscardsDeferredNpcStateBeforeSqlProjection`
+regression held the site owner while the remote quit committed. Before the fix, a scoped EF query then projected the
+retired NPC's live-only repair deadline into its saved row. The NPC stayed retired throughout.
+The baseline reproduced the stale write in 15.28 seconds. The fixed case passed in 15.44 seconds after a
+19.97-second feature build with zero warnings or errors.
+
+The solution built with zero warnings and errors. The follow-up filter covered both remote quit methods, incursion
+retirement, system isolation, SQL rollback, scoped NPC publication, and NPC repair through checkpoint. All ten cases
+passed in 22.00 seconds. Catalog and formatting policy checks passed 17 Python cases.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+None.
+
 ## Fetch mission return navigation — November 29, 2026
 
 Accepted fetch objectives publish a journal `objective.destination` bookmark for the issuing station or agent in space.

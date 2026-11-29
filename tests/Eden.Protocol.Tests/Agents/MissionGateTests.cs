@@ -350,6 +350,104 @@ public sealed class MissionGateTests
         );
     }
 
+    [Fact]
+    public async Task RemoteQuitDiscardsDeferredNpcStateBeforeSqlProjection()
+    {
+        const int repairableNpcType = 16981;
+        const int repairDurationMilliseconds = 10000;
+        using MissionFixture f = new(
+            division: MissionRules.SecurityDivision,
+            live: true,
+            configure: catalog =>
+            {
+                foreach (
+                    var (attribute, value) in new[]
+                    {
+                        (DogmaAttributeId.EntityArmorRepairAmount, 4),
+                        (DogmaAttributeId.EntityArmorRepairDuration, repairDurationMilliseconds),
+                        (DogmaAttributeId.EntityArmorRepairDelayChance, 0),
+                    }
+                )
+                {
+                    catalog.Database.ExecuteSql($"INSERT OR IGNORE INTO DogmaAttribute VALUES ({(int)attribute},{attribute.ToString()})");
+                    catalog.Database.ExecuteSql(
+                        $"INSERT OR REPLACE INTO TypeAttribute VALUES ({repairableNpcType},{(int)attribute},{value})"
+                    );
+                }
+            }
+        );
+        var mission = Accept(f, 875);
+        int siteSystem = mission.SystemId;
+        var pocket = f.Missions.Sites(siteSystem).Single(room => room.Position != mission.Position);
+        f.Missions.Arrive(siteSystem, pocket.Position);
+        var live = LiveWorld.Find(f.Db.Path)!;
+        long npcId;
+        using (var action = live.Economy.Begin(new(systems: [siteSystem])))
+        {
+            var npc = action
+                .Set<WorldNpc>()
+                .Where(n => n.EncounterId == MissionRules.FirstSiteId + mission.Id && n.TypeId == repairableNpcType)
+                .OrderBy(n => n.Id)
+                .First();
+            npc.ArmorDamage = 1;
+            npcId = npc.Id;
+            action.Commit();
+        }
+
+        f.Dock(MissionFixture.DestinationId);
+        int remoteSystem = f.Context.Pilot.SystemId;
+        Assert.NotEqual(siteSystem, remoteSystem);
+        Assert.DoesNotContain(siteSystem, live.ParticipantSystems(new(pilots: [MissionFixture.PilotId])));
+        long now = f.Clock.Now;
+        var combat = live.CombatForSystem(siteSystem)!;
+        var repair = LiveWorld.Execute(
+            f.Db.Path,
+            siteSystem,
+            () => combat.RattingNpc(npcId, now),
+            nameof(RemoteQuitDiscardsDeferredNpcStateBeforeSqlProjection)
+        );
+        Assert.Equal(now + repairDurationMilliseconds * TimeSpan.TicksPerMillisecond, repair!.RepairState.ArmorReadyAt);
+        Assert.Equal(0, live.Economy.Peek<WorldNpc>(npcId)!.ArmorRepairAt);
+
+        TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        using ManualResetEventSlim release = new();
+        var holder = Task.Run(() =>
+        {
+            using var owner = live.Enter("paused mission site", siteSystem);
+            entered.SetResult();
+            Assert.True(release.Wait(TimeSpan.FromSeconds(15)));
+        });
+        Task<MissionUpdate>? quit = null;
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            quit = Task.Run(() =>
+                LiveWorld.Execute(
+                    f.Db.Path,
+                    remoteSystem,
+                    () => f.Missions.Act(MissionFixture.PilotId, mission.Agent.Id, MissionAction.Quit, mission.Id),
+                    nameof(RemoteQuitDiscardsDeferredNpcStateBeforeSqlProjection)
+                )
+            );
+            Assert.Equal(MissionState.Quit, (await quit.WaitAsync(TimeSpan.FromSeconds(5))).Offer!.State);
+        }
+        finally
+        {
+            release.Set();
+            await holder.WaitAsync(TimeSpan.FromSeconds(10));
+            if (quit is not null)
+            {
+                await quit.WaitAsync(TimeSpan.FromSeconds(10));
+            }
+        }
+
+        // This legacy SQL read projects dirty combat before the site runs another frame.
+        using WorldDbContext world = new(f.Db.Path) { Participants = new(systems: [siteSystem]) };
+        var retired = world.Set<WorldNpc>().Single(n => n.Id == npcId);
+        Assert.Equal(now, retired.RetiredAt);
+        Assert.Equal(0, retired.ArmorRepairAt);
+    }
+
     [Theory]
     [InlineData(1084, 2, true)]
     [InlineData(2926, 1, false)]

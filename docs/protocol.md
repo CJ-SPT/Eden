@@ -70,6 +70,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Agent missions and research
 
+- [Deferred mission retirement before SQL projection](protocol/agents.md#deferred-mission-retirement-before-sql-projection--november-29-2026)
 - [Fetch mission return navigation](protocol/agents.md#fetch-mission-return-navigation--november-29-2026)
 - [Mission site cleanup across systems](protocol/agents.md#mission-site-cleanup-across-systems--november-29-2026)
 - [Courier transport owner sentinels](protocol/agents.md#courier-transport-owner-sentinels--november-28-2026)

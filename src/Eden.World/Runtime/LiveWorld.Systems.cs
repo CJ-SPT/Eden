@@ -608,6 +608,7 @@ internal sealed partial class LiveWorld
         {
             using var context = UseSystem(entry.Id);
             using var ownership = entry.Enter("transaction projection");
+            ApplyPendingChanges(entry.State);
             entry.State.Combat?.Flush(participants, target: target);
             entry.State.Heat.Flush(participants, target);
             entry.State.Tractors.Flush(participants, target);
