@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Faction warfare map zone information, November 29, 2026](#faction-warfare-map-zone-information-november-29-2026)
 - [Corporation goal reward polling, November 29, 2026](#corporation-goal-reward-polling-november-29-2026)
 - [Pirate suppression threshold reads, November 29, 2026](#pirate-suppression-threshold-reads-november-29-2026)
 - [Structure paintwork solar-system read, November 29, 2026](#structure-paintwork-solar-system-read-november-29-2026)
@@ -25,6 +26,23 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Console logging cleanup (November 5, 2026)](#console-logging-cleanup-november-5-2026)
 - [Placeholder route implementation (November 4, 2026)](#placeholder-route-implementation-november-4-2026)
 - [Gameplay rejection dialogs, November 2, 2026](#gameplay-rejection-dialogs-november-2-2026)
+
+## Faction warfare map zone information, November 29, 2026
+
+The factional-warfare info panel calls `map.GetFacWarZoneInfo(factionID)` and reads
+`systemUpgradeLevel[solarSystemID]`; returning an unsupported-call error prevents the panel from being constructed.
+The map service now returns a native `util.KeyVal` with the faction ID and an upgrade-level entry for each system it
+currently occupies. Upgrade levels are zero because Eden does not simulate or persist faction LP upgrade levels.
+
+**References.** The client access is recorded in [EVE client `facWarSvc.py`](https://github.com/alexcmd/eve/blob/2d5ff58f97fd1ce6c270f4badb5730179b50055b/eve-8.21.494548/eve/client/script/ui/services/facWarSvc.py#L103-L115);
+the `util.KeyVal` map shape is also used by [EVE.rs `GetFacWarZoneInfo`](https://github.com/Fokiiiiiii/eve.rs/blob/b18848f1d55adbb80bd6733f5d5e71c5ef41c0fb/dotnet/src/Eve.Services.Station/StationService.cs#L372-L378).
+
+**Automated validation.** `Eden.Protocol.Tests.FactionWarfare.FactionWarzoneProtocolTests.MapFactionWarzoneInfoIncludesUpgradeLevelsForOwnedSystems`
+covers the native map shape and malformed arguments.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Open the factional-warfare info panel in an occupied warzone system and confirm its upgrade level loads.
 
 ## Corporation goal reward polling, November 29, 2026
 

@@ -14,6 +14,41 @@ public sealed class FactionWarzoneProtocolTests
     private const int Frontline = 30002087;
 
     [Fact]
+    public void MapFactionWarzoneInfoIncludesUpgradeLevelsForOwnedSystems()
+    {
+        using TestWorld world = new(liveWorld: true);
+        using var scope = world.Services.CreateScope();
+        var pilot = world.Store.FindPilot(1000001)!;
+        using PilotCallContext context = new(
+            1000001,
+            pilot.Account,
+            [pilot],
+            current => new(world.Store, current, TimeProvider.System, new(), world.Objects),
+            42,
+            SignedSettings.Empty
+        );
+        context.Select(pilot);
+
+        var router = scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
+        var call = router.Call(
+            context,
+            "map",
+            "GetFacWarZoneInfo",
+            BlueMarshal.Decode(BlueMarshal.Encode(new object?[] { 500002L })),
+            _ => { },
+            new() { ["machoVersion"] = 1L }
+        );
+        var success = Assert.IsType<PilotCallResult.Success>(call);
+        var keyVal = Assert.IsType<BlueInstance>(BlueMarshal.Decode(BlueMarshal.Encode(success.Reply)));
+        Assert.Equal("util.KeyVal", keyVal.Name);
+        var fields = Assert.IsType<Dictionary<string, object?>>(keyVal.State);
+        Assert.Equal(500002L, fields["factionID"]);
+        var levels = Assert.IsType<Dictionary<long, object?>>(fields["systemUpgradeLevel"]);
+        Assert.Equal(0L, levels[Frontline]);
+        Assert.IsType<PilotCallResult.Failure>(router.Call(context, "map", "GetFacWarZoneInfo", Array.Empty<object?>(), _ => { }));
+    }
+
+    [Fact]
     public void MapReadsReturnNativeWarzonesHeadquartersOccupationAndVictoryPoints()
     {
         using TestWorld world = new(liveWorld: true);

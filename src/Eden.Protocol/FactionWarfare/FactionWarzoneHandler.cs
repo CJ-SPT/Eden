@@ -19,6 +19,8 @@ internal sealed class FactionWarzoneHandler(IFactionWarzones warzones) : ISelect
             (service, method)
             is not (
 
+                ("map", "GetFacWarZoneInfo")
+                or
                 (
                     "fwWarzoneSolarsystem",
                     "GetAllWarzones"
@@ -33,6 +35,17 @@ internal sealed class FactionWarzoneHandler(IFactionWarzones warzones) : ISelect
         )
         {
             return PilotCallResult.Unsupported;
+        }
+        if (service == "map" && method == "GetFacWarZoneInfo")
+        {
+            if (keywords is { Count: > 0 } || args is not [long factionId] || factionId is < int.MinValue or > int.MaxValue)
+            {
+                return new PilotCallResult.Failure("Choose one faction for faction warfare zone information.");
+            }
+            return new FactionWarzoneInfoReply(
+                (int)factionId,
+                warzones.Systems().Where(system => (int)system.Occupier == factionId).ToArray()
+            );
         }
         if (args.Length != 0 || keywords is { Count: > 0 })
         {

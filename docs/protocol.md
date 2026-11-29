@@ -483,6 +483,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Compatibility and route audits
 
+- [Faction warfare map zone information, November 29, 2026](protocol/compatibility.md#faction-warfare-map-zone-information-november-29-2026)
 - [Corporation goal reward polling, November 29, 2026](protocol/compatibility.md#corporation-goal-reward-polling-november-29-2026)
 - [Pirate suppression threshold reads, November 29, 2026](protocol/compatibility.md#pirate-suppression-threshold-reads-november-29-2026)
 - [Structure paintwork solar-system read, November 29, 2026](protocol/compatibility.md#structure-paintwork-solar-system-read-november-29-2026)
