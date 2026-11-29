@@ -477,6 +477,11 @@ that redundant notification; the pinned client performs its own reset after the 
 uses the remote notification. Those remote exits clear corporation role masks to integer zero, avoiding the earlier
 `None | None` failure.
 
+Build 3662168 `code.ccp` (SHA-256 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`) confirms
+the sequencing in `eve/client/script/parklife/gameui.pyj`. `LogOffCharacter` passes `UserLogOffCharacter` to
+`PerformSessionChange` before calling `DoCharacterLogoff` (offsets 115–145). `DoCharacterLogoff` then chains
+`ProcessSessionReset` (offsets 60–63).
+
 The log also showed the character selector calling `shipCosmeticsMgr.GetEnabledCosmetics` after deselection. The
 account-phase compatibility handler now returns the expected empty dictionary for this call without weakening the
 selected-pilot skin operations.

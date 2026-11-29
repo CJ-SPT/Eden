@@ -135,12 +135,7 @@ internal sealed class PilotSessionCalls(
         // Its durable capsule transition still has to reach the client.
         if (previous is not null && !context.Selected)
         {
-            bool clientResetsSession =
-                service == "userSvc"
-                && method == "UserLogOffCharacter"
-                && result is PilotCallResult.Success success
-                && success.Reply.ToBlue() is true;
-            if (!clientResetsSession)
+            if (result is not PilotCallResult.Success { Reply: CharacterLogoffReply })
             {
                 await output.WriteAsync(
                     new PilotSessionChange(accountId, clientId, null, previous, PreviousControlledStructureId: previousControl).ToBlue()

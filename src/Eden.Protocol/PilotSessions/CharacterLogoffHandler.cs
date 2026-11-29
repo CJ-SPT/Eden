@@ -1,5 +1,6 @@
 using Eden.Gameplay.Docking;
 using Eden.Infrastructure.Registration;
+using Eden.Protocol.Serialization;
 
 namespace Eden.Protocol.PilotSessions;
 
@@ -29,7 +30,12 @@ internal sealed class CharacterLogoffHandler(IPilotLookup pilots, PilotUpdateCoo
         updates.Leave(context);
         context.LogOff();
         context.Roster = pilots.ListPilots(context.AccountId);
-        // GameUI.LogOffCharacter only opens character selection for a truthy reply.
-        return true;
+        return new CharacterLogoffReply();
     }
+}
+
+internal sealed record CharacterLogoffReply : BlueModel
+{
+    // GameUI.LogOffCharacter only resets the client session after a truthy reply.
+    public override object ToBlue() => true;
 }
