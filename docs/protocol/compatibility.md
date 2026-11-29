@@ -65,12 +65,13 @@ covers the response shape and malformed input.
 
 ## Pirate suppression threshold reads, November 29, 2026
 
-The Insurgency client requests stage thresholds before reading suppression progress. Eden now returns the native
-`GetStageThresholdsResponse` with an empty `thresholds` collection for both corruption and suppression. Suppression
-system-info reads also return the existing zero-stage baseline with unit-denominator zero-progress fractions.
-Insurgency progression and threshold configuration are not simulated.
+The Insurgency client requests stage thresholds before reading suppression progress. Eden returns five thresholds
+in equal fifths for both corruption and suppression, following the EVE.js `insurgencyGatewayService.js` baseline
+(SHA-256 prefix `4af0d0c6798b`). In pinned build 3662168, `corruptionSuppressionSvc.pyj` compares the current stage
+to `len(thresholds) - 1` in `IsCurrentSystemFullyCorrupted` (offsets 58–77), so an empty list marks stage zero
+as fully corrupted. System-info reads return stage zero and zero progress. Eden does not simulate Insurgency progression.
 
-**Automated validation.** `Eden.Protocol.Tests.Gateway.GatewayRequestsTests.CorruptionAndSuppressionThresholdRequestsReturnEmptyNativeCollections`
+**Automated validation.** `GatewayRequestsTests.CorruptionAndSuppressionThresholdRequestsReturnFiveStages`
 and `SuppressionSystemInfoUsesTheZeroStageBaseline` cover response shapes and malformed input.
 
 **Live acceptance.** Not performed; agent client testing is disabled.

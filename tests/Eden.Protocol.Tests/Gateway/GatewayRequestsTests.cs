@@ -47,7 +47,7 @@ public sealed class GatewayRequestsTests
     }
 
     [Fact]
-    public void CorruptionAndSuppressionThresholdRequestsReturnEmptyNativeCollections()
+    public void CorruptionAndSuppressionThresholdRequestsReturnFiveStages()
     {
         using TestWorld world = new();
         var gateway = world.Services.GetRequiredService<GatewayRequests>();
@@ -55,13 +55,18 @@ public sealed class GatewayRequestsTests
         var corruption = gateway.Handle(new Request { Payload = new Any { TypeUrl = CorruptionApi + "GetStageThresholdsRequest" } });
         Assert.Equal(200u, corruption.StatusCode);
         Assert.Equal(CorruptionApi + "GetStageThresholdsResponse", corruption.Payload.TypeUrl);
-        Assert.Empty(corruption.Payload.Unpack<Protocol.Gateway.Corruption.GetStageThresholdsResponse>().Thresholds);
+        var corruptionThresholds = corruption.Payload.Unpack<Protocol.Gateway.Corruption.GetStageThresholdsResponse>().Thresholds;
+        Assert.Equal(new[] { 1ul, 2ul, 3ul, 4ul, 5ul }, corruptionThresholds.Select(threshold => threshold.Numerator));
+        Assert.All(corruptionThresholds, threshold => Assert.Equal(5ul, threshold.Denominator));
 
         var suppressionRequest = new Request { Payload = new Any { TypeUrl = SuppressionApi + "GetStageThresholdsRequest" } };
         var suppression = gateway.Handle(suppressionRequest);
         Assert.Equal(200u, suppression.StatusCode);
         Assert.Equal(SuppressionApi + "GetStageThresholdsResponse", suppression.Payload.TypeUrl);
-        Assert.Empty(suppression.Payload.Unpack<Protocol.Gateway.Suppression.GetStageThresholdsResponse>().Thresholds);
+        Assert.Equal(
+            corruptionThresholds,
+            suppression.Payload.Unpack<Protocol.Gateway.Suppression.GetStageThresholdsResponse>().Thresholds
+        );
 
         suppressionRequest.Payload = new Any { TypeUrl = SuppressionApi + "GetStageThresholdsRequest", Value = ByteString.CopyFrom(0x0a) };
         Assert.Equal(400u, gateway.Handle(suppressionRequest).StatusCode);
