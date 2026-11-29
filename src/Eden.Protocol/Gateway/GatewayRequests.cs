@@ -68,6 +68,7 @@ public sealed class GatewayRequests(
                     : PersonalSkillPlanRequests.Read(type, payload, request.AuthoritativeContext, authenticatedAccount, personalSkillPlans)
             )
             ?? StargateLockRequests.Read(type, payload)
+            ?? StructurePaintworkRequests.Read(type, payload)
             ?? CharacterTitleRequests.Read(type, payload, request.AuthoritativeContext)
             ?? shipSkins?.Read(type, payload, request.AuthoritativeContext, authenticatedAccount)
             ?? (plexVault is null ? null : PlexVaultLogRequests.Read(type, payload, authenticatedAccount, plexVault))

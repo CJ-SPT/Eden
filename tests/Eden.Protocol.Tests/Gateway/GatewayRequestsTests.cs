@@ -3,6 +3,7 @@ using Eden.Protocol.Gateway;
 using Eden.Protocol.Gateway.CharacterTitles.Api;
 using Eden.Protocol.Gateway.Plans;
 using Eden.Protocol.Gateway.StargateLocks.Api;
+using Eden.Protocol.Gateway.StructurePaintwork.Api;
 using Eden.Protocol.Tests.PilotSessions;
 using Google.Protobuf;
 using Google.Protobuf.WellKnownTypes;
@@ -17,6 +18,28 @@ public sealed class GatewayRequestsTests
     private const string FreelanceApi = "type.googleapis.com/eve_public.freelance.project.api.";
     private const string CharacterTitleApi = "type.googleapis.com/eve_public.cosmetic.character.title.api.";
     private const string StargateLockApi = "type.googleapis.com/eve_public.stargate.lock.api.";
+    private const string StructurePaintworkApi = "type.googleapis.com/eve_public.cosmetic.structure.paintwork.api.";
+
+    [Fact]
+    public void StructurePaintworkReadReturnsAnEmptySolarSystemCollection()
+    {
+        using TestWorld world = new();
+        var request = new Request { Payload = Any.Pack(new GetAllInSolarSystemRequest()) };
+        request.Payload.TypeUrl = StructurePaintworkApi + "GetAllInSolarSystemRequest";
+
+        var response = world.Services.GetRequiredService<GatewayRequests>().Handle(request);
+        Assert.Equal(200u, response.StatusCode);
+        Assert.Equal(StructurePaintworkApi + "GetAllInSolarSystemResponse", response.Payload.TypeUrl);
+        Assert.Empty(response.Payload.Unpack<GetAllInSolarSystemResponse>().Paintworks);
+
+        request.Payload = new Any { TypeUrl = StructurePaintworkApi + "GetAllInSolarSystemRequest", Value = ByteString.CopyFrom(0x0a) };
+        Assert.Equal(400u, world.Services.GetRequiredService<GatewayRequests>().Handle(request).StatusCode);
+
+        request.Payload.TypeUrl = StructurePaintworkApi + "GetRequest";
+        var unsupported = world.Services.GetRequiredService<GatewayRequests>().Handle(request);
+        Assert.Equal(501u, unsupported.StatusCode);
+        Assert.Null(unsupported.Payload);
+    }
 
     [Fact]
     public void RestrictedStargateSystemsReadReturnsAnEmptyNativeList()

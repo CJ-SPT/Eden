@@ -483,6 +483,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Compatibility and route audits
 
+- [Structure paintwork solar-system read, November 29, 2026](protocol/compatibility.md#structure-paintwork-solar-system-read-november-29-2026)
 - [Restricted stargate system list, November 29, 2026](protocol/compatibility.md#restricted-stargate-system-list-november-29-2026)
 - [Ping service keepalive reply, November 29, 2026](protocol/compatibility.md#ping-service-keepalive-reply-november-29-2026)
 - [Module, fitting and combat audit](protocol/compatibility.md#module-fitting-and-combat-audit)

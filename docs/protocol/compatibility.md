@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Structure paintwork solar-system read, November 29, 2026](#structure-paintwork-solar-system-read-november-29-2026)
 - [Restricted stargate system list, November 29, 2026](#restricted-stargate-system-list-november-29-2026)
 - [Ping service keepalive reply, November 29, 2026](#ping-service-keepalive-reply-november-29-2026)
 - [Module, fitting and combat audit](#module-fitting-and-combat-audit)
@@ -22,6 +23,20 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Console logging cleanup (November 5, 2026)](#console-logging-cleanup-november-5-2026)
 - [Placeholder route implementation (November 4, 2026)](#placeholder-route-implementation-november-4-2026)
 - [Gameplay rejection dialogs, November 2, 2026](#gameplay-rejection-dialogs-november-2-2026)
+
+## Structure paintwork solar-system read, November 29, 2026
+
+The client polls `eve_public.cosmetic.structure.paintwork.api.GetAllInSolarSystemRequest` and expects a
+`GetAllInSolarSystemResponse` containing `paintworks`. Eden does not persist structure paintwork, so the
+gateway now returns the correctly typed response with an empty collection instead of HTTP 501. Individual
+structure paintwork and license operations remain unsupported.
+
+**Automated validation.** `Eden.Protocol.Tests.Gateway.GatewayRequestsTests.StructurePaintworkReadReturnsAnEmptySolarSystemCollection`
+covers the empty response, malformed payload and unsupported sibling request.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Open a structure in the client and confirm the cosmetic-state poll completes without an exception.
 
 ## Restricted stargate system list, November 29, 2026
 
