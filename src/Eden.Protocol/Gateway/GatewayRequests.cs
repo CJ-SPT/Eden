@@ -28,7 +28,8 @@ public sealed class GatewayRequests(
     IFactionWarzones? factionWarzones = null,
     IPersonalSkillPlans? personalSkillPlans = null,
     ShipSkinGateway? shipSkins = null,
-    IPlexVault? plexVault = null
+    IPlexVault? plexVault = null,
+    ICorporationAdministration? corporationAdministration = null
 )
 {
     private readonly ConcurrentDictionary<long, ConcurrentDictionary<int, MilitiaAdvantageState>> _factionObservations = new();
@@ -101,7 +102,14 @@ public sealed class GatewayRequests(
             ?? CorporationGoalRequests.Read(type, payload)
             ?? PirateInsurgencyRequests.Read(type, payload)
             ?? (plexVault is null ? null : PlexVaultLogRequests.Read(type, payload, authenticatedAccount, plexVault))
-            ?? CorporationPaletteRequests.Read(type, payload, request.AuthoritativeContext, characters, corporations)
+            ?? CorporationPaletteRequests.Read(
+                type,
+                payload,
+                request.AuthoritativeContext,
+                characters,
+                corporations,
+                corporationAdministration
+            )
             ?? CelestialResourceRequests.Read(type, payload, celestialResources);
         IMessage? result =
             reply?.Payload

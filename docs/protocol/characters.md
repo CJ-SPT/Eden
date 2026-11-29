@@ -12,6 +12,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Pinned achievement rewards and account license gateway reads](#pinned-achievement-rewards-and-account-license-gateway-reads)
 - [Unclaimed achievement-reward read, November 29, 2026](#unclaimed-achievement-reward-read-november-29-2026)
 - [Character equipped-title gateway read, November 29, 2026](#character-equipped-title-gateway-read-november-29-2026)
+- [Corporation palette writes, November 29, 2026](#corporation-palette-writes-november-29-2026)
 - [Docked progression items and skill queue refresh](#docked-progression-items-and-skill-queue-refresh)
 - [Clone jump station cache updates](#clone-jump-station-cache-updates)
 - [World skill training speed, November 21, 2026](#world-skill-training-speed-november-21-2026)
@@ -226,8 +227,11 @@ that corporation and `GetRequest` for other viewers. Eden returned 501 for both.
 Both gateway reads now return the saved corporation's first logo color as 8-bit RGB, with the native default white
 for unset or unrecognized logo colors. The response explicitly marks secondary and tertiary colors absent. The
 same-corporation route reads the public corporation of the active pilot named in the request envelope. The request
-identity is used only to look up public data. This read-only compatibility reply requires no save migration and
-palette editing is outside its scope.
+identity is used only to look up public data. `SetRequest` saves submitted 8-bit RGB values separately from logo
+color catalog IDs, records the modifying pilot and timestamp, and returns the native empty `SetResponse`. Only
+corporation directors may edit the palette; malformed channels or incomplete color choices are rejected rather than
+truncated or silently defaulted. The palette is stored in the existing corporation details JSON, so no schema
+migration is required.
 
 Inert inspection used the pinned archive SHA-256
 **37FB2AF4FA0EC5C8FA320F34CD28C8B7DBF4917418336B38CBA20A7860DB0368**. Relevant paths include
@@ -259,6 +263,25 @@ FullyQualifiedName~Eden.Protocol.Tests.Gateway|FullyQualifiedName~CharacterSheet
 
 **Optional maintainer checks** — After updating the server, open Character Show Info for a player-corporation member
 from both a corp mate and an outside pilot. Confirm the corporation banner, membership and tabs render.
+
+## Corporation palette writes, November 29, 2026
+
+The client reported `SetRequest` returning 501 when a corporation director saved custom brand colors. The public
+palette gateway now accepts `SetRequest`, validates all RGB channels as 8-bit values and requires an explicit
+secondary and tertiary color or the corresponding `no_*_color = true` choice. The director-authorized write stores
+custom RGB independently of the logo's catalog color IDs, records the modifier and timestamp, and returns the
+native empty `SetResponse`. Subsequent `Get` and `GetOwn` reads return the saved colors; `GetOwn` includes the
+modifier and timestamp. Existing corporations without a custom palette continue to derive the banner colors from
+their saved logo.
+
+**Automated validation.** `FullyQualifiedName~GatewayRequestsTests` passed **32 tests** in 10 seconds. Coverage
+includes exact palette readback after writing, director authorization, missing identity, incomplete colors,
+out-of-range channels and native response shapes. The format check passed across 3,378 files, and `git diff --check`
+passed.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.
 
 ## Player-created portrait settings, November 12, 2026
 

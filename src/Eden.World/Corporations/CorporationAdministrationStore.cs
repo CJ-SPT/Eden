@@ -13,7 +13,7 @@ using Eden.World.Storage;
 namespace Eden.World.Corporations;
 
 [Injectable]
-internal sealed class CorporationAdministrationStore(WorldDatabase database) : ICorporationAdministration
+internal sealed class CorporationAdministrationStore(WorldDatabase database, TimeProvider clock) : ICorporationAdministration
 {
     private static readonly int[] s_capacitySkills =
     [
@@ -63,6 +63,9 @@ internal sealed class CorporationAdministrationStore(WorldDatabase database) : I
     }
 
     public void UpdateLogo(long actorId, CorporationLogo logo) => Change(actorId, details => details with { Logo = logo });
+
+    public void UpdatePalette(long actorId, CorporationPaletteColors colors) =>
+        Change(actorId, details => details with { Palette = new(colors, actorId, clock.GetUtcNow()) });
 
     public void UpdateDivisions(long actorId, CorporationDivisions divisions) =>
         Change(actorId, details => details with { Divisions = divisions });

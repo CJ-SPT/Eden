@@ -13,6 +13,7 @@ using Google.Protobuf.WellKnownTypes;
 using Microsoft.Extensions.DependencyInjection;
 using AchievementRewards = Eden.Protocol.Gateway.AchievementRewards.Api;
 using UserLicense = Eden.Protocol.Gateway.UserLicenses;
+using Palette = Eden.Protocol.Gateway.CorporationPalette;
 
 namespace Eden.Protocol.Tests.Gateway;
 
@@ -442,10 +443,10 @@ public sealed class GatewayRequestsTests
     [InlineData("Get", "0AFF", false, 400u)]
     [InlineData("Get", "", false, 400u)]
     [InlineData("Get", "0A070A050881B9DD2E", false, 404u)]
-    [InlineData("GetOwn", "", false, 400u)]
+    [InlineData("GetOwn", "", false, 401u)]
     [InlineData("GetOwn", "", true, 404u)]
-    [InlineData("Set", "", true, 501u)]
-    public void PaletteReadsValidateTargetsAndLeaveWritesUnsupported(string route, string payload, bool activePilot, uint status)
+    [InlineData("Set", "", true, 400u)]
+    public void PaletteRequestsValidateTargetsAndSetPayloads(string route, string payload, bool activePilot, uint status)
     {
         using TestWorld world = new();
         var request = new Request
@@ -462,6 +463,103 @@ public sealed class GatewayRequestsTests
         Assert.Equal(status, response.StatusCode);
         Assert.Null(response.Payload);
     }
+
+    [Fact]
+    public void DirectorCanSetAndReadBackThePersistedCorporationPalette()
+    {
+        using TestWorld world = new();
+        int corporationId = CorporationAdministrationTests.CreateAndJoin(world);
+        var attributes = new Palette.Attributes
+        {
+            MainColor = new()
+            {
+                Red = 65,
+                Green = 97,
+                Blue = 129,
+            },
+            SecondaryColor = new()
+            {
+                Red = 12,
+                Green = 34,
+                Blue = 56,
+            },
+            NoTertiaryColor = true,
+        };
+        var gateway = world.Services.GetRequiredService<GatewayRequests>();
+        var request = new Request
+        {
+            AuthoritativeContext = new()
+            {
+                Identity = new ActiveIdentity { Character = new CharacterIdentifier { Sequential = 90000001 } },
+            },
+            Payload = Any.Pack(new Palette.SetRequest { Attributes = attributes }),
+        };
+
+        var response = gateway.Handle(request);
+        Assert.Equal(200u, response.StatusCode);
+        Assert.Equal(PaletteApi + "SetResponse", response.Payload.TypeUrl);
+        Assert.Empty(response.Payload.Value);
+
+        var saved = world.Services.GetRequiredService<IPlayerCorporations>().Read(corporationId)!.Details.Palette!;
+        Assert.Equal(attributes.MainColor.Red, saved.Colors.MainColor.Red);
+        Assert.Equal(attributes.MainColor.Green, saved.Colors.MainColor.Green);
+        Assert.Equal(attributes.MainColor.Blue, saved.Colors.MainColor.Blue);
+        Assert.Equal(new CorporationRgb(12, 34, 56), saved.Colors.SecondaryColor);
+        Assert.Null(saved.Colors.TertiaryColor);
+        Assert.Equal(90000001, saved.LastModifierId);
+
+        request.Payload = Any.Pack(new Palette.GetOwnRequest());
+        var ownResponse = gateway.Handle(request);
+        Assert.Equal(200u, ownResponse.StatusCode);
+        var own = ownResponse.Payload.Unpack<Palette.GetOwnResponse>();
+        Assert.Equal(attributes, own.Attributes);
+        Assert.Equal(90000001UL, own.LastModifier.Sequential);
+        Assert.NotNull(own.LastModified);
+
+        request.AuthoritativeContext = new()
+        {
+            Identity = new ActiveIdentity { Character = new CharacterIdentifier { Sequential = 90000002 } },
+        };
+        request.Payload = Any.Pack(new Palette.SetRequest { Attributes = attributes });
+        Assert.Equal(403u, gateway.Handle(request).StatusCode);
+    }
+
+    [Fact]
+    public void CorporationPaletteSetRejectsMissingAuthorityAndOutOfRangeColors()
+    {
+        using TestWorld world = new();
+        CorporationAdministrationTests.CreateAndJoin(world);
+        var gateway = world.Services.GetRequiredService<GatewayRequests>();
+        var request = new Request { Payload = Any.Pack(new Palette.SetRequest { Attributes = ValidPaletteAttributes() }) };
+
+        Assert.Equal(401u, gateway.Handle(request).StatusCode);
+        request.AuthoritativeContext = new()
+        {
+            Identity = new ActiveIdentity { Character = new CharacterIdentifier { Sequential = 90000001 } },
+        };
+        var incompleteAttributes = ValidPaletteAttributes();
+        incompleteAttributes.NoSecondaryColor = false;
+        request.Payload = Any.Pack(new Palette.SetRequest { Attributes = incompleteAttributes });
+        Assert.Equal(400u, gateway.Handle(request).StatusCode);
+
+        var invalidAttributes = ValidPaletteAttributes();
+        invalidAttributes.MainColor = new() { Red = 256 };
+        request.Payload = Any.Pack(new Palette.SetRequest { Attributes = invalidAttributes });
+        Assert.Equal(400u, gateway.Handle(request).StatusCode);
+    }
+
+    private static Palette.Attributes ValidPaletteAttributes() =>
+        new()
+        {
+            MainColor = new()
+            {
+                Red = 65,
+                Green = 97,
+                Blue = 129,
+            },
+            NoSecondaryColor = true,
+            NoTertiaryColor = true,
+        };
 
     [Fact]
     public void CorporationFreelanceTabReceivesAnEmptyNativeProjectCollection()
