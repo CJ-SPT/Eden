@@ -84,6 +84,10 @@ def export(catalog, output, career=False):
         records['sde/missions', definition['missionId']] = dict(name=dict(en=sde['name']['en']))
         for key in [mission['nameID'], *mission.get('messages', {}).values()]:
             read('client/localization_fsd_en-us', key)
+        for wave in definition['waves']:
+            for group in wave['groups']:
+                if 'nameId' in group:
+                    read('client/localization_fsd_en-us', group['nameId'])
         if mission.get('courierMission'):
             pending.add(mission['courierMission']['objectiveTypeID'])
         if mission.get('killMission'):

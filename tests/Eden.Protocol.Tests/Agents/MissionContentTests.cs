@@ -39,7 +39,11 @@ public sealed partial class MissionContentTests
         foreach (
             var mission in Content()
                 .Missions.Where(m =>
-                    combat ? m.OfferOrder > 0 && !m.Waves.IsEmpty : m.Waves.IsEmpty && !m.Mining && !m.Trade && m.Chain is null
+                    combat
+                        ? m.OfferOrder > 0
+                            && !m.Waves.IsEmpty
+                            && m.MissionId is not (StopTheThiefLevelTwo or StopTheThiefLevelThree or StopTheThiefLevelFour)
+                        : m.Waves.IsEmpty && !m.Mining && !m.Trade && m.Chain is null
                 )
         )
         {
@@ -55,7 +59,7 @@ public sealed partial class MissionContentTests
         using CatalogDbContext catalog = new(new WorldDatabase(f.Db.Path).CatalogPath);
         var profiles = MissionCatalog.Read(catalog);
         Assert.Equal(Content().Missions.Length, profiles.Length);
-        Assert.Equal(113, profiles.Count(p => p.Kind == MissionKind.Combat));
+        Assert.Equal(116, profiles.Count(p => p.Kind == MissionKind.Combat));
         Assert.Equal(286, profiles.Count(p => p.Kind == MissionKind.Courier));
         Assert.Equal(23, profiles.Count(p => p.Kind == MissionKind.Mining));
         Assert.Equal(54, profiles.Count(p => p.Kind == MissionKind.Trade));

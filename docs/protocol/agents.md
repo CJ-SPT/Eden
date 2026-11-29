@@ -2,6 +2,57 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Stop the Thief — November 29, 2026
+
+Levels two through four are single-pocket, ungated security encounters. Dungeons 205, 206, and 1970
+bind mission IDs 913, 914, and 915 to the pinned rooms and use the native objective of one unit of Reports
+(type 3814). The level-two pocket uses the recorded group of five Mercenary Fighters and six Mercenary Elite
+Fighters. The level-three pocket has five Mercenary Commanders. Both require The Thief (type 11593).
+The level-two pinned NPC anchor is 25 km from the warp-in. The older player report describes a group within 10 km.
+[Level-two EVE-Survival report](https://eve-survival.org/missions/stopthief2.html) ·
+[Level-two UniWiki report](https://wiki.eveuniversity.org/Stop_the_Thief_%28Level_2%29) ·
+[Level-three UniWiki report](https://wiki.eveuniversity.org/index.php?title=Stop_the_Thief_(Level_3)&oldid=197207)
+
+At level four, the opening Mercenary Overlord spawns six optional Grunts, four optional Wingmen, two optional
+Goons, and Shadow when destroyed. Shadow and the Goons share the Overlord hull type (12464). The level-four
+dungeon's reinforcement anchor 589934 carries localization IDs 118114–118117 for their displayed names and the
+escort names. The Reports belong to Shadow's spawn group alone. The other initial guards and reinforcements are optional.
+[Level-four UniWiki report](https://wiki.eveuniversity.org/Stop_the_Thief_%28Level_4%29) ·
+[Level-four EVE-Survival report](https://eve-survival.org/?wakka=StoptheThief4) ·
+[Player blitz report](https://forums.eveonline.com/t/summary-of-blitzable-lv4-missions/277034)
+
+The pinned `client/dungeons` and `client/missions` datasets have SHA-256 digests `d0f9de6837f335593633254273eb17ab30c321ce4a81f5f92dc041759f309307`
+and `74f45cc5b752364add1071e756a73a0d5c0508aec3342f1fffa3b219b8d3eaa3`. EVE.js security packs 1.1.9 map the same three
+templates to those dungeons and provisionally attach cargo drops to generic kill triggers. Eden follows the reported
+target and direct cargo award in each pocket. Cargo goes to the mission owner's active ship within grid visibility
+range and with room for the Reports. If it cannot be delivered there, the target's wreck holds the item. The inventory
+notification is queued after commit. Optional scenery loot and Veldspar mining are outside this combat milestone.
+[EVE.js pack revisions](#mission-layout-corrections--november-9-2026)
+
+**Automated validation**
+
+- The exact `LowerLevelStopTheThiefAwardsReportsForTheNamedTargetAndTurnsInOnce`,
+  `LevelFourStopTheThiefOpensReinforcementsOnceAndAwardsReportsOnlyForShadow`, and
+  `StopTheThiefWithFullCargoRecoversReportsFromTheNamedTargetWreck` filters passed all four cases.
+  The feature build took 10.29 s and the tests took 11.83 s. The cases cover rollback, inventory updates,
+  full-hold recovery, checkpoint reload, and one-time turn-in.
+- The `MissionContentTests`, `MissionEncounterTests`, `MissionHealthWaveTests`, `MissionTrackerTests`,
+  `MissionStructureTests`, `CareerMissionTests`, `EpicArcProgressionTests`, `EpicArcPirateDeclineTests`, and
+  `WreckTests` filters passed all 552 cases in 388.65 s. The solution built in 0.91 s with zero warnings or errors.
+- The catalog, formatting policy, and mission content Python suites passed 8, 9, and 19 checks. The manifest,
+  audit, and mission fixture reproduced byte for byte in 3.11 s. The manifest SHA-256 is
+  `30ce7f72e7ec512227bf934bae03286b307f9accc0e8a8afde0ae6f1f363f304`. `Format.ps1 -Check`, the added
+  documentation anchors, and `git diff --check` passed.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+- In level four, destroy the opening Overlord and check the four reinforcement names in the overview. Destroy
+  Shadow while the escorts are alive and check the inventory update and objective tracker.
+
 ## Remote Epic Arc entry offers — November 29, 2026
 
 Pilots can request an Epic Arc's entry offer from an eligible starting contact before travelling. Entry

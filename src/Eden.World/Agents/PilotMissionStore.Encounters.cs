@@ -17,7 +17,7 @@ namespace Eden.World.Agents;
 
 internal sealed record MissionSitesView(IReadOnlyList<MissionSite> Sites, long ExpiresAt);
 
-internal sealed record MissionPreparedSpawn(MissionSpawnGroup Group, MissionSpawnMember Member, NpcHullProfile Profile);
+internal sealed record MissionPreparedSpawn(MissionSpawnGroup Group, MissionSpawnMember Member, NpcHullProfile Profile, string? Name);
 
 internal sealed partial class PilotMissionStore
 {

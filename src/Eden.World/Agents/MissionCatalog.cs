@@ -299,6 +299,19 @@ internal static class MissionCatalog
         {
             throw new InvalidDataException("Combat retrieval objective has invalid catalog cargo.");
         }
+        if (
+            !definition.Scripted
+            && definition
+                .Waves.SelectMany(w => w.Groups)
+                .Any(g =>
+                    g.LootToPilotCargo && (dungeonId is null || !g.Required || g.LootTypeId != cargoType || g.LootQuantity != quantity)
+                )
+        )
+        {
+            throw new InvalidDataException(
+                "Direct combat cargo must match the mission retrieval objective and come from a required target."
+            );
+        }
         if (!dungeonId.HasValue && arcInteraction is null && (cargoType == 0 || quantity <= 0 || volume <= 0))
         {
             return null;
@@ -791,9 +804,20 @@ internal static class MissionCatalog
                 }
                 _ = catalog.RequireItem(group.LootTypeId);
             }
-            if (group.LootToPilotCargo && (!definition.Scripted || group.LootTypeId <= 0 || group.LootQuantity <= 0))
+            if (group.LootToPilotCargo && group.LootTypeId <= 0)
             {
-                throw new InvalidDataException("Direct career cargo requires an objective item and positive quantity.");
+                throw new InvalidDataException("Direct mission cargo requires an objective item and positive quantity.");
+            }
+            if (
+                group.NameId is int nameId
+                && (
+                    nameId <= 0
+                    || group.CareerName is not null
+                    || string.IsNullOrWhiteSpace(catalog.Require(CatalogData.Client.LocalizationFsdEnUs, nameId).Text)
+                )
+            )
+            {
+                throw new InvalidDataException("Mission NPC name must resolve to a pinned localization label.");
             }
         }
         if (

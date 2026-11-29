@@ -18,7 +18,8 @@ public sealed record MissionSpawnGroup(
     int LootQuantity = 0,
     bool LootToPilotCargo = false,
     bool CareerPassive = false,
-    string? CareerName = null
+    string? CareerName = null,
+    int? NameId = null
 );
 
 [JsonConverter(typeof(JsonStringEnumConverter<MissionWaveTrigger>))]

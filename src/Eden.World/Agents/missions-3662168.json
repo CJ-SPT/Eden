@@ -2644,6 +2644,169 @@
       ]
     },
     {
+      "missionId": 913,
+      "level": 2,
+      "difficulty": 500,
+      "storyline": false,
+      "source": "https://wiki.eveuniversity.org/Stop_the_Thief_(Level_2)",
+      "sourceRevision": "oldid=191949; EVE-Survival StoptheThief2 2012-07-27 23:54 UTC",
+      "offerOrder": 1,
+      "deadspace": false,
+      "waves": [
+        {
+          "groups": [
+            {
+              "types": [
+                11593
+              ],
+              "count": 1,
+              "range": 25000,
+              "lootTypeId": 3814,
+              "lootQuantity": 1,
+              "lootToPilotCargo": true
+            },
+            {
+              "types": [
+                11673
+              ],
+              "count": 5,
+              "range": 25000,
+              "required": false
+            },
+            {
+              "types": [
+                13163
+              ],
+              "count": 6,
+              "range": 25000,
+              "required": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "missionId": 914,
+      "level": 3,
+      "difficulty": 500,
+      "storyline": false,
+      "source": "https://wiki.eveuniversity.org/Stop_the_Thief_(Level_3)",
+      "sourceRevision": "oldid=197207; EVE-Survival StoptheThief3 2013-12-16 18:54 UTC",
+      "offerOrder": 1,
+      "deadspace": false,
+      "waves": [
+        {
+          "groups": [
+            {
+              "types": [
+                11593
+              ],
+              "count": 1,
+              "range": 25000,
+              "lootTypeId": 3814,
+              "lootQuantity": 1,
+              "lootToPilotCargo": true
+            },
+            {
+              "types": [
+                12835
+              ],
+              "count": 5,
+              "range": 25000,
+              "required": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "missionId": 915,
+      "level": 4,
+      "difficulty": 500,
+      "storyline": false,
+      "source": "https://wiki.eveuniversity.org/Stop_the_Thief_(Level_4)",
+      "sourceRevision": "oldid=229435; EVE-Survival StoptheThief4 2017-10-16 08:49 UTC",
+      "offerOrder": 1,
+      "deadspace": false,
+      "waves": [
+        {
+          "groups": [
+            {
+              "types": [
+                12464
+              ],
+              "count": 1,
+              "range": 23000
+            },
+            {
+              "types": [
+                16010
+              ],
+              "count": 6,
+              "range": 95000,
+              "required": false
+            },
+            {
+              "types": [
+                19769
+              ],
+              "count": 4,
+              "range": 125500,
+              "required": false
+            }
+          ]
+        },
+        {
+          "trigger": "NpcDestroyed",
+          "deathTrigger": {
+            "sourceWave": 0,
+            "npcTypeId": 12464,
+            "killCount": 1
+          },
+          "groups": [
+            {
+              "types": [
+                16010
+              ],
+              "count": 4,
+              "range": 22500,
+              "required": false,
+              "nameId": 118117
+            },
+            {
+              "types": [
+                12835
+              ],
+              "count": 6,
+              "range": 22500,
+              "required": false,
+              "nameId": 118115
+            },
+            {
+              "types": [
+                12464
+              ],
+              "count": 2,
+              "range": 22500,
+              "required": false,
+              "nameId": 118116
+            },
+            {
+              "types": [
+                12464
+              ],
+              "count": 1,
+              "range": 22500,
+              "lootTypeId": 3814,
+              "lootQuantity": 1,
+              "lootToPilotCargo": true,
+              "nameId": 118114
+            }
+          ]
+        }
+      ]
+    },
+    {
       "missionId": 2256,
       "level": 2,
       "difficulty": 500,

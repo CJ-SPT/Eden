@@ -2,11 +2,11 @@
 
 [Documentation index](README.md) / [Implementation and validation record](protocol/agents.md#supported-mission-content-expansion--november-9-2026)
 
-The build-3662168 audit admits **945 definitions**. That includes **113 combat encounters, 194 ordinary deliveries, 92 delivery
+The build-3662168 audit admits **948 definitions**. That includes **116 combat encounters, 194 ordinary deliveries, 92 delivery
 storylines, four trade storylines, 50 Data Center missions, 23 mining missions, 41 Paragon hull exchanges, five R&D bonus
 missions, 16 militia encounters, 180 career stages, and 227 epic arc stages**.
 The [complete catalog audit](data/mission-support-3662168.csv) lists all **2,892** records and explains why the other
-**1,947** are blocked. Militia missions use their own [enlistment and offer rules](protocol/faction-warfare.md).
+**1,944** are blocked. Militia missions use their own [enlistment and offer rules](protocol/faction-warfare.md).
 
 Ordinary offers with a base ISK reward include a timed bonus of **50% of the quoted base reward** for turn-in within **six hours of acceptance**.
 The base reward remains available after that window. Existing saved offers keep their original rewards.
@@ -108,6 +108,7 @@ mission chains are outside the admitted mining pool. See the [implementation rec
 | The Assault | Guristas, level 4 | 1 |
 | The Mordus Headhunters | Level 4, three templates sharing the reviewed dungeon | 3 |
 | Dread Pirate Scarlet | Both catalog templates, level 4, same reviewed dungeon | 2 |
+| Stop the Thief | Mercenaries, levels 2–4 | 3 |
 | The Spy Stash | Guristas, level 3 | 1 |
 | The Hidden Stash | Angel, Blood, Guristas, Sansha, Serpentis; levels 1 and 2 | 10 |
 | Duo of Death | Angel, Blood, Guristas, Sansha, Serpentis; levels 3 and 4 | 10 |
@@ -146,7 +147,7 @@ The Hidden Stash permits the warehouse blitz: guards remain optional, the wareho
 
 Duo of Death requires both named combatants, with optional sentries/spider drones. Only the last objective carrier releases **one Special Delivery**, type **11068**, through ordinary personally owned wreck inventory. The Guristas level-three report's nonexistent `Pithatis Usurper` alternative is excluded; the catalog resolves its reported Death Dealer and Revolter alternatives. The required Seek and Destroy groups follow the reports' blitz descriptions; unspecified reinforcement scripts are not fabricated.
 
-Each encounter selects one deterministic alternative from each reported group. Variable counts use the report's upper bound. Reported distances guide selection among the pinned room's native NPC anchors; missing distances retain explicit Eden hints (typically 20–25 km). Fixed batteries use their own catalog positions, and ship groups use deterministic spacing around the selected anchors. See [mission layout corrections](protocol/agents.md#mission-layout-corrections--november-9-2026) for placement policy and save compatibility. Catalog twins are admitted only when their full `killMission` payload matches a reviewed encounter and they do not declare chains or extra scripts. This is a content reconstruction, not recovery of CCP's hidden mission selection or NPC-group tables.
+Each encounter selects one deterministic alternative from each reported group. Variable counts use a recorded roster when available and otherwise use the report's upper bound. Reported distances guide selection among the pinned room's native NPC anchors; missing distances retain explicit Eden hints (typically 20–25 km). Fixed batteries use their own catalog positions, and ship groups use deterministic spacing around the selected anchors. See [mission layout corrections](protocol/agents.md#mission-layout-corrections--november-9-2026) for placement policy and save compatibility. Catalog twins are admitted only when their full `killMission` payload matches a reviewed encounter and they do not declare chains or extra scripts. This is a content reconstruction, not recovery of CCP's hidden mission selection or NPC-group tables.
 
 The Blockade uses four kill-triggered reinforcements. The final wave's leader completes the objective in the
 level-one and level-two variants and the level-three Angel and Sansha variants. The level-three Guristas and Blood Raider
@@ -164,6 +165,11 @@ requires the full Mammoth group in pocket two. The three other groups are option
 
 The Scarlet entrance gate lets fleetmates follow for ten seconds after a pilot uses the reusable Gate Key.
 [Fleet follow windows](protocol/agents.md#fleet-follow-windows-on-keyed-mission-gates--november-29-2026)
+
+In *Stop the Thief*, destroy The Thief at levels two and three. At level four, destroy the opening Mercenary
+Overlord to bring in Shadow, then destroy Shadow. The target sends one unit of Reports to the mission owner's
+ship on grid if it has room. Otherwise the wreck holds the Reports. Return the Reports to the issuing agent.
+[Encounter evidence](protocol/agents.md#stop-the-thief--november-29-2026)
 
 The Blood Raider Spies requires the six ships in the third group. Attack the Angel Hideout requires the Angel cruiser
 and its five escorts. The Seven's Brothel and Prison Facility each require a named leader and one bodyguard.

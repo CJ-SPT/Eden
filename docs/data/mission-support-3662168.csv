@@ -19,9 +19,9 @@ missionId,name,template,status,reason
 910,The Seven's Prison Facility,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 911,The Right Hand Of Zazzmatazz,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 912,Save a Man's Career,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-913,Stop The Thief,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-914,Stop The Thief,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-915,Stop The Thief,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
+913,Stop The Thief,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+914,Stop The Thief,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+915,Stop The Thief,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 916,Eliminate a Pirate Nuisance,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 917,Eliminate a Pirate Nuisance,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 918,Eliminate a Pirate Nuisance,BasicKillMission,admitted,Catalog cargo or reviewed encounter

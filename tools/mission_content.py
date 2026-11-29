@@ -284,6 +284,37 @@ def extend(db, missions, group):
                group('Seven Assassin/Seven Thug', 1, 55000),
                group('Olufami/Elena Gazky/Schmidt', 1, 55000)], deadspace=False)
 
+    def reports_carrier(mid, dungeon_id, name, distance, **flags):
+        objective = source(db, 'client/missions', mid)['killMission']
+        if objective != dict(dungeonID=dungeon_id, objectiveTypeID=3814, objectiveQuantity=1):
+            raise ValueError(f'Unreviewed Stop the Thief objective for mission {mid}')
+        return group(name, 1, distance, lootTypeId=objective['objectiveTypeID'],
+                     lootQuantity=objective['objectiveQuantity'], lootToPilotCargo=True, **flags)
+
+    # Preserve the pinned 25 km anchor and the exact escort counts of the dated level-two run.
+    encounter(913, 500021, 'Stop_the_Thief_(Level_2)', 191949,
+              [reports_carrier(913, 205, 'The Thief', 25000),
+               group('Mercenary Fighter', 5, 25000, required=False),
+               group('Mercenary Elite Fighter', 6, 25000, required=False)], deadspace=False)
+    missions[-1]['sourceRevision'] += '; EVE-Survival StoptheThief2 2012-07-27 23:54 UTC'
+    encounter(914, 500021, 'Stop_the_Thief_(Level_3)', 197207,
+              [reports_carrier(914, 206, 'The Thief', 25000),
+               group('Mercenary Commander', 5, 25000, required=False)], deadspace=False)
+    missions[-1]['sourceRevision'] += '; EVE-Survival StoptheThief3 2013-12-16 18:54 UTC'
+
+    # The opening Overlord summons the reinforcement. Only its leader carries the Reports.
+    overlord = group('Mercenary Overlord', 1, 23000)
+    encounter(915, 500021, 'Stop_the_Thief_(Level_4)', 229435,
+              [overlord, group('Mercenary Wingman', 6, 95000, required=False),
+               group('Mercenary Lieutenant', 4, 125500, required=False)], deadspace=False)
+    missions[-1]['sourceRevision'] += '; EVE-Survival StoptheThief4 2017-10-16 08:49 UTC'
+    missions[-1]['waves'].append(dict(
+        trigger='NpcDestroyed', deathTrigger=dict(sourceWave=0, npcTypeId=overlord['types'][0], killCount=1),
+        groups=[group('Mercenary Wingman', 4, 22500, required=False, nameId=118117),
+                group('Mercenary Commander', 6, 22500, required=False, nameId=118115),
+                group('Mercenary Overlord', 2, 22500, required=False, nameId=118116),
+                reports_carrier(915, 1970, 'Mercenary Overlord', 22500, nameId=118114)]))
+
     # Each pair shares the full native kill objective and the same reported DED roster.
     for ids, dungeon_id, level, revision, roster in [
         ((2256, 2257), 785, 2, 191678,
