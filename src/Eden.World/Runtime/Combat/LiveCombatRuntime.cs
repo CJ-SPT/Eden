@@ -847,7 +847,7 @@ internal sealed partial class LiveCombatRuntime(
                     _contactEpoch++;
                     if (change.System is not null)
                     {
-                        // Incursion retirement discards unfinished NPC damage and aggression from the encounter being removed.
+                        // Retirement discards unfinished NPC damage and aggression from the encounter being removed.
                         _dirtyNpcs.Remove(change.Id);
                         _dirtyAggressions.Remove(change.Id);
                         _aggressions?.Remove(change.Id);

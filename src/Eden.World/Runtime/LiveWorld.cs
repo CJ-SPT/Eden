@@ -259,9 +259,9 @@ internal sealed partial class LiveWorld : IDisposable
         {
             affectedSystems = ParticipantSystems(participants);
         }
-        if (affectedSystems is not null && changes.Any(ExplicitCombatSystem))
+        if (affectedSystems is not null && changes.Any(HasExplicitSystem))
         {
-            affectedSystems = affectedSystems.Union(changes.Where(ExplicitCombatSystem).Select(change => change.System!.Value)).ToArray();
+            affectedSystems = affectedSystems.Union(changes.Where(HasExplicitSystem).Select(change => change.System!.Value)).ToArray();
         }
         ReconcileHeatMembership(changes);
         if (changes.Any(change => change.Table is "WorldTackle" or "WorldNpcEwar" or "schema"))
@@ -389,10 +389,10 @@ internal sealed partial class LiveWorld : IDisposable
         }
     }
 
-    private static bool ExplicitCombatSystem(CombatRowChange change) =>
+    private static bool HasExplicitSystem(CombatRowChange change) =>
         change.System.HasValue
         && (
-            change.Table is "WorldNpc" or "WorldMiningSite"
+            change.Table is "WorldNpc" or "WorldMiningSite" or "WorldMission"
             || change.Table == "WorldAsteroidGeometry" && IncursionObjectIds.IsOre(change.Id)
         );
 

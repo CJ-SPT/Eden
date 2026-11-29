@@ -287,6 +287,70 @@ public sealed class MissionGateTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RemoteQuitInvalidatesWarmedMissionSiteAndCombat(bool spawned)
+    {
+        using MissionFixture f = new(division: MissionRules.SecurityDivision, live: true);
+        var mission = Accept(f, 875);
+        var inner = f.Missions.Sites(mission.SystemId).Single(room => room.Position != mission.Position);
+        var outside = mission.Position + new SpacePosition(MissionGateRules.RoomSpacing * 4, 0, 0);
+        if (spawned)
+        {
+            f.Missions.Arrive(mission.SystemId, inner.Position);
+        }
+        var live = LiveWorld.Find(f.Db.Path)!;
+        long? npcId = spawned
+            ? live.Economy.Inspect(world => world.Filter<SavedMissionMember>(member => member.MissionId == mission.Id).First().NpcId)
+            : null;
+        f.Dock(MissionFixture.DestinationId);
+        int remoteSystem = f.Context.Pilot.SystemId;
+        Assert.NotEqual(mission.SystemId, remoteSystem);
+        Assert.DoesNotContain(mission.SystemId, live.ParticipantSystems(new(pilots: [MissionFixture.PilotId])));
+
+        var combat = live.CombatForSystem(mission.SystemId)!;
+        LiveWorld.Execute(
+            f.Db.Path,
+            mission.SystemId,
+            () =>
+            {
+                var rooms = f.Missions.Sites(mission.SystemId);
+                Assert.Contains(rooms, room => room.Id == mission.Id && room.Gates.Count != 0);
+                Assert.Same(rooms, f.Missions.Sites(mission.SystemId));
+                if (npcId is long id)
+                {
+                    Assert.True(combat.RattingNpc(id, f.Clock.Now)?.Available);
+                }
+                Assert.Equal(mission.Position, f.Missions.WarpDestination(mission.SystemId, outside, inner.Position));
+            },
+            nameof(RemoteQuitInvalidatesWarmedMissionSiteAndCombat)
+        );
+
+        var quit = LiveWorld.Execute(
+            f.Db.Path,
+            remoteSystem,
+            () => f.Missions.Act(MissionFixture.PilotId, mission.Agent.Id, MissionAction.Quit, mission.Id),
+            nameof(RemoteQuitInvalidatesWarmedMissionSiteAndCombat)
+        );
+        Assert.Equal(MissionState.Quit, quit.Offer!.State);
+
+        LiveWorld.Execute(
+            f.Db.Path,
+            mission.SystemId,
+            () =>
+            {
+                if (npcId is long id)
+                {
+                    Assert.False(combat.RattingNpc(id, f.Clock.Now)?.Available == true);
+                }
+                Assert.Empty(f.Missions.Sites(mission.SystemId));
+                Assert.Equal(inner.Position, f.Missions.WarpDestination(mission.SystemId, outside, inner.Position));
+            },
+            nameof(RemoteQuitInvalidatesWarmedMissionSiteAndCombat)
+        );
+    }
+
+    [Theory]
     [InlineData(1084, 2, true)]
     [InlineData(2926, 1, false)]
     public void UngatedMissionAllowsDirectWarpInAndAppliesItsInternalWarpPolicy(int missionId, int level, bool deadspace)

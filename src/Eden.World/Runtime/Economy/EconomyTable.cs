@@ -3,8 +3,10 @@ using System.Data.Common;
 using System.Diagnostics;
 using System.Linq.Expressions;
 using System.Text.Json;
+using Eden.Data.World.Agents;
 using Eden.Data.World.Combat.Npcs;
 using Eden.Data.World.Mining;
+using Eden.Gameplay.Agents;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Mining;
 using Eden.Infrastructure.Diagnostics;
@@ -520,19 +522,33 @@ internal sealed partial class EconomySet<TRow, TState>(EconomyTable<TRow, TState
                     beforeRow is WorldNpc beforeNpc
                     && afterRow is WorldNpc afterNpc
                     && NpcPopulationMember.RetainsBeltPirateDeadline(beforeNpc, afterNpc);
-                // A final site clear can retire NPCs in other systems outside the weapon action's participant set.
+                // An encounter can retire NPCs in systems outside the action's participant set.
                 int? retirementSystem =
                     beforeRow is WorldNpc { RetiredAt: null }
                     && afterRow is WorldNpc { RetiredAt: not null } retired
                     && (
-                        retired.AnchorKind == NpcAnchorKind.Incursion
+                        retired.AnchorKind is NpcAnchorKind.Incursion or NpcAnchorKind.Mission
                         || NpcPopulationRules.IsIncursionPatrol(retired.AnchorKind)
                         || retired.Role == NpcRole.Pirate && NpcPopulationRules.IsNativeBelt(retired.AnchorKind)
                     )
                         ? retired.SystemId
                         : null;
+                int? missionSiteSystem = (beforeRow, afterRow) switch
+                {
+                    (
+                        SavedMission { State: MissionState.Accepted, SystemId: > 0 } mission,
+                        not SavedMission { State: MissionState.Accepted }
+                    ) => mission.SystemId,
+                    (
+                        not SavedMission { State: MissionState.Accepted },
+                        SavedMission { State: MissionState.Accepted, SystemId: > 0 } mission
+                    ) => mission.SystemId,
+                    _ => null,
+                };
                 var miningSite = (afterRow as SavedMiningSite) ?? (beforeRow as SavedMiningSite);
-                int? changedSystem = miningSite is { Family: MiningFamily.Ice } ? miningSite.SystemId : retirementSystem;
+                int? changedSystem = miningSite is { Family: MiningFamily.Ice }
+                    ? miningSite.SystemId
+                    : retirementSystem ?? missionSiteSystem;
                 changes.Add(
                     new(table.Name, key.Id, Resident: true, System: changedSystem, KeepNpcPopulationDeadline: keepPopulationDeadline)
                 );

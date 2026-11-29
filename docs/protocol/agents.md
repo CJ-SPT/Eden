@@ -2,6 +2,32 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Mission site cleanup across systems — November 29, 2026
+
+Eden permits pilots to quit an accepted mission from another solar system. The quit transaction retires its site and NPCs.
+Resident scene and combat caches now receive that committed change in the site's saved solar system, even if the pilot's
+current system is the transaction's only participant system. This covers gates before the first warp and NPCs after a
+pocket spawns. The mission and NPC rows already record the site system.
+[EVE University deadspace lifecycle, revision 215615](https://wiki.eveuniversity.org/index.php?title=Deadspace&oldid=215615)
+
+**Automated validation**
+
+Both cases reproduced stale data before the fix. The exact
+`FullyQualifiedName=Eden.Protocol.Tests.Agents.MissionGateTests.RemoteQuitInvalidatesWarmedMissionSiteAndCombat`
+filter passed both cases in 20.63 seconds after a 15.65-second feature build. The test keeps a scene and combat
+cache warm in the site system, then quits from another system without advancing the clock or checkpointing.
+
+The solution built with zero warnings and errors. `MissionGateTests` plus the exact expired mission NPC, tracker
+target retirement, and cross-system incursion retirement methods passed all 28 cases in 47.90 seconds.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+Quit a mission from another system while a fleet member is at its pocket and verify the site clears.
+
 ## Courier transport owner sentinels — November 28, 2026
 
 The supplied `RecordNotFound, 0` trace was from opening agent **3014018**. The local catalog identifies this
