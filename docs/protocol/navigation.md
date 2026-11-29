@@ -296,7 +296,9 @@ Gameplay references: [UniWiki cloaking](https://wiki.eveuniversity.org/Cloak) an
 Inert build-3662168 inspection confirms `crimewatchTimers.TimerContainer.OnJumpCloakUpdated` accepts
 `(shipID,endTime,duration)` and `OnJumpCloakCancelled` accepts `(shipID)`; the decoded payload SHA-256 is
 `ec59e24560aa1e0b9e0c37a4d0252bdf761ccddad245979d0dbe6ec47fa4ef59`.
-The pinned `environment/effects/cloaking` supplies `CloakNoAnim`.
+The pinned `environment/effects/cloaking` defines the `CloakNoAnim` class with the registered GUID
+`effects.CloakNoAmim` (the client spelling), and the FX sequencer whitelist uses that same GUID. Gate-cloak
+restore must send the GUID spelling, not the class name's spelling, or the client throws while loading the ship model.
 [Carbon Destiny Ballpark.cpp at 27ee40b](https://github.com/carbonengine/destiny/blob/27ee40b38a563d29054b32f64c3ebc87fabaec1f/src/Ballpark.cpp)
 confirms `CloakBall` clears massiveness and adds a proximity sensor only for normal device cloaks.
 The local older-build EVE.js comparison used restore mode **2** and the same timer shape:
@@ -341,6 +343,11 @@ zero warnings/errors) passed. Both Python policy suites passed: **8 catalog test
 and **9 formatting tests** in **0.12 seconds**. Formatting verification passed for **2,602 files** with
 the 140-character width policy in **26.03 seconds**; the final sequence took **274.35 seconds**.
 Added documentation links/anchors and `git diff --check` passed. The full .NET suite was not requested or run.
+
+**November 29, 2026 follow-up.** The client error `Unable to load effect for guid: effects.CloakNoAnim` was
+caused by sending the effect class name instead of the client's registered typo, `effects.CloakNoAmim`.
+`FullyQualifiedName~GateCloakTests` passed **14 tests** in **18 seconds** after correcting the emitted GUID.
+Formatting verification passed for **3,378 files** and `git diff --check` passed.
 
 **Live acceptance.** Not performed; agent client testing is disabled.
 

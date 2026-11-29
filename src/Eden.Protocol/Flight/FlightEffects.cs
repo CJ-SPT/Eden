@@ -39,7 +39,7 @@ internal sealed class FlightEffects(Action<DestinyCommand> emit)
             if (ship.GateCloakUntil != 0)
             {
                 emit(
-                    new DestinyCommand.SpecialEffect(ship.Pilot.ShipId, null, null, null, null, "effects.CloakNoAnim", false, true, false)
+                    new DestinyCommand.SpecialEffect(ship.Pilot.ShipId, null, null, null, null, "effects.CloakNoAmim", false, true, false)
                 );
             }
         }

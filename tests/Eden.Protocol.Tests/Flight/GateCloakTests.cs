@@ -169,7 +169,7 @@ public sealed class GateCloakTests
         Assert.Equal(new object?[] { pilot.ShipId, deadline, GateTravelRules.CloakDurationTicks }, timer.Arguments);
         Assert.NotEmpty(BlueMarshal.Encode(timer.Arguments));
         Assert.Contains(flight.Updates, update => update.Command is DestinyCommand.CloakBall { Gate: true });
-        Assert.Contains(flight.Updates, update => update.Command is DestinyCommand.SpecialEffect { Graphic: "effects.CloakNoAnim" });
+        Assert.Contains(flight.Updates, update => update.Command is DestinyCommand.SpecialEffect { Graphic: "effects.CloakNoAmim" });
         flight.Snapshot();
         Assert.Single(flight.NotificationsBeforeFlight.OfType<JumpCloakUpdated>());
 
