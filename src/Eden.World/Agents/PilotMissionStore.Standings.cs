@@ -106,6 +106,28 @@ internal sealed partial class PilotMissionStore
             reason,
             missionTitleId: missionTitleId
         );
+        if (
+            reason == StandingEvent.AgentMissionFailed
+            && mission is { Storyline: true, State: MissionState.Accepted }
+            && agent.Type is AgentType.GenericStoryline or AgentType.Storyline
+            && agent.FactionId is int storylineFaction
+        )
+        {
+            double fraction = -MissionStandingRules.StorylineFailureFactionFraction;
+            ApplyMissionStanding(
+                world,
+                mission.PilotId,
+                storylineFaction,
+                fraction,
+                now,
+                agent.CorporationId,
+                mission.SystemId,
+                changes,
+                reason,
+                missionTitleId: missionTitleId
+            );
+            ApplyStorylineDerivedStandings(world, catalog, agent, mission, storylineFaction, fraction, now, changes);
+        }
     }
 
     private static void ApplyStorylineDerivedStandings(
@@ -114,21 +136,27 @@ internal sealed partial class PilotMissionStore
         CatalogAgent agent,
         SavedMission mission,
         int faction,
+        double factionFraction,
         long now,
-        List<MissionStandingChange> changes
+        List<MissionStandingChange>? changes
     )
     {
         if (
             world is not EconomyTransaction
             || agent.Type is not (AgentType.GenericStoryline or AgentType.Storyline)
-            || mission.FactionFraction <= 0
+            || factionFraction == 0
         )
         {
             return;
         }
+        bool failed = factionFraction < 0;
         foreach (var relation in MissionFactionStandingCatalog.ForFaction(catalog, faction))
         {
-            double fraction = MissionStandingRules.DerivedFraction(mission.FactionFraction, relation.Standing, relation.SizeRatio);
+            if (failed && relation.Standing <= 0)
+            {
+                continue;
+            }
+            double fraction = MissionStandingRules.DerivedFraction(factionFraction, relation.Standing, relation.SizeRatio);
             ApplyMissionStanding(
                 world,
                 mission.PilotId,
@@ -139,7 +167,7 @@ internal sealed partial class PilotMissionStore
                 mission.SystemId,
                 changes,
                 fraction > 0 ? StandingEvent.DerivedModificationPositive : StandingEvent.DerivedModificationNegative,
-                relation.Standing
+                failed ? null : relation.Standing
             );
         }
     }

@@ -373,7 +373,10 @@ internal sealed partial class PilotMissionStore
                 standings,
                 missionTitleId: missionTitleId
             );
-            ApplyStorylineDerivedStandings(world, catalog, agent, mission, faction, now, standings);
+            if (mission.FactionFraction > 0)
+            {
+                ApplyStorylineDerivedStandings(world, catalog, agent, mission, faction, mission.FactionFraction, now, standings);
+            }
         }
         if (agent.Type == AgentType.EpicArc)
         {

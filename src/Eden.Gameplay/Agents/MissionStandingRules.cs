@@ -12,6 +12,9 @@ public static class MissionStandingRules
     public const double DeclineAgentFraction = 0.017409576535370612;
     public const double DeclineCorporationFraction = 0.001492249;
 
+    // CCP documents a faction loss on failed storylines without publishing the rate. Use Eden's corporation failure baseline.
+    public const double StorylineFailureFactionFraction = QuitCorporationFraction;
+
     public static double DerivedFraction(double factionFraction, double relationship, double sizeRatio) =>
         Math.Clamp(factionFraction * (relationship / StandingRules.Maximum) * sizeRatio, -1, 1);
 

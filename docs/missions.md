@@ -209,8 +209,12 @@ Decline, quit and expiry grant nothing. Native objectives use fetch, with no acc
 
 The report supplies the ore and implant grades; existing Eden ISK, direct standing and bonus policy also applies,
 with no storyline LP. Item rewards are personal. Standard storyline faction gains also apply capped, single-hop derived
-standing changes for known faction relationships. Level-five storylines, other special-agent trade lifecycles, blueprint-copy rewards and timed item rewards
-remain unavailable. See the [trade engine and reward checkpoint record](protocol/agents.md#resident-trade-objectives-and-item-rewards--november-15-2026).
+standing changes for known faction relationships. Quitting an accepted storyline or letting its completion timer
+expire costs standing with the issuing faction and its friends.
+[Storyline failure standings](protocol/agents.md#storyline-failure-standings--november-29-2026)
+
+Level-five storylines, other special-agent trade lifecycles, blueprint-copy rewards and timed item rewards remain unavailable.
+See the [trade engine and reward checkpoint record](protocol/agents.md#resident-trade-objectives-and-item-rewards--november-15-2026).
 
 Trade templates account for 460 catalog definitions. This milestone supplies shared player-sourced fetch objectives
 and saved normal item rewards. Four generic storylines and the 50 Data Center definitions below are admitted;

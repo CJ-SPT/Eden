@@ -70,6 +70,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Agent missions and research
 
+- [Storyline failure standings](protocol/agents.md#storyline-failure-standings--november-29-2026)
 - [Research and storyline invitation history](protocol/agents.md#research-and-storyline-invitation-history--november-29-2026)
 - [Accepted mission timeout history](protocol/agents.md#accepted-mission-timeout-history--november-29-2026)
 - [Expired mission offer history](protocol/agents.md#expired-mission-offer-history--november-29-2026)

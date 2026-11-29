@@ -94,8 +94,10 @@ The agent directory includes all active pinned-catalog agents. Pilots can find a
 combat, delivery, trade, mining, Data Center, and Paragon missions. All 100 career agents offer their empire's chain,
 including combat, scanning, hacking, and industry lessons. R&D agents support passive research, paid datacore redemption,
 and bonus assignments. R&D invitations and storyline offers appear in the Agents group of Notification History.
-Mission progress, direct mission penalties, and capped derived faction changes for ordinary storylines persist through resident checkpoints.
+Mission progress and penalties persist through resident checkpoints. Failing an accepted storyline costs standing with the issuing
+faction and factions friendly to it.
 [Research and storyline invitations](protocol/agents.md#research-and-storyline-invitation-history--november-29-2026)
+[Storyline failure standings](protocol/agents.md#storyline-failure-standings--november-29-2026)
 Expired offers and accepted mission timeouts appear in the Agents group of Notification History, including while the pilot is offline.
 Epic arc agents are exempt.
 [Expired offer history](protocol/agents.md#expired-mission-offer-history--november-29-2026) ·

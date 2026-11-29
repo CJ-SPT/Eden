@@ -2,6 +2,44 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Storyline failure standings — November 29, 2026
+
+Quitting an accepted storyline or reaching its completion deadline records a loss with the issuing faction
+and derived losses with factions that view the issuer positively. The faction changes, agent and corporation
+penalties, and mission closure commit together. The issuer's transaction uses `AgentMissionFailed` (`74`) with
+the mission name ID. Friendly faction transactions use `DerivedModificationNegative` (`83`).
+
+CCP documents the affected factions and the loss formula toward −10. UniWiki distinguishes the completion
+deadline from the penalty-free offer deadline. The EVE.js `agentMissionRuntime.js` comparison, SHA-256
+`f9039040331e109b166e9e73d916e11b58c16f13b652d40ba1fa0c4838daf7fa`, includes derived losses captured on a normal
+mission quit. The pinned build-3662168 mission catalog exposes reward standings without a storyline failure rate.
+Eden uses its **0.3505365%** corporation failure baseline for the issuing faction. Friendly losses use the existing
+incoming relationship and faction size ratio, with −10 as the lower bound. The loss rate and failure bounds are
+Eden policy. The existing directional caps apply to derived changes on successful completion.
+[CCP standings guide](https://support.eveonline.com/hc/en-us/articles/203217152-Standings) ·
+[UniWiki mission timers, revision 230834](https://wiki.eveuniversity.org/index.php?title=Missions&oldid=230834#Mission_related_timers)
+
+**Automated validation**
+
+The exact `AcceptedStorylineFailureSettlesFactionAndFriendlyLossesOnceAcrossCheckpoint`,
+`AcceptedFailureSettlesDirectStandingsOnceAcrossCheckpoint`, `StorylineDerivedChangesUseTheIncomingRelationshipSizeRatioAndDirectionalCaps`,
+and `RepeatDeclinePublishesPenaltyAndNativeRemainingTimeUntilExactFreeBoundary` filters passed six cases in 13.55 seconds
+after a 6.04-second feature build. They cover native standing and history updates, penalty-free unaccepted expiry,
+no duplicate losses after checkpoint recovery, the friendly-faction floor, and ordinary mission and storyline success behavior.
+
+The solution built with zero warnings and errors. The dependency filter covered `MissionStandingTests`,
+`MissionDeadlineTests`, `MissionStorylineProgressTests`, `MissionTradeTests`, `CharacterInteractionHistoryTests`,
+`MilitiaMissionTests`, `ResearchAgentTests`, `EpicArcCourierTests`, and `DataCenterMissionTests`. All 206 cases passed
+in 107.99 seconds. The catalog and formatting policy suites passed 17 cases, and `Format.ps1 -Check` passed.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+Let an accepted storyline time out and inspect the issuing faction and friendly faction transactions in the character sheet.
+
 ## Research and storyline invitation history — November 29, 2026
 
 New R&D and storyline invitations appear in the Agents group of Notification History. The R&D notice commits with
@@ -938,8 +976,9 @@ toward the issuing faction, the pinned faction `sizeFactor` ratio, and a cap in 
 relationship rows came from the factual Tranquility `standingMgr.GetNPCNPCStandings` cache recorded in the EVE.js input dated August 22, 2026.
 The local EVE.js input was `tools/DatabaseCreator/staticTables/npcStandingsAuthority/data.json`, SHA-256
 `63d9b8146a3fa07f79ed01e721160bcd835b18483f16218f761add0166501b3e`. Eden's pinned `client/factions` SHA-256 is
-`43fd274f2f85f8a221dff3f21dcd30dcfc6d8939b2f6124a1a145f68c52f8dfb`. Data Center, failure, and militia derived changes
-remain outside this rule. The pinned standing history uses event types 74/75 for failure/decline and 82/83 for derived
+`43fd274f2f85f8a221dff3f21dcd30dcfc6d8939b2f6124a1a145f68c52f8dfb`. The separate
+[storyline failure policy](#storyline-failure-standings--november-29-2026) covers accepted storylines.
+The pinned standing history uses event types 74/75 for failure/decline and 82/83 for derived
 changes. New direct mission transactions put the mission-name localization ID in `int_1`, as consumed by
 `eveFormat.FmtStandingTransaction`. [CCP standing mechanics](https://support.eveonline.com/hc/en-us/articles/203217152-Standings) ·
 [EVE University derived standings](https://wiki.eveuniversity.org/NPC_standings#Derived_standings)
