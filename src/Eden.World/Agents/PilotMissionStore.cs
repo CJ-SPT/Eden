@@ -584,8 +584,12 @@ internal sealed partial class PilotMissionStore(
                 if (row is null)
                 {
                     RequireAgentAccess(world, catalog, pilot, agent, now);
-                    RequireAgentLocation(pilot, agent);
-                    row = Offer(world, catalog, pilot, agent, agent.Level, false, now);
+                    var epicOffer = agent.Type == AgentType.EpicArc ? EpicArcOfferProfile(world, catalog, pilot, agent, now) : null;
+                    if (epicOffer?.RemoteAccept != true)
+                    {
+                        RequireAgentLocation(pilot, agent);
+                    }
+                    row = Offer(world, catalog, pilot, agent, agent.Level, false, now, epicOffer);
                     if (researchProject is not null)
                     {
                         researchProject.InvitationDueAt = ResearchMissionNextAt(row);
@@ -594,13 +598,21 @@ internal sealed partial class PilotMissionStore(
                 }
                 break;
             case MissionAction.Accept:
+            case MissionAction.AcceptRemotely:
                 RequireState(row, MissionState.Offered);
                 if (!row!.Storyline)
                 {
                     RequireAgentAccess(world, catalog, pilot, agent, now);
                 }
-                RequireAgentLocation(pilot, agent);
+                if (action == MissionAction.Accept)
+                {
+                    RequireAgentLocation(pilot, agent);
+                }
                 var profile = MissionCatalog.Find(catalog, row.MissionId);
+                if (action == MissionAction.AcceptRemotely && !profile.RemoteAccept)
+                {
+                    throw new InvalidDataException("Visit the issuing agent to accept this mission.");
+                }
                 AcceptOffer(world, catalog, pilot, agent, row, profile, now, changes);
                 if (researchProject is not null)
                 {
@@ -609,7 +621,9 @@ internal sealed partial class PilotMissionStore(
                 eventName = "accepted";
                 break;
             case MissionAction.Complete:
+            case MissionAction.CompleteRemotely:
                 RequireState(row, MissionState.Accepted);
+                bool remoteTurnIn = action == MissionAction.CompleteRemotely;
                 var mission = MissionCatalog.Find(catalog, row!.MissionId);
                 if (mission.Kind == MissionKind.Choice)
                 {
@@ -625,21 +639,16 @@ internal sealed partial class PilotMissionStore(
                 RequireChainAcceptance(world, catalog, agent, row, mission);
                 RequireFixedAssignment(world, catalog, row, mission);
                 RequireResidentReward(world, row, mission);
-                var contact = TurnInAgent(catalog, mission, agent);
-                if (contact is null)
+                if (remoteTurnIn)
                 {
-                    RequireStation(pilot, row.DestinationStation);
-                }
-                else if (agent.Type == AgentType.FactionalWarfare && mission.Kind is not (MissionKind.Courier or MissionKind.AgentHandoff))
-                {
-                    if ((int?)MilitiaEnlistmentStore.Effective(world, pilot) != agent.FactionId || pilot.ActiveShip.Position is not null)
+                    if (!mission.RemoteComplete)
                     {
-                        throw new InvalidDataException("Dock while enlisted in the issuing militia to complete the mission.");
+                        throw new InvalidDataException("Visit the mission's required location to complete it.");
                     }
                 }
                 else
                 {
-                    RequireAgentLocation(pilot, contact);
+                    RequireTurnInLocation(world, catalog, pilot, agent, row, mission);
                 }
                 if (mission.Kind is MissionKind.Combat or MissionKind.Mining && !row.ObjectiveComplete)
                 {
@@ -653,9 +662,9 @@ internal sealed partial class PilotMissionStore(
                 {
                     if (!mission.Definition.PreserveObjectiveCargo)
                     {
-                        ConsumeCargo(world, catalog, pilot, row, mission, changes);
+                        ConsumeCargo(world, catalog, pilot, row, mission, changes, remoteTurnIn);
                     }
-                    else if (Cargo(world, pilot, row, mission).Sum(item => (long)item.Quantity) < mission.CargoQuantity)
+                    else if (Cargo(world, pilot, row, mission, remoteTurnIn).Sum(item => (long)item.Quantity) < mission.CargoQuantity)
                     {
                         throw new InvalidDataException("Bring the required mission cargo to complete this assignment.");
                     }
@@ -827,6 +836,33 @@ internal sealed partial class PilotMissionStore(
             _ => issuingAgent,
         };
 
+    private void RequireTurnInLocation(
+        WorldAction world,
+        CatalogDbContext catalog,
+        Pilot pilot,
+        CatalogAgent agent,
+        SavedMission row,
+        MissionProfile mission
+    )
+    {
+        var contact = TurnInAgent(catalog, mission, agent);
+        if (contact is null)
+        {
+            RequireStation(pilot, row.DestinationStation);
+        }
+        else if (agent.Type == AgentType.FactionalWarfare && mission.Kind is not (MissionKind.Courier or MissionKind.AgentHandoff))
+        {
+            if ((int?)MilitiaEnlistmentStore.Effective(world, pilot) != agent.FactionId || pilot.ActiveShip.Position is not null)
+            {
+                throw new InvalidDataException("Dock while enlisted in the issuing militia to complete the mission.");
+            }
+        }
+        else
+        {
+            RequireAgentLocation(pilot, contact);
+        }
+    }
+
     private static bool DockedAt(Pilot pilot, int? station) =>
         station is not null && pilot.ActiveShip.Position is null && pilot.ActiveShip.DockedLocationId == station;
 
@@ -883,7 +919,11 @@ internal sealed partial class PilotMissionStore(
                     PickupSystemId = catalog.RequireStation(pickupStation.Value).SolarSystemId,
                 }
                 : null;
-        bool hasCargo = profile.CargoType > 0 && Cargo(world, pilot, row, profile).Sum(i => (long)i.Quantity) >= profile.CargoQuantity;
+        bool atAgent = AtAgentLocation(pilot, agent);
+        bool hasCargo =
+            profile.CargoType > 0
+            && Cargo(world, pilot, row, profile, requireLocalHangar: profile.RemoteComplete && !atAgent).Sum(i => (long)i.Quantity)
+                >= profile.CargoQuantity;
         bool complete =
             row.State == MissionState.Completed
             || (
@@ -932,6 +972,9 @@ internal sealed partial class PilotMissionStore(
             RequiresScanner = profile.Definition.Scan is not null,
             CareerBonusItem = profile.CareerBonusItem,
             EpicArcId = profile.Definition.EpicArcId,
+            RemoteAccept = profile.RemoteAccept,
+            RemoteComplete = profile.RemoteComplete,
+            AtAgentLocation = atAgent,
             EpicArcTargetAgentId = handoff?.Id,
             EpicArcTargetStation = handoff?.Space is null ? handoff?.StationId : null,
             EpicArcTargetSystem = handoff?.Space?.SystemId ?? handoff?.SystemId,
@@ -964,8 +1007,16 @@ internal sealed partial class PilotMissionStore(
             )
             : null;
 
-    private static OwnedItem[] Cargo(WorldAction world, Pilot pilot, SavedMission row, MissionProfile profile) =>
-        world
+    private static OwnedItem[] Cargo(
+        WorldAction world,
+        Pilot pilot,
+        SavedMission row,
+        MissionProfile profile,
+        bool requireLocalHangar = false
+    )
+    {
+        bool useDestinationHangar = !requireLocalHangar || DockedAt(pilot, row.DestinationStation);
+        return world
             .Set<OwnedItem>()
             .Where(i =>
                 i.OwnerId == pilot.Id
@@ -974,7 +1025,7 @@ internal sealed partial class PilotMissionStore(
                 && i.Quantity > 0
                 && (!i.Singleton || i.Quantity == 1)
                 && (
-                    i.LocationId == row.DestinationStation && i.FlagId == (int)InventoryFlag.Hangar
+                    useDestinationHangar && i.LocationId == row.DestinationStation && i.FlagId == (int)InventoryFlag.Hangar
                     || i.LocationId == pilot.ActiveShipId && i.FlagId == (int)InventoryFlag.Cargo
                     || profile.Definition.Mining
                         && i.LocationId == pilot.ActiveShipId
@@ -987,6 +1038,7 @@ internal sealed partial class PilotMissionStore(
             )
             .OrderBy(i => i.Id)
             .ToArray();
+    }
 
     private static void ConsumeCargo(
         WorldAction world,
@@ -994,10 +1046,11 @@ internal sealed partial class PilotMissionStore(
         Pilot pilot,
         SavedMission row,
         MissionProfile profile,
-        List<InventoryChange> changes
+        List<InventoryChange> changes,
+        bool requireLocalHangar
     )
     {
-        var items = Cargo(world, pilot, row, profile);
+        var items = Cargo(world, pilot, row, profile, requireLocalHangar);
         if (items.Sum(i => (long)i.Quantity) < profile.CargoQuantity)
         {
             throw new InvalidDataException("Deliver the required mission cargo in your ship or personal destination hangar.");

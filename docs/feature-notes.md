@@ -112,6 +112,8 @@ Locked acceleration gates tell the pilot which key they need or whether to clear
 Mission gates supply the catalog restrictions window for prohibited hulls and identify prohibited fitted modules.
 [Gate ship restrictions](protocol/agents.md#mission-gate-ship-restrictions-window--november-29-2026)
 [Nine epic arcs](missions.md#epic-arcs) offer branching progression, cross-agent handoffs and a 90-day replay interval.
+Supported stages in seven arcs allow remote acceptance or turn-in.
+[Epic Arc remote actions](protocol/agents.md#epic-arc-remote-actions--november-29-2026)
 [Supported missions](missions.md) · [Agent and research records](protocol/agents.md)
 
 Home stations persist independently of ship travel. Select the current NPC station or your school corporation’s headquarters

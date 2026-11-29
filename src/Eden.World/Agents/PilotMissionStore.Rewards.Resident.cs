@@ -23,7 +23,7 @@ internal sealed partial class PilotMissionStore
 {
     private const int MaximumOtherMissionRecipients = 9;
 
-    public bool CanShareReward(long pilotId, long agentId, long offerId, int? epicChoice = null)
+    public bool CanShareReward(long pilotId, long agentId, long offerId, int? epicChoice = null, bool remote = false)
     {
         if (LiveWorld.Find(database.Path) is not { } live || fleets.Fleetmates(pilotId).Count == 0)
         {
@@ -57,19 +57,25 @@ internal sealed partial class PilotMissionStore
                 return false;
             }
             var contact = TurnInAgent(catalog, mission, agent);
-            bool atTurnIn = contact is null ? DockedAt(pilot, row.DestinationStation) : AtAgentLocation(pilot, contact);
-            return atTurnIn
+            bool locationAllowed =
+                remote ? mission.RemoteComplete
+                : contact is null ? DockedAt(pilot, row.DestinationStation)
+                : AtAgentLocation(pilot, contact);
+            return locationAllowed
                 && (mission.Kind is not (MissionKind.Combat or MissionKind.Mining) || row.ObjectiveComplete)
-                && (mission.CargoType <= 0 || Cargo(world, pilot, row, mission).Sum(item => (long)item.Quantity) >= mission.CargoQuantity);
+                && (
+                    mission.CargoType <= 0
+                    || Cargo(world, pilot, row, mission, remote).Sum(item => (long)item.Quantity) >= mission.CargoQuantity
+                );
         });
     }
 
-    public MissionUpdate CompleteWithFleet(long pilotId, long agentId, long offerId) =>
+    public MissionUpdate CompleteWithFleet(long pilotId, long agentId, long offerId, bool remote = false) =>
         ActResident(
             LiveWorld.Find(database.Path) ?? throw new InvalidDataException("Fleet rewards require an active resident world."),
             pilotId,
             agentId,
-            MissionAction.Complete,
+            remote ? MissionAction.CompleteRemotely : MissionAction.Complete,
             offerId,
             share: true
         );

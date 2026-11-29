@@ -36,7 +36,10 @@ turn-in grants direct empire standing. Bring the required hull or module where t
 Find the starting agent in the Agency, then follow the agent conversations and Epic Journal. Accepted missions and
 unaccepted offers have no expiry. Confirming a branch choice accepts the chosen mission immediately in the same
 conversation. Each choice is final for the current run. A referral to another agent opens an offer at the
-receiving contact. Return to the starting agent 90 days after completion to begin a new run.
+receiving contact. Supported stages show **Accept Remotely** or **Complete Remotely** in the issuing agent's
+conversation when you are away. The mission journal marks those permissions with a speech balloon. Travel to
+the required contact or delivery point for physical hand-ins. Return to the starting agent 90 days after
+completion to begin a new run.
 
 | Arc | Level | Starting contact | Stages across all branches |
 | --- | ---: | --- | ---: |
@@ -53,7 +56,8 @@ receiving contact. Return to the starting agent 90 days after completion to begi
 The higher-level entry contacts use effective standings. Later contacts unlock through the chain. Epic arc payouts
 use the catalog's ISK, item and timed rewards. Faction rewards apply directly to the faction designated by the branch.
 [Epic arc implementation record](protocol/agents.md#epic-arc-chains--november-22-2026) ·
-[Branch acceptance](protocol/agents.md#epic-arc-branch-acceptance--november-29-2026)
+[Branch acceptance](protocol/agents.md#epic-arc-branch-acceptance--november-29-2026) ·
+[Remote actions](protocol/agents.md#epic-arc-remote-actions--november-29-2026)
 
 ## Mining content
 

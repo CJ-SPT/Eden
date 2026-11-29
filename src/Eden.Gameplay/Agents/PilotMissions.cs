@@ -22,7 +22,9 @@ public enum MissionAction
     View = 1,
     Request = 2,
     Accept = 3,
+    AcceptRemotely = 5,
     Complete = 6,
+    CompleteRemotely = 7,
     Decline = 9,
     Defer = 10,
     Quit = 11,
@@ -134,6 +136,9 @@ public sealed record MissionOffer(
     public double? ResearchPoints { get; init; }
     public bool RequiresScanner { get; init; }
     public int? EpicArcId { get; init; }
+    public bool RemoteAccept { get; init; }
+    public bool RemoteComplete { get; init; }
+    public bool AtAgentLocation { get; init; }
     public long? EpicArcTargetAgentId { get; init; }
     public int? EpicArcTargetStation { get; init; }
     public int? EpicArcTargetSystem { get; init; }
@@ -216,8 +221,8 @@ public interface IPilotMissions
     SpacePosition? EntryPoint(long pilotId, long agentId);
     MissionShipRestrictions ShipRestrictions(long pilotId, long agentId, int dungeonId, long? gateId = null);
     MissionUpdate Act(long pilotId, long agentId, MissionAction action, long? offerId = null);
-    bool CanShareReward(long pilotId, long agentId, long offerId, int? epicChoice = null);
-    MissionUpdate CompleteWithFleet(long pilotId, long agentId, long offerId);
+    bool CanShareReward(long pilotId, long agentId, long offerId, int? epicChoice = null, bool remote = false);
+    MissionUpdate CompleteWithFleet(long pilotId, long agentId, long offerId, bool remote = false);
     IReadOnlyList<MissionSite> Sites(int systemId);
     IReadOnlyList<CombatAnomaly> TrainingSites(long pilotId, int systemId) =>
         Sites(systemId).Where(site => site.PilotId == pilotId).Select(site => site.CareerScanner).OfType<CombatAnomaly>().ToArray();

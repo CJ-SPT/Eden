@@ -14,6 +14,7 @@ using Eden.Protocol.Serialization;
 using Eden.Protocol.Tests.Fixtures;
 using Eden.Server;
 using Eden.World.Agents;
+using Eden.World.Catalog;
 using Eden.World.Runtime;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,6 +29,11 @@ public sealed class EpicArcProgressionTests
     private const long FinaleAgent = 3019443;
     private const long Pilot = MissionFixture.PilotId;
     private const int Root = 14851;
+    private const int WrittenByTheVictors = 14853;
+    private const int GlowingEmbers = 14854;
+    private const int FromWayAbove = 14855;
+    private const int FriendsInHighPlaces = 14856;
+    private const int WildfireKhumaak = 32204;
     private const int Referral = 14960;
     private const int AfterReferral = 14961;
     private const int Choice = 14966;
@@ -270,6 +276,183 @@ public sealed class EpicArcProgressionTests
         Assert.Empty(history.Transactions(member, ExitFaction));
     }
 
+    [Fact]
+    public void RemoteEpicCombatUsesNativeActionsAndRevalidatesFleetTurnIn()
+    {
+        const long localAccept = 3;
+        const long remoteAccept = 5;
+        const long localComplete = 6;
+        const long remoteComplete = 7;
+        using var fixture = Create(remoteCombat: true);
+        var live = LiveWorld.Find(fixture.Db.Path)!;
+        long offer = Seed(live, FromWayAbove, StartingAgent, MissionState.Offered, fixture.Clock.Now, iskCents: TurnInReward);
+        string service = $"@agent:{StartingAgent}";
+
+        AssertAction(localAccept, remoteAccept);
+        Dock(fixture, MissionFixture.DestinationId);
+        AssertAction(remoteAccept, localAccept);
+        AssertJournal(MissionState.Offered);
+        Assert.IsType<PilotCallResult.Failure>(Act(Token(localAccept)));
+        Assert.IsType<PilotCallResult.Failure>(Act(remoteAccept));
+        Assert.IsType<PilotCallResult.Failure>(Act(Token(remoteAccept) + MissionRules.ActionStride));
+        Assert.IsType<PilotCallResult.Failure>(fixture.Call($"@agent:{ReferralAgent}", "DoAction", [Token(remoteAccept)]));
+        Assert.Empty(fixture.Context.Notifications.OfType<AgentMissionChanged>());
+
+        var accepted = BlueRead.Tuple(MissionFixture.Reply(Act(Token(remoteAccept))), 2);
+        Assert.Equal(true, BlueRead.Fields(accepted[1])["missionAccepted"]);
+        Assert.Equal(MissionState.Accepted, fixture.Missions.Current(Pilot, StartingAgent)!.State);
+        AssertJournal(MissionState.Accepted);
+        AssertAction(remoteComplete, localComplete);
+        Dock(fixture, MissionFixture.StationId);
+        AssertAction(localComplete, remoteComplete);
+        Dock(fixture, MissionFixture.DestinationId);
+
+        long member = JoinFleet(fixture);
+        fixture.Context.Notifications.Clear();
+        Assert.IsType<PilotCallResult.Failure>(Act(Token(remoteComplete)));
+        AssertPending(fixture, live, offer, member);
+
+        SetObjective(complete: true);
+        Assert.IsType<PilotCallResult.Failure>(Act(Token(localComplete)));
+        var stale = FleetPrompt(Act(Token(remoteComplete)), StartingAgent, FromWayAbove);
+        SetObjective(complete: false);
+        Assert.IsType<PilotCallResult.Failure>(stale.Complete(FleetAnswer(share: true)));
+        AssertPending(fixture, live, offer, member);
+
+        SetObjective(complete: true);
+        var ready = FleetPrompt(Act(Token(remoteComplete)), StartingAgent, FromWayAbove);
+        var completed = BlueRead.Tuple(MissionFixture.Reply(ready.Complete(FleetAnswer(share: true))), 2);
+        Assert.Equal(true, BlueRead.Fields(completed[1])["missionCompleted"]);
+        Assert.IsType<PilotCallResult.Failure>(ready.Complete(FleetAnswer(share: false)));
+        Assert.IsType<PilotCallResult.Failure>(Act(Token(remoteComplete)));
+        Assert.Equal(MissionFixture.DestinationId, fixture.Context.Pilot.DockedLocationId);
+        var successor = Assert.Single(fixture.Missions.Journal(Pilot));
+        Assert.Equal((FriendsInHighPlaces, MissionState.Offered), (successor.MissionId, successor.State));
+        Assert.Single(fixture.Context.Notifications.OfType<EpicArcJournalChanged>());
+        Assert.Collection(
+            fixture.Context.Notifications.OfType<AgentMissionChanged>(),
+            completedNotice => Assert.Equal(new AgentMissionChanged("completed", StartingAgent), completedNotice),
+            offeredNotice => Assert.Equal(new AgentMissionChanged("offered", StartingAgent), offeredNotice)
+        );
+        AssertPaid(fixture, live, offer, member, share: true);
+
+        long Token(long action) => offer * MissionRules.ActionStride + action;
+
+        PilotCallResult Act(long token) => fixture.Call(service, "DoAction", [token]);
+
+        void AssertAction(long expected, long other)
+        {
+            var reply = BlueRead.Tuple(MissionFixture.Reply(Open(fixture, StartingAgent)), 2);
+            var dialogue = BlueRead.Tuple(reply[0], 2);
+            var actions = Assert.IsType<List<object?>>(dialogue[1]).Select(action => BlueRead.Tuple(action, 2)).ToArray();
+            Assert.Equal(Token(expected), Assert.Single(actions, action => Equals(expected, action[1]))[0]);
+            Assert.DoesNotContain(actions, action => Equals(other, action[1]));
+        }
+
+        void AssertJournal(MissionState state)
+        {
+            var entry = NativeJournalEntry(fixture);
+            Assert.Equal((long)state, entry[0]);
+            Assert.Equal(true, entry[7]);
+            Assert.Equal(true, entry[8]);
+            Assert.Equal((long)FromWayAbove, entry[9]);
+        }
+
+        void SetObjective(bool complete)
+        {
+            using var world = live.Economy.Begin(new(pilots: [Pilot]));
+            world.Set<SavedMission>().Find(offer)!.ObjectiveComplete = complete;
+            world.Commit();
+        }
+    }
+
+    [Fact]
+    public void RemoteEpicRetrievalRequiresLocalCargoAndPreservesTheItem()
+    {
+        using var fixture = Create(remoteCombat: true);
+        var live = LiveWorld.Find(fixture.Db.Path)!;
+        long offer = Seed(live, WrittenByTheVictors, StartingAgent, MissionState.Accepted, fixture.Clock.Now, iskCents: TurnInReward);
+        long cargo;
+        using (var action = live.Economy.Begin(new(pilots: [Pilot])))
+        {
+            action.Set<SavedMission>().Find(offer)!.ObjectiveComplete = true;
+            cargo = action.NextItemId();
+            action.Add(
+                new OwnedItem
+                {
+                    Id = cargo,
+                    OwnerId = Pilot,
+                    TypeId = WildfireKhumaak,
+                    LocationId = MissionFixture.StationId,
+                    FlagId = (int)InventoryFlag.Hangar,
+                    Quantity = 1,
+                }
+            );
+            action.Commit();
+        }
+
+        string service = $"@agent:{StartingAgent}";
+        long token = offer * MissionRules.ActionStride + (long)MissionAction.CompleteRemotely;
+        Dock(fixture, MissionFixture.DestinationId);
+        Assert.Equal(0L, CompletionStatus());
+        Assert.IsType<PilotCallResult.Failure>(fixture.Call(service, "DoAction", [token]));
+        Assert.Equal(MissionState.Accepted, Assert.Single(fixture.Missions.Journal(Pilot)).State);
+        Assert.Equal(0, live.WalletBalance(Pilot));
+
+        Dock(fixture, MissionFixture.StationId);
+        long ship = fixture.Context.Pilot.ShipId;
+        fixture
+            .Services.GetRequiredService<IPilotInventory>()
+            .Move(Pilot, ship, new([cargo], MissionFixture.StationId, (int)InventoryFlag.Cargo, 1));
+        Dock(fixture, MissionFixture.DestinationId);
+        Assert.Equal(1L, CompletionStatus());
+        Assert.IsType<PilotCallResult.Success>(fixture.Call(service, "DoAction", [token]));
+        Assert.Equal(TurnInReward, live.WalletBalance(Pilot));
+        Assert.Equal(GlowingEmbers, Assert.Single(fixture.Missions.Journal(Pilot)).MissionId);
+        live.Economy.Inspect(world =>
+        {
+            var item = Assert.IsType<OwnedItem>(world.Set<OwnedItem>().Find(cargo));
+            Assert.Equal(
+                (Pilot, ship, WildfireKhumaak, (int)InventoryFlag.Cargo, 1),
+                (item.OwnerId, item.LocationId, item.TypeId, item.FlagId, item.Quantity)
+            );
+            return true;
+        });
+
+        object? CompletionStatus() =>
+            BlueRead.Fields(MissionFixture.Reply(fixture.Call(service, "GetMissionObjectiveInfo", [])))["completionStatus"];
+    }
+
+    [Fact]
+    public void OrdinaryCourierRejectsRemoteTokensWithTheObjectiveReady()
+    {
+        using MissionFixture fixture = new(live: true);
+        var mission = fixture.Request();
+        string service = $"@agent:{mission.Agent.Id}";
+        long token = mission.Id * MissionRules.ActionStride;
+        var entry = NativeJournalEntry(fixture);
+        Assert.Equal(false, entry[7]);
+        Assert.Equal(false, entry[8]);
+        Assert.IsType<PilotCallResult.Failure>(fixture.Call(service, "DoAction", [token + (long)MissionAction.AcceptRemotely]));
+        Assert.Equal(MissionState.Offered, fixture.Missions.Current(Pilot, mission.Agent.Id)!.State);
+
+        fixture.Accept(mission);
+        var cargo = mission.Cargo!;
+        var live = LiveWorld.Find(fixture.Db.Path)!;
+        using (var world = live.Economy.Begin(new(pilots: [Pilot])))
+        {
+            world.Filter<OwnedItem>(item => item.OwnerId == Pilot && item.TypeId == cargo.TypeId).Single().LocationId =
+                cargo.DestinationStation;
+            world.Commit();
+        }
+        Dock(fixture, cargo.DestinationStation);
+        Assert.True(fixture.Missions.Current(Pilot, mission.Agent.Id)!.ObjectiveComplete);
+        Assert.IsType<PilotCallResult.Failure>(fixture.Call(service, "DoAction", [token + (long)MissionAction.CompleteRemotely]));
+        Assert.Equal(MissionState.Accepted, fixture.Missions.Current(Pilot, mission.Agent.Id)!.State);
+        Assert.IsType<PilotCallResult.Success>(fixture.Call(service, "DoAction", [token + (long)MissionAction.Complete]));
+        Assert.Empty(fixture.Missions.Journal(Pilot));
+    }
+
     [Theory]
     [InlineData(MissionState.Offered)]
     [InlineData(MissionState.Accepted)]
@@ -298,6 +481,12 @@ public sealed class EpicArcProgressionTests
 
     private static PilotCallResult Open(MissionFixture fixture, long agent, MissionAction? action = null) =>
         fixture.Call($"@agent:{agent}", "DoAction", [(long?)action]);
+
+    private static object?[] NativeJournalEntry(MissionFixture fixture)
+    {
+        var journal = BlueRead.Tuple(MissionFixture.Reply(fixture.Call("agentMgr", "GetMyJournalDetails", [])), 2);
+        return BlueRead.Tuple(Assert.Single(Assert.IsType<List<object?>>(journal[0])), 10);
+    }
 
     private static void AssertBranchGift(LiveWorld live) =>
         live.Economy.Inspect(world =>
@@ -378,7 +567,7 @@ public sealed class EpicArcProgressionTests
         }
     }
 
-    private static MissionFixture Create(bool turnInRewards = false, bool spaceContacts = false) =>
+    private static MissionFixture Create(bool turnInRewards = false, bool spaceContacts = false, bool remoteCombat = false) =>
         new(
             live: true,
             configure: catalog =>
@@ -503,8 +692,52 @@ public sealed class EpicArcProgressionTests
                         catalog.Database.ExecuteSql($"INSERT OR IGNORE INTO SourceRecord VALUES ('client/types',{rewardKey},{itemType})");
                     }
                 }
+                if (remoteCombat)
+                {
+                    ConfigureRemoteCombat(catalog);
+                }
             }
         );
+
+    private static void ConfigureRemoteCombat(CatalogDbContext catalog)
+    {
+        const string retrieval = """
+            {"contentTemplate":"agent.missionTemplatizedContent_EpicArcKillMission","nameID":57473,"killMission":{"dungeonID":3911}}
+            """;
+        const string afterRetrieval = """{"contentTemplate":"agent.missionTemplatizedContent_EpicArcTalkToAgentMission","nameID":57540}""";
+        const string retrievalPocket = """
+            {"entryObjectID":953968,"rooms":{"21788":{"objects":{
+                "953968":{"objectID":953968,"typeID":10124,"position":{"x":0,"y":0,"z":0}},
+                "955447":{"objectID":955447,"typeID":32205,"position":{"x":6000,"y":0,"z":0}}
+            }}}}
+            """;
+        const string combat = """
+            {"contentTemplate":"agent.missionTemplatizedContent_EpicArcKillMission","nameID":57474,
+             "killMission":{"dungeonID":3918},"extraStandings":{"500002":5}}
+            """;
+        const string continuation = """{"contentTemplate":"agent.missionTemplatizedContent_EpicArcTalkToAgentMission","nameID":57475}""";
+        const string pocket = """
+            {"entryObjectID":954430,"rooms":{"21801":{"objects":{
+                "954430":{"objectID":954430,"typeID":10124,"position":{"x":0,"y":0,"z":0}}
+            }}}}
+            """;
+        const string retrievalItem = """{"volume":1}""";
+        string retrievalKey = WildfireKhumaak.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        catalog.Database.ExecuteSql(
+            $"""
+            INSERT OR IGNORE INTO ItemType(Id,Name,GroupId) VALUES
+              ({WildfireKhumaak},'Wildfire Khumaak',12),(32205,'Central Burial Tomb',12);
+            INSERT OR REPLACE INTO SourceRecord VALUES
+              ('client/types',{retrievalKey},{retrievalItem}),
+              ('client/missions','14853',{retrieval}),
+              ('client/missions','14854',{afterRetrieval}),
+              ('client/dungeons','3911',{retrievalPocket}),
+              ('client/missions','14855',{combat}),
+              ('client/missions','14856',{continuation}),
+              ('client/dungeons','3918',{pocket});
+            """
+        );
+    }
 
     private static void Dock(LiveWorld live, int station)
     {

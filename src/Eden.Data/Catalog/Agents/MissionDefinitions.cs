@@ -118,6 +118,8 @@ public sealed record MissionDefinition(
     public ImmutableArray<long> FixedAgentIds { get; init; } = [];
     public bool Career { get; init; }
     public int? EpicArcId { get; init; }
+    public bool RemoteAccept { get; init; }
+    public bool RemoteComplete { get; init; }
     public int? SiteSystemId { get; init; }
     public int? DeliveryStationId { get; init; }
     public int? PickupStationId { get; init; }

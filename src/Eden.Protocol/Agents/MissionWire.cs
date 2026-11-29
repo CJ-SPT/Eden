@@ -69,7 +69,7 @@ internal sealed record MissionConversation(MissionOffer? Offer, string Event, st
         List<object?> actions = [];
         if (Offer?.State == MissionState.Offered)
         {
-            actions.Add(Action(Offer, MissionAction.Accept));
+            actions.Add(Action(Offer, Offer.RemoteAccept && !Offer.AtAgentLocation ? MissionAction.AcceptRemotely : MissionAction.Accept));
             actions.Add(Action(Offer, MissionAction.Defer));
             actions.Add(Action(Offer, MissionAction.Decline));
         }
@@ -81,7 +81,9 @@ internal sealed record MissionConversation(MissionOffer? Offer, string Event, st
             }
             else if (Offer.Kind != MissionKind.AgentHandoff || Offer.EpicArcTargetAgentId == Offer.Agent.Id)
             {
-                actions.Add(Action(Offer, MissionAction.Complete));
+                actions.Add(
+                    Action(Offer, Offer.RemoteComplete && !Offer.AtAgentLocation ? MissionAction.CompleteRemotely : MissionAction.Complete)
+                );
             }
             actions.Add(Action(Offer, MissionAction.Defer));
             actions.Add(Action(Offer, MissionAction.Quit));
@@ -488,8 +490,8 @@ internal sealed record MissionJournal(IReadOnlyList<MissionOffer> Offers, IReadO
                             o.Agent.Id,
                             o.NonExpiring ? 0L : o.ExpiresAt,
                             Bookmarks(o),
-                            false,
-                            o.Kind == MissionKind.Courier,
+                            o.RemoteAccept,
+                            o.RemoteComplete,
                             o.MissionId,
                         }
                 )

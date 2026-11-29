@@ -51,6 +51,9 @@ internal sealed record MissionProfile(
             : MissionKind.Courier
         );
 
+    internal bool RemoteAccept => Definition.EpicArcId.HasValue && Definition.RemoteAccept;
+    internal bool RemoteComplete => Definition.EpicArcId.HasValue && Definition.RemoteComplete && Kind == MissionKind.Combat;
+
     internal bool CargoSingleton { get; init; }
     internal TimeSpan Lifetime { get; init; }
     internal int SupplierFaction { get; init; }

@@ -70,6 +70,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Agent missions and research
 
+- [Epic Arc remote actions](protocol/agents.md#epic-arc-remote-actions--november-29-2026)
 - [Epic Arc branch acceptance](protocol/agents.md#epic-arc-branch-acceptance--november-29-2026)
 - [Fleet rewards for Epic Arc turn-ins](protocol/agents.md#fleet-rewards-for-epic-arc-turn-ins--november-29-2026)
 - [Fleet shares of mission agent standing](protocol/agents.md#fleet-shares-of-mission-agent-standing--november-29-2026)

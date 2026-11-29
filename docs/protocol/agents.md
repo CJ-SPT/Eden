@@ -2,6 +2,86 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Epic Arc remote actions — November 29, 2026
+
+Open an eligible mission's agent conversation away from the issuing contact to **Accept Remotely** or
+**Complete Remotely**. At the issuing station or within interaction range of a space contact, the conversation
+uses the ordinary **Accept** and **Complete** labels. Each permission is set independently for the stage.
+An eligible starting contact can issue an explicitly enabled first offer remotely after the usual standings and
+replay checks. Right to Rule's *Aiding an Investigator* (14916) is one such entry. After accepting it, visit
+Kandus Sandar to finish the referral.
+[UniWiki Right to Rule, revision 211175](https://wiki.eveuniversity.org/index.php?title=Right_to_Rule&oldid=211175) ·
+[UniWiki Aiding an Investigator, revision 223072](https://wiki.eveuniversity.org/index.php?title=Aiding_an_Investigator&oldid=223072)
+
+Remote completion still checks that the objective is complete. Required deposits occur at their mission site.
+An item required at settlement must be in eligible pilot-owned cargo or at the applicable station where the pilot
+is docked. A distant hangar cannot supply it. Station couriers finish at the delivery station, and Talk to Agent
+referrals finish at the receiving contact. A remote turn-in can use the existing fleet reward prompt when the
+stage is ready and another recipient qualifies. The server checks the current offer, objective and cargo again
+when the pilot confirms.
+
+The pinned build-3662168 `appConst` defines **Accept Remotely** as button kind **5** and **Complete Remotely**
+as **7**, with local kinds **3** and **6**. `AgentDialogueWindow` and `OldMissionController` both select the
+label from the second element of each action pair and send the first element, the offer-scoped action token,
+to `DoAction`. The ten-field `GetMyJournalDetails` mission row supplies `remoteOfferable` and
+`remoteCompletable` booleans at zero-based indexes **7** and **8**. `JournalWindow.GetMissionIconDataForAgentTab`
+uses them for speech-balloon hints about stage permissions. Objective readiness is checked separately at turn-in.
+The client archive SHA-256 is
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+[CCP Content Buckshot, agent dialogue and journal cues](https://www.eveonline.com/news/view/content-buckshot-imprecise-accuracy)
+
+CCP describes remote acceptance and completion as per-mission authoring options. The 2,892 pinned
+`client/missions` records expose neither permission. EVE.js build 3396210 reads an
+explicit completion flag and derives acceptance when its flag is absent, generally excluding conversation
+objectives and missions that supply an initial gift or transport cargo. Eden records each permission explicitly
+from the walkthroughs in the [Epic Arc exporter](../../tools/Export-EpicArcMissions.py). The EVE.js reference is
+`agentMissionRuntime.js` (SHA-256 `f9039040331e109b166e9e73d916e11b58c16f13b652d40ba1fa0c4838daf7fa`).
+[CCP Apocrypha mission design notes](https://www.eveonline.com/news/view/...should-you-choose-to-accept-it)
+
+| Arc | Remote accept | Remote complete | Distinct stages | Representative actions and UniWiki revisions |
+| --- | ---: | ---: | ---: | --- |
+| The Blood-Stained Stars | 7 | 8 | 14 | Complete *A Beacon Beckons* (14117), then accept *Agent Inquiry* (14118). Complete *A Matter of Decorum* (14399) after delivering the doll. [A Beacon Beckons 228275](https://wiki.eveuniversity.org/index.php?title=A_Beacon_Beckons&oldid=228275) · [A Breach of Trust 206211](https://wiki.eveuniversity.org/index.php?title=The_Blood-Stained_Stars/Chapter_6_-_A_Breach_of_Trust&oldid=206211) |
+| Penumbra | 3 | 6 | 8 | Accept *Their Loss, Our Profit* (14492). Complete *Two Steps Into Hell* (14552) or *Playing It Safer* (14553) after depositing the formula sheet. [Proof of Intent 231664](https://wiki.eveuniversity.org/index.php?title=Penumbra/Chapter_1_-_Proof_of_Intent&oldid=231664) |
+| Right to Rule | 7 | 5 | 10 | Accept *Aiding an Investigator* (14916). Accept and complete *Raging Sansha* (14627) and *Razing the Outpost* (14648). [Interference 208175](https://wiki.eveuniversity.org/index.php?title=Right_to_Rule/Chapter_1:_Interference&oldid=208175) · [Spiderweb Politics 231003](https://wiki.eveuniversity.org/index.php?title=Right_to_Rule/Chapter_2:_Spiderweb_Politics&oldid=231003) · [The Old Guard 206556](https://wiki.eveuniversity.org/index.php?title=Right_to_Rule/Chapter_3:_The_Old_Guard&oldid=206556) |
+| Syndication | 3 | 4 | 5 | Complete *The Tolle Scar* (14746) and *Intaki Chase* (14895). Accept *A Different Kind of Director* (14821) before reporting to Eron Viette. [Impetus 206461](https://wiki.eveuniversity.org/index.php?title=Syndication/Chapter_1_-_Impetus&oldid=206461) · [Eagle Grip 206477](https://wiki.eveuniversity.org/index.php?title=Syndication/Chapter_2_-_Eagle_Grip&oldid=206477) |
+| Wildfire | 5 | 6 | 8 | Accept *My Little Eye* (14932). Accept *Glowing Embers* (14854) and complete it after placing the Khumaak in the storage facility. [The Passage 206412](https://wiki.eveuniversity.org/index.php?title=Wildfire/Chapter_1_-_The_Passage&oldid=206412) · [Revelation 206428](https://wiki.eveuniversity.org/index.php?title=Wildfire/Chapter_3_-_Revelation&oldid=206428) |
+| Smash and Grab | 3 | 3 | 6 | Complete *Miscommunication* (15055), then accept *Fuel Gauge* (15056). The Irichi route allows remote *Dread Pirates* (15061) completion and *Rabbit Hole* (15065) acceptance. [For Fun and Profit 206689](https://wiki.eveuniversity.org/index.php?title=Smash_and_Grab/Chapter_2:_For_Fun_and_Profit&oldid=206689) · [Irichi Path 206696](https://wiki.eveuniversity.org/index.php?title=Smash_and_Grab/Chapter_3:_Internal_Security_%28Irichi_Path%29&oldid=206696) · [Kori Path 206702](https://wiki.eveuniversity.org/index.php?title=Smash_and_Grab/Chapter_3:_Internal_Security_%28Kori_Path%29&oldid=206702) |
+| Angel Sound | 7 | 7 | 10 | Accept and complete *Ride to the Rescue* (15035) or *Clear the Way* (15036). Complete *Situation Normal* (15046), then accept *Breaking the Lock* (15047). [Heaven 206610](https://wiki.eveuniversity.org/index.php?title=Angel_Sound/Chapter_2_-_Heaven&oldid=206610) · [Utopia 206617](https://wiki.eveuniversity.org/index.php?title=Angel_Sound/Chapter_2_-_Utopia&oldid=206617) · [Paradise 206624](https://wiki.eveuniversity.org/index.php?title=Angel_Sound/Chapter_3_-_Paradise&oldid=206624) |
+| **Total** | **35** | **39** | **61** | 13 stages allow both actions. |
+
+*Written by the Victors* (14853) accepts a remote turn-in with the retained objective item aboard. *Making an
+Arrest* (14861) and *Rabbit Trap* (15040) allow remote acceptance and require an in-person turn-in.
+[Written by the Victors 232910](https://wiki.eveuniversity.org/index.php?oldid=232910) ·
+[Making an Arrest 231021](https://wiki.eveuniversity.org/index.php?oldid=231021) ·
+[Rabbit Trap 229786](https://wiki.eveuniversity.org/index.php?oldid=229786)
+
+**Automated validation**
+
+The four exact method filters passed in 10.94 seconds.
+
+- `EpicArcRemoteStartTests.RightToRuleStartsRemotelyButStillRequiresTheReceivingContact` covers the standings
+  gate, remote request and acceptance, and physical referral completion.
+- `EpicArcProgressionTests.RemoteEpicCombatUsesNativeActionsAndRevalidatesFleetTurnIn` checks both journal flags,
+  local and remote action pairs, forged and stale replies, and one shared settlement.
+- `EpicArcProgressionTests.RemoteEpicRetrievalRequiresLocalCargoAndPreservesTheItem` checks the remote custody
+  boundary and retains the original cargo on completion.
+- `EpicArcProgressionTests.OrdinaryCourierRejectsRemoteTokensWithTheObjectiveReady` checks a local delivery with
+  its objective cargo ready.
+
+The Epic Arc, mission protocol, tracker, chain, persistence, standings, Research, Data Center and militia
+mission filter passed 215 cases in 144.16 seconds. The solution build, 19 mission content checks, 8 catalog
+checks, 9 formatting policy checks, `Format.ps1 -Check` and documentation links passed. The 227-stage manifest
+regenerated byte for byte from the pinned catalog.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+- Contact Karde Romu remotely with the required standing and accept *Aiding an Investigator*. Finish the referral in person at Kandus Sandar.
+- Deliver the formula sheet for *Two Steps Into Hell* and finish the mission remotely after the deposit.
+
 ## Epic Arc branch acceptance — November 29, 2026
 
 Confirming an Agent Interaction choice completes the current stage and accepts the chosen mission at the same
@@ -1138,13 +1218,14 @@ and `agentMissionRuntime.js` SHA-256 `f9039040331e109b166e9e73d916e11b58c16f13b6
   For configured objectives, destruction of required cargo fails the stage if no owned copy survives. A recovery
   step can reopen the earlier acquisition mission.
 
-Eden requires pilots to visit issuing contacts for acceptance and most turn-ins. In the November 22 milestone,
-the chosen branch was created as an offer for the pilot to accept. The November 29 branch acceptance milestone
-accepts it at selection. Epic arc pockets use owner-scoped gates. Encounter compositions, some room links, and
+In the November 22 milestone, acceptance and most turn-ins required a visit to the issuing contact, and the
+chosen branch was created as an offer for the pilot to accept. The November 29 milestones add immediate branch
+acceptance and remote actions for supported stages. Epic arc pockets use owner-scoped gates. Encounter compositions, some room links, and
 objectives whose private scripts are unavailable use Eden implementations. ORE and AIR simplify scripted
 environmental and module lessons, and AIR issues fit supplies directly. The audit measures coverage of the authored
 mission graphs.
-[Epic Arc branch acceptance](#epic-arc-branch-acceptance--november-29-2026)
+[Epic Arc branch acceptance](#epic-arc-branch-acceptance--november-29-2026) ·
+[Epic Arc remote actions](#epic-arc-remote-actions--november-29-2026)
 
 ### Automated validation
 

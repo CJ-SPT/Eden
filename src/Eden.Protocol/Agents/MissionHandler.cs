@@ -232,11 +232,12 @@ internal sealed partial class MissionHandler(
                 {
                     throw new InvalidDataException("Use the action from the current mission offer.");
                 }
+                bool remote = operation == MissionAction.CompleteRemotely;
                 PilotCallResult Finish(bool share)
                 {
                     loyalty.Enter(context);
                     var update = share
-                        ? missions.CompleteWithFleet(pilotId, agentId, instanceId)
+                        ? missions.CompleteWithFleet(pilotId, agentId, instanceId, remote)
                         : missions.Act(pilotId, agentId, operation, instanceId == 0 ? null : instanceId);
                     Notify(context, agentId, update);
                     if (
@@ -249,7 +250,10 @@ internal sealed partial class MissionHandler(
                     }
                     return Conversation(pilotId, agent, update.Offer, update.Event, "Request a mission from this agent.");
                 }
-                if (operation == MissionAction.Complete && missions.CanShareReward(pilotId, agentId, instanceId))
+                if (
+                    operation is MissionAction.Complete or MissionAction.CompleteRemotely
+                    && missions.CanShareReward(pilotId, agentId, instanceId, remote: remote)
+                )
                 {
                     return FleetTurnInDialog(
                         agentId,
