@@ -203,10 +203,10 @@ public interface IPilotMissions
     bool EpicArcAgentAvailable(long pilotId, long agentId) => false;
     IReadOnlyList<EpicArcMessage> EpicArcMessages() => [];
     IReadOnlyList<EpicArcChoice> EpicArcChoices(long pilotId, long agentId) => [];
-    MissionUpdate ChooseEpicArc(long pilotId, long agentId, long offerId, int missionId) =>
+    MissionUpdate ChooseEpicArc(long pilotId, long agentId, long offerId, int missionId, bool share = false) =>
         throw new InvalidDataException("This epic arc choice is unavailable.");
     long? EpicArcReplayAt(long pilotId, long agentId) => null;
-    MissionUpdate? ArriveEpicArcAgent(long pilotId, long agentId) => null;
+    EpicArcHandoffTurnIn? PendingEpicArcHandoff(long pilotId, long receivingAgentId) => null;
     IReadOnlyList<MissionTrackingEntry> Tracking(long pilotId);
     AgentAccess Access(long pilotId, long agentId);
     AgentServiceInformation Information(long pilotId, long agentId);
@@ -216,7 +216,7 @@ public interface IPilotMissions
     SpacePosition? EntryPoint(long pilotId, long agentId);
     MissionShipRestrictions ShipRestrictions(long pilotId, long agentId, int dungeonId, long? gateId = null);
     MissionUpdate Act(long pilotId, long agentId, MissionAction action, long? offerId = null);
-    bool CanShareReward(long pilotId, long agentId, long offerId);
+    bool CanShareReward(long pilotId, long agentId, long offerId, int? epicChoice = null);
     MissionUpdate CompleteWithFleet(long pilotId, long agentId, long offerId);
     IReadOnlyList<MissionSite> Sites(int systemId);
     IReadOnlyList<CombatAnomaly> TrainingSites(long pilotId, int systemId) =>

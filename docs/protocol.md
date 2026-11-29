@@ -70,6 +70,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Agent missions and research
 
+- [Fleet rewards for Epic Arc turn-ins](protocol/agents.md#fleet-rewards-for-epic-arc-turn-ins--november-29-2026)
 - [Fleet shares of mission agent standing](protocol/agents.md#fleet-shares-of-mission-agent-standing--november-29-2026)
 - [Mission gate ship restrictions window](protocol/agents.md#mission-gate-ship-restrictions-window--november-29-2026)
 - [Native key and defender gate denials](protocol/agents.md#native-key-and-defender-gate-denials--november-29-2026)

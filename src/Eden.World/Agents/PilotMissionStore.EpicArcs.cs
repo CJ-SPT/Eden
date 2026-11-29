@@ -261,37 +261,47 @@ internal sealed partial class PilotMissionStore
         });
     }
 
-    public MissionUpdate ChooseEpicArc(long pilotId, long agentId, long offerId, int missionId)
+    public MissionUpdate ChooseEpicArc(long pilotId, long agentId, long offerId, int missionId, bool share = false)
     {
         var live = LiveWorld.Find(database.Path) ?? throw new InvalidDataException("Epic arcs require the resident world.");
-        return ActResident(live, pilotId, agentId, MissionAction.Complete, offerId, epicChoice: missionId);
+        return ActResident(live, pilotId, agentId, MissionAction.Complete, offerId, share, epicChoice: missionId);
     }
 
-    public MissionUpdate? ArriveEpicArcAgent(long pilotId, long agentId)
+    private static bool IsEpicArcSuccessor(CatalogDbContext catalog, MissionProfile mission, int? choice) =>
+        choice is int next
+        && EpicArcCatalog
+            .RequireArc(catalog, mission.Definition.EpicArcId!.Value)
+            .Nodes[mission.Definition.MissionId]
+            .Successors.Contains(next);
+
+    public EpicArcHandoffTurnIn? PendingEpicArcHandoff(long pilotId, long receivingAgentId)
     {
-        if (LiveWorld.Find(database.Path) is not { } live || directory.Agent(agentId) is not { Type: AgentType.EpicArc } agent)
+        if (LiveWorld.Find(database.Path) is not { } live || directory.Agent(receivingAgentId) is not { Type: AgentType.EpicArc } agent)
         {
             return null;
         }
         using CatalogDbContext catalog = new(database.CatalogPath);
-        var handoff = live.Economy.Inspect(world =>
-            EpicArcHistory(world, pilotId)
-                .FirstOrDefault(row =>
-                    row.State == MissionState.Accepted
-                    && row.AgentId != agentId
-                    && EpicArcCatalog.Find(row.MissionId)?.EpicArcId is int arcId
-                    && HandoffTarget(catalog, EpicArcCatalog.RequireArc(catalog, arcId), row.MissionId)?.AgentId == agentId
-                    && AtEpicAgent(ResidentPilot(world, pilotId), agent)
-                )
-        );
-        return handoff is null ? null : ActResident(live, pilotId, handoff.AgentId, MissionAction.Complete, handoff.Id);
+        return live.Economy.Inspect<EpicArcHandoffTurnIn?>(world =>
+        {
+            var pilot = world.Pilots.Find(pilotId);
+            if (pilot is null || !AtAgentLocation(pilot, agent))
+            {
+                return null;
+            }
+            var history = EpicArcHistory(world, pilotId);
+            if (history.Any(row => row.AgentId == receivingAgentId && row.ClosedAt is null))
+            {
+                return null;
+            }
+            var handoff = history.FirstOrDefault(row =>
+                row is { State: MissionState.Accepted, ClosedAt: null }
+                && row.AgentId != receivingAgentId
+                && EpicArcCatalog.Find(row.MissionId)?.EpicArcId is int arcId
+                && HandoffTarget(catalog, EpicArcCatalog.RequireArc(catalog, arcId), row.MissionId)?.AgentId == receivingAgentId
+            );
+            return handoff is null ? null : new(handoff.AgentId, handoff.Id, handoff.MissionId);
+        });
     }
-
-    private static bool AtEpicAgent(Pilot pilot, CatalogAgent agent) =>
-        agent.Space is { } space
-            ? pilot.ActiveShip.Position is { } position
-                && FixedAgentRules.InRange(space, position.SystemId ?? 0, new(position.X, position.Y, position.Z))
-            : pilot.ActiveShip.Position is null && pilot.ActiveShip.DockedLocationId == agent.StationId;
 
     private static void ApplyEpicArcStandings(
         WorldAction world,

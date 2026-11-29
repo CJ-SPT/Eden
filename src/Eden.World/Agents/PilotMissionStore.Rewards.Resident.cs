@@ -23,7 +23,7 @@ internal sealed partial class PilotMissionStore
 {
     private const int MaximumOtherMissionRecipients = 9;
 
-    public bool CanShareReward(long pilotId, long agentId, long offerId)
+    public bool CanShareReward(long pilotId, long agentId, long offerId, int? epicChoice = null)
     {
         if (LiveWorld.Find(database.Path) is not { } live || fleets.Fleetmates(pilotId).Count == 0)
         {
@@ -46,13 +46,21 @@ internal sealed partial class PilotMissionStore
             {
                 return false;
             }
-            var offer = Snapshot(world, catalog, pilot, row);
-            if (offer.Agent.Space is not null || PersonalRewards(offer.Agent.Type))
+            var agent = Agent(agentId);
+            if (!AllowsFleetRewards(agent))
             {
                 return false;
             }
-            int? station = offer.Cargo?.DestinationStation ?? offer.Agent.StationId;
-            return offer.ObjectiveComplete && pilot.ActiveShip.Position is null && pilot.ActiveShip.DockedLocationId == station;
+            var mission = MissionCatalog.Find(catalog, row.MissionId);
+            if (mission.Kind == MissionKind.Choice ? !IsEpicArcSuccessor(catalog, mission, epicChoice) : epicChoice.HasValue)
+            {
+                return false;
+            }
+            var contact = TurnInAgent(catalog, mission, agent);
+            bool atTurnIn = contact is null ? DockedAt(pilot, row.DestinationStation) : AtAgentLocation(pilot, contact);
+            return atTurnIn
+                && (mission.Kind is not (MissionKind.Combat or MissionKind.Mining) || row.ObjectiveComplete)
+                && (mission.CargoType <= 0 || Cargo(world, pilot, row, mission).Sum(item => (long)item.Quantity) >= mission.CargoQuantity);
         });
     }
 
@@ -82,7 +90,7 @@ internal sealed partial class PilotMissionStore
         training.Advance(transaction, pilotId, now);
         var pilot = ResidentPilot(transaction, pilotId);
         var agent = Agent(agentId);
-        if (share && (agent.Space is not null || PersonalRewards(agent.Type)))
+        if (share && !AllowsFleetRewards(agent))
         {
             throw new InvalidDataException("This agent's mission rewards are personal.");
         }
@@ -100,8 +108,9 @@ internal sealed partial class PilotMissionStore
     private static Pilot ResidentPilot(WorldAction world, long pilotId) =>
         world.Pilots.Find(pilotId) ?? throw new InvalidDataException("Unknown mission pilot.");
 
-    private static bool PersonalRewards(AgentType type) =>
-        type is AgentType.FactionalWarfare or AgentType.Research or AgentType.Heraldry or AgentType.Career;
+    private static bool AllowsFleetRewards(CatalogAgent agent) =>
+        agent.Type is not (AgentType.FactionalWarfare or AgentType.Research or AgentType.Heraldry or AgentType.Career)
+        && (agent.Space is null || agent.Type == AgentType.EpicArc);
 
     private static bool Expire(
         WorldAction world,

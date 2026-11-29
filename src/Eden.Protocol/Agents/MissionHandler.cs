@@ -163,16 +163,36 @@ internal sealed partial class MissionHandler(
                 {
                     return ResearchActionCall(context, agentId, action);
                 }
+                if (
+                    agent.Type == AgentType.EpicArc
+                    && action is null or (long)MissionAction.Request or (long)MissionAction.View
+                    && missions.PendingEpicArcHandoff(pilotId, agentId) is { } handoff
+                )
+                {
+                    PilotCallResult FinishHandoff(bool share)
+                    {
+                        loyalty.Enter(context);
+                        var update = share
+                            ? missions.CompleteWithFleet(pilotId, handoff.AgentId, handoff.OfferId)
+                            : missions.Act(pilotId, handoff.AgentId, MissionAction.Complete, handoff.OfferId);
+                        Notify(context, handoff.AgentId, update);
+                        return Conversation(pilotId, agent, missions.Current(pilotId, agentId), "");
+                    }
+                    return missions.CanShareReward(pilotId, handoff.AgentId, handoff.OfferId)
+                        ? FleetTurnInDialog(
+                            handoff.AgentId,
+                            handoff.MissionId,
+                            FinishHandoff,
+                            // The native conversation automatically follows a sole Request action after opening.
+                            () => new MissionConversation(null, "", "Mission turn-in cancelled.") { SuppressRequest = true }
+                        )
+                        : FinishHandoff(false);
+                }
                 if (action is null)
                 {
                     if (agent.Type == AgentType.Heraldry && missions.Information(pilotId, agentId).ReplayAt is long replayAt)
                     {
                         return ParagonCooldown(null, replayAt);
-                    }
-                    if (agent.Type == AgentType.EpicArc && missions.ArriveEpicArcAgent(pilotId, agentId) is { } arrival)
-                    {
-                        loyalty.Enter(context);
-                        Notify(context, arrival.Offer?.Agent.Id ?? agentId, arrival);
                     }
                     var current = missions.Current(pilotId, agentId);
                     return Conversation(pilotId, agent, current, "");
@@ -188,10 +208,21 @@ internal sealed partial class MissionHandler(
                     {
                         throw new InvalidDataException("Choose a branch from an active epic arc offer.");
                     }
-                    loyalty.Enter(context);
-                    var update = missions.ChooseEpicArc(pilotId, agentId, selected.OfferId, selected.MissionId);
-                    Notify(context, agentId, update);
-                    return Conversation(pilotId, agent, update.Offer, update.Event, "Request a mission from this agent.");
+                    PilotCallResult FinishChoice(bool share)
+                    {
+                        loyalty.Enter(context);
+                        var update = missions.ChooseEpicArc(pilotId, agentId, selected.OfferId, selected.MissionId, share);
+                        Notify(context, agentId, update);
+                        return Conversation(pilotId, agent, update.Offer, update.Event, "Request a mission from this agent.");
+                    }
+                    return missions.CanShareReward(pilotId, agentId, selected.OfferId, selected.MissionId)
+                        ? FleetTurnInDialog(
+                            agentId,
+                            missions.Current(pilotId, agentId)?.MissionId,
+                            FinishChoice,
+                            () => Conversation(pilotId, agent, missions.Current(pilotId, agentId), "", "Mission turn-in cancelled.")
+                        )
+                        : FinishChoice(false);
                 }
                 long instanceId = token / MissionRules.ActionStride;
                 var operation = (MissionAction)(token % MissionRules.ActionStride);
@@ -218,23 +249,11 @@ internal sealed partial class MissionHandler(
                 }
                 if (operation == MissionAction.Complete && missions.CanShareReward(pilotId, agentId, instanceId))
                 {
-                    return new PilotCallResult.ClientCall(
-                        new ResearchDialog(
-                            "SingleChoiceBox",
-                            [
-                                "",
-                                FleetRewardLabel("CompleteShareWithFleetMessage"),
-                                new List<object?> { FleetRewardLabel("ShareWithFleetYes"), FleetRewardLabel("ShareWithFleetNo") },
-                                agentId,
-                                missions.Current(pilotId, agentId)?.MissionId,
-                                null,
-                            ],
-                            [],
-                            answer =>
-                                ResearchDialog.Choice(answer, 2) is int choice
-                                    ? Finish(choice == 0)
-                                    : new MissionConversation(missions.Current(pilotId, agentId), "", "Mission turn-in cancelled.")
-                        )
+                    return FleetTurnInDialog(
+                        agentId,
+                        missions.Current(pilotId, agentId)?.MissionId,
+                        Finish,
+                        () => new MissionConversation(missions.Current(pilotId, agentId), "", "Mission turn-in cancelled.")
                     );
                 }
                 return Finish(false);
@@ -367,6 +386,28 @@ internal sealed partial class MissionHandler(
     }
 
     private static object?[] FleetRewardLabel(string name) => [$"UI/Agents/StandardMission/{name}", BlueEmpty.Dictionary];
+
+    private static PilotCallResult FleetTurnInDialog(
+        long agentId,
+        int? missionId,
+        Func<bool, PilotCallResult> finish,
+        Func<MissionConversation> cancel
+    ) =>
+        new PilotCallResult.ClientCall(
+            new ResearchDialog(
+                "SingleChoiceBox",
+                [
+                    "",
+                    FleetRewardLabel("CompleteShareWithFleetMessage"),
+                    new List<object?> { FleetRewardLabel("ShareWithFleetYes"), FleetRewardLabel("ShareWithFleetNo") },
+                    agentId,
+                    missionId,
+                    null,
+                ],
+                [],
+                answer => ResearchDialog.Choice(answer, 2) is int choice ? finish(choice == 0) : cancel()
+            )
+        );
 
     private MissionConversation Conversation(long pilotId, CatalogAgent agent, MissionOffer? offer, string action, string? greeting = null)
     {

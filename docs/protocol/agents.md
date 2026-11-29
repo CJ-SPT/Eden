@@ -2,6 +2,64 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Fleet rewards for Epic Arc turn-ins — November 29, 2026
+
+Opening the receiving agent's conversation, requesting a mission, or viewing a mission can turn in a pending Epic Arc
+referral. Dock at the receiving agent's station or approach within 2,500 m of their hull in the correct system. Branch
+selections turn in at the issuing agent's location. Any of these actions offers **Share with fleet** or **Keep rewards**
+when the turn-in is ready and another eligible fleet member is available.
+
+The choice dialog identifies the issuing agent and the content ID of the mission being completed. Cancel leaves the
+accepted offer, rewards and continuation pending. A cancelled referral returns no actions because the client automatically
+follows a lone Request action when opening a conversation. Confirmation checks the same offer, branch and location again
+before settlement. A pilot who moves away while the dialog is open must return to the contact to finish. A referral
+produces the destination agent's next conversation after settlement.
+
+The existing fleet settlement applies to eligible Epic Arc agents at stations and in space. It commits the reward
+shares and their standing transactions with mission closure and the next offer. Item rewards and arc progress belong
+to the completing pilot. Research, Heraldry, Career and militia rewards remain personal.
+[Fleet reward rules](fleets.md#shared-mission-rewards-bounties-loot-and-watchlist-damage) ·
+[CCP Epic Arc reward rules](https://support.eveonline.com/hc/en-us/articles/360009908300-Epic-Arc)
+
+The build-3662168 mission manifest and `client/missions` identify 51 admitted Talk to Agent stages. Each has one
+successor at a different contact in `client/epicarcs`. Using `client/agentsinspace` for space contact locations gives
+25 station-to-station stages, 10 station-to-space, 13 space-to-station and three space-to-space. *The Minmatar
+Commander* (14454) ends at Kitar Ang's ship. *History in the Making* (14960) links two space contacts in Wildfire.
+[UniWiki The Minmatar Commander, revision 212801](https://wiki.eveuniversity.org/index.php?title=The_Minmatar_Commander&oldid=212801) ·
+[UniWiki History In The Making](https://wiki.eveuniversity.org/History_In_The_Making)
+
+The pinned `agents.pyj` exposes `DoAction(agentID, actionID)` and
+`SingleChoiceBox(title, body, choices, agentID, contentID, suppressID)`. The local client archive SHA-256 is
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. The opening action loop in
+`agentDialogueWindow.pyj` follows a lone Request or View action. EVE.js build 3396210 recognizes referrals from
+open, request and view actions and turns branch choices into settlement requests in `agentMissionRuntime.js`
+(SHA-256 `f9039040331e109b166e9e73d916e11b58c16f13b652d40ba1fa0c4838daf7fa`). Its `agentMgrService.js`
+(SHA-256 `34544351a7ad85567ba55a4626aa5db4304cbc10546466b547dbd271b3772c66`) rechecks the pilot, issuing agent,
+offer and successor before accepting a delayed dialog response.
+[CCP Dominion patch notes](https://www.eveonline.com/news/view/patch-notes-for-dominion-1)
+
+**Automated validation**
+
+Exact filters on `EpicArcProgressionTests` selected
+`ReferralCompletesOnlyAtTheTargetAgentAndCreatesOneOffer`, `FleetReferralPromptSettlesOnceAtTheReceivingAgent`,
+`FleetReferralRequiresInteractionRangeAtTheSpaceContact` and `FleetBranchPromptSettlesOnlyTheSelectedOffer`.
+All six cases passed in 15.65 seconds. Simulated conversations used synthetic station and space contacts.
+They covered solo settlement, all three referral actions, cancellation, keep and share, delayed replies,
+duplicate settlement rejection and continuation creation.
+
+The filter for Epic Arc, mission protocol, trade, bonuses, standings, Research, Data Center, Career and fleet
+rules passed 232 cases in 121.06 seconds. The solution build, 8 catalog checks, 9 formatting policy checks,
+`Format.ps1 -Check` and documentation links passed.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+- Open an Epic Arc referral at its receiving contact while in fleet. Cancel the first prompt, then finish and share the reward.
+- Choose a branch at its issuing agent and confirm that the next offer appears after the reward choice.
+
 ## Fleet shares of mission agent standing — November 29, 2026
 
 Choosing **Share with fleet** on an ordinary mission or an eligible Epic Arc turn-in divides the agent standing

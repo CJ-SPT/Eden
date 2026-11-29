@@ -656,8 +656,7 @@ internal sealed partial class PilotMissionStore(
                 var mission = MissionCatalog.Find(catalog, row!.MissionId);
                 if (mission.Kind == MissionKind.Choice)
                 {
-                    var branch = EpicArcCatalog.RequireArc(catalog, mission.Definition.EpicArcId!.Value).Nodes[row.MissionId];
-                    if (epicChoice is not int followed || !branch.Successors.Contains(followed))
+                    if (!IsEpicArcSuccessor(catalog, mission, epicChoice))
                     {
                         throw new InvalidDataException("Choose one of the offered epic arc branches.");
                     }
@@ -669,22 +668,12 @@ internal sealed partial class PilotMissionStore(
                 RequireChainAcceptance(world, catalog, agent, row, mission);
                 RequireFixedAssignment(world, catalog, row, mission);
                 RequireResidentReward(world, row, mission);
-                if (mission.Kind == MissionKind.Courier)
+                var contact = TurnInAgent(catalog, mission, agent);
+                if (contact is null)
                 {
-                    if (mission.Definition.DeliverToAgent)
-                    {
-                        RequireAgentLocation(pilot, agent);
-                    }
-                    else
-                    {
-                        RequireStation(pilot, row.DestinationStation);
-                    }
+                    RequireStation(pilot, row.DestinationStation);
                 }
-                else if (mission.Kind == MissionKind.AgentHandoff)
-                {
-                    RequireAgentLocation(pilot, EpicArcHandoff(catalog, mission, agent));
-                }
-                else if (agent.Type == AgentType.FactionalWarfare)
+                else if (agent.Type == AgentType.FactionalWarfare && mission.Kind is not (MissionKind.Courier or MissionKind.AgentHandoff))
                 {
                     if ((int?)MilitiaEnlistmentStore.Effective(world, pilot) != agent.FactionId || pilot.ActiveShip.Position is not null)
                     {
@@ -693,7 +682,7 @@ internal sealed partial class PilotMissionStore(
                 }
                 else
                 {
-                    RequireAgentLocation(pilot, agent);
+                    RequireAgentLocation(pilot, contact);
                 }
                 if (mission.Kind is MissionKind.Combat or MissionKind.Mining && !row.ObjectiveComplete)
                 {
@@ -816,9 +805,26 @@ internal sealed partial class PilotMissionStore(
         }
     }
 
+    private CatalogAgent? TurnInAgent(CatalogDbContext catalog, MissionProfile mission, CatalogAgent issuingAgent) =>
+        mission.Kind switch
+        {
+            MissionKind.Courier when !mission.Definition.DeliverToAgent => null,
+            MissionKind.AgentHandoff => EpicArcHandoff(catalog, mission, issuingAgent),
+            _ => issuingAgent,
+        };
+
+    private static bool DockedAt(Pilot pilot, int? station) =>
+        station is not null && pilot.ActiveShip.Position is null && pilot.ActiveShip.DockedLocationId == station;
+
+    private static bool AtAgentLocation(Pilot pilot, CatalogAgent agent) =>
+        agent.Space is { } space
+            ? pilot.ActiveShip.Position is { } position
+                && FixedAgentRules.InRange(space, position.SystemId ?? 0, new(position.X, position.Y, position.Z))
+            : DockedAt(pilot, agent.StationId);
+
     private static void RequireStation(Pilot pilot, int? station)
     {
-        if (station is null || pilot.ActiveShip.Position is not null || pilot.ActiveShip.DockedLocationId != station)
+        if (!DockedAt(pilot, station))
         {
             throw new InvalidDataException("Dock at the mission's required station to perform this action.");
         }
@@ -826,13 +832,12 @@ internal sealed partial class PilotMissionStore(
 
     private static void RequireAgentLocation(Pilot pilot, CatalogAgent agent)
     {
-        if (agent.Space is not { } space)
+        if (agent.Space is null)
         {
             RequireStation(pilot, agent.StationId);
             return;
         }
-        var position = pilot.ActiveShip.Position;
-        if (position is null || !FixedAgentRules.InRange(space, position.SystemId ?? 0, new(position.X, position.Y, position.Z)))
+        if (!AtAgentLocation(pilot, agent))
         {
             throw new InvalidDataException("Approach this agent in its solar system to exchange mission cargo.");
         }
@@ -870,7 +875,8 @@ internal sealed partial class PilotMissionStore(
             || (
                 profile.Kind is MissionKind.Courier or MissionKind.Trade
                     ? hasCargo
-                    : handoff is not null && AtEpicAgent(pilot, handoff) || row.ObjectiveComplete && (profile.CargoType == 0 || hasCargo)
+                    : handoff is not null && AtAgentLocation(pilot, handoff)
+                        || row.ObjectiveComplete && (profile.CargoType == 0 || hasCargo)
             );
         return new(
             row.Id,
