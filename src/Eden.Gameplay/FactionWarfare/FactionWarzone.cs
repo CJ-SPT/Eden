@@ -56,6 +56,9 @@ public static class FactionWarzoneRules
     public const int VictoryPointThreshold = 75_000;
     public const int VictoryPointBuffer = 500;
 
+    // The EVE.js map reply counts one point for occupation and up to five for LP upgrades.
+    public const int MaximumControlPointsPerSystem = 6;
+
     public static WarzoneAdjacency Adjacency(int systemId, Func<int, MilitiaFaction> occupier, Func<int, IReadOnlyList<int>> neighbors)
     {
         if (IsFrontline(systemId))

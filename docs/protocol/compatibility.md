@@ -29,16 +29,19 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Faction warfare map zone information, November 29, 2026
 
-The factional-warfare info panel calls `map.GetFacWarZoneInfo(factionID)` and reads
-`systemUpgradeLevel[solarSystemID]`; returning an unsupported-call error prevents the panel from being constructed.
-The map service now returns a native `util.KeyVal` with the faction ID and an upgrade-level entry for each system it
-currently occupies. Upgrade levels are zero because Eden does not simulate or persist faction LP upgrade levels.
+The factional warfare info panel calls `map.GetFacWarZoneInfo(factionID)` to look up `systemUpgradeLevel` by solar system ID.
+The pinned client also reads `factionPoints` and `maxWarZonePoints` when calculating the LP donation tax. The map service
+returns a `util.KeyVal` with the faction ID and zero upgrade levels for every system in its warzone. It counts one point per
+occupied system toward the faction score and six possible points per warzone system.
 
-**References.** The client access is recorded in [EVE client `facWarSvc.py`](https://github.com/alexcmd/eve/blob/2d5ff58f97fd1ce6c270f4badb5730179b50055b/eve-8.21.494548/eve/client/script/ui/services/facWarSvc.py#L103-L115);
-the `util.KeyVal` map shape is also used by [EVE.rs `GetFacWarZoneInfo`](https://github.com/Fokiiiiiii/eve.rs/blob/b18848f1d55adbb80bd6733f5d5e71c5ef41c0fb/dotnet/src/Eve.Services.Station/StationService.cs#L372-L378).
+**References.** Build 3662168 `code.ccp` (SHA-256 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`)
+reads the upgrade map in `facWarSvc.pyj` (`GetSolarSystemUpgradeLevel`, offset 86) and the points in
+`facwarCommon.pyj` (`GetDonationTax`, offsets 64 and 73).
+The point totals follow the EVE.js `buildZoneInfo` implementation in `fwQueryPayloads.js` (SHA-256 prefix `fb504cd7b163`).
+The `util.KeyVal` map shape is also used by [EVE.rs `GetFacWarZoneInfo`](https://github.com/Fokiiiiiii/eve.rs/blob/b18848f1d55adbb80bd6733f5d5e71c5ef41c0fb/dotnet/src/Eve.Services.Station/StationService.cs#L372-L378).
 
-**Automated validation.** `Eden.Protocol.Tests.FactionWarfare.FactionWarzoneProtocolTests.MapFactionWarzoneInfoIncludesUpgradeLevelsForOwnedSystems`
-covers the native map shape and malformed arguments.
+**Automated validation.** `FactionWarzoneProtocolTests.MapFactionWarzoneInfoIncludesUpgradeLevelsAndDonationTaxInputs`
+covers the map shape, both sides of the warzone, the point totals and malformed arguments.
 
 **Live acceptance.** Not performed; agent client testing is disabled.
 

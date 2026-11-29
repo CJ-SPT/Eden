@@ -44,7 +44,10 @@ internal sealed class FactionWarzoneHandler(IFactionWarzones warzones) : ISelect
             }
             return new FactionWarzoneInfoReply(
                 (int)factionId,
-                warzones.Systems().Where(system => (int)system.Occupier == factionId).ToArray()
+                warzones
+                    .Systems()
+                    .Where(system => (int)system.Warzone.FirstFaction == factionId || (int)system.Warzone.SecondFaction == factionId)
+                    .ToArray()
             );
         }
         if (args.Length != 0 || keywords is { Count: > 0 })

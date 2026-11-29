@@ -1,3 +1,4 @@
+using Eden.Gameplay.FactionWarfare;
 using Eden.Gameplay.Flight;
 using Eden.Protocol.Gateway;
 using Eden.Protocol.Gateway.FactionActivity;
@@ -12,9 +13,10 @@ namespace Eden.Protocol.Tests.FactionWarfare;
 public sealed class FactionWarzoneProtocolTests
 {
     private const int Frontline = 30002087;
+    private const int OpposingFrontline = 30003089;
 
     [Fact]
-    public void MapFactionWarzoneInfoIncludesUpgradeLevelsForOwnedSystems()
+    public void MapFactionWarzoneInfoIncludesUpgradeLevelsAndDonationTaxInputs()
     {
         using TestWorld world = new(liveWorld: true);
         using var scope = world.Services.CreateScope();
@@ -45,6 +47,11 @@ public sealed class FactionWarzoneProtocolTests
         Assert.Equal(500002L, fields["factionID"]);
         var levels = Assert.IsType<Dictionary<long, object?>>(fields["systemUpgradeLevel"]);
         Assert.Equal(0L, levels[Frontline]);
+        Assert.Equal(0L, levels[OpposingFrontline]);
+        var systems = world.Services.GetRequiredService<IFactionWarzones>().Systems();
+        Assert.Equal(systems.Count(system => system.Warzone.Id == WarzoneId.AmarrMinmatar), levels.Count);
+        Assert.Equal((long)systems.Count(system => system.Occupier == MilitiaFaction.Minmatar), fields["factionPoints"]);
+        Assert.Equal(levels.Count * 6L, fields["maxWarZonePoints"]);
         Assert.IsType<PilotCallResult.Failure>(router.Call(context, "map", "GetFacWarZoneInfo", Array.Empty<object?>(), _ => { }));
     }
 

@@ -52,6 +52,8 @@ internal sealed record FactionWarzoneInfoReply(int FactionId, IReadOnlyList<Warz
             {
                 ["factionID"] = (long)FactionId,
                 ["systemUpgradeLevel"] = Systems.ToDictionary(system => (long)system.SystemId, _ => (object?)0L),
+                ["factionPoints"] = (long)Systems.Count(system => (int)system.Occupier == FactionId),
+                ["maxWarZonePoints"] = Math.Max(1L, (long)Systems.Count * FactionWarzoneRules.MaximumControlPointsPerSystem),
             }
         );
 }
