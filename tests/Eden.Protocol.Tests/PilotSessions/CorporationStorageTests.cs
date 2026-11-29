@@ -230,6 +230,12 @@ public sealed partial class CorporationStorageTests
         var row = BlueRead.Fields(Assert.IsType<BlueInstance>(Assert.Single(rows)).State);
         Assert.Equal(office.Id, row["officeID"]);
         Assert.Equal((long)StationId, row["stationID"]);
+        int stationTypeId = world
+            .Services.GetRequiredService<IStationDirectory>()
+            .Read()
+            .Stations.Single(station => station.Id == StationId)
+            .TypeId;
+        Assert.Equal((long)stationTypeId, row["stationTypeID"]);
         Assert.Equal(office.SystemId, Convert.ToInt32(row["solarsystemID"]));
         var reference = Assert.IsType<BlueObjectReference>(
             Assert.IsType<PilotCallResult.Success>(ceo.CallService("invbroker", "GetInventoryFromId", [office.Id, 0L])).Reply.ToBlue()

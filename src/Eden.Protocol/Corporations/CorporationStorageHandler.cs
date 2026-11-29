@@ -1,5 +1,6 @@
 using System.Globalization;
 using Eden.Gameplay.Corporations;
+using Eden.Gameplay.Docking;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Market;
 using Eden.Infrastructure.Registration;
@@ -10,7 +11,7 @@ using Eden.Protocol.Serialization;
 namespace Eden.Protocol.Corporations;
 
 [Injectable]
-internal sealed class CorporationStorageHandler(ICorporationStorage storage) : ISelectedPilotCallHandler
+internal sealed class CorporationStorageHandler(ICorporationStorage storage, IStationDirectory stations) : ISelectedPilotCallHandler
 {
     internal const string InventoryPrefix = "@corporationOffice:";
     internal const int OfficeTypeId = 27;
@@ -136,8 +137,19 @@ internal sealed class CorporationStorageHandler(ICorporationStorage storage) : I
             switch (method, args)
             {
                 case ("GetMyCorporationsOffices", []):
+                    var stationTypes = stations.Read().Stations.ToDictionary(station => station.Id, station => station.TypeId);
                     return new BlueList<CorporationOfficeReply>(
-                        storage.Offices(actor).Select(o => new CorporationOfficeReply(o)).ToArray()
+                        storage
+                            .Offices(actor)
+                            .Select(office =>
+                            {
+                                if (!stationTypes.TryGetValue(office.StationId, out int stationTypeId))
+                                {
+                                    throw new InvalidDataException("A corporation office refers to an unknown station.");
+                                }
+                                return new CorporationOfficeReply(office, stationTypeId);
+                            })
+                            .ToArray()
                     );
                 case ("GetCorporationsWithOffices", []):
                     return new BlueList<int>(storage.Tenants(actor));
@@ -229,7 +241,7 @@ internal sealed class CorporationStorageHandler(ICorporationStorage storage) : I
     }
 }
 
-internal sealed record CorporationOfficeReply(CorporationOffice Office) : BlueModel
+internal sealed record CorporationOfficeReply(CorporationOffice Office, int StationTypeId) : BlueModel
 {
     public override object ToBlue() =>
         new BlueInstance(
@@ -239,6 +251,7 @@ internal sealed record CorporationOfficeReply(CorporationOffice Office) : BlueMo
                 ["officeID"] = Office.Id,
                 ["corporationID"] = Office.CorporationId,
                 ["stationID"] = Office.StationId,
+                ["stationTypeID"] = StationTypeId,
                 ["solarsystemID"] = Office.SystemId,
                 ["officeFolderID"] = Office.Id,
             }
