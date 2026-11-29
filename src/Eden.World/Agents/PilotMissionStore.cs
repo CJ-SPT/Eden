@@ -465,6 +465,32 @@ internal sealed partial class PilotMissionStore(
         );
     }
 
+    public MissionOffer? SharedMission(long viewerId, long ownerId, long agentId)
+    {
+        var live = LiveWorld.Find(database.Path) ?? throw new InvalidDataException("Fleet mission reads require the resident world.");
+        return live.Economy.Inspect(world =>
+        {
+            if (!fleets.MembersInFleet(viewerId, [ownerId]).Contains(ownerId))
+            {
+                throw new InvalidDataException("Read only your own missions or those of your current fleet members.");
+            }
+            long now = Now;
+            var row = world
+                .Filter<SavedMission>(mission => mission.PilotId == ownerId && mission.AgentId == agentId && mission.ClosedAt == null)
+                .SingleOrDefault();
+            if (
+                row is not { State: MissionState.Offered or MissionState.Accepted }
+                || row.ExpiresAt <= now
+                || world.Pilots.Find(ownerId) is not { } owner
+            )
+            {
+                return null;
+            }
+            using CatalogDbContext catalog = new(database.CatalogPath);
+            return Snapshot(world, catalog, owner, row);
+        });
+    }
+
     private MissionOffer? CurrentOwned(long pilotId, long agentId)
     {
         _ = Agent(agentId);

@@ -211,6 +211,7 @@ public interface IPilotMissions
     AgentServiceInformation Information(long pilotId, long agentId);
     IReadOnlyList<MissionOffer> Journal(long pilotId, long? agentId = null);
     MissionOffer? Current(long pilotId, long agentId);
+    MissionOffer? SharedMission(long viewerId, long ownerId, long agentId);
     SpacePosition? EntryPoint(long pilotId, long agentId);
     MissionShipRestrictions ShipRestrictions(long pilotId, long agentId, int dungeonId, long? gateId = null);
     MissionUpdate Act(long pilotId, long agentId, MissionAction action, long? offerId = null);

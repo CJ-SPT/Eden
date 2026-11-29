@@ -2,6 +2,45 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Fleet mission links in Opportunities — November 29, 2026
+
+A fleetmate can open a linked agent offer or accepted mission in Opportunities. The bound agent looks up the owner's
+current mission and builds the objective reply from that pilot's cargo, location and progress. Eden checks current
+fleet membership on both reads. The shared view is read-only and becomes empty when the mission closes or reaches
+its deadline. Deadline settlement stays with the existing mission owner and scheduler.
+
+Build 3662168 `eveagent/client/link.pyj` encodes `fleetmission:<agentID>//<characterID>` and opens the local agent
+popup. The mission content ID supplies the link caption. Opportunities requests `GetMissionJournalInfo(charID, None)`
+through `Agents.GetMissionInfo`, then calls `GetMissionObjectiveInfo(charID=owner, ignoreLocateCheck=True)`.
+`FleetMembersAgentMissionJob` builds a detail card without tracking or action buttons. The original `code.ccp` SHA-256
+is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368` and the link member SHA-256 is
+`c8945b0615195a6c1bc0516376abdde888d260bb4b71dbbba95b0e0ce8849345`.
+
+CCP's Version 21.05 notes document fleet mission links. The EVE.js comparison `agentMgrService.js`, SHA-256
+`34544351a7ad85567ba55a4626aa5db4304cbc10546466b547dbd271b3772c66`, resolves both methods to the selected pilot.
+The pinned link carries the two identifiers, and Eden uses current membership as the server-side access check.
+[CCP Version 21.05 patch notes](https://www.eveonline.com/news/view/patch-notes-version-21-05) ·
+[UniWiki mission fleets](https://wiki.eveuniversity.org/Mission_Fleets)
+
+**Automated validation**
+
+The exact `FleetmateOpportunitiesReadOnlyTheOwnersCurrentActiveMission`, `ForgedBindingActionsCharacterFiltersAndKeywordsAreRejected`,
+and `OpportunitiesObjectiveReadsAcceptNativeKeywordsAndPreserveMissionState` filters passed seven cases in 15.74 seconds
+after a 6.27-second feature build. They cover native offered and accepted mission replies, owner progress, pending invites,
+membership revocation, malformed requests, ownership of mission actions, and read-only expiry at the exact deadline.
+
+The solution built without warnings or errors. The dependency filter covered `MissionProtocolTests`, `MissionTrackerTests`,
+`AgencyAgentTests`, `MissionDeadlineTests`, `CooperativeFleetTests`, and `FleetRulesTests`. All 164 cases passed in
+64.28 seconds. The catalog and formatting policy suites passed 17 cases, and `Format.ps1 -Check` passed.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+Drag an agent mission from Opportunities into fleet chat. Open the link as a current fleetmate, then leave the fleet and reopen it.
+
 ## Storyline failure standings — November 29, 2026
 
 Quitting an accepted storyline or reaching its completion deadline records a loss with the issuing faction
@@ -2453,7 +2492,10 @@ Native rendering and interaction remain unverified; this read-only compatibility
 
 The Opportunities mission details page reported **Unexpected mission keyword arguments** because its objective read uses a named argument that the legacy conversation does not send. Inert inspection of the staged build-3662168 `code.ccp` (current staged archive SHA-256 **051a2f027309aa9e806273200c9f5e969cad8675f49ef97313ff57a6b4549bb9**) confirmed `jobboard/client/features/agent_missions/job.pyj`, `AgentMissionJob._get_objective_info`, calls the bound agent's `GetMissionObjectiveInfo(ignoreLocateCheck=True)`. `FleetMembersAgentMissionJob._get_objective_info` also supplies `charID`. Earlier records retain their historical archive hashes.
 
-The bound objective read now accepts a boolean `ignoreLocateCheck` and optional `charID` equal to the selected pilot or None. Eden already reads its own saved objectives without an agent-location check, so the flag does not change gameplay authorization. Foreign pilot IDs, malformed values, unknown keywords, positional arguments and those keywords on other methods still reject. Reading fleet members' missions remains unsupported. Existing no-keyword conversations, empty objectives before an offer, combat/delivery objectives and committed mission state retain their behavior. No save, reward, Blue codec or Destiny changes are involved.
+This milestone added the boolean `ignoreLocateCheck` and optional self `charID` to the bound objective read. The
+[fleet mission link follow-up](#fleet-mission-links-in-opportunities--november-29-2026) extends the same read to
+current fleetmates. Eden reads its own saved objectives without an agent-location check. Argument validation still
+covers malformed values, unknown keywords, positional arguments and keywords supplied to other methods.
 
 The tracked mission's **three-dot menu** separately reported **Invalid or unsupported agent mission request**. The same archive's `AgentMissionJob.get_menu` calls `evemissions/client/qa_tools.pyj`, `get_agent_mission_context_menu` / `_get_agent_context_menu`. For developer roles, building this menu immediately calls `Agents.IsCheatingWithAgent(agentID)` and `Agents.ShouldAlwaysAllowReplay(agentID)`; the local service forwards each as a zero-argument bound-agent RPC. Both now return native boolean **False**, matching the absence of Eden mission cheat/replay overrides. Known-agent validation still applies; arguments and service keywords still reject. No cheat mutation or administrative slash command is added.
 

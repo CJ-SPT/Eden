@@ -47,8 +47,8 @@ internal sealed partial class MissionHandler(
         try
         {
             long pilotId = context.Pilot.PilotId;
-            // Build 3662168 Opportunities reads objectives with ignoreLocateCheck=True.
-            // The flag changes no authority: charID must still identify the selected pilot.
+            // Build 3662168 Opportunities supplies charID for a fleet mission link.
+            // ignoreLocateCheck is independent of fleet membership authorization.
             if (
                 keywords is { Count: > 0 }
                 && (
@@ -58,7 +58,7 @@ internal sealed partial class MissionHandler(
                         pair.Key switch
                         {
                             "ignoreLocateCheck" => pair.Value is not bool,
-                            "charID" => pair.Value is not null && (pair.Value is not long character || character != pilotId),
+                            "charID" => pair.Value is not (null or long and > 0),
                             _ => true,
                         }
                     )
@@ -239,29 +239,43 @@ internal sealed partial class MissionHandler(
                 }
                 return Finish(false);
             }
+            MissionOffer? MissionFor(long ownerId) =>
+                ownerId == pilotId ? missions.Current(pilotId, agentId) : missions.SharedMission(pilotId, ownerId, agentId);
+
+            if (method == "GetMissionObjectiveInfo")
+            {
+                if (args.Length != 0)
+                {
+                    throw new InvalidDataException("Read mission objectives without positional arguments.");
+                }
+                var objective = MissionFor((long?)keywords?.GetValueOrDefault("charID") ?? pilotId);
+                return objective is null
+                    ? BlueEmpty.Dictionary
+                    : new MissionObjectives(objective, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
+            }
+            if (method == "GetMissionJournalInfo")
+            {
+                if (args is not [null or long and > 0, null or long])
+                {
+                    throw new InvalidDataException("Use a pilot ID and mission content ID or None to read mission journal information.");
+                }
+                var journal = MissionFor((long?)args[0] ?? pilotId);
+                if (args[1] is long contentId && contentId != journal?.MissionId)
+                {
+                    throw new InvalidDataException("Choose the current mission's content ID.");
+                }
+                return journal is null
+                    ? PilotCallResult.None
+                    : new MissionJournalInfo(journal, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
+            }
             var offer = missions.Current(pilotId, agentId);
             if (method == "GetMissionBriefingInfo" && args.Length == 0)
             {
                 return offer is null ? PilotCallResult.None : new MissionBriefing(offer, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
             }
-            if (method == "GetMissionObjectiveInfo" && args.Length == 0)
-            {
-                return offer is null ? BlueEmpty.Dictionary : new MissionObjectives(offer, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
-            }
             if (method == "GetMissionKeywords" && args is [long content] && offer?.MissionId == content)
             {
                 return new MissionKeywords(offer);
-            }
-            if (
-                method == "GetMissionJournalInfo"
-                && args is [var character, var contentId]
-                && character is null or long
-                && contentId is null or long
-                && (character is null || Equals(character, pilotId))
-                && (contentId is null || Equals(contentId, (long?)offer?.MissionId))
-            )
-            {
-                return offer is null ? PilotCallResult.None : new MissionJournalInfo(offer, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
             }
             if (method == "GetStandingGainsForMission" && args is [long missionId] && offer?.MissionId == missionId)
             {

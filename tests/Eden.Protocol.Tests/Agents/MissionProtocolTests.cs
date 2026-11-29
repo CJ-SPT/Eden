@@ -1,3 +1,4 @@
+using Eden.Data.World.Agents;
 using Eden.Data.World.Characters;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Market;
@@ -119,6 +120,124 @@ public sealed class MissionProtocolTests
         Assert.IsType<PilotCallResult.Failure>(f.Call($"@agent:{MissionFixture.PilotId}", "GetMissionObjectiveInfo", [], valid));
         Assert.Equal(mission, f.Missions.Current(MissionFixture.PilotId, MissionFixture.AgentId));
         Assert.Empty(f.Context.Notifications);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FleetmateOpportunitiesReadOnlyTheOwnersCurrentActiveMission(bool expires)
+    {
+        const long readerAccount = 1000002;
+        using MissionFixture f = new(division: MissionRules.SecurityDivision, live: true);
+        var offer = f.Request();
+        var owner = f.Context.Pilot;
+        var reader = f.Db.Store.FindPilot(readerAccount)!;
+        var fleets = f.Services.GetRequiredService<ICooperativeFleets>();
+        fleets.Update(Guid.NewGuid(), new(owner.PilotId, owner.CorpId, owner.ShipId, owner.ShipTypeId, owner.SystemId, null));
+        fleets.Update(Guid.NewGuid(), new(reader.PilotId, reader.CorpId, reader.ShipId, reader.ShipTypeId, reader.SystemId, null));
+        var fleet = fleets.Create(owner.PilotId);
+        var placement = fleet.Members[0].Placement with { Role = FleetRole.Member };
+
+        using var scope = f.Services.CreateScope();
+        using var context = new PilotCallContext(
+            readerAccount,
+            reader.Account,
+            [reader],
+            p => new(f.Db.Store, p, f.Clock, new(), f.Db.Objects, missions: f.Missions),
+            43,
+            SignedSettings.Empty
+        );
+        context.Select(reader);
+        var router = scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
+        var binding = Assert.IsType<BoundPilotReply>(
+            Assert.IsType<PilotCallResult.Success>(Call("agentMgr", "MachoBindObject", [offer.Agent.Id, null])).Reply
+        );
+        string service = Assert.IsType<string>(context.ResolveReference(binding.Reference.Id));
+        Dictionary<string, object?> ownerKeywords = new() { ["charID"] = owner.PilotId, ["ignoreLocateCheck"] = true };
+
+        AssertDenied();
+        fleets.Invite(owner.PilotId, fleet.Id, reader.PilotId, placement);
+        AssertDenied();
+        fleets.Accept(reader.PilotId, fleet.Id);
+        AssertActive(offer, objectiveComplete: false);
+
+        var mission = f.Accept(offer);
+        AssertActive(mission, objectiveComplete: false);
+        var live = f.Services.GetRequiredService<LiveWorld>();
+        using (var action = live.Economy.Begin(new(pilots: [owner.PilotId])))
+        {
+            action.Set<SavedMission>().Find(mission.Id)!.ObjectiveComplete = true;
+            action.Commit();
+        }
+        AssertActive(mission, objectiveComplete: true);
+
+        Assert.IsType<PilotCallResult.Failure>(Call(service, "GetMissionJournalInfo", [owner.PilotId, (long)mission.MissionId + 1]));
+        Assert.IsType<PilotCallResult.Failure>(Call(service, "GetMissionJournalInfo", [true, null]));
+        Assert.IsType<PilotCallResult.Failure>(
+            Call(service, "GetMissionObjectiveInfo", [], new() { ["charID"] = true, ["ignoreLocateCheck"] = true })
+        );
+        long quit = mission.Id * MissionRules.ActionStride + (long)MissionAction.Quit;
+        Assert.IsType<PilotCallResult.Failure>(Call(service, "DoAction", [quit], ownerKeywords));
+        Assert.IsType<PilotCallResult.Failure>(Call(service, "DoAction", [quit]));
+        AssertActive(mission, objectiveComplete: true);
+
+        fleets.Leave(reader.PilotId, fleet.Id);
+        AssertDenied();
+        fleets.Invite(owner.PilotId, fleet.Id, reader.PilotId, placement);
+        fleets.Accept(reader.PilotId, fleet.Id);
+        if (expires)
+        {
+            f.Clock.UtcNow = DateTimeOffset.FromFileTime(mission.ExpiresAt - 1);
+            AssertActive(mission, objectiveComplete: true);
+            f.Clock.UtcNow = DateTimeOffset.FromFileTime(mission.ExpiresAt);
+        }
+        else
+        {
+            Assert.Equal(MissionState.Quit, f.Missions.Act(owner.PilotId, offer.Agent.Id, MissionAction.Quit, mission.Id).Offer!.State);
+        }
+        Assert.Null(MissionFixture.Reply(Call(service, "GetMissionJournalInfo", [owner.PilotId, null])));
+        Assert.Empty(BlueRead.Fields(MissionFixture.Reply(Call(service, "GetMissionObjectiveInfo", [], ownerKeywords))));
+        if (expires)
+        {
+            var stored = live.Economy.Inspect(world =>
+            {
+                var row = world.Set<SavedMission>().Find(mission.Id)!;
+                return (row.State, row.ClosedAt);
+            });
+            Assert.Equal(MissionState.Accepted, stored.State);
+            Assert.Null(stored.ClosedAt);
+        }
+        Assert.Empty(f.Missions.Journal(reader.PilotId));
+        Assert.Empty(context.Notifications);
+
+        PilotCallResult Call(string target, string method, object?[] args, Dictionary<string, object?>? keywords = null) =>
+            router.Call(context, target, method, BlueMarshal.Decode(BlueMarshal.Encode(args)), _ => { }, keywords);
+
+        void AssertDenied()
+        {
+            Assert.IsType<PilotCallResult.Failure>(Call(service, "GetMissionJournalInfo", [owner.PilotId, null]));
+            Assert.IsType<PilotCallResult.Failure>(Call(service, "GetMissionObjectiveInfo", [], ownerKeywords));
+        }
+
+        void AssertActive(MissionOffer expected, bool objectiveComplete)
+        {
+            var journal = MissionFixture.Reply(Call(service, "GetMissionJournalInfo", [owner.PilotId, null]));
+            var objectives = MissionFixture.Reply(Call(service, "GetMissionObjectiveInfo", [], ownerKeywords));
+            Assert.Equal(
+                BlueMarshal.Encode(MissionFixture.Reply(f.Call(service, "GetMissionJournalInfo", [null, null]))),
+                BlueMarshal.Encode(journal)
+            );
+            Assert.Equal(
+                BlueMarshal.Encode(MissionFixture.Reply(f.Call(service, "GetMissionObjectiveInfo", []))),
+                BlueMarshal.Encode(objectives)
+            );
+            var details = BlueRead.Fields(journal);
+            Assert.Equal((long)expected.MissionId, details["contentID"]);
+            Assert.Equal((long)expected.State, details["missionState"]);
+            Assert.Equal(expected.ExpiresAt, details["expirationTime"]);
+            Assert.Equal(BlueMarshal.Encode(objectives), BlueMarshal.Encode(details["objectives"]));
+            Assert.Equal(objectiveComplete ? 1L : 0L, BlueRead.Fields(objectives)["completionStatus"]);
+        }
     }
 
     [Theory]
