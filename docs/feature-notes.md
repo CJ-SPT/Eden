@@ -93,10 +93,9 @@ Personal jump clones support installation, naming, destruction and activation at
 The agent directory includes all active pinned-catalog agents. Pilots can find agents, save contacts, and accept supported
 combat, delivery, trade, mining, Data Center, and Paragon missions. All 100 career agents offer their empire's chain,
 including combat, scanning, hacking, and industry lessons. R&D agents support passive research, paid datacore redemption,
-and bonus assignments with agent inbox invitations. Storyline agents send inbox mail when a qualifying turn-in generates
-an offer. Mission progress, direct mission penalties, and capped derived faction changes for ordinary storylines persist
-through resident checkpoints.
-[Storyline inbox delivery](protocol/agents.md#storyline-offer-inbox-mail--november-29-2026)
+and bonus assignments. R&D invitations and storyline offers appear in the Agents group of Notification History.
+Mission progress, direct mission penalties, and capped derived faction changes for ordinary storylines persist through resident checkpoints.
+[Research and storyline invitations](protocol/agents.md#research-and-storyline-invitation-history--november-29-2026)
 Expired offers and accepted mission timeouts appear in the Agents group of Notification History, including while the pilot is offline.
 Epic arc agents are exempt.
 [Expired offer history](protocol/agents.md#expired-mission-offer-history--november-29-2026) ·

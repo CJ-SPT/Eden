@@ -1,6 +1,8 @@
 using Eden.Data.World.Agents;
 using Eden.Gameplay.Agents;
+using Eden.Gameplay.Notifications;
 using Eden.World.Catalog;
+using Eden.World.Mail;
 using Eden.World.Runtime;
 
 namespace Eden.World.Agents;
@@ -63,14 +65,7 @@ internal sealed partial class PilotMissionStore
             else
             {
                 project.InvitationDueAt = 0;
-                SendAgentMail(
-                    world,
-                    pilotId,
-                    agent.Id,
-                    now,
-                    "Research assignment available",
-                    "Contact me if you can help with a research assignment."
-                );
+                PilotInboxStore.AddAgentNotice(world, agent.Id, pilotId, now, InboxNotificationType.ResearchMissionAvailable);
             }
         }
         world.Commit();

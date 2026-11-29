@@ -11,8 +11,10 @@ using Eden.Gameplay.Configuration;
 using Eden.Gameplay.FactionWarfare;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Market;
+using Eden.Gameplay.Notifications;
 using Eden.World.Catalog;
 using Eden.World.FactionWarfare;
+using Eden.World.Mail;
 using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
@@ -493,14 +495,7 @@ internal sealed partial class PilotMissionStore
         }
         _ = Offer(world, catalog, pilot, next, level, true, now);
         progress.Completed -= MissionRules.StorylineInterval;
-        SendAgentMail(
-            world,
-            pilot.Id,
-            next.Id,
-            now,
-            "Storyline assignment available",
-            "I have a storyline assignment for you. Contact me to review the offer."
-        );
+        PilotInboxStore.AddAgentNotice(world, next.Id, pilot.Id, now, InboxNotificationType.StorylineMissionAvailable);
         return next.Id;
     }
 

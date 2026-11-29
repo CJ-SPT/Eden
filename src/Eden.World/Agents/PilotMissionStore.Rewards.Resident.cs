@@ -9,6 +9,7 @@ using Eden.Gameplay.Characters;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Configuration;
 using Eden.Gameplay.Market;
+using Eden.Gameplay.Notifications;
 using Eden.World.Catalog;
 using Eden.World.Mail;
 using Eden.World.Runtime;
@@ -129,12 +130,12 @@ internal sealed partial class PilotMissionStore
             Close(world, mission, MissionState.Failed, now);
             if (state is MissionState.Offered or MissionState.Accepted && agent is { Type: not AgentType.EpicArc })
             {
-                PilotInboxStore.AddMissionDeadlineNotice(
+                PilotInboxStore.AddAgentNotice(
                     world,
                     mission.AgentId,
                     mission.PilotId,
                     now,
-                    accepted: state == MissionState.Accepted
+                    state == MissionState.Accepted ? InboxNotificationType.MissionTimedOut : InboxNotificationType.MissionOfferExpired
                 );
             }
             if (standings is null && LiveWorld.Find(world.WorldPath)?.MissionExpiryEvents is { } events)

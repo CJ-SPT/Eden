@@ -5,9 +5,11 @@ using Eden.Data.World.Market;
 using Eden.Gameplay.Agents;
 using Eden.Gameplay.Mail;
 using Eden.Gameplay.Market;
+using Eden.Gameplay.Notifications;
 using Eden.Protocol.Agents;
-using Eden.Protocol.Mail;
+using Eden.Protocol.Notifications;
 using Eden.Protocol.PilotSessions;
+using Eden.Protocol.Serialization;
 using Eden.Server;
 using Eden.World.Runtime;
 using Microsoft.EntityFrameworkCore;
@@ -18,16 +20,18 @@ namespace Eden.Protocol.Tests.Agents;
 public sealed class MissionStorylineProgressTests
 {
     [Fact]
-    public async Task EarnedStorylineOffersSendOneInboxInvitationAcrossCheckpoint()
+    public async Task EarnedStorylineOffersSendOneAgentNotificationAcrossCheckpoint()
     {
         const long pilot = MissionFixture.PilotId;
         const long storyline = MissionFixture.StorylineId;
         using MissionFixture fixture = new(live: true);
         var mission = PrepareCompletion(fixture);
         var mail = fixture.Services.GetRequiredService<IPilotMail>();
-        var mailHandler = fixture.Handler<MailHandler>();
-        mailHandler.Enter(fixture.Context);
-        Assert.Empty(mail.Sync(pilot, null, 0).New);
+        var inbox = fixture.Services.GetRequiredService<IPilotInbox>();
+        var inboxHandler = fixture.Handler<InboxHandler>();
+        inboxHandler.Enter(fixture.Context);
+        InboxQuery agents = new(Group: InboxGroup.Agents);
+        Assert.Empty(inbox.Read(pilot, agents));
 
         var reply = fixture.Call(
             $"@agent:{mission.Agent.Id}",
@@ -40,14 +44,33 @@ public sealed class MissionStorylineProgressTests
         Assert.Equal(storyline, offer.Agent.Id);
         Assert.Equal(MissionState.Offered, offer.State);
 
-        mailHandler.Advance(fixture.Context);
-        var invitation = Assert.Single(fixture.Context.Notifications.OfType<MailSent>());
-        Assert.Equal(offer.Agent.Id, invitation.Header.SenderId);
-        Assert.Equal(fixture.Clock.Now, invitation.Header.SentAt);
-        Assert.Equal([pilot], invitation.Header.Recipients);
-        Assert.Equal(MailStatus.Automated, invitation.State.Status);
-        Assert.Equal((long)SystemMailLabel.Inbox, invitation.State.Labels);
-        Assert.NotEmpty(mail.Body(pilot, invitation.Header.Id, false, Guid.Empty));
+        inboxHandler.Advance(fixture.Context);
+        var invitation = Assert.Single(inbox.Read(pilot, agents));
+        Assert.Equal(InboxNotificationType.StorylineMissionAvailable, invitation.Type);
+        Assert.Equal(offer.Agent.Id, invitation.SenderId);
+        Assert.Equal(pilot, invitation.ReceiverId);
+        Assert.Equal(fixture.Clock.Now, invitation.Created);
+        Assert.False(invitation.Processed);
+        var received = Assert.Single(fixture.Context.Notifications.OfType<InboxNotificationReceived>());
+        Assert.Equal("OnNotificationReceived", received.Name);
+        var args = BlueRead.Tuple(BlueMarshal.Decode(BlueMarshal.Encode(received.Arguments)), 5);
+        Assert.Equal(invitation.Id, args[0]);
+        Assert.Equal(73L, args[1]);
+        Assert.Equal(storyline, args[2]);
+        Assert.Equal(invitation.Created, args[3]);
+        Assert.Empty(BlueRead.Fields(args[4]));
+
+        var history = Assert.IsType<List<object?>>(
+            MissionFixture.Reply(fixture.Call("notificationMgr", "GetByGroupID", [(long)InboxGroup.Agents]))
+        );
+        var row = BlueRead.Fields(Assert.IsType<BlueInstance>(Assert.Single(history)).State);
+        Assert.Equal(invitation.Id, row["notificationID"]);
+        Assert.Equal(73L, row["typeID"]);
+        Assert.Equal(storyline, row["senderID"]);
+        Assert.Equal(pilot, row["receiverID"]);
+        Assert.Equal(invitation.Created, row["created"]);
+        Assert.Equal(false, row["processed"]);
+        Assert.Empty(BlueRead.Fields(row["data"]));
 
         fixture.Dock(MissionFixture.StationId);
         var next = PrepareCompletion(fixture);
@@ -55,9 +78,10 @@ public sealed class MissionStorylineProgressTests
         Assert.Equal(MissionState.Completed, completed.Offer!.State);
         Assert.Null(completed.StorylineAgentId);
         Assert.Equal(offer.Id, Assert.Single(fixture.Missions.Journal(pilot)).Id);
-        mailHandler.Advance(fixture.Context);
-        Assert.Single(fixture.Context.Notifications.OfType<MailSent>());
-        Assert.Equal(invitation.Header.Id, Assert.Single(mail.Sync(pilot, null, 0).New).Id);
+        inboxHandler.Advance(fixture.Context);
+        Assert.Single(fixture.Context.Notifications.OfType<InboxNotificationReceived>());
+        Assert.Equal(invitation, Assert.Single(inbox.Read(pilot, agents)));
+        Assert.Empty(mail.Sync(pilot, null, 0).New);
 
         await LiveWorld.Find(fixture.Db.Path)!.FlushAsync();
         fixture.StopResident();
@@ -65,9 +89,8 @@ public sealed class MissionStorylineProgressTests
         var reopenedMissions = reopened.GetRequiredService<IPilotMissions>();
         Assert.Throws<InvalidDataException>(() => reopenedMissions.Act(pilot, mission.Agent.Id, MissionAction.Complete, mission.Id));
         Assert.Equal(offer.Id, Assert.Single(reopenedMissions.Journal(pilot)).Id);
-        var inbox = reopened.GetRequiredService<IPilotMail>().Sync(pilot, null, 0);
-        Assert.Equal(invitation.Header.Id, Assert.Single(inbox.New).Id);
-        Assert.Equal(invitation.State, Assert.Single(inbox.Status));
+        Assert.Equal(invitation, Assert.Single(reopened.GetRequiredService<IPilotInbox>().Read(pilot, agents)));
+        Assert.Empty(reopened.GetRequiredService<IPilotMail>().Sync(pilot, null, 0).New);
     }
 
     [Theory]

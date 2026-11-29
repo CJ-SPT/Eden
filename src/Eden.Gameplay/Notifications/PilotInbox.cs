@@ -16,9 +16,11 @@ public enum InboxNotificationType
     MilitiaCorporationStandingRemoval = 60,
     MilitiaCorporationStandingWarning = 62,
 
-    // Build 3662168 notificationconst notificationTypeMissionOfferExpirationMsg and notificationTypeMissionTimeoutMsg.
+    // Build 3662168 notificationconst Agents communications.
+    ResearchMissionAvailable = 70,
     MissionOfferExpired = 71,
     MissionTimedOut = 72,
+    StorylineMissionAvailable = 73,
     ContactAdded = 89,
     ContactEdited = 90,
     MilitiaAllianceStandingWarning = 96,

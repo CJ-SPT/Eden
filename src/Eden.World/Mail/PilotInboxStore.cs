@@ -94,21 +94,21 @@ internal sealed class PilotInboxStore(WorldDatabase database, InboxChangeSignal 
             }
         );
 
-    internal static void AddMissionDeadlineNotice(WorldAction world, long sender, long receiver, long time, bool accepted)
+    internal static void AddAgentNotice(WorldAction world, long sender, long receiver, long time, InboxNotificationType type)
     {
         world.Add(
             new SavedInboxNotification
             {
-                Type = accepted ? InboxNotificationType.MissionTimedOut : InboxNotificationType.MissionOfferExpired,
+                Type = type,
                 SenderId = sender,
                 ReceiverId = receiver,
                 Created = time,
-                // The timeout formatter uses client labels and the notification's outer fields.
-                Message = accepted
-                    ? ""
-                    : JsonSerializer.Serialize(
-                        new MissionOfferExpirationContent("Mission offer expired", "The time to accept my mission offer has passed.")
-                    ),
+                Message =
+                    type == InboxNotificationType.MissionOfferExpired
+                        ? JsonSerializer.Serialize(
+                            new MissionOfferExpirationContent("Mission offer expired", "The time to accept my mission offer has passed.")
+                        )
+                        : "",
             }
         );
         PublishResident(world);
@@ -131,7 +131,7 @@ internal sealed class PilotInboxStore(WorldDatabase database, InboxChangeSignal 
             null => rows,
             InboxGroup.Unread => rows.Where(n => !n.Processed),
             InboxGroup.Agents => rows.Where(n =>
-                n.Type == InboxNotificationType.MissionOfferExpired || n.Type == InboxNotificationType.MissionTimedOut
+                n.Type >= InboxNotificationType.ResearchMissionAvailable && n.Type <= InboxNotificationType.StorylineMissionAvailable
             ),
             InboxGroup.Contacts => rows.Where(n =>
                 n.Type == InboxNotificationType.ContactAdded || n.Type == InboxNotificationType.ContactEdited

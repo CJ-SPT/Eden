@@ -2,6 +2,52 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Research and storyline invitation history — November 29, 2026
+
+New R&D and storyline invitations appear in the Agents group of Notification History. The R&D notice commits with
+consumption of the project's scheduled invitation. The storyline notice commits with the new offer, the progress
+counter and the qualifying mission's rewards. Connected pilots receive the notice after commit. Offline pilots can
+read it after signing in. Existing invitations saved by Eden in EVE Mail are still available there.
+
+CCP's Dominion API record routes server-generated agent messages through notifications and identifies research
+availability as type `70` and storyline offers as type `73`. Build 3662168 retains both types in the Agents group.
+`notificationUtil.pyj` uses `Notifications/subjResearchMissionAvailable` and
+`Notifications/bodyResearchMissionAvailable` for type `70`. For type `73`,
+`ParamStoryLineMissionAvailableNotification` resolves the agent from the outer sender ID and formats the station
+or space body using the client catalog. Both types use an empty native `data` dictionary. The pinned `code.ccp`
+SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+[CCP Dominion API](https://www.eveonline.com/news/view/dominion-api) ·
+[CCP mail redesign](https://www.eveonline.com/news/view/new-evemail-in-dominion)
+
+The local EVE.js comparison reads pending storyline offers in `agentMissionRuntime.js`, SHA-256
+`f9039040331e109b166e9e73d916e11b58c16f13b652d40ba1fa0c4838daf7fa`, and tracks the research cooldown in
+`researchRuntime.js`, SHA-256 `d6e8e398bb3ff9ba1f0711ba86ba1dcca4707cd935d287c9760a8a8bdd0c6ee8`.
+UniWiki describes communications from both kinds of agents when an assignment becomes available.
+[UniWiki agents, revision 215347](https://wiki.eveuniversity.org/index.php?title=Agent&oldid=215347) ·
+[UniWiki research missions, revision 216855](https://wiki.eveuniversity.org/index.php?title=Research_missions&oldid=216855)
+
+**Automated validation**
+
+The exact `ResearchInvitationsReachAgentsHistoryOnceAndSurviveCheckpoint`, `ResearchInvitationsFollowTerminalMissionDeadline`,
+`CancelledResearchProjectDoesNotSendItsPendingInvitation`, `ResearchInvitationWaitsForAgentAccessAtTheRetryDeadline`,
+and `EarnedStorylineOffersSendOneAgentNotificationAcrossCheckpoint` filters passed six cases in 12.80 seconds after
+a 12.35-second feature build. They cover the native live and history payloads, concurrent polls, cooldown, standing
+access, and one invitation through checkpoint recovery.
+
+The solution built without warnings or errors. The dependency filter covered `ResearchAgentTests`,
+`MissionStorylineProgressTests`, `MissionDeadlineTests`, `AgencyAgentTests`, `InboxServiceTests`, `Persistence.InboxTests`,
+`MailServiceTests`, `MailArrivalContractTests`, and `Version242UpgradeBackfillsResearchInvitationWithoutChangingTheProject`.
+All 142 cases passed in 79.26 seconds. The catalog and formatting policy suites passed 17 cases, and `Format.ps1 -Check` passed.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+- Finish a qualifying turn-in and check that Notification History names the agent shown on the new storyline offer.
+- Leave an R&D invitation pending through logout and check for it in Notification History after signing in.
+
 ## Accepted mission timeout history — November 29, 2026
 
 A finite accepted mission that reaches its completion deadline creates an Agents entry in Notification History.
@@ -155,6 +201,8 @@ Keep the journal or Opportunities open through a mission deadline and confirm th
 
 ## Storyline offer inbox mail — November 29, 2026
 
+[Current storyline delivery](#research-and-storyline-invitation-history--november-29-2026) supersedes this record's EVE Mail routing.
+
 When a qualifying turn-in generates a storyline offer, the issuing storyline agent sends the pilot an inbox
 message. The offer, progress counter, reward settlement, mail and mail feed entry commit together. An existing
 offer generates no new mail. The normal agent and mission tracker refresh notifications are still published
@@ -228,6 +276,8 @@ Not performed; agent client testing is disabled.
 None.
 
 ## Scheduled research mission invitations — November 29, 2026
+
+[Current research delivery](#research-and-storyline-invitation-history--november-29-2026) supersedes this record's EVE Mail routing.
 
 An R&D project can send native inbox mail from its issuing agent when the pilot has a research mission available.
 New projects schedule the first invitation after one day and keep the first mission available on request from the start.
