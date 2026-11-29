@@ -2,6 +2,47 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## NPC destruction reinforcement triggers — November 29, 2026
+
+An authored wave can start after a specified number of NPC deaths in an earlier wave in the same room. A trigger can
+count every member of that wave or only members of one type. Validation rejects a count that a permitted roster
+cannot reach. NPCs retired without being destroyed never increment the count.
+
+Each reinforcement settles with the triggering kill. Its saved members prevent duplicate spawns across later kills
+and checkpoint reopen. Destruction waves leave the room's ordinary progression cursor alone. Required
+reinforcements must arrive and be cleared for ordinary room-clear gates and mission objectives.
+Optional destruction waves can still spawn while an objective-complete mission remains accepted.
+
+UniWiki describes encounters where individual losses from an initial group trigger reinforcements. The build-3662168
+catalog binds that report's mission ID 3060 to dungeon 2022. The EVE.js level-four pack v1.1.9 marks that binding
+provisional. Its server `dungeonUniverseSiteService.js`, SHA-256
+`9e2e62853ea4a9fb7eb36bb185c8df88ce151ab443cc3eba8004ff19f9ffeba6`, publishes entity destruction before wave
+clear and supports a source-wave prerequisite. The regression uses a synthetic encounter to exercise casualty
+counting. Catalog admission for mission 3060 remains open.
+[Attack of the Drones report, UniWiki revision 223905](https://wiki.eveuniversity.org/index.php?title=Attack_of_the_Drones&oldid=223905)
+
+**Automated validation**
+
+The exact filter selected `MissionReinforcementTests.CountedNpcDeathsSpawnIndependentWavesAcrossRollbackAndReopen`
+and `MissionHealthWaveTests.NpcDeathWaveRequiresEarlierRoomLocalGuaranteedRoster`. All three cases passed in
+18.59 seconds after a 27.65-second feature build. The resident cases exercise both firing orders, rollback, repeat
+delivery after checkpoint, retirement, gate clearance and a late optional wave. The catalog case validates source
+ordering, room binding, conflicting fields and guaranteed type counts.
+All three cases passed again in 28.92 seconds after the cross-room assertion was tightened to use a real second room.
+
+The solution built with zero warnings and errors. The dependency filter covered `MissionReinforcementTests`,
+`MissionHealthWaveTests`, `MissionGateTests`, `MissionEncounterTests`, `MissionStructureTests` and the exact
+expanded catalog load method. All 71 cases passed in 84.80 seconds. Catalog, mission content and formatting
+policy suites passed 36 cases.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+None.
+
 ## Scheduled research mission invitations — November 29, 2026
 
 An R&D project can send native inbox mail from its issuing agent when the pilot has a research mission available.

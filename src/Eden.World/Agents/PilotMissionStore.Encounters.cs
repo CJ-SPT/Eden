@@ -228,6 +228,12 @@ internal sealed partial class PilotMissionStore
             StructureKilled(world, catalog, mission, npc, now);
             return;
         }
+        var profile = MissionCatalog.Find(catalog, mission.MissionId);
+        if (profile.DeathWaves.Count != 0)
+        {
+            Killed(new SqlWorldAction(world), catalog, npc, now);
+            return;
+        }
         var member = world.Set<SavedMissionMember>().Find(npc.Id)!;
         _ = world.Set<SavedMissionMember>().Where(m => m.MissionId == mission.Id).ToArray();
         var members = world
@@ -260,7 +266,6 @@ internal sealed partial class PilotMissionStore
                 )
                 .Select(n => n.Id)
         );
-        var profile = MissionCatalog.Find(catalog, mission.MissionId);
         if (
             member.LootQuantity > 0
             && world

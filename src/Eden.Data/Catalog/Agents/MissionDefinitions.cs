@@ -33,9 +33,13 @@ public enum MissionWaveTrigger
     Delivery,
     RoomArrivalDelay,
     NpcHealthThreshold,
+    NpcDestroyed,
 }
 
 public sealed record MissionNpcHealthTrigger(int SourceWave, int NpcTypeId, MissionHealthLayer Layer, double RemainingFraction);
+
+// A zero type ID counts every NPC from the source wave.
+public sealed record MissionNpcDeathTrigger(int SourceWave, int NpcTypeId, int KillCount = 1);
 
 public sealed record MissionWave(
     ImmutableArray<MissionSpawnGroup> Groups,
@@ -43,7 +47,8 @@ public sealed record MissionWave(
     MissionWaveTrigger Trigger = MissionWaveTrigger.PreviousWaveCleared,
     long TriggerObjectId = 0,
     long DelayTicks = 0,
-    MissionNpcHealthTrigger? HealthTrigger = null
+    MissionNpcHealthTrigger? HealthTrigger = null,
+    MissionNpcDeathTrigger? DeathTrigger = null
 );
 
 public sealed record MissionCareerVisitDefinition(long ObjectId, double Range, bool RemoveObject = false, double ThermalDamage = 0)

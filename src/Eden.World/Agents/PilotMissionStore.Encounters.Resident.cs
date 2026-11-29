@@ -114,6 +114,7 @@ internal sealed partial class PilotMissionStore
         var profile = MissionCatalog.Find(catalog, mission.MissionId);
         SettleMissionReinforcements(world, catalog, mission, profile, now);
         var member = world.Set<SavedMissionMember>().Find(npc.Id)!;
+        SpawnNpcDeathWaves(world, catalog, mission, profile, member.Wave, npc.TypeId, now);
         _ = world.Set<SavedMissionMember>().Where(m => m.MissionId == mission.Id).ToArray();
         var members = world
             .Set<SavedMissionMember>()
@@ -193,6 +194,48 @@ internal sealed partial class PilotMissionStore
         {
             mission.ObjectiveComplete =
                 member.CompletesMission || MissionStructureRules.Complete(true, StructureProgress(world, mission.Id));
+        }
+    }
+
+    private static void SpawnNpcDeathWaves(
+        WorldAction world,
+        CatalogDbContext catalog,
+        SavedMission mission,
+        MissionProfile profile,
+        int sourceWave,
+        int destroyedType,
+        long now
+    )
+    {
+        var anyType = (sourceWave, 0);
+        var matchingType = (sourceWave, destroyedType);
+        if (!profile.DeathWaves.Contains(anyType) && !profile.DeathWaves.Contains(matchingType))
+        {
+            return;
+        }
+
+        int destroyed = 0;
+        int matching = 0;
+        _ = world.Filter<SavedMissionMember>(m => m.MissionId == mission.Id && m.Wave == sourceWave).ToArray();
+        foreach (var source in world.Set<SavedMissionMember>().Local.Where(m => m.MissionId == mission.Id && m.Wave == sourceWave))
+        {
+            if (world.Set<WorldNpc>().Find(source.NpcId) is { DestroyedAt: not null } npc)
+            {
+                destroyed++;
+                if (npc.TypeId == destroyedType)
+                {
+                    matching++;
+                }
+            }
+        }
+
+        foreach (var (wave, trigger) in profile.DeathWaves[anyType].Concat(profile.DeathWaves[matchingType]).OrderBy(entry => entry.Wave))
+        {
+            int count = trigger.NpcTypeId == 0 ? destroyed : matching;
+            if (count >= trigger.KillCount && !WaveStarted(world, mission, profile, wave))
+            {
+                Spawn(world, catalog, mission, profile, wave, now);
+            }
         }
     }
 

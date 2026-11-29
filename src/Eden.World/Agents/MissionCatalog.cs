@@ -36,6 +36,12 @@ internal sealed record MissionProfile(
             .Where(entry => entry.Trigger is not null)
             .ToLookup(entry => entry.Trigger!.NpcTypeId, entry => (entry.Wave, entry.Trigger!));
 
+    internal ILookup<(int SourceWave, int NpcTypeId), (int Wave, MissionNpcDeathTrigger Trigger)> DeathWaves { get; } =
+        Definition
+            .Waves.Select((wave, index) => (Wave: index, Trigger: wave.DeathTrigger))
+            .Where(entry => entry.Trigger is not null)
+            .ToLookup(entry => (entry.Trigger!.SourceWave, entry.Trigger.NpcTypeId), entry => (entry.Wave, entry.Trigger!));
+
     internal MissionKind Kind =>
         ArcInteraction
         ?? (
@@ -273,7 +279,7 @@ internal static class MissionCatalog
             var dungeon = catalog.Require(CatalogData.Client.Dungeons, (long)id);
             faction = checked((int)(dungeon.FactionID ?? 0));
             corporation = checked((int)(catalog.Read(CatalogData.Client.Factions, (long)faction)?.CorporationID ?? 0));
-            rooms = Rooms(catalog, definition, dungeon, corporation);
+            rooms = BindRooms(catalog, definition, dungeon, corporation);
             if (!definition.CareerDeposits.IsEmpty)
             {
                 deposits = ScriptedDeposits(catalog, dungeon, definition, rooms);
@@ -459,7 +465,7 @@ internal static class MissionCatalog
             .ToImmutableArray();
     }
 
-    private static ImmutableArray<MissionRoomProfile> Rooms(
+    internal static ImmutableArray<MissionRoomProfile> BindRooms(
         CatalogDbContext catalog,
         MissionDefinition definition,
         ClientDungeons dungeon,
@@ -788,6 +794,15 @@ internal static class MissionCatalog
         for (int i = 0; i < definition.Waves.Length; i++)
         {
             var wave = definition.Waves[i];
+            if (wave.Trigger == MissionWaveTrigger.NpcDestroyed)
+            {
+                ValidateDeathWave(definition, i, rooms[0].Id);
+                continue;
+            }
+            if (wave.DeathTrigger is not null)
+            {
+                throw new InvalidDataException("Mission wave death triggers require an NPC destruction wave.");
+            }
             if (wave.Trigger == MissionWaveTrigger.NpcHealthThreshold)
             {
                 ValidateHealthWave(catalog, definition, i, rooms[0].Id);
@@ -859,7 +874,7 @@ internal static class MissionCatalog
         var candidates = source.Groups.Where(g => g.Types.Contains(trigger.NpcTypeId)).ToArray();
         if (
             candidates is not [{ Count: 1, Types.Length: 1 }]
-            || (wave.RoomId == 0 ? firstRoom : wave.RoomId) != (source.RoomId == 0 ? firstRoom : source.RoomId)
+            || !IsSameRoom(source, wave, firstRoom)
             || MissionEncounterRules.LayerHealth(new NpcProfileCatalog().Read(catalog, trigger.NpcTypeId).Defense.Undamaged, trigger.Layer)
                 <= 0
         )
@@ -867,6 +882,38 @@ internal static class MissionCatalog
             throw new InvalidDataException("An NPC health wave needs one guaranteed NPC with that health layer in the same room.");
         }
     }
+
+    private static void ValidateDeathWave(MissionDefinition definition, int index, int firstRoom)
+    {
+        var wave = definition.Waves[index];
+        if (
+            wave.DeathTrigger is not { } trigger
+            || trigger.SourceWave < 0
+            || trigger.SourceWave >= index
+            || trigger.NpcTypeId < 0
+            || trigger.KillCount <= 0
+            || wave.HealthTrigger is not null
+            || wave.TriggerObjectId != 0
+            || wave.DelayTicks != 0
+            || wave.Groups.IsDefaultOrEmpty
+            || wave.Groups.Any(g => g.Count <= 0 || g.Types.IsDefaultOrEmpty)
+        )
+        {
+            throw new InvalidDataException("Invalid NPC destruction wave trigger or roster.");
+        }
+        var source = definition.Waves[trigger.SourceWave];
+        long guaranteed = source
+            .Groups.Where(g => g.Count > 0 && !g.Types.IsDefaultOrEmpty)
+            .Where(g => trigger.NpcTypeId == 0 || g.Types.All(type => type == trigger.NpcTypeId))
+            .Sum(g => (long)g.Count);
+        if (!IsSameRoom(source, wave, firstRoom) || trigger.KillCount > guaranteed)
+        {
+            throw new InvalidDataException("An NPC destruction wave needs enough guaranteed source NPCs in the same room.");
+        }
+    }
+
+    private static bool IsSameRoom(MissionWave first, MissionWave second, int firstRoom) =>
+        (first.RoomId == 0 ? firstRoom : first.RoomId) == (second.RoomId == 0 ? firstRoom : second.RoomId);
 
     private static SpacePosition Position(ClientAtomsParametersInputsItemDefaultValueObject position) =>
         new(position.X ?? 0, position.Y ?? 0, position.Z ?? 0);

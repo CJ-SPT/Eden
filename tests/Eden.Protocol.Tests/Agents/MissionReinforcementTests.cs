@@ -10,6 +10,7 @@ using Eden.Server;
 using Eden.World.Agents;
 using Eden.World.Catalog;
 using Eden.World.Runtime;
+using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,6 +24,7 @@ public sealed class MissionReinforcementTests
     private const int Definition = 9010001;
     private const int Drone = 9010002;
     private const long Mission = 9010003;
+    private const int ReliefDrone = 9010004;
     private static readonly SpacePosition s_position = new(125000, 25000, 50000);
     private static readonly TimeSpan s_firstDelay = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan s_secondDelay = TimeSpan.FromSeconds(20);
@@ -129,6 +131,88 @@ public sealed class MissionReinforcementTests
         Assert.Equal(gate, missions.Gate(MissionFixture.PilotId, gate.Id));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CountedNpcDeathsSpawnIndependentWavesAcrossRollbackAndReopen(bool typeThresholdFirst)
+    {
+        using MissionFixture fixture = Create();
+        WorldDatabase database = new(fixture.Db.Path);
+        using var registration = CatalogProvider.Retain(database.CatalogPath);
+        InstallProfile(
+            database,
+            [
+                new([new([Drone], 3, 15000), new([ReliefDrone], 2, 20000)], Room),
+                DestroyedWave(Drone, count: 2),
+                DestroyedWave(0, count: 3, required: false),
+                Immediate(),
+                DestroyedWave(0, count: 1, required: false, sourceWave: 2),
+            ],
+            withGate: true
+        );
+        long now = fixture.Clock.Now;
+        int[] initial = [0, 0, 0, 0, 0];
+        int[] beforeCheckpoint = typeThresholdFirst ? [0, 1] : [3, 4, 0];
+        int[] afterCheckpoint = typeThresholdFirst ? [3, 4] : [1];
+        int[] firstReinforcement = [.. initial, typeThresholdFirst ? 1 : 2];
+        using (var services = ServerServices.Build(database, fixture.Clock, liveWorld: true))
+        {
+            var live = services.GetRequiredService<LiveWorld>();
+            var missions = services.GetRequiredService<IPilotMissions>();
+            Seed(live, now, now + TimeSpan.FromMinutes(5).Ticks);
+            MoveToGate(live);
+            var gate = Assert.Single(missions.Sites(System).SelectMany(site => site.Gates));
+            missions.Arrive(System, s_position);
+            Assert.Equal(initial, Spawned(live));
+
+            using (var retirement = live.Economy.Begin(new(systems: [System])))
+            {
+                FindNpc(retirement, 0, 2).RetiredAt = now;
+                retirement.Commit();
+            }
+            foreach (int slot in beforeCheckpoint[..^1])
+            {
+                Kill(live, database, 0, now, slot);
+                Assert.Equal(initial, Spawned(live));
+            }
+            Kill(live, database, 0, now, beforeCheckpoint[^1], commit: false);
+            Assert.Equal(initial, Spawned(live));
+            Kill(live, database, 0, now, beforeCheckpoint[^1]);
+            Assert.Equal(firstReinforcement, Spawned(live));
+            Assert.Equal(0, live.Economy.Inspect(action => action.Set<SavedMissionRoom>().Find(Mission, Room)!.Wave));
+            Assert.False(Complete(live));
+            Assert.Throws<InvalidDataException>(() => missions.Gate(MissionFixture.PilotId, gate.Id));
+            await live.FlushAsync();
+        }
+
+        using var reopened = ServerServices.Build(database, fixture.Clock, liveWorld: true);
+        var resident = reopened.GetRequiredService<LiveWorld>();
+        var reopenedMissions = reopened.GetRequiredService<IPilotMissions>();
+        var reopenedGate = Assert.Single(reopenedMissions.Sites(System).SelectMany(site => site.Gates));
+        reopenedMissions.Arrive(System, s_position);
+        Kill(resident, database, 0, now, beforeCheckpoint[^1]);
+        Assert.Equal(firstReinforcement, Spawned(resident));
+
+        foreach (int slot in afterCheckpoint)
+        {
+            Kill(resident, database, 0, now, slot);
+        }
+        Assert.Equal([.. initial, 1, 2, 3], Spawned(resident));
+        Assert.Equal(3, resident.Economy.Inspect(action => action.Set<SavedMissionRoom>().Find(Mission, Room)!.Wave));
+        Kill(resident, database, 3, now);
+        Assert.False(Complete(resident));
+        Assert.Throws<InvalidDataException>(() => reopenedMissions.Gate(MissionFixture.PilotId, reopenedGate.Id));
+        Kill(resident, database, 1, now);
+        Assert.True(Complete(resident));
+        Assert.Null(resident.Economy.Inspect(action => FindNpc(action, 2, 0).DestroyedAt));
+        Assert.Equal(reopenedGate, reopenedMissions.Gate(MissionFixture.PilotId, reopenedGate.Id));
+
+        Kill(resident, database, 2, now);
+        Assert.Equal([.. initial, 1, 2, 3, 4], Spawned(resident));
+        Assert.Equal(3, resident.Economy.Inspect(action => action.Set<SavedMissionRoom>().Find(Mission, Room)!.Wave));
+        Assert.True(Complete(resident));
+    }
+
     [Fact]
     public void TimerOnlyRoomArmsOnceAndExpiresAtTheExactDeadline()
     {
@@ -157,13 +241,26 @@ public sealed class MissionReinforcementTests
     private static MissionFixture Create() =>
         new(configure: catalog =>
         {
-            catalog.Database.ExecuteSqlRaw("INSERT INTO ItemType(Id,Name,GroupId,Radius) VALUES (9010002,'Test survey drone',596,10)");
+            catalog.Database.ExecuteSql(
+                $"""
+                INSERT INTO ItemType(Id,Name,GroupId,Radius)
+                VALUES ({Drone},'Test survey drone',596,10),({ReliefDrone},'Test relief drone',596,10)
+                """
+            );
         });
 
     private static MissionWave Immediate(bool required = true) => new([new([Drone], 1, 15000, Required: required)], Room);
 
     private static MissionWave Timed(TimeSpan delay, bool required = true) =>
         new([new([Drone], 1, 35000, Required: required)], Room, MissionWaveTrigger.RoomArrivalDelay, DelayTicks: delay.Ticks);
+
+    private static MissionWave DestroyedWave(int npcType, int count, bool required = true, int sourceWave = 0) =>
+        new(
+            [new([Drone], 1, 35000, Required: required)],
+            Room,
+            MissionWaveTrigger.NpcDestroyed,
+            DeathTrigger: new(sourceWave, npcType, count)
+        );
 
     private static void InstallProfile(WorldDatabase database, ImmutableArray<MissionWave> waves, bool withGate = false)
     {
@@ -251,14 +348,23 @@ public sealed class MissionReinforcementTests
     private static bool Complete(LiveWorld live) =>
         live.Economy.Inspect(action => action.Set<SavedMission>().Find(Mission)!.ObjectiveComplete);
 
-    private static void Kill(LiveWorld live, WorldDatabase database, int wave, long now)
+    private static WorldNpc FindNpc(WorldAction world, int wave, int slot) =>
+        world
+            .Filter<SavedMissionMember>(member => member.MissionId == Mission && member.Wave == wave)
+            .ToArray()
+            .Select(member => world.Set<WorldNpc>().Find(member.NpcId)!)
+            .Single(npc => npc.SpawnSlot == slot);
+
+    private static void Kill(LiveWorld live, WorldDatabase database, int wave, long now, int slot = 0, bool commit = true)
     {
         using var action = live.Economy.Begin(new(systems: [System]));
         using CatalogDbContext catalog = new(database.CatalogPath);
-        var member = action.Filter<SavedMissionMember>(m => m.MissionId == Mission && m.Wave == wave).Single();
-        var npc = action.Set<WorldNpc>().Find(member.NpcId)!;
+        var npc = FindNpc(action, wave, slot);
         npc.DestroyedAt = now;
         PilotMissionStore.Killed(action, catalog, npc, now);
-        action.Commit();
+        if (commit)
+        {
+            action.Commit();
+        }
     }
 }

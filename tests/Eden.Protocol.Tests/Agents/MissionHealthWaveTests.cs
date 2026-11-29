@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Eden.Data.Catalog;
 using Eden.Data.Catalog.Agents;
 using Eden.Data.World.Agents;
 using Eden.Data.World.Combat.Npcs;
@@ -144,6 +145,77 @@ public sealed class MissionHealthWaveTests
 
         CombatShot Fire(double roll) =>
             combat.Fire(MissionFixture.PilotId, gun.Id, target.Id, SpacePosition.Zero, fixture.Clock.Now, roll, WeaponActivation.Laser);
+    }
+
+    [Fact]
+    public void NpcDeathWaveRequiresEarlierRoomLocalGuaranteedRoster()
+    {
+        const int gatedMission = 875;
+        const int alternateDrone = 9010025;
+        using MissionFixture fixture = new();
+        using CatalogDbContext catalog = new(new WorldDatabase(fixture.Db.Path).CatalogPath);
+        var profile = MissionCatalog.Find(catalog, gatedMission);
+        var dungeon = catalog.Require(CatalogData.Client.Dungeons, (long)profile.DungeonId!.Value);
+        int sourceRoom = profile.Rooms[0].Id;
+        int otherRoom = profile.Rooms[1].Id;
+        MissionWave source = new([new([Drone], 2, 15000), new([Drone, alternateDrone], 2, 15000)], sourceRoom);
+        MissionWave dependent = new(
+            [new([Drone], 1, 15000)],
+            sourceRoom,
+            MissionWaveTrigger.NpcDestroyed,
+            DeathTrigger: new(0, Drone, KillCount: 2)
+        );
+
+        Validate(dependent);
+        Validate(dependent with { DeathTrigger = new(0, 0, KillCount: 4) });
+        var crossRoom = Assert.Throws<InvalidDataException>(() => Validate(dependent with { RoomId = otherRoom }));
+        Assert.Contains("same room", crossRoom.Message, StringComparison.Ordinal);
+        MissionWave[] invalid =
+        [
+            dependent with
+            {
+                DeathTrigger = new(0, Drone, KillCount: 3),
+            },
+            dependent with
+            {
+                DeathTrigger = new(0, 0, KillCount: 5),
+            },
+            dependent with
+            {
+                DeathTrigger = new(0, Drone, KillCount: 0),
+            },
+            dependent with
+            {
+                DeathTrigger = new(1, Drone),
+            },
+            dependent with
+            {
+                DeathTrigger = null,
+            },
+            dependent with
+            {
+                DelayTicks = 1,
+            },
+            dependent with
+            {
+                TriggerObjectId = 1,
+            },
+            dependent with
+            {
+                HealthTrigger = new(0, Drone, MissionHealthLayer.Hull, 0),
+            },
+            dependent with
+            {
+                Groups = [new([], 1, 15000)],
+            },
+        ];
+        foreach (var variant in invalid)
+        {
+            Assert.Throws<InvalidDataException>(() => Validate(variant));
+        }
+
+        void Validate(MissionWave wave) =>
+            MissionCatalog.BindRooms(catalog, profile.Definition with { Waves = [source, wave] }, dungeon, profile.EnemyCorporation);
     }
 
     private static void DroneCatalog(CatalogDbContext catalog)
