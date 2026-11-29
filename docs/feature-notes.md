@@ -270,6 +270,9 @@ The star map's **Personal → Systems Visited** filter shows each pilot's visit 
 when the pilot first selects a character after upgrading and persists across world restarts.
 [Personal map visit history](protocol/navigation.md#personal-map-visit-history)
 
+The agent map filter uses the selected pilot's saved NPC standings. The corporation map filter shows online members of the
+pilot's player corporation in known space. [Personal map filters](protocol/navigation.md#personal-agent-and-corporation-map-filters)
+
 Developer accounts can use **GM / WM Extras → TR me here!** on known solar systems, NPC stations and standard static celestials. Travel preserves the active hull, fittings, cargo, wallet and medical home. Cross-system space destinations use a three-tick native jump transition to hand off the camera and input controls; a docked departure first undocks and loads its source ballpark. Same-system moves keep the current flight connection and stream nearby contacts as the ship relocates. Station destinations are immediate. Native camera/menu recovery remains unverified. See the [translocation notes](protocol/navigation.md#developer-translocation) and [developer travel guide](development-client.md#developer-travel).
 
 Map startup answers the native jump-bridge access, faction ownership and home-station lookups. The home marker uses the
@@ -544,7 +547,8 @@ target's ship and combat state intact. [Festival and Display Launchers](protocol
   [Cargo scan immunity](protocol/information.md#cargo-scan-immunity)
 - **Capital and Upwell roles.** Supported capitals have ship-specific jump, fighter, fleet hangar, maintenance, refitting and clone
   services. Capital Flex Armor and Shield Hardeners support all nine published variants and their resistance scripts.
-  Upwell gunners can lock targets and launch and recall Standup fighter squadrons.
+  An empty ship launch tube's menu lists fighter bay stacks. Upwell gunners can lock targets and launch and recall Standup
+  fighter squadrons. [Ship fighter bay menu](protocol/capital-logistics.md#ship-fighter-bay-menu)
   [Capital logistics](protocol/capital-logistics.md) · [Capital Flex hardeners](protocol/fitting.md#capital-flex-armor-and-shield-hardeners) ·
   [Upwell structures](protocol/structures.md)
 

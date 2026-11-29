@@ -44,6 +44,8 @@ public readonly record struct MapHistoryRow(int SystemId, MapActivityCounts Coun
 
 public readonly record struct MapSystemVisit(int SystemId, int Visits, long LastVisitedAt);
 
+public readonly record struct MapCorporationMember(long PilotId, int SystemId);
+
 public sealed record MapHistorySnapshot(long UpdatedAt, IReadOnlyList<MapHistoryRow> Rows)
 {
     public static MapHistorySnapshot Empty { get; } = new(1, []);
@@ -59,4 +61,5 @@ public interface IMapStatistics
     MapHistorySnapshot History(MapHistoryStatistic statistic, int hours);
     MapPilotPopulation Population();
     IReadOnlyList<MapSystemVisit> SystemVisits(long characterId);
+    IReadOnlyList<MapCorporationMember> CorporationMembers(long characterId);
 }

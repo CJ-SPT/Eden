@@ -6,6 +6,30 @@ Planning baseline, November 20, 2026, Eden `6898acc7`, client build **3662168**.
 delivery to an industrial cynosural field. The shared travel rules from that delivery support later combat capitals,
 fleet travel, and sovereignty infrastructure.
 
+## Ship fighter bay menu
+
+November 29, 2026. Eden baseline `80ff0db5`, client build **3662168**.
+
+An empty fighter launch tube's menu can now list stacks from the owned ship's fighter bay. The bound inventory's
+`ListFighterBay()` uses the existing ship ownership and location gates and returns native inventory rows filtered by the
+fighter bay flag. Cargo stacks and fighters already in launch tubes are outside that listing. This covers ship inventory.
+The stock menu path for structure gunners remains unverified. [CCP fighter controls](https://support.eveonline.com/hc/en-us/articles/207659599-Fighter-Controls)
+
+REA 6.10.1 verified the build archive and extracted `eve/client/script/ui/inflight/squadrons/squadronMenu.pyj`
+(`ev_b930bf773f4200efc9eb87e1fd5949a8e74f08d4b88f4f7507f494663ae4242c`). Offline xdis 6.3.0 decoded
+`GetSquadronMenuForEmptyTube`. At offsets 48–51 it calls the bound ship's zero-argument `ListFighterBay`, then reads
+`typeID`, `stacksize`, and `itemID` (bytecode SHA-256 prefix `35d097e24976`). EVE.js **261108.1**
+`invBrokerService.js` (SHA-256 prefix `8cec4112de1b`) uses the bound ship and packs the fighter bay rows.
+
+**Automated validation** — `CapitalTravelTests.EmptyTubeMenuReadsOnlyFighterBayStacksFromTheBoundShip` checks the bound
+reply against the existing packed inventory listing and verifies malformed requests, foreign ship access, and exclusion
+of cargo and loaded fighters. The [combined filter and timings](navigation.md#personal-agent-and-corporation-map-filters)
+cover this check, the existing Archon deck flows and the Standup fighter suite.
+
+**Live acceptance** — Not performed; agent client testing is disabled.
+
+**Optional maintainer checks** — Open an empty launch tube's menu with fighters in both the bay and cargo, then load a stack.
+
 ## Standup fighter tubes across operators
 
 A Standup fighter tube stays occupied until its deployed squadron lands, even when a different structure manager handles stock.

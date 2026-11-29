@@ -487,6 +487,13 @@ internal sealed class InventoryHandler(
             {
                 return List(pilot, service, args.FirstOrDefault() as long?);
             }
+            // Build 3662168's empty launch tube menu lists the bound ship's fighter bay.
+            if (method == "ListFighterBay")
+            {
+                return args.Length == 0 && keywords is not { Count: > 0 }
+                    ? List(pilot, service, (long)InventoryFlag.FighterBay)
+                    : new PilotCallResult.Failure("Fighter bay listing does not accept arguments.");
+            }
             if (
                 method == "ListByFlags"
                 && args.Length == 0

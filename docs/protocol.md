@@ -318,6 +318,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Capital ships and jump logistics
 
+- [Ship fighter bay menu](protocol/capital-logistics.md#ship-fighter-bay-menu)
 - [Standup fighter tubes across operators](protocol/capital-logistics.md#standup-fighter-tubes-across-operators)
 - [Standard market Rhea acquisition](protocol/capital-logistics.md#standard-market-rhea-acquisition)
 - [Dreadnoughts and force auxiliaries](protocol/capital-logistics.md#dreadnoughts-and-force-auxiliaries)
@@ -876,6 +877,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Navigation and travel
 
+- [Personal agent and corporation map filters](protocol/navigation.md#personal-agent-and-corporation-map-filters)
 - [Fleet boosts during same-system translocation](protocol/navigation.md#fleet-boosts-during-same-system-translocation)
 - [Cynosural cycles and travel restrictions](protocol/navigation.md#cynosural-cycles-and-travel-restrictions)
 - [Faction Warfare map kills](protocol/navigation.md#faction-warfare-map-kills)

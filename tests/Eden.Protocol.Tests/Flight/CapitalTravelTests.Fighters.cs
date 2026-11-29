@@ -4,7 +4,9 @@ using Eden.Gameplay.Combat;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Structures;
+using Eden.Protocol.Docking;
 using Eden.Protocol.PilotSessions;
+using Eden.Protocol.Serialization;
 using Eden.World.Catalog;
 using Eden.World.Combat;
 using Eden.World.Drones;
@@ -18,6 +20,52 @@ public sealed partial class CapitalTravelTests
     private const int Archon = 23757;
     private const int Templar = 23055;
     private const int Cyclops = 32325;
+
+    [Fact]
+    public void EmptyTubeMenuReadsOnlyFighterBayStacksFromTheBoundShip()
+    {
+        using Fixture fixture = new(Archon, 16274);
+        var pilot = fixture.Db.Store.FindPilot(1000001)!;
+        fixture.Db.Store.SetPosition(pilot.ShipId, new SpacePosition(1_000_000_000, 0, 0), NullSystem);
+        long stack = fixture.PutInFighterBay(Templar, 2);
+        fixture.PutInCapitalCargo(Templar, 3);
+        using Client carrier = fixture.Select(1000001);
+
+        var binding = Assert.IsType<PilotCallResult.Success>(carrier.Call("invbroker", "GetInventoryFromId", pilot.ShipId, 0L));
+        var reference = Assert.IsType<BlueObjectReference>(binding.Reply.ToBlue());
+        string service = Assert.IsType<string>(carrier.Context.ResolveReference(reference.Id));
+        var row = Assert.IsType<BlueConstructor>(Assert.Single(FighterBay()).ToBlue());
+        Assert.Equal("blue.DBRow", row.Name);
+        var columns = Assert.IsType<object?[]>(row.Arguments[1]);
+        Assert.Equal(stack, columns[0]);
+        Assert.Equal(Templar, columns[1]);
+        Assert.Equal(pilot.ShipId, columns[3]);
+        Assert.Equal((int)InventoryFlag.FighterBay, columns[4]);
+        Assert.Equal(2, columns[5]);
+        var flagged = Assert.IsType<PilotCallResult.Success>(carrier.Call(service, "List", (long)InventoryFlag.FighterBay));
+        var native = Assert.IsType<PilotCallResult.Success>(carrier.Call(service, "ListFighterBay"));
+        Assert.Equal(BlueMarshal.Encode(flagged.Reply), BlueMarshal.Encode(native.Reply));
+
+        Assert.IsType<PilotCallResult.Failure>(carrier.Call(service, "ListFighterBay", (long)InventoryFlag.Cargo));
+        Assert.IsType<PilotCallResult.Failure>(
+            carrier.CallWithKeywords(service, "ListFighterBay", new() { ["flag"] = (long)InventoryFlag.Cargo })
+        );
+        Assert.IsNotType<PilotCallResult.Success>(carrier.Call("@hangar", "ListFighterBay"));
+        using Client other = fixture.Select(1000002);
+        Assert.IsNotType<PilotCallResult.Success>(other.Call("invbroker", "GetInventoryFromId", pilot.ShipId, 0L));
+
+        var load = Assert.IsType<PilotCallResult.Success>(
+            carrier.Call("fighterMgr", "LoadFightersToTube", stack, FighterDeckRules.FirstTube)
+        );
+        Assert.True(Assert.IsType<bool>(load.Reply.ToBlue()));
+        Assert.Empty(FighterBay());
+
+        IReadOnlyList<InventoryRow> FighterBay()
+        {
+            var result = Assert.IsType<PilotCallResult.Success>(carrier.Call(service, "ListFighterBay"));
+            return Assert.IsType<BlueList<InventoryRow>>(result.Reply).Items;
+        }
+    }
 
     [Fact]
     public async Task ArchonFighterDeckPreservesShortSquadronsAndLimitsAcrossReopen()

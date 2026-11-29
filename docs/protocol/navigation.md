@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Personal agent and corporation map filters](#personal-agent-and-corporation-map-filters)
 - [Fleet boosts during same-system translocation](#fleet-boosts-during-same-system-translocation)
 - [Cynosural cycles and travel restrictions](#cynosural-cycles-and-travel-restrictions)
 - [Space position diagnostics](#space-position-diagnostics)
@@ -1873,3 +1874,50 @@ removes the departed hull and sends the warping ship's timed state through a sin
 The same partial-state mechanism already handles NPC warps. The automated check exercises both events in
 one refresh and checks that a second refresh emits nothing. The original in-client reset remains unconfirmed.
 [Carbon Destiny state stream at 27ee40b](https://github.com/carbonengine/destiny/blob/27ee40b38a563d29054b32f64c3ebc87fabaec1f/src/Thunkers.cpp)
+
+## Personal agent and corporation map filters
+
+November 29, 2026. Eden baseline `80ff0db5`, client build **3662168**.
+
+The selected pilot's `map.GetMyExtraMapInfoAgents()` returns a native Rowset keyed by `fromID` with a `rank` column.
+The client multiplies each rank by ten and uses faction, corporation and individual agent standings to determine availability.
+Eden takes a snapshot of the selected pilot's committed NPC standings and divides each value by ten at the wire boundary.
+The client applies its own access rules and uses zero for missing standings. [EVE University agent standings](https://wiki.eveuniversity.org/Agent#Standing)
+
+`map.GetMyExtraMapInfo()` returns a native Rowset of `characterID` and `locationID`. The modern and legacy map filters
+group pilots by solar system. Eden uses current selected-session presence and committed player-corporation membership.
+It returns one row per online member with a known-space location, including the caller. Docked locations resolve to their
+solar system. Offline pilots, NPC corporations, and locations outside known space are omitted. These visibility limits are
+Eden policy because the client consumes locations without establishing the original server's admission rules.
+
+REA 6.10.1 verified archive SHA-256 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`
+(inventory `ev_fa347db309207d151ca4f6971830531d3e8ce47e88bf0109db8610ba702a0231`, selected extraction
+`ev_f419180f5f8f4dc745f830c90d34a8992ee11a9be81443c43e2bab193b54d62e`). Offline xdis 6.3.0 decoded the extracted
+Python 2.7 bytecode. Both modern filters call the RPC at offsets 12–15. `MapFilterMyAgents._ConstructDataBySolarSystemID`
+indexes by `fromID` at 18–24 and scales the ranks at 125–251 (bytecode SHA-256 prefix `3acacc11d6e5`).
+`MapFilterMyCorpMembers._ConstructDataBySolarSystemID` reads the two columns and checks `IsSolarSystem` at 45–92
+(prefix `1a59145f3847`). `starModeHandler.pyj` confirms both shapes in the legacy map. The pinned English localization
+labels the filter **My Corp Members** (234108) and describes the count by current system (1025592)
+in `localization_fsd_en-us.pickle` (SHA-256 prefix `3dc0ccb96870`). EVE.js **261108.1**
+`mapService.js` (SHA-256 prefix `6c06a8e47c57`) supplies empty Rowsets with the same columns.
+
+**Automated validation** — The exact regression methods are `MapAgentRanksUseOnlySelectedPilotsCommittedStandings`
+and `CorporationMapShowsOnlyCurrentOnlineMembersInKnownSpace`. They exercise Blue round trips, selection gating,
+malformed requests, committed and rolled-back standings, membership changes, and zero SQL and connection opens.
+The three exact methods passed in 7.47 seconds. The final solution build took 6.32 seconds with zero warnings or errors.
+The combined filter passed 80 tests in 19.82 seconds (17 seconds of test execution).
+
+```text
+FullyQualifiedName~Eden.Protocol.Tests.Maps|FullyQualifiedName~CharacterInteractionHistoryTests|
+FullyQualifiedName~InteractionHistoryPersistenceTests|
+FullyQualifiedName~CapitalTravelTests.EmptyTubeMenuReadsOnlyFighterBayStacksFromTheBoundShip|
+FullyQualifiedName~CapitalTravelTests.Archon|FullyQualifiedName~TypedInventoryTests|FullyQualifiedName~InactiveShipInventoryTests|
+FullyQualifiedName~StandupFighterTests
+```
+
+Both Python policy suites passed (8 catalog checks in 1.45 seconds, 9 formatting checks in 0.017 seconds).
+Formatting, line width, new documentation links, and diff checks passed. Validation used the focused filter above.
+
+**Live acceptance** — Not performed; agent client testing is disabled.
+
+**Optional maintainer checks** — Open both map filters on a pilot with nonzero standings and an online corporation member.
