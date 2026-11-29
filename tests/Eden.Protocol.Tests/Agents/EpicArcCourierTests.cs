@@ -1,8 +1,10 @@
 using System.Text.Json;
 using Eden.Data.World.Agents;
 using Eden.Data.World.Docking;
+using Eden.Data.World.Inventory;
 using Eden.Gameplay.Agents;
 using Eden.Gameplay.Flight;
+using Eden.Gameplay.Inventory;
 using Eden.Protocol.Serialization;
 using Eden.World.Agents;
 using Eden.World.Catalog;
@@ -60,11 +62,17 @@ public sealed class EpicArcCourierTests
         }
 
         var offer = fixture.Missions.ChooseEpicArc(Pilot, Agent, choice, HomeInPeace).Continuation!;
+        Assert.Equal(MissionState.Accepted, offer.State);
+        Assert.Equal(fixture.Clock.Now, offer.AcceptedAt);
         Assert.Equal(DestinationSystem, offer.SystemId);
         Assert.Equal(destination, offer.Position);
-        Assert.Equal(PickupStation, offer.Cargo!.PickupStation);
-        Assert.Equal(DestinationStation, offer.Cargo.DestinationStation);
-        fixture.Accept(offer);
+        var cargo = Assert.IsType<MissionCargo>(offer.Cargo);
+        Assert.Equal(PickupStation, cargo.PickupStation);
+        Assert.Equal(DestinationStation, cargo.DestinationStation);
+        AssertPickupCargo();
+        Assert.Throws<InvalidDataException>(() => fixture.Missions.ChooseEpicArc(Pilot, Agent, choice, HomeInPeace));
+        Assert.Throws<InvalidDataException>(() => fixture.Accept(offer));
+        AssertPickupCargo();
 
         using (var world = live.Economy.Begin(new(pilots: [Pilot])))
         {
@@ -84,12 +92,23 @@ public sealed class EpicArcCourierTests
         Assert.Equal(destination, restored.Position);
         var journal = BlueRead.Tuple(MissionFixture.Reply(fixture.Call("agentMgr", "GetMyJournalDetails", [])), 2);
         var entry = BlueRead.Tuple(Assert.Single(Assert.IsType<List<object?>>(journal[0])), 10);
+        Assert.Equal((long)MissionState.Accepted, entry[0]);
         var bookmarks = Assert
             .IsType<List<object?>>(entry[6])
             .Select(bookmark => BlueRead.Fields(Assert.IsType<BlueInstance>(bookmark).State));
         var dropOff = Assert.Single(bookmarks, bookmark => BlueMarshal.Text(bookmark["locationType"]) == "objective.destination");
         Assert.Equal((long)DestinationStation, dropOff["itemID"]);
         Assert.Equal((long)DestinationSystem, dropOff["solarsystemID"]);
+
+        void AssertPickupCargo() =>
+            live.Economy.Inspect(world =>
+            {
+                var stack = Assert.Single(world.Filter<OwnedItem>(item => item.OwnerId == Pilot && item.TypeId == cargo.TypeId));
+                Assert.Equal(PickupStation, stack.LocationId);
+                Assert.Equal((int)InventoryFlag.Hangar, stack.FlagId);
+                Assert.Equal(cargo.Quantity, stack.Quantity);
+                return true;
+            });
     }
 
     private static void ConfigurePenumbra(CatalogDbContext catalog)

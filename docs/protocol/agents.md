@@ -2,6 +2,68 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Epic Arc branch acceptance — November 29, 2026
+
+Confirming an Agent Interaction choice completes the current stage and accepts the chosen mission at the same
+contact. The conversation immediately shows the chosen stage's briefing and actions. The acceptance timestamp,
+initial gifts and configured objective setup commit with completion and settlement of the source stage. Eligible
+fleet shares settle with that stage, and the chosen mission and its supplies belong to the completing pilot.
+Cancel leaves the source stage active. A Talk to Agent referral still creates an offered mission at the receiving
+contact.
+
+The build-3662168 mission manifest and the `EpicArcAgentInteractionMission` template in `client/missions`
+identify 17 Agent Interaction stages. All 38 `nextMissions` links in `client/epicarcs` stay with the issuing
+contact. Nine successor missions specify initial gifts. Both successors to Wildfire's *With Great Power*
+(14966) give one Book of St. Arzad (32294).
+
+CCP introduced immediate acceptance in Dominion and identified duplicate initial gifts as a problem with the
+earlier two-step flow. UniWiki documents the behavior for *Tracking or Scanning* in The Blood-Stained Stars.
+[CCP Content Buckshot, “That's the Way”](https://www.eveonline.com/news/view/content-buckshot-imprecise-accuracy) ·
+[UniWiki Tracking or Scanning, revision 228262](https://wiki.eveuniversity.org/index.php?title=Tracking_or_Scanning&oldid=228262)
+
+The pinned `evemissions.client.missioncontroller.OldMissionController.update_mission` reads the content ID from
+the action reply and keeps the conversation's agent for briefing and objective lookups. It follows an initial
+Request or View action only when opening with `DoAction(None)`. An accepted branch reply supplies the new content
+ID and its available actions immediately. The controller reads `AcceptTimestamp` from the briefing and uses
+`missionCompleted` to mark the displayed mission complete. The build-3662168 client archive SHA-256 is
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+
+The native `jobboard.client.features.agent_missions.provider.AgentMissionsJobProvider` keys its cards by
+agent ID, and its acceptance handler updates a cached card in place. Eden sends the `offered` refresh between
+the completion and acceptance notifications so the provider evicts the old card. Its asynchronous refresh
+reads the successor's committed accepted state from the journal.
+
+EVE.js build 3396210 also returns the successor immediately in `advanceConversationMission` in
+`agentMissionRuntime.js` (SHA-256 `f9039040331e109b166e9e73d916e11b58c16f13b652d40ba1fa0c4838daf7fa`).
+Its `buildOfferedConversation` returns the successor as offered. Eden uses the accepted state documented by CCP.
+[Fleet rewards for Epic Arc turn-ins](#fleet-rewards-for-epic-arc-turn-ins--november-29-2026)
+
+**Automated validation**
+
+The exact method filters passed five cases in 13.85 seconds.
+
+- `EpicArcProgressionTests.BranchSettlementSurvivesCheckpointAndReplaysOnlyAfterNinetyDays` verifies the accepted
+  state, gift and timestamp survive a checkpoint and reject stale selection or duplicate acceptance.
+- `EpicArcProgressionTests.FleetBranchPromptSettlesOnlyTheSelectedOffer` checks both keep and share, the successor's
+  native reply and briefing, and the ordered refresh and acceptance events.
+- `EpicArcProgressionTests.BranchGiftAllocationFailureRollsBackFleetTurnInAndAcceptance` verifies a failed
+  initial gift allocation leaves the source mission open and both pilots unpaid.
+- `EpicArcCourierTests.HomeInPeaceRoutesToTheDeliveryStationForNewAndExistingOffers` verifies immediate courier
+  initialization and one pickup stack across retries.
+
+The Epic Arc, mission protocol, tracker, chain, persistence, bonus, mining, trade, career and research filter
+passed 165 cases in 99.09 seconds. The solution build, 19 mission content checks, 8 catalog checks,
+9 formatting policy checks, `Format.ps1 -Check` and documentation links passed.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+- Select an Epic Arc branch and confirm that its briefing and active objectives appear immediately at the issuing contact.
+- Choose a branch with an initial gift and confirm that the inventory receives one copy of the gift.
+
 ## Fleet rewards for Epic Arc turn-ins — November 29, 2026
 
 Opening the receiving agent's conversation, requesting a mission, or viewing a mission can turn in a pending Epic Arc
@@ -58,7 +120,7 @@ Not performed; agent client testing is disabled.
 **Optional maintainer checks**
 
 - Open an Epic Arc referral at its receiving contact while in fleet. Cancel the first prompt, then finish and share the reward.
-- Choose a branch at its issuing agent and confirm that the next offer appears after the reward choice.
+- Choose a branch at its issuing agent and confirm that the next stage appears after the reward choice.
 
 ## Fleet shares of mission agent standing — November 29, 2026
 
@@ -1076,10 +1138,13 @@ and `agentMissionRuntime.js` SHA-256 `f9039040331e109b166e9e73d916e11b58c16f13b6
   For configured objectives, destruction of required cargo fails the stage if no owned copy survives. A recovery
   step can reopen the earlier acquisition mission.
 
-Eden requires pilots to visit issuing contacts for acceptance and most turn-ins, and to accept the chosen branch's
-next offer. Epic arc pockets use owner-scoped gates. Encounter compositions, some room links, and objectives whose
-private scripts are unavailable use Eden implementations. ORE and AIR simplify scripted environmental and module
-lessons, and AIR issues fit supplies directly. The audit measures coverage of the authored mission graphs.
+Eden requires pilots to visit issuing contacts for acceptance and most turn-ins. In the November 22 milestone,
+the chosen branch was created as an offer for the pilot to accept. The November 29 branch acceptance milestone
+accepts it at selection. Epic arc pockets use owner-scoped gates. Encounter compositions, some room links, and
+objectives whose private scripts are unavailable use Eden implementations. ORE and AIR simplify scripted
+environmental and module lessons, and AIR issues fit supplies directly. The audit measures coverage of the authored
+mission graphs.
+[Epic Arc branch acceptance](#epic-arc-branch-acceptance--november-29-2026)
 
 ### Automated validation
 

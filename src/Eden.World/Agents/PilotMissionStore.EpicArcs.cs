@@ -133,7 +133,8 @@ internal sealed partial class PilotMissionStore
         SavedMission row,
         int arcId,
         int? chosen,
-        long now
+        long now,
+        List<InventoryChange> changes
     )
     {
         var arc = EpicArcCatalog.RequireArc(catalog, arcId);
@@ -153,7 +154,13 @@ internal sealed partial class PilotMissionStore
         {
             throw new InvalidDataException("The next epic arc agent already has an assignment or is unavailable.");
         }
-        return Offer(world, catalog, pilot, agent, agent.Level, false, now, profile);
+        var continuation = Offer(world, catalog, pilot, agent, agent.Level, false, now, profile);
+        // Agent Interaction selections accept the chosen offer as part of the same turn-in.
+        if (chosen.HasValue && agent.Id == row.AgentId)
+        {
+            AcceptOffer(world, catalog, pilot, agent, continuation, profile, now, changes);
+        }
+        return continuation;
     }
 
     public IReadOnlyList<EpicArcProgress> ArcStatus(long pilotId)

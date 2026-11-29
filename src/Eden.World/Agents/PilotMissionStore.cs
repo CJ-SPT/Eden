@@ -601,54 +601,11 @@ internal sealed partial class PilotMissionStore(
                 }
                 RequireAgentLocation(pilot, agent);
                 var profile = MissionCatalog.Find(catalog, row.MissionId);
-                if (!profile.AvailableTo(agent) || !profile.Definition.EpicArcId.HasValue && profile.AttacksFaction(agent.FactionId))
-                {
-                    throw new InvalidDataException("This mission is unavailable to this agent's corporation or faction.");
-                }
-                RequireChainAcceptance(world, catalog, agent, row, profile);
-                RequireFixedAssignment(world, catalog, row, profile);
-                RequireResidentReward(world, row, profile);
-                row.State = MissionState.Accepted;
-                row.AcceptedAt = now;
-                row.ExpiresAt = Deadline(profile, now);
+                AcceptOffer(world, catalog, pilot, agent, row, profile, now, changes);
                 if (researchProject is not null)
                 {
                     researchProject.InvitationDueAt = ResearchMissionNextAt(row);
                 }
-                var giftLocation = profile.Definition.EpicArcId.HasValue
-                    ? EpicArcGiftLocation(pilot, agent)
-                    : (agent.StationId.GetValueOrDefault(), (int)InventoryFlag.Hangar);
-                if (profile.CareerGift is not null)
-                {
-                    changes.Add(CareerGift(world, catalog, row, profile, giftLocation.Item1, giftLocation.Item2));
-                }
-                foreach (var gift in profile.Definition.AdditionalGifts)
-                {
-                    changes.Add(
-                        InventoryPersistence.MergeOutput(
-                            world,
-                            catalog,
-                            pilotId,
-                            giftLocation.Item1,
-                            giftLocation.Item2,
-                            gift.TypeId,
-                            gift.Quantity
-                        )
-                    );
-                }
-                if (profile.Kind == MissionKind.Courier && (!profile.Definition.EpicArcId.HasValue || profile.ArcSuppliesCourierCargo))
-                {
-                    changes.Add(
-                        CreateCourierCargo(world, catalog, pilotId, profile.Definition.PickupStationId ?? agent.StationId!.Value, profile)
-                    );
-                }
-                if (!profile.Deposits.IsEmpty)
-                {
-                    SeedMiningDeposits(world, row, profile);
-                }
-                SeedContainers(world, catalog, row, profile);
-                SeedStructures(world, catalog, row, profile, now);
-                SeedCareerSalvage(world, catalog, pilot, row, profile, now);
                 eventName = "accepted";
                 break;
             case MissionAction.Complete:
@@ -747,7 +704,7 @@ internal sealed partial class PilotMissionStore(
                     storylineAgentId = Progress(world, catalog, pilot, agent, row.Level, now);
                 }
                 continuation = mission.Definition.EpicArcId is int arc
-                    ? ContinueEpicArc(world, catalog, pilot, row, arc, epicChoice, now)
+                    ? ContinueEpicArc(world, catalog, pilot, row, arc, epicChoice, now, changes)
                     : ContinueChain(world, catalog, pilot, agent, row, mission, now);
                 eventName = "completed";
                 break;
@@ -783,6 +740,63 @@ internal sealed partial class PilotMissionStore(
             RetiredAgentIds = retiredAgentIds,
             CorporationPointsAfter = payment?.CorporationPointsAfter,
         };
+    }
+
+    private static void AcceptOffer(
+        WorldAction world,
+        CatalogDbContext catalog,
+        Pilot pilot,
+        CatalogAgent agent,
+        SavedMission row,
+        MissionProfile profile,
+        long now,
+        List<InventoryChange> changes
+    )
+    {
+        if (!profile.AvailableTo(agent) || !profile.Definition.EpicArcId.HasValue && profile.AttacksFaction(agent.FactionId))
+        {
+            throw new InvalidDataException("This mission is unavailable to this agent's corporation or faction.");
+        }
+        RequireChainAcceptance(world, catalog, agent, row, profile);
+        RequireFixedAssignment(world, catalog, row, profile);
+        RequireResidentReward(world, row, profile);
+        row.State = MissionState.Accepted;
+        row.AcceptedAt = now;
+        row.ExpiresAt = Deadline(profile, now);
+        var giftLocation = profile.Definition.EpicArcId.HasValue
+            ? EpicArcGiftLocation(pilot, agent)
+            : (agent.StationId.GetValueOrDefault(), (int)InventoryFlag.Hangar);
+        if (profile.CareerGift is not null)
+        {
+            changes.Add(CareerGift(world, catalog, row, profile, giftLocation.Item1, giftLocation.Item2));
+        }
+        foreach (var gift in profile.Definition.AdditionalGifts)
+        {
+            changes.Add(
+                InventoryPersistence.MergeOutput(
+                    world,
+                    catalog,
+                    pilot.Id,
+                    giftLocation.Item1,
+                    giftLocation.Item2,
+                    gift.TypeId,
+                    gift.Quantity
+                )
+            );
+        }
+        if (profile.Kind == MissionKind.Courier && (!profile.Definition.EpicArcId.HasValue || profile.ArcSuppliesCourierCargo))
+        {
+            changes.Add(
+                CreateCourierCargo(world, catalog, pilot.Id, profile.Definition.PickupStationId ?? agent.StationId!.Value, profile)
+            );
+        }
+        if (!profile.Deposits.IsEmpty)
+        {
+            SeedMiningDeposits(world, row, profile);
+        }
+        SeedContainers(world, catalog, row, profile);
+        SeedStructures(world, catalog, row, profile, now);
+        SeedCareerSalvage(world, catalog, pilot, row, profile, now);
     }
 
     private static void RequireState(SavedMission? mission, MissionState state)

@@ -213,7 +213,9 @@ internal sealed partial class MissionHandler(
                         loyalty.Enter(context);
                         var update = missions.ChooseEpicArc(pilotId, agentId, selected.OfferId, selected.MissionId, share);
                         Notify(context, agentId, update);
-                        return Conversation(pilotId, agent, update.Offer, update.Event, "Request a mission from this agent.");
+                        return update.Continuation is { State: MissionState.Accepted } next && next.Agent.Id == agentId
+                            ? Conversation(pilotId, agent, next, "accepted")
+                            : Conversation(pilotId, agent, update.Offer, update.Event, "Request a mission from this agent.");
                     }
                     return missions.CanShareReward(pilotId, agentId, selected.OfferId, selected.MissionId)
                         ? FleetTurnInDialog(
@@ -474,7 +476,12 @@ internal sealed partial class MissionHandler(
         }
         if (update.Continuation is { } continuation)
         {
+            // Build 3662168 keys Opportunities mission cards by agent. Refresh the card before updating its state.
             context.Notifications.Add(new AgentMissionChanged("offered", continuation.Agent.Id));
+            if (continuation.State == MissionState.Accepted)
+            {
+                context.Notifications.Add(new AgentMissionChanged("accepted", continuation.Agent.Id));
+            }
         }
         if (update.StorylineAgentId is long storylineAgentId)
         {

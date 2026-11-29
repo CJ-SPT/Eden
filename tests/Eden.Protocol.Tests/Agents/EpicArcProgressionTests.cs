@@ -1,9 +1,11 @@
 using System.Text.Json;
 using Eden.Data.World.Agents;
+using Eden.Data.World.Inventory;
 using Eden.Data.World.Market;
 using Eden.Gameplay.Agents;
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.Fleets;
+using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Market;
 using Eden.Gameplay.Notifications;
 using Eden.Protocol.Agents;
@@ -31,6 +33,7 @@ public sealed class EpicArcProgressionTests
     private const int Choice = 14966;
     private const int FirstBranch = 14967;
     private const int SecondBranch = 14968;
+    private const int BranchGift = 32294;
     private const int ExitFaction = 500002;
     private const long TurnInReward = 1_200_000;
 
@@ -50,17 +53,27 @@ public sealed class EpicArcProgressionTests
         Assert.Equal(new[] { SecondBranch, FirstBranch }, fixture.Missions.EpicArcChoices(Pilot, FinaleAgent).Select(c => c.MissionId));
         Assert.Throws<InvalidDataException>(() => fixture.Missions.ChooseEpicArc(Pilot, FinaleAgent, branch + 1, FirstBranch));
         Assert.Throws<InvalidDataException>(() => fixture.Missions.ChooseEpicArc(Pilot, FinaleAgent, branch, Root));
+        var chosen = fixture.Missions.ChooseEpicArc(Pilot, FinaleAgent, branch, FirstBranch);
+        Assert.Equal(MissionState.Completed, chosen.Offer!.State);
+        var terminal = chosen.Continuation!;
+        Assert.Equal(FirstBranch, terminal.MissionId);
+        Assert.Equal(MissionState.Accepted, terminal.State);
+        Assert.Equal(fixture.Clock.Now, terminal.AcceptedAt);
+        AssertBranchGift(live);
 
         await live.FlushAsync();
         fixture.StopResident();
         using var reopened = ServerServices.Build(new(fixture.Db.Path), fixture.Clock, liveWorld: true);
         var missions = reopened.GetRequiredService<IPilotMissions>();
-        var terminal = missions.ChooseEpicArc(Pilot, FinaleAgent, branch, FirstBranch).Continuation!;
-        Assert.Equal(FirstBranch, terminal.MissionId);
+        var restored = Assert.Single(missions.Journal(Pilot));
+        Assert.Equal(terminal.Id, restored.Id);
+        Assert.Equal(terminal.AcceptedAt, restored.AcceptedAt);
+        Assert.Equal(MissionState.Accepted, restored.State);
         Assert.Throws<InvalidDataException>(() => missions.ChooseEpicArc(Pilot, FinaleAgent, branch, SecondBranch));
+        Assert.Throws<InvalidDataException>(() => missions.Act(Pilot, FinaleAgent, MissionAction.Accept, terminal.Id));
         Assert.DoesNotContain(missions.ArcStatus(Pilot), row => row.MissionId == SecondBranch);
+        AssertBranchGift(reopened.GetRequiredService<LiveWorld>());
 
-        missions.Act(Pilot, FinaleAgent, MissionAction.Accept, terminal.Id);
         var settled = missions.Act(Pilot, FinaleAgent, MissionAction.Complete, terminal.Id);
         Assert.Null(settled.Continuation);
         Assert.Equal(0.5, Assert.Single(settled.Standings, change => change.SourceId == ExitFaction).After, 8);
@@ -191,13 +204,35 @@ public sealed class EpicArcProgressionTests
         Dock(fixture, MissionFixture.DestinationId);
         var otherBranch = Select(SecondBranch);
         var ready = Select(FirstBranch);
-        Assert.IsType<PilotCallResult.Success>(ready.Complete(FleetAnswer(share)));
+        var response = BlueRead.Tuple(MissionFixture.Reply(ready.Complete(FleetAnswer(share))), 2);
+        var dialogue = BlueRead.Tuple(response[0], 2);
+        Assert.Equal((long)FirstBranch, BlueRead.Tuple(dialogue[0], 2)[1]);
+        var status = BlueRead.Fields(response[1]);
+        Assert.Equal(true, status["missionAccepted"]);
+        Assert.Equal(false, status["missionCompleted"]);
+        var actions = Assert.IsType<List<object?>>(dialogue[1]);
+        Assert.NotEmpty(actions);
+        Assert.DoesNotContain(actions, action => BlueRead.Tuple(action, 2)[1] is (long)MissionAction.Accept or (long)MissionAction.Request);
+
+        int notifications = fixture.Context.Notifications.Count;
         Assert.IsType<PilotCallResult.Failure>(ready.Complete(FleetAnswer(!share)));
         Assert.IsType<PilotCallResult.Failure>(otherBranch.Complete(FleetAnswer(share)));
+        Assert.Equal(notifications, fixture.Context.Notifications.Count);
         var next = Assert.Single(fixture.Missions.Journal(Pilot));
-        Assert.Equal((FirstBranch, FinaleAgent, MissionState.Offered), (next.MissionId, next.Agent.Id, next.State));
+        Assert.Equal((FirstBranch, FinaleAgent, MissionState.Accepted), (next.MissionId, next.Agent.Id, next.State));
+        Assert.Equal(fixture.Clock.Now, next.AcceptedAt);
+        var briefing = BlueRead.Fields(MissionFixture.Reply(fixture.Call($"@agent:{FinaleAgent}", "GetMissionBriefingInfo", [])));
+        Assert.Equal((long)FirstBranch, briefing["ContentID"]);
+        Assert.Equal(next.AcceptedAt, briefing["AcceptTimestamp"]);
         Assert.DoesNotContain(fixture.Missions.ArcStatus(Pilot), row => row.MissionId == SecondBranch);
         Assert.Single(fixture.Context.Notifications.OfType<EpicArcJournalChanged>());
+        Assert.Collection(
+            fixture.Context.Notifications.OfType<AgentMissionChanged>(),
+            completed => Assert.Equal(new AgentMissionChanged("completed", FinaleAgent), completed),
+            refresh => Assert.Equal(new AgentMissionChanged("offered", FinaleAgent), refresh),
+            accepted => Assert.Equal(new AgentMissionChanged("accepted", FinaleAgent), accepted)
+        );
+        AssertBranchGift(live);
         AssertPaid(fixture, live, offer, member, share);
 
         PilotClientDialog Select(int mission) =>
@@ -206,6 +241,33 @@ public sealed class EpicArcProgressionTests
                 FinaleAgent,
                 Choice
             );
+    }
+
+    [Fact]
+    public void BranchGiftAllocationFailureRollsBackFleetTurnInAndAcceptance()
+    {
+        using var fixture = Create(turnInRewards: true);
+        var live = LiveWorld.Find(fixture.Db.Path)!;
+        long offer = Seed(live, Choice, FinaleAgent, MissionState.Accepted, fixture.Clock.Now, iskCents: TurnInReward);
+        Dock(fixture, MissionFixture.DestinationId);
+        long member = JoinFleet(fixture);
+        using (var action = live.Economy.Begin(new(pilots: [Pilot])))
+        {
+            action.Next("WorldItem", long.MaxValue - 1);
+            action.Commit();
+        }
+
+        var prompt = FleetPrompt(
+            fixture.Call($"@agent:{FinaleAgent}", "DoAction", [new EpicArcChoiceAction(offer, FirstBranch).Token]),
+            FinaleAgent,
+            Choice
+        );
+        Assert.IsType<PilotCallResult.Failure>(prompt.Complete(FleetAnswer(share: true)));
+        AssertPending(fixture, live, offer, member);
+        Assert.Empty(fixture.Context.Notifications);
+        var history = fixture.Services.GetRequiredService<IPilotInteractionHistory>();
+        Assert.Empty(history.Transactions(Pilot, ExitFaction));
+        Assert.Empty(history.Transactions(member, ExitFaction));
     }
 
     [Theory]
@@ -236,6 +298,16 @@ public sealed class EpicArcProgressionTests
 
     private static PilotCallResult Open(MissionFixture fixture, long agent, MissionAction? action = null) =>
         fixture.Call($"@agent:{agent}", "DoAction", [(long?)action]);
+
+    private static void AssertBranchGift(LiveWorld live) =>
+        live.Economy.Inspect(world =>
+        {
+            var gift = Assert.Single(world.Filter<OwnedItem>(item => item.OwnerId == Pilot && item.TypeId == BranchGift));
+            Assert.Equal(MissionFixture.DestinationId, gift.LocationId);
+            Assert.Equal((int)InventoryFlag.Hangar, gift.FlagId);
+            Assert.Equal(1, gift.Quantity);
+            return true;
+        });
 
     private static PilotClientDialog FleetPrompt(PilotCallResult result, long sourceAgent, int sourceMission)
     {
@@ -399,7 +471,12 @@ public sealed class EpicArcProgressionTests
                     }
                 );
                 catalog.Database.ExecuteSql($"INSERT OR REPLACE INTO SourceRecord VALUES ('client/dungeons','3906',{rooms})");
-                catalog.Database.ExecuteSqlRaw("INSERT OR IGNORE INTO ItemType(Id,Name,GroupId) VALUES (32099,'Test trophy',12)");
+                catalog.Database.ExecuteSql(
+                    $"INSERT OR IGNORE INTO ItemType(Id,Name,GroupId) VALUES (32099,'Test trophy',12),({BranchGift},'Test branch cargo',12)"
+                );
+                string giftKey = BranchGift.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                const string itemType = """{"volume":1}""";
+                catalog.Database.ExecuteSql($"INSERT OR IGNORE INTO SourceRecord VALUES ('client/types',{giftKey},{itemType})");
                 foreach (int mission in new[] { Root, Referral, Choice, 14961, FirstBranch, SecondBranch })
                 {
                     string type = mission == Choice ? "EpicArcAgentInteractionMission" : "EpicArcTalkToAgentMission";
@@ -407,8 +484,15 @@ public sealed class EpicArcProgressionTests
                         mission == FirstBranch || turnInRewards && mission is Referral or Choice
                             ? new Dictionary<int, double> { [ExitFaction] = 5 }
                             : null;
+                    bool givesCargo = mission is FirstBranch or SecondBranch;
                     string raw = JsonSerializer.Serialize(
-                        new { contentTemplate = "agent.missionTemplatizedContent_" + type, extraStandings = standings }
+                        new
+                        {
+                            contentTemplate = "agent.missionTemplatizedContent_" + type,
+                            extraStandings = standings,
+                            initialAgentGiftTypeID = givesCargo ? (int?)BranchGift : null,
+                            initialAgentGiftQuantity = givesCargo ? (int?)1 : null,
+                        }
                     );
                     string key = mission.ToString(System.Globalization.CultureInfo.InvariantCulture);
                     catalog.Database.ExecuteSql($"INSERT OR REPLACE INTO SourceRecord VALUES ('client/missions',{key},{raw})");
@@ -416,8 +500,7 @@ public sealed class EpicArcProgressionTests
                     {
                         catalog.Database.ExecuteSql($"INSERT OR IGNORE INTO ItemType(Id,Name,GroupId) VALUES ({typeId},'Test reward',12)");
                         string rewardKey = typeId.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                        const string rewardType = """{"volume":1}""";
-                        catalog.Database.ExecuteSql($"INSERT OR IGNORE INTO SourceRecord VALUES ('client/types',{rewardKey},{rewardType})");
+                        catalog.Database.ExecuteSql($"INSERT OR IGNORE INTO SourceRecord VALUES ('client/types',{rewardKey},{itemType})");
                     }
                 }
             }
