@@ -219,7 +219,11 @@ public sealed class PilotServicesTests
             Assert.Equal(1000001L, state[3]);
             var fields = BlueRead.Fields(BlueRead.Tuple(BlueRead.Tuple(state[4], 3)[1], 2)[1]);
             Assert.Equal(new object?[] { index == 1 ? 90000001L : other, null }, fields["charid"]);
-            Assert.All(fields.Values, value => Assert.Null(BlueRead.Tuple(value, 2)[1]));
+            foreach (var (name, value) in fields)
+            {
+                object? expected = name is "rolesAtAll" or "rolesAtHQ" or "rolesAtBase" or "rolesAtOther" ? 0L : null;
+                Assert.Equal(expected, BlueRead.Tuple(value, 2)[1]);
+            }
             Assert.Contains("shipid", fields.Keys);
             Assert.Contains("locationid", fields.Keys);
             Assert.DoesNotContain("userid", fields.Keys);

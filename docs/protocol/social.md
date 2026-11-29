@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Logout session role-mask clearing, November 29, 2026](#logout-session-role-mask-clearing-november-29-2026)
 - [Calendar invite retention and retired mail participants](#calendar-invite-retention-and-retired-mail-participants)
 - [Corporation calendar events](#corporation-calendar-events)
 - [Corporation chat MOTD, November 15, 2026](#corporation-chat-motd-november-15-2026)
@@ -58,6 +59,22 @@ historical sender. [CCP character deletion](https://support.eveonline.com/hc/en-
 
 Regression cases exercise invite retention and removal, paid replies to a retired pilot, native list deletion and mail
 history after checkpoint reopen, and repeated startup reconciliation of a legacy save.
+
+## Logout session role-mask clearing, November 29, 2026
+
+A client log from the supplied v24.01 session showed `TypeError: unsupported operand type(s) for |: 'NoneType' and
+'NoneType'` while recalculating `rolesAtAll` during logout. `PilotSessionWire` previously cleared every changed
+session field to Python `None`; the client combines the corporation role masks as integers during dependent-attribute
+recalculation. Logout now clears `rolesAtAll`, `rolesAtHQ`, `rolesAtBase` and `rolesAtOther` to integer zero, while
+other session fields still clear to `None`.
+
+**Automated validation.** `CharacterLogoffClearsSessionFieldsBeforeReplyAndAllowsAnotherOwnedPilotOnTheSameConnection`
+passed both cases, covering in-station and in-space logoff. The regression asserts the four masks become zero and all
+other changed fields remain cleared.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.
 
 ## Corporation calendar events
 
