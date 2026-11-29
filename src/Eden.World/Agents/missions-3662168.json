@@ -9408,6 +9408,208 @@
       "pirateVariantOf": 4861
     },
     {
+      "missionId": 1384,
+      "level": 4,
+      "difficulty": 500,
+      "storyline": false,
+      "offerOrder": 1,
+      "source": "https://wiki.eveuniversity.org/War_Situation",
+      "sourceRevision": "oldid=193407; Akip EVE Info 279/280; EVE-Survival 2017-06-07; build-3662168",
+      "rooms": [
+        {
+          "roomId": 16956,
+          "entryObjectId": 748600
+        },
+        {
+          "roomId": 16957,
+          "entryObjectId": 748603
+        }
+      ],
+      "gates": [
+        {
+          "fromObjectId": 748600,
+          "destinationRoomId": 16957,
+          "requiresClear": false
+        }
+      ],
+      "structures": [
+        {
+          "objectId": 748605,
+          "required": true
+        }
+      ],
+      "waves": [
+        {
+          "roomId": 16957,
+          "groups": [
+            {
+              "types": [
+                14351
+              ],
+              "count": 4,
+              "range": 31624
+            },
+            {
+              "types": [
+                15322
+              ],
+              "count": 2,
+              "range": 31624
+            },
+            {
+              "types": [
+                12388
+              ],
+              "count": 2,
+              "range": 31624
+            }
+          ]
+        }
+      ],
+      "chain": {
+        "rootMissionId": 1384,
+        "previousMissionId": 0,
+        "nextMissionId": 1388
+      }
+    },
+    {
+      "missionId": 1388,
+      "level": 4,
+      "difficulty": 500,
+      "storyline": false,
+      "offerOrder": 1,
+      "source": "https://wiki.eveuniversity.org/War_Situation",
+      "sourceRevision": "oldid=193407; Akip EVE Info 279/280; EVE-Survival 2017-06-07; build-3662168",
+      "rooms": [
+        {
+          "roomId": 16958,
+          "entryObjectId": 748608
+        },
+        {
+          "roomId": 16959,
+          "entryObjectId": 748609
+        },
+        {
+          "roomId": 16960,
+          "entryObjectId": 748617
+        }
+      ],
+      "gates": [
+        {
+          "fromObjectId": 748607,
+          "destinationRoomId": 16959,
+          "requiresClear": false
+        },
+        {
+          "fromObjectId": 748610,
+          "destinationRoomId": 16960,
+          "requiresClear": true
+        }
+      ],
+      "structures": [
+        {
+          "objectId": 748625,
+          "required": true
+        }
+      ],
+      "waves": [
+        {
+          "roomId": 16959,
+          "groups": [
+            {
+              "types": [
+                11662
+              ],
+              "count": 1,
+              "range": 34903
+            },
+            {
+              "types": [
+                14479
+              ],
+              "count": 2,
+              "range": 34903
+            },
+            {
+              "types": [
+                15322
+              ],
+              "count": 3,
+              "range": 34903
+            },
+            {
+              "types": [
+                15328
+              ],
+              "count": 1,
+              "range": 34903
+            },
+            {
+              "types": [
+                15985
+              ],
+              "count": 1,
+              "range": 34903
+            },
+            {
+              "types": [
+                15984
+              ],
+              "count": 1,
+              "range": 34903
+            }
+          ]
+        },
+        {
+          "roomId": 16960,
+          "groups": [
+            {
+              "types": [
+                11662
+              ],
+              "count": 1,
+              "range": 43681
+            },
+            {
+              "types": [
+                14351
+              ],
+              "count": 5,
+              "range": 43681
+            },
+            {
+              "types": [
+                15322
+              ],
+              "count": 4,
+              "range": 43681
+            },
+            {
+              "types": [
+                12388
+              ],
+              "count": 2,
+              "range": 43681
+            },
+            {
+              "types": [
+                20373
+              ],
+              "count": 1,
+              "range": 43681,
+              "lootTypeId": 20374,
+              "lootQuantity": 1
+            }
+          ]
+        }
+      ],
+      "chain": {
+        "rootMissionId": 1384,
+        "previousMissionId": 1384,
+        "nextMissionId": 0
+      }
+    },
+    {
       "missionId": 937,
       "level": 1,
       "difficulty": 500,

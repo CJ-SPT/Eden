@@ -195,6 +195,70 @@ def courier_chain_definitions(db):
     return definitions
 
 
+def war_situation_definitions(db, group):
+    root, finale = 1384, 1388
+    minmatar, amarr = 500002, 500003
+    battleship = 667
+    # Akip's two reports give exact rosters. The distances are the room-local
+    # pinned guard anchors, and EVE-Survival confirms the final gate's kill lock.
+    scout = [group('Imperial Navy Soldier', 4, 31624), group('Imperial Navy Maller', 2, 31624),
+             group('Imperial Navy Apocalypse', 2, 31624, npc_group=battleship)]
+    approach = [group('Imperial Navy Scout', 1, 34903), group('Imperial Navy Crucifer', 2, 34903),
+                group('Imperial Navy Maller', 3, 34903), group('Imperial Navy Armageddon', 1, 34903, npc_group=battleship),
+                group('Imperial Navy Gamma I Support Frigate', 1, 34903), group('Imperial Navy Gamma II Support Frigate', 1, 34903)]
+    quarters = [group('Imperial Navy Scout', 1, 43681), group('Imperial Navy Soldier', 5, 43681),
+                group('Imperial Navy Maller', 4, 43681), group('Imperial Navy Apocalypse', 2, 43681, npc_group=battleship),
+                group("General 'Buck' Turgidson", 1, 43681, lootTypeId=20374, lootQuantity=1)]
+    # Dungeon 401 uses its acceleration gate itself as the lobby arrival anchor.
+    parts = [
+        (root, 401, [(16956, 748600, 17831), (16957, 748603, 10124)], [748600],
+         [(748605, 16751, [28412, 30848, 28557])], [scout]),
+        (finale, 404, [(16958, 748608, 10124), (16959, 748609, 10124), (16960, 748617, 10124)], [748607, 748610],
+         [(748616, 16751, [32036, 31474, 29895, 28081]), (748625, 16748, [28557, 30219, 28412, 29732, 28847])],
+         [approach, quarters]),
+    ]
+    definitions = []
+    for index, (mid, dungeon_id, rooms, gates, guards, waves) in enumerate(parts, 1):
+        mission = source(db, 'client/missions', mid) or {}
+        name = (source(db, 'sde/missions', mid) or {}).get('name', {}).get('en')
+        if (name != f'War Situation ({index} of 2)' or mission.get('factionID') != minmatar
+                or mission.get('contentTemplate') != 'agent.missionTemplatizedContent_BasicKillMission'
+                or mission.get('killMission') != dict(dungeonID=dungeon_id, objectiveQuantity=0)
+                or mission.get('expirationTime') != 10080 or mission.get('hasStandingRewards') != 1
+                or mission.get('corporationID') or mission.get('agentTypeID')):
+            raise ValueError(f'Unreviewed War Situation mission {mid}')
+        dungeon = source(db, 'client/dungeons', dungeon_id) or {}
+        native_rooms = dungeon.get('rooms', {})
+        if (dungeon.get('difficulty') != 4 or dungeon.get('factionID') != amarr
+                or dungeon.get('entryObjectID') != rooms[0][1] or set(native_rooms) != {str(rid) for rid, _, _ in rooms}
+                or dungeon.get('connections') != [dict(fromObjectID=gate) for gate in gates]):
+            raise ValueError(f'Unreviewed War Situation layout for mission {mid}')
+        for rid, entry, type_id in rooms:
+            if native_rooms[str(rid)]['objects'].get(str(entry), {}).get('typeID') != type_id:
+                raise ValueError(f'Wrong War Situation room entry for mission {mid}')
+        for (rid, _, _), gate in zip(rooms, gates):
+            if native_rooms[str(rid)]['objects'].get(str(gate), {}).get('typeID') != 17831:
+                raise ValueError(f'Wrong War Situation gate for mission {mid}')
+        for (rid, _, _), (object_id, type_id, groupings) in zip(rooms[1:], guards):
+            anchor = native_rooms[str(rid)]['objects'].get(str(object_id), {})
+            entities = sorted(anchor.get('entities', {}).values(), key=lambda entity: entity['entityID'])
+            if (anchor.get('typeID') != type_id or [entity['npcGroupingID'] for entity in entities] != groupings
+                    or any(entity['triggerSpawn'] != 0 for entity in entities)
+                    or object_id == 748625 and anchor.get('objectNameID') != 187689):
+                raise ValueError(f'Unreviewed War Situation guard or structure for mission {mid}')
+        definitions.append(dict(
+            missionId=mid, level=4, difficulty=500, storyline=False, offerOrder=1,
+            source='https://wiki.eveuniversity.org/War_Situation',
+            sourceRevision='oldid=193407; Akip EVE Info 279/280; EVE-Survival 2017-06-07; build-3662168',
+            rooms=[dict(roomId=rid, entryObjectId=entry) for rid, entry, _ in rooms],
+            gates=[dict(fromObjectId=gate, destinationRoomId=room[0], requiresClear=gate == 748610)
+                   for gate, room in zip(gates, rooms[1:])],
+            structures=[dict(objectId=guards[-1][0], required=True)],
+            waves=[dict(roomId=room[0], groups=groups) for room, groups in zip(rooms[1:], waves)],
+            chain=dict(rootMissionId=root, previousMissionId=0 if mid == root else root, nextMissionId=finale if mid == root else 0)))
+    return definitions
+
+
 def mining_definition(db, mission_id, mission, waves=()):
     objective = mission['killMission']
     dungeon = source(db, 'client/dungeons', objective['dungeonID'])
@@ -848,9 +912,10 @@ def extend(db, missions, group):
     missions.extend(trade_definitions(db))
     missions.extend(data_center_definitions(db))
     missions.extend(drone_gas_mining_definitions(db, group))
+    missions.extend(war_situation_definitions(db, group))
     admitted = {m['missionId'] for m in missions}
     encounters = {tuple(sorted(source(db, 'client/missions', m['missionId'])['killMission'].items())): m
-                  for m in missions if m['waves'] and not m.get('mining')}
+                  for m in missions if m['waves'] and not m.get('mining') and not m.get('chain')}
     audit = []
     hulls = ship_types(db)
     militia = militia_mission_ids()

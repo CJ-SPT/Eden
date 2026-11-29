@@ -12,7 +12,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / 'tools'))
 from mission_content import (
     career_mission_ids, courier_chain_definitions, delivery_rejection, drone_gas_mining_definitions, epic_mission_ids,
-    militia_mission_ids, mining_variant_definition, special_agent_mission, trade_definitions,
+    militia_mission_ids, mining_variant_definition, special_agent_mission, trade_definitions, war_situation_definitions,
 )
 from mission_fixed_agents import data_center_definitions
 
@@ -176,7 +176,7 @@ class MissionAdmissionTests(unittest.TestCase):
         missions = {m['missionId']: m for m in manifest['missions']}
         chains = [(1, (4838, 4839, 4840)), (1, (4841, 4842, 4843)), (1, (4844, 4845, 4846)),
                   (1, (4847, 4849, 4853)), (4, (1382, 1383))]
-        self.assertEqual(14, sum('chain' in m for m in missions.values()))
+        self.assertEqual(14, sum('chain' in m and not m['waves'] for m in missions.values()))
         for level, parts in chains:
             for index, mid in enumerate(parts):
                 mission = missions[mid]
@@ -185,8 +185,52 @@ class MissionAdmissionTests(unittest.TestCase):
                 self.assertEqual(level, mission['level'])
                 self.assertFalse(mission['storyline'])
         self.assertEqual([1382], [m['missionId'] for m in missions.values() if m.get('pickupFromRemoteStation')])
-        for mid in [1280, 1285, 1384, 1388, 2091, 13516, 13517, 13519]:
+        for mid in [1280, 1285, 2091, 13516, 13517, 13519]:
             self.assertNotIn(mid, missions)
+
+    def test_war_situation_admits_the_two_combat_parts_and_rejects_layout_drift(self):
+        fixture = json.loads((ROOT / 'tests/Eden.Protocol.Tests/Fixtures/MissionCatalog.json').read_text(encoding='utf-8'))
+        manifest = json.loads((ROOT / 'src/Eden.World/Agents/missions-3662168.json').read_text(encoding='utf-8'))
+        records = {(record['dataset'], record['key']): record['data'] for record in fixture['records']}
+
+        def group(name, count, distance, npc_group=None, **flags):
+            matches = [item['id'] for item in fixture['types'] if item['name'] == name
+                       and (npc_group is None or item['groupId'] == npc_group)]
+            self.assertEqual(1, len(matches))
+            return dict(types=matches, count=count, range=distance, **flags)
+
+        with closing(sqlite3.connect(':memory:')) as db:
+            db.execute('CREATE TABLE SourceRecord (Dataset TEXT, Key TEXT, Data TEXT, PRIMARY KEY(Dataset,Key))')
+            db.executemany('INSERT INTO SourceRecord VALUES (?,?,?)',
+                           [(dataset, str(key), json.dumps(data)) for (dataset, key), data in records.items()])
+            scout, finale = war_situation_definitions(db, group)
+            self.assertEqual([scout, finale], [m for m in manifest['missions'] if m['missionId'] in (1384, 1388)])
+            self.assertEqual(dict(rootMissionId=1384, previousMissionId=0, nextMissionId=1388), scout['chain'])
+            self.assertEqual(dict(rootMissionId=1384, previousMissionId=1384, nextMissionId=0), finale['chain'])
+            self.assertEqual(748600, scout['rooms'][0]['entryObjectId'])
+            self.assertEqual([748610], [gate['fromObjectId'] for m in (scout, finale) for gate in m['gates'] if gate['requiresClear']])
+            self.assertEqual([dict(objectId=748605, required=True)], scout['structures'])
+            self.assertEqual([dict(objectId=748625, required=True)], finale['structures'])
+            waves = [*scout['waves'], *finale['waves']]
+            self.assertEqual([8, 9, 13], [sum(g['count'] for g in w['groups']) for w in waves])
+            self.assertTrue(all(g.get('required', True) for w in waves for g in w['groups']))
+            self.assertEqual([([20373], 20374, 1)], [(g['types'], g['lootTypeId'], g['lootQuantity'])
+                             for w in waves for g in w['groups'] if g.get('lootTypeId')])
+            self.assertEqual("General's Quarters", records['client/localization_fsd_en-us', 187689]['text'])
+            self.assertTrue(any(item['id'] == 20374 for item in fixture['types']))
+
+            for dataset, key, path, value in [
+                ('client/missions', 1388, '$.killMission.objectiveQuantity', 1),
+                ('client/dungeons', 401, '$.entryObjectID', 748601),
+                ('client/dungeons', 404, '$.rooms."16960".objects."748625".objectNameID', 0),
+            ]:
+                with self.subTest(dataset=dataset, key=key, path=path):
+                    db.execute('UPDATE SourceRecord SET Data=json_set(Data,?,?) WHERE Dataset=? AND Key=?',
+                               (path, value, dataset, str(key)))
+                    with self.assertRaises(ValueError):
+                        war_situation_definitions(db, group)
+                    db.execute('UPDATE SourceRecord SET Data=? WHERE Dataset=? AND Key=?',
+                               (json.dumps(records[dataset, key]), dataset, str(key)))
 
     def test_trade_admission_binds_four_storylines_and_five_implants_per_grade(self):
         manifest = json.loads((ROOT / 'src/Eden.World/Agents/missions-3662168.json').read_text(encoding='utf-8'))

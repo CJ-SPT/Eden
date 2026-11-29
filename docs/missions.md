@@ -2,11 +2,11 @@
 
 [Documentation index](README.md) / [Implementation and validation record](protocol/agents.md#supported-mission-content-expansion--november-9-2026)
 
-The build-3662168 audit admits **957 definitions**. That includes **116 combat encounters, 196 ordinary deliveries, 92 delivery
+The build-3662168 audit admits **959 definitions**. That includes **118 combat encounters, 196 ordinary deliveries, 92 delivery
 storylines, four trade storylines, 50 Data Center missions, 30 mining definitions, 41 Paragon hull exchanges, five R&D bonus
 missions, 16 militia encounters, 180 career stages, and 227 epic arc stages**.
 The [complete catalog audit](data/mission-support-3662168.csv) lists all **2,892** records and explains why the other
-**1,935** are blocked. Militia missions use their own [enlistment and offer rules](protocol/faction-warfare.md).
+**1,933** are blocked. Militia missions use their own [enlistment and offer rules](protocol/faction-warfare.md).
 
 Ordinary offers with a base ISK reward include a timed bonus of **50% of the quoted base reward** for turn-in within **six hours of acceptance**.
 The base reward remains available after that window. Existing saved offers keep their original rewards.
@@ -113,6 +113,7 @@ offer slots as their older counterparts. [Pirate-agent mining variants](protocol
 | The Mordus Headhunters | Level 4, three templates sharing the reviewed dungeon | 3 |
 | Dread Pirate Scarlet | Both catalog templates, level 4, same reviewed dungeon | 2 |
 | Stop the Thief | Mercenaries, levels 2–4 | 3 |
+| War Situation | Amarr targets, two level-four Minmatar Security stages | 2 |
 | The Spy Stash | Guristas, level 3 | 1 |
 | The Hidden Stash | Angel, Blood, Guristas, Sansha, Serpentis; levels 1 and 2 | 10 |
 | Duo of Death | Angel, Blood, Guristas, Sansha, Serpentis; levels 3 and 4 | 10 |
@@ -174,6 +175,10 @@ In *Stop the Thief*, destroy The Thief at levels two and three. At level four, d
 Overlord to bring in Shadow, then destroy Shadow. The target sends one unit of Reports to the mission owner's
 ship on grid if it has room. Otherwise the wreck holds the Reports. Return the Reports to the issuing agent.
 [Encounter evidence](protocol/agents.md#stop-the-thief--november-29-2026)
+
+*War Situation* requires destroying the Amarr Lookout and its defenders in part one. In part two, clear the
+first combat pocket to unlock the inner gate, then destroy the General's Quarters and the remaining defenders.
+[War Situation encounter record](protocol/agents.md#war-situation--november-29-2026)
 
 The Blood Raider Spies requires the six ships in the third group. Attack the Angel Hideout requires the Angel cruiser
 and its five escorts. The Seven's Brothel and Prison Facility each require a named leader and one bodyguard.
@@ -290,19 +295,20 @@ blockers. See the [complete-family implementation and validation record](protoco
 
 ## Mission chains
 
-Five Distribution chains contribute **14 stages**, included in the 196 ordinary deliveries above.
+Five Distribution chains contribute **14 delivery stages**. *War Situation* contributes two combat stages.
 
-| Chain | Ordered catalog mission IDs | Level | Supplier faction |
-| --- | --- | --- | --- |
-| Save the Trees | 4838 → 4839 → 4840 | 1 | Minmatar |
-| Hauling Fur | 4841 → 4842 → 4843 | 1 | Gallente |
-| Hunting a Heretic | 4844 → 4845 → 4846 | 1 | Amarr |
-| For the Troops | 4847 → 4849 → 4853 | 1 | Caldari |
-| Tidings of Conflict | 1382 → 1383 | 4 | Minmatar |
+| Chain | Ordered catalog mission IDs | Level | Agent division | Supplier faction |
+| --- | --- | --- | --- | --- |
+| Save the Trees | 4838 → 4839 → 4840 | 1 | Distribution | Minmatar |
+| Hauling Fur | 4841 → 4842 → 4843 | 1 | Distribution | Gallente |
+| Hunting a Heretic | 4844 → 4845 → 4846 | 1 | Distribution | Amarr |
+| For the Troops | 4847 → 4849 → 4853 | 1 | Distribution | Caldari |
+| Tidings of Conflict | 1382 → 1383 | 4 | Distribution | Minmatar |
+| War Situation | 1384 → 1388 | 4 | Security | Minmatar |
 
-Only the first stage enters the ordinary offer pool. Completing a stage atomically pays its rewards, consumes its
-cargo and offers the next stage through the same agent. Reopen the conversation or request the next mission to view
-that saved offer. Its cargo is issued only when accepted. Later stages require the immediately preceding completed
+Only the first stage enters the ordinary offer pool. Completing a stage atomically pays its rewards, consumes any
+required cargo and offers the next stage through the same agent. Reopen the conversation or request the next mission to view
+that saved offer. Courier cargo is issued on acceptance. Later stages require the immediately preceding completed
 stage for the same pilot and agent; they cannot be rolled independently. Missing or ineligible later content excludes
 the whole chain. Checkpoints retain offers, progression and exactly-once settlement.
 

@@ -2,6 +2,64 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## War Situation — November 29, 2026
+
+The two level-four Minmatar Security stages are 1384 → 1388. The pinned `BasicKillMission` rows name
+Amarr dungeons 401 and 404, with seven-day deadlines and no cargo hand-in. The station agent offers the
+next stage after successful turn-in. The historical *War Situation* courier records received a separate name
+in Incarna and have their own [Tidings of Conflict progression](#tidings-of-conflict--november-29-2026).
+[Incarna patch notes](https://www.eveonline.com/news/view/patch-notes-for-incarna-1-1) ·
+[EVE-Survival encounter report](https://eve-survival.org/?wakka=WarSituation4am)
+
+Part one lands at acceleration gate 748600, which is also the pinned dungeon entry object. Eden keeps an
+entry object visible when it also serves as a gate. That gate leads from room 16956 to 16957. Destroy the eight
+Amarr defenders and the Amarr Lookout (object 748605, type 16751). Both requirements apply regardless of kill order.
+[Part-one UniWiki report](https://wiki.eveuniversity.org/War_Situation_%281_of_2%29) ·
+[Earlier player report](https://eveinfo.com/missions/279/war-situation---part-3)
+
+Part two enters room 16958 and uses gate 748607 to reach room 16959. The nine defenders there lock gate
+748610 until cleared. In room 16960, destroy all thirteen ships including General 'Buck' Turgidson (type 20373),
+and the General's Quarters. The pinned name 187689 binds to object 748625 among several Occupied Amarr Bunker
+objects of the same type. Eden uses the EVE-Survival counts and the earlier player report's Gamma I and II support
+frigates. UniWiki lists two Mallers in the first combat pocket, while the selected accounts report three.
+[Part-two UniWiki report](https://wiki.eveuniversity.org/War_Situation_%282_of_2%29) ·
+[Earlier player roster](https://eveinfo.com/missions/280/war-situation-part-4-finale)
+
+Eden gives the General one `'Buck' Turgidson's Insignia` (type 20374) through the ordinary wreck inventory.
+Two player loss records corroborate the named item and quantity. The fixed chance is Eden's policy, since those
+records give no drop rate. Other reports pool naval tags, modules, and varying implants, so they provide no
+fixed mission-specific bindings for those drops. EVE.js level-four security pack 1.1.9 uses the same native dungeons
+as provisional encounters. Its first stage checks the lookout alone, and its second stage checks the ships alone.
+Eden applies the combined objectives documented in the player reports.
+[August player loss record](https://eve-kill.com/kill/138048008) ·
+[September player loss record](https://eve-kill.com/kill/138172624) ·
+[EVE.js pack revision](#mission-layout-corrections--november-9-2026)
+
+**Automated validation**
+
+- The exact `WarSituationRequiresBothStructuresAndGuardClearsAcrossCheckpoint` and
+  `ExpandedContentLoadsEveryDefinitionAndCorrectsNuisanceFactionRosters` filters passed all three cases
+  (9.57 s build, 10.18 s tests). They verify both destruction orders, the gate at warp-in, the locked inner
+  gate, checkpoint reload, the General's wreck, and the two stage payouts.
+- The broader chain, gates, structures, encounters, layout, tracker, wrecks, and combat matrix filters passed
+  252 cases in 169.92 s. The layout audit failed on its stale fixed count of 113. The corrected audit checks every
+  loaded combat profile, and the catalog aggregate checks the expected count of 118. The exact rerun of the audit,
+  chain, and catalog methods passed all four cases in 10.53 s. The final solution built in 0.88 s with zero warnings
+  or errors.
+- The catalog, formatting policy, and mission content Python suites passed 8, 9, and 22 checks. The manifest,
+  audit, and test fixture reproduced byte for byte in 5.54 s. The manifest SHA-256 is
+  `0d46545932875f151e1f9f942534792d4c48542450f240d2a053f6fb4b8d8362`. `Format.ps1 -Check`, documentation
+  anchors, and `git diff --check` passed.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+- Verify part one's acceleration gate appears at warp-in, and that part two's inner gate opens when its
+  last guard is destroyed.
+
 ## Tidings of Conflict — November 29, 2026
 
 Level-four Minmatar Distribution agents can offer *Tidings of Conflict*. Part one (1382) places one unit of

@@ -616,7 +616,7 @@ internal static class MissionCatalog
                     || definition.CareerDeposits.Any(deposit => deposit.ObjectId == item.ObjectID)
                     || !container && !structure && !isVisitTarget && type.CategoryId is not (2 or 25)
                     || type.GroupId == InvisibleBeaconGroup
-                    || item.ObjectID == binding.EntryObjectId
+                    || item.ObjectID == binding.EntryObjectId && gate is null
                 )
                 {
                     continue;

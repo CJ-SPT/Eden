@@ -93,13 +93,13 @@ def export(catalog, output, career=False):
         if mission.get('killMission'):
             if mission['killMission'].get('objectiveTypeID'):
                 pending.add(mission['killMission']['objectiveTypeID'])
+        pending.update(g['lootTypeId'] for w in definition['waves'] for g in w['groups'] if g.get('lootTypeId'))
         if career:
             pending.update(i for i in (definition.get('giftTypeId', mission.get('initialAgentGiftTypeID')), definition.get('objectiveTypeId')) if i)
             pending.update(reward['rewardTypeID'] for reward in mission.get('missionRewards', {}).values()
                            if isinstance(reward, dict) and reward.get('rewardTypeID'))
             pending.update(i['typeId'] for c in definition.get('containers', []) for i in [c, *c.get('additionalItems', [])])
             pending.update(g['key']['typeId'] for g in definition.get('gates', []) if g.get('key'))
-            pending.update(g['lootTypeId'] for w in definition['waves'] for g in w['groups'] if g.get('lootTypeId'))
         dungeon_id = definition.get('dungeonId', mission.get('killMission', {}).get('dungeonID'))
         if dungeon_id:
             dungeon = read('client/dungeons', dungeon_id)

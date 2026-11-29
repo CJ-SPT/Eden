@@ -87,7 +87,7 @@ public sealed partial class MissionChainTests
         var packaged = LoadTidingsReports(f, inventory, restored, singleton: false);
         f.Dock(inbound.DestinationStation);
         f.Context.Notifications.Clear();
-        FinishTidingsStage(f, service, restored, DefaultCompleted);
+        FinishChainStage(f, service, restored, DefaultCompleted);
         Assert.Equal(new[] { "completed", "offered" }, f.Context.Notifications.OfType<AgentMissionChanged>().Select(n => n.Action));
         var next = Assert.Single(missions.Journal(MissionFixture.PilotId));
         Assert.Equal(TidingsSecond, next.MissionId);
@@ -102,7 +102,7 @@ public sealed partial class MissionChainTests
         var single = LoadTidingsReports(f, inventory, accepted, singleton: true);
         Assert.NotEqual(packaged.Id, single.Id);
         f.Dock(outbound.DestinationStation);
-        FinishTidingsStage(f, service, accepted, TidingsCompleted);
+        FinishChainStage(f, service, accepted, TidingsCompleted);
         Assert.Empty(missions.Journal(MissionFixture.PilotId));
 
         Live(f)
@@ -167,7 +167,7 @@ public sealed partial class MissionChainTests
         return item;
     }
 
-    private static void FinishTidingsStage(MissionFixture f, string service, MissionOffer mission, int message)
+    private static void FinishChainStage(MissionFixture f, string service, MissionOffer mission, int message)
     {
         long token = mission.Id * MissionRules.ActionStride + (int)MissionAction.Complete;
         var response = BlueRead.Tuple(MissionFixture.Reply(f.Call(service, "DoAction", [token])), 2);
