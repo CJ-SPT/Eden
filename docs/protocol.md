@@ -70,6 +70,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Agent missions and research
 
+- [Like Drones to a Cloud](protocol/agents.md#like-drones-to-a-cloud--november-29-2026)
 - [Pirate-agent mining variants](protocol/agents.md#pirate-agent-mining-variants--november-29-2026)
 - [Stop the Thief](protocol/agents.md#stop-the-thief--november-29-2026)
 - [Remote Epic Arc entry offers](protocol/agents.md#remote-epic-arc-entry-offers--november-29-2026)

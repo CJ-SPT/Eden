@@ -343,7 +343,9 @@ internal sealed partial class PilotMissionStore(
             {
                 long mission = offer.Id;
                 var members = world
-                    .Filter<SavedMissionMember>(member => member.MissionId == mission && member.CompletesMission)
+                    .Filter<SavedMissionMember>(member =>
+                        member.MissionId == mission && (member.CompletesMission || offer.MiningCombatRequired && member.Required)
+                    )
                     .Select(member => member.NpcId)
                     .ToArray();
                 var structures = world
@@ -694,9 +696,9 @@ internal sealed partial class PilotMissionStore(
                 if (mission.Kind is MissionKind.Combat or MissionKind.Mining && !row.ObjectiveComplete)
                 {
                     throw new InvalidDataException(
-                        mission.Kind == MissionKind.Mining
-                            ? "Mine the required deposits in your mission pocket first."
-                            : "The mission's combat objective is not complete."
+                        mission.MiningCombatRequired ? "Clear the mission's required hostiles and mine the required deposits first."
+                        : mission.Kind == MissionKind.Mining ? "Mine the required deposits in your mission pocket first."
+                        : "The mission's combat objective is not complete."
                     );
                 }
                 if (mission.CargoType > 0)
@@ -811,6 +813,10 @@ internal sealed partial class PilotMissionStore(
         if (!profile.AvailableTo(agent) || !profile.Definition.EpicArcId.HasValue && profile.AttacksFaction(agent.FactionId))
         {
             throw new InvalidDataException("This mission is unavailable to this agent's corporation or faction.");
+        }
+        if (profile.MiningCombatRequired && world is not EconomyTransaction)
+        {
+            throw new InvalidDataException("Mining missions with required hostiles require the resident world.");
         }
         RequireChainAcceptance(world, catalog, agent, row, profile);
         RequireFixedAssignment(world, catalog, row, profile);
@@ -1009,7 +1015,10 @@ internal sealed partial class PilotMissionStore(
             BriefingId = profile.BriefingId,
             Dialogue = profile.Dialogue,
             PilotId = row.PilotId,
-            CombatComplete = row.ObjectiveComplete,
+            CombatComplete =
+                row.ObjectiveComplete
+                || profile.MiningCombatRequired && row.State == MissionState.Accepted && EnemiesComplete(world, row, profile),
+            MiningCombatRequired = profile.MiningCombatRequired,
             Bonus = Bonus(row, profile.CareerBonusItem is not null),
             DeclineCooldownEndsAt = declineCooldownEndsAt,
             EnemyFactionId = profile.EnemyFaction,

@@ -8916,6 +8916,467 @@
       "waves": []
     },
     {
+      "missionId": 4860,
+      "level": 4,
+      "difficulty": 500,
+      "storyline": false,
+      "mining": true,
+      "deadspace": false,
+      "source": "https://wiki.eveuniversity.org/Like_Drones_to_a_Cloud",
+      "sourceRevision": "oldid=212301; EVE-Survival reports 2009-08-23 and 2009-10-20; build-3662168",
+      "waves": [
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 3000000000,
+          "groups": [
+            {
+              "types": [
+                18564,
+                3744,
+                18085,
+                18086
+              ],
+              "count": 2,
+              "range": 24500,
+              "enemyFaction": 500025,
+              "required": true
+            },
+            {
+              "types": [
+                23475,
+                23476
+              ],
+              "count": 1,
+              "range": 24500,
+              "enemyFaction": 500025,
+              "required": true
+            }
+          ]
+        },
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 6000000000,
+          "groups": [
+            {
+              "types": [
+                3750,
+                18087
+              ],
+              "count": 2,
+              "range": 24500,
+              "enemyFaction": 500025,
+              "required": true
+            }
+          ]
+        },
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 9000000000,
+          "groups": [
+            {
+              "types": [
+                18082,
+                3746
+              ],
+              "count": 2,
+              "range": 24500,
+              "enemyFaction": 500025,
+              "required": true
+            }
+          ]
+        },
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 12000000000,
+          "groups": [
+            {
+              "types": [
+                18564,
+                18085,
+                18086
+              ],
+              "count": 2,
+              "range": 24500,
+              "enemyFaction": 500025,
+              "required": true
+            },
+            {
+              "types": [
+                18082,
+                3746
+              ],
+              "count": 1,
+              "range": 24500,
+              "enemyFaction": 500025,
+              "required": true
+            }
+          ]
+        },
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 15000000000,
+          "groups": [
+            {
+              "types": [
+                23475,
+                23476
+              ],
+              "count": 2,
+              "range": 24500,
+              "enemyFaction": 500025,
+              "required": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "missionId": 4861,
+      "level": 4,
+      "difficulty": 500,
+      "storyline": false,
+      "mining": true,
+      "deadspace": false,
+      "source": "https://wiki.eveuniversity.org/Like_Drones_to_a_Cloud",
+      "sourceRevision": "oldid=212301; EVE-Survival reports 2009-08-23 and 2009-10-20; build-3662168",
+      "waves": [
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 3000000000,
+          "groups": [
+            {
+              "types": [
+                18564,
+                3744,
+                18085,
+                18086
+              ],
+              "count": 2,
+              "range": 33112,
+              "enemyFaction": 500025,
+              "required": true
+            },
+            {
+              "types": [
+                23475,
+                23476
+              ],
+              "count": 1,
+              "range": 33112,
+              "enemyFaction": 500025,
+              "required": true
+            }
+          ]
+        },
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 6000000000,
+          "groups": [
+            {
+              "types": [
+                3750,
+                18087
+              ],
+              "count": 2,
+              "range": 33112,
+              "enemyFaction": 500025,
+              "required": true
+            }
+          ]
+        },
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 9000000000,
+          "groups": [
+            {
+              "types": [
+                18082,
+                3746
+              ],
+              "count": 2,
+              "range": 33112,
+              "enemyFaction": 500025,
+              "required": true
+            }
+          ]
+        },
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 12000000000,
+          "groups": [
+            {
+              "types": [
+                18564,
+                18085,
+                18086
+              ],
+              "count": 2,
+              "range": 33112,
+              "enemyFaction": 500025,
+              "required": true
+            },
+            {
+              "types": [
+                18082,
+                3746
+              ],
+              "count": 1,
+              "range": 33112,
+              "enemyFaction": 500025,
+              "required": true
+            }
+          ]
+        },
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 15000000000,
+          "groups": [
+            {
+              "types": [
+                23475,
+                23476
+              ],
+              "count": 2,
+              "range": 33112,
+              "enemyFaction": 500025,
+              "required": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "missionId": 4868,
+      "level": 4,
+      "difficulty": 500,
+      "storyline": false,
+      "mining": true,
+      "deadspace": false,
+      "source": "https://wiki.eveuniversity.org/Like_Drones_to_a_Cloud",
+      "sourceRevision": "oldid=212301; EVE-Survival reports 2009-08-23 and 2009-10-20; build-3662168",
+      "waves": [
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 3000000000,
+          "groups": [
+            {
+              "types": [
+                18564,
+                3744,
+                18085,
+                18086
+              ],
+              "count": 2,
+              "range": 24500,
+              "enemyFaction": 500025,
+              "required": true
+            },
+            {
+              "types": [
+                23475,
+                23476
+              ],
+              "count": 1,
+              "range": 24500,
+              "enemyFaction": 500025,
+              "required": true
+            }
+          ]
+        },
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 6000000000,
+          "groups": [
+            {
+              "types": [
+                3750,
+                18087
+              ],
+              "count": 2,
+              "range": 24500,
+              "enemyFaction": 500025,
+              "required": true
+            }
+          ]
+        },
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 9000000000,
+          "groups": [
+            {
+              "types": [
+                18082,
+                3746
+              ],
+              "count": 2,
+              "range": 24500,
+              "enemyFaction": 500025,
+              "required": true
+            }
+          ]
+        },
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 12000000000,
+          "groups": [
+            {
+              "types": [
+                18564,
+                18085,
+                18086
+              ],
+              "count": 2,
+              "range": 24500,
+              "enemyFaction": 500025,
+              "required": true
+            },
+            {
+              "types": [
+                18082,
+                3746
+              ],
+              "count": 1,
+              "range": 24500,
+              "enemyFaction": 500025,
+              "required": true
+            }
+          ]
+        },
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 15000000000,
+          "groups": [
+            {
+              "types": [
+                23475,
+                23476
+              ],
+              "count": 2,
+              "range": 24500,
+              "enemyFaction": 500025,
+              "required": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "missionId": 15603,
+      "level": 4,
+      "difficulty": 500,
+      "storyline": false,
+      "mining": true,
+      "deadspace": false,
+      "source": "https://wiki.eveuniversity.org/Like_Drones_to_a_Cloud",
+      "sourceRevision": "oldid=212301; EVE-Survival reports 2009-08-23 and 2009-10-20; build-3662168",
+      "waves": [
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 3000000000,
+          "groups": [
+            {
+              "types": [
+                18564,
+                3744,
+                18085,
+                18086
+              ],
+              "count": 2,
+              "range": 33112,
+              "enemyFaction": 500025,
+              "required": true
+            },
+            {
+              "types": [
+                23475,
+                23476
+              ],
+              "count": 1,
+              "range": 33112,
+              "enemyFaction": 500025,
+              "required": true
+            }
+          ]
+        },
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 6000000000,
+          "groups": [
+            {
+              "types": [
+                3750,
+                18087
+              ],
+              "count": 2,
+              "range": 33112,
+              "enemyFaction": 500025,
+              "required": true
+            }
+          ]
+        },
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 9000000000,
+          "groups": [
+            {
+              "types": [
+                18082,
+                3746
+              ],
+              "count": 2,
+              "range": 33112,
+              "enemyFaction": 500025,
+              "required": true
+            }
+          ]
+        },
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 12000000000,
+          "groups": [
+            {
+              "types": [
+                18564,
+                18085,
+                18086
+              ],
+              "count": 2,
+              "range": 33112,
+              "enemyFaction": 500025,
+              "required": true
+            },
+            {
+              "types": [
+                18082,
+                3746
+              ],
+              "count": 1,
+              "range": 33112,
+              "enemyFaction": 500025,
+              "required": true
+            }
+          ]
+        },
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 15000000000,
+          "groups": [
+            {
+              "types": [
+                23475,
+                23476
+              ],
+              "count": 2,
+              "range": 33112,
+              "enemyFaction": 500025,
+              "required": false
+            }
+          ]
+        }
+      ],
+      "pirateVariantOf": 4861
+    },
+    {
       "missionId": 937,
       "level": 1,
       "difficulty": 500,

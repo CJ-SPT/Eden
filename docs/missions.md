@@ -2,11 +2,11 @@
 
 [Documentation index](README.md) / [Implementation and validation record](protocol/agents.md#supported-mission-content-expansion--november-9-2026)
 
-The build-3662168 audit admits **951 definitions**. That includes **116 combat encounters, 194 ordinary deliveries, 92 delivery
-storylines, four trade storylines, 50 Data Center missions, 26 mining definitions, 41 Paragon hull exchanges, five R&D bonus
+The build-3662168 audit admits **955 definitions**. That includes **116 combat encounters, 194 ordinary deliveries, 92 delivery
+storylines, four trade storylines, 50 Data Center missions, 30 mining definitions, 41 Paragon hull exchanges, five R&D bonus
 missions, 16 militia encounters, 180 career stages, and 227 epic arc stages**.
 The [complete catalog audit](data/mission-support-3662168.csv) lists all **2,892** records and explains why the other
-**1,941** are blocked. Militia missions use their own [enlistment and offer rules](protocol/faction-warfare.md).
+**1,937** are blocked. Militia missions use their own [enlistment and offer rules](protocol/faction-warfare.md).
 
 Ordinary offers with a base ISK reward include a timed bonus of **50% of the quoted base reward** for turn-in within **six hours of acceptance**.
 The base reward remains available after that window. Existing saved offers keep their original rewards.
@@ -81,14 +81,16 @@ and the mission's level. The tally excludes the ORE and AIR training arcs.
 | 1 | Eight ore definitions, including Starting Simple, Bountiful Banidine, Asteroid Catastrophe and the pirate-agent version of Oh, the Augumene! |
 | 2 | Ten ore definitions, including three Mercium Belt layouts, Unknown Events, and pirate-agent versions of Mercium Belt and I Don't Ask |
 | 3 | Stay Frosty (ice), available through eligible Minmatar agents |
-| 4 | Five ore missions, Cheap Chills (ice) and Gas Injections |
+| 4 | Five ore missions, Cheap Chills (ice), Gas Injections, and four Like Drones to a Cloud definitions |
 
 Request and accept an offer from a Mining division agent. Warp to the pocket from the mission tracker, harvest every
 objective deposit, and return the required stack quantity to the agent's station. Turn-in accepts cargo from the active
 ship's eligible holds and the personal station hangar. Bring the appropriate ore laser, ice harvester, or gas tool.
 Each deposit retains its saved quantity across visits and restarts. Eden suppresses residue and critical bonus units on
-these deposits so the exact stock can satisfy the objective. Scripted hostile waves, incidental belt-rat spawns and
-mission chains are outside the admitted mining pool. See the [implementation record](protocol/agents.md#mining-missions---november-12-2026).
+these deposits so the exact stock can satisfy the objective. See the [implementation record](protocol/agents.md#mining-missions---november-12-2026).
+*Like Drones to a Cloud* requires harvesting all 425 units of Chartreuse Cytoserocin and clearing four required drone
+waves before turn-in. A fifth wave can arrive if the mission is still active.
+[Like Drones to a Cloud encounter record](protocol/agents.md#like-drones-to-a-cloud--november-29-2026)
 The pirate-agent records for *Oh, the Augumene!*, *Mercium Belt* and *I Don't Ask* use the same mining pockets and
 offer slots as their older counterparts. [Pirate-agent mining variants](protocol/agents.md#pirate-agent-mining-variants--november-29-2026)
 

@@ -230,7 +230,7 @@ internal sealed partial class PilotMissionStore
             return;
         }
         var profile = MissionCatalog.Find(catalog, mission.MissionId);
-        if (profile.DeathWaves.Count != 0)
+        if (profile.DeathWaves.Count != 0 || profile.MiningCombatRequired)
         {
             Killed(new SqlWorldAction(world), catalog, npc, now);
             return;

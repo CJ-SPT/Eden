@@ -24,7 +24,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Eden.Protocol.Tests.Agents;
 
-public sealed class MiningMissionTests
+public sealed partial class MiningMissionTests
 {
     private const int AsteroidCatastrophe = 4804;
     private const int Augumene = 28618;

@@ -1888,14 +1888,14 @@ missionId,name,template,status,reason
 4857,Ours Now,BasicMiningMission,blocked,"Requires verified mining scripts, chain progression or a distinct pocket"
 4858,Ice Installation,BasicMiningMission,blocked,"Requires verified mining scripts, chain progression or a distinct pocket"
 4859,Cheap Chills,BasicMiningMission,admitted,Catalog mining deposits
-4860,Like Drones to a Cloud,BasicMiningMission,blocked,"Requires verified mining scripts, chain progression or a distinct pocket"
-4861,Like Drones to a Cloud,BasicMiningMission,blocked,"Requires verified mining scripts, chain progression or a distinct pocket"
+4860,Like Drones to a Cloud,BasicMiningMission,admitted,Reviewed mining encounter
+4861,Like Drones to a Cloud,BasicMiningMission,admitted,Reviewed mining encounter
 4862,Mother Lode,BasicMiningMission,admitted,Catalog mining deposits
 4863,Geodite and Gemology,BasicMiningMission,admitted,Catalog mining deposits
 4864,Feeding the Giant,BasicMiningMission,admitted,Catalog mining deposits
 4865,Arisite Envy,BasicMiningMission,admitted,Catalog mining deposits
 4866,Not Gneiss at All,BasicMiningMission,admitted,Catalog mining deposits
-4868,Like Drones to a Cloud,BasicMiningMission,blocked,"Requires verified mining scripts, chain progression or a distinct pocket"
+4868,Like Drones to a Cloud,BasicMiningMission,admitted,Reviewed mining encounter
 4869,Greater Good – Less Distasteful Matters (2 of 5),BasicCourierMission,blocked,Requires complete mission-chain bindings or additional part mechanics
 4870,Greater Good - Not Even Remotely Drastic Measures (4 of 5),BasicCourierMission,blocked,Requires complete mission-chain bindings or additional part mechanics
 4884,Gas Injections,BasicMiningMission,admitted,Catalog mining deposits
@@ -2726,7 +2726,7 @@ missionId,name,template,status,reason
 15600,"Oh, the Augumene!",BasicMiningMission,admitted,Reviewed pirate mining variant
 15601,Mercium Belt,BasicMiningMission,admitted,Reviewed pirate mining variant
 15602,I Don't Ask,BasicMiningMission,admitted,Reviewed pirate mining variant
-15603,Like Drones to a Cloud,BasicMiningMission,blocked,"Requires verified mining scripts, chain progression or a distinct pocket"
+15603,Like Drones to a Cloud,BasicMiningMission,admitted,Reviewed pirate mining variant
 15621,Moving Onwards,EpicArcCourierMission,blocked,Requires another mission or agent lifecycle
 15622,Covering the Basics,EpicArcKillMission,blocked,Requires another mission or agent lifecycle
 15623,Combat Basics,EpicArcKillMission,blocked,Requires another mission or agent lifecycle

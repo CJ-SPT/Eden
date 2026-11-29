@@ -74,6 +74,7 @@ internal sealed partial class PilotMissionStore
             ? []
             : ProfilesForAgent(catalog, agent, level, storyline)
                 .Where(p => p.Definition.Chain is null || world is EconomyTransaction)
+                .Where(p => !p.MiningCombatRequired || world is EconomyTransaction)
                 .Where(p => p.Kind != MissionKind.Trade && p.Definition.ItemReward is null || world is EconomyTransaction)
                 .OrderBy(p => p.Definition.OfferOrder)
                 .ThenBy(p => p.Definition.Gates.IsEmpty ? 0 : 1)

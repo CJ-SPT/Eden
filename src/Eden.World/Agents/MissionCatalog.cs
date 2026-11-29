@@ -60,6 +60,7 @@ internal sealed record MissionProfile(
     internal int SupplierFaction { get; init; }
     internal int SupplierCorporation { get; init; }
     internal ImmutableArray<MissionDeposit> Deposits { get; init; } = [];
+    internal bool MiningCombatRequired { get; init; }
     internal bool Paragon { get; init; }
     internal MissionItemReward? CareerGift { get; init; }
     internal MissionItemReward? CareerBonusItem { get; init; }
@@ -292,6 +293,14 @@ internal static class MissionCatalog
         {
             var dungeon = catalog.Require(CatalogData.Client.Dungeons, (long)id);
             faction = checked((int)(dungeon.FactionID ?? 0));
+            if (definition.Mining && !definition.Scripted && !definition.Waves.IsEmpty)
+            {
+                var enemyFactions = definition.Waves.SelectMany(w => w.Groups).Select(g => g.EnemyFaction).Distinct().ToArray();
+                if (enemyFactions is [> 0])
+                {
+                    faction = enemyFactions[0];
+                }
+            }
             corporation = checked((int)(catalog.Read(CatalogData.Client.Factions, (long)faction)?.CorporationID ?? 0));
             rooms = BindRooms(catalog, definition, dungeon, corporation);
             if (!definition.CareerDeposits.IsEmpty)
@@ -352,6 +361,7 @@ internal static class MissionCatalog
             SupplierFaction = checked((int)(mission.FactionID ?? 0)),
             SupplierCorporation = checked((int)(mission.CorporationID ?? 0)),
             Deposits = deposits,
+            MiningCombatRequired = definition.Mining && !definition.Scripted && definition.Waves.Any(w => w.Groups.Any(g => g.Required)),
             CareerGift =
                 definition.Scripted && !giftIsCourierCargo
                     ? CareerItem(

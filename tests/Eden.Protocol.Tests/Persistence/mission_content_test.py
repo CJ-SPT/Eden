@@ -11,8 +11,8 @@ from contextlib import closing
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / 'tools'))
 from mission_content import (
-    career_mission_ids, courier_chain_definitions, delivery_rejection, epic_mission_ids, militia_mission_ids, mining_variant_definition,
-    special_agent_mission, trade_definitions,
+    career_mission_ids, courier_chain_definitions, delivery_rejection, drone_gas_mining_definitions, epic_mission_ids,
+    militia_mission_ids, mining_variant_definition, special_agent_mission, trade_definitions,
 )
 from mission_fixed_agents import data_center_definitions
 
@@ -39,8 +39,46 @@ class MissionAdmissionTests(unittest.TestCase):
                                    dict(killMission={**mission['killMission'], 'objectiveQuantity': 1})]:
                         with self.subTest(change=change), self.assertRaises(ValueError):
                             mining_variant_definition(db, variant, {**mission, **change}, name)
-        self.assertNotIn(15603, missions)
-        self.assertNotIn(4861, missions)
+
+    def test_like_drones_to_a_cloud_admits_reviewed_variants_and_rejects_drift(self):
+        fixture = json.loads((ROOT / 'tests/Eden.Protocol.Tests/Fixtures/MissionCatalog.json').read_text(encoding='utf-8'))
+        manifest = json.loads((ROOT / 'src/Eden.World/Agents/missions-3662168.json').read_text(encoding='utf-8'))
+        mission_ids = {4860, 4861, 4868, 15603}
+        records = {(r['dataset'], r['key']): r['data'] for r in fixture['records']}
+        types = {(t['name'], t['groupId']): t['id'] for t in fixture['types']}
+
+        def group(names, count, distance, npc_group, **flags):
+            return dict(types=[types[name, npc_group] for name in names.split('/')], count=count, range=distance, **flags)
+
+        with closing(sqlite3.connect(':memory:')) as db:
+            db.execute('CREATE TABLE SourceRecord (Dataset TEXT, Key TEXT, Data TEXT, PRIMARY KEY(Dataset,Key))')
+            db.executemany('INSERT INTO SourceRecord VALUES (?,?,?)',
+                           [(dataset, str(key), json.dumps(data)) for (dataset, key), data in records.items()])
+            definitions = drone_gas_mining_definitions(db, group)
+            self.assertEqual([m for m in manifest['missions'] if m['missionId'] in mission_ids], definitions)
+            self.assertEqual({15603: 4861}, {m['missionId']: m['pirateVariantOf'] for m in definitions if 'pirateVariantOf' in m})
+            for definition in definitions:
+                with self.subTest(mission=definition['missionId']):
+                    waves = definition['waves']
+                    self.assertTrue(definition['mining'])
+                    self.assertFalse(definition['deadspace'])
+                    self.assertEqual([3, 2, 2, 3, 2], [sum(g['count'] for g in w['groups']) for w in waves])
+                    self.assertEqual([True, True, True, True, False], [all(g['required'] for g in w['groups']) for w in waves])
+                    self.assertEqual([3_000_000_000 * i for i in range(1, 6)], [w['delayTicks'] for w in waves])
+                    self.assertTrue(all(w['trigger'] == 'RoomArrivalDelay' for w in waves))
+            for dataset, key, path, value in [
+                ('client/missions', 15603, '$.expirationTime', 0),
+                ('client/missions', 4868, '$.killMission.dungeonID', 2475),
+                ('client/dungeons', 2475, '$.entryObjectID', 868521),
+                ('client/dungeons', 2476, '$.rooms."19553".objects."868526".entities."112507".triggerSpawn', 0),
+            ]:
+                with self.subTest(dataset=dataset, key=key, path=path):
+                    db.execute('UPDATE SourceRecord SET Data=json_set(Data,?,?) WHERE Dataset=? AND Key=?',
+                               (path, value, dataset, str(key)))
+                    with self.assertRaises(ValueError):
+                        drone_gas_mining_definitions(db, group)
+                    db.execute('UPDATE SourceRecord SET Data=? WHERE Dataset=? AND Key=?',
+                               (json.dumps(records[dataset, key]), dataset, str(key)))
 
     def test_complete_data_center_family_binds_all_native_agents_and_rejects_catalog_drift(self):
         fixture = json.loads((ROOT / 'tests/Eden.Protocol.Tests/Fixtures/MissionCatalog.json').read_text(encoding='utf-8'))

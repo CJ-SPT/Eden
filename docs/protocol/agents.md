@@ -2,6 +2,55 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Like Drones to a Cloud — November 29, 2026
+
+All four level-four mining records require 425 units of Chartreuse Cytoserocin (type 28630) and the clearance
+of their required Rogue Drone waves. Build 3662168 binds 4861 and its pirate-agent variant 15603 to dungeon 2475,
+room 19552, and records 4860 and 4868 to dungeon 2476, room 19553. Both are ungated pockets with one gas cloud
+and the same five ordered trigger groups. Each keeps its native warp-in, cloud position, bunker, and spawn anchor.
+The pirate copy uses 4861's existing rotation slot. The catalog supplies no separate supplier restriction for
+the two records on dungeon 2476.
+[CCP Incarna availability notes](https://www.eveonline.com/news/view/patch-notes-for-incarna-1-1)
+
+Player reports describe five-minute intervals, changing drone compositions, and an optional fifth wave. The
+2009-08-23 EVE-Survival run supplies the wave counts of 3, 2, 2, 3, and 2. Eden uses those counts and the reported
+hull alternatives, with the first wave due five minutes after arrival. The first offset is inferred from the reported
+spacing. The first four waves must spawn and be cleared. The fifth is optional and has its own 25-minute deadline.
+The pinned trigger rows supply group IDs and positions. The EVE.js `evejs-mining-missions-1.0.0.json` pack uses a
+provisional on-load group for these pockets (SHA-256 `07d6818d37d78fb6ddcb5c77b1746d3aebe5a11ef742774b0eb4db609a176dba`).
+[UniWiki report, revision 212301](https://wiki.eveuniversity.org/Like_Drones_to_a_Cloud) ·
+[EVE-Survival player observations](https://eve-survival.org/?show_comments=3&wakka=LikeDronestoaCloud4)
+
+CCP's Trinity 1.1 notes record an early-completion fix. Eden checks deposit depletion and required NPC clearance in the
+resident action regardless of which happens first. The tracker uses its existing destroy-all objective while the pilot
+has the gas and still needs to clear enemies. Turn-in consumes the gas and closes the mission, retiring its NPCs and
+removing outstanding timers. The timer's saved due time survives departure and checkpoints.
+[CCP Trinity 1.1 notes](https://www.eveonline.com/news/view/patch-notes-for-trinity-1.1-boost-patch-1)
+
+**Automated validation**
+
+- The exact `LikeDronesToACloudRequiresAllMandatoryWavesAndGasAcrossCheckpoint` and
+  `ExpandedContentLoadsEveryDefinitionAndCorrectsNuisanceFactionRosters` filters passed all five cases
+  (13.60 s build, 12.64 s tests). The resident flow verifies due ticks, reopen, both completion orders, tracker
+  objectives, live and pending optional waves, and a single cargo hand-in. The test scoop has an increased yield.
+- The `MiningMissionTests`, `GasMiningTests`, `MissionReinforcementTests`, `MissionTrackerTests`,
+  `MissionProtocolTests`, `MissionPersistenceTests`, `MissionDeadlineTests`, `MissionStructureTests`,
+  `CareerMissionTests`, and catalog aggregate filters passed all 173 cases in 99.74 s. The solution built in
+  0.96 s with zero warnings or errors.
+- The catalog, formatting policy, and mission content Python suites passed 8, 9, and 21 checks. The manifest,
+  audit, and test fixture reproduced byte for byte in 3.24 s. The manifest SHA-256 is
+  `d1131869498d70e3de1373753f22a34809a0100b88ea10b98918f5737a521bb5`. `Format.ps1 -Check`, the added
+  documentation anchors, and `git diff --check` passed.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+- In a level-four offer, harvest the gas before clearing the last required drones. Check that Opportunities
+  shows the combat objective and then the return to agent objective.
+
 ## Pirate-agent mining variants — November 29, 2026
 
 CCP's Incarna notes describe four existing mining missions made available across pirate factions. Build 3662168
@@ -26,7 +75,8 @@ each pair has the same title, full objective, and reward fields and that the poc
 EVE.js `evejs-mining-missions-1.0.0.json`, based on client build 3475087, agrees on the three pockets and quantities
 (SHA-256 `07d6818d37d78fb6ddcb5c77b1746d3aebe5a11ef742774b0eb4db609a176dba`). The fourth pair, *Like Drones to a Cloud*
 (15603 and 4861), requires scripted drone waves. The pinned pocket has five trigger entities but the timing and roster
-still need verification. [EVE-Survival encounter report](https://eve-survival.org/?wakka=LikeDronestoaCloud4)
+needed separate verification. [EVE-Survival encounter report](https://eve-survival.org/?wakka=LikeDronestoaCloud4) ·
+[Later encounter implementation](#like-drones-to-a-cloud--november-29-2026)
 
 **Automated validation**
 

@@ -61,7 +61,7 @@ public sealed partial class MissionContentTests
         Assert.Equal(Content().Missions.Length, profiles.Length);
         Assert.Equal(116, profiles.Count(p => p.Kind == MissionKind.Combat));
         Assert.Equal(286, profiles.Count(p => p.Kind == MissionKind.Courier));
-        Assert.Equal(26, profiles.Count(p => p.Kind == MissionKind.Mining));
+        Assert.Equal(30, profiles.Count(p => p.Kind == MissionKind.Mining));
         Assert.Equal(54, profiles.Count(p => p.Kind == MissionKind.Trade));
         foreach (var profile in profiles)
         {

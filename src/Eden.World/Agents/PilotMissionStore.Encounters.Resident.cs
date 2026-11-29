@@ -190,7 +190,12 @@ internal sealed partial class PilotMissionStore
         {
             Spawn(world, catalog, mission, profile, nextWave, now);
         }
-        if (decision.Complete && profile.Definition.SalvageObjectId is null && EpicCombatObjectivesReady(world, mission, profile))
+        if (
+            decision.Complete
+            && profile.Definition.SalvageObjectId is null
+            && EpicCombatObjectivesReady(world, mission, profile)
+            && (!profile.Definition.Mining || profile.Definition.Scripted || MiningDepositsDepleted(world, mission))
+        )
         {
             mission.ObjectiveComplete =
                 member.CompletesMission || MissionStructureRules.Complete(true, StructureProgress(world, mission.Id));

@@ -40,9 +40,10 @@ MINING_MISSIONS = {
     4859, 4862, 4863, 4864, 4865, 4866, 4884, 13822,
 }
 
-# The three standalone variants in CCP's Incarna pirate-agent expansion.
-MINING_PIRATE_VARIANTS = {15600: 4813, 15601: 4811, 15602: 4803}
+# The four variants in CCP's Incarna pirate-agent expansion.
+MINING_PIRATE_VARIANTS = {15600: 4813, 15601: 4811, 15602: 4803, 15603: 4861}
 MINING_PIRATE_VARIANT_LIFETIME_MINUTES = 7 * 24 * 60
+DRONE_GAS_MINING_MISSIONS = {4860: 2476, 4861: 2475, 4868: 2476, 15603: 2475}
 
 # Complete, unambiguous native sequences. The first three reports independently
 # describe each part; Hauling Fur's numbered records and next-mission messages
@@ -182,7 +183,7 @@ def courier_chain_definitions(db):
     return definitions
 
 
-def mining_definition(db, mission_id, mission):
+def mining_definition(db, mission_id, mission, waves=()):
     objective = mission['killMission']
     dungeon = source(db, 'client/dungeons', objective['dungeonID'])
     level = dungeon['difficulty']
@@ -191,16 +192,16 @@ def mining_definition(db, mission_id, mission):
         raise ValueError(f'Mining mission {mission_id} needs unsupported room or level handling')
     objects = next(iter(rooms.values()))['objects'].values()
     rocks = [o for o in objects if o.get('typeID') == objective['objectiveTypeID']]
-    if (not rocks or any(o.get('entities') for o in objects)
+    if (not rocks or any(o.get('entities') for o in objects) != bool(waves)
             or any(not o.get('position') or not 0 < o.get('radius', 0) == int(o['radius']) for o in rocks)
             or sum(o['radius'] for o in rocks) != objective['objectiveQuantity']):
         raise ValueError(f'Mining mission {mission_id} needs verified deposits or encounters')
     return dict(missionId=mission_id, level=level, difficulty=500, storyline=False, mining=True, deadspace=False,
                 source='build-3662168 client/missions and client/dungeons; Eden mining reward policy',
-                sourceRevision='3662168', waves=[])
+                sourceRevision='3662168', waves=list(waves))
 
 
-def mining_variant_definition(db, mission_id, mission, name):
+def mining_variant_definition(db, mission_id, mission, name, waves=()):
     original_id = MINING_PIRATE_VARIANTS[mission_id]
     original = source(db, 'client/missions', original_id) or {}
     original_name = (source(db, 'sde/missions', original_id) or {}).get('name', {}).get('en')
@@ -213,10 +214,73 @@ def mining_variant_definition(db, mission_id, mission, name):
             or any(mission[field] != original[field] for field in objective_fields)
             or messages.keys() != original.get('messages', {}).keys() or any('nextmission' in key for key in messages)):
         raise ValueError(f'Unreviewed pirate mining variant {mission_id} for mission {original_id}')
-    definition = mining_definition(db, mission_id, mission)
+    definition = mining_definition(db, mission_id, mission, waves)
     definition.update(pirateVariantOf=original_id, source='https://www.eveonline.com/news/view/patch-notes-for-incarna-1-1',
                       sourceRevision='Incarna availability and build-3662168 matching catalog objectives')
     return definition
+
+
+def drone_gas_mining_definitions(db, group):
+    cargo = 28630  # Chartreuse Cytoserocin
+    rogue_drones = 500025
+    frigate, destroyer, cruiser = 805, 804, 803
+    # Use the 2009-08-23 player's complete five-wave count and hull mix. Let the
+    # known alternatives from the dated reports vary within each hull group.
+    rosters = [
+        [('Hunter Alvi/Silverfish Alvi/Devilfish Alvi/Barracuda Alvi', 2, frigate),
+         ('Shatter Alvior/Ripper Alvior', 1, destroyer)],
+        [('Infester Alvi/Splinter Alvi', 2, frigate)],
+        [('Destructor Alvum/Wrecker Alvum', 2, cruiser)],
+        [('Hunter Alvi/Devilfish Alvi/Barracuda Alvi', 2, frigate), ('Destructor Alvum/Wrecker Alvum', 1, cruiser)],
+        [('Shatter Alvior/Ripper Alvior', 2, destroyer)],
+    ]
+    # UniWiki reports five-minute intervals. Eden starts the first interval at
+    # room arrival and treats the reported optional fifth spawn as nonrequired.
+    interval_ticks = 5 * 60 * 10_000_000
+    grouping_ids = [2418, 1204, 1194, 1648, 2413]
+    sites = {
+        2475: (19552, 868509, 868508, 868514, 83479, 112502, 33112),
+        2476: (19553, 868521, 868520, 868526, 64174, 112507, 24500),
+    }
+    waves_by_site = {}
+    for dungeon_id, (room_id, entry, cloud, anchor, anchor_type, first_entity, distance) in sites.items():
+        dungeon = source(db, 'client/dungeons', dungeon_id) or {}
+        rooms = dungeon.get('rooms', {})
+        objects = {o['objectID']: o for o in rooms.get(str(room_id), {}).get('objects', {}).values()}
+        anchor_object = objects.get(anchor, {})
+        actors = sorted(anchor_object.get('entities', {}).values(), key=lambda e: e['entityID'])
+        expected = [dict(entityID=first_entity + i, npcGroupingID=npc_grouping, objectID=anchor, triggerSpawn=1)
+                    for i, npc_grouping in enumerate(grouping_ids)]
+        if (dungeon.get('difficulty') != 4 or dungeon.get('entryObjectID') != entry
+                or list(rooms) != [str(room_id)] or not objects.get(entry, {}).get('position')
+                or objects.get(cloud, {}).get('typeID') != cargo or anchor_object.get('typeID') != anchor_type
+                or not anchor_object.get('position') or actors != expected or dungeon.get('connections')
+                or {oid for oid, obj in objects.items() if obj.get('entities')} != {anchor}):
+            raise ValueError(f'Unreviewed Like Drones to a Cloud pocket {dungeon_id}')
+        waves_by_site[dungeon_id] = [
+            dict(trigger='RoomArrivalDelay', delayTicks=index * interval_ticks,
+                 groups=[group(name, count, distance, npc_group=hull_group, enemyFaction=rogue_drones, required=index < len(rosters))
+                         for name, count, hull_group in roster])
+            for index, roster in enumerate(rosters, 1)
+        ]
+
+    definitions = []
+    for mission_id, dungeon_id in DRONE_GAS_MINING_MISSIONS.items():
+        mission = source(db, 'client/missions', mission_id) or {}
+        name = (source(db, 'sde/missions', mission_id) or {}).get('name', {}).get('en')
+        if (name != 'Like Drones to a Cloud'
+                or mission.get('contentTemplate') != 'agent.missionTemplatizedContent_BasicMiningMission'
+                or mission.get('killMission') != dict(dungeonID=dungeon_id, objectiveTypeID=cargo, objectiveQuantity=425)
+                or any(key in mission for key in ('nodeGraphID', 'clientObjectives', 'contentTags', 'initialAgentGiftTypeID'))
+                or any('nextmission' in key for key in mission.get('messages', {}))):
+            raise ValueError(f'Unreviewed Like Drones to a Cloud mission {mission_id}')
+        waves = waves_by_site[dungeon_id]
+        definition = (mining_variant_definition(db, mission_id, mission, name, waves) if mission_id in MINING_PIRATE_VARIANTS
+                      else mining_definition(db, mission_id, mission, waves))
+        definition.update(source='https://wiki.eveuniversity.org/Like_Drones_to_a_Cloud',
+                          sourceRevision='oldid=212301; EVE-Survival reports 2009-08-23 and 2009-10-20; build-3662168')
+        definitions.append(definition)
+    return definitions
 
 
 def extend(db, missions, group):
@@ -771,9 +835,10 @@ def extend(db, missions, group):
     missions.extend(courier_chain_definitions(db))
     missions.extend(trade_definitions(db))
     missions.extend(data_center_definitions(db))
+    missions.extend(drone_gas_mining_definitions(db, group))
     admitted = {m['missionId'] for m in missions}
     encounters = {tuple(sorted(source(db, 'client/missions', m['missionId'])['killMission'].items())): m
-                  for m in missions if m['waves']}
+                  for m in missions if m['waves'] and not m.get('mining')}
     audit = []
     hulls = ship_types(db)
     militia = militia_mission_ids()
@@ -842,6 +907,7 @@ def extend(db, missions, group):
             reason = 'Requires another mission or agent lifecycle'
         audit.append(dict(missionId=mid, name=name, template=template, status='blocked' if reason else 'admitted',
                           reason=reason or special_agent or ('Reviewed pirate mining variant' if mid in MINING_PIRATE_VARIANTS
+                                            else 'Reviewed mining encounter' if mid in DRONE_GAS_MINING_MISSIONS
                                             else 'Catalog mining deposits' if template == 'BasicMiningMission'
                                             else 'Catalog cargo or reviewed encounter')))
     return audit

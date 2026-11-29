@@ -136,6 +136,7 @@ public sealed record MissionOffer(
     public long PilotId { get; init; }
     public MissionRetrieval? Retrieval { get; init; }
     public bool CombatComplete { get; init; }
+    public bool MiningCombatRequired { get; init; }
     public MissionBonus? Bonus { get; init; }
     public long? DeclineCooldownEndsAt { get; init; }
     public int EnemyFactionId { get; init; }
