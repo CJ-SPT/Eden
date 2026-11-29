@@ -329,6 +329,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Characters and skills
 
+- [Character equipped-title gateway read, November 29, 2026](protocol/characters.md#character-equipped-title-gateway-read-november-29-2026)
 - [Docked progression items and skill queue refresh](protocol/characters.md#docked-progression-items-and-skill-queue-refresh)
 - [Clone jump station cache updates](protocol/characters.md#clone-jump-station-cache-updates)
 - [Resident neural remaps](protocol/characters.md#resident-neural-remaps)

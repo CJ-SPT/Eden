@@ -1,0 +1,15 @@
+syntax = "proto3";
+package eve_public.cosmetic.character.title.api;
+option csharp_namespace = "Eden.Protocol.Gateway.CharacterTitles.Api";
+
+import "character_title.proto";
+import "public_character.proto";
+
+message GetEquippedForCharacterRequest {
+  .eve_public.character.Identifier character = 1;
+}
+
+message GetEquippedForCharacterResponse {
+  .eve_public.cosmetic.character.title.Identifier title = 1;
+  bool no_title = 2;
+}

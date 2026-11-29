@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Character equipped-title gateway read, November 29, 2026](#character-equipped-title-gateway-read-november-29-2026)
 - [Docked progression items and skill queue refresh](#docked-progression-items-and-skill-queue-refresh)
 - [Clone jump station cache updates](#clone-jump-station-cache-updates)
 - [World skill training speed, November 21, 2026](#world-skill-training-speed-november-21-2026)
@@ -57,6 +58,21 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Local skill-plan gateway, November 2, 2026](#local-skill-plan-gateway-november-2-2026)
 - [Character creation and first spawn, November 2, 2026](#character-creation-and-first-spawn-november-2-2026)
 - [Initial corvette fitting](#initial-corvette-fitting)
+
+## Character equipped-title gateway read, November 29, 2026
+
+The client requests `eve_public.cosmetic.character.title.api.GetEquippedForCharacterRequest` while caching a
+character's equipped title. Eden does not persist character titles, so this read now returns the native
+`GetEquippedForCharacterResponse` with `no_title = true`; it does not invent an equipped title or make title
+ownership, equip, or revoke operations appear supported. Malformed requests and requests without a target or
+active character are rejected as bad requests.
+
+**Automated validation.** `Eden.Protocol.Tests.Gateway.GatewayRequestsTests.EquippedCharacterTitleReadReturnsAnExplicitEmptyState`
+covers the successful empty reply and malformed input.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.
 
 ## Docked progression items and skill queue refresh
 

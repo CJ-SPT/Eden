@@ -1,5 +1,6 @@
 using Eden.Gameplay.Corporations;
 using Eden.Protocol.Gateway;
+using Eden.Protocol.Gateway.CharacterTitles.Api;
 using Eden.Protocol.Gateway.Plans;
 using Eden.Protocol.Tests.PilotSessions;
 using Google.Protobuf;
@@ -13,6 +14,47 @@ public sealed class GatewayRequestsTests
     private const string PaletteApi = "type.googleapis.com/eve_public.cosmetic.corporation.palette.api.";
     private const string MercenaryDenActivityApi = "type.googleapis.com/eve_public.sovereignty.mercenaryden.activity.api.";
     private const string FreelanceApi = "type.googleapis.com/eve_public.freelance.project.api.";
+    private const string CharacterTitleApi = "type.googleapis.com/eve_public.cosmetic.character.title.api.";
+
+    [Fact]
+    public void EquippedCharacterTitleReadReturnsAnExplicitEmptyState()
+    {
+        using TestWorld world = new();
+        var request = new Request
+        {
+            AuthoritativeContext = new AuthoritativeContext
+            {
+                Identity = new ActiveIdentity { Character = new CharacterIdentifier { Sequential = 90000003 } },
+            },
+            Payload = Any.Pack(
+                new GetEquippedForCharacterRequest
+                {
+                    Character = new Eden.Protocol.Gateway.PublicCharacter.Identifier { Sequential = 90000003 },
+                }
+            ),
+        };
+        request.Payload.TypeUrl = CharacterTitleApi + "GetEquippedForCharacterRequest";
+
+        var response = world.Services.GetRequiredService<GatewayRequests>().Handle(request);
+        Assert.Equal(200u, response.StatusCode);
+        Assert.Equal(CharacterTitleApi + "GetEquippedForCharacterResponse", response.Payload.TypeUrl);
+        Assert.Equal(new byte[] { 0x10, 0x01 }, response.Payload.Value.ToByteArray());
+        var equipped = response.Payload.Unpack<GetEquippedForCharacterResponse>();
+        Assert.True(equipped.NoTitle);
+        Assert.Null(equipped.Title);
+
+        request.Payload = new Any { TypeUrl = CharacterTitleApi + "GetEquippedForCharacterRequest", Value = ByteString.CopyFrom(0x0a) };
+        Assert.Equal(400u, world.Services.GetRequiredService<GatewayRequests>().Handle(request).StatusCode);
+
+        request.Payload = new Any { TypeUrl = CharacterTitleApi + "GetEquippedForCharacterRequest" };
+        request.AuthoritativeContext = null;
+        Assert.Equal(400u, world.Services.GetRequiredService<GatewayRequests>().Handle(request).StatusCode);
+
+        request.Payload.TypeUrl = CharacterTitleApi + "GetOwnedRequest";
+        var unsupported = world.Services.GetRequiredService<GatewayRequests>().Handle(request);
+        Assert.Equal(501u, unsupported.StatusCode);
+        Assert.Null(unsupported.Payload);
+    }
 
     [Theory]
     [InlineData("GetAllBroadcasted", "0A0508EAC5A70E0A0508EBC5A70E")]
