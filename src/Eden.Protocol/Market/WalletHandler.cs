@@ -31,7 +31,7 @@ internal sealed class WalletHandler(IPilotWalletReader wallet, TimeProvider cloc
         {
             return PilotCallResult.Unsupported;
         }
-        if (method == "GetCashBalance" && args is [true] or [1L] || method == "GetTransactions" && args is [_, _, _, true])
+        if ((method == "GetCashBalance" && args is [true] or [1L] or [1L, _]) || (method == "GetTransactions" && args is [_, _, _, true]))
         {
             return ReadCorporation(context, method, args, keywords);
         }
@@ -321,16 +321,35 @@ internal sealed class WalletHandler(IPilotWalletReader wallet, TimeProvider cloc
         {
             if (method == "GetCashBalance")
             {
-                if (keywords is not null && keywords.Keys.Any(key => key != "accountKey"))
+                int key;
+                switch (args)
                 {
-                    throw new InvalidDataException("Unexpected corporation balance arguments.");
+                    case [1L, long requestedKey]
+                        when requestedKey is >= CorporationWalletRules.MasterKey and <= CorporationWalletRules.LastKey:
+                        if (keywords is { Count: > 0 })
+                        {
+                            throw new InvalidDataException("Unexpected corporation balance arguments.");
+                        }
+                        key = (int)requestedKey;
+                        break;
+                    case [1L, _]:
+                        throw new InvalidDataException("Choose a corporation wallet division.");
+                    case [true] or [1L]:
+                        if (keywords is not null && keywords.Keys.Any(key => key != "accountKey"))
+                        {
+                            throw new InvalidDataException("Unexpected corporation balance arguments.");
+                        }
+                        key = keywords?.GetValueOrDefault("accountKey") switch
+                        {
+                            null => context.Pilot.Identity.CorporationAccountKey,
+                            long number when number is >= CorporationWalletRules.MasterKey and <= CorporationWalletRules.LastKey =>
+                                (int)number,
+                            _ => throw new InvalidDataException("Choose a corporation wallet division."),
+                        };
+                        break;
+                    default:
+                        throw new InvalidDataException("Invalid corporation balance request.");
                 }
-                int key = keywords?.GetValueOrDefault("accountKey") switch
-                {
-                    null => context.Pilot.Identity.CorporationAccountKey,
-                    long number when number is >= CorporationWalletRules.MasterKey and <= CorporationWalletRules.LastKey => (int)number,
-                    _ => throw new InvalidDataException("Choose a corporation wallet division."),
-                };
                 return Isk(corporationWallet.Balance(context.Pilot.PilotId, key));
             }
             if (
