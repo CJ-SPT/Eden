@@ -2,6 +2,43 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Offline mission deadline settlement — November 29, 2026
+
+The resident server checks finite offered and accepted mission deadlines at startup and once per second.
+A resident deadline index loads from the saved mission rows. Issuing, accepting, closing or deleting a
+mission updates the index as part of the commit. The worker rechecks each candidate under the world owner
+and settles only a deadline at or before the current clock. The existing expiry transaction handles standing,
+NPC and site cleanup, and selected-session notifications. Its ordinary read and action paths still enforce the
+exact deadline between maintenance checks.
+
+The build-3662168 catalog supplies its authored lifetimes and Eden retains its normal fallback deadline and
+non-expiring sentinel. EVE.js `agentMissionRuntime.js`, SHA-256
+`f9039040331e109b166e9e73d916e11b58c16f13b652d40ba1fa0c4838daf7fa`, calls its common expiry path from an accepted
+mission timer. Eden rebuilds its deadline index at startup to settle offers and accepted missions without
+waiting for the pilot to select a character or read the journal.
+[EVE University mission timers](https://wiki.eveuniversity.org/Missions#Mission_related_timers)
+
+**Automated validation**
+
+The exact `BackgroundExpirySettlesOfflineMissionAtTheExactDeadline`, `BackgroundExpiryLeavesNonExpiringMissionOpen`
+and `MissionExpiryMaintenanceRetiresOverdueCombatOnStartup` methods passed all four cases in 21.00 seconds after
+a 12.95-second feature build. The tests cover the tick before the deadline, acceptance replacing the offer deadline,
+accepted-only standing penalties, duplicate prevention across checkpoint reopen, and startup retirement of overdue
+combat NPCs without a selected session.
+
+The solution built with zero warnings and errors. The dependency filter covered `MissionDeadlineTests`,
+`MissionGateTests`, `MissionStorylineProgressTests`, `ResearchAgentTests`, `MissionReinforcementTests`,
+and the exact Data Center terminal-state and Server session-isolation methods. All 124 cases passed in
+100.20 seconds. Catalog and formatting policy suites passed 17 cases.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+Sign out with a mission close to expiry and confirm the journal shows the closed state after signing back in.
+
 ## Native mission expiry notifications — November 29, 2026
 
 When a resident read or tick closes an expired mission, the selected pilot receives the native

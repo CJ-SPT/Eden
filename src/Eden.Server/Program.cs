@@ -419,6 +419,9 @@ internal static class Program
             var activityRewardMaintenance = services.GetRequiredService<ActivityRewardMaintenance>();
             lifetime.OnStop(nameof(ActivityRewardMaintenance), activityRewardMaintenance.Dispose);
             activityRewardMaintenance.Start();
+            var missionExpiryMaintenance = services.GetRequiredService<MissionExpiryMaintenance>();
+            lifetime.OnStop(nameof(MissionExpiryMaintenance), missionExpiryMaintenance.Dispose);
+            missionExpiryMaintenance.Start();
             var researchInvitationMaintenance = services.GetRequiredService<ResearchInvitationMaintenance>();
             lifetime.OnStop(nameof(ResearchInvitationMaintenance), researchInvitationMaintenance.Dispose);
             researchInvitationMaintenance.Start();

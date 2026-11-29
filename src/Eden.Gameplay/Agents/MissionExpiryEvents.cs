@@ -6,3 +6,8 @@ public interface IMissionExpiryEvents
 {
     void Publish(MissionExpired expiry);
 }
+
+public interface IMissionExpiryTicks
+{
+    void Advance();
+}

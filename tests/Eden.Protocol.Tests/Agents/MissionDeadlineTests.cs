@@ -6,11 +6,13 @@ using Eden.Data.World.Inventory;
 using Eden.Data.World.Loot;
 using Eden.Data.World.Market;
 using Eden.Gameplay.Agents;
+using Eden.Gameplay.Characters;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Market;
 using Eden.Protocol.Agents;
 using Eden.Protocol.Serialization;
 using Eden.Server;
+using Eden.Server.Maintenance;
 using Eden.World.Catalog;
 using Eden.World.Combat.Npcs;
 using Eden.World.Runtime;
@@ -130,6 +132,139 @@ public sealed class MissionDeadlineTests
                     return true;
                 });
         }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task BackgroundExpirySettlesOfflineMissionAtTheExactDeadline(bool accepted)
+    {
+        using var f = Create(2912, 1);
+        const long pilot = MissionFixture.PilotId;
+        var offer = f.Request();
+        var mission = offer;
+        if (accepted)
+        {
+            f.Clock.AdvanceWallTime(TimeSpan.FromDays(1));
+            mission = f.Accept(offer);
+            Assert.True(mission.ExpiresAt > offer.ExpiresAt);
+        }
+
+        await LiveWorld.Find(f.Db.Path)!.FlushAsync();
+        f.StopResident();
+        using (var reopened = ServerServices.Build(new(f.Db.Path), f.Clock, liveWorld: true))
+        {
+            var live = reopened.GetRequiredService<LiveWorld>();
+            var ticks = reopened.GetRequiredService<IMissionExpiryTicks>();
+            if (accepted)
+            {
+                f.Clock.UtcNow = DateTimeOffset.FromFileTime(offer.ExpiresAt);
+                ticks.Advance();
+                AssertStored(live, expired: false);
+            }
+
+            f.Clock.UtcNow = DateTimeOffset.FromFileTime(mission.ExpiresAt - 1);
+            ticks.Advance();
+            AssertStored(live, expired: false);
+
+            f.Clock.UtcNow = DateTimeOffset.FromFileTime(mission.ExpiresAt);
+            ticks.Advance();
+            AssertStored(live, expired: true);
+            f.Clock.AdvanceWallTime(TimeSpan.FromSeconds(1));
+            ticks.Advance();
+            AssertStored(live, expired: true);
+            await live.FlushAsync();
+        }
+
+        using var restored = ServerServices.Build(new(f.Db.Path), f.Clock, liveWorld: true);
+        restored.GetRequiredService<IMissionExpiryTicks>().Advance();
+        AssertStored(restored.GetRequiredService<LiveWorld>(), expired: true);
+
+        void AssertStored(LiveWorld live, bool expired) =>
+            live.Economy.Inspect(world =>
+            {
+                var saved = world.Set<SavedMission>().Find(mission.Id)!;
+                Assert.Equal(expired ? MissionState.Failed : mission.State, saved.State);
+                Assert.Equal(mission.ExpiresAt, saved.ExpiresAt);
+                Assert.Equal(expired ? mission.ExpiresAt : (long?)null, saved.ClosedAt);
+
+                var penalties = world.Set<SavedStandingTransaction>().Where(row => row.PilotId == pilot).ToArray();
+                if (expired && accepted)
+                {
+                    Assert.Equal(2, penalties.Length);
+                    Assert.Contains(penalties, row => row.SourceId == mission.Agent.Id && row.After < row.Before);
+                    Assert.Contains(penalties, row => row.SourceId == mission.Agent.CorporationId && row.After < row.Before);
+                    Assert.All(
+                        penalties,
+                        row =>
+                        {
+                            Assert.Equal(StandingEvent.AgentMissionFailed, row.Event);
+                            Assert.Equal(mission.ExpiresAt, row.Time);
+                        }
+                    );
+                }
+                else
+                {
+                    Assert.Empty(penalties);
+                }
+                Assert.Empty(world.Set<SavedMarketPayment>().Where(payment => payment.OrderId == mission.Id));
+                return true;
+            });
+    }
+
+    [Fact]
+    public async Task MissionExpiryMaintenanceRetiresOverdueCombatOnStartup()
+    {
+        using MissionFixture f = new(division: MissionRules.SecurityDivision, live: true);
+        var mission = f.Accept(f.Request());
+        f.Missions.Arrive(mission.SystemId, mission.Position);
+        long encounter = MissionRules.FirstSiteId + mission.Id;
+        var live = LiveWorld.Find(f.Db.Path)!;
+        Assert.True(live.Economy.Inspect(world => world.Filter<WorldNpc>(npc => npc.EncounterId == encounter).Any()));
+
+        await live.FlushAsync();
+        f.StopResident();
+        f.Clock.UtcNow = DateTimeOffset.FromFileTime(mission.ExpiresAt + TimeSpan.TicksPerMinute);
+        using var reopened = ServerServices.Build(new(f.Db.Path), f.Clock, liveWorld: true);
+        var maintenance = reopened.GetRequiredService<MissionExpiryMaintenance>();
+        maintenance.Start();
+
+        reopened
+            .GetRequiredService<LiveWorld>()
+            .Economy.Inspect(world =>
+            {
+                var saved = world.Set<SavedMission>().Find(mission.Id)!;
+                Assert.Equal(MissionState.Failed, saved.State);
+                Assert.Equal(f.Clock.Now, saved.ClosedAt);
+                var npcs = world.Filter<WorldNpc>(npc => npc.EncounterId == encounter).ToArray();
+                Assert.NotEmpty(npcs);
+                Assert.All(npcs, npc => Assert.Equal(f.Clock.Now, npc.RetiredAt));
+                return true;
+            });
+    }
+
+    [Fact]
+    public void BackgroundExpiryLeavesNonExpiringMissionOpen()
+    {
+        using var f = Create(2912, 1);
+        var offer = f.Request();
+        var economy = LiveWorld.Find(f.Db.Path)!.Economy;
+        using (var action = economy.Begin(new(pilots: [MissionFixture.PilotId])))
+        {
+            action.Set<SavedMission>().Find(offer.Id)!.ExpiresAt = long.MaxValue;
+            action.Commit();
+        }
+
+        f.Clock.UtcNow = DateTimeOffset.FromFileTime(offer.ExpiresAt);
+        f.Services.GetRequiredService<IMissionExpiryTicks>().Advance();
+        economy.Inspect(world =>
+        {
+            var saved = world.Set<SavedMission>().Find(offer.Id)!;
+            Assert.Equal(long.MaxValue, saved.ExpiresAt);
+            Assert.Equal(MissionState.Offered, saved.State);
+            Assert.Null(saved.ClosedAt);
+            return true;
+        });
     }
 
     [Theory]

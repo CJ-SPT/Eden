@@ -119,6 +119,7 @@ internal sealed partial class ResidentEconomy
                     new("PilotId", row => row.PilotId),
                     new("SystemId", row => row.SystemId),
                 ],
+                changed: MissionExpiryChanged,
                 primaryColumn: "Id"
             )
         );

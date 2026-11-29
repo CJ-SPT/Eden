@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Eden.Gameplay.Agents;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
 
@@ -20,7 +21,7 @@ internal sealed record EconomySavedMission(
     bool ObjectiveComplete,
     long OfferedAt,
     long PilotId,
-    Eden.Gameplay.Agents.MissionState State,
+    MissionState State,
     bool Storyline,
     int SystemId,
     int Wave,
@@ -35,6 +36,45 @@ internal sealed record EconomySavedMission(
 
 internal sealed partial class ResidentEconomy
 {
+    private readonly SortedSet<(long DueAt, long MissionId, long PilotId)> _missionExpiries = [];
+    private long _earliestMissionExpiry = long.MaxValue;
+
+    internal (long MissionId, long PilotId)[] DueMissionExpiries(long now, int limit)
+    {
+        if (limit <= 0 || IsLoaded && Volatile.Read(ref _earliestMissionExpiry) > now)
+        {
+            return [];
+        }
+
+        using var scope = _owner.EnterShared("mission expiry deadlines");
+        EnsureLoaded();
+        return _missionExpiries.TakeWhile(row => row.DueAt <= now).Take(limit).Select(row => (row.MissionId, row.PilotId)).ToArray();
+    }
+
+    private void MissionExpiryChanged(EconomySavedMission? before, EconomySavedMission? after)
+    {
+        var previous = MissionExpiryDeadline(before);
+        var current = MissionExpiryDeadline(after);
+        if (previous == current)
+        {
+            return;
+        }
+        if (previous is { } oldDeadline)
+        {
+            _missionExpiries.Remove(oldDeadline);
+        }
+        if (current is { } newDeadline)
+        {
+            _missionExpiries.Add(newDeadline);
+        }
+        Volatile.Write(ref _earliestMissionExpiry, _missionExpiries.Count == 0 ? long.MaxValue : _missionExpiries.Min.DueAt);
+    }
+
+    private static (long DueAt, long MissionId, long PilotId)? MissionExpiryDeadline(EconomySavedMission? row) =>
+        row is { ClosedAt: null, State: MissionState.Offered or MissionState.Accepted, ExpiresAt: < long.MaxValue }
+            ? (row.ExpiresAt, row.Id, row.PilotId)
+            : null;
+
     private static void ProjectSavedMission(WorldDbContext world, IReadOnlyList<EconomyChange<EconomySavedMission>> changes)
     {
         // Release each pilot/agent's unique active slot before projecting new offers.
