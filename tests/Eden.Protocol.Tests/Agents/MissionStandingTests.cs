@@ -5,6 +5,7 @@ using Eden.Gameplay.Agents;
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.Fleets;
 using Eden.Gameplay.Inventory;
+using Eden.Protocol.Agents;
 using Eden.Protocol.Characters;
 using Eden.Protocol.Fleets;
 using Eden.Protocol.PilotSessions;
@@ -18,6 +19,68 @@ namespace Eden.Protocol.Tests.Agents;
 
 public sealed class MissionStandingTests
 {
+    [Fact]
+    public void AcceptedMissionQuitRequiresConfirmationAtTheIssuingAgent()
+    {
+        using MissionFixture fixture = new(live: true);
+        const long pilot = MissionFixture.PilotId;
+        const long agent = MissionFixture.AgentId;
+        string service = $"@agent:{agent}";
+        var history = fixture.Services.GetRequiredService<IPilotInteractionHistory>();
+        var offered = fixture.Request();
+        long token = offered.Id * MissionRules.ActionStride + (int)MissionAction.Quit;
+        Assert.IsType<PilotCallResult.Failure>(fixture.Call(service, "DoAction", [token]));
+        var mission = fixture.Accept(offered);
+        AssertQuitAction(fixture.Call(service, "DoAction", [null]), available: true);
+
+        var departed = QuitPrompt(fixture, mission);
+        fixture.Dock(MissionFixture.DestinationId);
+        AssertQuitAction(fixture.Call(service, "DoAction", [null]), available: false);
+        AssertQuitAction(fixture.Call(service, "DoAction", [token]), available: false);
+        Assert.IsType<PilotCallResult.Failure>(departed.Complete(true));
+        AssertActiveWithoutLoss();
+
+        fixture.Dock(MissionFixture.StationId);
+        AssertQuitAction(QuitPrompt(fixture, mission).Complete(false), available: true);
+        AssertQuitAction(QuitPrompt(fixture, mission).Complete(1L), available: true);
+        var stale = QuitPrompt(fixture, mission);
+        var confirmed = QuitPrompt(fixture, mission);
+        AssertActiveWithoutLoss();
+
+        var closed = BlueRead.Tuple(MissionFixture.Reply(confirmed.Complete(true)), 2);
+        Assert.Equal(true, BlueRead.Fields(closed[1])["missionQuit"]);
+        Assert.Equal(MissionState.Quit, fixture.Missions.Current(pilot, agent)!.State);
+        Assert.Empty(fixture.Missions.Journal(pilot));
+        AssertFailureTransactions(history, mission, fixture.Clock.Now);
+
+        Assert.IsType<PilotCallResult.Failure>(confirmed.Complete(true));
+        var replacement = fixture.Accept(fixture.Request());
+        Assert.NotEqual(mission.Id, replacement.Id);
+        Assert.IsType<PilotCallResult.Failure>(stale.Complete(true));
+        Assert.Equal(replacement.Id, Assert.Single(fixture.Missions.Journal(pilot)).Id);
+        AssertFailureTransactions(history, mission, fixture.Clock.Now);
+        Assert.Equal(2, fixture.Context.Notifications.OfType<NpcStandingSet>().Count());
+        Assert.Equal(new AgentMissionChanged("quit", agent), Assert.Single(fixture.Context.Notifications.OfType<AgentMissionChanged>()));
+
+        void AssertQuitAction(PilotCallResult result, bool available)
+        {
+            var conversation = BlueRead.Tuple(MissionFixture.Reply(result), 2);
+            Assert.Equal(false, BlueRead.Fields(conversation[1])["missionQuit"]);
+            var actions = Assert.IsType<List<object?>>(BlueRead.Tuple(conversation[0], 2)[1]);
+            Assert.Equal(available, actions.OfType<object?[]>().Any(action => Equals(action[0], token)));
+        }
+
+        void AssertActiveWithoutLoss()
+        {
+            var active = Assert.Single(fixture.Missions.Journal(pilot));
+            Assert.Equal(mission.Id, active.Id);
+            Assert.Equal(MissionState.Accepted, active.State);
+            Assert.Empty(history.Standings(pilot));
+            Assert.Empty(fixture.Context.Notifications.OfType<NpcStandingSet>());
+            Assert.Empty(fixture.Context.Notifications.OfType<AgentMissionChanged>());
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -339,9 +402,10 @@ public sealed class MissionStandingTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task AcceptedStorylineFailureSettlesFactionAndFriendlyLossesOnceAcrossCheckpoint(bool expires)
+    [InlineData(false, AgentType.GenericStoryline)]
+    [InlineData(false, AgentType.Storyline)]
+    [InlineData(true, AgentType.GenericStoryline)]
+    public async Task AcceptedStorylineFailureSettlesFactionAndFriendlyLossesOnceAcrossCheckpoint(bool expires, AgentType issuerType)
     {
         const int rewardImplant = 13283;
         const long pilot = MissionFixture.PilotId;
@@ -353,7 +417,7 @@ public sealed class MissionStandingTests
         const int concord = 500006;
         const int ammatar = 500007;
         const int mordusLegion = 500018;
-        using var fixture = CreateStorylineStandingFixture();
+        using var fixture = CreateStorylineStandingFixture(issuerType);
         var live = LiveWorld.Find(fixture.Db.Path)!;
         var history = fixture.Services.GetRequiredService<IPilotInteractionHistory>();
         var ticks = fixture.Services.GetRequiredService<IMissionExpiryTicks>();
@@ -393,8 +457,10 @@ public sealed class MissionStandingTests
         }
         else
         {
-            long quit = mission.Id * MissionRules.ActionStride + (int)MissionAction.Quit;
-            Assert.IsType<PilotCallResult.Success>(fixture.Call($"@agent:{agent}", "DoAction", [quit]));
+            var prompt = QuitPrompt(fixture, mission, important: true);
+            Assert.Equal(new NpcStanding(ammatar, StandingRules.Minimum), Assert.Single(history.Standings(pilot)));
+            var conversation = BlueRead.Tuple(MissionFixture.Reply(prompt.Complete(true)), 2);
+            Assert.Equal(true, BlueRead.Fields(conversation[1])["missionQuit"]);
         }
         long closedAt = fixture.Clock.Now;
         var terminalState = expires ? MissionState.Failed : MissionState.Quit;
@@ -490,6 +556,31 @@ public sealed class MissionStandingTests
                 action.Commit();
             }
             return fixture.Missions.Current(pilot, agent)!;
+        }
+    }
+
+    private static PilotClientDialog QuitPrompt(MissionFixture fixture, MissionOffer mission, bool important = false)
+    {
+        const string prefix = "UI/Agents/StandardMission/";
+        string name = important ? "QuitImportantMission" : "QuitMission";
+        long token = mission.Id * MissionRules.ActionStride + (int)MissionAction.Quit;
+        var result = fixture.Call($"@agent:{mission.Agent.Id}", "DoAction", [token]);
+        var dialog = Assert.IsType<PilotCallResult.ClientCall>(result).Dialog;
+        var envelope = BlueRead.Tuple(BlueMarshal.Decode(BlueMarshal.Encode(dialog)), 4);
+        Assert.Equal("YesNo", BlueMarshal.Text(envelope[1]));
+        var arguments = BlueRead.Tuple(envelope[2], 5);
+        AssertLabel(arguments[0], name + "Title");
+        AssertLabel(arguments[1], name + "Message");
+        Assert.Equal(mission.Agent.Id, arguments[2]);
+        Assert.Equal((long)mission.MissionId, arguments[3]);
+        Assert.Equal("AgtQuitMission", BlueMarshal.Text(arguments[4]));
+        return dialog;
+
+        static void AssertLabel(object? value, string label)
+        {
+            var tuple = BlueRead.Tuple(value, 2);
+            Assert.Equal(prefix + label, BlueMarshal.Text(tuple[0]));
+            Assert.Empty(BlueRead.Fields(tuple[1]));
         }
     }
 

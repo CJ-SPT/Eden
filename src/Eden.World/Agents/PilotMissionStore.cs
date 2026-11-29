@@ -510,14 +510,18 @@ internal sealed partial class PilotMissionStore(
         }
     }
 
-    public MissionUpdate Act(long pilotId, long agentId, MissionAction action, long? offerId = null)
-    {
-        return LiveWorld.Find(database.Path) is { } live
-            ? ActResident(live, pilotId, agentId, action, offerId)
-            : ActOwned(pilotId, agentId, action, offerId);
-    }
+    public MissionUpdate Act(long pilotId, long agentId, MissionAction action, long? offerId = null) =>
+        ActForPilot(pilotId, agentId, action, offerId, requireQuitLocation: false);
 
-    private MissionUpdate ActOwned(long pilotId, long agentId, MissionAction action, long? offerId = null)
+    public MissionUpdate QuitAtAgent(long pilotId, long agentId, long offerId) =>
+        ActForPilot(pilotId, agentId, MissionAction.Quit, offerId, requireQuitLocation: true);
+
+    private MissionUpdate ActForPilot(long pilotId, long agentId, MissionAction action, long? offerId, bool requireQuitLocation) =>
+        LiveWorld.Find(database.Path) is { } live
+            ? ActResident(live, pilotId, agentId, action, offerId, requireQuitLocation: requireQuitLocation)
+            : ActOwned(pilotId, agentId, action, offerId, requireQuitLocation);
+
+    private MissionUpdate ActOwned(long pilotId, long agentId, MissionAction action, long? offerId, bool requireQuitLocation)
     {
         using var ownership = LiveWorld.Find(database.Path)?.Enter();
         using (database.EnterMovement())
@@ -529,7 +533,17 @@ internal sealed partial class PilotMissionStore(
             long now = Now;
             training.Advance(world, pilotId, now);
             var pilot = Pilot(world, pilotId);
-            var result = Act(new SqlWorldAction(world), catalog, pilot, agent, action, offerId, now, []);
+            var result = Act(
+                new SqlWorldAction(world),
+                catalog,
+                pilot,
+                agent,
+                action,
+                offerId,
+                now,
+                [],
+                requireQuitLocation: requireQuitLocation
+            );
             transaction.Commit();
             return result;
         }
@@ -544,7 +558,8 @@ internal sealed partial class PilotMissionStore(
         long? offerId,
         long now,
         IReadOnlyList<long> sharers,
-        int? epicChoice = null
+        int? epicChoice = null,
+        bool requireQuitLocation = false
     )
     {
         long pilotId = pilot.Id;
@@ -726,6 +741,10 @@ internal sealed partial class PilotMissionStore(
                 break;
             case MissionAction.Quit:
                 RequireState(row, MissionState.Accepted);
+                if (requireQuitLocation && !AtAgentLocation(pilot, agent))
+                {
+                    throw new InvalidDataException("Return to the issuing agent to quit this mission.");
+                }
                 ApplyMissionPenalty(world, catalog, agent, row!, StandingEvent.AgentMissionFailed, now, standings);
                 Close(world, row!, MissionState.Quit, now);
                 eventName = "quit";

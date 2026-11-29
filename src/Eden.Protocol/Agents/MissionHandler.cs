@@ -27,6 +27,10 @@ internal sealed partial class MissionHandler(
     TimeProvider clock
 ) : ISelectedPilotCallHandler
 {
+    // Build 3662168 UI/Agents/EpicArcs/QuitMissionTerminateArc (235786).
+    private const string ArcAbandonmentWarning = "UI/Agents/EpicArcs/QuitMissionTerminateArc";
+    private const string QuitConfirmationPreference = "AgtQuitMission";
+
     public PilotCallResult Call(
         PilotCallContext context,
         string service,
@@ -233,11 +237,14 @@ internal sealed partial class MissionHandler(
                     throw new InvalidDataException("Use the action from the current mission offer.");
                 }
                 bool remote = operation == MissionAction.CompleteRemotely;
+                bool localQuit = operation == MissionAction.Quit && MissionRules.RequiresLocalQuit(agent.Type);
+                bool arcAbandonment = agent.Type == AgentType.EpicArc && operation is MissionAction.Decline or MissionAction.Quit;
                 PilotCallResult Finish(bool share)
                 {
                     loyalty.Enter(context);
-                    var update = share
-                        ? missions.CompleteWithFleet(pilotId, agentId, instanceId, remote)
+                    var update =
+                        share ? missions.CompleteWithFleet(pilotId, agentId, instanceId, remote)
+                        : localQuit ? missions.QuitAtAgent(pilotId, agentId, instanceId)
                         : missions.Act(pilotId, agentId, operation, instanceId == 0 ? null : instanceId);
                     Notify(context, agentId, update);
                     if (
@@ -251,19 +258,34 @@ internal sealed partial class MissionHandler(
                     return Conversation(pilotId, agent, update.Offer, update.Event, "Request a mission from this agent.");
                 }
                 if (
-                    agent.Type == AgentType.EpicArc
-                    && operation is MissionAction.Decline or MissionAction.Quit
-                    && missions.Current(pilotId, agentId) is { WarnOnArcAbandonment: true } abandoned
+                    (localQuit || arcAbandonment)
+                    && missions.Current(pilotId, agentId) is { } abandoned
+                    && (localQuit || abandoned.WarnOnArcAbandonment)
                     && abandoned.Id == instanceId
                     && abandoned.State == (operation == MissionAction.Decline ? MissionState.Offered : MissionState.Accepted)
                 )
                 {
-                    return ArcAbandonmentDialog(
+                    if (localQuit && !abandoned.AtAgentLocation)
+                    {
+                        return Conversation(pilotId, agent, abandoned, "");
+                    }
+
+                    string prompt =
+                        operation == MissionAction.Decline ? "DeclineMission"
+                        : localQuit && abandoned.Storyline ? "QuitImportantMission"
+                        : "QuitMission";
+                    return ConfirmMissionAction(
                         abandoned,
-                        operation == MissionAction.Decline ? "DeclineMissionTitle" : "QuitMissionTitle",
+                        $"{prompt}Title",
+                        localQuit ? $"UI/Agents/StandardMission/{prompt}Message" : ArcAbandonmentWarning,
                         () => Finish(false),
-                        () => Conversation(pilotId, agent, missions.Current(pilotId, agentId), "")
+                        () => Conversation(pilotId, agent, missions.Current(pilotId, agentId), ""),
+                        localQuit ? QuitConfirmationPreference : null
                     );
+                }
+                if (localQuit)
+                {
+                    return new PilotCallResult.Failure("Use Quit Mission on the current accepted offer.");
                 }
                 if (
                     operation is MissionAction.Complete or MissionAction.CompleteRemotely
@@ -330,7 +352,7 @@ internal sealed partial class MissionHandler(
                     return PilotCallResult.None;
                 }
                 return offer.WarnOnArcAbandonment
-                    ? ArcAbandonmentDialog(offer, "DeclineMissionTitle", RemoveOffer, () => PilotCallResult.None)
+                    ? ConfirmMissionAction(offer, "DeclineMissionTitle", ArcAbandonmentWarning, RemoveOffer, () => PilotCallResult.None)
                     : RemoveOffer();
             }
             if (method == "WarpToLocation")
@@ -415,22 +437,23 @@ internal sealed partial class MissionHandler(
 
     private static object?[] StandardMissionLabel(string name) => [$"UI/Agents/StandardMission/{name}", BlueEmpty.Dictionary];
 
-    private static PilotCallResult ArcAbandonmentDialog(
+    private static PilotCallResult ConfirmMissionAction(
         MissionOffer offer,
         string title,
+        string body,
         Func<PilotCallResult> confirm,
-        Func<PilotCallResult> cancel
+        Func<PilotCallResult> cancel,
+        string? suppressPreference = null
     ) =>
         new PilotCallResult.ClientCall(
             new ResearchDialog(
                 "YesNo",
                 [
                     StandardMissionLabel(title),
-                    // Build 3662168 UI/Agents/EpicArcs/QuitMissionTerminateArc (235786).
-                    new object?[] { "UI/Agents/EpicArcs/QuitMissionTerminateArc", BlueEmpty.Dictionary },
+                    new object?[] { body, BlueEmpty.Dictionary },
                     offer.Agent.Id,
                     offer.MissionId,
-                    null,
+                    suppressPreference,
                 ],
                 [],
                 answer => answer is true ? confirm() : cancel()

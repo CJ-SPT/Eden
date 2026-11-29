@@ -11,6 +11,8 @@ The [complete catalog audit](data/mission-support-3662168.csv) lists all **2,892
 Ordinary offers with a base ISK reward include a timed bonus of **50% of the quoted base reward** for turn-in within **six hours of acceptance**.
 The base reward remains available after that window. Existing saved offers keep their original rewards.
 See [timed bonus rules and validation](protocol/agents.md#timed-mission-bonuses--november-14-2026).
+To quit an accepted ordinary or storyline mission, return to the issuing agent and confirm **Quit Mission**.
+[Quit confirmations](protocol/agents.md#quit-confirmation-at-mission-agents--november-29-2026)
 
 ## Career agents
 

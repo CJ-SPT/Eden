@@ -222,6 +222,7 @@ public interface IPilotMissions
     SpacePosition? EntryPoint(long pilotId, long agentId);
     MissionShipRestrictions ShipRestrictions(long pilotId, long agentId, int dungeonId, long? gateId = null);
     MissionUpdate Act(long pilotId, long agentId, MissionAction action, long? offerId = null);
+    MissionUpdate QuitAtAgent(long pilotId, long agentId, long offerId);
     bool CanShareReward(long pilotId, long agentId, long offerId, int? epicChoice = null, bool remote = false);
     MissionUpdate CompleteWithFleet(long pilotId, long agentId, long offerId, bool remote = false);
     IReadOnlyList<MissionSite> Sites(int systemId);
@@ -263,6 +264,8 @@ public static class MissionRules
     public const int ActionStride = 32;
 
     public static bool IsSiteId(long id) => id > FirstSiteId && id < FirstNpcId;
+
+    public static bool RequiresLocalQuit(AgentType type) => type is AgentType.Basic or AgentType.GenericStoryline or AgentType.Storyline;
 
     // Build 3662168 client/missions expirationTime is measured in minutes.
     // Non-expiring and longer special-agent lifecycles are not admitted here.

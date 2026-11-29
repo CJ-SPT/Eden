@@ -87,7 +87,8 @@ internal sealed partial class PilotMissionStore
         MissionAction action,
         long? offerId,
         bool share = false,
-        int? epicChoice = null
+        int? epicChoice = null,
+        bool requireQuitLocation = false
     )
     {
         using CatalogDbContext catalog = new(database.CatalogPath);
@@ -106,7 +107,7 @@ internal sealed partial class PilotMissionStore
             Random.Shared.Shuffle(recipients.AsSpan());
             recipients = recipients[..MaximumOtherMissionRecipients];
         }
-        var result = Act(transaction, catalog, pilot, agent, action, offerId, now, recipients, epicChoice);
+        var result = Act(transaction, catalog, pilot, agent, action, offerId, now, recipients, epicChoice, requireQuitLocation);
         transaction.Commit();
         return result;
     }

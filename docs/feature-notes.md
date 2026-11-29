@@ -98,6 +98,8 @@ Mission progress and penalties persist through resident checkpoints. Failing an 
 faction and factions friendly to it.
 [Research and storyline invitations](protocol/agents.md#research-and-storyline-invitation-history--november-29-2026)
 [Storyline failure standings](protocol/agents.md#storyline-failure-standings--november-29-2026)
+Accepted ordinary and storyline missions ask for confirmation before you quit at the issuing agent.
+[Quit confirmations](protocol/agents.md#quit-confirmation-at-mission-agents--november-29-2026)
 Expired offers and accepted mission timeouts appear in the Agents group of Notification History, including while the pilot is offline.
 Epic arc agents are exempt.
 [Expired offer history](protocol/agents.md#expired-mission-offer-history--november-29-2026) ·

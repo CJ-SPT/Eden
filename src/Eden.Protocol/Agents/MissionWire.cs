@@ -86,7 +86,10 @@ internal sealed record MissionConversation(MissionOffer? Offer, string Event, st
                 );
             }
             actions.Add(Action(Offer, MissionAction.Defer));
-            actions.Add(Action(Offer, MissionAction.Quit));
+            if (Offer.AtAgentLocation || !MissionRules.RequiresLocalQuit(Offer.Agent.Type))
+            {
+                actions.Add(Action(Offer, MissionAction.Quit));
+            }
         }
         else if (ReplayDelay is null && !SuppressRequest)
         {

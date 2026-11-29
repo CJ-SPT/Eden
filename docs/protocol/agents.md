@@ -2,6 +2,56 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Quit confirmation at mission agents — November 29, 2026
+
+Accepted ordinary and storyline missions show **Quit Mission** in the conversation at the issuing agent.
+Away from the agent, the action is hidden. A token for the current mission returns the existing conversation. At the agent,
+the action asks for confirmation. Only an affirmative Boolean can quit the exact accepted offer. The resident
+mission transaction verifies the pilot is still at the issuing agent and settles the quit and its standings
+together. The session publishes the resulting mission and standing changes after commit. Internal delivery
+retirement uses the shared mission closure path.
+
+Pinned build 3662168 `Agents.YesNo(title, body, agentID, contentID, suppressID)` accepts two localized labels
+with keyword dictionaries and returns a Boolean. Eden sends empty dictionaries for both labels, the issuing
+agent ID, the offered mission's catalog ID and `AgtQuitMission`. Ordinary offers use the `UI/Agents/StandardMission`
+labels `QuitMissionTitle` (235561) and `QuitMissionMessage` (235562). Accepted storyline offers use
+`QuitImportantMissionTitle` (235570) and `QuitImportantMissionMessage` (235560). The pinned `CantQuitRemotely`
+label (235568) describes the issuer location requirement. The build archive SHA-256 is
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+
+EVE.js build 3396210 shows the ordinary confirmation arguments, suppression preference and location recheck
+in `agentMgrService.js` (SHA-256 `34544351a7ad85567ba55a4626aa5db4304cbc10546466b547dbd271b3772c66`).
+Eden selects the pinned important labels for storylines and uses the same preference. CCP's Apocrypha notes
+also record a message for attempts to quit from space.
+[CCP Apocrypha notes](https://www.eveonline.com/news/view/patch-notes-for-apocrypha-1.1-1)
+
+The stock ordinary warning mentions faction standing. Eden applies its existing direct agent and corporation
+losses for ordinary offers and its existing faction and derived losses for accepted storylines. EVE.js
+`agentMissionRuntime.js` records a separate derived batch for one Gallente ordinary quit
+(SHA-256 `f9039040331e109b166e9e73d916e11b58c16f13b652d40ba1fa0c4838daf7fa`). The sample covers that single case.
+[CCP standings guidance](https://support.eveonline.com/hc/en-us/articles/203217152-Standings) ·
+[EVE University mission standings](https://wiki.eveuniversity.org/Mission#Standing_repercussions)
+
+**Automated validation**
+
+- The exact `AcceptedMissionQuitRequiresConfirmationAtTheIssuingAgent` and
+  `AcceptedStorylineFailureSettlesFactionAndFriendlyLossesOnceAcrossCheckpoint` filters passed all 4 cases
+  (2.49 s build, 11.41 s tests). They cover the native arguments, both issuer classes for storylines,
+  cancellation, departure and stale replies, notification counts, and saved standing history.
+- The `MissionStandingTests`, `MissionProtocolTests`, `EpicArc`, `MissionGateTests.RemoteQuit`,
+  `MissionDeadlineTests`, and `TypedCallResultTests` filters passed all 135 cases in 68.79 s.
+- The solution built in 1.57 s with zero warnings and errors. The catalog setup and formatting policy suites
+  passed all 8 and 9 checks, respectively. `Format.ps1 -Check`, the documentation anchors, and `git diff --check` passed.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+- Open an accepted ordinary mission at its agent and choose **No** in the quit dialog. Verify the journal keeps it.
+- Check that **Quit Mission** is absent when away, then return to the agent and confirm the quit.
+
 ## Repeat Epic Arc entry declines — November 29, 2026
 
 The starting agents for *The Blood-Stained Stars*, *Penumbra*, *Wildfire*, *Right to Rule*, and *Syndication*
