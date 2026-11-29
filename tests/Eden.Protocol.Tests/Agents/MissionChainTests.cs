@@ -17,7 +17,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Eden.Protocol.Tests.Agents;
 
-public sealed class MissionChainTests
+public sealed partial class MissionChainTests
 {
     public static TheoryData<int, int, int> CourierChains =>
         new()
@@ -110,15 +110,31 @@ public sealed class MissionChainTests
         long token = offer.Id * MissionRules.ActionStride + (int)MissionAction.Complete;
         var conversation = Assert.IsType<object?[]>(MissionFixture.Reply(f.Call(service, "DoAction", [token])));
         Assert.Equal(true, BlueRead.Fields(conversation[1])["missionCompleted"]);
+        var completion = BlueRead.Tuple(BlueRead.Tuple(conversation[0], 2)[0], 2);
+        // Build 3662168 uses the completed.nextmission line for part one of this chain.
+        Assert.Equal(new object?[] { 134986L, (long)offer.MissionId }, completion);
         Assert.Equal(new[] { "completed", "offered" }, f.Context.Notifications.OfType<AgentMissionChanged>().Select(n => n.Action));
         var next = f.Missions.Current(MissionFixture.PilotId, MissionFixture.AgentId)!;
         Assert.Equal(4839, next.MissionId);
+
+        // A client without cached localization arguments can still resolve the completed part.
+        var keywords = BlueRead.Fields(MissionFixture.Reply(f.Call(service, "GetMissionKeywords", [(long)offer.MissionId])));
+        Assert.Equal(MissionFixture.PilotId, keywords["player"]);
+        Assert.Equal((long)offer.Cargo!.TypeId, keywords["objectiveTypeID"]);
+        Assert.Equal((long)offer.Cargo.PickupStation, keywords["objectiveLocationID"]);
+        Assert.Equal((long)offer.Cargo.PickupSystemId, keywords["objectiveLocationSystemID"]);
+        Assert.Equal((long)offer.Cargo.DestinationStation, keywords["objectiveDestinationID"]);
+        Assert.IsType<PilotCallResult.Failure>(f.Call(service, "GetMissionKeywords", [4840L]));
+        Assert.IsType<PilotCallResult.Failure>(
+            f.Call($"@agent:{MissionFixture.StorylineId}", "GetMissionKeywords", [(long)offer.MissionId])
+        );
+
         int notifications = f.Context.Notifications.Count;
         Assert.IsType<PilotCallResult.Failure>(f.Call(service, "DoAction", [token]));
         Assert.Equal(notifications, f.Context.Notifications.Count);
         var response = Assert.IsType<object?[]>(MissionFixture.Reply(f.Call(service, "DoAction", [(long)MissionAction.Request])));
         var dialogue = Assert.IsType<object?[]>(response[0]);
-        Assert.Equal(4839L, Assert.IsType<object?[]>(dialogue[0])[1]);
+        Assert.Equal(new object?[] { 134994L, 4839L }, Assert.IsType<object?[]>(dialogue[0]));
         var actions = Assert.IsType<List<object?>>(dialogue[1]);
         var accept = Assert.IsType<object?[]>(actions[0]);
         Assert.Equal(next.Id * MissionRules.ActionStride + (int)MissionAction.Accept, accept[0]);

@@ -442,7 +442,7 @@ internal sealed partial class PilotMiningStore(WorldDatabase database, TimeProvi
         {
             if (MissionMiningRules.IsDeposit(asteroid.Id))
             {
-                PilotMissionStore.MiningDepleted(world, asteroid.Id);
+                PilotMissionStore.MiningDepleted(world, catalog, asteroid.Id);
             }
             else
             {

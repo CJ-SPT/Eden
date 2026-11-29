@@ -51,11 +51,16 @@ internal sealed record MissionProfile(
             : MissionKind.Courier
         );
 
+    internal bool RemoteAccept => Definition.EpicArcId.HasValue && Definition.RemoteAccept;
+    internal bool RemoteComplete => Definition.EpicArcId.HasValue && Definition.RemoteComplete && Kind == MissionKind.Combat;
+
+    internal MissionDialogue Dialogue { get; init; }
     internal bool CargoSingleton { get; init; }
     internal TimeSpan Lifetime { get; init; }
     internal int SupplierFaction { get; init; }
     internal int SupplierCorporation { get; init; }
     internal ImmutableArray<MissionDeposit> Deposits { get; init; } = [];
+    internal bool MiningCombatRequired { get; init; }
     internal bool Paragon { get; init; }
     internal MissionItemReward? CareerGift { get; init; }
     internal MissionItemReward? CareerBonusItem { get; init; }
@@ -79,6 +84,16 @@ internal sealed record MissionProfile(
         && Definition.EpicArcId.HasValue == (agent.Type == AgentType.EpicArc)
         && (SupplierFaction == 0 || SupplierFaction == agent.FactionId)
         && (SupplierCorporation == 0 || SupplierCorporation == agent.CorporationId)
+        && (!Definition.PickupFromRemoteStation || agent is { StationId: not null, Space: null })
+        && (
+            Definition.PirateVariantOf is null
+            || (AgentStandingFaction?)agent.FactionId
+                is AgentStandingFaction.Guristas
+                    or AgentStandingFaction.AngelCartel
+                    or AgentStandingFaction.BloodRaiders
+                    or AgentStandingFaction.Sansha
+                    or AgentStandingFaction.Serpentis
+        )
         && (Definition.FixedAgentIds.IsEmpty || Definition.FixedAgentIds.Contains(agent.Id));
 
     internal bool AttacksFaction(int? faction) =>
@@ -227,6 +242,20 @@ internal static class MissionCatalog
             }
             : null;
         int? dungeonId = definition.DungeonId ?? checked((int?)mission.KillMission?.DungeonID);
+        if (
+            definition.PickupFromRemoteStation
+            && (
+                mission.CourierMission is null
+                || dungeonId is not null
+                || definition.Scripted
+                || definition.Trade
+                || definition.PickupStationId.HasValue
+                || definition.DeliveryStationId.HasValue
+            )
+        )
+        {
+            throw new InvalidDataException("Remote pickup requires an ordinary courier mission with generated station endpoints.");
+        }
         if (definition.Trade && (dungeonId is not null || definition.Mining || !definition.Waves.IsEmpty))
         {
             throw new InvalidDataException("Trade missions require a cargo objective without a dungeon.");
@@ -240,7 +269,8 @@ internal static class MissionCatalog
             }
         }
         int nameId = checked((int)(mission.NameID ?? 0));
-        int briefingId = checked((int)(mission.Messages?.GetValueOrDefault("messages.mission.briefing") ?? 0));
+        int Message(string key) => checked((int)(mission.Messages?.GetValueOrDefault(key) ?? 0));
+        int briefingId = Message("messages.mission.briefing");
         string name =
             catalog.Read(CatalogData.Client.LocalizationFsdEnUs, (long)nameId)?.Text
             ?? catalog.Read(CatalogData.Sde.Missions, (long)definition.MissionId)?.Name?.En
@@ -278,6 +308,14 @@ internal static class MissionCatalog
         {
             var dungeon = catalog.Require(CatalogData.Client.Dungeons, (long)id);
             faction = checked((int)(dungeon.FactionID ?? 0));
+            if (definition.Mining && !definition.Scripted && !definition.Waves.IsEmpty)
+            {
+                var enemyFactions = definition.Waves.SelectMany(w => w.Groups).Select(g => g.EnemyFaction).Distinct().ToArray();
+                if (enemyFactions is [> 0])
+                {
+                    faction = enemyFactions[0];
+                }
+            }
             corporation = checked((int)(catalog.Read(CatalogData.Client.Factions, (long)faction)?.CorporationID ?? 0));
             rooms = BindRooms(catalog, definition, dungeon, corporation);
             if (!definition.CareerDeposits.IsEmpty)
@@ -294,6 +332,19 @@ internal static class MissionCatalog
         {
             throw new InvalidDataException("Combat retrieval objective has invalid catalog cargo.");
         }
+        if (
+            !definition.Scripted
+            && definition
+                .Waves.SelectMany(w => w.Groups)
+                .Any(g =>
+                    g.LootToPilotCargo && (dungeonId is null || !g.Required || g.LootTypeId != cargoType || g.LootQuantity != quantity)
+                )
+        )
+        {
+            throw new InvalidDataException(
+                "Direct combat cargo must match the mission retrieval objective and come from a required target."
+            );
+        }
         if (!dungeonId.HasValue && arcInteraction is null && (cargoType == 0 || quantity <= 0 || volume <= 0))
         {
             return null;
@@ -307,6 +358,15 @@ internal static class MissionCatalog
             && mission.InitialAgentGiftQuantity == quantity;
         return new(definition, name, nameId, briefingId, briefing, dungeonId, faction, corporation, cargoType, quantity, volume, rooms)
         {
+            Dialogue = new(
+                Message("messages.mission.offered.agentsays"),
+                Message("messages.mission.accepted.agentsays"),
+                Message("messages.root.missioninprogress.agentsays"),
+                Message("messages.mission.completed.agentsays"),
+                Message("messages.mission.completed.nextmission.agentsays"),
+                Message("messages.mission.declined.agentsays"),
+                Message("messages.mission.quitted.agentsays")
+            ),
             Paragon = paragon is not null,
             CargoSingleton = singleton,
             Lifetime =
@@ -316,6 +376,7 @@ internal static class MissionCatalog
             SupplierFaction = checked((int)(mission.FactionID ?? 0)),
             SupplierCorporation = checked((int)(mission.CorporationID ?? 0)),
             Deposits = deposits,
+            MiningCombatRequired = definition.Mining && !definition.Scripted && definition.Waves.Any(w => w.Groups.Any(g => g.Required)),
             CareerGift =
                 definition.Scripted && !giftIsCourierCargo
                     ? CareerItem(
@@ -555,7 +616,7 @@ internal static class MissionCatalog
                     || definition.CareerDeposits.Any(deposit => deposit.ObjectId == item.ObjectID)
                     || !container && !structure && !isVisitTarget && type.CategoryId is not (2 or 25)
                     || type.GroupId == InvisibleBeaconGroup
-                    || item.ObjectID == binding.EntryObjectId
+                    || item.ObjectID == binding.EntryObjectId && gate is null
                 )
                 {
                     continue;
@@ -777,9 +838,20 @@ internal static class MissionCatalog
                 }
                 _ = catalog.RequireItem(group.LootTypeId);
             }
-            if (group.LootToPilotCargo && (!definition.Scripted || group.LootTypeId <= 0 || group.LootQuantity <= 0))
+            if (group.LootToPilotCargo && group.LootTypeId <= 0)
             {
-                throw new InvalidDataException("Direct career cargo requires an objective item and positive quantity.");
+                throw new InvalidDataException("Direct mission cargo requires an objective item and positive quantity.");
+            }
+            if (
+                group.NameId is int nameId
+                && (
+                    nameId <= 0
+                    || group.CareerName is not null
+                    || string.IsNullOrWhiteSpace(catalog.Require(CatalogData.Client.LocalizationFsdEnUs, nameId).Text)
+                )
+            )
+            {
+                throw new InvalidDataException("Mission NPC name must resolve to a pinned localization label.");
             }
         }
         if (

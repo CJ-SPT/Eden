@@ -24,7 +24,8 @@
       "difficulty": 250,
       "fixedAgentIds": [
         3019356
-      ]
+      ],
+      "remoteComplete": true
     },
     {
       "missionId": 14118,
@@ -37,7 +38,8 @@
       "difficulty": 250,
       "fixedAgentIds": [
         3019356
-      ]
+      ],
+      "remoteAccept": true
     },
     {
       "missionId": 14119,
@@ -435,7 +437,8 @@
       "difficulty": 250,
       "fixedAgentIds": [
         3019358
-      ]
+      ],
+      "remoteComplete": true
     },
     {
       "missionId": 14129,
@@ -490,7 +493,9 @@
       "difficulty": 250,
       "fixedAgentIds": [
         3019358
-      ]
+      ],
+      "remoteAccept": true,
+      "remoteComplete": true
     },
     {
       "missionId": 14130,
@@ -554,7 +559,8 @@
       "difficulty": 250,
       "fixedAgentIds": [
         3019358
-      ]
+      ],
+      "remoteAccept": true
     },
     {
       "missionId": 14131,
@@ -729,7 +735,8 @@
       "difficulty": 250,
       "fixedAgentIds": [
         3019359
-      ]
+      ],
+      "remoteComplete": true
     },
     {
       "missionId": 14136,
@@ -807,7 +814,8 @@
       "difficulty": 250,
       "fixedAgentIds": [
         3019359
-      ]
+      ],
+      "remoteAccept": true
     },
     {
       "missionId": 14138,
@@ -1013,7 +1021,8 @@
       "difficulty": 250,
       "fixedAgentIds": [
         3019356
-      ]
+      ],
+      "remoteComplete": true
     },
     {
       "missionId": 14388,
@@ -1136,7 +1145,8 @@
       "difficulty": 250,
       "fixedAgentIds": [
         3019356
-      ]
+      ],
+      "remoteComplete": true
     },
     {
       "missionId": 14390,
@@ -1231,7 +1241,8 @@
       "difficulty": 250,
       "fixedAgentIds": [
         3019356
-      ]
+      ],
+      "remoteAccept": true
     },
     {
       "missionId": 14391,
@@ -1542,7 +1553,8 @@
       "difficulty": 250,
       "fixedAgentIds": [
         3019363
-      ]
+      ],
+      "remoteComplete": true
     },
     {
       "missionId": 14401,
@@ -1555,7 +1567,8 @@
       "difficulty": 250,
       "fixedAgentIds": [
         3019363
-      ]
+      ],
+      "remoteAccept": true
     },
     {
       "missionId": 14403,
@@ -1691,7 +1704,8 @@
       "difficulty": 250,
       "fixedAgentIds": [
         3019363
-      ]
+      ],
+      "remoteComplete": true
     },
     {
       "missionId": 14407,
@@ -1704,7 +1718,8 @@
       "difficulty": 250,
       "fixedAgentIds": [
         3019363
-      ]
+      ],
+      "remoteAccept": true
     },
     {
       "missionId": 14413,
@@ -2384,7 +2399,8 @@
       "difficulty": 500,
       "fixedAgentIds": [
         3019372
-      ]
+      ],
+      "remoteAccept": true
     },
     {
       "missionId": 14511,
@@ -2465,7 +2481,8 @@
       "difficulty": 500,
       "fixedAgentIds": [
         3019372
-      ]
+      ],
+      "remoteComplete": true
     },
     {
       "missionId": 14553,
@@ -2520,7 +2537,8 @@
       "difficulty": 500,
       "fixedAgentIds": [
         3019372
-      ]
+      ],
+      "remoteComplete": true
     },
     {
       "missionId": 14558,
@@ -2644,7 +2662,8 @@
       "difficulty": 500,
       "fixedAgentIds": [
         3019372
-      ]
+      ],
+      "remoteAccept": true
     },
     {
       "missionId": 14599,
@@ -2839,7 +2858,8 @@
       "difficulty": 500,
       "fixedAgentIds": [
         3019372
-      ]
+      ],
+      "remoteComplete": true
     },
     {
       "missionId": 14610,
@@ -2903,7 +2923,8 @@
       "difficulty": 500,
       "fixedAgentIds": [
         3019372
-      ]
+      ],
+      "remoteComplete": true
     },
     {
       "missionId": 14612,
@@ -2967,7 +2988,8 @@
       "difficulty": 500,
       "fixedAgentIds": [
         3019372
-      ]
+      ],
+      "remoteComplete": true
     },
     {
       "missionId": 14613,
@@ -3129,7 +3151,9 @@
       "difficulty": 500,
       "fixedAgentIds": [
         3019372
-      ]
+      ],
+      "remoteAccept": true,
+      "remoteComplete": true
     },
     {
       "missionId": 14827,
@@ -4064,7 +4088,8 @@
       "difficulty": 500,
       "fixedAgentIds": [
         3019406
-      ]
+      ],
+      "remoteComplete": true
     },
     {
       "missionId": 14627,
@@ -4121,7 +4146,9 @@
       "difficulty": 500,
       "fixedAgentIds": [
         3019406
-      ]
+      ],
+      "remoteAccept": true,
+      "remoteComplete": true
     },
     {
       "missionId": 14628,
@@ -4269,7 +4296,8 @@
       "difficulty": 500,
       "fixedAgentIds": [
         3019406
-      ]
+      ],
+      "remoteComplete": true
     },
     {
       "missionId": 14633,
@@ -4282,7 +4310,8 @@
       "difficulty": 500,
       "fixedAgentIds": [
         3019406
-      ]
+      ],
+      "remoteAccept": true
     },
     {
       "missionId": 14645,
@@ -4396,7 +4425,8 @@
       "difficulty": 500,
       "fixedAgentIds": [
         3019407
-      ]
+      ],
+      "remoteAccept": true
     },
     {
       "missionId": 14647,
@@ -4578,7 +4608,9 @@
       "difficulty": 500,
       "fixedAgentIds": [
         3019407
-      ]
+      ],
+      "remoteAccept": true,
+      "remoteComplete": true
     },
     {
       "missionId": 14838,
@@ -4653,7 +4685,8 @@
       "difficulty": 500,
       "fixedAgentIds": [
         3019407
-      ]
+      ],
+      "remoteAccept": true
     },
     {
       "missionId": 14839,
@@ -4832,7 +4865,8 @@
       "difficulty": 500,
       "fixedAgentIds": [
         3019407
-      ]
+      ],
+      "remoteComplete": true
     },
     {
       "missionId": 14843,
@@ -4962,7 +4996,8 @@
       "difficulty": 500,
       "fixedAgentIds": [
         3019407
-      ]
+      ],
+      "remoteAccept": true
     },
     {
       "missionId": 14862,
@@ -5570,7 +5605,8 @@
       "difficulty": 500,
       "fixedAgentIds": [
         3019415
-      ]
+      ],
+      "remoteAccept": true
     },
     {
       "missionId": 14746,
@@ -5658,7 +5694,8 @@
       "difficulty": 500,
       "fixedAgentIds": [
         3019409
-      ]
+      ],
+      "remoteComplete": true
     },
     {
       "missionId": 14819,
@@ -5755,7 +5792,9 @@
       "difficulty": 500,
       "fixedAgentIds": [
         3019409
-      ]
+      ],
+      "remoteAccept": true,
+      "remoteComplete": true
     },
     {
       "missionId": 14820,
@@ -5812,7 +5851,9 @@
       "difficulty": 500,
       "fixedAgentIds": [
         3019409
-      ]
+      ],
+      "remoteAccept": true,
+      "remoteComplete": true
     },
     {
       "missionId": 14821,
@@ -5825,7 +5866,8 @@
       "difficulty": 500,
       "fixedAgentIds": [
         3019409
-      ]
+      ],
+      "remoteAccept": true
     },
     {
       "missionId": 14822,
@@ -5895,7 +5937,8 @@
       "difficulty": 500,
       "fixedAgentIds": [
         3019412
-      ]
+      ],
+      "remoteAccept": true
     },
     {
       "missionId": 14888,
@@ -6401,7 +6444,8 @@
       "difficulty": 500,
       "fixedAgentIds": [
         3019414
-      ]
+      ],
+      "remoteComplete": true
     },
     {
       "missionId": 14896,
@@ -7229,7 +7273,8 @@
       "difficulty": 500,
       "fixedAgentIds": [
         3019411
-      ]
+      ],
+      "remoteComplete": true
     },
     {
       "missionId": 14854,
@@ -7261,7 +7306,9 @@
       "difficulty": 500,
       "fixedAgentIds": [
         3019411
-      ]
+      ],
+      "remoteAccept": true,
+      "remoteComplete": true
     },
     {
       "missionId": 14855,
@@ -7318,7 +7365,9 @@
       "difficulty": 500,
       "fixedAgentIds": [
         3019411
-      ]
+      ],
+      "remoteAccept": true,
+      "remoteComplete": true
     },
     {
       "missionId": 14856,
@@ -7352,7 +7401,9 @@
       "difficulty": 500,
       "fixedAgentIds": [
         3019411
-      ]
+      ],
+      "remoteAccept": true,
+      "remoteComplete": true
     },
     {
       "missionId": 14932,
@@ -7365,7 +7416,8 @@
       "difficulty": 500,
       "fixedAgentIds": [
         3019411
-      ]
+      ],
+      "remoteAccept": true
     },
     {
       "missionId": 14934,
@@ -7846,7 +7898,8 @@
       "difficulty": 500,
       "fixedAgentIds": [
         3019443
-      ]
+      ],
+      "remoteComplete": true
     },
     {
       "missionId": 14965,
@@ -7906,7 +7959,8 @@
       "difficulty": 500,
       "fixedAgentIds": [
         3019443
-      ]
+      ],
+      "remoteAccept": true
     },
     {
       "missionId": 14966,
@@ -7983,7 +8037,8 @@
       "difficulty": 500,
       "fixedAgentIds": [
         3019443
-      ]
+      ],
+      "remoteComplete": true
     },
     {
       "missionId": 15015,
@@ -8355,7 +8410,8 @@
       "difficulty": 250,
       "fixedAgentIds": [
         3019458
-      ]
+      ],
+      "remoteComplete": true
     },
     {
       "missionId": 15056,
@@ -8440,7 +8496,8 @@
       "difficulty": 250,
       "fixedAgentIds": [
         3019458
-      ]
+      ],
+      "remoteAccept": true
     },
     {
       "missionId": 15057,
@@ -8590,7 +8647,8 @@
       "difficulty": 250,
       "fixedAgentIds": [
         3019459
-      ]
+      ],
+      "remoteComplete": true
     },
     {
       "missionId": 15062,
@@ -8663,7 +8721,8 @@
       "difficulty": 250,
       "fixedAgentIds": [
         3019458
-      ]
+      ],
+      "remoteComplete": true
     },
     {
       "missionId": 15063,
@@ -8749,7 +8808,8 @@
       "difficulty": 250,
       "fixedAgentIds": [
         3019458
-      ]
+      ],
+      "remoteAccept": true
     },
     {
       "missionId": 15064,
@@ -8936,7 +8996,8 @@
       "difficulty": 250,
       "fixedAgentIds": [
         3019459
-      ]
+      ],
+      "remoteAccept": true
     },
     {
       "missionId": 15066,
@@ -9265,7 +9326,8 @@
       "difficulty": 250,
       "fixedAgentIds": [
         3019460
-      ]
+      ],
+      "remoteComplete": true
     },
     {
       "missionId": 15034,
@@ -9294,7 +9356,8 @@
       "difficulty": 250,
       "fixedAgentIds": [
         3019460
-      ]
+      ],
+      "remoteComplete": true
     },
     {
       "missionId": 15035,
@@ -9345,7 +9408,9 @@
       "difficulty": 250,
       "fixedAgentIds": [
         3019460
-      ]
+      ],
+      "remoteAccept": true,
+      "remoteComplete": true
     },
     {
       "missionId": 15036,
@@ -9413,7 +9478,9 @@
       "difficulty": 250,
       "fixedAgentIds": [
         3019460
-      ]
+      ],
+      "remoteAccept": true,
+      "remoteComplete": true
     },
     {
       "missionId": 15037,
@@ -9466,7 +9533,9 @@
       "difficulty": 250,
       "fixedAgentIds": [
         3019460
-      ]
+      ],
+      "remoteAccept": true,
+      "remoteComplete": true
     },
     {
       "missionId": 15038,
@@ -9539,7 +9608,9 @@
       "difficulty": 250,
       "fixedAgentIds": [
         3019460
-      ]
+      ],
+      "remoteAccept": true,
+      "remoteComplete": true
     },
     {
       "missionId": 15039,
@@ -9591,6 +9662,7 @@
       "fixedAgentIds": [
         3019460
       ],
+      "remoteAccept": true,
       "itemReward": {
         "types": [
           32414
@@ -9666,6 +9738,7 @@
       "fixedAgentIds": [
         3019460
       ],
+      "remoteAccept": true,
       "itemReward": {
         "types": [
           32414
@@ -9897,7 +9970,8 @@
       "difficulty": 250,
       "fixedAgentIds": [
         3019461
-      ]
+      ],
+      "remoteComplete": true
     },
     {
       "missionId": 15047,
@@ -10009,7 +10083,8 @@
       "difficulty": 250,
       "fixedAgentIds": [
         3019461
-      ]
+      ],
+      "remoteAccept": true
     },
     {
       "missionId": 15058,

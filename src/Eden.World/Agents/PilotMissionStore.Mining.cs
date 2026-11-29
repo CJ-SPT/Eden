@@ -66,10 +66,22 @@ internal sealed partial class PilotMissionStore
     internal static void RequireMiningAccess(WorldAction world, long deposit, long pilot, long now) =>
         RequireMiningAccess(world.Set<SavedMission>().Find(MissionMiningRules.MissionId(deposit)), pilot, now);
 
-    internal static void MiningDepleted(WorldDbContext world, long deposit)
+    internal static void MiningDepleted(WorldDbContext world, CatalogDbContext catalog, long deposit)
     {
         var mission = world.Set<SavedMission>().Find(MissionMiningRules.MissionId(deposit))!;
-        mission.ObjectiveComplete = !MissionDeposits(world.Set<WorldAsteroid>(), mission.Id).Any(a => a.Quantity > 0);
+        UpdateMiningObjective(new SqlWorldAction(world), catalog, mission);
+    }
+
+    private static bool MiningDepositsDepleted(WorldAction world, SavedMission mission) =>
+        !MissionDeposits(world.Set<WorldAsteroid>(), mission.Id).Any(a => a.Quantity > 0);
+
+    private static void UpdateMiningObjective(WorldAction world, CatalogDbContext catalog, SavedMission mission)
+    {
+        if (MiningDepositsDepleted(world, mission))
+        {
+            var profile = MissionCatalog.Find(catalog, mission.MissionId);
+            mission.ObjectiveComplete = !profile.MiningCombatRequired || EnemiesComplete(world, mission, profile);
+        }
     }
 
     internal static void MiningProgress(WorldAction world, CatalogDbContext catalog, long deposit, bool depleted, long now)
@@ -79,16 +91,14 @@ internal sealed partial class PilotMissionStore
         {
             if (depleted)
             {
-                mission.ObjectiveComplete = !MissionDeposits(world.Set<WorldAsteroid>(), mission.Id).Any(a => a.Quantity > 0);
+                UpdateMiningObjective(world, catalog, mission);
             }
             return;
         }
         var profile = MissionCatalog.Find(catalog, mission.MissionId);
         if (profile.Definition.Mining)
         {
-            mission.ObjectiveComplete =
-                !profile.Definition.EpicArcId.HasValue
-                || depleted && !MissionDeposits(world.Set<WorldAsteroid>(), mission.Id).Any(a => a.Quantity > 0);
+            mission.ObjectiveComplete = !profile.Definition.EpicArcId.HasValue || depleted && MiningDepositsDepleted(world, mission);
             return;
         }
         SpawnTriggeredWaves(world, catalog, mission, profile, MissionWaveTrigger.Mining, 0, now);

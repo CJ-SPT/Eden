@@ -74,10 +74,11 @@ internal sealed partial class PilotMissionStore
             ? []
             : ProfilesForAgent(catalog, agent, level, storyline)
                 .Where(p => p.Definition.Chain is null || world is EconomyTransaction)
+                .Where(p => !p.MiningCombatRequired || world is EconomyTransaction)
                 .Where(p => p.Kind != MissionKind.Trade && p.Definition.ItemReward is null || world is EconomyTransaction)
                 .OrderBy(p => p.Definition.OfferOrder)
                 .ThenBy(p => p.Definition.Gates.IsEmpty ? 0 : 1)
-                .ThenBy(p => p.Definition.MissionId)
+                .ThenBy(p => p.Definition.PirateVariantOf ?? p.Definition.MissionId)
                 .ToArray();
         if (!special && continuation is null && profiles.Length == 0)
         {
@@ -91,7 +92,7 @@ internal sealed partial class PilotMissionStore
                 {
                     AgentType.Research => ResearchMissionProfile(world, catalog, pilot, agent, now),
                     AgentType.Career => CareerOfferProfile(world, catalog, pilot, agent, now),
-                    AgentType.EpicArc => EpicArcOfferProfile(world, catalog, pilot, agent, now),
+                    AgentType.EpicArc => throw new InvalidDataException("Choose the available epic arc stage before issuing an offer."),
                     _ => profiles[sequence % profiles.Length],
                 }
             );
@@ -128,11 +129,16 @@ internal sealed partial class PilotMissionStore
             ? catalog.FindStation(agent.StationId!.Value) ?? throw new InvalidDataException("The agent's station is unavailable.")
             : null;
         var destination = station;
+        int? pickupStation = null;
         int? warzoneDestination =
             agent.Type == AgentType.FactionalWarfare
                 ? MilitiaDestination(world, catalog, station!.SolarSystemId, (MilitiaFaction)agent.FactionId!.Value, sequence)
                 : null;
-        if (profile.Kind == MissionKind.Courier && courierDestination is int selected)
+        if (profile.Definition.PickupFromRemoteStation)
+        {
+            pickupStation = NearbyCourierStation(catalog, station!, agent.CorporationId).Id;
+        }
+        else if (profile.Kind == MissionKind.Courier && courierDestination is int selected)
         {
             destination = catalog.RequireStation(selected);
         }
@@ -149,18 +155,7 @@ internal sealed partial class PilotMissionStore
         }
         else if (profile.Kind == MissionKind.Courier)
         {
-            var neighbors = catalog.GatesInSystem(station!.SolarSystemId).Select(g => g.DestinationSystemId).ToHashSet();
-            var destinations = catalog
-                .Stations()
-                .Where(s => s.Id != station.Id && neighbors.Contains(s.SolarSystemId))
-                .OrderByDescending(s => s.OwnerId == agent.CorporationId)
-                .ThenBy(s => s.Id)
-                .ToArray();
-            destination =
-                destinations.FirstOrDefault()
-                ?? catalog.StationsInSystem(station.SolarSystemId).FirstOrDefault(s => s.Id != station.Id)
-                ?? NearestCourierDestination(catalog, station, agent.CorporationId)
-                ?? throw new InvalidDataException("This agent has no supported courier destination.");
+            destination = NearbyCourierStation(catalog, station!, agent.CorporationId);
         }
         long serial = world.Next("WorldMission");
         var space = profile.Kind == MissionKind.Courier && destination is not null ? null : agent.Space;
@@ -179,6 +174,7 @@ internal sealed partial class PilotMissionStore
             OfferedAt = now,
             ExpiresAt = Deadline(profile, now),
             DestinationStation = destination?.Id ?? 0,
+            PickupStation = pickupStation,
             SystemId = systemId,
             X = position.X,
             Y = position.Y,
@@ -203,7 +199,21 @@ internal sealed partial class PilotMissionStore
         return row;
     }
 
-    private static CatalogStationDefinition? NearestCourierDestination(CatalogDbContext catalog, CatalogStationDefinition origin, int owner)
+    private static CatalogStationDefinition NearbyCourierStation(CatalogDbContext catalog, CatalogStationDefinition origin, int owner)
+    {
+        var neighbors = catalog.GatesInSystem(origin.SolarSystemId).Select(g => g.DestinationSystemId).ToHashSet();
+        return catalog
+                .Stations()
+                .Where(station => station.Id != origin.Id && neighbors.Contains(station.SolarSystemId))
+                .OrderByDescending(station => station.OwnerId == owner)
+                .ThenBy(station => station.Id)
+                .FirstOrDefault()
+            ?? catalog.StationsInSystem(origin.SolarSystemId).FirstOrDefault(station => station.Id != origin.Id)
+            ?? NearestCourierStation(catalog, origin, owner)
+            ?? throw new InvalidDataException("This agent has no supported courier destination.");
+    }
+
+    private static CatalogStationDefinition? NearestCourierStation(CatalogDbContext catalog, CatalogStationDefinition origin, int owner)
     {
         var distances = Distances(catalog, origin.SolarSystemId);
         return catalog
@@ -239,7 +249,7 @@ internal sealed partial class PilotMissionStore
             return MissionCatalog.ForMilitia(catalog, agent).Where(profile => profile.AvailableTo(agent));
         }
         var kind = MissionRules.KindForDivision(agent.DivisionId);
-        return MissionCatalog
+        var profiles = MissionCatalog
             .ForLevel(catalog, level, storyline)
             .Where(profile =>
                 (storyline || profile.Kind == kind)
@@ -248,6 +258,11 @@ internal sealed partial class PilotMissionStore
                 && (profile.Definition.Chain is null || profile.Definition.Chain.PreviousMissionId == 0)
                 && MissionCatalog.ChainAvailable(catalog, profile, agent)
             );
+        return kind == MissionKind.Mining && !storyline
+            ? profiles
+                .GroupBy(p => p.Definition.PirateVariantOf ?? p.Definition.MissionId)
+                .Select(group => group.MaxBy(p => p.Definition.PirateVariantOf.HasValue)!)
+            : profiles;
     }
 
     private static int MilitiaDestination(WorldAction world, CatalogDbContext catalog, int start, MilitiaFaction faction, int sequence)
@@ -288,7 +303,8 @@ internal sealed partial class PilotMissionStore
         long bonusShare = bonus / count;
         long lpShare = mission.LoyaltyPoints / count;
         double standingShare = mission.CorporationFraction / count;
-        bool splitAgentGain = !mission.Storyline && mission.CorporationFraction > 0;
+        double agentGain = MissionStandingRules.GrantsAgentStandingOnCompletion(agent.Type) ? mission.CorporationFraction : 0;
+        bool splitAgentGain = !mission.Storyline && agentGain > 0;
         foreach (long recipient in sharers)
         {
             Credit(world, recipient, agent, mission, now, iskShare, bonusShare, lpShare);
@@ -338,7 +354,7 @@ internal sealed partial class PilotMissionStore
             world,
             pilot.Id,
             agent.Id,
-            splitAgentGain ? standingShare : mission.CorporationFraction,
+            splitAgentGain ? standingShare : agentGain,
             now,
             corporation,
             mission.SystemId,
@@ -456,7 +472,7 @@ internal sealed partial class PilotMissionStore
 
     private long? Progress(WorldAction world, CatalogDbContext catalog, Pilot pilot, CatalogAgent agent, int level, long now)
     {
-        if (agent.FactionId is not int faction || level > 4)
+        if (agent.FactionId is not int faction || agent.SystemId is not int system || level > 4)
         {
             return null;
         }
@@ -477,12 +493,11 @@ internal sealed partial class PilotMissionStore
         {
             return null;
         }
-        // Native storyline agents are level one. The offer inherits the regular mission level.
+        // Native storyline agents are level one. The offer inherits the completed mission's level.
         var active = world.Filter<SavedMission>(m => m.PilotId == pilot.Id && m.ClosedAt == null).ToArray();
         var busy = active.Where(m => !Expire(world, catalog, m, now)).Select(m => m.AgentId).ToHashSet();
-        var distances = Distances(catalog, agent.SystemId!.Value);
-        bool highSecurity =
-            (catalog.Read(CatalogData.Client.Systems, (long)agent.SystemId.Value)?.SecurityStatus ?? 0) >= CrimewatchRules.HighSecurity;
+        var distances = Distances(catalog, system);
+        bool highSecurity = (catalog.Read(CatalogData.Client.Systems, (long)system)?.SecurityStatus ?? 0) >= CrimewatchRules.HighSecurity;
         var next = directory
             .Agents()
             .Where(a =>

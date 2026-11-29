@@ -33,25 +33,33 @@ KNOWN_BLOCKERS = {
     15552: 'Requires level-five storyline reward policy',
 }
 
-# Reviewed standalone mining pockets. The other mining dungeons contain
-# scripted encounters, chain stages or duplicate content for the same pocket.
+# Reviewed standalone mining records. Alternate records for the same
+# pockets need an explicit binding, and scripted or chained pockets need their own evidence.
 MINING_MISSIONS = {
     4800, 4801, 4802, 4803, 4804, 4805, 4806, 4807, 4808, 4809, 4810, 4811, 4812, 4813, 4814,
     4859, 4862, 4863, 4864, 4865, 4866, 4884, 13822,
 }
 
+# The four variants in CCP's Incarna pirate-agent expansion.
+MINING_PIRATE_VARIANTS = {15600: 4813, 15601: 4811, 15602: 4803, 15603: 4861}
+MINING_PIRATE_VARIANT_LIFETIME_MINUTES = 7 * 24 * 60
+DRONE_GAS_MINING_MISSIONS = {4860: 2476, 4861: 2475, 4868: 2476, 15603: 2475}
+
 # Complete, unambiguous native sequences. The first three reports independently
 # describe each part; Hauling Fur's numbered records and next-mission messages
 # identify its sequence, under the University's general mission-chain contract.
+TIDINGS_OF_CONFLICT_ROOT = 1382
 COURIER_CHAINS = [
-    ('Save the Trees', 'Save_the_Trees', 215978, 500002,
+    ('Save the Trees', 'Save_the_Trees', 215978, 500002, 1,
      [(4838, 45, True), (4839, 28972, True), (4840, 28973, False)]),
-    ('Hauling Fur', 'Missions', 230834, 500004,
+    ('Hauling Fur', 'Missions', 230834, 500004, 1,
      [(4841, 11068, True), (4842, 2653, False), (4843, 28975, True)]),
-    ('Hunting a Heretic', 'Hunting_a_Heretic', 192145, 500003,
+    ('Hunting a Heretic', 'Hunting_a_Heretic', 192145, 500003, 1,
      [(4844, 28827, True), (4845, 28996, False), (4846, 28886, True)]),
-    ('For the Troops', 'For_the_Troops', 231115, 500001,
+    ('For the Troops', 'For_the_Troops', 231115, 500001, 1,
      [(4847, 2610, False), (4849, 28995, False), (4853, 22208, False)]),
+    ('Tidings of Conflict', 'Making_Money_with_Hauling_-_Level_4_Cargo_Missions', 231079, 500002, 4,
+     [(TIDINGS_OF_CONFLICT_ROOT, 3814, False), (1383, 3814, True)]),
 ]
 
 
@@ -154,7 +162,8 @@ def delivery_rejection(mission, name, volume, reviewed_chain=False):
 
 def courier_chain_definitions(db):
     definitions = []
-    for family, report, revision, faction, parts in COURIER_CHAINS:
+    for family, report, revision, faction, level, parts in COURIER_CHAINS:
+        root = parts[0][0]
         for index, (mid, cargo_type, singleton) in enumerate(parts):
             mission = source(db, 'client/missions', mid)
             sde = source(db, 'sde/missions', mid) or {}
@@ -163,22 +172,94 @@ def courier_chain_definitions(db):
             item = source(db, 'client/types', cargo_type) or {}
             volume = item.get('volume', 0) * cargo.get('objectiveQuantity', 0)
             next_message = any('nextmission' in k for k in (mission or {}).get('messages', {}))
-            if (not mission or not name.startswith(family) or f'({index + 1} of {len(parts)})' not in name
+            part = f'({index + 1} of {len(parts)})'
+            # Tidings binds its two numbered native records without a next-mission message.
+            if (not mission or not name.startswith(family) or part not in name
                     or mission['contentTemplate'] != 'agent.missionTemplatizedContent_BasicCourierMission'
                     or mission.get('factionID') != faction or mission.get('corporationID')
                     or cargo != dict(objectiveTypeID=cargo_type, objectiveQuantity=1, objectiveSingleton=int(singleton))
-                    or next_message != (index < len(parts) - 1)
+                    or next_message != (index < len(parts) - 1 and root != TIDINGS_OF_CONFLICT_ROOT)
                     or not 0 < volume <= 320 or delivery_rejection(mission, name, volume, reviewed_chain=True)):
                 raise ValueError(f'Unreviewed courier chain part {mid}: {family}')
-            definitions.append(dict(missionId=mid, level=1, difficulty=500, storyline=False, offerOrder=1,
-                                    source='https://wiki.eveuniversity.org/' + report,
-                                    sourceRevision=f'oldid={revision}; build-3662168 numbered chain and cargo', waves=[],
-                                    chain=dict(rootMissionId=parts[0][0], previousMissionId=parts[index - 1][0] if index else 0,
-                                               nextMissionId=parts[index + 1][0] if index < len(parts) - 1 else 0)))
+            if (root == TIDINGS_OF_CONFLICT_ROOT and (name != f'{family} {part}' or mission.get('agentTypeID')
+                    or mission.get('expirationTime') != 10080 or mission.get('hasStandingRewards') != 1)):
+                raise ValueError(f'Unreviewed Tidings of Conflict metadata for mission {mid}')
+            definition = dict(missionId=mid, level=level, difficulty=500, storyline=False, offerOrder=1,
+                              source='https://wiki.eveuniversity.org/' + report,
+                              sourceRevision=f'oldid={revision}; build-3662168 numbered chain and cargo', waves=[],
+                              chain=dict(rootMissionId=root, previousMissionId=parts[index - 1][0] if index else 0,
+                                         nextMissionId=parts[index + 1][0] if index < len(parts) - 1 else 0))
+            if mid == TIDINGS_OF_CONFLICT_ROOT:
+                definition['pickupFromRemoteStation'] = True
+            definitions.append(definition)
     return definitions
 
 
-def mining_definition(db, mission_id, mission):
+def war_situation_definitions(db, group):
+    root, finale = 1384, 1388
+    minmatar, amarr = 500002, 500003
+    battleship = 667
+    # Akip's two reports give exact rosters. The distances are the room-local
+    # pinned guard anchors, and EVE-Survival confirms the final gate's kill lock.
+    scout = [group('Imperial Navy Soldier', 4, 31624), group('Imperial Navy Maller', 2, 31624),
+             group('Imperial Navy Apocalypse', 2, 31624, npc_group=battleship)]
+    approach = [group('Imperial Navy Scout', 1, 34903), group('Imperial Navy Crucifer', 2, 34903),
+                group('Imperial Navy Maller', 3, 34903), group('Imperial Navy Armageddon', 1, 34903, npc_group=battleship),
+                group('Imperial Navy Gamma I Support Frigate', 1, 34903), group('Imperial Navy Gamma II Support Frigate', 1, 34903)]
+    quarters = [group('Imperial Navy Scout', 1, 43681), group('Imperial Navy Soldier', 5, 43681),
+                group('Imperial Navy Maller', 4, 43681), group('Imperial Navy Apocalypse', 2, 43681, npc_group=battleship),
+                group("General 'Buck' Turgidson", 1, 43681, lootTypeId=20374, lootQuantity=1)]
+    # Dungeon 401 uses its acceleration gate itself as the lobby arrival anchor.
+    parts = [
+        (root, 401, [(16956, 748600, 17831), (16957, 748603, 10124)], [748600],
+         [(748605, 16751, [28412, 30848, 28557])], [scout]),
+        (finale, 404, [(16958, 748608, 10124), (16959, 748609, 10124), (16960, 748617, 10124)], [748607, 748610],
+         [(748616, 16751, [32036, 31474, 29895, 28081]), (748625, 16748, [28557, 30219, 28412, 29732, 28847])],
+         [approach, quarters]),
+    ]
+    definitions = []
+    for index, (mid, dungeon_id, rooms, gates, guards, waves) in enumerate(parts, 1):
+        mission = source(db, 'client/missions', mid) or {}
+        name = (source(db, 'sde/missions', mid) or {}).get('name', {}).get('en')
+        if (name != f'War Situation ({index} of 2)' or mission.get('factionID') != minmatar
+                or mission.get('contentTemplate') != 'agent.missionTemplatizedContent_BasicKillMission'
+                or mission.get('killMission') != dict(dungeonID=dungeon_id, objectiveQuantity=0)
+                or mission.get('expirationTime') != 10080 or mission.get('hasStandingRewards') != 1
+                or mission.get('corporationID') or mission.get('agentTypeID')):
+            raise ValueError(f'Unreviewed War Situation mission {mid}')
+        dungeon = source(db, 'client/dungeons', dungeon_id) or {}
+        native_rooms = dungeon.get('rooms', {})
+        if (dungeon.get('difficulty') != 4 or dungeon.get('factionID') != amarr
+                or dungeon.get('entryObjectID') != rooms[0][1] or set(native_rooms) != {str(rid) for rid, _, _ in rooms}
+                or dungeon.get('connections') != [dict(fromObjectID=gate) for gate in gates]):
+            raise ValueError(f'Unreviewed War Situation layout for mission {mid}')
+        for rid, entry, type_id in rooms:
+            if native_rooms[str(rid)]['objects'].get(str(entry), {}).get('typeID') != type_id:
+                raise ValueError(f'Wrong War Situation room entry for mission {mid}')
+        for (rid, _, _), gate in zip(rooms, gates):
+            if native_rooms[str(rid)]['objects'].get(str(gate), {}).get('typeID') != 17831:
+                raise ValueError(f'Wrong War Situation gate for mission {mid}')
+        for (rid, _, _), (object_id, type_id, groupings) in zip(rooms[1:], guards):
+            anchor = native_rooms[str(rid)]['objects'].get(str(object_id), {})
+            entities = sorted(anchor.get('entities', {}).values(), key=lambda entity: entity['entityID'])
+            if (anchor.get('typeID') != type_id or [entity['npcGroupingID'] for entity in entities] != groupings
+                    or any(entity['triggerSpawn'] != 0 for entity in entities)
+                    or object_id == 748625 and anchor.get('objectNameID') != 187689):
+                raise ValueError(f'Unreviewed War Situation guard or structure for mission {mid}')
+        definitions.append(dict(
+            missionId=mid, level=4, difficulty=500, storyline=False, offerOrder=1,
+            source='https://wiki.eveuniversity.org/War_Situation',
+            sourceRevision='oldid=193407; Akip EVE Info 279/280; EVE-Survival 2017-06-07; build-3662168',
+            rooms=[dict(roomId=rid, entryObjectId=entry) for rid, entry, _ in rooms],
+            gates=[dict(fromObjectId=gate, destinationRoomId=room[0], requiresClear=gate == 748610)
+                   for gate, room in zip(gates, rooms[1:])],
+            structures=[dict(objectId=guards[-1][0], required=True)],
+            waves=[dict(roomId=room[0], groups=groups) for room, groups in zip(rooms[1:], waves)],
+            chain=dict(rootMissionId=root, previousMissionId=0 if mid == root else root, nextMissionId=finale if mid == root else 0)))
+    return definitions
+
+
+def mining_definition(db, mission_id, mission, waves=()):
     objective = mission['killMission']
     dungeon = source(db, 'client/dungeons', objective['dungeonID'])
     level = dungeon['difficulty']
@@ -187,13 +268,95 @@ def mining_definition(db, mission_id, mission):
         raise ValueError(f'Mining mission {mission_id} needs unsupported room or level handling')
     objects = next(iter(rooms.values()))['objects'].values()
     rocks = [o for o in objects if o.get('typeID') == objective['objectiveTypeID']]
-    if (not rocks or any(o.get('entities') for o in objects)
+    if (not rocks or any(o.get('entities') for o in objects) != bool(waves)
             or any(not o.get('position') or not 0 < o.get('radius', 0) == int(o['radius']) for o in rocks)
             or sum(o['radius'] for o in rocks) != objective['objectiveQuantity']):
         raise ValueError(f'Mining mission {mission_id} needs verified deposits or encounters')
     return dict(missionId=mission_id, level=level, difficulty=500, storyline=False, mining=True, deadspace=False,
                 source='build-3662168 client/missions and client/dungeons; Eden mining reward policy',
-                sourceRevision='3662168', waves=[])
+                sourceRevision='3662168', waves=list(waves))
+
+
+def mining_variant_definition(db, mission_id, mission, name, waves=()):
+    original_id = MINING_PIRATE_VARIANTS[mission_id]
+    original = source(db, 'client/missions', original_id) or {}
+    original_name = (source(db, 'sde/missions', original_id) or {}).get('name', {}).get('en')
+    metadata = {'nameID', 'messages', 'expirationTime'}
+    objective_fields = {'contentTemplate', 'hasStandingRewards', 'fixedLpRewardAlpha', 'fixedLpRewardOmega', 'killMission'}
+    messages = mission.get('messages', {})
+    if (name != original_name or mission.keys() - metadata != objective_fields or original.keys() - metadata != objective_fields
+            or mission.get('expirationTime') != MINING_PIRATE_VARIANT_LIFETIME_MINUTES
+            or original.get('expirationTime', MINING_PIRATE_VARIANT_LIFETIME_MINUTES) != MINING_PIRATE_VARIANT_LIFETIME_MINUTES
+            or any(mission[field] != original[field] for field in objective_fields)
+            or messages.keys() != original.get('messages', {}).keys() or any('nextmission' in key for key in messages)):
+        raise ValueError(f'Unreviewed pirate mining variant {mission_id} for mission {original_id}')
+    definition = mining_definition(db, mission_id, mission, waves)
+    definition.update(pirateVariantOf=original_id, source='https://www.eveonline.com/news/view/patch-notes-for-incarna-1-1',
+                      sourceRevision='Incarna availability and build-3662168 matching catalog objectives')
+    return definition
+
+
+def drone_gas_mining_definitions(db, group):
+    cargo = 28630  # Chartreuse Cytoserocin
+    rogue_drones = 500025
+    frigate, destroyer, cruiser = 805, 804, 803
+    # Use the 2009-08-23 player's complete five-wave count and hull mix. Let the
+    # known alternatives from the dated reports vary within each hull group.
+    rosters = [
+        [('Hunter Alvi/Silverfish Alvi/Devilfish Alvi/Barracuda Alvi', 2, frigate),
+         ('Shatter Alvior/Ripper Alvior', 1, destroyer)],
+        [('Infester Alvi/Splinter Alvi', 2, frigate)],
+        [('Destructor Alvum/Wrecker Alvum', 2, cruiser)],
+        [('Hunter Alvi/Devilfish Alvi/Barracuda Alvi', 2, frigate), ('Destructor Alvum/Wrecker Alvum', 1, cruiser)],
+        [('Shatter Alvior/Ripper Alvior', 2, destroyer)],
+    ]
+    # UniWiki reports five-minute intervals. Eden starts the first interval at
+    # room arrival and treats the reported optional fifth spawn as nonrequired.
+    interval_ticks = 5 * 60 * 10_000_000
+    grouping_ids = [2418, 1204, 1194, 1648, 2413]
+    sites = {
+        2475: (19552, 868509, 868508, 868514, 83479, 112502, 33112),
+        2476: (19553, 868521, 868520, 868526, 64174, 112507, 24500),
+    }
+    waves_by_site = {}
+    for dungeon_id, (room_id, entry, cloud, anchor, anchor_type, first_entity, distance) in sites.items():
+        dungeon = source(db, 'client/dungeons', dungeon_id) or {}
+        rooms = dungeon.get('rooms', {})
+        objects = {o['objectID']: o for o in rooms.get(str(room_id), {}).get('objects', {}).values()}
+        anchor_object = objects.get(anchor, {})
+        actors = sorted(anchor_object.get('entities', {}).values(), key=lambda e: e['entityID'])
+        expected = [dict(entityID=first_entity + i, npcGroupingID=npc_grouping, objectID=anchor, triggerSpawn=1)
+                    for i, npc_grouping in enumerate(grouping_ids)]
+        if (dungeon.get('difficulty') != 4 or dungeon.get('entryObjectID') != entry
+                or list(rooms) != [str(room_id)] or not objects.get(entry, {}).get('position')
+                or objects.get(cloud, {}).get('typeID') != cargo or anchor_object.get('typeID') != anchor_type
+                or not anchor_object.get('position') or actors != expected or dungeon.get('connections')
+                or {oid for oid, obj in objects.items() if obj.get('entities')} != {anchor}):
+            raise ValueError(f'Unreviewed Like Drones to a Cloud pocket {dungeon_id}')
+        waves_by_site[dungeon_id] = [
+            dict(trigger='RoomArrivalDelay', delayTicks=index * interval_ticks,
+                 groups=[group(name, count, distance, npc_group=hull_group, enemyFaction=rogue_drones, required=index < len(rosters))
+                         for name, count, hull_group in roster])
+            for index, roster in enumerate(rosters, 1)
+        ]
+
+    definitions = []
+    for mission_id, dungeon_id in DRONE_GAS_MINING_MISSIONS.items():
+        mission = source(db, 'client/missions', mission_id) or {}
+        name = (source(db, 'sde/missions', mission_id) or {}).get('name', {}).get('en')
+        if (name != 'Like Drones to a Cloud'
+                or mission.get('contentTemplate') != 'agent.missionTemplatizedContent_BasicMiningMission'
+                or mission.get('killMission') != dict(dungeonID=dungeon_id, objectiveTypeID=cargo, objectiveQuantity=425)
+                or any(key in mission for key in ('nodeGraphID', 'clientObjectives', 'contentTags', 'initialAgentGiftTypeID'))
+                or any('nextmission' in key for key in mission.get('messages', {}))):
+            raise ValueError(f'Unreviewed Like Drones to a Cloud mission {mission_id}')
+        waves = waves_by_site[dungeon_id]
+        definition = (mining_variant_definition(db, mission_id, mission, name, waves) if mission_id in MINING_PIRATE_VARIANTS
+                      else mining_definition(db, mission_id, mission, waves))
+        definition.update(source='https://wiki.eveuniversity.org/Like_Drones_to_a_Cloud',
+                          sourceRevision='oldid=212301; EVE-Survival reports 2009-08-23 and 2009-10-20; build-3662168')
+        definitions.append(definition)
+    return definitions
 
 
 def extend(db, missions, group):
@@ -283,6 +446,37 @@ def extend(db, missions, group):
                group('Seven Grunt/Seven Death Dealer/Seven Deathguard', 3, 40000, required=False),
                group('Seven Assassin/Seven Thug', 1, 55000),
                group('Olufami/Elena Gazky/Schmidt', 1, 55000)], deadspace=False)
+
+    def reports_carrier(mid, dungeon_id, name, distance, **flags):
+        objective = source(db, 'client/missions', mid)['killMission']
+        if objective != dict(dungeonID=dungeon_id, objectiveTypeID=3814, objectiveQuantity=1):
+            raise ValueError(f'Unreviewed Stop the Thief objective for mission {mid}')
+        return group(name, 1, distance, lootTypeId=objective['objectiveTypeID'],
+                     lootQuantity=objective['objectiveQuantity'], lootToPilotCargo=True, **flags)
+
+    # Preserve the pinned 25 km anchor and the exact escort counts of the dated level-two run.
+    encounter(913, 500021, 'Stop_the_Thief_(Level_2)', 191949,
+              [reports_carrier(913, 205, 'The Thief', 25000),
+               group('Mercenary Fighter', 5, 25000, required=False),
+               group('Mercenary Elite Fighter', 6, 25000, required=False)], deadspace=False)
+    missions[-1]['sourceRevision'] += '; EVE-Survival StoptheThief2 2012-07-27 23:54 UTC'
+    encounter(914, 500021, 'Stop_the_Thief_(Level_3)', 197207,
+              [reports_carrier(914, 206, 'The Thief', 25000),
+               group('Mercenary Commander', 5, 25000, required=False)], deadspace=False)
+    missions[-1]['sourceRevision'] += '; EVE-Survival StoptheThief3 2013-12-16 18:54 UTC'
+
+    # The opening Overlord summons the reinforcement. Only its leader carries the Reports.
+    overlord = group('Mercenary Overlord', 1, 23000)
+    encounter(915, 500021, 'Stop_the_Thief_(Level_4)', 229435,
+              [overlord, group('Mercenary Wingman', 6, 95000, required=False),
+               group('Mercenary Lieutenant', 4, 125500, required=False)], deadspace=False)
+    missions[-1]['sourceRevision'] += '; EVE-Survival StoptheThief4 2017-10-16 08:49 UTC'
+    missions[-1]['waves'].append(dict(
+        trigger='NpcDestroyed', deathTrigger=dict(sourceWave=0, npcTypeId=overlord['types'][0], killCount=1),
+        groups=[group('Mercenary Wingman', 4, 22500, required=False, nameId=118117),
+                group('Mercenary Commander', 6, 22500, required=False, nameId=118115),
+                group('Mercenary Overlord', 2, 22500, required=False, nameId=118116),
+                reports_carrier(915, 1970, 'Mercenary Overlord', 22500, nameId=118114)]))
 
     # Each pair shares the full native kill objective and the same reported DED roster.
     for ids, dungeon_id, level, revision, roster in [
@@ -717,9 +911,11 @@ def extend(db, missions, group):
     missions.extend(courier_chain_definitions(db))
     missions.extend(trade_definitions(db))
     missions.extend(data_center_definitions(db))
+    missions.extend(drone_gas_mining_definitions(db, group))
+    missions.extend(war_situation_definitions(db, group))
     admitted = {m['missionId'] for m in missions}
     encounters = {tuple(sorted(source(db, 'client/missions', m['missionId'])['killMission'].items())): m
-                  for m in missions if m['waves']}
+                  for m in missions if m['waves'] and not m.get('mining') and not m.get('chain')}
     audit = []
     hulls = ship_types(db)
     militia = militia_mission_ids()
@@ -750,6 +946,9 @@ def extend(db, missions, group):
         elif template == 'BasicMiningMission':
             if mid in MINING_MISSIONS:
                 missions.append(mining_definition(db, mid, data))
+                reason = None
+            elif mid in MINING_PIRATE_VARIANTS:
+                missions.append(mining_variant_definition(db, mid, data, name))
                 reason = None
             else:
                 reason = 'Requires verified mining scripts, chain progression or a distinct pocket'
@@ -784,7 +983,9 @@ def extend(db, missions, group):
         else:
             reason = 'Requires another mission or agent lifecycle'
         audit.append(dict(missionId=mid, name=name, template=template, status='blocked' if reason else 'admitted',
-                          reason=reason or special_agent or ('Catalog mining deposits' if template == 'BasicMiningMission'
+                          reason=reason or special_agent or ('Reviewed pirate mining variant' if mid in MINING_PIRATE_VARIANTS
+                                            else 'Reviewed mining encounter' if mid in DRONE_GAS_MINING_MISSIONS
+                                            else 'Catalog mining deposits' if template == 'BasicMiningMission'
                                             else 'Catalog cargo or reviewed encounter')))
     return audit
 

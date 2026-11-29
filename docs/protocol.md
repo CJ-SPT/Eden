@@ -70,6 +70,19 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Agent missions and research
 
+- [War Situation](protocol/agents.md#war-situation--november-29-2026)
+- [Tidings of Conflict](protocol/agents.md#tidings-of-conflict--november-29-2026)
+- [Like Drones to a Cloud](protocol/agents.md#like-drones-to-a-cloud--november-29-2026)
+- [Pirate-agent mining variants](protocol/agents.md#pirate-agent-mining-variants--november-29-2026)
+- [Stop the Thief](protocol/agents.md#stop-the-thief--november-29-2026)
+- [Remote Epic Arc entry offers](protocol/agents.md#remote-epic-arc-entry-offers--november-29-2026)
+- [Confirming Epic Arc replays](protocol/agents.md#confirming-epic-arc-replays--november-29-2026)
+- [Authored mission dialogue](protocol/agents.md#authored-mission-dialogue--november-29-2026)
+- [Quit confirmation at mission agents](protocol/agents.md#quit-confirmation-at-mission-agents--november-29-2026)
+- [Repeat Epic Arc entry declines](protocol/agents.md#repeat-epic-arc-entry-declines--november-29-2026)
+- [Pirate Epic Arc decline and quit](protocol/agents.md#pirate-epic-arc-decline-and-quit--november-29-2026)
+- [Storyline progress and completion standings](protocol/agents.md#storyline-progress-and-completion-standings--november-29-2026)
+- [Epic Arc remote actions](protocol/agents.md#epic-arc-remote-actions--november-29-2026)
 - [Epic Arc branch acceptance](protocol/agents.md#epic-arc-branch-acceptance--november-29-2026)
 - [Fleet rewards for Epic Arc turn-ins](protocol/agents.md#fleet-rewards-for-epic-arc-turn-ins--november-29-2026)
 - [Fleet shares of mission agent standing](protocol/agents.md#fleet-shares-of-mission-agent-standing--november-29-2026)

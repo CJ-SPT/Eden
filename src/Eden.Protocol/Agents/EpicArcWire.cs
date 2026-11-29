@@ -9,6 +9,30 @@ internal sealed record EpicArcJournalChanged() : PilotNotification("OnEpicJourna
     public override object?[] Arguments => [];
 }
 
+// Build 3662168 appConst.agentDialogueButtonYes and agentDialogueButtonNo.
+internal enum EpicArcReplayChoice
+{
+    Yes = 18,
+    No = 19,
+}
+
+internal readonly record struct EpicArcReplayAction(long CompletedOfferId, EpicArcReplayChoice Choice)
+{
+    internal object?[] Button() => [checked(CompletedOfferId * MissionRules.ActionStride + (int)Choice), (int)Choice];
+
+    internal static EpicArcReplayAction? Read(long token)
+    {
+        long completed = token / MissionRules.ActionStride;
+        var choice = (EpicArcReplayChoice)(token % MissionRules.ActionStride);
+        return completed > 0 && choice is EpicArcReplayChoice.Yes or EpicArcReplayChoice.No ? new(completed, choice) : null;
+    }
+}
+
+internal sealed record EpicArcReplayKeywords(long PilotId) : BlueModel
+{
+    public override object ToBlue() => new Dictionary<string, object?> { ["player"] = PilotId };
+}
+
 internal sealed record EpicArcStatusReply(IReadOnlyList<EpicArcProgress> Status) : BlueModel
 {
     public override object ToBlue() =>

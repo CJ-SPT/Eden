@@ -23,6 +23,126 @@ namespace Eden.Protocol.Tests.Agents;
 public sealed class MissionProtocolTests
 {
     [Theory]
+    [InlineData(MissionAction.Decline, 127516L, "missionDeclined", MissionState.Declined)]
+    [InlineData(MissionAction.Quit, 127517L, "missionQuit", MissionState.Quit)]
+    public void CombatOfferAndAbandonmentUseAuthoredDialogue(
+        MissionAction abandonment,
+        long outcomeMessage,
+        string outcomeFlag,
+        MissionState outcomeState
+    )
+    {
+        // Pinned Attack the Angel Hideout has separate briefing, offer, decline and quit messages.
+        const int contentId = 1084;
+        const long pilotId = MissionFixture.PilotId;
+        const long agentId = MissionFixture.AgentId;
+        using MissionFixture f = new(
+            level: 2,
+            division: MissionRules.SecurityDivision,
+            live: true,
+            configure: catalog => catalog.Database.ExecuteSqlRaw("DELETE FROM SourceRecord WHERE Dataset='client/missions' AND Key<>'1084'")
+        );
+        using (var action = LiveWorld.Find(f.Db.Path)!.Economy.Begin(new(pilots: [pilotId])))
+        {
+            action.Add(
+                new SavedNpcStanding
+                {
+                    PilotId = pilotId,
+                    SourceId = agentId,
+                    Value = 8,
+                }
+            );
+            action.Commit();
+        }
+
+        string service = $"@agent:{agentId}";
+        var offered = Conversation(f.Call(service, "DoAction", [(long)MissionAction.Request]));
+        Assert.Equal(new object?[] { 127523L, (long)contentId }, BlueRead.Tuple(offered.Message, 2));
+        Assert.Equal(true, offered.Last["missionOffered"]);
+        var offer = Assert.Single(f.Missions.Journal(pilotId));
+        Assert.Equal(contentId, offer.MissionId);
+        Assert.Equal(127515, offer.BriefingId);
+        if (abandonment == MissionAction.Quit)
+        {
+            f.Accept(offer);
+        }
+
+        long token = offer.Id * MissionRules.ActionStride + (int)abandonment;
+        var result = f.Call(service, "DoAction", [token]);
+        if (abandonment == MissionAction.Quit)
+        {
+            result = Assert.IsType<PilotCallResult.ClientCall>(result).Dialog.Complete(true);
+        }
+        var terminal = Conversation(result);
+        Assert.Equal(new object?[] { outcomeMessage, (long)contentId }, BlueRead.Tuple(terminal.Message, 2));
+        Assert.Equal(true, terminal.Last[outcomeFlag]);
+        Assert.Equal(outcomeState, f.Missions.Current(pilotId, agentId)!.State);
+        Assert.Empty(f.Missions.Journal(pilotId));
+    }
+
+    [Fact]
+    public void StorylineCourierDialogueDistinguishesAcceptanceReopeningAndCompletion()
+    {
+        // The pinned Evacuation storyline supplies a distinct line for each conversation phase.
+        const int contentId = 15312;
+        const long pilotId = MissionFixture.PilotId;
+        const long agentId = MissionFixture.StorylineId;
+        using MissionFixture f = new(live: true);
+        var live = LiveWorld.Find(f.Db.Path)!;
+        using (var action = live.Economy.Begin(new(pilots: [pilotId])))
+        {
+            action.Add(
+                new SavedMission
+                {
+                    PilotId = pilotId,
+                    AgentId = agentId,
+                    MissionId = contentId,
+                    Level = 3,
+                    Storyline = true,
+                    State = MissionState.Offered,
+                    OfferedAt = f.Clock.Now,
+                    ExpiresAt = f.Clock.Now + MissionRules.OfferLifetime.Ticks,
+                    DestinationStation = MissionFixture.DestinationId,
+                    SystemId = 30000144,
+                }
+            );
+            action.Commit();
+        }
+
+        string service = $"@agent:{agentId}";
+        MissionOffer mission = Assert.Single(f.Missions.Journal(pilotId));
+        var offered = Conversation(f.Call(service, "DoAction", [null]));
+        Assert.Equal(new object?[] { 145158L, (long)contentId }, BlueRead.Tuple(offered.Message, 2));
+        var keywords = BlueRead.Fields(MissionFixture.Reply(f.Call(service, "GetMissionKeywords", [(long)contentId])));
+        Assert.Equal(30000142L, keywords["objectiveLocationSystemID"]);
+        Assert.Equal(30000144L, keywords["objectiveDestinationSystemID"]);
+        var accepted = Act(MissionAction.Accept);
+        Assert.Equal(new object?[] { 144293L, (long)contentId }, BlueRead.Tuple(accepted.Message, 2));
+        Assert.Equal(true, accepted.Last["missionAccepted"]);
+        var reopened = Conversation(f.Call(service, "DoAction", [null]));
+        Assert.Equal(new object?[] { 144294L, (long)contentId }, BlueRead.Tuple(reopened.Message, 2));
+        Assert.False(reopened.Last.ContainsKey("missionAccepted"));
+        Assert.Equal(false, reopened.Last["missionCompleted"]);
+        var briefing = BlueRead.Fields(MissionFixture.Reply(f.Call(service, "GetMissionBriefingInfo", [])));
+        Assert.Equal(144288L, briefing["Mission Briefing ID"]);
+
+        using (var action = live.Economy.Begin(new(pilots: [pilotId])))
+        {
+            action.Set<OwnedItem>().Single(item => item.TypeId == mission.Cargo!.TypeId).LocationId = MissionFixture.DestinationId;
+            action.Commit();
+        }
+        f.Dock(MissionFixture.DestinationId);
+        var completed = Act(MissionAction.Complete);
+        Assert.Equal(new object?[] { 144291L, (long)contentId }, BlueRead.Tuple(completed.Message, 2));
+        Assert.Equal(true, completed.Last["missionCompleted"]);
+        Assert.Equal(MissionState.Completed, f.Missions.Current(pilotId, agentId)!.State);
+        Assert.Empty(f.Missions.Journal(pilotId));
+
+        (object? Message, List<object?> Actions, Dictionary<string, object?> Last) Act(MissionAction action) =>
+            Conversation(f.Call(service, "DoAction", [mission.Id * MissionRules.ActionStride + (int)action]));
+    }
+
+    [Theory]
     [InlineData("IsCheatingWithAgent", false)]
     [InlineData("IsCheatingWithAgent", true)]
     [InlineData("ShouldAlwaysAllowReplay", false)]

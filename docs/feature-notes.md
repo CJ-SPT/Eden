@@ -98,6 +98,10 @@ Mission progress and penalties persist through resident checkpoints. Failing an 
 faction and factions friendly to it.
 [Research and storyline invitations](protocol/agents.md#research-and-storyline-invitation-history--november-29-2026)
 [Storyline failure standings](protocol/agents.md#storyline-failure-standings--november-29-2026)
+Agent conversations use authored dialogue for offers, progress, and mission outcomes where the catalog supplies it.
+[Authored mission dialogue](protocol/agents.md#authored-mission-dialogue--november-29-2026)
+Accepted ordinary and storyline missions ask for confirmation before you quit at the issuing agent.
+[Quit confirmations](protocol/agents.md#quit-confirmation-at-mission-agents--november-29-2026)
 Expired offers and accepted mission timeouts appear in the Agents group of Notification History, including while the pilot is offline.
 Epic arc agents are exempt.
 [Expired offer history](protocol/agents.md#expired-mission-offer-history--november-29-2026) ·
@@ -112,6 +116,18 @@ Locked acceleration gates tell the pilot which key they need or whether to clear
 Mission gates supply the catalog restrictions window for prohibited hulls and identify prohibited fitted modules.
 [Gate ship restrictions](protocol/agents.md#mission-gate-ship-restrictions-window--november-29-2026)
 [Nine epic arcs](missions.md#epic-arcs) offer branching progression, cross-agent handoffs and a 90-day replay interval.
+Eligible starting contacts can deliver the entry offer remotely and indicate when the pilot must visit to accept it.
+[Remote Epic Arc entry offers](protocol/agents.md#remote-epic-arc-entry-offers--november-29-2026)
+Restarting a completed arc asks for confirmation before the Epic Journal switches to the new run.
+[Confirming Epic Arc replays](protocol/agents.md#confirming-epic-arc-replays--november-29-2026)
+Supported stages in seven arcs allow remote acceptance or turn-in.
+[Epic Arc remote actions](protocol/agents.md#epic-arc-remote-actions--november-29-2026)
+Completions in those seven narrative arcs count toward storyline invitations.
+[Storyline progress and completion standings](protocol/agents.md#storyline-progress-and-completion-standings--november-29-2026)
+Confirming a decline or quit in *Angel Sound* or *Smash and Grab* starts the replay wait across the arc's starting contacts.
+[Pirate Epic Arc decline and quit](protocol/agents.md#pirate-epic-arc-decline-and-quit--november-29-2026)
+The other five narrative arcs can reoffer a declined entry. A repeat decline within four hours costs agent and corporation standings.
+[Repeat entry declines](protocol/agents.md#repeat-epic-arc-entry-declines--november-29-2026)
 [Supported missions](missions.md) · [Agent and research records](protocol/agents.md)
 
 Home stations persist independently of ship travel. Select the current NPC station or your school corporation’s headquarters

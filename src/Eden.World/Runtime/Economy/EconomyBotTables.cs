@@ -46,7 +46,8 @@ internal sealed partial class ResidentEconomy
                         row.BonusIskCents,
                         row.BonusWindowTicks,
                         row.ItemRewardTypeId,
-                        row.ItemRewardQuantity
+                        row.ItemRewardQuantity,
+                        row.PickupStation
                     ),
                 state => new Eden.Data.World.Agents.SavedMission
                 {
@@ -76,11 +77,12 @@ internal sealed partial class ResidentEconomy
                     BonusWindowTicks = state.BonusWindowTicks,
                     ItemRewardTypeId = state.ItemRewardTypeId,
                     ItemRewardQuantity = state.ItemRewardQuantity,
+                    PickupStation = state.PickupStation,
                 },
                 ProjectSavedMission,
                 "Id,AcceptedAt,AgentId,ClosedAt,CorporationFraction,DestinationStation,ExpiresAt,FactionFraction,"
                     + "IskCents,Level,LoyaltyPoints,MissionId,ObjectiveComplete,OfferedAt,PilotId,State,Storyline,SystemId,"
-                    + "Wave,X,Y,Z,BonusIskCents,BonusWindowTicks,ItemRewardTypeId,ItemRewardQuantity",
+                    + "Wave,X,Y,Z,BonusIskCents,BonusWindowTicks,ItemRewardTypeId,ItemRewardQuantity,PickupStation",
                 reader =>
                     new(
                         reader.GetInt64(1),
@@ -108,7 +110,8 @@ internal sealed partial class ResidentEconomy
                         reader.GetInt64(23),
                         reader.GetInt64(24),
                         reader.GetInt32(25),
-                        reader.GetInt32(26)
+                        reader.GetInt32(26),
+                        reader.IsDBNull(27) ? null : reader.GetInt32(27)
                     ),
                 state => new(state.Id),
                 indexes:
@@ -3640,6 +3643,7 @@ internal sealed partial class EconomyTransaction
                 || !double.IsFinite(row.X)
                 || !double.IsFinite(row.Y)
                 || !double.IsFinite(row.Z)
+                || row.PickupStation is <= 0
             )
             {
                 throw new InvalidDataException("Invalid resident SavedMission values.");

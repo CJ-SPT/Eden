@@ -15,6 +15,9 @@ public static class MissionStandingRules
     // CCP documents a faction loss on failed storylines without publishing the rate. Use Eden's corporation failure baseline.
     public const double StorylineFailureFactionFraction = QuitCorporationFraction;
 
+    // CCP's Crucible notes remove personal standing gains from storyline agents.
+    public static bool GrantsAgentStandingOnCompletion(AgentType type) => type is not (AgentType.GenericStoryline or AgentType.Storyline);
+
     public static double DerivedFraction(double factionFraction, double relationship, double sizeRatio) =>
         Math.Clamp(factionFraction * (relationship / StandingRules.Maximum) * sizeRatio, -1, 1);
 

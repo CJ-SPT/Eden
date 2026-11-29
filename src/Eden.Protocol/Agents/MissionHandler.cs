@@ -27,6 +27,13 @@ internal sealed partial class MissionHandler(
     TimeProvider clock
 ) : ISelectedPilotCallHandler
 {
+    // Build 3662168 UI/Agents/EpicArcs/QuitMissionTerminateArc (235786).
+    private const string ArcAbandonmentWarning = "UI/Agents/EpicArcs/QuitMissionTerminateArc";
+    private const string QuitConfirmationPreference = "AgtQuitMission";
+
+    // Build 3662168 UI/Agents/DefaultMessages/MissionCanOnlyAcceptInPresence.
+    private const int AcceptInPersonMessage = 236712;
+
     public PilotCallResult Call(
         PilotCallContext context,
         string service,
@@ -202,6 +209,20 @@ internal sealed partial class MissionHandler(
                 {
                     throw new InvalidDataException("Invalid mission action token.");
                 }
+                if (EpicArcReplayAction.Read(token) is { } replay)
+                {
+                    if (agent.Type != AgentType.EpicArc)
+                    {
+                        throw new InvalidDataException("Choose a replay from the starting agent's conversation.");
+                    }
+                    if (replay.Choice == EpicArcReplayChoice.No)
+                    {
+                        return Conversation(pilotId, agent, missions.Current(pilotId, agentId), "");
+                    }
+                    var update = missions.ConfirmEpicArcReplay(pilotId, agentId, replay.CompletedOfferId);
+                    Notify(context, agentId, update);
+                    return UpdatedConversation(pilotId, agent, update);
+                }
                 if (EpicArcChoiceAction.Read(token) is { } selected)
                 {
                     if (agent.Type != AgentType.EpicArc)
@@ -215,7 +236,7 @@ internal sealed partial class MissionHandler(
                         Notify(context, agentId, update);
                         return update.Continuation is { State: MissionState.Accepted } next && next.Agent.Id == agentId
                             ? Conversation(pilotId, agent, next, "accepted")
-                            : Conversation(pilotId, agent, update.Offer, update.Event, "Request a mission from this agent.");
+                            : UpdatedConversation(pilotId, agent, update);
                     }
                     return missions.CanShareReward(pilotId, agentId, selected.OfferId, selected.MissionId)
                         ? FleetTurnInDialog(
@@ -232,12 +253,30 @@ internal sealed partial class MissionHandler(
                 {
                     throw new InvalidDataException("Use the action from the current mission offer.");
                 }
+                if (
+                    operation == MissionAction.Accept
+                    && agent.Type == AgentType.EpicArc
+                    && missions.Current(pilotId, agentId)
+                        is { State: MissionState.Offered, RemoteAccept: false, AtAgentLocation: false } local
+                    && local.Id == instanceId
+                )
+                {
+                    return Conversation(pilotId, agent, local, "") with { AgentMessageId = AcceptInPersonMessage };
+                }
+                bool remote = operation == MissionAction.CompleteRemotely;
+                bool localQuit = operation == MissionAction.Quit && MissionRules.RequiresLocalQuit(agent.Type);
+                bool arcAbandonment = agent.Type == AgentType.EpicArc && operation is MissionAction.Decline or MissionAction.Quit;
                 PilotCallResult Finish(bool share)
                 {
                     loyalty.Enter(context);
-                    var update = share
-                        ? missions.CompleteWithFleet(pilotId, agentId, instanceId)
+                    var update =
+                        share ? missions.CompleteWithFleet(pilotId, agentId, instanceId, remote)
+                        : localQuit ? missions.QuitAtAgent(pilotId, agentId, instanceId)
                         : missions.Act(pilotId, agentId, operation, instanceId == 0 ? null : instanceId);
+                    if (update.ReplayConfirmation is { } confirmation)
+                    {
+                        return new MissionConversation(null, "", "") { ReplayConfirmation = confirmation };
+                    }
                     Notify(context, agentId, update);
                     if (
                         agent.Type == AgentType.Heraldry
@@ -247,9 +286,42 @@ internal sealed partial class MissionHandler(
                     {
                         return ParagonCooldown(update.Offer, replayAt);
                     }
-                    return Conversation(pilotId, agent, update.Offer, update.Event, "Request a mission from this agent.");
+                    return UpdatedConversation(pilotId, agent, update);
                 }
-                if (operation == MissionAction.Complete && missions.CanShareReward(pilotId, agentId, instanceId))
+                if (
+                    (localQuit || arcAbandonment)
+                    && missions.Current(pilotId, agentId) is { } abandoned
+                    && (localQuit || abandoned.WarnOnArcAbandonment)
+                    && abandoned.Id == instanceId
+                    && abandoned.State == (operation == MissionAction.Decline ? MissionState.Offered : MissionState.Accepted)
+                )
+                {
+                    if (localQuit && !abandoned.AtAgentLocation)
+                    {
+                        return Conversation(pilotId, agent, abandoned, "");
+                    }
+
+                    string prompt =
+                        operation == MissionAction.Decline ? "DeclineMission"
+                        : localQuit && abandoned.Storyline ? "QuitImportantMission"
+                        : "QuitMission";
+                    return ConfirmMissionAction(
+                        abandoned,
+                        $"{prompt}Title",
+                        localQuit ? $"UI/Agents/StandardMission/{prompt}Message" : ArcAbandonmentWarning,
+                        () => Finish(false),
+                        () => Conversation(pilotId, agent, missions.Current(pilotId, agentId), ""),
+                        localQuit ? QuitConfirmationPreference : null
+                    );
+                }
+                if (localQuit)
+                {
+                    return new PilotCallResult.Failure("Use Quit Mission on the current accepted offer.");
+                }
+                if (
+                    operation is MissionAction.Complete or MissionAction.CompleteRemotely
+                    && missions.CanShareReward(pilotId, agentId, instanceId, remote: remote)
+                )
                 {
                     return FleetTurnInDialog(
                         agentId,
@@ -289,14 +361,25 @@ internal sealed partial class MissionHandler(
                     ? PilotCallResult.None
                     : new MissionJournalInfo(journal, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
             }
+            if (method == "GetMissionKeywords")
+            {
+                if (args is [long and > 0 and <= int.MaxValue and var content])
+                {
+                    if (missions.Current(pilotId, agentId, (int)content) is { } keywordOffer)
+                    {
+                        return new MissionKeywords(keywordOffer);
+                    }
+                    if (agent.Type == AgentType.EpicArc && missions.IsPendingEpicArcReplay(pilotId, agentId, (int)content))
+                    {
+                        return new EpicArcReplayKeywords(pilotId);
+                    }
+                }
+                return new PilotCallResult.Failure("Choose a mission this agent issued to you.");
+            }
             var offer = missions.Current(pilotId, agentId);
             if (method == "GetMissionBriefingInfo" && args.Length == 0)
             {
                 return offer is null ? PilotCallResult.None : new MissionBriefing(offer, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
-            }
-            if (method == "GetMissionKeywords" && args is [long content] && offer?.MissionId == content)
-            {
-                return new MissionKeywords(offer);
             }
             if (method == "GetStandingGainsForMission" && args is [long missionId] && offer?.MissionId == missionId)
             {
@@ -304,9 +387,15 @@ internal sealed partial class MissionHandler(
             }
             if (method == "RemoveOfferFromJournal" && args.Length == 0 && offer?.State == MissionState.Offered)
             {
-                var update = missions.Act(pilotId, agentId, MissionAction.Decline, offer.Id);
-                Notify(context, agentId, update);
-                return PilotCallResult.None;
+                PilotCallResult RemoveOffer()
+                {
+                    var update = missions.Act(pilotId, agentId, MissionAction.Decline, offer.Id);
+                    Notify(context, agentId, update);
+                    return PilotCallResult.None;
+                }
+                return offer.WarnOnArcAbandonment
+                    ? ConfirmMissionAction(offer, "DeclineMissionTitle", ArcAbandonmentWarning, RemoveOffer, () => PilotCallResult.None)
+                    : RemoveOffer();
             }
             if (method == "WarpToLocation")
             {
@@ -372,11 +461,12 @@ internal sealed partial class MissionHandler(
     private BlueModel StandingGains(long pilotId, MissionOffer offer)
     {
         var current = history.Standings(pilotId).ToDictionary(s => s.SourceId, s => s.Value);
-        Dictionary<long, double> gains = new()
+        Dictionary<long, double> gains = [];
+        if (MissionStandingRules.GrantsAgentStandingOnCompletion(offer.Agent.Type))
         {
-            [offer.Agent.Id] = (10 - current.GetValueOrDefault(offer.Agent.Id)) * offer.Rewards.CorporationFraction,
-            [offer.Agent.CorporationId] = (10 - current.GetValueOrDefault(offer.Agent.CorporationId)) * offer.Rewards.CorporationFraction,
-        };
+            gains[offer.Agent.Id] = (10 - current.GetValueOrDefault(offer.Agent.Id)) * offer.Rewards.CorporationFraction;
+        }
+        gains[offer.Agent.CorporationId] = (10 - current.GetValueOrDefault(offer.Agent.CorporationId)) * offer.Rewards.CorporationFraction;
         if (
             (offer.Storyline || offer.Rewards.FactionFraction > 0)
             && (offer.EpicArcStandingFactionId ?? offer.Agent.FactionId) is int faction
@@ -387,7 +477,30 @@ internal sealed partial class MissionHandler(
         return new MissionStandingGains(gains);
     }
 
-    private static object?[] FleetRewardLabel(string name) => [$"UI/Agents/StandardMission/{name}", BlueEmpty.Dictionary];
+    private static object?[] StandardMissionLabel(string name) => [$"UI/Agents/StandardMission/{name}", BlueEmpty.Dictionary];
+
+    private static PilotCallResult ConfirmMissionAction(
+        MissionOffer offer,
+        string title,
+        string body,
+        Func<PilotCallResult> confirm,
+        Func<PilotCallResult> cancel,
+        string? suppressPreference = null
+    ) =>
+        new PilotCallResult.ClientCall(
+            new ResearchDialog(
+                "YesNo",
+                [
+                    StandardMissionLabel(title),
+                    new object?[] { body, BlueEmpty.Dictionary },
+                    offer.Agent.Id,
+                    offer.MissionId,
+                    suppressPreference,
+                ],
+                [],
+                answer => answer is true ? confirm() : cancel()
+            )
+        );
 
     private static PilotCallResult FleetTurnInDialog(
         long agentId,
@@ -400,8 +513,8 @@ internal sealed partial class MissionHandler(
                 "SingleChoiceBox",
                 [
                     "",
-                    FleetRewardLabel("CompleteShareWithFleetMessage"),
-                    new List<object?> { FleetRewardLabel("ShareWithFleetYes"), FleetRewardLabel("ShareWithFleetNo") },
+                    StandardMissionLabel("CompleteShareWithFleetMessage"),
+                    new List<object?> { StandardMissionLabel("ShareWithFleetYes"), StandardMissionLabel("ShareWithFleetNo") },
                     agentId,
                     missionId,
                     null,
@@ -410,6 +523,12 @@ internal sealed partial class MissionHandler(
                 answer => ResearchDialog.Choice(answer, 2) is int choice ? finish(choice == 0) : cancel()
             )
         );
+
+    private MissionConversation UpdatedConversation(long pilotId, CatalogAgent agent, MissionUpdate update) =>
+        Conversation(pilotId, agent, update.Offer, update.Event, "Request a mission from this agent.") with
+        {
+            HasContinuation = update.Continuation is not null,
+        };
 
     private MissionConversation Conversation(long pilotId, CatalogAgent agent, MissionOffer? offer, string action, string? greeting = null)
     {

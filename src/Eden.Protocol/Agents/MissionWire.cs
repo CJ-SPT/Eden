@@ -57,8 +57,18 @@ internal sealed record SpaceAgentLocation(CatalogAgent Agent) : BlueModel
 
 internal sealed record MissionConversation(MissionOffer? Offer, string Event, string Greeting) : BlueModel
 {
+    // Pinned build 3662168 UI/Agents/DefaultMessages.
+    private const int DefaultDeclined = 236693;
+    private const int DefaultFailed = 236695;
+    private const int DefaultQuit = 236800;
+    private const int DefaultCompleted = 635087;
+    private const int ConfirmArcRestart = 236718;
+
     internal long? ReplayDelay { get; init; }
     internal bool SuppressRequest { get; init; }
+    internal bool HasContinuation { get; init; }
+    internal int? AgentMessageId { get; init; }
+    internal EpicArcReplay? ReplayConfirmation { get; init; }
     internal IReadOnlyList<EpicArcChoice> EpicChoices { get; init; } = [];
 
     internal static object?[] Action(MissionOffer offer, MissionAction action) =>
@@ -67,9 +77,14 @@ internal sealed record MissionConversation(MissionOffer? Offer, string Event, st
     public override object ToBlue()
     {
         List<object?> actions = [];
-        if (Offer?.State == MissionState.Offered)
+        if (ReplayConfirmation is { } replay)
         {
-            actions.Add(Action(Offer, MissionAction.Accept));
+            actions.Add(new EpicArcReplayAction(replay.CompletedOfferId, EpicArcReplayChoice.Yes).Button());
+            actions.Add(new EpicArcReplayAction(replay.CompletedOfferId, EpicArcReplayChoice.No).Button());
+        }
+        else if (Offer?.State == MissionState.Offered)
+        {
+            actions.Add(Action(Offer, Offer.RemoteAccept && !Offer.AtAgentLocation ? MissionAction.AcceptRemotely : MissionAction.Accept));
             actions.Add(Action(Offer, MissionAction.Defer));
             actions.Add(Action(Offer, MissionAction.Decline));
         }
@@ -81,10 +96,15 @@ internal sealed record MissionConversation(MissionOffer? Offer, string Event, st
             }
             else if (Offer.Kind != MissionKind.AgentHandoff || Offer.EpicArcTargetAgentId == Offer.Agent.Id)
             {
-                actions.Add(Action(Offer, MissionAction.Complete));
+                actions.Add(
+                    Action(Offer, Offer.RemoteComplete && !Offer.AtAgentLocation ? MissionAction.CompleteRemotely : MissionAction.Complete)
+                );
             }
             actions.Add(Action(Offer, MissionAction.Defer));
-            actions.Add(Action(Offer, MissionAction.Quit));
+            if (Offer.AtAgentLocation || !MissionRules.RequiresLocalQuit(Offer.Agent.Type))
+            {
+                actions.Add(Action(Offer, MissionAction.Quit));
+            }
         }
         else if (ReplayDelay is null && !SuppressRequest)
         {
@@ -118,10 +138,30 @@ internal sealed record MissionConversation(MissionOffer? Offer, string Event, st
         // Pinned OldMissionController.update_mission unpacks ((message, actions), lastActionInfo).
         // A message is (localization ID or literal text, catalog mission ID).
         object?[] message =
-            Offer is null || SuppressRequest && Event.Length == 0
-                ? [Greeting, null]
-                : [Offer.BriefingId == 0 ? Offer.Briefing : Offer.BriefingId, Offer.MissionId];
+            ReplayConfirmation is { } confirmation ? [ConfirmArcRestart, confirmation.EntryMissionId]
+            : Offer is { } offer && (!SuppressRequest || Event.Length != 0) ? [AgentMessageId ?? AgentSays(offer), offer.MissionId]
+            : [Greeting, null];
         return new object?[] { new object?[] { message, actions }, last };
+    }
+
+    private object AgentSays(MissionOffer offer)
+    {
+        var dialogue = offer.Dialogue;
+        int message = Event switch
+        {
+            "accepted" => dialogue.Accepted > 0 ? dialogue.Accepted : dialogue.InProgress,
+            "completed" when HasContinuation && dialogue.NextMission > 0 => dialogue.NextMission,
+            "completed" => dialogue.Completed > 0 ? dialogue.Completed : DefaultCompleted,
+            "offer_declined" => dialogue.Declined > 0 ? dialogue.Declined : DefaultDeclined,
+            "quit" => dialogue.Quit > 0 ? dialogue.Quit : DefaultQuit,
+            "failed" => DefaultFailed,
+            _ when offer.State == MissionState.Offered => dialogue.Offered,
+            _ when offer.State == MissionState.Accepted => dialogue.InProgress > 0 ? dialogue.InProgress : dialogue.Accepted,
+            _ => 0,
+        };
+        return message > 0 ? message
+            : offer.BriefingId > 0 ? offer.BriefingId
+            : offer.Briefing;
     }
 }
 
@@ -138,8 +178,8 @@ internal sealed record MissionKeywords(MissionOffer Offer) : BlueModel
             ["rewardQuantity"] = Offer.Rewards.IskCents / (double)MarketDefinitions.CentsPerIsk,
             ["player"] = Offer.PilotId,
             ["objectiveLocationID"] =
-                handoff
-                ?? (Offer.Kind == MissionKind.Trade ? Offer.Agent.MissionLocationId : Offer.Cargo?.DestinationStation ?? Offer.SystemId),
+                handoff ?? (Offer.Kind == MissionKind.Trade ? Offer.Agent.MissionLocationId : Offer.Cargo?.PickupStation ?? Offer.SystemId),
+            ["objectiveLocationSystemID"] = Offer.Cargo?.PickupSystemId ?? Offer.SystemId,
             ["objectiveDestinationID"] =
                 handoff ?? Offer.Cargo?.DestinationStation ?? (Offer.Retrieval is null ? Offer.SystemId : Offer.Agent.MissionLocationId),
             ["objectivePickupLocationID"] = Offer.Cargo?.PickupStation ?? Offer.Agent.MissionLocationId,
@@ -488,8 +528,8 @@ internal sealed record MissionJournal(IReadOnlyList<MissionOffer> Offers, IReadO
                             o.Agent.Id,
                             o.NonExpiring ? 0L : o.ExpiresAt,
                             Bookmarks(o),
-                            false,
-                            o.Kind == MissionKind.Courier,
+                            o.RemoteAccept,
+                            o.RemoteComplete,
                             o.MissionId,
                         }
                 )

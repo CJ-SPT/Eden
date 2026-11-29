@@ -162,7 +162,7 @@ internal sealed partial class PilotMissionStore
         {
             member.LootQuantity = 0;
         }
-        if (member.LootQuantity > 0 && TryDeliverCareerCargo(world, catalog, mission, profile, npc, member))
+        if (member.LootQuantity > 0 && TryDeliverObjectiveCargo(world, catalog, mission, profile, npc, member))
         {
             member.LootQuantity = 0;
         }
@@ -190,7 +190,12 @@ internal sealed partial class PilotMissionStore
         {
             Spawn(world, catalog, mission, profile, nextWave, now);
         }
-        if (decision.Complete && profile.Definition.SalvageObjectId is null && EpicCombatObjectivesReady(world, mission, profile))
+        if (
+            decision.Complete
+            && profile.Definition.SalvageObjectId is null
+            && EpicCombatObjectivesReady(world, mission, profile)
+            && (!profile.Definition.Mining || profile.Definition.Scripted || MiningDepositsDepleted(world, mission))
+        )
         {
             mission.ObjectiveComplete =
                 member.CompletesMission || MissionStructureRules.Complete(true, StructureProgress(world, mission.Id));
@@ -272,7 +277,7 @@ internal sealed partial class PilotMissionStore
         }
     }
 
-    private static bool TryDeliverCareerCargo(
+    private static bool TryDeliverObjectiveCargo(
         WorldAction world,
         CatalogDbContext catalog,
         SavedMission mission,
@@ -283,17 +288,15 @@ internal sealed partial class PilotMissionStore
     {
         if (
             world is not EconomyTransaction
-            || !profile.Definition.Scripted
-            || !profile.Definition.Waves[member.Wave].Groups.Any(g => g.LootToPilotCargo && g.LootTypeId == member.LootTypeId)
+            || !DeliversToPilotCargo(profile.Definition.Waves[member.Wave], npc.SpawnSlot, member.LootTypeId)
             || world.Pilots.Find(mission.PilotId)?.ActiveShip is not { Position: { } saved } ship
             || (saved.SystemId ?? catalog.RequireStation(ship.StationId).SolarSystemId) != mission.SystemId
         )
         {
             return false;
         }
-        var owner =
-            LiveWorld.Find(world.WorldPath)?.CombatForSystem(mission.SystemId)?.InformationPosition(ship.Id)
-            ?? new SpacePosition(saved.X, saved.Y, saved.Z);
+        var live = LiveWorld.Find(world.WorldPath);
+        var owner = live?.CombatForSystem(mission.SystemId)?.InformationPosition(ship.Id) ?? new SpacePosition(saved.X, saved.Y, saved.Z);
         if (owner.DistanceTo(new(npc.X, npc.Y, npc.Z)) > NpcEncounterDefinitions.VisibilityRange)
         {
             return false;
@@ -306,8 +309,33 @@ internal sealed partial class PilotMissionStore
         {
             return false;
         }
-        InventoryPersistence.MergeOutput(world, catalog, mission.PilotId, ship.Id, flag, member.LootTypeId, member.LootQuantity);
+        var change = InventoryPersistence.MergeOutput(
+            world,
+            catalog,
+            mission.PilotId,
+            ship.Id,
+            flag,
+            member.LootTypeId,
+            member.LootQuantity
+        );
+        if (live?.InventoryEvents is { } events)
+        {
+            world.AfterCommit(() => events.Publish(mission.PilotId, [change]));
+        }
         return true;
+    }
+
+    private static bool DeliversToPilotCargo(MissionWave wave, int remainingSlot, int lootType)
+    {
+        foreach (var group in wave.Groups)
+        {
+            if (remainingSlot < group.Count)
+            {
+                return group.LootToPilotCargo && group.LootTypeId == lootType;
+            }
+            remainingSlot -= group.Count;
+        }
+        return false;
     }
 
     private static void Spawn(WorldAction world, CatalogDbContext catalog, SavedMission mission, MissionProfile profile, int wave, long now)
@@ -319,6 +347,9 @@ internal sealed partial class PilotMissionStore
         for (int groupIndex = 0; groupIndex < groups.Length; groupIndex++)
         {
             var group = groups[groupIndex];
+            string? name = group.NameId is int nameId
+                ? catalog.Require(CatalogData.Client.LocalizationFsdEnUs, nameId).Text
+                : group.CareerName;
             for (int i = 0; i < group.Count; i++)
             {
                 int slot = spawns.Count;
@@ -336,7 +367,8 @@ internal sealed partial class PilotMissionStore
                         {
                             Radius = (float)(npcProfile.Type.Radius ?? 0),
                         },
-                        npcProfile
+                        npcProfile,
+                        name
                     )
                 );
             }
@@ -364,7 +396,7 @@ internal sealed partial class PilotMissionStore
                 {
                     Id = id,
                     TypeId = type,
-                    Name = group.CareerName,
+                    Name = spawn.Name,
                     SystemId = mission.SystemId,
                     CorporationId = corporation,
                     FactionId = faction,

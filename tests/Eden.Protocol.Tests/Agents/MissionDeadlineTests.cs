@@ -385,6 +385,8 @@ public sealed class MissionDeadlineTests
         var action = accepted ? MissionAction.Complete : MissionAction.Accept;
         long token = offer.Id * MissionRules.ActionStride + (long)action;
         var reply = Assert.IsType<object?[]>(MissionFixture.Reply(f.Call($"@agent:{offer.Agent.Id}", "DoAction", [token])));
+        var message = BlueRead.Tuple(BlueRead.Tuple(reply[0], 2)[0], 2);
+        Assert.Equal(new object?[] { 236695L, (long)offer.MissionId }, message);
         Assert.Equal(true, BlueRead.Fields(reply[1])["missionFailed"]);
         AssertExpiryNotice(f, offer.Agent.Id);
         var inbox = f.Services.GetRequiredService<IPilotInbox>();

@@ -18,7 +18,8 @@ public sealed record MissionSpawnGroup(
     int LootQuantity = 0,
     bool LootToPilotCargo = false,
     bool CareerPassive = false,
-    string? CareerName = null
+    string? CareerName = null,
+    int? NameId = null
 );
 
 [JsonConverter(typeof(JsonStringEnumConverter<MissionWaveTrigger>))]
@@ -110,6 +111,7 @@ public sealed record MissionDefinition(
     public bool Deadspace { get; init; } = true;
     public int OfferOrder { get; init; }
     public bool Mining { get; init; }
+    public int? PirateVariantOf { get; init; }
     public ImmutableArray<CareerMissionDeposit> CareerDeposits { get; init; } = [];
     public long? SalvageObjectId { get; init; }
     public MissionChainPart? Chain { get; init; }
@@ -118,9 +120,12 @@ public sealed record MissionDefinition(
     public ImmutableArray<long> FixedAgentIds { get; init; } = [];
     public bool Career { get; init; }
     public int? EpicArcId { get; init; }
+    public bool RemoteAccept { get; init; }
+    public bool RemoteComplete { get; init; }
     public int? SiteSystemId { get; init; }
     public int? DeliveryStationId { get; init; }
     public int? PickupStationId { get; init; }
+    public bool PickupFromRemoteStation { get; init; }
     public bool PreserveObjectiveCargo { get; init; }
     public bool FailOnCargoLoss { get; init; }
     public int? CargoLossRetryMissionId { get; init; }

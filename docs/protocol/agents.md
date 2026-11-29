@@ -2,6 +2,748 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## War Situation — November 29, 2026
+
+The two level-four Minmatar Security stages are 1384 → 1388. The pinned `BasicKillMission` rows name
+Amarr dungeons 401 and 404, with seven-day deadlines and no cargo hand-in. The station agent offers the
+next stage after successful turn-in. The historical *War Situation* courier records received a separate name
+in Incarna and have their own [Tidings of Conflict progression](#tidings-of-conflict--november-29-2026).
+[Incarna patch notes](https://www.eveonline.com/news/view/patch-notes-for-incarna-1-1) ·
+[EVE-Survival encounter report](https://eve-survival.org/?wakka=WarSituation4am)
+
+Part one lands at acceleration gate 748600, which is also the pinned dungeon entry object. Eden keeps an
+entry object visible when it also serves as a gate. That gate leads from room 16956 to 16957. Destroy the eight
+Amarr defenders and the Amarr Lookout (object 748605, type 16751). Both requirements apply regardless of kill order.
+[Part-one UniWiki report](https://wiki.eveuniversity.org/War_Situation_%281_of_2%29) ·
+[Earlier player report](https://eveinfo.com/missions/279/war-situation---part-3)
+
+Part two enters room 16958 and uses gate 748607 to reach room 16959. The nine defenders there lock gate
+748610 until cleared. In room 16960, destroy all thirteen ships including General 'Buck' Turgidson (type 20373),
+and the General's Quarters. The pinned name 187689 binds to object 748625 among several Occupied Amarr Bunker
+objects of the same type. Eden uses the EVE-Survival counts and the earlier player report's Gamma I and II support
+frigates. UniWiki lists two Mallers in the first combat pocket, while the selected accounts report three.
+[Part-two UniWiki report](https://wiki.eveuniversity.org/War_Situation_%282_of_2%29) ·
+[Earlier player roster](https://eveinfo.com/missions/280/war-situation-part-4-finale)
+
+Eden gives the General one `'Buck' Turgidson's Insignia` (type 20374) through the ordinary wreck inventory.
+Two player loss records corroborate the named item and quantity. The fixed chance is Eden's policy, since those
+records give no drop rate. Other reports pool naval tags, modules, and varying implants, so they provide no
+fixed mission-specific bindings for those drops. EVE.js level-four security pack 1.1.9 uses the same native dungeons
+as provisional encounters. Its first stage checks the lookout alone, and its second stage checks the ships alone.
+Eden applies the combined objectives documented in the player reports.
+[August player loss record](https://eve-kill.com/kill/138048008) ·
+[September player loss record](https://eve-kill.com/kill/138172624) ·
+[EVE.js pack revision](#mission-layout-corrections--november-9-2026)
+
+**Automated validation**
+
+- The exact `WarSituationRequiresBothStructuresAndGuardClearsAcrossCheckpoint` and
+  `ExpandedContentLoadsEveryDefinitionAndCorrectsNuisanceFactionRosters` filters passed all three cases
+  (9.57 s build, 10.18 s tests). They verify both destruction orders, the gate at warp-in, the locked inner
+  gate, checkpoint reload, the General's wreck, and the two stage payouts.
+- The broader chain, gates, structures, encounters, layout, tracker, wrecks, and combat matrix filters passed
+  252 cases in 169.92 s. The layout audit failed on its stale fixed count of 113. The corrected audit checks every
+  loaded combat profile, and the catalog aggregate checks the expected count of 118. The exact rerun of the audit,
+  chain, and catalog methods passed all four cases in 10.53 s. The final solution built in 0.88 s with zero warnings
+  or errors.
+- The catalog, formatting policy, and mission content Python suites passed 8, 9, and 22 checks. The manifest,
+  audit, and test fixture reproduced byte for byte in 5.54 s. The manifest SHA-256 is
+  `0d46545932875f151e1f9f942534792d4c48542450f240d2a053f6fb4b8d8362`. `Format.ps1 -Check`, documentation
+  anchors, and `git diff --check` passed.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+- Verify part one's acceleration gate appears at warp-in, and that part two's inner gate opens when its
+  last guard is destroyed.
+
+## Tidings of Conflict — November 29, 2026
+
+Level-four Minmatar Distribution agents can offer *Tidings of Conflict*. Part one (1382) places one unit of
+stackable Reports (type 3814, 0.1 m³) in the pilot's personal pickup hangar on acceptance. The pilot delivers
+it to the issuing station. Turn-in consumes the Reports, settles the stage reward, and opens part two (1383)
+with the same agent. That stage creates a new singleton Reports item at the issuing station for outbound
+delivery. Each stage uses the pinned seven-day deadline.
+
+The historical EVE Info listing marks the first part as a reverse courier and the second as an ordinary courier.
+The pinned second briefing (127962) refers to the reports delivered to the issuer and asks the pilot to take
+the information to a nearby agent. CCP's Incarna notes identify this courier series by its earlier *War Situation*
+name. UniWiki revision 231079 identifies it as level four and records a same-system destination for part two.
+The pinned catalog retains the separate *War Situation* combat records 1384 and 1388.
+[First historical report](https://eveinfo.com/missions/277/war-situation---part-1) ·
+[Second historical report](https://eveinfo.com/missions/278/war-situation---part-2) ·
+[Incarna patch notes](https://www.eveonline.com/news/view/patch-notes-for-incarna-1-1) ·
+[Level-four courier report](https://wiki.eveuniversity.org/Making_Money_with_Hauling_-_Level_4_Cargo_Missions)
+
+The pinned mission rows specify cargo, faction, and message IDs. No named endpoint is exposed for either new
+route. Eden uses its ordinary nearby-station selection to choose the inbound pickup and outbound destination.
+The offered inbound pickup is saved on `WorldMission` and reused in the briefing keywords, transport objectives,
+journal bookmarks, and cargo delivery. The additive nullable column leaves legacy outbound rows using their
+established pickup lookup. Both catalog rows omit a next-mission message. The existing chain engine opens the
+second offer after the first stage's default completion dialogue and uses message 127963 for the last turn-in.
+EVE.js `missionAuthority/data.json` corroborates the IDs, item forms, and deadline (SHA-256
+`245b39ba32992c280e3d486211b29a6622b078276ffa0324328b396375c6f4f3`).
+
+**Automated validation**
+
+- The exact `TidingsOfConflictKeepsItsInboundRouteAndAdvancesToTheOutboundOfferAfterCheckpoint`,
+  `ExistingCourierOfferKeepsIssuerPickupAfterRouteSchemaUpgrade`, and
+  `ExpandedContentLoadsEveryDefinitionAndCorrectsNuisanceFactionRosters` filters passed all four cases
+  (13.30 s build, 10.19 s tests). They cover both checkpoint phases, native route descriptors, station
+  checks, both cargo forms, one continuation and payout per stage, and the nullable pickup migration.
+- The `MissionChainTests`, `MissionProtocolTests`, `MissionPersistenceTests`, `MissionSingletonTests`,
+  `EpicArcCourierTests`, `MissionTrackerTests`, `MissionDeadlineTests`, and the standalone delivery, supplier
+  restriction, and catalog aggregate filters passed all 437 cases in 283.84 s. The solution built in 1.16 s
+  with zero warnings or errors.
+- The catalog, formatting policy, and mission content Python suites passed 8, 9, and 21 checks. The manifest,
+  audit, and test fixture reproduced byte for byte in 5.08 s. The manifest SHA-256 is
+  `53c44b268dda3fe2f113b48273c98afe3d20e37eacf5e4e1b3c491ad8f95a6cf`. `Format.ps1 -Check`, the added
+  documentation anchors, and `git diff --check` passed.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+- Accept part one from a level-four Minmatar Distribution agent. Check that the journal's pickup leads to
+  the Reports and that part two appears after delivery back to the issuing agent.
+
+## Like Drones to a Cloud — November 29, 2026
+
+All four level-four mining records require 425 units of Chartreuse Cytoserocin (type 28630) and the clearance
+of their required Rogue Drone waves. Build 3662168 binds 4861 and its pirate-agent variant 15603 to dungeon 2475,
+room 19552, and records 4860 and 4868 to dungeon 2476, room 19553. Both are ungated pockets with one gas cloud
+and the same five ordered trigger groups. Each keeps its native warp-in, cloud position, bunker, and spawn anchor.
+The pirate copy uses 4861's existing rotation slot. The catalog supplies no separate supplier restriction for
+the two records on dungeon 2476.
+[CCP Incarna availability notes](https://www.eveonline.com/news/view/patch-notes-for-incarna-1-1)
+
+Player reports describe five-minute intervals, changing drone compositions, and an optional fifth wave. The
+2009-08-23 EVE-Survival run supplies the wave counts of 3, 2, 2, 3, and 2. Eden uses those counts and the reported
+hull alternatives, with the first wave due five minutes after arrival. The first offset is inferred from the reported
+spacing. The first four waves must spawn and be cleared. The fifth is optional and has its own 25-minute deadline.
+The pinned trigger rows supply group IDs and positions. The EVE.js `evejs-mining-missions-1.0.0.json` pack uses a
+provisional on-load group for these pockets (SHA-256 `07d6818d37d78fb6ddcb5c77b1746d3aebe5a11ef742774b0eb4db609a176dba`).
+[UniWiki report, revision 212301](https://wiki.eveuniversity.org/Like_Drones_to_a_Cloud) ·
+[EVE-Survival player observations](https://eve-survival.org/?show_comments=3&wakka=LikeDronestoaCloud4)
+
+CCP's Trinity 1.1 notes record an early-completion fix. Eden checks deposit depletion and required NPC clearance in the
+resident action regardless of which happens first. The tracker uses its existing destroy-all objective while the pilot
+has the gas and still needs to clear enemies. Turn-in consumes the gas and closes the mission, retiring its NPCs and
+removing outstanding timers. The timer's saved due time survives departure and checkpoints.
+[CCP Trinity 1.1 notes](https://www.eveonline.com/news/view/patch-notes-for-trinity-1.1-boost-patch-1)
+
+**Automated validation**
+
+- The exact `LikeDronesToACloudRequiresAllMandatoryWavesAndGasAcrossCheckpoint` and
+  `ExpandedContentLoadsEveryDefinitionAndCorrectsNuisanceFactionRosters` filters passed all five cases
+  (13.60 s build, 12.64 s tests). The resident flow verifies due ticks, reopen, both completion orders, tracker
+  objectives, live and pending optional waves, and a single cargo hand-in. The test scoop has an increased yield.
+- The `MiningMissionTests`, `GasMiningTests`, `MissionReinforcementTests`, `MissionTrackerTests`,
+  `MissionProtocolTests`, `MissionPersistenceTests`, `MissionDeadlineTests`, `MissionStructureTests`,
+  `CareerMissionTests`, and catalog aggregate filters passed all 173 cases in 99.74 s. The solution built in
+  0.96 s with zero warnings or errors.
+- The catalog, formatting policy, and mission content Python suites passed 8, 9, and 21 checks. The manifest,
+  audit, and test fixture reproduced byte for byte in 3.24 s. The manifest SHA-256 is
+  `d1131869498d70e3de1373753f22a34809a0100b88ea10b98918f5737a521bb5`. `Format.ps1 -Check`, the added
+  documentation anchors, and `git diff --check` passed.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+- In a level-four offer, harvest the gas before clearing the last required drones. Check that Opportunities
+  shows the combat objective and then the return to agent objective.
+
+## Pirate-agent mining variants — November 29, 2026
+
+CCP's Incarna notes describe four existing mining missions made available across pirate factions. Build 3662168
+has four consecutive records with those names and identical objective payloads to their older counterparts. Eden
+offers the three standalone variants through the Mining division of the five classic pirate factions. The catalog
+leaves supplier faction implicit for these records. The five-faction mapping is Eden's interpretation of the patch notes.
+[CCP's Incarna patch notes](https://www.eveonline.com/news/view/patch-notes-for-incarna-1-1)
+
+| Pirate record | Earlier record | Level | Dungeon / room | Objective | Deposits |
+| --- | --- | --- | --- | --- | --- |
+| 15600, Oh, the Augumene! | 4813 | 1 | 2453 / 19524 | 3,600 Augumene (28618) | 1 |
+| 15601, Mercium Belt | 4811 | 2 | 2460 / 19534 | 10,000 Mercium (28619) | 1 |
+| 15602, I Don't Ask | 4803 | 2 | 2461 / 19535 | 18,000 Banidine (28617) | 10 |
+
+Each variant uses its own catalog dialogue and explicit seven-day deadline. For pirate agents, the variant occupies
+the corresponding earlier record's slot in the offer rotation. Earlier offers and acceptances keep their saved mission
+IDs. All three variants reuse the resident private-pocket, harvesting, and turn-in flow. The exporter verifies that
+each pair has the same title, full objective, and reward fields and that the pocket's deposit stock matches the hand-in.
+[CCP March 2016 mining fix](https://www.eveonline.com/news/view/patch-notes-for-march-2016-release) ·
+[Mercium Belt report](https://wiki.eveuniversity.org/Mercium_Belt)
+
+EVE.js `evejs-mining-missions-1.0.0.json`, based on client build 3475087, agrees on the three pockets and quantities
+(SHA-256 `07d6818d37d78fb6ddcb5c77b1746d3aebe5a11ef742774b0eb4db609a176dba`). The fourth pair, *Like Drones to a Cloud*
+(15603 and 4861), requires scripted drone waves. The pinned pocket has five trigger entities but the timing and roster
+needed separate verification. [EVE-Survival encounter report](https://eve-survival.org/?wakka=LikeDronestoaCloud4) ·
+[Later encounter implementation](#like-drones-to-a-cloud--november-29-2026)
+
+**Automated validation**
+
+- The exact `NativeMiningVariantsOfferHarvestAndTurnInAtTheirPinnedLevels` and
+  `ExpandedContentLoadsEveryDefinitionAndCorrectsNuisanceFactionRosters` filters passed all four cases
+  (8.49 s build, 11.14 s tests). The resident cases cover pirate and empire offer selection, the acceptance
+  deadline, harvesting the full deposit stock, and one-time cargo consumption and LP settlement. The fixture
+  extends the test laser's range and yield and the ship's hold to cover the deposits in one trip.
+- The `MiningMissionTests`, `MissionCatalogLookupTests`, `MissionDeadlineTests`, `MissionProtocolTests`,
+  `MissionPersistenceTests`, `MissionTrackerTests`, and the exact supplier restriction and catalog aggregate
+  filters passed all 131 cases in 72.74 s. The solution built in 0.94 s with zero warnings or errors.
+- The catalog, formatting policy, and mission content Python suites passed 8, 9, and 20 checks. The manifest,
+  audit, and mission fixture reproduced byte for byte in 6.43 s. The manifest SHA-256 is
+  `e3194bd70a3b10160ea6101ee0edde94ae88e1e358a0ed558bbb056a6cd79112`. `Format.ps1 -Check`, the added
+  documentation anchors, and `git diff --check` passed.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+- Request a level-two Mining offer from an eligible Angel Cartel agent and check the seven-day deadline and
+  mining objective in Opportunities.
+
+## Stop the Thief — November 29, 2026
+
+Levels two through four are single-pocket, ungated security encounters. Dungeons 205, 206, and 1970
+bind mission IDs 913, 914, and 915 to the pinned rooms and use the native objective of one unit of Reports
+(type 3814). The level-two pocket uses the recorded group of five Mercenary Fighters and six Mercenary Elite
+Fighters. The level-three pocket has five Mercenary Commanders. Both require The Thief (type 11593).
+The level-two pinned NPC anchor is 25 km from the warp-in. The older player report describes a group within 10 km.
+[Level-two EVE-Survival report](https://eve-survival.org/missions/stopthief2.html) ·
+[Level-two UniWiki report](https://wiki.eveuniversity.org/Stop_the_Thief_%28Level_2%29) ·
+[Level-three UniWiki report](https://wiki.eveuniversity.org/index.php?title=Stop_the_Thief_(Level_3)&oldid=197207)
+
+At level four, the opening Mercenary Overlord spawns six optional Grunts, four optional Wingmen, two optional
+Goons, and Shadow when destroyed. Shadow and the Goons share the Overlord hull type (12464). The level-four
+dungeon's reinforcement anchor 589934 carries localization IDs 118114–118117 for their displayed names and the
+escort names. The Reports belong to Shadow's spawn group alone. The other initial guards and reinforcements are optional.
+[Level-four UniWiki report](https://wiki.eveuniversity.org/Stop_the_Thief_%28Level_4%29) ·
+[Level-four EVE-Survival report](https://eve-survival.org/?wakka=StoptheThief4) ·
+[Player blitz report](https://forums.eveonline.com/t/summary-of-blitzable-lv4-missions/277034)
+
+The pinned `client/dungeons` and `client/missions` datasets have SHA-256 digests `d0f9de6837f335593633254273eb17ab30c321ce4a81f5f92dc041759f309307`
+and `74f45cc5b752364add1071e756a73a0d5c0508aec3342f1fffa3b219b8d3eaa3`. EVE.js security packs 1.1.9 map the same three
+templates to those dungeons and provisionally attach cargo drops to generic kill triggers. Eden follows the reported
+target and direct cargo award in each pocket. Cargo goes to the mission owner's active ship within grid visibility
+range and with room for the Reports. If it cannot be delivered there, the target's wreck holds the item. The inventory
+notification is queued after commit. Optional scenery loot and Veldspar mining are outside this combat milestone.
+[EVE.js pack revisions](#mission-layout-corrections--november-9-2026)
+
+**Automated validation**
+
+- The exact `LowerLevelStopTheThiefAwardsReportsForTheNamedTargetAndTurnsInOnce`,
+  `LevelFourStopTheThiefOpensReinforcementsOnceAndAwardsReportsOnlyForShadow`, and
+  `StopTheThiefWithFullCargoRecoversReportsFromTheNamedTargetWreck` filters passed all four cases.
+  The feature build took 10.29 s and the tests took 11.83 s. The cases cover rollback, inventory updates,
+  full-hold recovery, checkpoint reload, and one-time turn-in.
+- The `MissionContentTests`, `MissionEncounterTests`, `MissionHealthWaveTests`, `MissionTrackerTests`,
+  `MissionStructureTests`, `CareerMissionTests`, `EpicArcProgressionTests`, `EpicArcPirateDeclineTests`, and
+  `WreckTests` filters passed all 552 cases in 388.65 s. The solution built in 0.91 s with zero warnings or errors.
+- The catalog, formatting policy, and mission content Python suites passed 8, 9, and 19 checks. The manifest,
+  audit, and mission fixture reproduced byte for byte in 3.11 s. The manifest SHA-256 is
+  `30ce7f72e7ec512227bf934bae03286b307f9accc0e8a8afde0ae6f1f363f304`. `Format.ps1 -Check`, the added
+  documentation anchors, and `git diff --check` passed.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+- In level four, destroy the opening Overlord and check the four reinforcement names in the overview. Destroy
+  Shadow while the escorts are alive and check the inventory update and objective tracker.
+
+## Remote Epic Arc entry offers — November 29, 2026
+
+Pilots can request an Epic Arc's entry offer from an eligible starting contact before travelling. Entry
+standing, branch availability, and replay timing are checked when issuing the offer. A completed run's
+replay prompt can also be answered remotely. Repeated requests return the same open offer. Acceptance
+still follows the stage's own permissions. When a stage requires a visit, its ordinary **Accept** action
+answers with a visit instruction and keeps the offer open. Visit the station or approach the space contact
+to accept that offer. The receiver of a Talk to Agent referral still handles its own hand-in.
+
+The archived *Smash and Grab* walkthrough describes a starter conversation showing the offer before an
+attempt to accept asks the pilot to visit. Its *Angel Sound* capture shows the replay prompt in the same
+conversation flow. CCP's Dominion devblog describes remote acceptance and turn-in as stage permissions.
+Eden uses the 15 entry points in the nine admitted pinned graphs for the remote request rule. The direct
+archived examples cover the pirate arcs, and talk-to-agent entries in the empire arcs corroborate remote
+offer delivery. The two newer training arcs use the same entry rule.
+[Archived walkthrough, pages 4–5](https://eve-files.com/media/1109/guristasepicarcguide.pdf#page=4) ·
+[CCP Dominion devblog](https://www.eveonline.com/news/view/content-buckshot-imprecise-accuracy) ·
+[EVE University A Beacon Beckons](https://wiki.eveuniversity.org/index.php?title=A_Beacon_Beckons&oldid=228275)
+
+Pinned build 3662168 `UI/Agents/DefaultMessages/MissionCanOnlyAcceptInPresence` (236712) is the visit
+instruction. Eden pairs the message ID with the exact offered mission's content ID and leaves the normal
+offer actions available. `AcceptRemotely` requires an enabled stage in the resident mission action.
+EVE.js build 3396210 `agentMissionRuntime.js` separates offer requests and acceptance in `doAgentAction`
+(SHA-256 `f9039040331e109b166e9e73d916e11b58c16f13b652d40ba1fa0c4838daf7fa`).
+
+Syndication's *Impetus* (14831), offered by Roineron Aviviere (3019412), allows remote acceptance. Two player
+walkthroughs explicitly describe accepting it remotely. The pinned `client/epicarcs` graph identifies it as
+arc 52's entry and points to *The Tolle Scar* (14746) at Gian Parele. The exporter records the acceptance
+permission and retains the normal Talk to Agent turn-in at the receiver.
+[EVE-Survival Syndication walkthrough](https://eve-survival.org/?wakka=Syndication4p1) ·
+[EVE University player walkthrough](https://wiki.eveuniversity.org/User:Jeb_hataska#The_Missions)
+
+**Automated validation**
+
+- The exact `LocalEpicArcEntryCanBeOfferedRemotelyAndMustBeAcceptedInPerson`,
+  `CompletedAngelSoundReplayAtAnAlternateStarterConsumesTheOriginalRunOnce`,
+  `RightToRuleStartsRemotelyButStillRequiresTheReceivingContact`, and
+  `SyndicationEntryUsesTheAuthoredRemoteAcceptancePermission` filters passed all 5 cases (13.08 s build,
+  12.58 s tests).
+- The `EpicArc`, `MissionProtocolTests`, `MissionChainTests`, `MissionStandingTests`, `MissionDeadlineTests`,
+  `MissionPersistenceTests`, and `CareerMissionTests` filters passed all 165 cases in 88.74 s. The solution
+  built in 1.55 s with zero warnings or errors.
+- The 227-stage manifest regenerated byte for byte with SHA-256
+  `4d748df91f763029b086d7af8004019c974b566cfb40e1baa8ebbd59299e5fb7`. The catalog, formatting policy, and
+  mission content suites passed all 8, 9, and 19 checks, respectively. `Format.ps1 -Check`, the documentation
+  anchors, and `git diff --check` passed.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+- Request *A Demonstration* away from Arsten Takalo. Choose **Accept** and check the visit instruction, then accept at his location.
+- Request *Impetus* away from Roineron Aviviere. Use **Accept Remotely** and visit Gian Parele to finish the referral.
+
+## Confirming Epic Arc replays — November 29, 2026
+
+After completing an Epic Arc and waiting its replay interval, talk to an eligible starting contact to begin again.
+The conversation asks whether to restart the arc. **No** keeps the previous run in the Epic Journal. **Yes**
+offers the starting mission for the contact you chose and begins a fresh Epic Journal run. Rewards and standing
+transactions are recorded independently of the Epic Journal. The pinned graphs set the wait to 129,600 minutes
+(90 days) for all nine admitted arcs. This prompt applies to completed runs. Cancelled runs and recoverable
+failures follow their existing restart and retry rules.
+[CCP Epic Arc support](https://support.eveonline.com/hc/en-us/articles/360009908300-Epic-Arc) ·
+[Angel Sound screenshot, page 4](https://eve-files.com/media/1109/guristasepicarcguide.pdf#page=4) ·
+[Blood-Stained Stars restart report](https://forums-archive.eveonline.com/topic/50603/)
+
+The Angel Sound screenshot shows the warning in Arajna Ashia's conversation with **Yes** and **No** in the
+action strip. Its source PDF has SHA-256 `c79d7805b1b1b305b03596d7a4eb5ef6a6081c286048183e440e10ba8f1c317b`.
+Build 3662168 `UI/Agents/DefaultMessages/MissionConfirmArcRestart` (236718) matches the warning and takes
+the `player` keyword. The pinned `appConst` and agent `LABEL_BY_BUTTON_TYPE` identify **Yes** as 18 and
+**No** as 19. Their retained disassemblies have SHA-256 values
+`482d73606712cbfecb47fc8c71242808fbe5dfe590ba7ce5750cc1b4e822adfa` and
+`7ced827d8acc988271d3ca00b5c2016299efd234de1d08f24abfd4e831175322`.
+
+`OldMissionController.update_mission` follows the initial Request action and needs a mission content ID
+to render the response. The Request reply pairs 236718 with the chosen entry content ID and returns the
+two choices as standard `(actionToken, buttonType)` pairs. A starting contact with no saved copy of that
+entry supplies the `player` keyword while the completed replay is eligible. Yes revalidates the saved
+completion, deadline, access, location, and entry assignment in the resident transaction before the
+offer is created. That offer becomes the new Epic Journal boundary. A second confirmation against the
+same completed run fails, including from another starting contact for that arc.
+
+The pinned `client/epicarcs` dataset has SHA-256
+`c6bc2c80c330c8cce00ded046e051da1a1ba00db608a07ecebe34dd5ee6d985b`.
+EVE.js build 3396210 `missionRuntimeState.js` independently records the completion cooldown
+(SHA-256 `832356bec80a8ab79fc1bc9e4a7be115e464ea18f101f471ae6a9001f77822be`). The pinned
+labels and historical narrative-arc captures inform Eden's shared completed-run prompt, including the two
+newer training arcs.
+
+**Automated validation**
+
+- The exact `BranchSettlementSurvivesCheckpointAndReplaysOnlyAfterNinetyDays` and
+  `CompletedAngelSoundReplayAtAnAlternateStarterConsumesTheOriginalRunOnce` filters passed both cases
+  (13.15 s build, 10.28 s tests). They cover the deadline boundary, the two conversation choices,
+  keywords at an alternate starting agent, standing history, saved rows, and duplicate confirmations.
+- The `EpicArc`, `MissionProtocolTests`, `MissionChainTests`, `MissionStandingTests`,
+  `MissionDeadlineTests`, and `CareerMissionTests` filters passed all 148 cases in 71.52 s.
+- The solution built in 1.28 s with zero warnings and errors. The catalog setup and formatting policy suites
+  passed all 8 and 9 checks, respectively. `Format.ps1 -Check`, the documentation anchors, and `git diff --check` passed.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+- Open a completed arc at its starter after the cooldown. Choose **No** and inspect the old Epic Journal run.
+- Reopen the conversation, choose **Yes**, and verify the new entry offer and the fresh Epic Journal run.
+
+## Authored mission dialogue — November 29, 2026
+
+Agent conversations use the mission's authored offer, acceptance, in-progress, completion, decline, and quit
+lines where the pinned catalog supplies them. A completion that creates a continuation can use the completed
+stage's `completed.nextmission` line. Reopening the conversation shows the new offer. Accepting an Epic Arc
+branch in the choice turn-in shows the accepted branch's dialogue immediately. An active offer or mission can
+fall back to its briefing. Generic terminal replies use the pinned default completion, decline, quit, or failure
+message. CCP's Apocrypha notes describe post-mission agent dialogue and separate completed mission journal text.
+[CCP Apocrypha patch notes](https://www.eveonline.com/news/view/patchnotes-for-apocrypha-1.0.2-1) ·
+[EVE University mission types](https://wiki.eveuniversity.org/Mission#Mission_types)
+
+The audited build-3662168 `client/missions` dataset has SHA-256
+`74f45cc5b752364add1071e756a73a0d5c0508aec3342f1fffa3b219b8d3eaa3`. Among the 945 admitted definitions,
+466 supply `messages.mission.offered.agentsays`, 407 supply `accepted`, 428 supply `completed`,
+198 supply `completed.nextmission`, 291 supply `declined`, and 297 supply `quitted` under the same path.
+Another 55 supply `messages.root.missioninprogress.agentsays`. These counts overlap. The native fallback IDs
+are `MissionCompleted` 635087, `OfferDeclined` 236693, `MissionQuitted1` 236800, and `MissionFailed` 236695.
+
+The pinned `OldMissionController.update_mission` reads `((message, actions), lastActionInfo)`. Its
+`Agents.ProcessMessage` resolves a message pair of numeric localization ID and mission content ID by priming
+the corresponding agent and mission keywords. `GetMissionKeywords` looks up the selected pilot's latest saved
+instance of the requested content from that issuing agent, so a completed part remains localizable after a
+continuation replaces it. Transport keywords expose the pickup station and system as `objectiveLocationID`
+and `objectiveLocationSystemID`. The destination keeps its own keys. This covers the pinned `Evacuation`
+offers (15312 and 15326), which use the pickup system in the authored line.
+
+EVE.js build 3396210 `agentMissionRuntime.js` provides the offer and accepted conversation key selection and
+transport keyword reference (SHA-256 `f9039040331e109b166e9e73d916e11b58c16f13b652d40ba1fa0c4838daf7fa`).
+Eden gives the acceptance line priority in the immediate Accept reply and the in-progress line priority when
+reopening. It prefers `completed.nextmission` when a continuation exists. These priorities follow the pinned
+field names and their text. The retained build-3662168 `Agents` disassembly has SHA-256
+`2441c72c6bc5499f2caed4c1080af753dab8d1f6ce18f852fac412c27a3c53fc` and the `OldMissionController` disassembly
+has SHA-256 `ca6453c96a1359d62ecceba0bf00a0a278dab684df38726bfc301e4b1514873b`.
+
+**Automated validation**
+
+- The exact `CombatOfferAndAbandonmentUseAuthoredDialogue`,
+  `StorylineCourierDialogueDistinguishesAcceptanceReopeningAndCompletion`,
+  `NativeCompletionPublishesTheNextOfferAfterCompletionAndRejectsTheOldToken`, and
+  `DirectExpiryPreservesTheFailureReplyAndNotifiesOnce` filters passed all 6 cases (6.07 s build, 11.82 s tests).
+- The `MissionProtocolTests`, `MissionChainTests`, `MissionDeadlineTests`, `EpicArc`, `MissionStandingTests`,
+  `MissionTradeTests`, `ParagonMissionTests`, and `CareerMissionTests` filters passed all 173 cases in 89.77 s.
+- The pinned audit verified all 2,142 references for the seven dialogue fields across the 945 admitted definitions.
+  The solution built in 3.35 s with zero warnings and errors. The catalog setup and formatting policy suites
+  passed all 8 and 9 checks, respectively.
+  `Format.ps1 -Check`, the documentation anchors, and `git diff --check` passed.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+- Accept an *Evacuation* offer, reopen the conversation, and verify it uses the current stage's authored line.
+- Complete the first part of *Save the Trees* and verify its closing line precedes the next offer.
+
+## Quit confirmation at mission agents — November 29, 2026
+
+Accepted ordinary and storyline missions show **Quit Mission** in the conversation at the issuing agent.
+Away from the agent, the action is hidden. A token for the current mission returns the existing conversation. At the agent,
+the action asks for confirmation. Only an affirmative Boolean can quit the exact accepted offer. The resident
+mission transaction verifies the pilot is still at the issuing agent and settles the quit and its standings
+together. The session publishes the resulting mission and standing changes after commit. Internal delivery
+retirement uses the shared mission closure path.
+
+Pinned build 3662168 `Agents.YesNo(title, body, agentID, contentID, suppressID)` accepts two localized labels
+with keyword dictionaries and returns a Boolean. Eden sends empty dictionaries for both labels, the issuing
+agent ID, the offered mission's catalog ID and `AgtQuitMission`. Ordinary offers use the `UI/Agents/StandardMission`
+labels `QuitMissionTitle` (235561) and `QuitMissionMessage` (235562). Accepted storyline offers use
+`QuitImportantMissionTitle` (235570) and `QuitImportantMissionMessage` (235560). The pinned `CantQuitRemotely`
+label (235568) describes the issuer location requirement. The build archive SHA-256 is
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+
+EVE.js build 3396210 shows the ordinary confirmation arguments, suppression preference and location recheck
+in `agentMgrService.js` (SHA-256 `34544351a7ad85567ba55a4626aa5db4304cbc10546466b547dbd271b3772c66`).
+Eden selects the pinned important labels for storylines and uses the same preference. CCP's Apocrypha notes
+also record a message for attempts to quit from space.
+[CCP Apocrypha notes](https://www.eveonline.com/news/view/patch-notes-for-apocrypha-1.1-1)
+
+The stock ordinary warning mentions faction standing. Eden applies its existing direct agent and corporation
+losses for ordinary offers and its existing faction and derived losses for accepted storylines. EVE.js
+`agentMissionRuntime.js` records a separate derived batch for one Gallente ordinary quit
+(SHA-256 `f9039040331e109b166e9e73d916e11b58c16f13b652d40ba1fa0c4838daf7fa`). The sample covers that single case.
+[CCP standings guidance](https://support.eveonline.com/hc/en-us/articles/203217152-Standings) ·
+[EVE University mission standings](https://wiki.eveuniversity.org/Mission#Standing_repercussions)
+
+**Automated validation**
+
+- The exact `AcceptedMissionQuitRequiresConfirmationAtTheIssuingAgent` and
+  `AcceptedStorylineFailureSettlesFactionAndFriendlyLossesOnceAcrossCheckpoint` filters passed all 4 cases
+  (2.49 s build, 11.41 s tests). They cover the native arguments, both issuer classes for storylines,
+  cancellation, departure and stale replies, notification counts, and saved standing history.
+- The `MissionStandingTests`, `MissionProtocolTests`, `EpicArc`, `MissionGateTests.RemoteQuit`,
+  `MissionDeadlineTests`, and `TypedCallResultTests` filters passed all 135 cases in 68.79 s.
+- The solution built in 1.57 s with zero warnings and errors. The catalog setup and formatting policy suites
+  passed all 8 and 9 checks, respectively. `Format.ps1 -Check`, the documentation anchors, and `git diff --check` passed.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+- Open an accepted ordinary mission at its agent and choose **No** in the quit dialog. Verify the journal keeps it.
+- Check that **Quit Mission** is absent when away, then return to the agent and confirm the quit.
+
+## Repeat Epic Arc entry declines — November 29, 2026
+
+The starting agents for *The Blood-Stained Stars*, *Penumbra*, *Wildfire*, *Right to Rule*, and *Syndication*
+can issue the same entry mission again immediately after a decline, subject to normal entry standing checks.
+The first decline with that agent is free. Another decline before the four-hour window ends uses Eden's
+ordinary direct agent and corporation penalties. At the exact deadline a decline is free and starts a new
+window. The standing loss and mission closure commit together without an arc replay cooldown. Pirate and
+training arcs use their own decline rules.
+
+CCP's Dominion notes describe the same entry mission being offered again and a standing loss on repeat decline.
+CCP's general standing guidance specifies a four-hour interval with the same agent and direct agent and
+corporation losses. EVE University describes the countdown in the agent conversation. Eden applies its
+[ordinary decline baseline](#standing-settlement) to the five arcs covered by the Dominion notes. The four-hour
+interval and loss fractions for these specific arcs are inferred from those general rules and the ordinary
+mission observations in EVE.js build 3396210. Its `securityMissionDeclineBaseline.json` contains no decline
+sample for these starters. Its SHA-256 is `00a9f29315ea1e9ee855236c0760eb76509f9ac524fcc216f2700c1d33f4f0b1`.
+[CCP Dominion patch notes](https://www.eveonline.com/news/view/patch-notes-for-dominion-1) ·
+[CCP standings guidance](https://support.eveonline.com/hc/en-us/articles/203217152-Standings) ·
+[EVE University mission declines](https://wiki.eveuniversity.org/Mission#Declining_missions)
+
+Pinned build 3662168 `client/epicarcs` supplies the starting missions through the graph roots. Its SHA-256 is
+`c6bc2c80c330c8cce00ded046e051da1a1ba00db608a07ecebe34dd5ee6d985b`. The relevant pairs of arc ID and
+entry mission ID are 29/14117 (*The Blood-Stained Stars*), 40/14849 (*Penumbra*), 48/14916 (*Right to Rule*),
+52/14831 (*Syndication*), and 53/14851 (*Wildfire*). The pinned
+`OldMissionController._build_mission_time` in `evemissions/client/missioncontroller.pyj` reads positive
+remaining `Decline Time` ticks and renders `UI/Agents/StandardMission/DeclineMessageTimeLeft` (235496).
+`AgentDialogueWindow.GetMissionTimeText` also reads the generic `-1` sentinel when a decline is free.
+
+The resident store uses the saved per-pilot, per-agent free-decline timestamp. If an older save predates
+tracking for these arcs, its most recent entry decline within four hours supplies the timestamp. Eden records
+that timestamp when a new penalized decline closes, so subsequent penalties keep the original deadline.
+Prior standings and transaction history are retained.
+
+**Automated validation**
+
+- The exact `ReofferedWildfireEntryDeclinesSettleStandingWithinTheSavedWindow` filter passed both saved-state
+  cases (5.52 s build, 9.31 s tests). It covers immediate reoffers, the briefing countdown, standing history
+  and notifications, stale action rejection, and the four-hour boundary after reopening the world.
+- The `EpicArc`, `MissionStandingTests`, `MissionProtocolTests`, `MissionPersistenceTests`, `MilitiaMissionTests`,
+  and `CharacterInteractionHistoryTests` filters passed all 92 cases in 55.72 s.
+- The solution built in 1.29 s with zero warnings and errors. The catalog setup and formatting policy suites
+  passed all 8 and 9 checks, respectively. `Format.ps1 -Check`, the documentation anchors, and `git diff --check` passed.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+- Decline the Wildfire entry, request it again, and verify the conversation shows a decline countdown.
+- Decline the reoffer during the countdown and check the standing history for the issuing agent and corporation.
+
+## Pirate Epic Arc decline and quit — November 29, 2026
+
+Declining an offer or quitting an accepted mission in *Smash and Grab* or *Angel Sound* ends the run.
+This includes an unaccepted first offer from any of the starting contacts. All contacts for that arc share
+the cooldown. At exactly **129,600 minutes (90 days)** after closure, a starting contact can offer a new run
+after the usual access checks. Eden calculates the deadline from the saved mission closure timestamp,
+which also applies to previously saved pirate entry declines. Starting offers in other arcs retain their
+existing reoffer rules.
+
+The pinned `client/epicarcs` records supply the interval and have no `failMissionID` rewind edges in either
+pirate graph. Each graph has four entry stages, including a direct start with the pirate agent who receives
+the other three routes. CCP's pirate arc introduction lists all four starting agents per arc.
+[CCP Epic Pirates Use Speed Boats](https://www.eveonline.com/news/view/epic-pirates-use-speed-boats)
+
+| Arc | Pinned entry mission IDs and contacts |
+| --- | --- |
+| Smash and Grab (55) | 15015 Arment Caute, 15017 Yada Vinjivas, 15026 Atma Aulato, 15143 Kori Latamaki |
+| Angel Sound (56) | 15030 Arajna Ashia, 15031 Ellar Stin, 15032 Aton Hordner, 15058 Abdiel Verat |
+
+The Dominion content devblog says declining or quitting a pirate arc mission ends the arc and starts the
+three-month wait. The general Dominion patch notes say an initial Epic Arc decline can be reoffered and a
+repeat decline can cost standing. Later CCP support describes the cooldown for cancelling a mission or
+offer during an arc. Eden applies the pirate-specific wording to all offers in those two arcs, including
+their entries. This interpretation has no direct retail capture of a pirate first-offer decline.
+[CCP Dominion content devblog](https://www.eveonline.com/news/view/content-buckshot-imprecise-accuracy) ·
+[CCP Dominion patch notes](https://www.eveonline.com/news/view/patch-notes-for-dominion-1) ·
+[CCP Epic Arc support](https://support.eveonline.com/hc/en-us/articles/360009908300-Epic-Arc)
+
+The bound conversation's **Decline** and **Quit Mission** actions and the journal's `RemoveOfferFromJournal`
+route send `agents.YesNo(title, body, agentID, contentID, suppressID)`. The title is the localized decline
+or quit title. Both actions use `UI/Agents/EpicArcs/QuitMissionTerminateArc` (**235786**), which warns that
+the run ends and can restart after three months. The localized title and body are each sent as a label and
+keyword dictionary. The call supplies the issuing agent ID, catalog mission ID and `None` for suppression.
+The pinned `Agents.YesNo` returns a Boolean. Yes rechecks the exact saved offer and its state before
+closing it. No keeps the mission and its progress. The build-3662168 client archive SHA-256 is
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+
+EVE.js build 3396210 also uses `agents.YesNo` for quit in `agentMgrService.js`
+(SHA-256 `34544351a7ad85567ba55a4626aa5db4304cbc10546466b547dbd271b3772c66`).
+The pinned localization supplies Eden's pirate-specific warning.
+
+**Automated validation**
+
+- Exact method filters `AbandoningPirateArcEntryBlocksAllStartingAgentsUntilExactReplayDeadline` and
+  `DecliningWildfireEntryAllowsAnImmediateReoffer` passed all 5 cases (6.05 s build, 12.61 s tests). They cover
+  both pirate arcs, every starting agent, conversation and journal confirmation, accepted quit, saved closure,
+  stale replies and the exact restart boundary. Wildfire still allows an immediate reoffer at its starting agent.
+- The `EpicArc`, `MissionProtocolTests`, `MissionStandingTests`, `MissionGateTests`, `MissionDeadlineTests`
+  and `MissionStorylineProgressTests` filters passed all 157 cases in 81.14 s.
+- The solution built with zero warnings and errors. The catalog setup and formatting policy suites passed
+  all 8 and 9 checks, respectively. `Format.ps1 -Check`, the documentation anchors and `git diff --check` passed.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+- Open a pirate arc entry offer and choose **No** in the decline dialog. Confirm the offer stays in the journal.
+- Confirm the decline, then try another starting contact for the same arc and verify it observes the cooldown.
+
+## Storyline progress and completion standings — November 29, 2026
+
+Completing a stage in one of the seven narrative Epic Arcs adds one completion to the same per-pilot,
+faction-and-level tally used for ordinary storyline invitations. The stage's issuing agent supplies the faction
+and the saved mission supplies the level. Combat, courier, Talk to Agent and branch stages all qualify on
+successful settlement. A branch choice credits the interaction stage it completes. The chosen stage earns
+its own credit when completed. The owner receives the credit even when sharing the reward with fleetmates.
+Credit starts with new settlements. The ORE *Fractured Legacy* and AIR *Visions of Greatness* training arcs
+are outside the scope of the cited tally and do not add credit.
+
+At 16 completions, the offer goes to a nearby eligible, unoccupied storyline agent of the same faction. Eden
+uses shortest gate distance from the issuing agent's system and agent ID to break ties. A high-security
+issuer selects a high-security storyline contact. The counter retains earned completions while all eligible
+contacts are busy or unreachable. When an offer can be issued, the mission settlement, credit, offer and native
+Agents notification type **73** commit together, consuming 16 completions. The offer retains the completed
+missions' level.
+[UniWiki Missions, revision 230834](https://wiki.eveuniversity.org/index.php?title=Missions&oldid=230834) ·
+[UniWiki Epic arcs, revision 231647](https://wiki.eveuniversity.org/index.php?title=Epic_arcs&oldid=231647) ·
+[Native invitation history](#research-and-storyline-invitation-history--november-29-2026)
+
+A fresh-character run records a Sisters of EVE storyline invitation during *The Blood-Stained Stars*. Each pinned
+route contains 12 Sisters-issued encounter stages and three courier stages, plus six conversation stages. The
+report supports counting conversation stages as part of the arc, although the source omits per-stage counter data.
+[Firsthand Blood-Stained Stars run](https://sparkomarcogaming.wordpress.com/2023/08/29/eve-online-the-blood-stained-stars/)
+
+Successful turn-in at a Generic Storyline agent (type **6**) or Storyline agent (type **7**) gives zero personal
+standing gain with that agent. The owner receives direct faction standing and applicable derived faction changes.
+Corporation standing remains eligible for the same fleet share as other shared rewards. A fixed Event assignment
+(type **8**) retains its personal agent standing reward even if marked important. The existing failure and
+decline rules govern losses, and prior transactions stay in the pilot's standing history.
+[CCP Crucible patch notes](https://www.eveonline.com/news/view/patch-notes-for-crucible-1) ·
+[Storyline failure standings](#storyline-failure-standings--november-29-2026)
+
+The pinned `appConst` distinguishes agent types 6, 7 and 8. The `GetStandingGainsForMission` reply omits the
+personal gain entry for types 6 and 7. The native `Standing.GetNewAndCurrentStandings` initializes the faction,
+corporation and agent values from current standings, applies the supplied deltas, then calculates the skill
+bonuses. The absent entry therefore produces zero projected change for the agent. The build-3662168 archive
+SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+
+EVE.js build 3396210 also records storyline progress during settlement, under the issuing faction and level.
+Its `missionRuntimeState.js` qualifies Basic and Research agents
+(SHA-256 `832356bec80a8ab79fc1bc9e4a7be115e464ea18f101f471ae6a9001f77822be`).
+Its `agentMissionRuntime.js` quotes personal agent standing even for important missions
+(SHA-256 `f9039040331e109b166e9e73d916e11b58c16f13b652d40ba1fa0c4838daf7fa`).
+Eden uses UniWiki's narrative-arc tally and CCP's storyline-agent reward rule.
+
+**Automated validation**
+
+Three exact method filters passed six cases in 14.79 seconds.
+
+- `EpicArcProgressionTests.EpicArcHandoffEarnsTheOwnersStorylineWithoutAdvancingTheFleetmate` checks the owner-only
+  threshold, faction and level isolation, native invitation, arc continuation and duplicate reply handling.
+- `MissionStandingTests.StorylineDerivedChangesUseTheIncomingRelationshipSizeRatioAndDirectionalCaps` checks both
+  storyline agent types, solo and fleet settlements, and standing history across a checkpoint.
+- `MissionStandingTests.FixedEventTurnInRetainsPersonalStandingGains` checks that a fixed assignment continues to
+  quote and award its Event agent's personal gain.
+
+The focused Epic Arc, standing, storyline, mission protocol, chain, trade, Research, Data Center and militia
+mission filter passed 225 cases in 132.42 seconds. The solution build, 8 catalog checks, 9 formatting policy
+checks, `Format.ps1 -Check` and documentation links passed.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+- Complete fifteen qualifying missions of one faction and level, then turn in a matching narrative Epic Arc stage.
+  Check Notification History for the selected storyline agent's invitation.
+- Complete a storyline while sharing rewards and check the corporation and faction standing transactions.
+
+## Epic Arc remote actions — November 29, 2026
+
+Open an eligible mission's agent conversation away from the issuing contact to **Accept Remotely** or
+**Complete Remotely**. At the issuing station or within interaction range of a space contact, the conversation
+uses the ordinary **Accept** and **Complete** labels. Each permission is set independently for the stage.
+An eligible starting contact can [issue its entry offer remotely](#remote-epic-arc-entry-offers--november-29-2026)
+after the usual standings and replay checks. Right to Rule's *Aiding an Investigator* (14916) can also be
+accepted remotely. After accepting it, visit Kandus Sandar to finish the referral.
+[UniWiki Right to Rule, revision 211175](https://wiki.eveuniversity.org/index.php?title=Right_to_Rule&oldid=211175) ·
+[UniWiki Aiding an Investigator, revision 223072](https://wiki.eveuniversity.org/index.php?title=Aiding_an_Investigator&oldid=223072)
+
+Remote completion still checks that the objective is complete. Required deposits occur at their mission site.
+An item required at settlement must be in eligible pilot-owned cargo or at the applicable station where the pilot
+is docked. A distant hangar cannot supply it. Station couriers finish at the delivery station, and Talk to Agent
+referrals finish at the receiving contact. A remote turn-in can use the existing fleet reward prompt when the
+stage is ready and another recipient qualifies. The server checks the current offer, objective and cargo again
+when the pilot confirms.
+
+The pinned build-3662168 `appConst` defines **Accept Remotely** as button kind **5** and **Complete Remotely**
+as **7**, with local kinds **3** and **6**. `AgentDialogueWindow` and `OldMissionController` both select the
+label from the second element of each action pair and send the first element, the offer-scoped action token,
+to `DoAction`. The ten-field `GetMyJournalDetails` mission row supplies `remoteOfferable` and
+`remoteCompletable` booleans at zero-based indexes **7** and **8**. `JournalWindow.GetMissionIconDataForAgentTab`
+uses them for speech-balloon hints about stage permissions. Objective readiness is checked separately at turn-in.
+The client archive SHA-256 is
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+[CCP Content Buckshot, agent dialogue and journal cues](https://www.eveonline.com/news/view/content-buckshot-imprecise-accuracy)
+
+CCP describes remote acceptance and completion as per-mission authoring options. The 2,892 pinned
+`client/missions` records expose neither permission. EVE.js build 3396210 reads an
+explicit completion flag and derives acceptance when its flag is absent, generally excluding conversation
+objectives and missions that supply an initial gift or transport cargo. Eden records each permission explicitly
+from the walkthroughs in the [Epic Arc exporter](../../tools/Export-EpicArcMissions.py). The EVE.js reference is
+`agentMissionRuntime.js` (SHA-256 `f9039040331e109b166e9e73d916e11b58c16f13b652d40ba1fa0c4838daf7fa`).
+[CCP Apocrypha mission design notes](https://www.eveonline.com/news/view/...should-you-choose-to-accept-it)
+
+| Arc | Remote accept | Remote complete | Distinct stages | Representative actions and UniWiki revisions |
+| --- | ---: | ---: | ---: | --- |
+| The Blood-Stained Stars | 7 | 8 | 14 | Complete *A Beacon Beckons* (14117), then accept *Agent Inquiry* (14118). Complete *A Matter of Decorum* (14399) after delivering the doll. [A Beacon Beckons 228275](https://wiki.eveuniversity.org/index.php?title=A_Beacon_Beckons&oldid=228275) · [A Breach of Trust 206211](https://wiki.eveuniversity.org/index.php?title=The_Blood-Stained_Stars/Chapter_6_-_A_Breach_of_Trust&oldid=206211) |
+| Penumbra | 3 | 6 | 8 | Accept *Their Loss, Our Profit* (14492). Complete *Two Steps Into Hell* (14552) or *Playing It Safer* (14553) after depositing the formula sheet. [Proof of Intent 231664](https://wiki.eveuniversity.org/index.php?title=Penumbra/Chapter_1_-_Proof_of_Intent&oldid=231664) |
+| Right to Rule | 7 | 5 | 10 | Accept *Aiding an Investigator* (14916). Accept and complete *Raging Sansha* (14627) and *Razing the Outpost* (14648). [Interference 208175](https://wiki.eveuniversity.org/index.php?title=Right_to_Rule/Chapter_1:_Interference&oldid=208175) · [Spiderweb Politics 231003](https://wiki.eveuniversity.org/index.php?title=Right_to_Rule/Chapter_2:_Spiderweb_Politics&oldid=231003) · [The Old Guard 206556](https://wiki.eveuniversity.org/index.php?title=Right_to_Rule/Chapter_3:_The_Old_Guard&oldid=206556) |
+| Syndication | 4 | 4 | 6 | Accept *Impetus* (14831) and *A Different Kind of Director* (14821). Complete *The Tolle Scar* (14746) and *Intaki Chase* (14895). [Remote entry](https://eve-survival.org/?wakka=Syndication4p1) · [Impetus 206461](https://wiki.eveuniversity.org/index.php?title=Syndication/Chapter_1_-_Impetus&oldid=206461) · [Eagle Grip 206477](https://wiki.eveuniversity.org/index.php?title=Syndication/Chapter_2_-_Eagle_Grip&oldid=206477) |
+| Wildfire | 5 | 6 | 8 | Accept *My Little Eye* (14932). Accept *Glowing Embers* (14854) and complete it after placing the Khumaak in the storage facility. [The Passage 206412](https://wiki.eveuniversity.org/index.php?title=Wildfire/Chapter_1_-_The_Passage&oldid=206412) · [Revelation 206428](https://wiki.eveuniversity.org/index.php?title=Wildfire/Chapter_3_-_Revelation&oldid=206428) |
+| Smash and Grab | 3 | 3 | 6 | Complete *Miscommunication* (15055), then accept *Fuel Gauge* (15056). The Irichi route allows remote *Dread Pirates* (15061) completion and *Rabbit Hole* (15065) acceptance. [For Fun and Profit 206689](https://wiki.eveuniversity.org/index.php?title=Smash_and_Grab/Chapter_2:_For_Fun_and_Profit&oldid=206689) · [Irichi Path 206696](https://wiki.eveuniversity.org/index.php?title=Smash_and_Grab/Chapter_3:_Internal_Security_%28Irichi_Path%29&oldid=206696) · [Kori Path 206702](https://wiki.eveuniversity.org/index.php?title=Smash_and_Grab/Chapter_3:_Internal_Security_%28Kori_Path%29&oldid=206702) |
+| Angel Sound | 7 | 7 | 10 | Accept and complete *Ride to the Rescue* (15035) or *Clear the Way* (15036). Complete *Situation Normal* (15046), then accept *Breaking the Lock* (15047). [Heaven 206610](https://wiki.eveuniversity.org/index.php?title=Angel_Sound/Chapter_2_-_Heaven&oldid=206610) · [Utopia 206617](https://wiki.eveuniversity.org/index.php?title=Angel_Sound/Chapter_2_-_Utopia&oldid=206617) · [Paradise 206624](https://wiki.eveuniversity.org/index.php?title=Angel_Sound/Chapter_3_-_Paradise&oldid=206624) |
+| **Total** | **36** | **39** | **62** | 13 stages allow both actions. |
+
+*Written by the Victors* (14853) accepts a remote turn-in with the retained objective item aboard. *Making an
+Arrest* (14861) and *Rabbit Trap* (15040) allow remote acceptance and require an in-person turn-in.
+[Written by the Victors 232910](https://wiki.eveuniversity.org/index.php?oldid=232910) ·
+[Making an Arrest 231021](https://wiki.eveuniversity.org/index.php?oldid=231021) ·
+[Rabbit Trap 229786](https://wiki.eveuniversity.org/index.php?oldid=229786)
+
+**Automated validation**
+
+The four exact method filters passed in 10.94 seconds.
+
+- `EpicArcRemoteStartTests.RightToRuleStartsRemotelyButStillRequiresTheReceivingContact` covers the standings
+  gate, remote request and acceptance, and physical referral completion.
+- `EpicArcProgressionTests.RemoteEpicCombatUsesNativeActionsAndRevalidatesFleetTurnIn` checks both journal flags,
+  local and remote action pairs, forged and stale replies, and one shared settlement.
+- `EpicArcProgressionTests.RemoteEpicRetrievalRequiresLocalCargoAndPreservesTheItem` checks the remote custody
+  boundary and retains the original cargo on completion.
+- `EpicArcProgressionTests.OrdinaryCourierRejectsRemoteTokensWithTheObjectiveReady` checks a local delivery with
+  its objective cargo ready.
+
+The Epic Arc, mission protocol, tracker, chain, persistence, standings, Research, Data Center and militia
+mission filter passed 215 cases in 144.16 seconds. The solution build, 19 mission content checks, 8 catalog
+checks, 9 formatting policy checks, `Format.ps1 -Check` and documentation links passed. The 227-stage manifest
+regenerated byte for byte from the pinned catalog.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+- Contact Karde Romu remotely with the required standing and accept *Aiding an Investigator*. Finish the referral in person at Kandus Sandar.
+- Deliver the formula sheet for *Two Steps Into Hell* and finish the mission remotely after the deposit.
+
 ## Epic Arc branch acceptance — November 29, 2026
 
 Confirming an Agent Interaction choice completes the current stage and accepts the chosen mission at the same
@@ -128,9 +870,11 @@ Choosing **Share with fleet** on an ordinary mission or an eligible Epic Arc tur
 gain among the completer and the same fleetmates who share the other rewards. Eden divides the accepted quote's
 standing fraction, which includes the owner's Social bonus, and applies each fraction to that pilot's prior
 standing with the issuing agent. The new standing and its completion history commit with the other rewards.
-Active recipients receive the new standing through fleet standing updates. The storyline agent standing reward,
-direct storyline faction standing and storyline progress belong to the completer.
-[Fleet reward rules](fleets.md#shared-mission-rewards-bounties-loot-and-watchlist-damage)
+Active recipients receive the new standing through fleet standing updates. On a storyline turn-in the completer
+receives direct and derived faction standing changes, and corporation standing is shareable. Each pilot earns
+storyline progress for their own qualifying turn-ins.
+[Fleet reward rules](fleets.md#shared-mission-rewards-bounties-loot-and-watchlist-damage) ·
+[Storyline progress and completion standings](#storyline-progress-and-completion-standings--november-29-2026)
 
 The build-3662168 Agents localization records identify **Share with fleet** as
 `UI/Agents/StandardMission/ShareWithFleetYes` (235503), alongside prompt body 235497 and **Keep rewards** 235505.
@@ -1138,13 +1882,15 @@ and `agentMissionRuntime.js` SHA-256 `f9039040331e109b166e9e73d916e11b58c16f13b6
   For configured objectives, destruction of required cargo fails the stage if no owned copy survives. A recovery
   step can reopen the earlier acquisition mission.
 
-Eden requires pilots to visit issuing contacts for acceptance and most turn-ins. In the November 22 milestone,
-the chosen branch was created as an offer for the pilot to accept. The November 29 branch acceptance milestone
-accepts it at selection. Epic arc pockets use owner-scoped gates. Encounter compositions, some room links, and
+In the November 22 milestone, acceptance and most turn-ins required a visit to the issuing contact, and the
+chosen branch was created as an offer for the pilot to accept. The November 29 milestones add immediate branch
+acceptance and remote actions for supported stages. Epic arc pockets use owner-scoped gates. Encounter compositions, some room links, and
 objectives whose private scripts are unavailable use Eden implementations. ORE and AIR simplify scripted
 environmental and module lessons, and AIR issues fit supplies directly. The audit measures coverage of the authored
 mission graphs.
-[Epic Arc branch acceptance](#epic-arc-branch-acceptance--november-29-2026)
+[Epic Arc branch acceptance](#epic-arc-branch-acceptance--november-29-2026) ·
+[Epic Arc remote actions](#epic-arc-remote-actions--november-29-2026) ·
+[Storyline progress and completion standings](#storyline-progress-and-completion-standings--november-29-2026)
 
 ### Automated validation
 
@@ -3147,7 +3893,10 @@ These are the user-agreed base completion rewards. A saved template difficulty w
 
 Negotiation adds 5% ISK per effective skill level; the relevant division Connections skill adds 10% LP per level; Social adds 5% per level to positive standing gains. Quotes include these skills at offer creation and are retained on acceptance. Agent standing uses the same percentage as corporation standing for this initial cohort. A gain of fraction `g` changes raw standing `s` to `s + (10-s)*g`, capped at +10. Native standing reads remain raw; the client applies effective-standing display bonuses. Rewards commit with mission completion, cargo consumption and standing history. Duplicate/stale completion cannot pay again. LP belongs to the offering agent's corporation and can be spent through the existing LP store.
 
-Regular missions do not grant faction standing. After 16 completions of the same level for the same faction, a reachable, unoccupied storyline agent receives a saved delivery offer at that level. Selection uses shortest gate distance, then stable agent ID; a high-security issuing agent selects a high-security storyline destination. Busy/no reachable candidates leave the earned counter pending. Storyline completion grants agent/corporation and direct faction standing, with no LP, following the [mission](https://wiki.eveuniversity.org/Missions) and [standing](https://wiki.eveuniversity.org/NPC_standings) reference distinction. Derived faction changes await a sourced faction-relationship matrix.
+Regular missions do not grant faction standing. After 16 completions of the same level for the same faction, a reachable, unoccupied storyline agent receives a saved delivery offer at that level. Selection uses shortest gate distance, then stable agent ID; a high-security issuing agent selects a high-security storyline destination. Busy/no reachable candidates leave the earned counter pending. This first implementation paid agent, corporation and direct faction standing for storylines with zero LP. It preceded faction relationship propagation and the current storyline standing and tally rules.
+[UniWiki mission rules](https://wiki.eveuniversity.org/Missions) ·
+[UniWiki standings](https://wiki.eveuniversity.org/NPC_standings) ·
+[Storyline progress and completion standings](#storyline-progress-and-completion-standings--november-29-2026)
 
 Bounties, loot and salvage are additional to mission completion ISK. This cohort does not add time bonuses or corporation mission tax. Offers and accepted missions each have a saved seven-day deadline. One free decline per agent is available every four hours; a second decline inside that interval is explicitly rejected instead of inventing an unsourced penalty. Quitting and expiry close the mission without rewards. Negative mission-standing penalties remain unimplemented; the access checks and positive reward rules above are implemented.
 

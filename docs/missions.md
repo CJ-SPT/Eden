@@ -2,15 +2,19 @@
 
 [Documentation index](README.md) / [Implementation and validation record](protocol/agents.md#supported-mission-content-expansion--november-9-2026)
 
-The build-3662168 audit admits **945 definitions**. That includes **113 combat encounters, 194 ordinary deliveries, 92 delivery
-storylines, four trade storylines, 50 Data Center missions, 23 mining missions, 41 Paragon hull exchanges, five R&D bonus
+The build-3662168 audit admits **959 definitions**. That includes **118 combat encounters, 196 ordinary deliveries, 92 delivery
+storylines, four trade storylines, 50 Data Center missions, 30 mining definitions, 41 Paragon hull exchanges, five R&D bonus
 missions, 16 militia encounters, 180 career stages, and 227 epic arc stages**.
 The [complete catalog audit](data/mission-support-3662168.csv) lists all **2,892** records and explains why the other
-**1,947** are blocked. Militia missions use their own [enlistment and offer rules](protocol/faction-warfare.md).
+**1,933** are blocked. Militia missions use their own [enlistment and offer rules](protocol/faction-warfare.md).
 
 Ordinary offers with a base ISK reward include a timed bonus of **50% of the quoted base reward** for turn-in within **six hours of acceptance**.
 The base reward remains available after that window. Existing saved offers keep their original rewards.
 See [timed bonus rules and validation](protocol/agents.md#timed-mission-bonuses--november-14-2026).
+To quit an accepted ordinary or storyline mission, return to the issuing agent and confirm **Quit Mission**.
+[Quit confirmations](protocol/agents.md#quit-confirmation-at-mission-agents--november-29-2026)
+Agents use catalog dialogue for mission offers and outcomes when a stage supplies it.
+[Authored mission dialogue](protocol/agents.md#authored-mission-dialogue--november-29-2026)
 
 ## Career agents
 
@@ -33,10 +37,17 @@ turn-in grants direct empire standing. Bring the required hull or module where t
 
 ## Epic arcs
 
-Find the starting agent in the Agency, then follow the agent conversations and Epic Journal. Accepted missions and
-unaccepted offers have no expiry. Confirming a branch choice accepts the chosen mission immediately in the same
-conversation. Each choice is final for the current run. A referral to another agent opens an offer at the
-receiving contact. Return to the starting agent 90 days after completion to begin a new run.
+Find the starting agent in the Agency and open a conversation to request the entry offer before travelling.
+The agent will tell you if you need to visit to accept it. Follow the agent conversations and Epic Journal.
+Accepted missions and unaccepted offers have no expiry. Confirming a branch choice accepts the chosen mission
+immediately in the same conversation. Each choice is final for the current run. A referral to another agent opens an offer at the
+receiving contact. Supported stages show **Accept Remotely** or **Complete Remotely** in the issuing agent's
+conversation when you are away. The mission journal marks those permissions with a speech balloon. Travel to
+the required contact or delivery point for physical hand-ins. Return to a starting agent 90 days after
+completion and choose **Yes** to begin a new run. In *Angel Sound* and *Smash and Grab*, confirming a decline
+or quit also starts the 90-day wait, including a decline of the first offer. Every starting contact observes that wait.
+The starting agents of the other five narrative arcs can immediately reoffer a declined entry mission. A repeat
+decline from the same agent within four hours costs agent and corporation standings.
 
 | Arc | Level | Starting contact | Stages across all branches |
 | --- | ---: | --- | ---: |
@@ -52,24 +63,36 @@ receiving contact. Return to the starting agent 90 days after completion to begi
 
 The higher-level entry contacts use effective standings. Later contacts unlock through the chain. Epic arc payouts
 use the catalog's ISK, item and timed rewards. Faction rewards apply directly to the faction designated by the branch.
+Each completed stage in the seven narrative arcs counts toward a storyline invitation for its issuing agent's faction
+and the mission's level. The tally excludes the ORE and AIR training arcs.
+[Storyline progress and completion standings](protocol/agents.md#storyline-progress-and-completion-standings--november-29-2026) ·
 [Epic arc implementation record](protocol/agents.md#epic-arc-chains--november-22-2026) ·
-[Branch acceptance](protocol/agents.md#epic-arc-branch-acceptance--november-29-2026)
+[Branch acceptance](protocol/agents.md#epic-arc-branch-acceptance--november-29-2026) ·
+[Remote actions](protocol/agents.md#epic-arc-remote-actions--november-29-2026) ·
+[Remote entry offers](protocol/agents.md#remote-epic-arc-entry-offers--november-29-2026) ·
+[Pirate Epic Arc decline and quit](protocol/agents.md#pirate-epic-arc-decline-and-quit--november-29-2026) ·
+[Repeat entry declines](protocol/agents.md#repeat-epic-arc-entry-declines--november-29-2026) ·
+[Confirming Epic Arc replays](protocol/agents.md#confirming-epic-arc-replays--november-29-2026)
 
 ## Mining content
 
 | Level | Admitted definitions |
 | --- | --- |
-| 1 | Seven ore missions, including Starting Simple, Bountiful Banidine and Asteroid Catastrophe |
-| 2 | Eight ore missions, including three Mercium Belt layouts and Unknown Events |
+| 1 | Eight ore definitions, including Starting Simple, Bountiful Banidine, Asteroid Catastrophe and the pirate-agent version of Oh, the Augumene! |
+| 2 | Ten ore definitions, including three Mercium Belt layouts, Unknown Events, and pirate-agent versions of Mercium Belt and I Don't Ask |
 | 3 | Stay Frosty (ice), available through eligible Minmatar agents |
-| 4 | Five ore missions, Cheap Chills (ice) and Gas Injections |
+| 4 | Five ore missions, Cheap Chills (ice), Gas Injections, and four Like Drones to a Cloud definitions |
 
 Request and accept an offer from a Mining division agent. Warp to the pocket from the mission tracker, harvest every
 objective deposit, and return the required stack quantity to the agent's station. Turn-in accepts cargo from the active
 ship's eligible holds and the personal station hangar. Bring the appropriate ore laser, ice harvester, or gas tool.
 Each deposit retains its saved quantity across visits and restarts. Eden suppresses residue and critical bonus units on
-these deposits so the exact stock can satisfy the objective. Scripted hostile waves, incidental belt-rat spawns and
-mission chains are outside the admitted mining pool. See the [implementation record](protocol/agents.md#mining-missions---november-12-2026).
+these deposits so the exact stock can satisfy the objective. See the [implementation record](protocol/agents.md#mining-missions---november-12-2026).
+*Like Drones to a Cloud* requires harvesting all 425 units of Chartreuse Cytoserocin and clearing four required drone
+waves before turn-in. A fifth wave can arrive if the mission is still active.
+[Like Drones to a Cloud encounter record](protocol/agents.md#like-drones-to-a-cloud--november-29-2026)
+The pirate-agent records for *Oh, the Augumene!*, *Mercium Belt* and *I Don't Ask* use the same mining pockets and
+offer slots as their older counterparts. [Pirate-agent mining variants](protocol/agents.md#pirate-agent-mining-variants--november-29-2026)
 
 ## Combat content
 
@@ -89,6 +112,8 @@ mission chains are outside the admitted mining pool. See the [implementation rec
 | The Assault | Guristas, level 4 | 1 |
 | The Mordus Headhunters | Level 4, three templates sharing the reviewed dungeon | 3 |
 | Dread Pirate Scarlet | Both catalog templates, level 4, same reviewed dungeon | 2 |
+| Stop the Thief | Mercenaries, levels 2–4 | 3 |
+| War Situation | Amarr targets, two level-four Minmatar Security stages | 2 |
 | The Spy Stash | Guristas, level 3 | 1 |
 | The Hidden Stash | Angel, Blood, Guristas, Sansha, Serpentis; levels 1 and 2 | 10 |
 | Duo of Death | Angel, Blood, Guristas, Sansha, Serpentis; levels 3 and 4 | 10 |
@@ -127,7 +152,7 @@ The Hidden Stash permits the warehouse blitz: guards remain optional, the wareho
 
 Duo of Death requires both named combatants, with optional sentries/spider drones. Only the last objective carrier releases **one Special Delivery**, type **11068**, through ordinary personally owned wreck inventory. The Guristas level-three report's nonexistent `Pithatis Usurper` alternative is excluded; the catalog resolves its reported Death Dealer and Revolter alternatives. The required Seek and Destroy groups follow the reports' blitz descriptions; unspecified reinforcement scripts are not fabricated.
 
-Each encounter selects one deterministic alternative from each reported group. Variable counts use the report's upper bound. Reported distances guide selection among the pinned room's native NPC anchors; missing distances retain explicit Eden hints (typically 20–25 km). Fixed batteries use their own catalog positions, and ship groups use deterministic spacing around the selected anchors. See [mission layout corrections](protocol/agents.md#mission-layout-corrections--november-9-2026) for placement policy and save compatibility. Catalog twins are admitted only when their full `killMission` payload matches a reviewed encounter and they do not declare chains or extra scripts. This is a content reconstruction, not recovery of CCP's hidden mission selection or NPC-group tables.
+Each encounter selects one deterministic alternative from each reported group. Variable counts use a recorded roster when available and otherwise use the report's upper bound. Reported distances guide selection among the pinned room's native NPC anchors; missing distances retain explicit Eden hints (typically 20–25 km). Fixed batteries use their own catalog positions, and ship groups use deterministic spacing around the selected anchors. See [mission layout corrections](protocol/agents.md#mission-layout-corrections--november-9-2026) for placement policy and save compatibility. Catalog twins are admitted only when their full `killMission` payload matches a reviewed encounter and they do not declare chains or extra scripts. This is a content reconstruction, not recovery of CCP's hidden mission selection or NPC-group tables.
 
 The Blockade uses four kill-triggered reinforcements. The final wave's leader completes the objective in the
 level-one and level-two variants and the level-three Angel and Sansha variants. The level-three Guristas and Blood Raider
@@ -145,6 +170,15 @@ requires the full Mammoth group in pocket two. The three other groups are option
 
 The Scarlet entrance gate lets fleetmates follow for ten seconds after a pilot uses the reusable Gate Key.
 [Fleet follow windows](protocol/agents.md#fleet-follow-windows-on-keyed-mission-gates--november-29-2026)
+
+In *Stop the Thief*, destroy The Thief at levels two and three. At level four, destroy the opening Mercenary
+Overlord to bring in Shadow, then destroy Shadow. The target sends one unit of Reports to the mission owner's
+ship on grid if it has room. Otherwise the wreck holds the Reports. Return the Reports to the issuing agent.
+[Encounter evidence](protocol/agents.md#stop-the-thief--november-29-2026)
+
+*War Situation* requires destroying the Amarr Lookout and its defenders in part one. In part two, clear the
+first combat pocket to unlock the inner gate, then destroy the General's Quarters and the remaining defenders.
+[War Situation encounter record](protocol/agents.md#war-situation--november-29-2026)
 
 The Blood Raider Spies requires the six ships in the third group. Attack the Angel Hideout requires the Angel cruiser
 and its five escorts. The Seven's Brothel and Prison Facility each require a named leader and one bodyguard.
@@ -212,10 +246,12 @@ implant to the issuing pilot's personal hangar at the agent station. Duplicate t
 The implant is a normal reward and remains payable after the six-hour ISK bonus expires, until mission expiry.
 Decline, quit and expiry grant nothing. Native objectives use fetch, with no acceptance gift or dungeon bookmark.
 
-The report supplies the ore and implant grades; existing Eden ISK, direct standing and bonus policy also applies,
-with no storyline LP. Item rewards are personal. Standard storyline faction gains also apply capped, single-hop derived
-standing changes for known faction relationships. Quitting an accepted storyline or letting its completion timer
-expire costs standing with the issuing faction and its friends.
+The report supplies the ore and implant grades. Completion pays the existing ISK and time bonus, grants
+corporation and faction standing, and gives no personal agent standing or LP. Item rewards are personal.
+Storyline faction gains also apply capped, single-hop derived changes for known faction relationships.
+Quitting an accepted storyline or letting its completion timer expire costs standing with the issuing faction
+and its friends.
+[Storyline progress and completion standings](protocol/agents.md#storyline-progress-and-completion-standings--november-29-2026) ·
 [Storyline failure standings](protocol/agents.md#storyline-failure-standings--november-29-2026)
 
 Level-five storylines, other special-agent trade lifecycles, blueprint-copy rewards and timed item rewards remain unavailable.
@@ -259,48 +295,53 @@ blockers. See the [complete-family implementation and validation record](protoco
 
 ## Mission chains
 
-Ordinary mission chains now have reusable, resident-backed sequential progression. Four complete level-one
-Distribution chains contribute **12 stages**, included in the 194 ordinary deliveries above:
+Five Distribution chains contribute **14 delivery stages**. *War Situation* contributes two combat stages.
 
-| Chain | Ordered catalog mission IDs | Supplier faction |
-| --- | --- | --- |
-| Save the Trees | 4838 → 4839 → 4840 | Minmatar |
-| Hauling Fur | 4841 → 4842 → 4843 | Gallente |
-| Hunting a Heretic | 4844 → 4845 → 4846 | Amarr |
-| For the Troops | 4847 → 4849 → 4853 | Caldari |
+| Chain | Ordered catalog mission IDs | Level | Agent division | Supplier faction |
+| --- | --- | --- | --- | --- |
+| Save the Trees | 4838 → 4839 → 4840 | 1 | Distribution | Minmatar |
+| Hauling Fur | 4841 → 4842 → 4843 | 1 | Distribution | Gallente |
+| Hunting a Heretic | 4844 → 4845 → 4846 | 1 | Distribution | Amarr |
+| For the Troops | 4847 → 4849 → 4853 | 1 | Distribution | Caldari |
+| Tidings of Conflict | 1382 → 1383 | 4 | Distribution | Minmatar |
+| War Situation | 1384 → 1388 | 4 | Security | Minmatar |
 
-Only the first stage enters the ordinary offer pool. Completing a stage atomically pays its rewards, consumes its
-cargo and offers the next stage through the same agent. Reopen the conversation or request the next mission to view
-that saved offer. Its cargo is issued only when accepted. Later stages require the immediately preceding completed
+Only the first stage enters the ordinary offer pool. Completing a stage atomically pays its rewards, consumes any
+required cargo and offers the next stage through the same agent. Reopen the conversation or request the next mission to view
+that saved offer. Courier cargo is issued on acceptance. Later stages require the immediately preceding completed
 stage for the same pilot and agent; they cannot be rolled independently. Missing or ineligible later content excludes
 the whole chain. Checkpoints retain offers, progression and exactly-once settlement.
 
 Declining, quitting or expiring a stage ends that run; the agent returns to its ordinary root pool. Existing Eden
-reward, supplier and route rules apply per stage, including the issuing-station pickup policy. Each completed ordinary
+reward, supplier and route rules apply per stage. Each completed ordinary
 stage advances the storyline counter once. Each stage uses its own seven-day offer and acceptance deadline and
 six-hour bonus; shared chain timers and alternate branches are not inferred from mission titles.
 See the [engine, evidence and validation record](protocol/agents.md#resident-mission-chain-progression--november-15-2026).
 
-The previous blanket chain-progression exclusion covered 278 ordinary definitions. The engine now handles complete
-linear sequences, while the remaining **266** require complete verified bindings or additional mechanics for their
-parts. Special agents and epic arcs use their own progression rules and eligibility.
+In *Tidings of Conflict*, collect packaged Reports from the nearby pickup station and return them to the issuing agent.
+The second stage issues singleton Reports in the agent's station for delivery to a nearby station.
+[Route evidence](protocol/agents.md#tidings-of-conflict--november-29-2026)
+
+The remaining ordinary chains require verified bindings or additional mechanics for their parts. Special agents and epic
+arcs use their own progression rules and eligibility.
 
 ## Singleton courier cargo
 
-Nine definitions require a single indivisible item rather than a packaged stack:
+Ten definitions require a single indivisible item:
 
 | Mission | Catalog IDs | Definitions | Cargo |
 | --- | --- | --- | --- |
 | Transaction Data Delivery | 2305–2312 | 8 delivery storylines | One Transaction And Salary Logs |
 | Salve for Sis | 4837 | 1 ordinary delivery | One Secure Coded Package |
+| Tidings of Conflict (2 of 2) | 1383 | 1 ordinary delivery | One Reports |
 
 Acceptance creates a distinct item in the issuing station's personal hangar. It cannot be stacked or repackaged.
 Move it through the normal ship cargo inventory and deliver it from the active ship's Cargo Hold or the personal
 destination hangar. Packaged lookalikes, foreign-owned items, nested containers and specialized holds do not satisfy
 these objectives. Its identity and singleton state survive checkpoints; turn-in consumes one eligible item once.
 
-These definitions use Eden's existing volume-based level policy (level one for these cargo volumes), station route,
-ISK/LP/standing rewards and six-hour bonus. Transaction Data Delivery still requires sixteen completed missions of
+The volume-based level policy puts the first two families at level one. Tidings of Conflict uses its reported level four.
+All three use Eden's station route, ISK/LP/standing rewards and six-hour bonus. Transaction Data Delivery still requires sixteen completed missions of
 the same faction and level. Published reports also describe different pickup routes, collateral and random implant
 rewards; those are not implemented by this inventory milestone. See the [implementation record](protocol/agents.md#singleton-mission-cargo--november-14-2026),
 [Transaction Data Delivery report](https://wiki.eveuniversity.org/Transaction_Data_Delivery) and
@@ -334,7 +375,7 @@ The client catalog omits courier agent-level assignments. Existing eight level a
 | Above 1,000 through 5,000 m³ | 3 |
 | Above 5,000 m³ | 4 |
 
-These bands are not CCP level assignments. Rewards use Eden's existing level/difficulty/social-skill rules. Pickup is the issuing agent's station. Eden first selects a neighboring station, preferring the corporation, then checks for another station in the same system. When neither is available, it selects a station at the shortest reachable gate distance, preferring the corporation among equally distant stations. Missing catalog deadlines retain seven days. Authored positive deadlines apply to both the offer and the completion window; acceptance starts a fresh window. The existing twenty definitions stay first in their eligible offer pools, followed by the expansion in stable order. Supplier restrictions mean an individual agent offers only a subset of the total pool. Generic delivery storylines still require sixteen completed missions for the same faction and level.
+These bands are not CCP level assignments. Rewards use Eden's existing level/difficulty/social-skill rules. Outbound cargo starts at the issuing agent's station. Eden first selects a neighboring station, preferring the corporation, then checks for another station in the same system. When neither is available, it selects a station at the shortest reachable gate distance, preferring the corporation among equally distant stations. The inbound part of Tidings of Conflict uses this selection for its pickup. Missing catalog deadlines retain seven days. Authored positive deadlines apply to both the offer and the completion window; acceptance starts a fresh window. The existing twenty definitions stay first in their eligible offer pools, followed by the expansion in stable order. Supplier restrictions mean an individual agent offers only a subset of the total pool. Generic delivery storylines still require sixteen completed missions for the same faction and level.
 
 Chain parts outside the complete reviewed sequences above, scripted objectives/node graphs, initial gifts, other singleton forms, non-expiring or longer-than-seven-day lifecycles and fixed item rewards are excluded from the ordinary courier pool. Specialized lifecycles use their own agents and eligibility. Non-Data-Center COSMOS and level-five combat remain unavailable. Many excluded combat records reference hidden `npcGroupingID` values without publishing roster contents or objective triggers. Those need verified reports and explicit bindings.
 

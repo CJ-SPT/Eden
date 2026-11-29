@@ -378,4 +378,25 @@ public sealed class MissionPersistenceTests
         using WorldDbContext check = new(f.Db.Path);
         Assert.Equal(WorldMigration.CurrentVersion, check.Database.SqlQueryRaw<int>("PRAGMA user_version").AsEnumerable().Single());
     }
+
+    [Fact]
+    public void ExistingCourierOfferKeepsIssuerPickupAfterRouteSchemaUpgrade()
+    {
+        using MissionFixture f = new(division: MissionRules.DistributionDivision);
+        var before = f.Request();
+        var route = Assert.IsType<MissionCargo>(before.Cargo);
+        Assert.Equal(MissionFixture.StationId, route.PickupStation);
+        using (WorldDbContext world = new(f.Db.Path))
+        {
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldMission DROP COLUMN PickupStation");
+        }
+
+        WorldInitialization.Initialize(new(f.Db.Path), f.Clock);
+        WorldInitialization.Initialize(new(f.Db.Path), f.Clock);
+        using WorldDbContext check = new(f.Db.Path);
+        var row = check.Set<SavedMission>().Find(before.Id)!;
+        Assert.Null(row.PickupStation);
+        Assert.Equal(route.DestinationStation, row.DestinationStation);
+        Assert.Equal(route, f.Missions.Current(MissionFixture.PilotId, MissionFixture.AgentId)!.Cargo);
+    }
 }

@@ -12,11 +12,34 @@ namespace Eden.World.Agents;
 
 internal sealed partial class PilotMissionStore
 {
-    private static bool HasDeclineWindow(AgentType type) =>
-        type is AgentType.Basic or AgentType.GenericStoryline or AgentType.Storyline or AgentType.FactionalWarfare;
+    private static bool HasDeclineWindow(CatalogDbContext catalog, AgentType type, int missionId) =>
+        type is AgentType.Basic or AgentType.GenericStoryline or AgentType.Storyline or AgentType.FactionalWarfare
+        || type == AgentType.EpicArc
+            && EpicArcCatalog.Find(missionId)?.EpicArcId is int arcId
+            && EpicArcCatalog.HasEntryDeclineStanding(arcId)
+            && ReoffersAfterDecline(EpicArcCatalog.RequireArc(catalog, arcId), missionId);
 
-    private static long DeclineWindowEnds(SavedAgentDecline? decline) =>
-        decline is { LastFreeDeclineAt: > 0 } ? checked(decline.LastFreeDeclineAt + MissionRules.FreeDeclineInterval.Ticks) : 0;
+    private static long DeclineWindowEnds(long lastFreeDeclineAt) =>
+        lastFreeDeclineAt > 0 ? checked(lastFreeDeclineAt + MissionRules.FreeDeclineInterval.Ticks) : 0;
+
+    private static long LastFreeDeclineAt(WorldAction world, AgentType type, SavedMission offer, SavedAgentDecline? decline, long now)
+    {
+        if (decline is not null || type != AgentType.EpicArc)
+        {
+            return decline?.LastFreeDeclineAt ?? 0;
+        }
+
+        // Older saves have the free entry decline in mission history without a timer row.
+        long windowStart = now - MissionRules.FreeDeclineInterval.Ticks;
+        var history = world.Filter<SavedMission>(row =>
+            row.PilotId == offer.PilotId
+            && row.AgentId == offer.AgentId
+            && row.MissionId == offer.MissionId
+            && row.State == MissionState.Declined
+            && row.ClosedAt > windowStart
+        );
+        return history.AsEnumerable().Max(row => row.ClosedAt) ?? 0;
+    }
 
     private static void DeclineStanding(
         WorldAction world,
@@ -27,15 +50,20 @@ internal sealed partial class PilotMissionStore
         List<MissionStandingChange> changes
     )
     {
-        if (!HasDeclineWindow(agent.Type))
+        if (!HasDeclineWindow(catalog, agent.Type, mission.MissionId))
         {
             return;
         }
         var decline = world.Set<SavedAgentDecline>().Find(mission.PilotId, agent.Id);
-        if (now >= DeclineWindowEnds(decline))
+        long lastFree = LastFreeDeclineAt(world, agent.Type, mission, decline, now);
+        bool free = now >= DeclineWindowEnds(lastFree);
+        if (free || decline is null)
         {
             decline ??= world.Add(new SavedAgentDecline { PilotId = mission.PilotId, AgentId = agent.Id }).Entity;
-            decline.LastFreeDeclineAt = now;
+            decline.LastFreeDeclineAt = free ? now : lastFree;
+        }
+        if (free)
+        {
             return;
         }
         if (world is not EconomyTransaction)
@@ -76,11 +104,14 @@ internal sealed partial class PilotMissionStore
             }
             return;
         }
-        if (agent.Type is not (AgentType.Basic or AgentType.GenericStoryline or AgentType.Storyline or AgentType.Event))
+        bool decline = reason == StandingEvent.AgentMissionDeclined;
+        if (
+            agent.Type is not (AgentType.Basic or AgentType.GenericStoryline or AgentType.Storyline or AgentType.Event)
+            && !(decline && agent.Type == AgentType.EpicArc)
+        )
         {
             return;
         }
-        bool decline = reason == StandingEvent.AgentMissionDeclined;
         int missionTitleId = checked((int)(catalog.Read(CatalogData.Client.Missions, (long)mission.MissionId)?.NameID ?? 0));
         ApplyMissionStanding(
             world,

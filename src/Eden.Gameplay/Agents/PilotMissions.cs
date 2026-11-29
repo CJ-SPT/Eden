@@ -22,7 +22,9 @@ public enum MissionAction
     View = 1,
     Request = 2,
     Accept = 3,
+    AcceptRemotely = 5,
     Complete = 6,
+    CompleteRemotely = 7,
     Decline = 9,
     Defer = 10,
     Quit = 11,
@@ -97,6 +99,16 @@ public sealed record MissionCargo(int TypeId, int Quantity, double Volume, int P
 
 public sealed record MissionRetrieval(int TypeId, int Quantity, double Volume, bool HasCargo, int StationTypeId);
 
+public readonly record struct MissionDialogue(
+    int Offered,
+    int Accepted,
+    int InProgress,
+    int Completed,
+    int NextMission,
+    int Declined,
+    int Quit
+);
+
 public sealed record MissionOffer(
     long Id,
     int MissionId,
@@ -120,9 +132,11 @@ public sealed record MissionOffer(
 {
     public int NameId { get; init; }
     public int BriefingId { get; init; }
+    public MissionDialogue Dialogue { get; init; }
     public long PilotId { get; init; }
     public MissionRetrieval? Retrieval { get; init; }
     public bool CombatComplete { get; init; }
+    public bool MiningCombatRequired { get; init; }
     public MissionBonus? Bonus { get; init; }
     public long? DeclineCooldownEndsAt { get; init; }
     public int EnemyFactionId { get; init; }
@@ -134,6 +148,10 @@ public sealed record MissionOffer(
     public double? ResearchPoints { get; init; }
     public bool RequiresScanner { get; init; }
     public int? EpicArcId { get; init; }
+    public bool WarnOnArcAbandonment { get; init; }
+    public bool RemoteAccept { get; init; }
+    public bool RemoteComplete { get; init; }
+    public bool AtAgentLocation { get; init; }
     public long? EpicArcTargetAgentId { get; init; }
     public int? EpicArcTargetStation { get; init; }
     public int? EpicArcTargetSystem { get; init; }
@@ -156,6 +174,7 @@ public sealed record MissionUpdate(
 )
 {
     public MissionOffer? Continuation { get; init; }
+    public EpicArcReplay? ReplayConfirmation { get; init; }
     public bool Expired { get; init; }
     public long? StorylineAgentId { get; init; }
     public IReadOnlyList<long> RetiredAgentIds { get; init; } = [];
@@ -206,18 +225,22 @@ public interface IPilotMissions
     MissionUpdate ChooseEpicArc(long pilotId, long agentId, long offerId, int missionId, bool share = false) =>
         throw new InvalidDataException("This epic arc choice is unavailable.");
     long? EpicArcReplayAt(long pilotId, long agentId) => null;
+    bool IsPendingEpicArcReplay(long pilotId, long agentId, int missionId) => false;
+    MissionUpdate ConfirmEpicArcReplay(long pilotId, long agentId, long completedOfferId) =>
+        throw new InvalidDataException("This epic arc replay is unavailable.");
     EpicArcHandoffTurnIn? PendingEpicArcHandoff(long pilotId, long receivingAgentId) => null;
     IReadOnlyList<MissionTrackingEntry> Tracking(long pilotId);
     AgentAccess Access(long pilotId, long agentId);
     AgentServiceInformation Information(long pilotId, long agentId);
     IReadOnlyList<MissionOffer> Journal(long pilotId, long? agentId = null);
-    MissionOffer? Current(long pilotId, long agentId);
+    MissionOffer? Current(long pilotId, long agentId, int? missionId = null);
     MissionOffer? SharedMission(long viewerId, long ownerId, long agentId);
     SpacePosition? EntryPoint(long pilotId, long agentId);
     MissionShipRestrictions ShipRestrictions(long pilotId, long agentId, int dungeonId, long? gateId = null);
     MissionUpdate Act(long pilotId, long agentId, MissionAction action, long? offerId = null);
-    bool CanShareReward(long pilotId, long agentId, long offerId, int? epicChoice = null);
-    MissionUpdate CompleteWithFleet(long pilotId, long agentId, long offerId);
+    MissionUpdate QuitAtAgent(long pilotId, long agentId, long offerId);
+    bool CanShareReward(long pilotId, long agentId, long offerId, int? epicChoice = null, bool remote = false);
+    MissionUpdate CompleteWithFleet(long pilotId, long agentId, long offerId, bool remote = false);
     IReadOnlyList<MissionSite> Sites(int systemId);
     IReadOnlyList<CombatAnomaly> TrainingSites(long pilotId, int systemId) =>
         Sites(systemId).Where(site => site.PilotId == pilotId).Select(site => site.CareerScanner).OfType<CombatAnomaly>().ToArray();
@@ -257,6 +280,8 @@ public static class MissionRules
     public const int ActionStride = 32;
 
     public static bool IsSiteId(long id) => id > FirstSiteId && id < FirstNpcId;
+
+    public static bool RequiresLocalQuit(AgentType type) => type is AgentType.Basic or AgentType.GenericStoryline or AgentType.Storyline;
 
     // Build 3662168 client/missions expirationTime is measured in minutes.
     // Non-expiring and longer special-agent lifecycles are not admitted here.

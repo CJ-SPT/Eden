@@ -2644,6 +2644,169 @@
       ]
     },
     {
+      "missionId": 913,
+      "level": 2,
+      "difficulty": 500,
+      "storyline": false,
+      "source": "https://wiki.eveuniversity.org/Stop_the_Thief_(Level_2)",
+      "sourceRevision": "oldid=191949; EVE-Survival StoptheThief2 2012-07-27 23:54 UTC",
+      "offerOrder": 1,
+      "deadspace": false,
+      "waves": [
+        {
+          "groups": [
+            {
+              "types": [
+                11593
+              ],
+              "count": 1,
+              "range": 25000,
+              "lootTypeId": 3814,
+              "lootQuantity": 1,
+              "lootToPilotCargo": true
+            },
+            {
+              "types": [
+                11673
+              ],
+              "count": 5,
+              "range": 25000,
+              "required": false
+            },
+            {
+              "types": [
+                13163
+              ],
+              "count": 6,
+              "range": 25000,
+              "required": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "missionId": 914,
+      "level": 3,
+      "difficulty": 500,
+      "storyline": false,
+      "source": "https://wiki.eveuniversity.org/Stop_the_Thief_(Level_3)",
+      "sourceRevision": "oldid=197207; EVE-Survival StoptheThief3 2013-12-16 18:54 UTC",
+      "offerOrder": 1,
+      "deadspace": false,
+      "waves": [
+        {
+          "groups": [
+            {
+              "types": [
+                11593
+              ],
+              "count": 1,
+              "range": 25000,
+              "lootTypeId": 3814,
+              "lootQuantity": 1,
+              "lootToPilotCargo": true
+            },
+            {
+              "types": [
+                12835
+              ],
+              "count": 5,
+              "range": 25000,
+              "required": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "missionId": 915,
+      "level": 4,
+      "difficulty": 500,
+      "storyline": false,
+      "source": "https://wiki.eveuniversity.org/Stop_the_Thief_(Level_4)",
+      "sourceRevision": "oldid=229435; EVE-Survival StoptheThief4 2017-10-16 08:49 UTC",
+      "offerOrder": 1,
+      "deadspace": false,
+      "waves": [
+        {
+          "groups": [
+            {
+              "types": [
+                12464
+              ],
+              "count": 1,
+              "range": 23000
+            },
+            {
+              "types": [
+                16010
+              ],
+              "count": 6,
+              "range": 95000,
+              "required": false
+            },
+            {
+              "types": [
+                19769
+              ],
+              "count": 4,
+              "range": 125500,
+              "required": false
+            }
+          ]
+        },
+        {
+          "trigger": "NpcDestroyed",
+          "deathTrigger": {
+            "sourceWave": 0,
+            "npcTypeId": 12464,
+            "killCount": 1
+          },
+          "groups": [
+            {
+              "types": [
+                16010
+              ],
+              "count": 4,
+              "range": 22500,
+              "required": false,
+              "nameId": 118117
+            },
+            {
+              "types": [
+                12835
+              ],
+              "count": 6,
+              "range": 22500,
+              "required": false,
+              "nameId": 118115
+            },
+            {
+              "types": [
+                12464
+              ],
+              "count": 2,
+              "range": 22500,
+              "required": false,
+              "nameId": 118116
+            },
+            {
+              "types": [
+                12464
+              ],
+              "count": 1,
+              "range": 22500,
+              "lootTypeId": 3814,
+              "lootQuantity": 1,
+              "lootToPilotCargo": true,
+              "nameId": 118114
+            }
+          ]
+        }
+      ]
+    },
+    {
       "missionId": 2256,
       "level": 2,
       "difficulty": 500,
@@ -7962,6 +8125,37 @@
       }
     },
     {
+      "missionId": 1382,
+      "level": 4,
+      "difficulty": 500,
+      "storyline": false,
+      "offerOrder": 1,
+      "source": "https://wiki.eveuniversity.org/Making_Money_with_Hauling_-_Level_4_Cargo_Missions",
+      "sourceRevision": "oldid=231079; build-3662168 numbered chain and cargo",
+      "waves": [],
+      "chain": {
+        "rootMissionId": 1382,
+        "previousMissionId": 0,
+        "nextMissionId": 1383
+      },
+      "pickupFromRemoteStation": true
+    },
+    {
+      "missionId": 1383,
+      "level": 4,
+      "difficulty": 500,
+      "storyline": false,
+      "offerOrder": 1,
+      "source": "https://wiki.eveuniversity.org/Making_Money_with_Hauling_-_Level_4_Cargo_Missions",
+      "sourceRevision": "oldid=231079; build-3662168 numbered chain and cargo",
+      "waves": [],
+      "chain": {
+        "rootMissionId": 1382,
+        "previousMissionId": 1382,
+        "nextMissionId": 0
+      }
+    },
+    {
       "missionId": 15553,
       "level": 1,
       "difficulty": 500,
@@ -8751,6 +8945,669 @@
       "source": "https://wiki.eveuniversity.org/Data_centers",
       "sourceRevision": "University oldid=224297; build-3662168 assignments, tags and geometry; Eden reward policy",
       "waves": []
+    },
+    {
+      "missionId": 4860,
+      "level": 4,
+      "difficulty": 500,
+      "storyline": false,
+      "mining": true,
+      "deadspace": false,
+      "source": "https://wiki.eveuniversity.org/Like_Drones_to_a_Cloud",
+      "sourceRevision": "oldid=212301; EVE-Survival reports 2009-08-23 and 2009-10-20; build-3662168",
+      "waves": [
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 3000000000,
+          "groups": [
+            {
+              "types": [
+                18564,
+                3744,
+                18085,
+                18086
+              ],
+              "count": 2,
+              "range": 24500,
+              "enemyFaction": 500025,
+              "required": true
+            },
+            {
+              "types": [
+                23475,
+                23476
+              ],
+              "count": 1,
+              "range": 24500,
+              "enemyFaction": 500025,
+              "required": true
+            }
+          ]
+        },
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 6000000000,
+          "groups": [
+            {
+              "types": [
+                3750,
+                18087
+              ],
+              "count": 2,
+              "range": 24500,
+              "enemyFaction": 500025,
+              "required": true
+            }
+          ]
+        },
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 9000000000,
+          "groups": [
+            {
+              "types": [
+                18082,
+                3746
+              ],
+              "count": 2,
+              "range": 24500,
+              "enemyFaction": 500025,
+              "required": true
+            }
+          ]
+        },
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 12000000000,
+          "groups": [
+            {
+              "types": [
+                18564,
+                18085,
+                18086
+              ],
+              "count": 2,
+              "range": 24500,
+              "enemyFaction": 500025,
+              "required": true
+            },
+            {
+              "types": [
+                18082,
+                3746
+              ],
+              "count": 1,
+              "range": 24500,
+              "enemyFaction": 500025,
+              "required": true
+            }
+          ]
+        },
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 15000000000,
+          "groups": [
+            {
+              "types": [
+                23475,
+                23476
+              ],
+              "count": 2,
+              "range": 24500,
+              "enemyFaction": 500025,
+              "required": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "missionId": 4861,
+      "level": 4,
+      "difficulty": 500,
+      "storyline": false,
+      "mining": true,
+      "deadspace": false,
+      "source": "https://wiki.eveuniversity.org/Like_Drones_to_a_Cloud",
+      "sourceRevision": "oldid=212301; EVE-Survival reports 2009-08-23 and 2009-10-20; build-3662168",
+      "waves": [
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 3000000000,
+          "groups": [
+            {
+              "types": [
+                18564,
+                3744,
+                18085,
+                18086
+              ],
+              "count": 2,
+              "range": 33112,
+              "enemyFaction": 500025,
+              "required": true
+            },
+            {
+              "types": [
+                23475,
+                23476
+              ],
+              "count": 1,
+              "range": 33112,
+              "enemyFaction": 500025,
+              "required": true
+            }
+          ]
+        },
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 6000000000,
+          "groups": [
+            {
+              "types": [
+                3750,
+                18087
+              ],
+              "count": 2,
+              "range": 33112,
+              "enemyFaction": 500025,
+              "required": true
+            }
+          ]
+        },
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 9000000000,
+          "groups": [
+            {
+              "types": [
+                18082,
+                3746
+              ],
+              "count": 2,
+              "range": 33112,
+              "enemyFaction": 500025,
+              "required": true
+            }
+          ]
+        },
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 12000000000,
+          "groups": [
+            {
+              "types": [
+                18564,
+                18085,
+                18086
+              ],
+              "count": 2,
+              "range": 33112,
+              "enemyFaction": 500025,
+              "required": true
+            },
+            {
+              "types": [
+                18082,
+                3746
+              ],
+              "count": 1,
+              "range": 33112,
+              "enemyFaction": 500025,
+              "required": true
+            }
+          ]
+        },
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 15000000000,
+          "groups": [
+            {
+              "types": [
+                23475,
+                23476
+              ],
+              "count": 2,
+              "range": 33112,
+              "enemyFaction": 500025,
+              "required": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "missionId": 4868,
+      "level": 4,
+      "difficulty": 500,
+      "storyline": false,
+      "mining": true,
+      "deadspace": false,
+      "source": "https://wiki.eveuniversity.org/Like_Drones_to_a_Cloud",
+      "sourceRevision": "oldid=212301; EVE-Survival reports 2009-08-23 and 2009-10-20; build-3662168",
+      "waves": [
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 3000000000,
+          "groups": [
+            {
+              "types": [
+                18564,
+                3744,
+                18085,
+                18086
+              ],
+              "count": 2,
+              "range": 24500,
+              "enemyFaction": 500025,
+              "required": true
+            },
+            {
+              "types": [
+                23475,
+                23476
+              ],
+              "count": 1,
+              "range": 24500,
+              "enemyFaction": 500025,
+              "required": true
+            }
+          ]
+        },
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 6000000000,
+          "groups": [
+            {
+              "types": [
+                3750,
+                18087
+              ],
+              "count": 2,
+              "range": 24500,
+              "enemyFaction": 500025,
+              "required": true
+            }
+          ]
+        },
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 9000000000,
+          "groups": [
+            {
+              "types": [
+                18082,
+                3746
+              ],
+              "count": 2,
+              "range": 24500,
+              "enemyFaction": 500025,
+              "required": true
+            }
+          ]
+        },
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 12000000000,
+          "groups": [
+            {
+              "types": [
+                18564,
+                18085,
+                18086
+              ],
+              "count": 2,
+              "range": 24500,
+              "enemyFaction": 500025,
+              "required": true
+            },
+            {
+              "types": [
+                18082,
+                3746
+              ],
+              "count": 1,
+              "range": 24500,
+              "enemyFaction": 500025,
+              "required": true
+            }
+          ]
+        },
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 15000000000,
+          "groups": [
+            {
+              "types": [
+                23475,
+                23476
+              ],
+              "count": 2,
+              "range": 24500,
+              "enemyFaction": 500025,
+              "required": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "missionId": 15603,
+      "level": 4,
+      "difficulty": 500,
+      "storyline": false,
+      "mining": true,
+      "deadspace": false,
+      "source": "https://wiki.eveuniversity.org/Like_Drones_to_a_Cloud",
+      "sourceRevision": "oldid=212301; EVE-Survival reports 2009-08-23 and 2009-10-20; build-3662168",
+      "waves": [
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 3000000000,
+          "groups": [
+            {
+              "types": [
+                18564,
+                3744,
+                18085,
+                18086
+              ],
+              "count": 2,
+              "range": 33112,
+              "enemyFaction": 500025,
+              "required": true
+            },
+            {
+              "types": [
+                23475,
+                23476
+              ],
+              "count": 1,
+              "range": 33112,
+              "enemyFaction": 500025,
+              "required": true
+            }
+          ]
+        },
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 6000000000,
+          "groups": [
+            {
+              "types": [
+                3750,
+                18087
+              ],
+              "count": 2,
+              "range": 33112,
+              "enemyFaction": 500025,
+              "required": true
+            }
+          ]
+        },
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 9000000000,
+          "groups": [
+            {
+              "types": [
+                18082,
+                3746
+              ],
+              "count": 2,
+              "range": 33112,
+              "enemyFaction": 500025,
+              "required": true
+            }
+          ]
+        },
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 12000000000,
+          "groups": [
+            {
+              "types": [
+                18564,
+                18085,
+                18086
+              ],
+              "count": 2,
+              "range": 33112,
+              "enemyFaction": 500025,
+              "required": true
+            },
+            {
+              "types": [
+                18082,
+                3746
+              ],
+              "count": 1,
+              "range": 33112,
+              "enemyFaction": 500025,
+              "required": true
+            }
+          ]
+        },
+        {
+          "trigger": "RoomArrivalDelay",
+          "delayTicks": 15000000000,
+          "groups": [
+            {
+              "types": [
+                23475,
+                23476
+              ],
+              "count": 2,
+              "range": 33112,
+              "enemyFaction": 500025,
+              "required": false
+            }
+          ]
+        }
+      ],
+      "pirateVariantOf": 4861
+    },
+    {
+      "missionId": 1384,
+      "level": 4,
+      "difficulty": 500,
+      "storyline": false,
+      "offerOrder": 1,
+      "source": "https://wiki.eveuniversity.org/War_Situation",
+      "sourceRevision": "oldid=193407; Akip EVE Info 279/280; EVE-Survival 2017-06-07; build-3662168",
+      "rooms": [
+        {
+          "roomId": 16956,
+          "entryObjectId": 748600
+        },
+        {
+          "roomId": 16957,
+          "entryObjectId": 748603
+        }
+      ],
+      "gates": [
+        {
+          "fromObjectId": 748600,
+          "destinationRoomId": 16957,
+          "requiresClear": false
+        }
+      ],
+      "structures": [
+        {
+          "objectId": 748605,
+          "required": true
+        }
+      ],
+      "waves": [
+        {
+          "roomId": 16957,
+          "groups": [
+            {
+              "types": [
+                14351
+              ],
+              "count": 4,
+              "range": 31624
+            },
+            {
+              "types": [
+                15322
+              ],
+              "count": 2,
+              "range": 31624
+            },
+            {
+              "types": [
+                12388
+              ],
+              "count": 2,
+              "range": 31624
+            }
+          ]
+        }
+      ],
+      "chain": {
+        "rootMissionId": 1384,
+        "previousMissionId": 0,
+        "nextMissionId": 1388
+      }
+    },
+    {
+      "missionId": 1388,
+      "level": 4,
+      "difficulty": 500,
+      "storyline": false,
+      "offerOrder": 1,
+      "source": "https://wiki.eveuniversity.org/War_Situation",
+      "sourceRevision": "oldid=193407; Akip EVE Info 279/280; EVE-Survival 2017-06-07; build-3662168",
+      "rooms": [
+        {
+          "roomId": 16958,
+          "entryObjectId": 748608
+        },
+        {
+          "roomId": 16959,
+          "entryObjectId": 748609
+        },
+        {
+          "roomId": 16960,
+          "entryObjectId": 748617
+        }
+      ],
+      "gates": [
+        {
+          "fromObjectId": 748607,
+          "destinationRoomId": 16959,
+          "requiresClear": false
+        },
+        {
+          "fromObjectId": 748610,
+          "destinationRoomId": 16960,
+          "requiresClear": true
+        }
+      ],
+      "structures": [
+        {
+          "objectId": 748625,
+          "required": true
+        }
+      ],
+      "waves": [
+        {
+          "roomId": 16959,
+          "groups": [
+            {
+              "types": [
+                11662
+              ],
+              "count": 1,
+              "range": 34903
+            },
+            {
+              "types": [
+                14479
+              ],
+              "count": 2,
+              "range": 34903
+            },
+            {
+              "types": [
+                15322
+              ],
+              "count": 3,
+              "range": 34903
+            },
+            {
+              "types": [
+                15328
+              ],
+              "count": 1,
+              "range": 34903
+            },
+            {
+              "types": [
+                15985
+              ],
+              "count": 1,
+              "range": 34903
+            },
+            {
+              "types": [
+                15984
+              ],
+              "count": 1,
+              "range": 34903
+            }
+          ]
+        },
+        {
+          "roomId": 16960,
+          "groups": [
+            {
+              "types": [
+                11662
+              ],
+              "count": 1,
+              "range": 43681
+            },
+            {
+              "types": [
+                14351
+              ],
+              "count": 5,
+              "range": 43681
+            },
+            {
+              "types": [
+                15322
+              ],
+              "count": 4,
+              "range": 43681
+            },
+            {
+              "types": [
+                12388
+              ],
+              "count": 2,
+              "range": 43681
+            },
+            {
+              "types": [
+                20373
+              ],
+              "count": 1,
+              "range": 43681,
+              "lootTypeId": 20374,
+              "lootQuantity": 1
+            }
+          ]
+        }
+      ],
+      "chain": {
+        "rootMissionId": 1384,
+        "previousMissionId": 1384,
+        "nextMissionId": 0
+      }
     },
     {
       "missionId": 937,
@@ -13455,6 +14312,42 @@
       "source": "build-3662168 client/missions; Eden delivery volume-band policy",
       "sourceRevision": "3662168",
       "waves": []
+    },
+    {
+      "missionId": 15600,
+      "level": 1,
+      "difficulty": 500,
+      "storyline": false,
+      "mining": true,
+      "deadspace": false,
+      "source": "https://www.eveonline.com/news/view/patch-notes-for-incarna-1-1",
+      "sourceRevision": "Incarna availability and build-3662168 matching catalog objectives",
+      "waves": [],
+      "pirateVariantOf": 4813
+    },
+    {
+      "missionId": 15601,
+      "level": 2,
+      "difficulty": 500,
+      "storyline": false,
+      "mining": true,
+      "deadspace": false,
+      "source": "https://www.eveonline.com/news/view/patch-notes-for-incarna-1-1",
+      "sourceRevision": "Incarna availability and build-3662168 matching catalog objectives",
+      "waves": [],
+      "pirateVariantOf": 4811
+    },
+    {
+      "missionId": 15602,
+      "level": 2,
+      "difficulty": 500,
+      "storyline": false,
+      "mining": true,
+      "deadspace": false,
+      "source": "https://www.eveonline.com/news/view/patch-notes-for-incarna-1-1",
+      "sourceRevision": "Incarna availability and build-3662168 matching catalog objectives",
+      "waves": [],
+      "pirateVariantOf": 4803
     },
     {
       "missionId": 15666,

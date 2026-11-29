@@ -89,7 +89,7 @@ internal static class MissionSchema
                 ClosedAt INTEGER, DestinationStation INTEGER NOT NULL, SystemId INTEGER NOT NULL,
                 X REAL NOT NULL, Y REAL NOT NULL, Z REAL NOT NULL, Wave INTEGER NOT NULL, ObjectiveComplete INTEGER NOT NULL,
                 IskCents INTEGER NOT NULL, LoyaltyPoints INTEGER NOT NULL, CorporationFraction REAL NOT NULL,
-                FactionFraction REAL NOT NULL);
+                FactionFraction REAL NOT NULL, PickupStation INTEGER);
             CREATE UNIQUE INDEX IF NOT EXISTS IX_WorldMission_PilotId_AgentId ON WorldMission(PilotId,AgentId) WHERE ClosedAt IS NULL;
             CREATE INDEX IF NOT EXISTS IX_WorldMission_SystemId_State ON WorldMission(SystemId,State);
             CREATE TABLE IF NOT EXISTS WorldMissionMember (
@@ -137,6 +137,10 @@ internal static class MissionSchema
             world.Database.ExecuteSqlRaw("ALTER TABLE WorldMissionMember ADD COLUMN LootQuantity INTEGER NOT NULL DEFAULT 0");
         }
         var missionColumns = world.Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('WorldMission')").ToHashSet();
+        if (!missionColumns.Contains("PickupStation"))
+        {
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldMission ADD COLUMN PickupStation INTEGER");
+        }
         if (!missionColumns.Contains("BonusIskCents"))
         {
             world.Database.ExecuteSqlRaw("ALTER TABLE WorldMission ADD COLUMN BonusIskCents INTEGER NOT NULL DEFAULT 0");

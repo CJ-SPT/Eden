@@ -111,11 +111,15 @@ public static class MissionTrackingRules
         {
             var mine = new MissionTrackerObjective(MissionObjectiveKind.Mine, offer.Agent.Id, TypeId: ore.TypeId, Quantity: ore.Quantity);
             var returnToAgent = mine with { Kind = MissionObjectiveKind.ReturnMinedCargo, LocationId = offer.Agent.StationId!.Value };
+            var clearEnemies = new MissionTrackerObjective(MissionObjectiveKind.DestroyAll, offer.Agent.Id);
             return new(
                 offer.ObjectiveComplete ? (stationId == offer.Agent.StationId ? complete : returnToAgent)
-                    : inDungeon ? mine
-                    : travel,
-                [travel, mine, returnToAgent, complete],
+                    : !inDungeon ? travel
+                    : offer.MiningCombatRequired && ore.HasCargo && !offer.CombatComplete ? clearEnemies
+                    : mine,
+                offer.MiningCombatRequired
+                    ? [travel, mine, clearEnemies, returnToAgent, complete]
+                    : [travel, mine, returnToAgent, complete],
                 inDungeon
             );
         }

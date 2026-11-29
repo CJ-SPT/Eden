@@ -17,7 +17,7 @@ namespace Eden.World.Agents;
 
 internal sealed record MissionSitesView(IReadOnlyList<MissionSite> Sites, long ExpiresAt);
 
-internal sealed record MissionPreparedSpawn(MissionSpawnGroup Group, MissionSpawnMember Member, NpcHullProfile Profile);
+internal sealed record MissionPreparedSpawn(MissionSpawnGroup Group, MissionSpawnMember Member, NpcHullProfile Profile, string? Name);
 
 internal sealed partial class PilotMissionStore
 {
@@ -230,7 +230,7 @@ internal sealed partial class PilotMissionStore
             return;
         }
         var profile = MissionCatalog.Find(catalog, mission.MissionId);
-        if (profile.DeathWaves.Count != 0)
+        if (profile.DeathWaves.Count != 0 || profile.MiningCombatRequired)
         {
             Killed(new SqlWorldAction(world), catalog, npc, now);
             return;

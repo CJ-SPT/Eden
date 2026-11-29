@@ -13,6 +13,26 @@ ARCS = {29: 64, 40: 40, 48: 24, 52: 27, 53: 19, 55: 20, 56: 22, 128: 3, 132: 8}
 ISK_TYPE = 29
 TEMPLATES = {'KillMission', 'CourierMission', 'TradeMission', 'TalkToAgentMission', 'AgentInteractionMission'}
 
+# Remote privileges are authored per stage. Walkthrough revisions are recorded in docs/protocol/agents.md.
+REMOTE_ACCEPT = {
+    14118, 14129, 14130, 14137, 14390, 14401, 14407,  # The Blood-Stained Stars
+    14492, 14597, 14619,  # Penumbra
+    14627, 14633, 14646, 14648, 14838, 14861, 14916,  # Right to Rule
+    14819, 14820, 14821, 14831,  # Syndication
+    14854, 14855, 14856, 14932, 14965,  # Wildfire
+    15056, 15063, 15065,  # Smash and Grab
+    15035, 15036, 15037, 15038, 15039, 15040, 15047,  # Angel Sound
+}
+REMOTE_COMPLETE = {
+    14117, 14128, 14129, 14135, 14387, 14389, 14399, 14406,  # The Blood-Stained Stars
+    14552, 14553, 14607, 14610, 14612, 14619,  # Penumbra
+    14624, 14627, 14628, 14648, 14842,  # Right to Rule
+    14746, 14819, 14820, 14895,  # Syndication
+    14853, 14854, 14855, 14856, 14963, 14968,  # Wildfire
+    15055, 15061, 15062,  # Smash and Grab
+    15033, 15034, 15035, 15036, 15037, 15038, 15046,  # Angel Sound
+}
+
 
 def npc_group(db, name, count, distance, npc_group=None, **flags):
     rows = db.execute('SELECT Id FROM ItemType WHERE Name=? AND (? IS NULL OR GroupId=?)',
@@ -58,6 +78,12 @@ def export(catalog, output):
                              difficulty=500 if agent['agent']['agentLevel'] == 4 else 250, fixedAgentIds=[agent_id])
                 if template == 'TradeMission' and not scene.get('dungeonId'):
                     scene['trade'] = True
+                if mid in REMOTE_ACCEPT:
+                    scene['remoteAccept'] = True
+                if mid in REMOTE_COMPLETE:
+                    if template != 'KillMission':
+                        raise ValueError(f'Unsupported remote turn-in objective for epic mission {mid}')
+                    scene['remoteComplete'] = True
                 validate_locations(db, scene, mission, agent)
                 reward = mission.get('missionRewards', {}).get('reward')
                 if reward and reward.get('rewardTypeID', ISK_TYPE) != ISK_TYPE:
@@ -65,6 +91,8 @@ def export(catalog, output):
                 output_missions.append(scene)
         if objective:
             raise ValueError(f'Mission bindings outside the journal graphs: {sorted(objective)}')
+        if missing := (REMOTE_ACCEPT | REMOTE_COMPLETE) - {scene['missionId'] for scene in output_missions}:
+            raise ValueError(f'Remote privileges outside the journal graphs: {sorted(missing)}')
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(dict(build=3662168, missions=output_missions), indent=2) + '\n', encoding='utf-8')
     print(f'Exported {len(output_missions)} epic missions across {len(ARCS)} arcs')
