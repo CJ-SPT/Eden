@@ -105,6 +105,8 @@ Epic arc agents are exempt.
 The station Agents tab checks Event agents against the pilot's current mission and Eden's supported assignments.
 Fleetmates can open linked offers and accepted missions in Opportunities and see the mission owner's objective progress.
 [Fleet mission links](protocol/agents.md#fleet-mission-links-in-opportunities--november-29-2026)
+The Scarlet entrance gate opens for the keyholder's fleet for ten seconds after activation.
+[Fleet gate windows](protocol/agents.md#fleet-follow-windows-on-keyed-mission-gates--november-29-2026)
 [Nine epic arcs](missions.md#epic-arcs) offer branching progression, cross-agent handoffs and a 90-day replay interval.
 [Supported missions](missions.md) · [Agent and research records](protocol/agents.md)
 

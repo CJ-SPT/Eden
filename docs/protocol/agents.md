@@ -2,6 +2,49 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Fleet follow windows on keyed mission gates — November 29, 2026
+
+Activating either admitted Scarlet entrance gate with its reusable key opens a ten-second window for the activating
+pilot's fleet. Current members of that fleet can activate the same gate without a key until the deadline. The following
+pilot's activation leaves the deadline in place. Gate, mission, ship and movement validation precede the key bypass.
+The key stays in the keyholder's cargo. The fleet window is published only after the activation transaction commits
+and lives with the running world's fleet state.
+
+The EVE-Survival report and firsthand entries dated October 22, 2015, September 16, 2016, and August 11, 2017
+describe the retained key and the timed fleet passage. Eden attaches the duration to the reusable key on both
+existing manifest variants. Build 3662168 supplies dungeon `4227`, gate object `969329`, and key type `2076`.
+Its `movementFunctions.RealActivateAccelerationGate` calls `keeper.ActivateAccelerationGate(itemID)` using the
+pinned `code.ccp` SHA-256 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+[Gate report and firsthand comments](https://eve-survival.org/?show_comments=3&wakka=DreadPirateScarlet4) ·
+[UniWiki acceleration gate guide](https://wiki.eveuniversity.org/Acceleration_gate)
+
+The EVE.js `keeperService.js` comparison, SHA-256 `46fe5bc9604ee849fc3cf8cd086d16378a5ff073b41247e0527738ea9fc39102`,
+distinguishes public and private activation. The fleet window uses the report's duration. CCP's separately documented
+per-character consumed-key unlock uses its existing site and downtime rules.
+[CCP Version 22.02 patch notes](https://www.eveonline.com/news/view/patch-notes-version-22-02)
+
+**Automated validation**
+
+The exact `ScarletFleetUnlockLetsKeylessMembersWarpUntilTheExactDeadline`,
+`ScarletDropsOneReusableKeyAndNativeGateRejectsMissingCargoWithoutStartingWarp`, and
+`ConsumedKeyPaymentIsAtomicAcrossStacksPersistsUnlockAndResetsAtExactDowntime` filters passed six cases in
+14.99 seconds after a 4.45-second feature build. Coverage includes both variants, range rejection, pending invites,
+fleet departure, exact cutoff, retained reusable cargo and saved personal unlocks. The pinned catalog regenerated
+the complete manifest and admission audit with matching content.
+
+The solution built without warnings or errors. `MissionGateAccessTests`, `MissionGateTests`, `MissionProtocolTests`,
+`CareerExplorerTests`, `DedAndGhostSiteTests`, `FleetRulesTests`, and `ExpandedContentLoadsEveryDefinitionAndCorrectsNuisanceFactionRosters`
+passed 116 cases in 60.24 seconds. The catalog, formatting and mission admission policy suites passed 36 cases.
+`Format.ps1 -Check` passed.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+Activate the entrance gate with the reusable key, then have fleetmates try it inside and after the ten-second window.
+
 ## Fleet mission links in Opportunities — November 29, 2026
 
 A fleetmate can open a linked agent offer or accepted mission in Opportunities. The bound agent looks up the owner's
@@ -2663,7 +2706,7 @@ Mission gates now enforce catalog ship lists, race restrictions and prohibited f
 
 `allowedShipsList` and `disallowedFittedTypesList` resolve through typed `client/typelist` records. Category, group and type inclusions/exclusions use the shared `InventoryTypeList` rule, also used by item trashing: exclusions apply at their own level before the next, more specific inclusion. A specific type inclusion can therefore override a group exclusion; a specific type exclusion still wins. Hull lists and allowed races intersect. Race zero remains admissible under the native client's race check. Explicit hull/race restrictions replace the default blacklist, rather than silently banning explicitly admitted hulls. The default blacklist now also includes build-3662168 **Command Carrier group 5120**. Prohibited equipment checks cover fitted modules, rigs and subsystems, including offline equipment; cargo items do not count as fitted equipment. Rejections produce readable gate errors. This milestone does not add a server-driven native ship-restriction-window notification.
 
-Gate keys are explicit typed bindings in the mission content file because the pinned dungeon connections do not supply a key requirement. The server requires the exact item type and quantity in the activating pilot's active ship Cargo Hold. Other owners, stations, nested containers and specialized holds do not supply keys. Reusable keys remain in cargo and must be present on each activation. Temporary shared gate-open windows for fleet followers are not reconstructed; reusable-key eligibility is per pilot. Consuming keys pay across stable item-ID-ordered stacks in the activation transaction and publish native inventory changes before flight updates.
+Gate keys are explicit typed bindings in the mission content file because the pinned dungeon connections do not supply a key requirement. The server requires the exact item type and quantity in the activating pilot's active ship Cargo Hold. Other owners, stations, nested containers and specialized holds do not supply keys. Reusable keys remain in cargo. The [fleet window follow-up](#fleet-follow-windows-on-keyed-mission-gates--november-29-2026) covers Scarlet followers. Consuming keys pay across stable item-ID-ordered stacks in the activation transaction and publish native inventory changes before flight updates.
 
 The [EVE University gate guide](https://wiki.eveuniversity.org/Acceleration_gate) describes key and ship restrictions. Its older canceled-warp key wording is reconciled with [CCP's January 16, 2025 PVE patch](https://www.eveonline.com/news/view/patch-notes-version-22-02): a consumed key unlocks that gate for that character for the site, surviving departure and logout until downtime. Eden saves that unlock by mission instance, catalog gate object and pilot. Repeated activations, canceled alignment and reconnect/restart do not consume a second key before the reset deadline. Eden applies the next **11:00 UTC** boundary from the [daily downtime reference](https://wiki.eveuniversity.org/Server_downtime), without shutting down the local server. A new mission, another gate or another character needs its own unlock. The included Scarlet gate is reusable; consuming-key behavior is validated with real saved-world transactions and checkpoint reopen, rather than claiming additional admitted consuming-key encounters.
 

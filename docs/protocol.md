@@ -70,6 +70,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Agent missions and research
 
+- [Fleet follow windows on keyed mission gates](protocol/agents.md#fleet-follow-windows-on-keyed-mission-gates--november-29-2026)
 - [Fleet mission links in Opportunities](protocol/agents.md#fleet-mission-links-in-opportunities--november-29-2026)
 - [Storyline failure standings](protocol/agents.md#storyline-failure-standings--november-29-2026)
 - [Research and storyline invitation history](protocol/agents.md#research-and-storyline-invitation-history--november-29-2026)

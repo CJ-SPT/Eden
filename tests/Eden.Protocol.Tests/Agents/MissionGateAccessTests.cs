@@ -1,9 +1,11 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Eden.Data.World.Agents;
 using Eden.Data.World.Characters;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Loot;
 using Eden.Gameplay.Agents;
+using Eden.Gameplay.Fleets;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Loot;
@@ -25,7 +27,9 @@ namespace Eden.Protocol.Tests.Agents;
 public sealed class MissionGateAccessTests
 {
     private const int ScarletMission = 15237;
+    private const int ScarletAlternateMission = 15238;
     private const int GateKeyType = 2076;
+    private const int FleetUnlockSeconds = 10;
 
     [Fact]
     public void ScarletBossCompletesMissionAndEarlierKeyCarriersStillDropOnlyOneKey()
@@ -79,7 +83,7 @@ public sealed class MissionGateAccessTests
         var mission = Scarlet(f);
         var lobby = f.Missions.Sites(mission.SystemId).Single(s => s.Position == mission.Position);
         var gate = Assert.Single(lobby.Gates);
-        Assert.Equal(new MissionGateKey(GateKeyType), gate.Access.Key);
+        Assert.Equal(new MissionGateKey(GateKeyType, FleetUnlockSeconds: FleetUnlockSeconds), gate.Access.Key);
         Assert.False(lobby.Deadspace);
         Move(f, mission.SystemId, gate.Position);
         Assert.IsType<PilotCallResult.Failure>(f.Call("keeper", "ActivateAccelerationGate", [gate.Id]));
@@ -135,6 +139,124 @@ public sealed class MissionGateAccessTests
         Assert.Equal(1, Quantity(f, f.Context.Pilot.ShipId));
         using WorldDbContext saved = new(f.Db.Path);
         Assert.Empty(saved.Set<SavedMissionGateUnlock>());
+    }
+
+    [Theory]
+    [InlineData(ScarletMission)]
+    [InlineData(ScarletAlternateMission)]
+    public void ScarletFleetUnlockLetsKeylessMembersWarpUntilTheExactDeadline(int missionId)
+    {
+        const long memberAccount = 1000002;
+        using MissionFixture f = new(
+            4,
+            MissionRules.SecurityDivision,
+            live: true,
+            configure: catalog =>
+            {
+                string key = missionId.ToString(CultureInfo.InvariantCulture);
+                catalog.Database.ExecuteSql($"DELETE FROM SourceRecord WHERE Dataset='client/missions' AND Key<>{key}");
+            }
+        );
+        var mission = Scarlet(f, missionId);
+        var lobby = Assert.Single(f.Missions.Sites(mission.SystemId), s => s.Position == mission.Position);
+        var gate = Assert.Single(lobby.Gates);
+        Assert.Equal(new MissionGateKey(GateKeyType, FleetUnlockSeconds: FleetUnlockSeconds), gate.Access.Key);
+
+        Move(f, mission.SystemId, gate.Position with { X = gate.Position.X + 100_000 });
+        var owner = f.Context.Pilot;
+        var member = f.Db.Store.FindPilot(memberAccount)!;
+        f.Db.Store.SetPosition(member.ShipId, gate.Position, mission.SystemId);
+        member = f.Db.Store.FindPilot(memberAccount)!;
+        var live = f.Services.GetRequiredService<LiveWorld>();
+        using (var action = live.Economy.Begin(new(pilots: [owner.PilotId], ships: [owner.ShipId])))
+        {
+            action.Add(
+                new OwnedItem
+                {
+                    Id = action.NextItemId(),
+                    OwnerId = owner.PilotId,
+                    LocationId = owner.ShipId,
+                    FlagId = (int)InventoryFlag.Cargo,
+                    TypeId = GateKeyType,
+                    Quantity = 1,
+                }
+            );
+            action.Commit();
+        }
+        var fleets = f.Services.GetRequiredService<ICooperativeFleets>();
+        fleets.Update(Guid.NewGuid(), new(owner.PilotId, owner.CorpId, owner.ShipId, owner.ShipTypeId, owner.SystemId, owner.Position));
+        fleets.Update(
+            Guid.NewGuid(),
+            new(member.PilotId, member.CorpId, member.ShipId, member.ShipTypeId, member.SystemId, member.Position)
+        );
+        var fleet = fleets.Create(owner.PilotId);
+        var placement = fleet.Members[0].Placement with { Role = FleetRole.Member };
+        fleets.Invite(owner.PilotId, fleet.Id, member.PilotId, placement);
+        fleets.Accept(member.PilotId, fleet.Id);
+
+        using var scope = f.Services.CreateScope();
+        using var context = new PilotCallContext(
+            memberAccount,
+            member.Account,
+            [member],
+            p => new(f.Db.Store, p, f.Clock, new(), f.Db.Objects, missions: f.Missions),
+            43,
+            SignedSettings.Empty
+        );
+        context.Select(member);
+        context.Flight.Snapshot();
+        var router = scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
+        AssertKeyRequired();
+
+        var tooFar = Assert.IsType<PilotCallResult.Failure>(f.Call("keeper", "ActivateAccelerationGate", [gate.Id]));
+        Assert.Contains("2,500 meters", tooFar.Message);
+        Move(f, mission.SystemId, gate.Position);
+        Assert.Equal(gate.Id, f.Missions.Gate(owner.PilotId, gate.Id).Id);
+        AssertKeyRequired();
+
+        fleets.Leave(member.PilotId, fleet.Id);
+        fleets.Invite(owner.PilotId, fleet.Id, member.PilotId, placement);
+        long openedAt = f.Clock.Now;
+        Assert.Null(MissionFixture.Reply(f.Call("keeper", "ActivateAccelerationGate", [gate.Id])));
+        Assert.Single(f.Context.Flight.Updates.Select(u => u.Command).OfType<DestinyCommand.WarpTo>());
+        AssertKeyRequired();
+
+        fleets.Accept(member.PilotId, fleet.Id);
+        fleets.Leave(member.PilotId, fleet.Id);
+        AssertKeyRequired();
+        fleets.Invite(owner.PilotId, fleet.Id, member.PilotId, placement);
+        fleets.Accept(member.PilotId, fleet.Id);
+
+        long deadline = openedAt + FleetUnlockSeconds * TimeSpan.TicksPerSecond;
+        f.Clock.UtcNow = DateTimeOffset.FromFileTime(deadline - 1);
+        Assert.Null(MissionFixture.Reply(ActivateMember()));
+        Assert.Single(context.Flight.Updates.Select(u => u.Command).OfType<DestinyCommand.WarpTo>());
+
+        // Start a fresh flight so the retry cannot acknowledge the warp already in progress.
+        context.ChangeShip(f.Db.Store.FindPilot(memberAccount)!);
+        context.Flight.Snapshot();
+        f.Clock.UtcNow = DateTimeOffset.FromFileTime(deadline);
+        AssertKeyRequired();
+
+        live.Economy.Inspect(world =>
+        {
+            var key = Assert.Single(world.Set<OwnedItem>().Where(item => item.TypeId == GateKeyType));
+            Assert.Equal(owner.PilotId, key.OwnerId);
+            Assert.Equal(owner.ShipId, key.LocationId);
+            Assert.Equal((int)InventoryFlag.Cargo, key.FlagId);
+            Assert.Equal(1, key.Quantity);
+            Assert.Empty(world.Set<SavedMissionGateUnlock>());
+            return true;
+        });
+
+        PilotCallResult ActivateMember() => router.Call(context, "keeper", "ActivateAccelerationGate", new object?[] { gate.Id }, _ => { });
+
+        void AssertKeyRequired()
+        {
+            var failure = Assert.IsType<PilotCallResult.Failure>(ActivateMember());
+            Assert.Contains("cargo hold", failure.Message);
+            Assert.DoesNotContain(context.Flight.Updates, update => update.Command is DestinyCommand.WarpTo);
+        }
     }
 
     [Theory]
@@ -337,7 +459,7 @@ public sealed class MissionGateAccessTests
         Assert.True(MissionGateAccessRules.RequiresKey(new(GateKeyType), true));
     }
 
-    private static MissionOffer Scarlet(MissionFixture f)
+    private static MissionOffer Scarlet(MissionFixture f, int missionId = ScarletMission)
     {
         using (WorldDbContext world = new(f.Db.Path))
         {
@@ -351,7 +473,7 @@ public sealed class MissionGateAccessTests
             );
             world.SaveChanges();
         }
-        return Find(f, ScarletMission);
+        return Find(f, missionId);
     }
 
     private static MissionOffer Gated(MissionFixture f) => Find(f, 875);

@@ -141,6 +141,9 @@ In both Smuggler Interception variants the last of two destroyed transports drop
 The level-four Mordus Headhunters requires clearing the first combat pocket to open the second gate. The final objective
 requires the full Mammoth group in pocket two. The three other groups are optional. [Encounter evidence](protocol/agents.md#level-four-mordus-headhunters--november-23-2026)
 
+The Scarlet entrance gate lets fleetmates follow for ten seconds after a pilot uses the reusable Gate Key.
+[Fleet follow windows](protocol/agents.md#fleet-follow-windows-on-keyed-mission-gates--november-29-2026)
+
 The Blood Raider Spies requires the six ships in the third group. Attack the Angel Hideout requires the Angel cruiser
 and its five escorts. The Seven's Brothel and Prison Facility each require a named leader and one bodyguard.
 [Encounter evidence](protocol/agents.md#reported-security-mission-targets--november-23-2026)

@@ -2,7 +2,7 @@ using Eden.Gameplay.Inventory;
 
 namespace Eden.Gameplay.Agents;
 
-public sealed record MissionGateKey(int TypeId, int Quantity = 1, bool Consume = false);
+public sealed record MissionGateKey(int TypeId, int Quantity = 1, bool Consume = false, int FleetUnlockSeconds = 0);
 
 public sealed record MissionGateAccess(
     InventoryTypeList? AllowedShips,
@@ -49,7 +49,7 @@ public static class MissionGateAccessRules
         {
             return false;
         }
-        if (key.TypeId <= 0 || key.Quantity <= 0)
+        if (key.TypeId <= 0 || key.Quantity <= 0 || key.FleetUnlockSeconds < 0 || key.Consume && key.FleetUnlockSeconds > 0)
         {
             throw new InvalidDataException("Invalid mission acceleration gate key requirement.");
         }

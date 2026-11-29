@@ -1,4 +1,5 @@
 using Eden.Data.World.Agents;
+using Eden.Data.World.Characters;
 using Eden.Data.World.Combat.Npcs;
 using Eden.Data.World.Exploration;
 using Eden.Gameplay.Agents;
@@ -23,7 +24,8 @@ internal sealed partial class PilotMissionStore
 
     private MissionGateActivation ActivateGateOwned(long pilotId, long gateId, SpacePosition destination)
     {
-        using var ownership = LiveWorld.Find(database.Path)?.Enter();
+        var live = LiveWorld.Find(database.Path);
+        using var ownership = live?.Enter();
         using (database.EnterMovement())
         {
             // Resolve/expire the shared scene before opening the mutation transaction.
@@ -38,12 +40,38 @@ internal sealed partial class PilotMissionStore
             }
             var pilot = ResidentPilot(world, pilotId);
             ValidateGate(world, catalog, pilot, gate);
-            long missionId = MissionId(gate);
-            var result = MissionGatePayment.Apply(world, catalog, pilotId, pilot.ActiveShipId, missionId, gate, Now);
+            var result = PayGate(world, catalog, live, pilot, gate, Now);
             world.SaveChanges();
             transaction.Commit();
             return result;
         }
+    }
+
+    private MissionGateActivation PayGate(
+        WorldAction world,
+        CatalogDbContext catalog,
+        LiveWorld? live,
+        Pilot pilot,
+        MissionGate gate,
+        long now
+    )
+    {
+        Action? openWindow = null;
+        if (live is not null && gate.Access.Key is { FleetUnlockSeconds: > 0 } key && fleets.Identity(pilot.Id) is { FleetId: var fleet })
+        {
+            if (live.MissionGateOpenForFleet(gate.Id, fleet, now))
+            {
+                return new([]);
+            }
+            long deadline = checked(now + TimeSpan.FromSeconds(key.FleetUnlockSeconds).Ticks);
+            openWindow = () => live.OpenMissionGateForFleet(gate.Id, fleet, now, deadline);
+        }
+        var activation = MissionGatePayment.Apply(world, catalog, pilot.Id, pilot.ActiveShipId, MissionId(gate), gate, now);
+        if (openWindow is not null)
+        {
+            world.AfterCommit(openWindow);
+        }
+        return activation;
     }
 
     public MissionGate Gate(long pilotId, long gateId)
@@ -76,7 +104,7 @@ internal sealed partial class PilotMissionStore
 
     private static long MissionId(MissionGate gate) => (gate.Id - MissionRules.FirstObjectId) / MissionRules.NpcsPerMission;
 
-    private void ValidateGate(WorldAction world, CatalogDbContext catalog, Eden.Data.World.Characters.Pilot pilot, MissionGate gate)
+    private void ValidateGate(WorldAction world, CatalogDbContext catalog, Pilot pilot, MissionGate gate)
     {
         var position = pilot.ActiveShip.Position ?? throw new InvalidDataException("Undock before activating an acceleration gate.");
         int system = position.SystemId ?? catalog.RequireStation(pilot.ActiveShip.StationId).SolarSystemId;

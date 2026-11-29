@@ -2094,7 +2094,8 @@
           "key": {
             "typeId": 2076,
             "quantity": 1,
-            "consume": false
+            "consume": false,
+            "fleetUnlockSeconds": 10
           }
         },
         {
@@ -12640,7 +12641,8 @@
           "key": {
             "typeId": 2076,
             "quantity": 1,
-            "consume": false
+            "consume": false,
+            "fleetUnlockSeconds": 10
           }
         },
         {

@@ -234,7 +234,7 @@ def export(catalog, output, audit_output):
     scarlet['rooms'] = [dict(roomId=22286, entryObjectId=969328), dict(roomId=22287, entryObjectId=969330),
                          dict(roomId=22288, entryObjectId=969332), dict(roomId=22289, entryObjectId=969339)]
     scarlet['gates'] = [dict(fromObjectId=969329, destinationRoomId=22287,
-                             key=dict(typeId=gate_key, quantity=1, consume=False)),
+                             key=dict(typeId=gate_key, quantity=1, consume=False, fleetUnlockSeconds=10)),
                          dict(fromObjectId=969331, destinationRoomId=22288),
                          dict(fromObjectId=969333, destinationRoomId=22289)]
     for wave, room in zip(scarlet['waves'], [22286, 22287, 22288, 22288, 22289, 22289, 22289]):
