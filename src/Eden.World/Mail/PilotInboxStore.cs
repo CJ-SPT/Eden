@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Eden.Data.World.Alliances;
 using Eden.Data.World.Characters;
 using Eden.Data.World.Mail;
 using Eden.Gameplay.Notifications;
@@ -185,6 +186,29 @@ internal sealed class PilotInboxStore(WorldDatabase database, InboxChangeSignal 
             )
             : world.Filter<SavedInboxNotification>(n => n.ReceiverId == pilotId);
 
+    private static InboxNotification Snapshot(WorldAction world, SavedInboxNotification row)
+    {
+        InboxNotification notification = row.Snapshot();
+        if (
+            notification.Type != InboxNotificationType.AllianceMaintenanceBill
+            || notification.AllianceMaintenanceBill is not null
+            || notification.AllianceId is not int alliance
+        )
+        {
+            return notification;
+        }
+        long? dueAt = world
+            .Filter<SavedAllianceBill>(bill => bill.AllianceId == alliance && bill.IssuedAt == notification.Created)
+            .Select(bill => (long?)bill.DueAt)
+            .SingleOrDefault();
+        return dueAt is long value
+            ? notification with
+            {
+                AllianceMaintenanceBill = new AllianceMaintenanceBillNotificationContent(value),
+            }
+            : notification;
+    }
+
     public long Observe(long pilotId)
     {
         return WorldActionScope.Inspect<long>(
@@ -215,7 +239,7 @@ internal sealed class PilotInboxStore(WorldDatabase database, InboxChangeSignal 
                     .OrderBy(n => n.Id)
                     .Take(InboxRules.DeliveryBatchSize + 1)
                     .AsEnumerable()
-                    .Select(n => n.Snapshot())
+                    .Select(n => Snapshot(world, n))
                     .ToArray();
                 var batch = rows.Take(InboxRules.DeliveryBatchSize).ToArray();
                 return new InboxChanges(batch.LastOrDefault()?.Id ?? after, batch, rows.Length > batch.Length);
@@ -242,7 +266,7 @@ internal sealed class PilotInboxStore(WorldDatabase database, InboxChangeSignal 
                 return rows.OrderByDescending(n => n.Created)
                     .ThenByDescending(n => n.Id)
                     .AsEnumerable()
-                    .Select(n => n.Snapshot())
+                    .Select(n => Snapshot(world, n))
                     .ToArray();
             }
         );

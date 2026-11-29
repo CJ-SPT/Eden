@@ -11,7 +11,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Routes backed by existing Eden operations](#routes-backed-by-existing-eden-operations)
 - [Pinned client route recognition, November 29, 2026](#pinned-client-route-recognition-november-29-2026)
 - [Faction warfare map zone information, November 29, 2026](#faction-warfare-map-zone-information-november-29-2026)
-- [Corporation goal reward polling, November 29, 2026](#corporation-goal-reward-polling-november-29-2026)
+- [Corporation goal creation and persistence, November 29, 2026](#corporation-goal-creation-and-persistence-november-29-2026)
 - [Pirate suppression threshold reads, November 29, 2026](#pirate-suppression-threshold-reads-november-29-2026)
 - [Structure paintwork solar-system read, November 29, 2026](#structure-paintwork-solar-system-read-november-29-2026)
 - [Restricted stargate system list, November 29, 2026](#restricted-stargate-system-list-november-29-2026)
@@ -147,21 +147,45 @@ covers the map shape, both sides of the warzone, the point totals and malformed 
 
 **Optional maintainer checks.** Open the factional-warfare info panel in an occupied warzone system and confirm its upgrade level loads.
 
-## Corporation goal reward polling, November 29, 2026
+## Corporation goal creation and persistence, November 29, 2026
 
-The client polls `eve_public.corporationgoal.api.GetMineWithRewardsRequest` with a page and expects a paged response
-containing goal identifiers. The EVE.js reference schema defines `identifiers` as repeated goal UUID identifiers and
-`next_page` as the continuation token. Eden does not persist corporation goals or rewards, so the gateway now
-returns the correctly typed empty collection with no next page. Other corporation-goal operations remain unsupported.
+The pinned client sends `eve_public.goal.api.CreateRequest` when a Project Manager creates a corporation goal. Eden
+now saves goal definitions, progress and lifecycle state in the resident world, with a ten-active-goal limit.
+Authenticated corporation members can read their corporation's goals; active/inactive reads are paged, and goal
+details survive checkpoints. A successful creation publishes the pinned `eve_public.goal.api.CreatedNotice` to the
+creator's character so the client refreshes its active-goal cache. Project Managers can manually set progress, close
+goals and delete them. `GetMineWithRewardsRequest` remains empty because Eden does not track contributions or issue rewards;
+requests that include reward pools are rejected with 501 rather than silently discarding the promised payouts.
 
-**Reference.** [EVE.js `corpGoalsProto.js`](https://github.com/evejs-emu/evejs/blob/a57aa32437710af8e2eb2e1360fbc88b8b65c42f/server/src/_secondary/express/gatewayServices/corpGoalsProto.js#L410-L418).
+The pinned public-gateway client sends a local-development HS256 JWT signed with its `"dev"` key, not the game-login
+ticket. On loopback, Eden verifies that format and maps the token only to an account with an active, validated game
+session. The authenticated-user field is a client projection, not a credential; authorization uses the bearer account
+and verifies that the selected pilot belongs to it. If the client omits authorization metadata, Eden resolves that
+projection only when it matches an active validated game session on the loopback gateway. Context alone never grants
+access, and local-development tokens are not accepted by a remotely bound gateway. The gateway envelope preserves the
+client's tenant, authenticated-user and active-pilot fields.
+Goal-request 401 responses distinguish an unrecognized bearer, a user-context mismatch and a missing active character
+without exposing token values.
 
-**Automated validation.** `Eden.Protocol.Tests.Gateway.GatewayRequestsTests.MineWithRewardsReturnsAnEmptyPagedCollection`
-covers the response shape and malformed input.
+**Reference.** [EVE.js `corpGoalsProto.js`](https://github.com/evejs-emu/evejs/blob/a57aa32437710af8e2eb2e1360fbc88b8b65c42f/server/src/_secondary/express/gatewayServices/corpGoalsProto.js). The create request, response, goal attributes and `CreatedNotice` fields (`id=1`, `goal=2`) were verified against pinned client build **3662168**, including the `goalMessenger` subscription and corporation goal form.
+
+**Automated validation.** `GatewayRequestsTests` covers creation notices, manager authorization, native response shapes, manual progress, state filters, checkpoint persistence, empty corporation reads, capacity and reward-request rejection. `GatewayTransportTests.LocalDevelopmentGatewayUsesBearerAccountForGoalAccess` covers the production HTTP/2 request and notice streams; `ProofBoundGatewayCredentialExpiresWithItsGameConnectionLease` covers session expiry.
 
 **Live acceptance.** Not performed; agent client testing is disabled.
 
-**Optional maintainer checks.** Open Corporation Goals and confirm reward polling completes without a client exception.
+**Optional maintainer checks.** Create a no-reward goal in Corporation Goals, verify it appears after relog, update its progress, and close it.
+
+## Freelance project manager reads, November 29, 2026
+
+The pinned client requests `GetAllActiveRequest`, `GetCreationLimitsRequest` and `GetCreationPricesRequest` while updating the corporation project manager. Eden does not persist freelance projects, so it returns an empty active-project list, typed zero-capacity limits and a typed empty prices message instead of 501. No project capacity or fee values are advertised; creation and other freelance mutations remain unsupported.
+
+**Reference.** Build **3662168** `freelanceprojects.client.messenger.get_all_managed`, `get_creation_limits` and `get_creation_prices`; response fields are verified against `eve_public.freelance.project.api.requests_pb2` and `eve_public.freelance.project.project_pb2`.
+
+**Automated validation.** `Eden.Protocol.Tests.Gateway.GatewayRequestsTests.FreelanceManagerReadsReturnEmptyProjectsAndDisabledCreationLimits` covers all three native response types and malformed limits requests.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Open the Corporation Projects panel and verify its active count and capacity summary load without an exception.
 
 ## Pirate suppression threshold reads, November 29, 2026
 
@@ -181,12 +205,14 @@ and `SuppressionSystemInfoUsesTheZeroStageBaseline` cover response shapes and ma
 ## Structure paintwork solar-system read, November 29, 2026
 
 The client polls `eve_public.cosmetic.structure.paintwork.api.GetAllInSolarSystemRequest` and expects a
-`GetAllInSolarSystemResponse` containing `paintworks`. Eden does not persist structure paintwork, so the
-gateway now returns the correctly typed response with an empty collection instead of HTTP 501. Individual
-structure paintwork and license operations remain unsupported.
+`GetAllInSolarSystemResponse` containing `paintworks`. Corporation structure-design panels also request
+`GetAllOwnedByCorporationRequest` and expect a `GetAllOwnedByCorporationResponse` containing `licenses`.
+Eden does not persist structure paintwork or corporation paintwork licenses, so both reads return correctly
+typed empty collections instead of HTTP 501. License issue/revoke operations remain unsupported.
 
 **Automated validation.** `Eden.Protocol.Tests.Gateway.GatewayRequestsTests.StructurePaintworkReadReturnsAnEmptySolarSystemCollection`
-covers the empty response, malformed payload and unsupported sibling request.
+covers the solar-system response and `StructurePaintworkCorporationLicenseReadReturnsAnEmptyCollection` covers
+the corporation response; both validate malformed payload handling.
 
 **Live acceptance.** Not performed; agent client testing is disabled.
 

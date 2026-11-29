@@ -334,7 +334,7 @@ internal sealed record InboxNotificationReply(InboxNotification Notification) : 
 {
     internal static BlueModel Data(InboxNotification notification) =>
         notification.MilitiaStanding is { } militia ? new InboxMilitiaStandingData(notification.Type, militia)
-        : notification.AllianceId is int alliance ? new InboxAllianceData(alliance)
+        : notification.AllianceId is int alliance ? new InboxAllianceData(alliance, notification.AllianceMaintenanceBill?.DueAt)
         : notification.KillRight is { } killRight ? new InboxKillRightData(notification.Type, notification.SenderId, killRight.Right)
         : notification.StructureDelivery is { } delivery ? new InboxStructureDeliveryData(notification.SenderId, delivery)
         : notification.ExpertSystemTypeId is int typeId ? new InboxExpertSystemData(typeId)
@@ -409,9 +409,17 @@ internal sealed record InboxNotificationReceived(InboxNotification Notification)
         [Notification.Id, (int)Notification.Type, Notification.SenderId, Notification.Created, InboxNotificationReply.Data(Notification)];
 }
 
-internal sealed record InboxAllianceData(int AllianceId) : BlueModel
+internal sealed record InboxAllianceData(int AllianceId, long? DueAt) : BlueModel
 {
-    public override object ToBlue() => new Dictionary<string, object?> { ["allianceID"] = AllianceId };
+    public override object ToBlue()
+    {
+        Dictionary<string, object?> fields = new() { ["allianceID"] = AllianceId };
+        if (DueAt is long dueAt)
+        {
+            fields["dueDate"] = dueAt;
+        }
+        return fields;
+    }
 }
 
 internal sealed record InboxStructureDeliveryData(long SenderId, StructureDeliveryContent Content) : BlueModel

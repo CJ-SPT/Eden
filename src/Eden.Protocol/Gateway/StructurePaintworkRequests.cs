@@ -10,15 +10,20 @@ internal static class StructurePaintworkRequests
 
     internal static GatewayReply? Read(string type, ByteString payload)
     {
-        if (type != Api + "GetAllInSolarSystemRequest")
+        if (type is not (Api + "GetAllInSolarSystemRequest" or Api + "GetAllOwnedByCorporationRequest"))
         {
             return null;
         }
 
         try
         {
-            _ = GetAllInSolarSystemRequest.Parser.ParseFrom(payload);
-            return new(HttpStatusCode.OK, new GetAllInSolarSystemResponse());
+            if (type == Api + "GetAllInSolarSystemRequest")
+            {
+                _ = GetAllInSolarSystemRequest.Parser.ParseFrom(payload);
+                return new(HttpStatusCode.OK, new GetAllInSolarSystemResponse());
+            }
+            _ = GetAllOwnedByCorporationRequest.Parser.ParseFrom(payload);
+            return new(HttpStatusCode.OK, new GetAllOwnedByCorporationResponse());
         }
         catch (InvalidProtocolBufferException)
         {

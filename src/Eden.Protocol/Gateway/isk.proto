@@ -1,0 +1,9 @@
+syntax = "proto3";
+package eve_public.isk;
+option csharp_namespace = "Eden.Protocol.Gateway.Isk";
+
+// Build 3662168 eve_public/isk/isk_pb2.pyj.
+message Currency {
+  sint64 units = 1;
+  sint32 nanos = 2;
+}

@@ -14,7 +14,7 @@ using Google.Protobuf.WellKnownTypes;
 
 namespace Eden.Protocol.Gateway;
 
-internal sealed record GatewayReply(HttpStatusCode Status, IMessage? Payload = null);
+internal sealed record GatewayReply(HttpStatusCode Status, IMessage? Payload = null, Notice? Notification = null);
 
 [Injectable(InjectionType.Singleton)]
 public sealed class GatewayRequests(
@@ -29,10 +29,12 @@ public sealed class GatewayRequests(
     IPersonalSkillPlans? personalSkillPlans = null,
     ShipSkinGateway? shipSkins = null,
     IPlexVault? plexVault = null,
-    ICorporationAdministration? corporationAdministration = null
+    ICorporationAdministration? corporationAdministration = null,
+    ICorporationGoals? corporationGoals = null
 )
 {
     private readonly ConcurrentDictionary<long, ConcurrentDictionary<int, MilitiaAdvantageState>> _factionObservations = new();
+    private readonly ConcurrentDictionary<long, ConcurrentQueue<Notice>> _pendingNotices = new();
 
     private readonly ByteString _instanceId = ByteString.CopyFrom(Guid.NewGuid().ToByteArray());
     private const string FreelanceProjects = "eve_public.freelance.project.api.";
@@ -100,7 +102,19 @@ public sealed class GatewayRequests(
             ?? EmptyLoginReadRequests.Read(type, payload)
             ?? CharacterTitleRequests.Read(type, payload, request.AuthoritativeContext)
             ?? shipSkins?.Read(type, payload, request.AuthoritativeContext, authenticatedAccount)
-            ?? CorporationGoalRequests.Read(type, payload)
+            ?? (
+                corporationGoals is null
+                    ? null
+                    : CorporationGoalRequests.Read(
+                        type,
+                        payload,
+                        request.AuthoritativeContext,
+                        authenticatedAccount,
+                        corporationGoals,
+                        clock
+                    )
+            )
+            ?? FreelanceProjectRequests.Read(type, payload)
             ?? PirateInsurgencyRequests.Read(type, payload)
             ?? (plexVault is null ? null : PlexVaultLogRequests.Read(type, payload, authenticatedAccount, plexVault))
             ?? CorporationPaletteRequests.Read(
@@ -112,6 +126,10 @@ public sealed class GatewayRequests(
                 corporationAdministration
             )
             ?? CelestialResourceRequests.Read(type, payload, celestialResources);
+        if (reply is { Status: HttpStatusCode.OK, Notification: { } notification } && authenticatedAccount is long account)
+        {
+            _pendingNotices.GetOrAdd(account, static _ => new()).Enqueue(notification);
+        }
         IMessage? result =
             reply?.Payload
             ?? (
@@ -170,6 +188,20 @@ public sealed class GatewayRequests(
     }
 
     public IReadOnlyList<Notice> SovereigntyNotices(long accountId) => sovereigntyUpdates?.Notices(accountId) ?? [];
+
+    public IReadOnlyList<Notice> DrainPendingNotices(long accountId)
+    {
+        if (!_pendingNotices.TryGetValue(accountId, out var queue))
+        {
+            return [];
+        }
+        List<Notice> notices = [];
+        while (queue.TryDequeue(out var notice))
+        {
+            notices.Add(notice);
+        }
+        return notices;
+    }
 
     public IReadOnlyList<Notice> ShipSkinNotices(long accountId, ShipSkinNoticeCursor cursor) =>
         shipSkins?.Notices(accountId, cursor) ?? [];

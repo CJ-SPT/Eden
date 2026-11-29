@@ -9,3 +9,11 @@ message GetAllInSolarSystemResponse {
 
   repeated StructurePaintwork paintworks = 1;
 }
+
+message GetAllOwnedByCorporationRequest {}
+
+message GetAllOwnedByCorporationResponse {
+  message License {}
+
+  repeated License licenses = 1;
+}

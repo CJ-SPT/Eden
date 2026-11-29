@@ -319,6 +319,10 @@ preserves medal art, award reasons, visibility and corporation attribution. The 
 the issuing corporation. The issuing connection receives the catalogue refresh event. Recipients get
 [medal award notifications](#medal-award-notifications).
 
+`corporationSvc.GetRecipientsOfMedal` returns a list of mutable `utillib.KeyVal` rows. The pinned `medals.pyj`
+normalizes each recipient's `reason` by assigning the value back to the row; tuple-backed rowsets therefore raise a
+`TypeError` when the Decorations panel refreshes after a medal event.
+
 Inert inspection of build **3662168**, archive SHA-256
 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`, confirmed the operations and quote flow in
 `medals.pyj`, the layered ribbon and medal triples in `medalribbonranks.pyj` and the statuses and journal references in
@@ -331,7 +335,7 @@ Inert inspection of build **3662168**, archive SHA-256
 
 `FullyQualifiedName=Eden.Protocol.Tests.Alliances.CorporationMedalTests.NativeMedalsChargeTheSelectedDivisionAndPersistVisibilityAcrossCheckpoint`
 passed in 0.43 seconds. It exercises native fee quotes and confirmations, role checks, selected wallet debits, repeat
-awards, insufficient-funds rollback, private and public reads, discard, and checkpoint reload.
+awards, mutable recipient rows, insufficient-funds rollback, private and public reads, discard, and checkpoint reload.
 
 ### Live acceptance
 
@@ -874,9 +878,10 @@ Build 3662168 includes **Goals Deliveries (flag 184, division index 14)** in `fl
 the seven numbered flags **115–121**: its permission helper rejected flag 184 before considering Director authority, and
 its native `ListByFlags` adapter rejected the combined list. The read paths now recognize this native entry with deliveries
 query permissions. Invalid flags and unauthorized/revoked members remain rejected. The separate corporation Deliveries
-container **10012** now binds and lists real resident station inventory under market-deliveries flag **62**, with current
-corporation and query-authority checks on every read. This adds reads, not corporate market trading, project delivery
-mutations or withdrawal actions.
+container **10012** now binds and lists real resident station inventory under market-deliveries flag **62**. Its native
+`GetInventory(containerID, corporationID)` bind verifies the requested corporation against the selected pilot; every list
+read also rechecks current corporation and query authority. This adds reads, not corporate market trading, project
+delivery mutations or withdrawal actions.
 
 Sources: inert inspection of prepared client build **3662168**, `code.ccp` SHA-256
 `AC15883C14B8547F4846A74E125A0E30073880C4EDF55E214DCAED804A4A19C6`, particularly
@@ -1701,7 +1706,7 @@ directory. Formatting verification passed for **3,379 files** and `git diff --ch
 
 ## Corporation share holdings and native wallet panels
 
-The Shares screenshot's `corpRegistry.MachoBindObject` failure concealed the bind's first `GetSharesByShareholder` call. The corporation handler now owns that method, `GetShareholders`, `MoveCompanyShares` and `MovePrivateShares`. Holdings return an ordinary native Rowset that the client indexes by `corporationID`; shareholders return an IndexRowset keyed by `shareholderID`. Both expose `corporationID`, `shareholderID`, `shares` and nullable `shareholderCorporationID` with explicit native row/list forms.
+The Shares screenshot's `corpRegistry.MachoBindObject` failure concealed the bind's first `GetSharesByShareholder` call. The corporation handler now owns that method, `GetShareholders`, `MoveCompanyShares` and `MovePrivateShares`. Holdings return an ordinary native Rowset that the client indexes by `corporationID`; shareholders return `eve.common.script.sys.rowset.IndexRowset` keyed by `shareholderID`. The shorter `util.IndexRowset` name is not exported by the pinned client and causes unmarshal failure. Both shapes expose `corporationID`, `shareholderID`, `shares` and nullable `shareholderCorporationID` with explicit native row/list forms.
 
 World schema **80** records issued supply, per-owner holdings, transfer history and ordered member notifications. Existing corporations receive their previously advertised **1,000** initial shares in treasury once; creation issues the same treasury holding within the corporation-creation transaction. Subsequent startup preserves distributed shares and zero treasury balances. Transfers conserve the issued supply, require a positive whole amount and a known saved pilot/player-corporation recipient, and commit both holdings, history and pending events together. Company holdings require financial read authority and Director transfer authority in the actor's current corporation. Personal ownership survives leaving the issuer, and personal holders may transfer their own shares. A corporation can own and transfer another issuer's shares. Shareholder-list reads require current financial authority in the issuer or a personal holding in that issuer.
 

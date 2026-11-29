@@ -70,16 +70,21 @@ internal sealed record CorporationMedalCatalogueReply(IReadOnlyList<CorporationM
 internal sealed record CorporationMedalRecipientsReply(IReadOnlyList<CorporationMedalAward> Awards) : BlueModel
 {
     public override object ToBlue() =>
-        new CompatibilityRowset(
-            ["medalID", "recepientID", "issuerID", "reason", "date"],
-            Awards.Select(award => new CorporationMedalRecipientRow(award)).ToArray()
+        new BlueList<BlueInstance>(
+            Awards
+                .Select(award => new BlueInstance(
+                    "utillib.KeyVal",
+                    new Dictionary<string, object?>
+                    {
+                        ["medalID"] = award.MedalId,
+                        ["recepientID"] = award.RecipientId,
+                        ["issuerID"] = award.IssuerId,
+                        ["reason"] = new BlueUnicode(award.Reason),
+                        ["date"] = award.IssuedAt,
+                    }
+                ))
+                .ToArray()
         );
-}
-
-internal sealed record CorporationMedalRecipientRow(CorporationMedalAward Award) : BlueModel
-{
-    public override object ToBlue() =>
-        new object?[] { Award.MedalId, Award.RecipientId, Award.IssuerId, new BlueUnicode(Award.Reason), Award.IssuedAt };
 }
 
 internal sealed record CorporationMedalDetailsReply(CorporationMedalDetails? Details) : BlueModel

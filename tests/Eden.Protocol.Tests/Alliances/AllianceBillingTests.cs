@@ -92,6 +92,7 @@ public sealed class AllianceBillingTests
         Assert.Equal((InboxNotificationType.AllianceMaintenanceBill, alliance), (notification.Type, notification.AllianceId));
         var wire = Assert.IsType<Dictionary<string, object?>>(InboxNotificationReply.Data(notification).ToBlue());
         Assert.Equal(alliance, wire["allianceID"]);
+        Assert.Equal(bill.DueAt, wire["dueDate"]);
         world.Services.Dispose();
         using var reopened = ServerServices.Build(new(world.Path), clock, liveWorld: true);
         var saved = Assert.Single(reopened.GetRequiredService<IAllianceBilling>().Bills(Ceo));

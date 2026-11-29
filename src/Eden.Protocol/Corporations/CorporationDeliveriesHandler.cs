@@ -79,7 +79,7 @@ internal sealed class CorporationDeliveriesHandler(ICorporationStorage storage) 
             {
                 if (
                     args.Length > 2
-                    || args.Length == 2 && args[1] is not null
+                    || args.Length == 2 && args[1] is not null && !Equals(args[1], (long)context.Pilot.CorpId)
                     || keywords is { Count: > 0 }
                         && (keywords.Count != 1 || !Equals(keywords.GetValueOrDefault("stationid"), context.Pilot.DockedLocationId))
                 )

@@ -107,13 +107,34 @@ public sealed class SovereigntyResourceProtocolTests
         using SovereigntyCaptureFixture fixture = new();
         var identity = fixture.World.Services.GetRequiredService<DevelopmentIdentity>();
         const string ticket = "unit-test-session-ticket";
+        const string localToken =
+            "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
+            + "eyJ0aWVyIjoiZGV2IiwicmVnaW9uIjoibG9jYWwiLCJzdWIiOiJVU0VSOkVWRToxMDAwMDAxIiwidGVuYW50IjoiZWRlbi1sb2NhbCJ9."
+            + "7bRG_AH2XxjUQ9ZAH-J6hRx-kTvFZsQivwyN-f0ujms";
+        int signatureStart = localToken.LastIndexOf('.') + 1;
+        string invalidSignature =
+            localToken[..signatureStart] + (localToken[signatureStart] == '7' ? '8' : '7') + localToken[(signatureStart + 1)..];
         Assert.Null(identity.Account("Bearer " + ticket));
+        Assert.Null(identity.Account("Bearer " + localToken));
+        Assert.Null(identity.Account("Bearer " + localToken, out string? failure));
+        Assert.Equal("No active validated game session matches the local JWT user.", failure);
+        Assert.Null(identity.Account("", out failure));
+        Assert.Equal("The gateway request did not include authorization metadata.", failure);
+        Assert.Null(identity.Account("Bearer " + invalidSignature));
+        Assert.Null(identity.Account("Bearer " + invalidSignature, out failure));
+        Assert.Equal("The bearer token is not a valid local-development JWT.", failure);
         using (identity.OpenGatewayAccess(ticket, 1000001))
         {
             Assert.Equal(1000001, identity.Account("Bearer " + ticket));
+            Assert.Equal(1000001, identity.Account("Bearer " + localToken));
+            Assert.Equal(1000001, identity.Account(localToken));
+            Assert.Equal(1000001, identity.Account("Bearer " + ticket, out failure));
+            Assert.Null(failure);
+            Assert.Null(identity.Account("Bearer " + invalidSignature));
             Assert.Null(identity.Account("Bearer different-ticket"));
         }
         Assert.Null(identity.Account("Bearer " + ticket));
+        Assert.Null(identity.Account("Bearer " + localToken));
     }
 
     [Fact]

@@ -79,12 +79,23 @@ public sealed class CorporationHangarStartupTests
                 "MachoBindObject",
                 [
                     new object?[] { (long)office.StationId, 15L },
-                    new object?[] { "GetInventory", new object?[] { (long)CorporationStorageRules.MarketDeliveriesContainer, null } },
+                    new object?[]
+                    {
+                        "GetInventory",
+                        new object?[] { (long)CorporationStorageRules.MarketDeliveriesContainer, (long)corporation },
+                    },
                 ]
             )
         );
         Assert.NotEmpty(BlueMarshal.Encode(bound.Reply));
         Assert.IsType<PilotCallResult.Success>(client.CallService("@corporationDeliveries", "List", [], new() { ["flag"] = null }));
+        Assert.IsType<PilotCallResult.Failure>(
+            client.CallService(
+                "invbroker",
+                "GetInventory",
+                [(long)CorporationStorageRules.MarketDeliveriesContainer, (long)corporation + 1]
+            )
+        );
         Assert.Equal(deliveryItem, Assert.Single(storage.Deliveries(actor)).Id);
         Assert.Throws<InvalidDataException>(() => storage.List(actor, office.Id, 999));
     }

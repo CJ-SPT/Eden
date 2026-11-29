@@ -1,0 +1,10 @@
+syntax = "proto3";
+package eve_public.goal.api;
+option csharp_namespace = "Eden.Protocol.Gateway.Goals";
+
+import "corporation_goal.proto";
+
+message CreatedNotice {
+  eve_public.goal.Identifier id = 1;
+  eve_public.goal.Attributes goal = 2;
+}

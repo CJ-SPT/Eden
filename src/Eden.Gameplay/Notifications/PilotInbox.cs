@@ -95,6 +95,8 @@ public sealed record KillRightNotificationContent(KillRight Right);
 
 public sealed record MedalAwardNotificationContent(long MedalId, int CorporationId, string Reason);
 
+public sealed record AllianceMaintenanceBillNotificationContent(long DueAt);
+
 public sealed record CorporationApplicationNotificationContent(
     long CharacterId,
     int CorporationId,
@@ -154,6 +156,7 @@ public sealed record InboxNotification(
 )
 {
     public StructureDeliveryContent? StructureDelivery { get; init; }
+    public AllianceMaintenanceBillNotificationContent? AllianceMaintenanceBill { get; init; }
     public int? ExpertSystemTypeId { get; init; }
     public CorporationWarNotificationContent? CorporationWar { get; init; }
     public MedalAwardNotificationContent? MedalAward { get; init; }

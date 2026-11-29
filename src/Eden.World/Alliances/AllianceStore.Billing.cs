@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Eden.Data.World.Alliances;
 using Eden.Data.World.Corporations;
 using Eden.Data.World.Mail;
@@ -122,6 +123,7 @@ internal sealed partial class AllianceStore
                         ReceiverId = pilot.Id,
                         Created = issuedAt,
                         AllianceId = allianceId,
+                        Message = JsonSerializer.Serialize(new AllianceMaintenanceBillNotificationContent(dueAt)),
                     }
                 );
             }

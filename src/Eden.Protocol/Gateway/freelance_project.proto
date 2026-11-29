@@ -2,7 +2,14 @@ syntax = "proto3";
 package eve_public.freelance.project;
 option csharp_namespace = "Eden.Protocol.Gateway.Freelance";
 
+import "isk.proto";
+
 // Pinned build 3662168 freelance/project/project_pb2.pyj.
 message Identifier {
   bytes uuid = 1;
+}
+
+message CreationPrices {
+  eve_public.isk.Currency base_fee_per_day = 1;
+  eve_public.isk.Currency broadcasting_fee_per_day_per_location = 2;
 }

@@ -20,6 +20,7 @@ using Eden.World.Fittings;
 using Eden.World.Storage;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
+using IPAddress = System.Net.IPAddress;
 
 namespace Eden.Server;
 

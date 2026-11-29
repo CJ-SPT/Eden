@@ -4,6 +4,38 @@ option csharp_namespace = "Eden.Protocol.Gateway.CorporationGoals";
 
 import "corporation_goal.proto";
 import "envelope.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+message GetAllRequest {}
+
+message GetAllResponse {
+  repeated eve_public.goal.Identifier goal_ids = 1;
+}
+
+message Timespan {
+  google.protobuf.Timestamp start_time = 1;
+  google.protobuf.Duration duration = 2;
+}
+
+message GetActiveRequest {
+  eve_public.Page page = 1;
+}
+
+message GetActiveResponse {
+  repeated eve_public.goal.Identifier goal_ids = 1;
+  eve_public.NextPage next_page = 2;
+}
+
+message GetInactiveRequest {
+  Timespan ended_timespan = 1;
+  eve_public.Page page = 2;
+}
+
+message GetInactiveResponse {
+  repeated eve_public.goal.Identifier goal_ids = 1;
+  eve_public.NextPage next_page = 2;
+}
 
 message GetMineWithRewardsRequest {
   eve_public.Page page = 1;

@@ -236,6 +236,11 @@ recruitment, shares, dividends, voting and CEO succession. Alliance members can 
 executor, and the executor can transfer EverMarks to member corporations.
 [Corporation features](corporations.md) · [Alliance EverMark eligibility](protocol/alliances.md#alliance-membership-age-and-evermark-donations)
 
+Corporation Project Managers can create persistent goals, manually update their progress, close them and remove them.
+Goal definitions and state appear to corporation members after reconnect. Automatic contribution tracking and goal
+rewards are not implemented.
+[Corporation goal protocol](protocol/compatibility.md#corporation-goal-creation-and-persistence-november-29-2026)
+
 Recent application decisions appear in the recruitment status filters, and eligible recruiters and applicants receive
 persistent Corporation inbox notices. [Recruitment filters and notices](protocol/corporations.md#current-recruitment-filters-and-inbox-notices)
 

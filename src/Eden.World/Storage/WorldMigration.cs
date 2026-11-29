@@ -128,6 +128,7 @@ internal static class WorldMigration
         PlayerEwarSchema.Upgrade(world);
         CorporationStorageSchema.Upgrade(world);
         CorporationCalendarSchema.Upgrade(world);
+        CorporationGoalSchema.Upgrade(world);
         RemoteRepairSchema.Upgrade(world);
         WorldConfigurationSchema.Upgrade(world);
         Eden.World.Modding.ModStateSchema.Upgrade(world);

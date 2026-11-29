@@ -1,0 +1,87 @@
+syntax = "proto3";
+package eve_public.goal.api;
+option csharp_namespace = "Eden.Protocol.Gateway.Goals";
+
+import "corporation_goal.proto";
+import "google/protobuf/timestamp.proto";
+
+message CreateRequest {
+  string name = 1;
+  string description = 2;
+  uint64 desired_progress = 3;
+  bytes contribution_configuration = 4;
+  uint64 initial_progress = 5;
+  uint32 career = 6;
+  repeated bytes rewards = 7;
+  repeated bytes reward_pools = 8;
+  oneof expiry {
+    bool no_expiry = 9;
+    google.protobuf.Timestamp timestamp = 10;
+  }
+  oneof participation {
+    bool unlimited = 11;
+    uint64 limit = 12;
+  }
+  oneof coverage {
+    bool contribution_unlimited = 25;
+    uint64 contribution_limit = 26;
+  }
+  oneof multiplier {
+    bool default = 27;
+    double scalar = 28;
+  }
+}
+
+message CreateResponse {
+  eve_public.goal.Identifier goal = 1;
+}
+
+message GetRequest {
+  eve_public.goal.Identifier goal = 1;
+}
+
+message GetResponse {
+  eve_public.goal.Attributes goal = 1;
+}
+
+message GetAllRequest {
+  oneof state_filter {
+    bool show_all_states = 1;
+    uint32 show_only_state = 2;
+  }
+}
+
+message GetAllResponse {
+  message GoalEntry {
+    eve_public.goal.Identifier id = 1;
+    eve_public.goal.Attributes goal = 2;
+  }
+  repeated GoalEntry goals = 3;
+}
+
+message CloseRequest {
+  eve_public.goal.Identifier goal = 1;
+}
+
+message CloseResponse {}
+
+message DeleteRequest {
+  eve_public.goal.Identifier goal = 1;
+}
+
+message DeleteResponse {}
+
+message SetCurrentProgressRequest {
+  eve_public.goal.Identifier goal = 1;
+  uint64 current_progress = 2;
+  uint64 new_progress = 3;
+}
+
+message SetCurrentProgressResponse {}
+
+message GetCapacityRequest {}
+
+message GetCapacityResponse {
+  uint32 count = 1;
+  uint32 capacity = 2;
+}

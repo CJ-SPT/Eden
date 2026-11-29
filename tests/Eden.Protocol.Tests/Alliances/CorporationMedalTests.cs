@@ -140,6 +140,11 @@ public sealed class CorporationMedalTests
             Assert.Equal(0, wallet.Balance(Ceo, division));
             Assert.Equal(0, wallet.Balance(Ceo, CorporationWalletRules.MasterKey));
             Assert.Equal(2, Assert.IsType<CorporationMedalRecipientsReply>(Reply(ceo, "GetRecipientsOfMedal", [medalId])).Awards.Count);
+            var recipientRows = Assert.IsType<List<object?>>(RoundTrip(Reply(ceo, "GetRecipientsOfMedal", [medalId])));
+            Assert.Equal(2, recipientRows.Count);
+            var recipient = Assert.IsType<BlueInstance>(recipientRows[0]);
+            Assert.Equal("utillib.KeyVal", recipient.Name);
+            Assert.Equal("Scouting", BlueRead.Fields(recipient.State)["reason"]);
 
             var own = Assert.IsType<ReceivedMedalsReply>(Reply(member, "GetMedalsReceived", [Other]));
             Assert.Equal(2, own.Medals.Count);

@@ -2,6 +2,64 @@ syntax = "proto3";
 package eve_public.goal;
 option csharp_namespace = "Eden.Protocol.Gateway.Goals";
 
+import "google/protobuf/timestamp.proto";
+
 message Identifier {
   bytes uuid = 1;
+}
+
+message Progress {
+  uint64 desired = 1;
+  uint64 current = 2;
+}
+
+message Attributes {
+  google.protobuf.Timestamp created = 1;
+  string user_input_name = 2;
+  string user_input_description = 3;
+  bytes creator = 4;
+  Progress progress = 5;
+  uint32 state = 6;
+  bytes contribution_config = 7;
+  bytes ui_annotations = 8;
+  bytes organization = 9;
+  oneof finish_time {
+    bool not_finished = 10;
+    google.protobuf.Timestamp finished = 11;
+  }
+  uint32 career = 12;
+  repeated bytes payment = 13;
+  oneof due_timestamp {
+    bool no_due_timestamp = 14;
+    google.protobuf.Timestamp due = 15;
+  }
+  bytes assigner = 19;
+  bytes assignee = 20;
+  oneof participation {
+    bool unlimited = 23;
+    uint64 limit = 24;
+  }
+  oneof coverage {
+    bool contribution_unlimited = 25;
+    uint64 contribution_limit = 26;
+  }
+  oneof multiplier {
+    bool default = 27;
+    double scalar = 28;
+  }
+}
+
+message CharacterIdentifierPayload {
+  uint32 sequential = 1;
+}
+
+message CorporationIdentifierPayload {
+  uint32 sequential = 1;
+}
+
+message OrganizationPayload {
+  oneof identifier_and_type {
+    CorporationIdentifierPayload corporation = 1;
+    CharacterIdentifierPayload character = 2;
+  }
 }
