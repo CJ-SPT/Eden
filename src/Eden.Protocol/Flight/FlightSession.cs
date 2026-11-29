@@ -1701,6 +1701,11 @@ internal sealed partial class FlightSession(
                 {
                     return MissionGateHandler.Locked(denial);
                 }
+                catch (InvalidDataException error) when (error.InnerException is MissionGateShipException denial)
+                {
+                    bool hasDungeonGate = Scene.Objects.Any(item => item.Id == gate.GateId && item.DungeonObjectId is > 0);
+                    return MissionGateHandler.ShipDenied(denial, hasDungeonGate);
+                }
                 catch (InvalidDataException error)
                 {
                     return new PilotCallResult.Failure(error.Message);

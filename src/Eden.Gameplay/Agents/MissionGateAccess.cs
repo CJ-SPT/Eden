@@ -12,6 +12,8 @@ public sealed record MissionGateAccess(
 )
 {
     public static MissionGateAccess Default { get; } = new(null, new HashSet<long>(), null, null);
+
+    internal bool UsesDefaultShipRestrictions => AllowedShips is null && AllowedRaces.Count == 0;
 }
 
 public sealed record MissionGateActivation(IReadOnlyList<InventoryChange> Items);
@@ -34,6 +36,41 @@ public sealed class MissionGateLockException : Exception
         new(message, new MissionGateLockException(message, key));
 }
 
+public enum MissionGateShipDenial
+{
+    ExplicitRestriction,
+    DefaultBlacklist,
+    InterferingModule,
+}
+
+public sealed class MissionGateShipException : Exception
+{
+    private MissionGateShipException(string message, MissionGateShipDenial reason, int? moduleTypeId = null)
+        : base(message)
+    {
+        Reason = reason;
+        ModuleTypeId = moduleTypeId;
+    }
+
+    public MissionGateShipDenial Reason { get; }
+    public int? ModuleTypeId { get; }
+
+    internal static InvalidDataException Hull(string message, bool blacklisted) =>
+        new(
+            message,
+            new MissionGateShipException(
+                message,
+                blacklisted ? MissionGateShipDenial.DefaultBlacklist : MissionGateShipDenial.ExplicitRestriction
+            )
+        );
+
+    internal static InvalidDataException InterferingModule(int typeId)
+    {
+        const string message = "Remove the prohibited fitted equipment before activating this acceleration gate.";
+        return new(message, new MissionGateShipException(message, MissionGateShipDenial.InterferingModule, typeId));
+    }
+}
+
 public static class MissionGateAccessRules
 {
     private const int DowntimeHourUtc = 11;
@@ -48,18 +85,21 @@ public static class MissionGateAccessRules
     {
         if (!AllowsShip(access, ship.TypeId, ship.GroupId, ship.CategoryId, raceId))
         {
-            throw new InvalidDataException("This ship is not permitted through this acceleration gate.");
+            throw MissionGateShipException.Hull(
+                "This ship is not permitted through this acceleration gate.",
+                access.UsesDefaultShipRestrictions
+            );
         }
-        if (access.ForbiddenEquipment is not null && fitted.Any(access.ForbiddenEquipment.Contains))
+        if (access.ForbiddenEquipment is { } forbidden && fitted.Where(forbidden.Contains).MinBy(item => item.Id) is { } item)
         {
-            throw new InvalidDataException("Remove the prohibited fitted equipment before activating this acceleration gate.");
+            throw MissionGateShipException.InterferingModule(item.TypeId);
         }
     }
 
     public static bool AllowsShip(MissionGateAccess access, int typeId, int groupId, int categoryId, int raceId) =>
         (access.AllowedShips is null || access.AllowedShips.Contains(typeId, groupId, categoryId))
         && (access.AllowedRaces.Count == 0 || raceId == 0 || access.AllowedRaces.Contains(raceId))
-        && (access.AllowedShips is not null || access.AllowedRaces.Count > 0 || !MissionGateRules.DefaultRestricted(groupId));
+        && (!access.UsesDefaultShipRestrictions || !MissionGateRules.DefaultRestricted(groupId));
 
     public static bool RequiresKey(MissionGateKey? key, bool unlocked)
     {

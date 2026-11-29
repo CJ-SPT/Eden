@@ -20,9 +20,9 @@ public static class MissionGateRules
         {
             throw new InvalidDataException("Approach within 2,500 meters of the acceleration gate.");
         }
-        if (gate.Access.AllowedShips is null && gate.Access.AllowedRaces.Count == 0 && DefaultRestricted(shipGroup))
+        if (gate.Access.UsesDefaultShipRestrictions && DefaultRestricted(shipGroup))
         {
-            throw new InvalidDataException("Capsules and capital ships cannot use this mission acceleration gate.");
+            throw MissionGateShipException.Hull("Capsules and capital ships cannot use this mission acceleration gate.", blacklisted: true);
         }
         if (gate.RequiresClear && !cleared)
         {

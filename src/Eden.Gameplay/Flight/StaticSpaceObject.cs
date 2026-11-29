@@ -51,6 +51,13 @@ public sealed record StaticSpaceObject(
                     : (Details with { AccelerationGateDirection = value }).OrNull();
     }
 
+    public long? DungeonObjectId
+    {
+        get => _details?.DungeonObjectId;
+        init =>
+            _details = value is null && _details?.DungeonObjectId is null ? _details : (Details with { DungeonObjectId = value }).OrNull();
+    }
+
     public int? HackingState
     {
         get => _details?.HackingState;
@@ -162,6 +169,7 @@ public sealed record StaticSpaceObject(
         Eden.Gameplay.Exploration.WormholeContact? Wormhole = null,
         Eden.Gameplay.Exploration.AbyssalContact? Abyssal = null,
         SpacePosition? AccelerationGateDirection = null,
+        long? DungeonObjectId = null,
         int? HackingState = null,
         double? InterdictionRadius = null,
         CynoDeployableActivation? CynoDeployable = null,

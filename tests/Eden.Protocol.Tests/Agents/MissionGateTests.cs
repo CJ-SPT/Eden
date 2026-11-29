@@ -261,6 +261,63 @@ public sealed class MissionGateTests
     }
 
     [Fact]
+    public void MissionDungeonTrackingRestoresCurrentRoomAndPublishesLiveTransitions()
+    {
+        using MissionFixture f = new(division: MissionRules.SecurityDivision, live: true);
+        var mission = Accept(f, 875);
+        var rooms = f.Missions.Sites(mission.SystemId);
+        var entrance = Assert.Single(rooms, room => room.Position == mission.Position);
+        var destination = Assert.Single(rooms, room => room.Position != mission.Position);
+        var tracker = f.Handler<CombatAnomalyHandler>();
+        Assert.Null(Current());
+
+        f.Db.Store.SetPosition(f.Context.Pilot.ShipId, entrance.Position, mission.SystemId);
+        f.Context.ChangeShip(f.Db.Store.FindPilot(1000001)!);
+        Assert.False(f.Context.Flight.InBallpark);
+        AssertCurrent(entrance);
+        f.Context.Flight.Snapshot();
+        tracker.Advance(f.Context);
+        AssertEntry(entrance);
+
+        tracker.Advance(f.Context);
+        Assert.Empty(f.Context.NotificationsBeforeFlight);
+
+        Move(f, mission.SystemId, destination.Position);
+        tracker.Advance(f.Context);
+        AssertCurrent(destination);
+        AssertEntry(destination);
+
+        f.Missions.Act(MissionFixture.PilotId, mission.Agent.Id, MissionAction.Quit, mission.Id);
+        tracker.Advance(f.Context);
+        Assert.Null(Current());
+        var exit = Assert.IsType<ExitingExplorationDungeon>(Assert.Single(f.Context.NotificationsBeforeFlight));
+        Assert.Equal(entrance.DungeonId, exit.Dungeon);
+
+        object? Current() => MissionFixture.Reply(f.Call("keeper", "GetCurrentDungeonForCharacter", []));
+
+        void AssertCurrent(MissionSite expected)
+        {
+            var reply = BlueRead.Tuple(Current(), 4);
+            Assert.Equal((long?)expected.DungeonId, reply[0]);
+            Assert.Equal((long)expected.RoomId, reply[1]);
+            Assert.Equal(MissionRules.FirstSiteId + mission.Id, reply[2]);
+            Assert.Empty(BlueRead.Fields(reply[3]));
+        }
+
+        void AssertEntry(MissionSite expected)
+        {
+            var entry = Assert.IsType<EnteringMissionDungeon>(Assert.Single(f.Context.NotificationsBeforeFlight));
+            var args = BlueRead.Tuple(BlueMarshal.Decode(BlueMarshal.Encode(entry.Arguments)), 5);
+            Assert.Equal((long?)expected.DungeonId, args[0]);
+            Assert.Equal((long)expected.RoomId, args[1]);
+            Assert.Equal(new object?[] { expected.Position.X, expected.Position.Y, expected.Position.Z }, BlueRead.Tuple(args[2], 3));
+            Assert.Equal(MissionRules.FirstSiteId + mission.Id, args[3]);
+            Assert.Empty(BlueRead.Fields(args[4]));
+            f.Context.NotificationsBeforeFlight.Clear();
+        }
+    }
+
+    [Fact]
     public void NativeGateCallReportsDefendersAndOpensAfterRoomClears()
     {
         using MissionFixture f = new(

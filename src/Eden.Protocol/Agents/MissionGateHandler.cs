@@ -20,6 +20,24 @@ internal sealed class MissionGateHandler(CooperativeFleetHandler fleets) : ISele
             { } key => new("DunGateLocked_ZeroKey", new GateKeyErrorValues(key.TypeId)),
         };
 
+    internal static PilotCallResult ShipDenied(MissionGateShipException denial, bool hasDungeonGate) =>
+        denial.Reason switch
+        {
+            MissionGateShipDenial.ExplicitRestriction when hasDungeonGate => new PilotCallResult.NamedFailure(
+                "DunShipCannotWarp",
+                BlueEmpty.Dictionary
+            ),
+            MissionGateShipDenial.DefaultBlacklist when hasDungeonGate => new PilotCallResult.NamedFailure(
+                "DunBlacklistCannotWarp",
+                BlueEmpty.Dictionary
+            ),
+            MissionGateShipDenial.InterferingModule when denial.ModuleTypeId is int typeId => new PilotCallResult.NamedFailure(
+                "DunGateInterferingModule",
+                new GateModuleErrorValues(typeId)
+            ),
+            _ => new PilotCallResult.Failure(denial.Message),
+        };
+
     public PilotCallResult Call(
         PilotCallContext context,
         string service,
@@ -62,5 +80,10 @@ internal sealed class MissionGateHandler(CooperativeFleetHandler fleets) : ISele
             }
             return values;
         }
+    }
+
+    private sealed record GateModuleErrorValues(int TypeId) : BlueModel
+    {
+        public override object ToBlue() => new Dictionary<string, object?> { ["typeID"] = TypeId };
     }
 }

@@ -125,6 +125,7 @@ internal sealed partial class PilotMissionStore
                             return new MissionSite(m.Id, m.PilotId, m.SystemId, position + room.Position, started, objects)
                             {
                                 RoomId = room.Id,
+                                DungeonId = profile.DungeonId,
                                 Entrance = position,
                                 Gates = gates,
                                 Deadspace = profile.Definition.Deadspace,

@@ -5,12 +5,15 @@ using Eden.Data.World.Characters;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Loot;
 using Eden.Gameplay.Agents;
+using Eden.Gameplay.Docking;
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Fleets;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Loot;
 using Eden.Protocol.Agents;
 using Eden.Protocol.Docking;
+using Eden.Protocol.Exploration;
 using Eden.Protocol.Flight;
 using Eden.Protocol.Inventory;
 using Eden.Protocol.PilotSessions;
@@ -402,18 +405,39 @@ public sealed class MissionGateAccessTests
     [InlineData(true)]
     public void CatalogGateListsAndRacesRejectProhibitedHullsAndOfflineFittedEquipment(bool offline)
     {
+        const int prohibitedType = 520;
+        const long catalogGate = 53016;
         using MissionFixture f = new(division: MissionRules.SecurityDivision, configure: Configure);
         var mission = Gated(f);
         var gate = Assert.Single(f.Missions.Sites(mission.SystemId).SelectMany(s => s.Gates));
         Move(f, mission.SystemId, gate.Position);
         Assert.Equal(gate, f.Missions.Gate(MissionFixture.PilotId, gate.Id));
+        var monitor = new CombatAnomalyHandler(f.Services.GetRequiredService<ICombatAnomalies>(), f.Missions, f.Clock);
+        monitor.Advance(f.Context);
+        var gateSlim = Assert.Single(
+            f.Context.Flight.Updates.Select(update => update.Command)
+                .OfType<DestinyCommand.AddBalls>()
+                .SelectMany(addition => addition.Addition.Slims)
+                .OfType<StaticSlimItem>(),
+            slim => slim.Body.Id == gate.Id
+        );
+        var slimFields = BlueRead.Fields(Assert.IsType<BlueInstance>(BlueMarshal.Decode(BlueMarshal.Encode(gateSlim))).State);
+        Assert.Equal(catalogGate, gate.DungeonObjectId);
+        Assert.NotEqual(gate.Id, gate.DungeonObjectId);
+        Assert.Equal(gate.Id, Assert.IsType<long>(slimFields["itemID"]));
+        Assert.Equal(gate.DungeonObjectId, Assert.IsType<long>(slimFields["dunObjectID"]));
+
         int originalType = f.Context.Pilot.ShipTypeId;
         using (WorldDbContext world = new(f.Db.Path))
         {
-            world.Ships.Find(f.Context.Pilot.ShipId)!.TypeId = 670;
+            world.Ships.Find(f.Context.Pilot.ShipId)!.TypeId = FleetDefinitions.CapsuleType;
             world.SaveChanges();
         }
-        Assert.IsType<PilotCallResult.Failure>(f.Call("keeper", "ActivateAccelerationGate", [gate.Id]));
+        var shipError = Assert.IsType<PilotCallResult.NamedFailure>(f.Call("keeper", "ActivateAccelerationGate", [gate.Id]));
+        Assert.Equal("DunShipCannotWarp", shipError.Name);
+        Assert.Empty(BlueRead.Fields(BlueMarshal.Decode(BlueMarshal.Encode(shipError.Values))));
+        Assert.DoesNotContain(f.Context.Flight.Updates, update => update.Command is DestinyCommand.WarpTo);
+
         using (WorldDbContext world = new(f.Db.Path))
         {
             world.Ships.Find(f.Context.Pilot.ShipId)!.TypeId = originalType;
@@ -424,14 +448,19 @@ public sealed class MissionGateAccessTests
                     OwnerId = MissionFixture.PilotId,
                     LocationId = f.Context.Pilot.ShipId,
                     FlagId = (int)InventoryFlag.LowSlot0,
-                    TypeId = 520,
+                    TypeId = prohibitedType,
                     Quantity = 1,
                     Online = !offline,
                 }
             );
             world.SaveChanges();
         }
-        Assert.IsType<PilotCallResult.Failure>(f.Call("keeper", "ActivateAccelerationGate", [gate.Id]));
+        var equipmentError = Assert.IsType<PilotCallResult.NamedFailure>(f.Call("keeper", "ActivateAccelerationGate", [gate.Id]));
+        Assert.Equal("DunGateInterferingModule", equipmentError.Name);
+        var equipment = Assert.Single(BlueRead.Fields(BlueMarshal.Decode(BlueMarshal.Encode(equipmentError.Values))));
+        Assert.Equal("typeID", equipment.Key);
+        Assert.Equal((long)prohibitedType, Assert.IsType<long>(equipment.Value));
+        Assert.False(f.Context.Flight.InWarp);
         Assert.DoesNotContain(f.Context.Flight.Updates, u => u.Command is DestinyCommand.WarpTo);
 
         static void Configure(CatalogDbContext catalog)
@@ -448,6 +477,30 @@ public sealed class MissionGateAccessTests
             string list = "{\"includedTypeIDs\":[520]}";
             catalog.Database.ExecuteSql($"INSERT INTO SourceRecord VALUES ('client/typelist','900001',{list})");
         }
+    }
+
+    [Fact]
+    public void NativeGateReportsDefaultShipBlacklistWithoutStartingWarp()
+    {
+        using MissionFixture f = new(division: MissionRules.SecurityDivision, live: true);
+        var mission = Gated(f);
+        var gate = Assert.Single(f.Missions.Sites(mission.SystemId).SelectMany(site => site.Gates));
+        Assert.Null(gate.Access.AllowedShips);
+        Assert.Empty(gate.Access.AllowedRaces);
+        Move(f, mission.SystemId, gate.Position);
+        f.Handler<CombatAnomalyHandler>().Advance(f.Context);
+        var live = f.Services.GetRequiredService<LiveWorld>();
+        using (var action = live.Economy.Begin(new(pilots: [MissionFixture.PilotId])))
+        {
+            action.Pilots.Find(MissionFixture.PilotId)!.ActiveShip.TypeId = FleetDefinitions.CapsuleType;
+            action.Commit();
+        }
+
+        var denial = Assert.IsType<PilotCallResult.NamedFailure>(f.Call("keeper", "ActivateAccelerationGate", [gate.Id]));
+        Assert.Equal("DunBlacklistCannotWarp", denial.Name);
+        Assert.Empty(BlueRead.Fields(BlueMarshal.Decode(BlueMarshal.Encode(denial.Values))));
+        Assert.False(f.Context.Flight.InWarp);
+        Assert.DoesNotContain(f.Context.Flight.Updates, update => update.Command is DestinyCommand.WarpTo);
     }
 
     [Theory]

@@ -70,6 +70,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Agent missions and research
 
+- [Mission gate ship restrictions window](protocol/agents.md#mission-gate-ship-restrictions-window--november-29-2026)
 - [Native key and defender gate denials](protocol/agents.md#native-key-and-defender-gate-denials--november-29-2026)
 - [Fleet follow windows on keyed mission gates](protocol/agents.md#fleet-follow-windows-on-keyed-mission-gates--november-29-2026)
 - [Fleet mission links in Opportunities](protocol/agents.md#fleet-mission-links-in-opportunities--november-29-2026)

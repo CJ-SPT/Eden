@@ -172,6 +172,7 @@ public sealed record MissionSite(
 )
 {
     public int RoomId { get; init; }
+    public int? DungeonId { get; init; }
     public SpacePosition Entrance { get; init; } = Position;
     public IReadOnlyList<MissionGate> Gates { get; init; } = [];
     public bool Deadspace { get; init; } = true;

@@ -584,6 +584,7 @@ internal static class MissionCatalog
                         IsGlobal = false,
                         Solid = gate is null && DungeonObjectGeometry.IsSolid(type.GroupId),
                         AccelerationGateDirection = gate is null ? null : (roomPositions[gate.DestinationRoomId] - position).Unit,
+                        DungeonObjectId = gate?.FromObjectId,
                         Name =
                             (container || structure || isVisitTarget) && item.ObjectNameID is long name
                                 ? catalog.Read(CatalogData.Client.LocalizationFsdEnUs, name)?.Text

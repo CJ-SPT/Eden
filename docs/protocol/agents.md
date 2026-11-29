@@ -2,6 +2,52 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Mission gate ship restrictions window — November 29, 2026
+
+Mission rooms now supply the dungeon context used by the stock ship restrictions window. Reconnecting pilots read
+their current room through `keeper.GetCurrentDungeonForCharacter`. In flight, the server sends room entry before the
+gate appears in the ballpark, updates the tracked room on a pocket change, and clears the context when the pilot
+leaves or the site closes. Room selection follows mission visibility and Eden's proximity rule for room origins and gates.
+
+Build 3662168 expects the reconnect tuple `(dungeonID, roomID, instanceID, values)` and reads the room origin
+from an additional position tuple in `OnEnteringDungeonRoom`. `OnExitingDungeon` carries the catalog dungeon ID.
+Switching between instances of the same template sends exit before the next entry so the client adopts the new
+instance ID. Simple mission rooms send an empty values dictionary. The original `code.ccp` SHA-256 is
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+
+The gate's slim item carries `dunObjectID`, the catalog connection's `fromObjectID`, alongside its runtime `itemID`.
+`DunShipCannotWarp` and `DunBlacklistCannotWarp` let `movementFunctions.RealActivateAccelerationGate` open the
+catalog window for the exact gate. A blocked fitting uses `DunGateInterferingModule` with the module's integer
+`typeID`. `evedungeons/client/util.pyj` SHA-256
+`f882dd35e95dc4fe82a75bd481afca85aefb506529f5884d21c91e9301d8b10f` confirms the local catalog lookup.
+
+The EVE.js `dungeonTrackingRuntime.js` comparison, SHA-256 `c632edb39169c7b9a5e29c1722bd072648ed923e5daa68b482dfe478c1aac155`,
+uses the same reconnect, room-entry and exit payloads. CCP and UniWiki describe the restriction prompt.
+[CCP locked acceleration gates](https://support.eveonline.com/hc/en-us/articles/203269731-Locked-Acceleration-Gates) ·
+[UniWiki ship restrictions](https://wiki.eveuniversity.org/Acceleration_gate#Ship_restrictions)
+
+**Automated validation**
+
+The exact `MissionDungeonTrackingRestoresCurrentRoomAndPublishesLiveTransitions`,
+`CatalogGateListsAndRacesRejectProhibitedHullsAndOfflineFittedEquipment`, `NativeGateReportsDefaultShipBlacklistWithoutStartingWarp`,
+`CurrentDungeonUsesTheSavedRoomBeforeBallparkBinding`, and `CurrentDungeonRestoresTheGhostTimerOnlyAtThePilotsCurrentSite`
+filters passed six cases in 12.27 seconds after a 7.31-second feature build. The cases cover the reconnect tuple,
+room transitions, slim gate IDs, hull and fitting denials, and the existing Ghost and Abyssal context routes.
+
+The solution built without warnings or errors. The dependency filter covered `MissionGateTests`, `MissionGateAccessTests`,
+`AgencyAgentTests`, `CareerExplorerTests`, `DedAndGhostSiteTests`, `AbyssalTests`, `CombatAnomalyTests`,
+`IdleAnomalyFrameTests`, `CombatAnomalyFrameTests`, and `IncursionSiteTests`. All 110 cases passed in 75.41 seconds.
+The catalog and formatting policy suites passed 17 cases, and `Format.ps1 -Check` passed.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+- Approach a restricted mission gate in an excluded hull and verify that the popup lists that gate's restrictions.
+- Reconnect at a gate, then try the gate with a prohibited fitted module and verify that the message names the module.
+
 ## Native key and defender gate denials — November 29, 2026
 
 The `keeper.ActivateAccelerationGate` reply identifies why a pilot cannot use a keyed or defended gate. The key

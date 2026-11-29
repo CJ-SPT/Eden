@@ -21,8 +21,8 @@ internal sealed class CombatAnomalyHandler(
 ) : ISelectedPilotCallHandler
 {
     private int? _system;
-    private long _ghostSite;
-    private int _ghostDungeon;
+    private long _dungeonPilot;
+    private TrackedDungeon? _dungeon;
     private long? _ghostCountdown;
     private IReadOnlyList<CombatAnomaly> _known = [];
     private IReadOnlyList<CombatAnomaly> _signatures = [];
@@ -118,7 +118,7 @@ internal sealed class CombatAnomalyHandler(
         // Explicit scanner subscriptions still receive their normal directory updates.
         if (context.Pilot.Position is null && _system != system)
         {
-            TrackGhostSite(context, null, []);
+            TrackDungeon(context, null, [], []);
             context.Flight.RefreshAnomalies([]);
             return;
         }
@@ -149,7 +149,7 @@ internal sealed class CombatAnomalyHandler(
             .ToArray();
         var current = Anomalies(system, now, training);
         var signatures = Signatures(system, now, training);
-        TrackGhostSite(context, position, signatures);
+        TrackDungeon(context, position, signatures, missionSites);
         context.Flight.RefreshAnomalies(
             current
                 .Concat(signatures)
@@ -225,33 +225,58 @@ internal sealed class CombatAnomalyHandler(
         }
     }
 
-    private void TrackGhostSite(PilotCallContext context, SpacePosition? position, IReadOnlyList<CombatAnomaly> signatures)
+    private readonly record struct TrackedDungeon(int DungeonId, int RoomId, long InstanceId, bool Mission);
+
+    private void TrackDungeon(
+        PilotCallContext context,
+        SpacePosition? position,
+        IReadOnlyList<CombatAnomaly> signatures,
+        IReadOnlyList<MissionSite> missionSites
+    )
     {
-        var site =
-            position is null || !context.Flight.InBallpark || context.Flight.InWarp
-                ? null
-                : signatures.FirstOrDefault(s => s.Exploration == ExplorationKind.Ghost && GhostSiteRules.IsOnGrid(position, s.Position));
-        if (site?.Id != _ghostSite && _ghostSite != 0)
+        long pilotId = context.Pilot.PilotId;
+        if (_dungeonPilot != pilotId)
         {
-            context.Notifications.Add(new ExitingExplorationDungeon(_ghostDungeon));
-            _ghostSite = 0;
+            _dungeonPilot = pilotId;
+            _dungeon = null;
             _ghostCountdown = null;
         }
-        if (site is null)
+        if (!context.Flight.InBallpark || context.Flight.InWarp || AbyssalRules.IsSystem(context.Pilot.SystemId))
         {
-            return;
+            position = null;
         }
-        if (site.Id != _ghostSite)
+        var ghost = position is null
+            ? null
+            : signatures.FirstOrDefault(s => s.Exploration == ExplorationKind.Ghost && GhostSiteRules.IsOnGrid(position, s.Position));
+        var mission = ghost is null && position is not null ? MissionDungeonRoom.Find(missionSites, pilotId, position) : null;
+        TrackedDungeon? next =
+            ghost is not null ? new(ghost.DungeonId, ghost.GhostRoomId, ghost.Id, Mission: false)
+            : mission is { } room ? new(room.DungeonId, room.RoomId, room.InstanceId, Mission: true)
+            : null;
+        if (next != _dungeon)
         {
-            context.Notifications.Add(new EnteringGhostDungeon(site));
-            _ghostSite = site.Id;
-            _ghostDungeon = site.DungeonId;
+            if (_dungeon is { } previous && (previous.DungeonId != next?.DungeonId || previous.InstanceId != next?.InstanceId))
+            {
+                var queue = previous.Mission || next?.Mission == true ? context.NotificationsBeforeFlight : context.Notifications;
+                queue.Add(new ExitingExplorationDungeon(previous.DungeonId));
+                _ghostCountdown = null;
+            }
+            if (mission is { } entered)
+            {
+                // The client needs the room in its tracker before the gate appears in the ballpark.
+                context.NotificationsBeforeFlight.Add(new EnteringMissionDungeon(entered));
+            }
+            else if (ghost is not null)
+            {
+                context.Notifications.Add(new EnteringGhostDungeon(ghost));
+            }
+            _dungeon = next;
         }
         // The pinned client ignores entry values if its reconnect lookup already created this dungeon.
-        if (site.GhostCountdownEnd != _ghostCountdown)
+        if (ghost is not null && ghost.GhostCountdownEnd != _ghostCountdown)
         {
-            context.Notifications.Add(new GhostDungeonValues(site.DungeonId, site.GhostCountdownEnd));
+            context.Notifications.Add(new GhostDungeonValues(ghost.DungeonId, ghost.GhostCountdownEnd));
         }
-        _ghostCountdown = site.GhostCountdownEnd;
+        _ghostCountdown = ghost?.GhostCountdownEnd;
     }
 }
