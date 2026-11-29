@@ -5,6 +5,7 @@ using Eden.Data.World.Characters;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Market;
 using Eden.Gameplay.Agents;
+using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Market;
 using Eden.Protocol.Agents;
@@ -22,6 +23,55 @@ namespace Eden.Protocol.Tests.Agents;
 
 public sealed partial class MissionTradeTests
 {
+    [Fact]
+    public void StationFetchReturnBookmarkWarpsOnlyForAnAcceptedLocalMission()
+    {
+        using var f = Create();
+        var offer = Offer(f);
+        int issuerSystem = offer.Agent.SystemId!.Value;
+        int otherSystem = 30000144;
+        var origin = new SpacePosition(1e10, 0, 0);
+        string service = $"@agent:{offer.Agent.Id}";
+
+        Assert.Empty(Bookmarks());
+        f.Relocate(issuerSystem, origin);
+        Assert.IsType<PilotCallResult.Failure>(Warp("objective.destination"));
+        f.Dock(MissionFixture.StationId);
+        f.Accept(offer);
+        var bookmark = BlueRead.Fields(Assert.IsType<BlueInstance>(Assert.Single(Bookmarks())).State);
+        string role = BlueMarshal.Text(bookmark["locationType"]);
+        Assert.Equal("objective.destination", role);
+        Assert.Equal((long)MissionFixture.StationId, bookmark["itemID"]);
+        Assert.Equal((long)issuerSystem, bookmark["locationID"]);
+        Assert.Equal((long)issuerSystem, bookmark["solarsystemID"]);
+        Assert.Equal((long)offer.Retrieval!.StationTypeId, bookmark["typeID"]);
+        Assert.Equal(offer.Agent.Id, bookmark["agentID"]);
+        Assert.Equal(1L, bookmark["isAgentBase"]);
+        Assert.Equal(0L, bookmark["locationNumber"]);
+        Assert.IsType<PilotCallResult.Failure>(Warp(role));
+
+        f.Relocate(otherSystem, origin);
+        Assert.IsType<PilotCallResult.Failure>(Warp(role));
+        f.Relocate(issuerSystem, origin);
+        Assert.IsType<PilotCallResult.Failure>(Warp("objective.source"));
+        Assert.IsType<PilotCallResult.Failure>(Warp("dungeon"));
+        Assert.IsType<PilotCallResult.Success>(Warp(role));
+
+        f.Relocate(issuerSystem, origin);
+        f.Clock.UtcNow = DateTimeOffset.FromFileTime(f.Missions.Current(MissionFixture.PilotId, offer.Agent.Id)!.ExpiresAt);
+        Assert.IsType<PilotCallResult.Failure>(Warp(role));
+        Assert.Empty(f.Missions.Journal(MissionFixture.PilotId));
+
+        List<object?> Bookmarks()
+        {
+            var journal = BlueRead.Tuple(MissionFixture.Reply(f.Call(service, "GetMyJournalDetails", [])), 2);
+            var row = BlueRead.Tuple(Assert.Single(Assert.IsType<List<object?>>(journal[0])), 10);
+            return Assert.IsType<List<object?>>(row[6]);
+        }
+
+        PilotCallResult Warp(string type) => f.Call(service, "WarpToLocation", [type, 0L, 0d, false, null, null]);
+    }
+
     [Theory]
     [InlineData(15553, 1, 1230, 1000)]
     [InlineData(15554, 2, 1228, 1500)]
@@ -77,7 +127,8 @@ public sealed partial class MissionTradeTests
             var journal = Assert.IsType<object?[]>(MissionFixture.Reply(f.Call("agentMgr", "GetMyJournalDetails", [])));
             var row = Assert.IsType<object?[]>(Assert.Single(Assert.IsType<List<object?>>(journal[0])));
             Assert.Equal("UI/Agents/MissionTypes/StorylineTrade", BlueMarshal.Text(row[2]));
-            Assert.Empty(Assert.IsType<List<object?>>(row[6]));
+            var bookmark = Assert.IsType<BlueInstance>(Assert.Single(Assert.IsType<List<object?>>(row[6])));
+            Assert.Equal("objective.destination", BlueMarshal.Text(BlueRead.Fields(bookmark.State)["locationType"]));
             Assert.Equal(false, row[8]);
             Assert.Equal(
                 "MissionFetch",

@@ -410,32 +410,50 @@ internal sealed record MissionBookmark(MissionOffer Offer) : BlueModel
         );
 }
 
-internal sealed record CourierBookmark(MissionOffer Offer, MissionCargo Cargo, bool Pickup) : BlueModel
+internal sealed record MissionObjectiveBookmark(
+    MissionOffer Offer,
+    int ItemId,
+    int TypeId,
+    int SystemId,
+    bool Pickup,
+    SpacePosition? Position = null
+) : BlueModel
 {
-    public override object ToBlue()
-    {
-        int systemId = Pickup ? Cargo.PickupSystemId : Offer.SystemId;
-        var position = !Pickup && Cargo.DestinationStation == Offer.Agent.Id ? Offer.Agent.Space?.Position : null;
-        return new BlueInstance(
+    internal static MissionObjectiveBookmark Courier(MissionOffer offer, MissionCargo cargo, bool pickup) =>
+        pickup
+            ? new(offer, cargo.PickupStation, cargo.PickupTypeId, cargo.PickupSystemId, true)
+            : new(
+                offer,
+                cargo.DestinationStation,
+                cargo.DestinationTypeId,
+                offer.SystemId,
+                false,
+                cargo.DestinationStation == offer.Agent.Id ? offer.Agent.Space?.Position : null
+            );
+
+    public override object ToBlue() =>
+        new BlueInstance(
             "utillib.KeyVal",
             new Dictionary<string, object?>
             {
                 ["agentID"] = Offer.Agent.Id,
-                ["locationID"] = systemId,
-                ["itemID"] = Pickup ? Cargo.PickupStation : Cargo.DestinationStation,
-                ["typeID"] = Pickup ? Cargo.PickupTypeId : Cargo.DestinationTypeId,
+                ["locationID"] = SystemId,
+                ["itemID"] = ItemId,
+                ["typeID"] = TypeId,
                 ["locationType"] = Pickup ? "objective.source" : "objective.destination",
                 ["isAgentBase"] = Pickup ? 0 : 1,
                 ["locationNumber"] = 0,
-                ["solarsystemID"] = systemId,
-                ["hint"] = Pickup ? "UI/Agents/Bookmarks/Objective/Pickup" : "UI/Agents/Bookmarks/Objective/DropOffAgentBase",
+                ["solarsystemID"] = SystemId,
+                ["hint"] =
+                    Pickup ? "UI/Agents/Bookmarks/Objective/Pickup"
+                    : Offer.Retrieval is not null ? "UI/Agents/Bookmarks/Objective/AgentBase"
+                    : "UI/Agents/Bookmarks/Objective/DropOffAgentBase",
                 ["memo"] = Offer.Name,
-                ["x"] = position?.X ?? 0,
-                ["y"] = position?.Y ?? 0,
-                ["z"] = position?.Z ?? 0,
+                ["x"] = Position?.X ?? 0,
+                ["y"] = Position?.Y ?? 0,
+                ["z"] = Position?.Z ?? 0,
             }
         );
-    }
 }
 
 internal sealed record MissionJournal(IReadOnlyList<MissionOffer> Offers, IReadOnlyList<ResearchProject>? Research = null) : BlueModel
@@ -486,9 +504,23 @@ internal sealed record MissionJournal(IReadOnlyList<MissionOffer> Offers, IReadO
         }
         if (offer is { State: MissionState.Accepted, Cargo: { } cargo })
         {
-            return [new CourierBookmark(offer, cargo, true), new CourierBookmark(offer, cargo, false)];
+            return
+            [
+                MissionObjectiveBookmark.Courier(offer, cargo, pickup: true),
+                MissionObjectiveBookmark.Courier(offer, cargo, pickup: false),
+            ];
         }
-        return offer.DungeonId.HasValue && !offer.RequiresScanner ? [new MissionBookmark(offer)] : [];
+        List<object?> bookmarks = offer.DungeonId.HasValue && !offer.RequiresScanner ? [new MissionBookmark(offer)] : [];
+        if (
+            offer is
+            { State: MissionState.Accepted, Retrieval: { } retrieval, Agent: { MissionLocationId: int location, SystemId: int system } }
+        )
+        {
+            bookmarks.Add(
+                new MissionObjectiveBookmark(offer, location, retrieval.StationTypeId, system, false, offer.Agent.Space?.Position)
+            );
+        }
+        return bookmarks;
     }
 
     private static string EpicMissionType(MissionKind kind) =>

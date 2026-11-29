@@ -308,6 +308,11 @@ internal sealed partial class MissionHandler(
                         cargo.DestinationStation,
                         range
                     ),
+                    {
+                        State: MissionState.Accepted,
+                        Retrieval: not null,
+                        Agent: { MissionLocationId: int issuerLocation, SystemId: int issuerSystem },
+                    } when location == "objective.destination" && issuerSystem == system => new FlightCommand.WarpTo(issuerLocation, range),
                     _ => throw new InvalidDataException("Warp to your accepted mission destination in its solar system."),
                 };
                 if (args[3] is true or 1L)

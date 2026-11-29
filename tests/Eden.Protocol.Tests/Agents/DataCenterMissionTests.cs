@@ -35,6 +35,37 @@ public sealed partial class DataCenterMissionTests
             .Missions.Where(m => !m.FixedAgentIds.IsEmpty)
             .SelectMany(m => m.FixedAgentIds.Select(agent => new object[] { m.MissionId, agent }));
 
+    [Fact]
+    public void SpaceFetchReturnBookmarkWarpsToTheIssuingContact()
+    {
+        using MissionFixture f = new(live: true);
+        var agent = Directory(f).Agent(FirstAgent)!;
+        var space = agent.Space!;
+        Prepare(f, agent);
+        var offer = f.Accept(f.Request(agent.Id));
+        string service = $"@agent:{agent.Id}";
+        var journal = BlueRead.Tuple(MissionFixture.Reply(f.Call(service, "GetMyJournalDetails", [])), 2);
+        var row = BlueRead.Tuple(Assert.Single(Assert.IsType<List<object?>>(journal[0])), 10);
+        var bookmark = BlueRead.Fields(Assert.IsType<BlueInstance>(Assert.Single(Assert.IsType<List<object?>>(row[6]))).State);
+        string role = BlueMarshal.Text(bookmark["locationType"]);
+        Assert.Equal("objective.destination", role);
+        Assert.Equal(agent.Id, bookmark["itemID"]);
+        Assert.Equal((long)space.SystemId, bookmark["locationID"]);
+        Assert.Equal((long)space.SystemId, bookmark["solarsystemID"]);
+        Assert.Equal((long)space.TypeId, bookmark["typeID"]);
+        Assert.Equal(1L, bookmark["isAgentBase"]);
+        Assert.Equal(space.Position.X, bookmark["x"]);
+        Assert.Equal(space.Position.Y, bookmark["y"]);
+        Assert.Equal(space.Position.Z, bookmark["z"]);
+        Assert.Null(offer.DungeonId);
+
+        f.Relocate(space.SystemId, space.Position + new SpacePosition(1e10, 0, 0));
+        Assert.IsType<PilotCallResult.Failure>(f.Call(service, "WarpToLocation", ["dungeon", 0L, 0d, false, null, null]));
+        Assert.IsType<PilotCallResult.Success>(f.Call(service, "WarpToLocation", [role, 0L, 0d, false, null, null]));
+        Assert.True(f.Context.Flight.PreparingWarp);
+        Assert.IsType<PilotCallResult.Success>(f.Context.Flight.Execute(new FlightCommand.WarpTo(agent.Id, 0)));
+    }
+
     [Theory]
     [MemberData(nameof(Missions))]
     public async Task EveryDataCenterMissionUsesItsNativeAssignmentAndPaysOnceAcrossCheckpoint(int missionId, long agentId)

@@ -2,6 +2,41 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Fetch mission return navigation — November 29, 2026
+
+Accepted fetch objectives publish a journal `objective.destination` bookmark for the issuing station or agent in space.
+The bound agent resolves the warp from the pilot's current accepted mission and requires the destination's solar system.
+A fetch mission with a dungeon can still publish its separate entrance bookmark when the site does not require scanning.
+
+The build-3662168 client archive has SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+Static inspection of `missionObjectiveData.pyj` and `active_agent_mission.pyj` showed that the tracker uses
+`objective.destination` to find the completion location. `movementFunctions.pyj` forwards the bookmark's location
+type and number to the issuing agent's `WarpToLocation`. EVE.js 261108.1 `agentMissionRuntime.js` uses a return bookmark
+for fetch and mining with the older `objective` role. Eden publishes the destination role selected by this pinned client.
+[EVE University mining missions](https://wiki.eveuniversity.org/Mining_missions) ·
+[EVE University Data Centers](https://wiki.eveuniversity.org/Data_centers)
+
+**Automated validation**
+
+The station and space regressions both reproduced a missing bookmark before the fix. The exact station and space
+methods, trade settlement, mining pocket and courier navigation passed all nine cases in 22.95 seconds after a
+13.19-second feature build. The new cases verify acceptance, expiry, solar-system validation, and warp to the actual
+station or contact. The mining case checks that the entrance and return bookmarks are both present.
+
+The solution built with zero warnings and errors. The follow-up filter covered trade settlement, courier and combat
+bookmarks, Data Center actions and range checks, mining settlement, fetch objectives, Explorer scanning and research
+mission actions. All 14 cases passed in 22.40 seconds. Catalog and formatting policy checks passed 17 Python cases.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+- Collect the required ore or cargo and use the tracker to return to the issuing station.
+- Use the tracker to warp to an in-space Data Center agent for tag turn-in.
+
 ## Mission site cleanup across systems — November 29, 2026
 
 Eden permits pilots to quit an accepted mission from another solar system. The quit transaction retires its site and NPCs.

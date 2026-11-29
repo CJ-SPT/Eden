@@ -118,6 +118,13 @@ internal sealed class MissionFixture : IDisposable
 
     internal MissionOffer Accept(MissionOffer offer) => Missions.Act(PilotId, offer.Agent.Id, MissionAction.Accept, offer.Id).Offer!;
 
+    internal void Relocate(int system, SpacePosition position)
+    {
+        Db.Store.SetPosition(Context.Pilot.ShipId, position, system);
+        Context.Flight.Relocate(Db.Store.FindPilot(1000001)!, Services.GetRequiredService<ISystemObjects>().Load(system));
+        Context.Flight.Snapshot();
+    }
+
     internal void Kill(long npcId, bool commit = true)
     {
         if (Eden.World.Runtime.LiveWorld.Find(Db.Path) is { } live)

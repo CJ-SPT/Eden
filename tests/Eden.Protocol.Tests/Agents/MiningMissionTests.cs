@@ -113,6 +113,12 @@ public sealed class MiningMissionTests
         var objective = BlueRead.Fields(MissionFixture.Reply(f.Call(service, "GetMissionObjectiveInfo", [])));
         Assert.Empty(Assert.IsType<List<object?>>(objective["agentGift"]));
         Assert.Single(Assert.IsType<List<object?>>(objective["dungeons"]));
+        var journal = BlueRead.Tuple(MissionFixture.Reply(f.Call(service, "GetMyJournalDetails", [])), 2);
+        var row = BlueRead.Tuple(Assert.Single(Assert.IsType<List<object?>>(journal[0])), 10);
+        var roles = Assert
+            .IsType<List<object?>>(row[6])
+            .Select(value => BlueMarshal.Text(BlueRead.Fields(Assert.IsType<BlueInstance>(value).State)["locationType"]));
+        Assert.Equal(new[] { "dungeon", "objective.destination" }, roles);
         Assert.Throws<InvalidDataException>(() => Complete(f, mission));
         var site = Assert.Single(f.Missions.Sites(mission.SystemId));
         Assert.True(site.Private);
