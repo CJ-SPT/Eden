@@ -14,6 +14,11 @@ internal sealed record EpicArc(int Id, long ReplayTicks, ImmutableDictionary<int
 
 internal static class EpicArcCatalog
 {
+    private const int TheBloodStainedStars = 29;
+    private const int Penumbra = 40;
+    private const int Wildfire = 48;
+    private const int RightToRule = 52;
+    private const int Syndication = 53;
     private const int SmashAndGrab = 55;
     private const int AngelSound = 56;
     private const int FracturedLegacy = 128;
@@ -48,6 +53,10 @@ internal static class EpicArcCatalog
 
     // CCP's Dominion devblog makes declining a pirate arc offer end the run, including its entry offer.
     internal static bool IsPirateArc(int? arcId) => arcId is SmashAndGrab or AngelSound;
+
+    // The Dominion patch notes describe repeat entry declines for the original arcs.
+    internal static bool HasEntryDeclineStanding(int arcId) =>
+        arcId is TheBloodStainedStars or Penumbra or Wildfire or RightToRule or Syndication;
 
     // The documented storyline tally covers the seven narrative arcs. The ORE and AIR lessons use separate content.
     internal static bool CountsForStoryline(int missionId) =>

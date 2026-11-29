@@ -933,6 +933,12 @@ internal sealed partial class PilotMissionStore(
                     : handoff is not null && AtAgentLocation(pilot, handoff)
                         || row.ObjectiveComplete && (profile.CargoType == 0 || hasCargo)
             );
+        long? declineCooldownEndsAt = null;
+        if (row.State == MissionState.Offered && HasDeclineWindow(catalog, agent.Type, row.MissionId))
+        {
+            var decline = world.Set<SavedAgentDecline>().Find(row.PilotId, row.AgentId);
+            declineCooldownEndsAt = DeclineWindowEnds(LastFreeDeclineAt(world, agent.Type, row, decline, Now));
+        }
         return new(
             row.Id,
             row.MissionId,
@@ -959,10 +965,7 @@ internal sealed partial class PilotMissionStore(
             PilotId = row.PilotId,
             CombatComplete = row.ObjectiveComplete,
             Bonus = Bonus(row, profile.CareerBonusItem is not null),
-            DeclineCooldownEndsAt =
-                row.State == MissionState.Offered && HasDeclineWindow(agent.Type)
-                    ? DeclineWindowEnds(world.Set<SavedAgentDecline>().Find(row.PilotId, row.AgentId))
-                    : null,
+            DeclineCooldownEndsAt = declineCooldownEndsAt,
             EnemyFactionId = profile.EnemyFaction,
             HasShipRestrictions = profile
                 .Rooms.SelectMany(r => r.Gates)

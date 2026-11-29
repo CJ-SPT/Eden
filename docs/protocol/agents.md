@@ -2,6 +2,57 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Repeat Epic Arc entry declines — November 29, 2026
+
+The starting agents for *The Blood-Stained Stars*, *Penumbra*, *Wildfire*, *Right to Rule*, and *Syndication*
+can issue the same entry mission again immediately after a decline, subject to normal entry standing checks.
+The first decline with that agent is free. Another decline before the four-hour window ends uses Eden's
+ordinary direct agent and corporation penalties. At the exact deadline a decline is free and starts a new
+window. The standing loss and mission closure commit together without an arc replay cooldown. Pirate and
+training arcs use their own decline rules.
+
+CCP's Dominion notes describe the same entry mission being offered again and a standing loss on repeat decline.
+CCP's general standing guidance specifies a four-hour interval with the same agent and direct agent and
+corporation losses. EVE University describes the countdown in the agent conversation. Eden applies its
+[ordinary decline baseline](#standing-settlement) to the five arcs covered by the Dominion notes. The four-hour
+interval and loss fractions for these specific arcs are inferred from those general rules and the ordinary
+mission observations in EVE.js build 3396210. Its `securityMissionDeclineBaseline.json` contains no decline
+sample for these starters. Its SHA-256 is `00a9f29315ea1e9ee855236c0760eb76509f9ac524fcc216f2700c1d33f4f0b1`.
+[CCP Dominion patch notes](https://www.eveonline.com/news/view/patch-notes-for-dominion-1) ·
+[CCP standings guidance](https://support.eveonline.com/hc/en-us/articles/203217152-Standings) ·
+[EVE University mission declines](https://wiki.eveuniversity.org/Mission#Declining_missions)
+
+Pinned build 3662168 `client/epicarcs` supplies the starting missions through the graph roots. Its SHA-256 is
+`c6bc2c80c330c8cce00ded046e051da1a1ba00db608a07ecebe34dd5ee6d985b`. The relevant pairs of arc ID and
+entry mission ID are 29/14117, 40/14849, 48/14916, 52/14831, and 53/14851. The pinned
+`OldMissionController._build_mission_time` in `evemissions/client/missioncontroller.pyj` reads positive
+remaining `Decline Time` ticks and renders `UI/Agents/StandardMission/DeclineMessageTimeLeft` (235496).
+`AgentDialogueWindow.GetMissionTimeText` also reads the generic `-1` sentinel when a decline is free.
+
+The resident store uses the saved per-pilot, per-agent free-decline timestamp. If an older save predates
+tracking for these arcs, its most recent entry decline within four hours supplies the timestamp. Eden records
+that timestamp when a new penalized decline closes, so subsequent penalties keep the original deadline.
+Prior standings and transaction history are retained.
+
+**Automated validation**
+
+- The exact `ReofferedWildfireEntryDeclinesSettleStandingWithinTheSavedWindow` filter passed both saved-state
+  cases (5.52 s build, 9.31 s tests). It covers immediate reoffers, the briefing countdown, standing history
+  and notifications, stale action rejection, and the four-hour boundary after reopening the world.
+- The `EpicArc`, `MissionStandingTests`, `MissionProtocolTests`, `MissionPersistenceTests`, `MilitiaMissionTests`,
+  and `CharacterInteractionHistoryTests` filters passed all 92 cases in 55.72 s.
+- The solution built in 1.29 s with zero warnings and errors. The catalog setup and formatting policy suites
+  passed all 8 and 9 checks, respectively. `Format.ps1 -Check`, the documentation anchors, and `git diff --check` passed.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+- Decline the Wildfire entry, request it again, and verify the conversation shows a decline countdown.
+- Decline the reoffer during the countdown and check the standing history for the issuing agent and corporation.
+
 ## Pirate Epic Arc decline and quit — November 29, 2026
 
 Declining an offer or quitting an accepted mission in *Smash and Grab* or *Angel Sound* ends the run.

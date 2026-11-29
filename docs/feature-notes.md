@@ -118,6 +118,8 @@ Completions in those seven narrative arcs count toward storyline invitations.
 [Storyline progress and completion standings](protocol/agents.md#storyline-progress-and-completion-standings--november-29-2026)
 Confirming a decline or quit in *Angel Sound* or *Smash and Grab* starts the replay wait across the arc's starting contacts.
 [Pirate Epic Arc decline and quit](protocol/agents.md#pirate-epic-arc-decline-and-quit--november-29-2026)
+The other five narrative arcs can reoffer a declined entry. A repeat decline within four hours costs agent and corporation standings.
+[Repeat entry declines](protocol/agents.md#repeat-epic-arc-entry-declines--november-29-2026)
 [Supported missions](missions.md) · [Agent and research records](protocol/agents.md)
 
 Home stations persist independently of ship travel. Select the current NPC station or your school corporation’s headquarters

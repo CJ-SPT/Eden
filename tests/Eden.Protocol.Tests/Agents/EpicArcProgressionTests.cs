@@ -9,6 +9,7 @@ using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Market;
 using Eden.Gameplay.Notifications;
 using Eden.Protocol.Agents;
+using Eden.Protocol.Characters;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 using Eden.Protocol.Tests.Fixtures;
@@ -93,20 +94,92 @@ public sealed class EpicArcProgressionTests
         Assert.Equal(Root, Assert.Single(missions.ArcStatus(Pilot)).MissionId);
     }
 
-    [Fact]
-    public void DecliningWildfireEntryAllowsAnImmediateReoffer()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ReofferedWildfireEntryDeclinesSettleStandingWithinTheSavedWindow(bool beforeUpgrade)
     {
         using var fixture = Create();
+        string service = $"@agent:{StartingAgent}";
         var offer = fixture.Request(StartingAgent);
         Assert.Equal(Root, offer.MissionId);
-        long token = offer.Id * MissionRules.ActionStride + (int)MissionAction.Decline;
-        Assert.IsType<PilotCallResult.Success>(fixture.Call($"@agent:{StartingAgent}", "DoAction", [token]));
+        Assert.Equal(-1L, BriefingDeclineTime(fixture.Call(service, "GetMissionBriefingInfo", [])));
+        long firstDecline = fixture.Clock.Now;
+        long freeAt = firstDecline + MissionRules.FreeDeclineInterval.Ticks;
+        Assert.IsType<PilotCallResult.Success>(fixture.Call(service, "DoAction", [DeclineToken(offer)]));
+        Assert.Empty(fixture.Context.Notifications.OfType<NpcStandingSet>());
         Assert.Empty(fixture.Missions.Journal(Pilot));
         Assert.Null(fixture.Missions.EpicArcReplayAt(Pilot, StartingAgent));
 
-        var reopened = fixture.Request(StartingAgent);
-        Assert.Equal(Root, reopened.MissionId);
-        Assert.NotEqual(offer.Id, reopened.Id);
+        var repeated = fixture.Request(StartingAgent);
+        Assert.Equal(Root, repeated.MissionId);
+        Assert.NotEqual(offer.Id, repeated.Id);
+        var live = LiveWorld.Find(fixture.Db.Path)!;
+        if (beforeUpgrade)
+        {
+            using var action = live.Economy.Begin(new(pilots: [Pilot]));
+            // Earlier versions persisted the declined mission without a free-decline record.
+            action.Remove(action.Set<SavedAgentDecline>().Find(Pilot, StartingAgent)!);
+            action.Commit();
+        }
+        await live.FlushAsync();
+        fixture.StopResident();
+
+        fixture.Clock.UtcNow = DateTimeOffset.FromFileTime(freeAt - 1);
+        using var reopened = ServerServices.Build(new(fixture.Db.Path), fixture.Clock, liveWorld: true);
+        var missions = reopened.GetRequiredService<IPilotMissions>();
+        var history = reopened.GetRequiredService<IPilotInteractionHistory>();
+        using var scope = reopened.CreateScope();
+        const int account = 1000001;
+        var pilot = fixture.Db.Store.FindPilot(account)!;
+        using var context = new PilotCallContext(
+            account,
+            pilot.Account,
+            [pilot],
+            p => new(fixture.Db.Store, p, fixture.Clock, new(), fixture.Db.Objects, missions: missions),
+            42,
+            SignedSettings.Empty
+        );
+        context.Select(pilot);
+        var router = scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
+        Assert.Empty(history.Standings(Pilot));
+        Assert.Equal(repeated.Id, Assert.Single(missions.Journal(Pilot)).Id);
+        Assert.Equal(1L, BriefingDeclineTime(Call("GetMissionBriefingInfo", [])));
+        long token = DeclineToken(repeated);
+        Assert.IsType<PilotCallResult.Success>(Call("DoAction", [token]));
+        Assert.Equal(MissionState.Declined, missions.Current(Pilot, StartingAgent)!.State);
+        Assert.Empty(missions.Journal(Pilot));
+        Assert.Null(missions.EpicArcReplayAt(Pilot, StartingAgent));
+        var next = missions.Act(Pilot, StartingAgent, MissionAction.Request).Offer!;
+        Assert.Equal(Root, next.MissionId);
+        Assert.IsType<PilotCallResult.Failure>(Call("DoAction", [token]));
+        Assert.Equal(next.Id, Assert.Single(missions.Journal(Pilot)).Id);
+
+        fixture.Clock.UtcNow = DateTimeOffset.FromFileTime(freeAt);
+        Assert.Equal(-1L, BriefingDeclineTime(Call("GetMissionBriefingInfo", [])));
+        Assert.IsType<PilotCallResult.Success>(Call("DoAction", [DeclineToken(next)]));
+        Assert.Null(missions.EpicArcReplayAt(Pilot, StartingAgent));
+        Assert.Equal(2, history.Standings(Pilot).Count);
+        var agentChange = ExpectLoss(StartingAgent, MissionStandingRules.DeclineAgentFraction);
+        var corporationChange = ExpectLoss(offer.Agent.CorporationId, MissionStandingRules.DeclineCorporationFraction);
+        Assert.Equal(new[] { agentChange, corporationChange }, context.Notifications.OfType<NpcStandingSet>());
+
+        NpcStandingSet ExpectLoss(long source, double fraction)
+        {
+            var change = Assert.Single(history.Transactions(Pilot, source));
+            Assert.Equal(StandingEvent.AgentMissionDeclined, change.Event);
+            Assert.Equal(freeAt - 1, change.Time);
+            Assert.Equal(0, change.Before);
+            Assert.Equal(StandingRules.FactionLoss(0, fraction), change.After);
+            return new(source, Pilot, change.After);
+        }
+
+        PilotCallResult Call(string method, object?[] args) =>
+            router.Call(context, service, method, BlueMarshal.Decode(BlueMarshal.Encode(args)), _ => { });
+
+        static long DeclineToken(MissionOffer mission) => mission.Id * MissionRules.ActionStride + (int)MissionAction.Decline;
+
+        static object? BriefingDeclineTime(PilotCallResult reply) => BlueRead.Fields(MissionFixture.Reply(reply))["Decline Time"];
     }
 
     [Fact]

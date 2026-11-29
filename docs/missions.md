@@ -41,6 +41,8 @@ conversation when you are away. The mission journal marks those permissions with
 the required contact or delivery point for physical hand-ins. Return to a starting agent 90 days after
 completion to begin a new run. In *Angel Sound* and *Smash and Grab*, confirming a decline or quit also
 starts the 90-day wait, including a decline of the first offer. Every starting contact observes that wait.
+The starting agents of the other five narrative arcs can immediately reoffer a declined entry mission. A repeat
+decline from the same agent within four hours costs agent and corporation standings.
 
 | Arc | Level | Starting contact | Stages across all branches |
 | --- | ---: | --- | ---: |
@@ -62,7 +64,8 @@ and the mission's level. The tally excludes the ORE and AIR training arcs.
 [Epic arc implementation record](protocol/agents.md#epic-arc-chains--november-22-2026) ·
 [Branch acceptance](protocol/agents.md#epic-arc-branch-acceptance--november-29-2026) ·
 [Remote actions](protocol/agents.md#epic-arc-remote-actions--november-29-2026) ·
-[Pirate Epic Arc decline and quit](protocol/agents.md#pirate-epic-arc-decline-and-quit--november-29-2026)
+[Pirate Epic Arc decline and quit](protocol/agents.md#pirate-epic-arc-decline-and-quit--november-29-2026) ·
+[Repeat entry declines](protocol/agents.md#repeat-epic-arc-entry-declines--november-29-2026)
 
 ## Mining content
 
