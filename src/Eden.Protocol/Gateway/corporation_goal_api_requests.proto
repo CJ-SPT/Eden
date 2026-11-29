@@ -1,0 +1,15 @@
+syntax = "proto3";
+package eve_public.corporationgoal.api;
+option csharp_namespace = "Eden.Protocol.Gateway.CorporationGoals";
+
+import "corporation_goal.proto";
+import "envelope.proto";
+
+message GetMineWithRewardsRequest {
+  eve_public.Page page = 1;
+}
+
+message GetMineWithRewardsResponse {
+  repeated eve_public.goal.Identifier identifiers = 1;
+  eve_public.NextPage next_page = 2;
+}

@@ -27,6 +27,11 @@ message CharacterIdentifier {
   uint32 sequential = 1;
 }
 
+message Page {
+  uint32 size = 1;
+  string token = 2;
+}
+
 message NextPage {
   string token = 1;
 }

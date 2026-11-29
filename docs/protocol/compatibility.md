@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Corporation goal reward polling, November 29, 2026](#corporation-goal-reward-polling-november-29-2026)
 - [Pirate suppression threshold reads, November 29, 2026](#pirate-suppression-threshold-reads-november-29-2026)
 - [Structure paintwork solar-system read, November 29, 2026](#structure-paintwork-solar-system-read-november-29-2026)
 - [Restricted stargate system list, November 29, 2026](#restricted-stargate-system-list-november-29-2026)
@@ -24,6 +25,22 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Console logging cleanup (November 5, 2026)](#console-logging-cleanup-november-5-2026)
 - [Placeholder route implementation (November 4, 2026)](#placeholder-route-implementation-november-4-2026)
 - [Gameplay rejection dialogs, November 2, 2026](#gameplay-rejection-dialogs-november-2-2026)
+
+## Corporation goal reward polling, November 29, 2026
+
+The client polls `eve_public.corporationgoal.api.GetMineWithRewardsRequest` with a page and expects a paged response
+containing goal identifiers. The EVE.js reference schema defines `identifiers` as repeated goal UUID identifiers and
+`next_page` as the continuation token. Eden does not persist corporation goals or rewards, so the gateway now
+returns the correctly typed empty collection with no next page. Other corporation-goal operations remain unsupported.
+
+**Reference.** [EVE.js `corpGoalsProto.js`](https://github.com/evejs-emu/evejs/blob/a57aa32437710af8e2eb2e1360fbc88b8b65c42f/server/src/_secondary/express/gatewayServices/corpGoalsProto.js#L410-L418).
+
+**Automated validation.** `Eden.Protocol.Tests.Gateway.GatewayRequestsTests.MineWithRewardsReturnsAnEmptyPagedCollection`
+covers the response shape and malformed input.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Open Corporation Goals and confirm reward polling completes without a client exception.
 
 ## Pirate suppression threshold reads, November 29, 2026
 

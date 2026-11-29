@@ -21,6 +21,30 @@ public sealed class GatewayRequestsTests
     private const string StructurePaintworkApi = "type.googleapis.com/eve_public.cosmetic.structure.paintwork.api.";
     private const string CorruptionApi = "type.googleapis.com/eve_public.pirate.corruption.api.";
     private const string SuppressionApi = "type.googleapis.com/eve_public.pirate.suppression.api.";
+    private const string CorporationGoalApi = "type.googleapis.com/eve_public.corporationgoal.api.";
+
+    [Fact]
+    public void MineWithRewardsReturnsAnEmptyPagedCollection()
+    {
+        using TestWorld world = new();
+        var request = new Request
+        {
+            Payload = Any.Pack(
+                new Protocol.Gateway.CorporationGoals.GetMineWithRewardsRequest { Page = new Protocol.Gateway.Page { Size = 25 } }
+            ),
+        };
+        var gateway = world.Services.GetRequiredService<GatewayRequests>();
+
+        var response = gateway.Handle(request);
+        Assert.Equal(200u, response.StatusCode);
+        Assert.Equal(CorporationGoalApi + "GetMineWithRewardsResponse", response.Payload.TypeUrl);
+        var result = response.Payload.Unpack<Protocol.Gateway.CorporationGoals.GetMineWithRewardsResponse>();
+        Assert.Empty(result.Identifiers);
+        Assert.Null(result.NextPage);
+
+        request.Payload = new Any { TypeUrl = CorporationGoalApi + "GetMineWithRewardsRequest", Value = ByteString.CopyFrom(0x0a, 0x01) };
+        Assert.Equal(400u, gateway.Handle(request).StatusCode);
+    }
 
     [Fact]
     public void CorruptionAndSuppressionThresholdRequestsReturnEmptyNativeCollections()
