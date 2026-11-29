@@ -9,10 +9,13 @@ using Eden.Gameplay.Fleets;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Loot;
+using Eden.Protocol.Agents;
 using Eden.Protocol.Docking;
 using Eden.Protocol.Flight;
 using Eden.Protocol.Inventory;
 using Eden.Protocol.PilotSessions;
+using Eden.Protocol.Serialization;
+using Eden.Protocol.Tests.PilotSessions;
 using Eden.World.Agents;
 using Eden.World.Catalog;
 using Eden.World.Inventory;
@@ -86,7 +89,7 @@ public sealed class MissionGateAccessTests
         Assert.Equal(new MissionGateKey(GateKeyType, FleetUnlockSeconds: FleetUnlockSeconds), gate.Access.Key);
         Assert.False(lobby.Deadspace);
         Move(f, mission.SystemId, gate.Position);
-        Assert.IsType<PilotCallResult.Failure>(f.Call("keeper", "ActivateAccelerationGate", [gate.Id]));
+        AssertMissingKey(f.Call("keeper", "ActivateAccelerationGate", [gate.Id]));
         Assert.DoesNotContain(f.Context.Flight.Updates, u => u.Command is DestinyCommand.WarpTo);
         f.Missions.Arrive(mission.SystemId, mission.Position);
         long[] carriers;
@@ -253,8 +256,7 @@ public sealed class MissionGateAccessTests
 
         void AssertKeyRequired()
         {
-            var failure = Assert.IsType<PilotCallResult.Failure>(ActivateMember());
-            Assert.Contains("cargo hold", failure.Message);
+            AssertMissingKey(ActivateMember());
             Assert.DoesNotContain(context.Flight.Updates, update => update.Command is DestinyCommand.WarpTo);
         }
     }
@@ -306,6 +308,38 @@ public sealed class MissionGateAccessTests
         using WorldDbContext saved = new(f.Db.Path);
         Assert.Single(saved.Set<SavedMissionGateUnlock>());
         Assert.True(saved.Set<SavedMissionGateUnlock>().Single().ResetAt > f.Clock.Now);
+    }
+
+    [Theory]
+    [InlineData(1, true, "DunGateLocked_OneKey")]
+    [InlineData(3, true, "DunGateLocked_ManyKeys")]
+    [InlineData(3, false, "DunGateLocked_ManyKeys")]
+    public void MissingGateKeysUseNativeErrorArgumentsWithoutPaying(int quantity, bool consume, string name)
+    {
+        using MissionFixture f = new(4, MissionRules.SecurityDivision, live: true);
+        var mission = Scarlet(f);
+        var gate = f.Missions.Sites(mission.SystemId).SelectMany(s => s.Gates).Single(g => g.Access.Key is not null);
+        gate = gate with { Access = gate.Access with { Key = new(GateKeyType, quantity, consume) } };
+        long ship = f.Context.Pilot.ShipId;
+        if (quantity > 1)
+        {
+            AddKey(f, ship, quantity - 1);
+        }
+
+        var denial = Assert.IsType<MissionGateLockException>(
+            Assert.Throws<InvalidDataException>(() => Pay(f, mission, gate)).InnerException
+        );
+        var request = IncomingMachoPacket.Read(PilotServicesTests.Request("keeper", "ActivateAccelerationGate", [gate.Id]));
+        var packet = request.UserError(MissionGateHandler.Locked(denial));
+        var error = BlueRead.Tuple(BlueRead.Tuple(packet.State, 14)[4], 3);
+        var bytes = BlueRead.Bytes(Assert.Single(BlueRead.Tuple(error[2], 1)));
+        var values = new Dictionary<string, object?> { ["key"] = GateKeyType };
+        if (quantity > 1)
+        {
+            values["quantity"] = quantity;
+        }
+        Assert.Equal(BlueMarshal.Encode(new BlueConstructor("exceptions.UserError", [name, values])), bytes);
+        Assert.Equal(quantity - 1, Quantity(f, ship));
     }
 
     [Fact]
@@ -457,6 +491,16 @@ public sealed class MissionGateAccessTests
         Assert.Throws<InvalidDataException>(() => MissionGateAccessRules.ValidateShip(access, ship with { TypeId = 671 }, 0, []));
         Assert.False(MissionGateAccessRules.RequiresKey(new(GateKeyType, Consume: true), true));
         Assert.True(MissionGateAccessRules.RequiresKey(new(GateKeyType), true));
+    }
+
+    private static void AssertMissingKey(PilotCallResult result)
+    {
+        var failure = Assert.IsType<PilotCallResult.NamedFailure>(result);
+        Assert.Equal("DunGateLocked_ZeroKey", failure.Name);
+        var fields = BlueRead.Fields(BlueMarshal.Decode(BlueMarshal.Encode(failure.Values)));
+        var key = Assert.Single(fields);
+        Assert.Equal("key", key.Key);
+        Assert.Equal((long)GateKeyType, Assert.IsType<long>(key.Value));
     }
 
     private static MissionOffer Scarlet(MissionFixture f, int missionId = ScarletMission)

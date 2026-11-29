@@ -1,14 +1,25 @@
+using Eden.Gameplay.Agents;
 using Eden.Gameplay.Flight;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Docking;
 using Eden.Protocol.Fleets;
 using Eden.Protocol.PilotSessions;
+using Eden.Protocol.Serialization;
 
 namespace Eden.Protocol.Agents;
 
 [Injectable]
 internal sealed class MissionGateHandler(CooperativeFleetHandler fleets) : ISelectedPilotCallHandler
 {
+    internal static PilotCallResult.NamedFailure Locked(MissionGateLockException denial) =>
+        denial.Key switch
+        {
+            null => new("DunGateNPCsAround", BlueEmpty.Dictionary),
+            { Quantity: > 1 } key => new("DunGateLocked_ManyKeys", new GateKeyErrorValues(key.TypeId, key.Quantity)),
+            { Consume: true } key => new("DunGateLocked_OneKey", new GateKeyErrorValues(key.TypeId)),
+            { } key => new("DunGateLocked_ZeroKey", new GateKeyErrorValues(key.TypeId)),
+        };
+
     public PilotCallResult Call(
         PilotCallContext context,
         string service,
@@ -38,5 +49,18 @@ internal sealed class MissionGateHandler(CooperativeFleetHandler fleets) : ISele
             InventoryChangesWire.NotifyItemChange(context, item, beforeFlight: true);
         }
         return result;
+    }
+
+    private sealed record GateKeyErrorValues(int TypeId, int? Quantity = null) : BlueModel
+    {
+        public override object ToBlue()
+        {
+            var values = new Dictionary<string, object?> { ["key"] = TypeId };
+            if (Quantity is int quantity)
+            {
+                values["quantity"] = quantity;
+            }
+            return values;
+        }
     }
 }

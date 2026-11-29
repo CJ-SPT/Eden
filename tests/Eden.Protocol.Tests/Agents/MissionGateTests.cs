@@ -261,6 +261,34 @@ public sealed class MissionGateTests
     }
 
     [Fact]
+    public void NativeGateCallReportsDefendersAndOpensAfterRoomClears()
+    {
+        using MissionFixture f = new(
+            3,
+            MissionRules.SecurityDivision,
+            live: true,
+            configure: catalog => catalog.Database.ExecuteSqlRaw("DELETE FROM SourceRecord WHERE Dataset='client/missions' AND Key<>'2470'")
+        );
+        Standing(f);
+        var mission = Accept(f, 2470);
+        var guardedPocket = Assert.Single(f.Missions.Sites(mission.SystemId), site => site.Gates.Any(candidate => candidate.RequiresClear));
+        var gate = Assert.Single(guardedPocket.Gates, candidate => candidate.RequiresClear);
+        f.Missions.Arrive(mission.SystemId, guardedPocket.Position);
+        Move(f, mission.SystemId, gate.Position);
+
+        var denial = Assert.IsType<PilotCallResult.NamedFailure>(f.Call("keeper", "ActivateAccelerationGate", [gate.Id]));
+        Assert.Equal("DunGateNPCsAround", denial.Name);
+        Assert.Empty(BlueRead.Fields(BlueMarshal.Decode(BlueMarshal.Encode(denial.Values))));
+        Assert.False(f.Context.Flight.InWarp);
+        Assert.DoesNotContain(f.Context.Flight.Updates, update => update.Command is DestinyCommand.WarpTo);
+
+        KillWave(f, mission.Id, 0);
+        Assert.Null(MissionFixture.Reply(f.Call("keeper", "ActivateAccelerationGate", [gate.Id])));
+        var warp = Assert.Single(f.Context.Flight.Updates.Select(update => update.Command).OfType<DestinyCommand.WarpTo>());
+        Assert.InRange(new SpacePosition(warp.X, warp.Y, warp.Z).DistanceTo(gate.Destination), 0, 2000);
+    }
+
+    [Fact]
     public void DeadspaceWarpsRedirectToEntranceAndRejectInternalBypassesUntilSiteCloses()
     {
         using MissionFixture f = new(division: MissionRules.SecurityDivision, live: true);

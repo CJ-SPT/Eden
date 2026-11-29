@@ -2,6 +2,47 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Native key and defender gate denials — November 29, 2026
+
+The `keeper.ActivateAccelerationGate` reply identifies why a pilot cannot use a keyed or defended gate. The key
+dialog uses the catalog item type and, for a requirement of several units, the total quantity. A room that still
+has required defenders shows the pilot the native instruction to clear the room. These rejections occur before key
+payment or warp publication.
+
+Build 3662168 `client/dialogs` maps `DunGateLocked_ZeroKey`, `DunGateLocked_OneKey`, `DunGateLocked_ManyKeys`,
+and `DunGateNPCsAround` to body localization IDs `259682`, `259676`, `259678`, and `259507`. Type IDs and quantities
+are native integers. The reusable and consumed single-key errors carry `key`; the multiple-key error carries `key`
+and `quantity`. The defender error takes an empty dictionary. Eden serializes those values in `exceptions.UserError`.
+The pinned `dialogs.static` SHA-256 is `d9d346bf7bfbd3be28e0eeee383295f1250a878a0d8bf09d4f2c2521ce5509fa`.
+
+The local EVE.js `keeperService.js` comparison, SHA-256 `46fe5bc9604ee849fc3cf8cd086d16378a5ff073b41247e0527738ea9fc39102`,
+uses the same three key payloads. CCP's support article and UniWiki describe key and room requirements.
+[CCP locked acceleration gates](https://support.eveonline.com/hc/en-us/articles/203269731-Locked-Acceleration-Gates) ·
+[UniWiki acceleration gates](https://wiki.eveuniversity.org/Acceleration_gate)
+
+**Automated validation**
+
+The exact `NativeGateCallReportsDefendersAndOpensAfterRoomClears`, `MissingGateKeysUseNativeErrorArgumentsWithoutPaying`,
+`ScarletDropsOneReusableKeyAndNativeGateRejectsMissingCargoWithoutStartingWarp`, and
+`ScarletFleetUnlockLetsKeylessMembersWarpUntilTheExactDeadline` filters passed eight cases in 16.19 seconds after a
+5.83-second feature build. The cases compare the outgoing exception envelope, numeric arguments, cargo and warp
+state, and confirm that clearing defenders allows activation. The envelope comparison uses the existing Blue
+constructor reduction. [Carbon Blue Marshal.cpp](https://github.com/carbonengine/blue/blob/af0d65b29f951260ea09140ca11adf5d40566997/src/Marshal.cpp#L2024)
+
+The solution built without warnings or errors. The follow-up filter covered `MissionGateAccessTests`, `MissionGateTests`,
+`MissionReinforcementTests`, `DedAndGhostSiteTests`, `IncursionSiteTests`, `CareerExplorerTests`, `TargetLockSessionTests`,
+and the four `MissionContentTests` methods for the Score, Mordus Headhunters, Rogue Drone Harassment, and guarded sites.
+All 83 cases passed in 56.90 seconds. The catalog and formatting policy suites passed 17 cases, and `Format.ps1 -Check` passed.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+- Activate a keyed gate without its key and check that the dialog names the required item.
+- Activate a defended gate before clearing the room and check for the defenders instruction.
+
 ## Fleet follow windows on keyed mission gates — November 29, 2026
 
 Activating either admitted Scarlet entrance gate with its reusable key opens a ten-second window for the activating

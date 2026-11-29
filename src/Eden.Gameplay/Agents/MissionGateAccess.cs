@@ -16,6 +16,24 @@ public sealed record MissionGateAccess(
 
 public sealed record MissionGateActivation(IReadOnlyList<InventoryChange> Items);
 
+public sealed class MissionGateLockException : Exception
+{
+    private MissionGateLockException(string message, MissionGateKey? key)
+        : base(message) => Key = key;
+
+    public MissionGateKey? Key { get; }
+
+    public static InvalidDataException MissingKey(MissionGateKey key, string name) =>
+        Denial($"This gate requires {key.Quantity} x {name} in your ship's cargo hold.", key);
+
+    public static InvalidDataException BlockedByEnemies() =>
+        Denial("Destroy the required enemies in this room before activating the gate.", null);
+
+    // Preserve the invalid-action contract while carrying structured details to the gate handler.
+    private static InvalidDataException Denial(string message, MissionGateKey? key) =>
+        new(message, new MissionGateLockException(message, key));
+}
+
 public static class MissionGateAccessRules
 {
     private const int DowntimeHourUtc = 11;

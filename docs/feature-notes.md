@@ -107,6 +107,8 @@ Fleetmates can open linked offers and accepted missions in Opportunities and see
 [Fleet mission links](protocol/agents.md#fleet-mission-links-in-opportunities--november-29-2026)
 The Scarlet entrance gate opens for the keyholder's fleet for ten seconds after activation.
 [Fleet gate windows](protocol/agents.md#fleet-follow-windows-on-keyed-mission-gates--november-29-2026)
+Locked acceleration gates tell the pilot which key they need or whether to clear the remaining defenders.
+[Native gate denials](protocol/agents.md#native-key-and-defender-gate-denials--november-29-2026)
 [Nine epic arcs](missions.md#epic-arcs) offer branching progression, cross-agent handoffs and a 90-day replay interval.
 [Supported missions](missions.md) · [Agent and research records](protocol/agents.md)
 

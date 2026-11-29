@@ -68,9 +68,7 @@ internal static class MissionGatePayment
             .ToArray();
         if (stacks.Sum(i => (long)i.Quantity) < key!.Quantity)
         {
-            throw new InvalidDataException(
-                $"This gate requires {key.Quantity} x {catalog.RequireItem(key.TypeId).Name} in your ship's cargo hold."
-            );
+            throw MissionGateLockException.MissingKey(key, catalog.RequireItem(key.TypeId).Name);
         }
         if (!key.Consume)
         {

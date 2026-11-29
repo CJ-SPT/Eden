@@ -15,6 +15,7 @@ using Eden.Gameplay.Loot;
 using Eden.Gameplay.Mining;
 using Eden.Gameplay.Propulsion;
 using Eden.Gameplay.Repair;
+using Eden.Protocol.Agents;
 using Eden.Protocol.Combat;
 using Eden.Protocol.Docking;
 using Eden.Protocol.PilotSessions;
@@ -1695,6 +1696,10 @@ internal sealed partial class FlightSession(
                             : missions?.Gate(Pilot.PilotId, gate.GateId)
                                 ?? throw new InvalidDataException("This acceleration gate is unavailable.");
                     return StartWarp(gate.GateId, 0, destination.Destination, accelerationGate: true);
+                }
+                catch (InvalidDataException error) when (error.InnerException is MissionGateLockException denial)
+                {
+                    return MissionGateHandler.Locked(denial);
                 }
                 catch (InvalidDataException error)
                 {

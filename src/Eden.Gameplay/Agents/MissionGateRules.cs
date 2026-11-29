@@ -26,7 +26,7 @@ public static class MissionGateRules
         }
         if (gate.RequiresClear && !cleared)
         {
-            throw new InvalidDataException("Destroy the required enemies in this room before activating the gate.");
+            throw MissionGateLockException.BlockedByEnemies();
         }
     }
 
