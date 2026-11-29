@@ -348,6 +348,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Characters and skills
 
+- [Character equipped-title gateway read, November 29, 2026](protocol/characters.md#character-equipped-title-gateway-read-november-29-2026)
 - [Docked progression items and skill queue refresh](protocol/characters.md#docked-progression-items-and-skill-queue-refresh)
 - [Clone jump station cache updates](protocol/characters.md#clone-jump-station-cache-updates)
 - [Resident neural remaps](protocol/characters.md#resident-neural-remaps)
@@ -501,6 +502,12 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Compatibility and route audits
 
+- [Faction warfare map zone information, November 29, 2026](protocol/compatibility.md#faction-warfare-map-zone-information-november-29-2026)
+- [Corporation goal reward polling, November 29, 2026](protocol/compatibility.md#corporation-goal-reward-polling-november-29-2026)
+- [Pirate suppression threshold reads, November 29, 2026](protocol/compatibility.md#pirate-suppression-threshold-reads-november-29-2026)
+- [Structure paintwork solar-system read, November 29, 2026](protocol/compatibility.md#structure-paintwork-solar-system-read-november-29-2026)
+- [Restricted stargate system list, November 29, 2026](protocol/compatibility.md#restricted-stargate-system-list-november-29-2026)
+- [Ping service keepalive reply, November 29, 2026](protocol/compatibility.md#ping-service-keepalive-reply-november-29-2026)
 - [Module, fitting and combat audit](protocol/compatibility.md#module-fitting-and-combat-audit)
 - [Third emulator bug audit](protocol/compatibility.md#third-emulator-bug-audit)
 - [Second emulator bug audit](protocol/compatibility.md#second-emulator-bug-audit)

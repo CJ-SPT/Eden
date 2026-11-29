@@ -43,6 +43,21 @@ internal sealed record LocalVictoryPointsReply(int SystemId, WarzoneSystem? Stat
     public override object ToBlue() => new object?[] { SystemId, State is null ? null : new WarzoneVictoryPoints(State) };
 }
 
+internal sealed record FactionWarzoneInfoReply(int FactionId, IReadOnlyList<WarzoneSystem> Systems) : BlueModel
+{
+    public override object ToBlue() =>
+        new BlueInstance(
+            "util.KeyVal",
+            new Dictionary<string, object?>
+            {
+                ["factionID"] = (long)FactionId,
+                ["systemUpgradeLevel"] = Systems.ToDictionary(system => (long)system.SystemId, _ => (object?)0L),
+                ["factionPoints"] = (long)Systems.Count(system => (int)system.Occupier == FactionId),
+                ["maxWarZonePoints"] = Math.Max(1L, (long)Systems.Count * FactionWarzoneRules.MaximumControlPointsPerSystem),
+            }
+        );
+}
+
 internal sealed record WarzoneOccupation(WarzoneSystem System) : BlueModel
 {
     internal static List<object?> Factions(WarzoneDefinition zone) => [(int)zone.FirstFaction, (int)zone.SecondFaction];

@@ -1,0 +1,7 @@
+syntax = "proto3";
+package eve_public.cosmetic.character.title;
+option csharp_namespace = "Eden.Protocol.Gateway.CharacterTitles";
+
+message Identifier {
+  bytes uuid = 1;
+}

@@ -35,6 +35,7 @@ internal sealed class AccountCompatibilityHandler(
         {
             ("machoNet", "GetServiceInfo") => BlueEmpty.Dictionary,
             ("machoNet", "GetTime") => clock.GetUtcNow().UtcDateTime.ToFileTimeUtc(),
+            ("pingService", "Ping") when arguments is object?[] { Length: 0 } && keywords is null or { Count: 0 } => PilotCallResult.None,
             ("cache", "GetServerVersionAndBuild") => arguments is object?[] { Length: 0 } && keywords is not { Count: > 0 }
                 ? new ServerVersionAndBuild()
                 : new PilotCallResult.Failure("Server version does not accept arguments."),

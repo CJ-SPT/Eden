@@ -1,0 +1,11 @@
+syntax = "proto3";
+package eve_public.stargate.lock.api;
+option csharp_namespace = "Eden.Protocol.Gateway.StargateLocks.Api";
+
+import "solar_system.proto";
+
+message GetRestrictedSystemsRequest {}
+
+message GetRestrictedSystemsResponse {
+  repeated .eve_public.solarsystem.Identifier solarsystems = 1;
+}

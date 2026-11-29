@@ -1,0 +1,11 @@
+syntax = "proto3";
+package eve_public.cosmetic.structure.paintwork.api;
+option csharp_namespace = "Eden.Protocol.Gateway.StructurePaintwork.Api";
+
+message GetAllInSolarSystemRequest {}
+
+message GetAllInSolarSystemResponse {
+  message StructurePaintwork {}
+
+  repeated StructurePaintwork paintworks = 1;
+}

@@ -8,6 +8,12 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Faction warfare map zone information, November 29, 2026](#faction-warfare-map-zone-information-november-29-2026)
+- [Corporation goal reward polling, November 29, 2026](#corporation-goal-reward-polling-november-29-2026)
+- [Pirate suppression threshold reads, November 29, 2026](#pirate-suppression-threshold-reads-november-29-2026)
+- [Structure paintwork solar-system read, November 29, 2026](#structure-paintwork-solar-system-read-november-29-2026)
+- [Restricted stargate system list, November 29, 2026](#restricted-stargate-system-list-november-29-2026)
+- [Ping service keepalive reply, November 29, 2026](#ping-service-keepalive-reply-november-29-2026)
 - [Module, fitting and combat audit](#module-fitting-and-combat-audit)
 - [Third emulator bug audit](#third-emulator-bug-audit)
 - [Second emulator bug audit](#second-emulator-bug-audit)
@@ -20,6 +26,100 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Console logging cleanup (November 5, 2026)](#console-logging-cleanup-november-5-2026)
 - [Placeholder route implementation (November 4, 2026)](#placeholder-route-implementation-november-4-2026)
 - [Gameplay rejection dialogs, November 2, 2026](#gameplay-rejection-dialogs-november-2-2026)
+
+## Faction warfare map zone information, November 29, 2026
+
+The factional warfare info panel calls `map.GetFacWarZoneInfo(factionID)` to look up `systemUpgradeLevel` by solar system ID.
+The pinned client also reads `factionPoints` and `maxWarZonePoints` when calculating the LP donation tax. The map service
+returns a `util.KeyVal` with the faction ID and zero upgrade levels for every system in its warzone. It counts one point per
+occupied system toward the faction score and six possible points per warzone system.
+
+**References.** Build 3662168 `code.ccp` (SHA-256 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`)
+reads the upgrade map in `facWarSvc.pyj` (`GetSolarSystemUpgradeLevel`, offset 86) and the points in
+`facwarCommon.pyj` (`GetDonationTax`, offsets 64 and 73).
+The point totals follow the EVE.js `buildZoneInfo` implementation in `fwQueryPayloads.js` (SHA-256 prefix `fb504cd7b163`).
+The `util.KeyVal` map shape is also used by [EVE.rs `GetFacWarZoneInfo`](https://github.com/Fokiiiiiii/eve.rs/blob/b18848f1d55adbb80bd6733f5d5e71c5ef41c0fb/dotnet/src/Eve.Services.Station/StationService.cs#L372-L378).
+
+**Automated validation.** `FactionWarzoneProtocolTests.MapFactionWarzoneInfoIncludesUpgradeLevelsAndDonationTaxInputs`
+covers the map shape, both sides of the warzone, the point totals and malformed arguments.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Open the factional-warfare info panel in an occupied warzone system and confirm its upgrade level loads.
+
+## Corporation goal reward polling, November 29, 2026
+
+The client polls `eve_public.corporationgoal.api.GetMineWithRewardsRequest` with a page and expects a paged response
+containing goal identifiers. The EVE.js reference schema defines `identifiers` as repeated goal UUID identifiers and
+`next_page` as the continuation token. Eden does not persist corporation goals or rewards, so the gateway now
+returns the correctly typed empty collection with no next page. Other corporation-goal operations remain unsupported.
+
+**Reference.** [EVE.js `corpGoalsProto.js`](https://github.com/evejs-emu/evejs/blob/a57aa32437710af8e2eb2e1360fbc88b8b65c42f/server/src/_secondary/express/gatewayServices/corpGoalsProto.js#L410-L418).
+
+**Automated validation.** `Eden.Protocol.Tests.Gateway.GatewayRequestsTests.MineWithRewardsReturnsAnEmptyPagedCollection`
+covers the response shape and malformed input.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Open Corporation Goals and confirm reward polling completes without a client exception.
+
+## Pirate suppression threshold reads, November 29, 2026
+
+The Insurgency client requests stage thresholds before reading suppression progress. Eden returns five thresholds
+in equal fifths for both corruption and suppression, following the EVE.js `insurgencyGatewayService.js` baseline
+(SHA-256 prefix `4af0d0c6798b`). In pinned build 3662168, `corruptionSuppressionSvc.pyj` compares the current stage
+to `len(thresholds) - 1` in `IsCurrentSystemFullyCorrupted` (offsets 58–77), so an empty list marks stage zero
+as fully corrupted. System-info reads return stage zero and zero progress. Eden does not simulate Insurgency progression.
+
+**Automated validation.** `GatewayRequestsTests.CorruptionAndSuppressionThresholdRequestsReturnFiveStages`
+and `SuppressionSystemInfoUsesTheZeroStageBaseline` cover response shapes and malformed input.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Open a station in an insurgency region and confirm corruption/suppression state loads without an exception.
+
+## Structure paintwork solar-system read, November 29, 2026
+
+The client polls `eve_public.cosmetic.structure.paintwork.api.GetAllInSolarSystemRequest` and expects a
+`GetAllInSolarSystemResponse` containing `paintworks`. Eden does not persist structure paintwork, so the
+gateway now returns the correctly typed response with an empty collection instead of HTTP 501. Individual
+structure paintwork and license operations remain unsupported.
+
+**Automated validation.** `Eden.Protocol.Tests.Gateway.GatewayRequestsTests.StructurePaintworkReadReturnsAnEmptySolarSystemCollection`
+covers the empty response, malformed payload and unsupported sibling request.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Open a structure in the client and confirm the cosmetic-state poll completes without an exception.
+
+## Restricted stargate system list, November 29, 2026
+
+The client's Emanation Lock read calls `eve_public.stargate.lock.api.GetRestrictedSystemsRequest` and expects
+a response containing `solarsystems`. The unsupported gateway response left the client with `None`, causing
+`get_restricted_systems_request` to fail when it accessed that field. Eden does not persist stargate locks, so
+the gateway now returns a valid empty `GetRestrictedSystemsResponse`. Other stargate-lock operations remain
+unsupported.
+
+**Automated validation.** `Eden.Protocol.Tests.Gateway.GatewayRequestsTests.RestrictedStargateSystemsReadReturnsAnEmptyNativeList`
+covers the empty response, malformed payload and unsupported sibling request.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Open the Emanation Lock panel and confirm its restricted-system list loads without a client exception.
+
+## Ping service keepalive reply, November 29, 2026
+
+The client periodically calls `pingService.Ping` with no arguments to keep its MachoNet connection alive. Eden's
+account compatibility handler now answers this exact call with Python `None`; the router removes the native
+`machoVersion` keyword before dispatch. Unsupported ping methods and calls with arguments remain unsupported.
+
+**Automated validation.** `Eden.Protocol.Tests.PilotSessions.AccountCompatibilityTests.PingServiceAcceptsKeepaliveCallsBeforeAndAfterPilotSelection`
+checks the native call shape both before and after pilot selection. The session-stall replay expects the ping to
+complete with a normal call response.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.
 
 ## Module, fitting and combat audit
 
