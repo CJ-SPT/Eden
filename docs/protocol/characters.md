@@ -11,6 +11,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Fitting skill requirements](#fitting-skill-requirements)
 - [Pinned achievement rewards and account license gateway reads](#pinned-achievement-rewards-and-account-license-gateway-reads)
 - [Unclaimed achievement-reward read, November 29, 2026](#unclaimed-achievement-reward-read-november-29-2026)
+- [Achievement character-score read, November 29, 2026](#achievement-character-score-read-november-29-2026)
 - [Character equipped-title gateway read, November 29, 2026](#character-equipped-title-gateway-read-november-29-2026)
 - [Corporation palette writes, November 29, 2026](#corporation-palette-writes-november-29-2026)
 - [Docked progression items and skill queue refresh](#docked-progression-items-and-skill-queue-refresh)
@@ -129,6 +130,21 @@ now handled alongside the legacy compatibility read.
 
 **Automated validation.** `UnclaimedAchievementRewardsReturnAnEmptyPagedResponse` verifies the native page request,
 empty response type and payload, and malformed-message rejection.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.
+
+## Achievement character-score read, November 29, 2026
+
+The achievement chip requests `eve_public.achievement.showcase.api.GetCharacterScoreRequest` while caching a
+character's score. Eden does not track the newer achievement system, and the pinned client explicitly treats a
+404 response as “No Progress” with score zero. The gateway now validates the character identifier and returns
+404 for a valid score request instead of 501; absent identifiers and malformed protobuf data receive 400. This
+avoids presenting an invented success response or implying achievement tracking is implemented.
+
+**Automated validation.** `CharacterAchievementScoreUsesNotFoundForNoProgress` verifies the native request route,
+404 no-progress behavior, missing-target rejection and malformed-input rejection.
 
 **Live acceptance.** Not performed; agent client testing is disabled.
 

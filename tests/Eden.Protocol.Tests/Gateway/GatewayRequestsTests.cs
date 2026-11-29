@@ -4,6 +4,7 @@ using Eden.Gameplay.Docking;
 using Eden.Protocol.Gateway;
 using Eden.Protocol.Gateway.CharacterTitles.Api;
 using Eden.Protocol.Gateway.Plans;
+using Eden.Protocol.Gateway.PublicCharacter;
 using Eden.Protocol.Gateway.StargateLocks.Api;
 using Eden.Protocol.Gateway.StructurePaintwork.Api;
 using Eden.Protocol.Tests.PilotSessions;
@@ -13,6 +14,7 @@ using Google.Protobuf.WellKnownTypes;
 using Microsoft.Extensions.DependencyInjection;
 using AchievementRewards = Eden.Protocol.Gateway.AchievementRewards.Api;
 using UserLicense = Eden.Protocol.Gateway.UserLicenses;
+using AchievementScore = Eden.Protocol.Gateway.AchievementScore;
 using Palette = Eden.Protocol.Gateway.CorporationPalette;
 
 namespace Eden.Protocol.Tests.Gateway;
@@ -24,6 +26,7 @@ public sealed class GatewayRequestsTests
     private const string FreelanceApi = "type.googleapis.com/eve_public.freelance.project.api.";
     private const string CharacterTitleApi = "type.googleapis.com/eve_public.cosmetic.character.title.api.";
     private const string AchievementRewardApi = "type.googleapis.com/eve_public.achievement.reward.api.";
+    private const string AchievementScoreApi = "type.googleapis.com/eve_public.achievement.showcase.api.";
     private const string StargateLockApi = "type.googleapis.com/eve_public.stargate.lock.api.";
     private const string StructurePaintworkApi = "type.googleapis.com/eve_public.cosmetic.structure.paintwork.api.";
     private const string CorruptionApi = "type.googleapis.com/eve_public.pirate.corruption.api.";
@@ -81,6 +84,26 @@ public sealed class GatewayRequestsTests
 
         request.Payload.Value = ByteString.CopyFrom(0x0a);
         Assert.Equal(400u, world.Services.GetRequiredService<GatewayRequests>().Handle(request).StatusCode);
+    }
+
+    [Fact]
+    public void CharacterAchievementScoreUsesNotFoundForNoProgress()
+    {
+        using TestWorld world = new();
+        var gateway = world.Services.GetRequiredService<GatewayRequests>();
+        var request = new Request
+        {
+            Payload = Any.Pack(new AchievementScore.GetCharacterScoreRequest { Character = new Identifier { Sequential = 90000004 } }),
+        };
+
+        var response = gateway.Handle(request);
+        Assert.Equal(404u, response.StatusCode);
+        Assert.Null(response.Payload);
+
+        request.Payload = Any.Pack(new AchievementScore.GetCharacterScoreRequest());
+        Assert.Equal(400u, gateway.Handle(request).StatusCode);
+        request.Payload = new Any { TypeUrl = AchievementScoreApi + "GetCharacterScoreRequest", Value = ByteString.CopyFrom(0x0a) };
+        Assert.Equal(400u, gateway.Handle(request).StatusCode);
     }
 
     [Theory]
