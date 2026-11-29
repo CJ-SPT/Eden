@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Restricted stargate system list, November 29, 2026](#restricted-stargate-system-list-november-29-2026)
 - [Ping service keepalive reply, November 29, 2026](#ping-service-keepalive-reply-november-29-2026)
 - [Module, fitting and combat audit](#module-fitting-and-combat-audit)
 - [Third emulator bug audit](#third-emulator-bug-audit)
@@ -21,6 +22,21 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Console logging cleanup (November 5, 2026)](#console-logging-cleanup-november-5-2026)
 - [Placeholder route implementation (November 4, 2026)](#placeholder-route-implementation-november-4-2026)
 - [Gameplay rejection dialogs, November 2, 2026](#gameplay-rejection-dialogs-november-2-2026)
+
+## Restricted stargate system list, November 29, 2026
+
+The client's Emanation Lock read calls `eve_public.stargate.lock.api.GetRestrictedSystemsRequest` and expects
+a response containing `solarsystems`. The unsupported gateway response left the client with `None`, causing
+`get_restricted_systems_request` to fail when it accessed that field. Eden does not persist stargate locks, so
+the gateway now returns a valid empty `GetRestrictedSystemsResponse`. Other stargate-lock operations remain
+unsupported.
+
+**Automated validation.** `Eden.Protocol.Tests.Gateway.GatewayRequestsTests.RestrictedStargateSystemsReadReturnsAnEmptyNativeList`
+covers the empty response, malformed payload and unsupported sibling request.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Open the Emanation Lock panel and confirm its restricted-system list loads without a client exception.
 
 ## Ping service keepalive reply, November 29, 2026
 

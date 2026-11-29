@@ -2,6 +2,7 @@ using Eden.Gameplay.Corporations;
 using Eden.Protocol.Gateway;
 using Eden.Protocol.Gateway.CharacterTitles.Api;
 using Eden.Protocol.Gateway.Plans;
+using Eden.Protocol.Gateway.StargateLocks.Api;
 using Eden.Protocol.Tests.PilotSessions;
 using Google.Protobuf;
 using Google.Protobuf.WellKnownTypes;
@@ -15,6 +16,28 @@ public sealed class GatewayRequestsTests
     private const string MercenaryDenActivityApi = "type.googleapis.com/eve_public.sovereignty.mercenaryden.activity.api.";
     private const string FreelanceApi = "type.googleapis.com/eve_public.freelance.project.api.";
     private const string CharacterTitleApi = "type.googleapis.com/eve_public.cosmetic.character.title.api.";
+    private const string StargateLockApi = "type.googleapis.com/eve_public.stargate.lock.api.";
+
+    [Fact]
+    public void RestrictedStargateSystemsReadReturnsAnEmptyNativeList()
+    {
+        using TestWorld world = new();
+        var request = new Request { Payload = Any.Pack(new GetRestrictedSystemsRequest()) };
+        request.Payload.TypeUrl = StargateLockApi + "GetRestrictedSystemsRequest";
+
+        var response = world.Services.GetRequiredService<GatewayRequests>().Handle(request);
+        Assert.Equal(200u, response.StatusCode);
+        Assert.Equal(StargateLockApi + "GetRestrictedSystemsResponse", response.Payload.TypeUrl);
+        Assert.Empty(response.Payload.Unpack<GetRestrictedSystemsResponse>().Solarsystems);
+
+        request.Payload = new Any { TypeUrl = StargateLockApi + "GetRestrictedSystemsRequest", Value = ByteString.CopyFrom(0x0a) };
+        Assert.Equal(400u, world.Services.GetRequiredService<GatewayRequests>().Handle(request).StatusCode);
+
+        request.Payload.TypeUrl = StargateLockApi + "GetRequest";
+        var unsupported = world.Services.GetRequiredService<GatewayRequests>().Handle(request);
+        Assert.Equal(501u, unsupported.StatusCode);
+        Assert.Null(unsupported.Payload);
+    }
 
     [Fact]
     public void EquippedCharacterTitleReadReturnsAnExplicitEmptyState()
