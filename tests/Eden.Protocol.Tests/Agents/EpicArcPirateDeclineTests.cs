@@ -186,8 +186,10 @@ public sealed class EpicArcPirateDeclineTests
         }
     }
 
-    [Fact]
-    public void CompletedAngelSoundReplayAtAnAlternateStarterConsumesTheOriginalRunOnce()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CompletedAngelSoundReplayAtAnAlternateStarterConsumesTheOriginalRunOnce(bool requestAway)
     {
         const int firstRoot = 15030;
         const int alternateRoot = 15031;
@@ -227,6 +229,10 @@ public sealed class EpicArcPirateDeclineTests
             world.Commit();
         }
 
+        if (requestAway)
+        {
+            fixture.Dock(MissionFixture.DestinationId);
+        }
         long deadline = completedAt + TimeSpan.FromDays(90).Ticks;
         fixture.Clock.UtcNow = DateTimeOffset.FromFileTime(deadline - 1);
         Assert.Equal(1L, Conversation(Action(first.Agent, null)).Flags["missionCantReplay"]);
@@ -246,6 +252,9 @@ public sealed class EpicArcPirateDeclineTests
         Assert.Equal(alternateRoot, restarted.MissionId);
         Assert.Equal(alternate.Agent, restarted.Agent.Id);
         Assert.Equal(deadline, restarted.OfferedAt);
+        Assert.Equal(!requestAway, restarted.AtAgentLocation);
+        Assert.False(restarted.RemoteAccept);
+        Assert.Equal(MissionState.Offered, restarted.State);
         Assert.Equal(alternateRoot, Assert.Single(fixture.Missions.ArcStatus(Pilot)).MissionId);
         Assert.IsType<PilotCallResult.Failure>(Action(first.Agent, staleYes));
         Assert.Equal(restarted.Id, Assert.Single(fixture.Missions.Journal(Pilot)).Id);

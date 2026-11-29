@@ -31,6 +31,9 @@ internal sealed partial class MissionHandler(
     private const string ArcAbandonmentWarning = "UI/Agents/EpicArcs/QuitMissionTerminateArc";
     private const string QuitConfirmationPreference = "AgtQuitMission";
 
+    // Build 3662168 UI/Agents/DefaultMessages/MissionCanOnlyAcceptInPresence.
+    private const int AcceptInPersonMessage = 236712;
+
     public PilotCallResult Call(
         PilotCallContext context,
         string service,
@@ -249,6 +252,16 @@ internal sealed partial class MissionHandler(
                 if (operation is not (MissionAction.Request or MissionAction.View or MissionAction.Defer) && instanceId == 0)
                 {
                     throw new InvalidDataException("Use the action from the current mission offer.");
+                }
+                if (
+                    operation == MissionAction.Accept
+                    && agent.Type == AgentType.EpicArc
+                    && missions.Current(pilotId, agentId)
+                        is { State: MissionState.Offered, RemoteAccept: false, AtAgentLocation: false } local
+                    && local.Id == instanceId
+                )
+                {
+                    return Conversation(pilotId, agent, local, "") with { AgentMessageId = AcceptInPersonMessage };
                 }
                 bool remote = operation == MissionAction.CompleteRemotely;
                 bool localQuit = operation == MissionAction.Quit && MissionRules.RequiresLocalQuit(agent.Type);

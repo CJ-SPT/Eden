@@ -3,8 +3,10 @@ using Eden.Data.World.Characters;
 using Eden.Gameplay.Agents;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
+using Eden.World.Agents;
 using Eden.World.Catalog;
 using Eden.World.Runtime;
+using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
 
 namespace Eden.Protocol.Tests.Agents;
@@ -13,10 +15,30 @@ public sealed class EpicArcRemoteStartTests
 {
     private const int RightToRule = 48;
     private const int AidingAnInvestigator = 14916;
+    private const int Impetus = 14831;
     private const int LateReports = 14623;
     private const long KardeRomu = 3019415;
     private const long KandusSandar = 3019406;
     private const long Pilot = MissionFixture.PilotId;
+
+    [Fact]
+    public void SyndicationEntryUsesTheAuthoredRemoteAcceptancePermission()
+    {
+        using MissionFixture fixture = new(
+            live: true,
+            configure: catalog =>
+            {
+                const string content = """{"contentTemplate":"agent.missionTemplatizedContent_EpicArcTalkToAgentMission","nameID":57501}""";
+                string key = Impetus.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                catalog.Database.ExecuteSql($"INSERT OR REPLACE INTO SourceRecord VALUES ('client/missions',{key},{content})");
+            }
+        );
+        using CatalogDbContext catalog = new(new WorldDatabase(fixture.Db.Path).CatalogPath);
+        var entry = MissionCatalog.Find(catalog, Impetus);
+        Assert.Equal(MissionKind.AgentHandoff, entry.Kind);
+        Assert.True(entry.RemoteAccept);
+        Assert.False(entry.RemoteComplete);
+    }
 
     [Fact]
     public void RightToRuleStartsRemotelyButStillRequiresTheReceivingContact()

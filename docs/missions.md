@@ -37,9 +37,10 @@ turn-in grants direct empire standing. Bring the required hull or module where t
 
 ## Epic arcs
 
-Find the starting agent in the Agency, then follow the agent conversations and Epic Journal. Accepted missions and
-unaccepted offers have no expiry. Confirming a branch choice accepts the chosen mission immediately in the same
-conversation. Each choice is final for the current run. A referral to another agent opens an offer at the
+Find the starting agent in the Agency and open a conversation to request the entry offer before travelling.
+The agent will tell you if you need to visit to accept it. Follow the agent conversations and Epic Journal.
+Accepted missions and unaccepted offers have no expiry. Confirming a branch choice accepts the chosen mission
+immediately in the same conversation. Each choice is final for the current run. A referral to another agent opens an offer at the
 receiving contact. Supported stages show **Accept Remotely** or **Complete Remotely** in the issuing agent's
 conversation when you are away. The mission journal marks those permissions with a speech balloon. Travel to
 the required contact or delivery point for physical hand-ins. Return to a starting agent 90 days after
@@ -68,6 +69,7 @@ and the mission's level. The tally excludes the ORE and AIR training arcs.
 [Epic arc implementation record](protocol/agents.md#epic-arc-chains--november-22-2026) ·
 [Branch acceptance](protocol/agents.md#epic-arc-branch-acceptance--november-29-2026) ·
 [Remote actions](protocol/agents.md#epic-arc-remote-actions--november-29-2026) ·
+[Remote entry offers](protocol/agents.md#remote-epic-arc-entry-offers--november-29-2026) ·
 [Pirate Epic Arc decline and quit](protocol/agents.md#pirate-epic-arc-decline-and-quit--november-29-2026) ·
 [Repeat entry declines](protocol/agents.md#repeat-epic-arc-entry-declines--november-29-2026) ·
 [Confirming Epic Arc replays](protocol/agents.md#confirming-epic-arc-replays--november-29-2026)

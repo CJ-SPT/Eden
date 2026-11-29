@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Eden.Data.World.Agents;
+using Eden.Data.World.Characters;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Market;
 using Eden.Gameplay.Agents;
@@ -44,6 +45,80 @@ public sealed class EpicArcProgressionTests
     private const int BranchGift = 32294;
     private const int ExitFaction = 500002;
     private const long TurnInReward = 1_200_000;
+
+    [Fact]
+    public async Task LocalEpicArcEntryCanBeOfferedRemotelyAndMustBeAcceptedInPerson()
+    {
+        using var fixture = Create(startingLevel: 4);
+        var live = LiveWorld.Find(fixture.Db.Path)!;
+        Dock(fixture, MissionFixture.DestinationId);
+        const long request = (long)MissionAction.Request;
+        Assert.IsType<PilotCallResult.Failure>(Call(request));
+        Assert.Empty(fixture.Missions.Journal(Pilot));
+
+        using (var world = live.Economy.Begin(new(pilots: [Pilot])))
+        {
+            world.Add(
+                new SavedNpcStanding
+                {
+                    PilotId = Pilot,
+                    SourceId = StartingAgent,
+                    Value = 5,
+                }
+            );
+            world.Commit();
+        }
+        long balance = live.WalletBalance(Pilot);
+        int items = ItemCount();
+        var reply = BlueRead.Tuple(MissionFixture.Reply(Call(request)), 2);
+        Assert.Equal(true, BlueRead.Fields(reply[1])["missionOffered"]);
+        var dialogue = BlueRead.Tuple(reply[0], 2);
+        Assert.Equal((long)Root, BlueRead.Tuple(dialogue[0], 2)[1]);
+        var offer = Assert.Single(fixture.Missions.Journal(Pilot));
+        Assert.Equal((Root, MissionState.Offered, false, false), (offer.MissionId, offer.State, offer.AtAgentLocation, offer.RemoteAccept));
+        Assert.Null(offer.AcceptedAt);
+
+        long actionBase = offer.Id * MissionRules.ActionStride;
+        long accept = actionBase + (long)MissionAction.Accept;
+        var actions = Assert.IsType<List<object?>>(dialogue[1]).Select(action => BlueRead.Tuple(action, 2)).ToArray();
+        Assert.Equal(accept, Assert.Single(actions, action => Equals(action[1], (long)MissionAction.Accept))[0]);
+        Assert.DoesNotContain(actions, action => Equals(action[1], (long)MissionAction.AcceptRemotely));
+
+        int notifications = fixture.Context.Notifications.Count;
+        Assert.IsType<PilotCallResult.Success>(Call(request));
+        var presence = BlueRead.Tuple(MissionFixture.Reply(Call(accept)), 2);
+        Assert.Equal(new object?[] { 236712L, (long)Root }, BlueRead.Tuple(BlueRead.Tuple(presence[0], 2)[0], 2));
+        Assert.False(BlueRead.Fields(presence[1]).GetValueOrDefault("missionAccepted") is true);
+        Assert.IsType<PilotCallResult.Failure>(Call(actionBase + (long)MissionAction.AcceptRemotely));
+        Assert.Throws<InvalidDataException>(() => fixture.Missions.Act(Pilot, StartingAgent, MissionAction.Accept, offer.Id));
+        Assert.Equal((offer.Id, MissionState.Offered, (long?)null), OfferState());
+        Assert.Equal(notifications, fixture.Context.Notifications.Count);
+        Assert.Equal(balance, live.WalletBalance(Pilot));
+        Assert.Equal(items, ItemCount());
+
+        await live.FlushAsync();
+        using (var saved = new WorldDbContext(fixture.Db.Path))
+        {
+            var persisted = Assert.Single(saved.Set<SavedMission>().Where(row => row.PilotId == Pilot));
+            Assert.Equal((offer.Id, MissionState.Offered), (persisted.Id, persisted.State));
+            Assert.Null(persisted.AcceptedAt);
+        }
+
+        Dock(fixture, MissionFixture.StationId);
+        var accepted = BlueRead.Tuple(MissionFixture.Reply(Call(accept)), 2);
+        Assert.Equal(true, BlueRead.Fields(accepted[1])["missionAccepted"]);
+        Assert.Equal((offer.Id, MissionState.Accepted, (long?)fixture.Clock.Now), OfferState());
+
+        PilotCallResult Call(long token) => fixture.Call($"@agent:{StartingAgent}", "DoAction", [token]);
+
+        int ItemCount() => live.Economy.Inspect(world => world.Set<OwnedItem>().Count(item => item.OwnerId == Pilot));
+
+        (long Id, MissionState State, long? AcceptedAt) OfferState()
+        {
+            var current = Assert.Single(fixture.Missions.Journal(Pilot));
+            return (current.Id, current.State, current.AcceptedAt);
+        }
+    }
 
     [Fact]
     public async Task BranchSettlementSurvivesCheckpointAndReplaysOnlyAfterNinetyDays()
@@ -805,12 +880,17 @@ public sealed class EpicArcProgressionTests
         }
     }
 
-    private static MissionFixture Create(bool turnInRewards = false, bool spaceContacts = false, bool remoteCombat = false) =>
+    private static MissionFixture Create(
+        bool turnInRewards = false,
+        bool spaceContacts = false,
+        bool remoteCombat = false,
+        int startingLevel = 1
+    ) =>
         new(
             live: true,
             configure: catalog =>
             {
-                MissionFixture.Agent(catalog, StartingAgent, AgentType.EpicArc, 1, MissionRules.SecurityDivision);
+                MissionFixture.Agent(catalog, StartingAgent, AgentType.EpicArc, startingLevel, MissionRules.SecurityDivision);
                 MissionFixture.Agent(catalog, ReferralAgent, AgentType.EpicArc, 4, MissionRules.SecurityDivision);
                 MissionFixture.Agent(catalog, FinaleAgent, AgentType.EpicArc, 4, MissionRules.SecurityDivision);
                 string destination = MissionFixture.DestinationId.ToString(System.Globalization.CultureInfo.InvariantCulture);

@@ -22,16 +22,17 @@ internal sealed partial class PilotMissionStore
             .OrderByDescending(row => row.Id)
             .ToArray();
 
-    private static EpicArcNode? EpicArcRequest(EpicArc arc, SavedMission? last, long agentId, long now)
+    private static (EpicArcNode Stage, bool StartsArc)? EpicArcRequest(EpicArc arc, SavedMission? last, long agentId, long now)
     {
         if (last is null || ArcCanRestart(arc, last, now))
         {
-            return arc.Roots.SingleOrDefault(node => node.AgentId == agentId);
+            var root = arc.Roots.SingleOrDefault(node => node.AgentId == agentId);
+            return root is null ? null : (root, true);
         }
         if (last.State == MissionState.Failed && EpicFailureDestination(arc, last.MissionId) is int retry)
         {
             var stage = arc.Nodes[retry];
-            return stage.AgentId == agentId ? stage : null;
+            return stage.AgentId == agentId ? (stage, false) : null;
         }
         return null;
     }
@@ -85,10 +86,9 @@ internal sealed partial class PilotMissionStore
             {
                 return access with { Allowed = true, Reason = "" };
             }
-            if (EpicArcRequest(arc, last, agent.Id, now) is not null)
+            if (EpicArcRequest(arc, last, agent.Id, now) is { } request)
             {
-                bool startsArc = last is null || ArcCanRestart(arc, last, now);
-                return !startsArc ? access with { Allowed = true, Reason = "" } : access;
+                return request.StartsArc ? access : access with { Allowed = true, Reason = "" };
             }
             if (last is not null && arc.Roots.Any(root => root.AgentId == agent.Id) && ArcReplayDeadline(arc, last) > now)
             {
@@ -98,7 +98,7 @@ internal sealed partial class PilotMissionStore
         return access with { Allowed = false, Reason = reason };
     }
 
-    private static (EpicArcNode Stage, EpicArcReplay? Replay)? FindEpicArcOffer(
+    private static (EpicArcNode Stage, bool StartsArc, EpicArcReplay? Replay)? FindEpicArcOffer(
         WorldAction world,
         CatalogDbContext catalog,
         long pilotId,
@@ -112,7 +112,7 @@ internal sealed partial class PilotMissionStore
             var last = history.FirstOrDefault(row => arc.Nodes.ContainsKey(row.MissionId));
             if (EpicArcRequest(arc, last, agentId, now) is { } offer)
             {
-                return (offer, last is { State: MissionState.Completed } ? new(last.Id, offer.Id) : null);
+                return (offer.Stage, offer.StartsArc, last is { State: MissionState.Completed } ? new(last.Id, offer.Stage.Id) : null);
             }
         }
         return null;

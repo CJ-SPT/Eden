@@ -67,6 +67,7 @@ internal sealed record MissionConversation(MissionOffer? Offer, string Event, st
     internal long? ReplayDelay { get; init; }
     internal bool SuppressRequest { get; init; }
     internal bool HasContinuation { get; init; }
+    internal int? AgentMessageId { get; init; }
     internal EpicArcReplay? ReplayConfirmation { get; init; }
     internal IReadOnlyList<EpicArcChoice> EpicChoices { get; init; } = [];
 
@@ -138,7 +139,7 @@ internal sealed record MissionConversation(MissionOffer? Offer, string Event, st
         // A message is (localization ID or literal text, catalog mission ID).
         object?[] message =
             ReplayConfirmation is { } confirmation ? [ConfirmArcRestart, confirmation.EntryMissionId]
-            : Offer is { } offer && (!SuppressRequest || Event.Length != 0) ? [AgentSays(offer), offer.MissionId]
+            : Offer is { } offer && (!SuppressRequest || Event.Length != 0) ? [AgentMessageId ?? AgentSays(offer), offer.MissionId]
             : [Greeting, null];
         return new object?[] { new object?[] { message, actions }, last };
     }

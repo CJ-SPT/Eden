@@ -608,6 +608,7 @@ internal sealed partial class PilotMissionStore(
                     RequireAgentAccess(world, catalog, pilot, agent, now);
                     MissionProfile? epicOffer = null;
                     EpicArcReplay? replay = null;
+                    bool remoteRequest = false;
                     if (agent.Type == AgentType.EpicArc)
                     {
                         var next =
@@ -615,12 +616,13 @@ internal sealed partial class PilotMissionStore(
                             ?? throw new InvalidDataException("This agent has no epic arc assignment for you.");
                         epicOffer = MissionCatalog.Find(catalog, next.Stage.Id);
                         replay = next.Replay;
+                        remoteRequest = next.StartsArc || epicOffer.RemoteAccept;
                     }
                     if (completedReplayOfferId is long completed && replay?.CompletedOfferId != completed)
                     {
                         throw new InvalidDataException("This epic arc replay confirmation is stale.");
                     }
-                    if (epicOffer?.RemoteAccept != true)
+                    if (!remoteRequest)
                     {
                         RequireAgentLocation(pilot, agent);
                     }

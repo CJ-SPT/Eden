@@ -5937,7 +5937,8 @@
       "difficulty": 500,
       "fixedAgentIds": [
         3019412
-      ]
+      ],
+      "remoteAccept": true
     },
     {
       "missionId": 14888,
