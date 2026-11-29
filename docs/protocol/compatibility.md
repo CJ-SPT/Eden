@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Pinned client route recognition, November 29, 2026](#pinned-client-route-recognition-november-29-2026)
 - [Faction warfare map zone information, November 29, 2026](#faction-warfare-map-zone-information-november-29-2026)
 - [Corporation goal reward polling, November 29, 2026](#corporation-goal-reward-polling-november-29-2026)
 - [Pirate suppression threshold reads, November 29, 2026](#pirate-suppression-threshold-reads-november-29-2026)
@@ -26,6 +27,67 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Console logging cleanup (November 5, 2026)](#console-logging-cleanup-november-5-2026)
 - [Placeholder route implementation (November 4, 2026)](#placeholder-route-implementation-november-4-2026)
 - [Gameplay rejection dialogs, November 2, 2026](#gameplay-rejection-dialogs-november-2-2026)
+
+## Pinned client route recognition, November 29, 2026
+
+Eden embeds the audited MachoNet service/method pairs from pinned Windows build **3662168** in
+[`PilotSessions/client-routes.tsv`](../../src/Eden.Protocol/PilotSessions/client-routes.tsv). If account or selected-pilot
+dispatch falls through, an exact match produces a `Known client route not handled` diagnostic under `EDEN_VERBOSE_LOGGING=1`.
+This applies to named calls and resolved object references, including first calls bundled into a bind request. The
+placeholder ends the request with the native unsupported-destination error before issuing a binding.
+Implemented handlers and existing compatibility replies retain precedence. Some handlers own validation for a whole service,
+so a route rejected by an existing guard can still return that handler's usual error.
+
+The [MachoNet inventory](../client-routes/README.md) covers 12,789 modules, 171,678 code objects and 1,364 route pairs.
+The Eden source comparison found 452 pairs without a handler candidate and 35 pairs with compatibility-only candidates. The
+[`routes.json`](../client-routes/routes.json) records client module, function and bytecode offsets for every discovered pair.
+`no-handler-found` is a source comparison result. A handler candidate can still cover only some locations, arguments or pilot
+roles. The audit includes QA, developer and feature-flagged call sites. The [unresolved selectors](../client-routes/unresolved.csv)
+record 30 dynamic dispatch sites where the receiver or method could not be established statically.
+
+The [public gateway inventory](../client-routes/gateway.md) separately records 295 protobuf request types, with 240 lacking
+a matching Eden adapter. The gateway logs a known unimplemented request when that type produces status 501. Native-only
+callers and external HTTP services require separate evidence.
+
+The existing compatibility replies include acknowledgments for activity status, milestone logon and client statistics.
+Those routes already have dispatch owners. Their behavioral limits are tracked separately from missing dispatch entries.
+
+The staged client copy contains Eden add-ons and module changes. The scanners use the original archive with SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. EVE.js **261108.1** service registration and bound object
+dispatch were checked against the local `serviceManager.js` snapshot (SHA-256 prefix `7e4dbeeb079a`). The pinned client supplies
+the route names. Carbon Blue remains the serialization reference for the existing native error response.
+[EVE.js reference](https://github.com/evejs-emu/evejs) ·
+[Carbon Blue Marshal.cpp, fcbf0c2e](https://github.com/carbonengine/blue/blob/fcbf0c2e7f092568adb82edb7b8fb97df75ad4ae/src/Marshal.cpp) ·
+[EVE University Neocom feature context](https://wiki.eveuniversity.org/Neocom)
+
+Refresh the MachoNet evidence and runtime registry together from the repository root with xdis 6.3.0 installed:
+
+```powershell
+python tools/Audit-ClientRoutes.py `
+  --archive 'E:\EdenDev\downpatch-3662168\tq\code.ccp' `
+  --output docs/client-routes `
+  --registry-output src/Eden.Protocol/PilotSessions/client-routes.tsv
+```
+
+**Automated validation**
+
+- The pinned MachoNet scan completed in 60.43 seconds with zero decode or analysis failures. The gateway scan reproduced its
+  CSV and runtime registry byte for byte in 6.37 seconds. All 20 Python audit tests and both Python policy suites passed.
+- Tool and solution restore passed. The isolated solution build took 14.18 seconds with zero warnings or errors.
+- Style, CSharpier and line-width checks passed with the pre-existing `.artifacts` scratch tree excluded. The standard
+  formatting command also scans that scratch tree and reported unrelated generated files.
+- The exact placeholder tests passed all 3 cases in 8.01 seconds. The focused filter
+  `FullyQualifiedName~Eden.Protocol.Tests.PilotSessions.TypedCallResultTests|FullyQualifiedName~Eden.Protocol.Tests.PilotSessions.PilotServicesTests|FullyQualifiedName~PilotBindingsTests|FullyQualifiedName~CharacterLogoffTests|FullyQualifiedName~Eden.Protocol.Tests.Gateway`
+  passed all 94 cases in 20.88 seconds. This covers exact matching, handler precedence, bound failures, selection and
+  logoff, the native MachoNet destination error, and the gateway 501 envelope.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+None.
 
 ## Faction warfare map zone information, November 29, 2026
 
@@ -589,7 +651,7 @@ access-denied error. Using `EDEN_TEST_TEMP_DIRECTORY` on the repository drive re
 
 ## Client RPC backlog inventory (November 5, 2026)
 
-The [client route inventory](../client-routes/README.md) compares pinned build **3662168** with Eden production source **01dea7b6a045afed1727a6eec842929ffbee044a**. Inert inspection decoded **12,789 modules** and visited **171,678 code objects**, finding **1,204 unique service/method pairs**: **835 no-handler-found**, **45 compatibility-review**, and **324 handler-candidate**. **39 dynamic selectors** remain unresolved; decoding and analysis reported **zero failures**. The CSV is sortable, the JSON retains all detected client module/function/bytecode-offset evidence and server source candidates, and the separate unresolved CSV identifies dynamic selectors.
+The [original client route inventory](https://github.com/CJ-SPT/Eden/tree/4c1fe418fe557f481867be3c15688af41b866f58/docs/client-routes) compares pinned build **3662168** with Eden production source **01dea7b6a045afed1727a6eec842929ffbee044a**. Inert inspection decoded **12,789 modules** and visited **171,678 code objects**, finding **1,204 unique service/method pairs**: **835 no-handler-found**, **45 compatibility-review**, and **324 handler-candidate**. **39 dynamic selectors** remained unresolved; decoding and analysis reported **zero failures**. The CSV is sortable, the JSON retains all detected client module/function/bytecode-offset evidence and server source candidates, and the separate unresolved CSV identifies dynamic selectors. See the [current route recognition record](#pinned-client-route-recognition-november-29-2026) for the refreshed scan and runtime registry.
 
 These are source candidates, not an exhaustive implementation checklist. The scanner follows literal remote/proxy selectors, moniker factories, aliases, self fields, local-service GUIDs, bounded remote-return summaries, CSPA string dispatch and remote method references passed to callbacks. Explicit bridges cover Michelle's remote ballpark and invCache's dynamic container wrappers; local inventory cache methods are excluded from automatic forwarding. Server matching conservatively combines dispatch-file literals and prefers exact tuple matches in its evidence. A handler candidate does not establish argument, role, location, persistence or gameplay support. Compatibility replies need semantic review: some intentionally represent valid empty state. Developer-only, deprecated, feature-flagged and unreachable client references remain in the backlog; dynamic dispatch, unknown wrappers, native binaries and HTTP/gateway APIs can escape it.
 

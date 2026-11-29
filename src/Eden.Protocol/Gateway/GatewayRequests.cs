@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Collections.Frozen;
 using System.Net;
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.Corporations;
@@ -32,6 +33,27 @@ public sealed class GatewayRequests(
 
     private readonly ByteString _instanceId = ByteString.CopyFrom(Guid.NewGuid().ToByteArray());
     private const string FreelanceProjects = "eve_public.freelance.project.api.";
+
+    public static bool IsKnownClientRequestType(string type) => ClientRequests.Types.Contains(type);
+
+    private static class ClientRequests
+    {
+        internal static readonly FrozenSet<string> Types = Load();
+
+        private static FrozenSet<string> Load()
+        {
+            using var stream =
+                typeof(GatewayRequests).Assembly.GetManifestResourceStream("Eden.Protocol.Gateway.ClientRequests")
+                ?? throw new InvalidOperationException("Missing pinned gateway request inventory.");
+            using StreamReader reader = new(stream);
+            HashSet<string> types = new(StringComparer.Ordinal);
+            while (reader.ReadLine() is { } type)
+            {
+                types.Add(type);
+            }
+            return types.ToFrozenSet(StringComparer.Ordinal);
+        }
+    }
 
     public Response Handle(Request request, long? authenticatedAccount = null)
     {

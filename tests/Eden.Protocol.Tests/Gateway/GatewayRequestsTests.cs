@@ -25,6 +25,33 @@ public sealed class GatewayRequestsTests
     private const string CorporationGoalApi = "type.googleapis.com/eve_public.corporationgoal.api.";
 
     [Fact]
+    public void KnownUnimplementedAndUnknownClientRequestTypesKeepTheSameGatewayError()
+    {
+        using TestWorld world = new();
+        var gateway = world.Services.GetRequiredService<GatewayRequests>();
+        const string known = "eve_public.achievement.reward.api.GetUnclaimedRequest";
+        const string unknown = "eve_public.achievement.reward.api.GetunclaimedRequest";
+        Assert.True(GatewayRequests.IsKnownClientRequestType(known));
+        Assert.False(GatewayRequests.IsKnownClientRequestType(unknown));
+        Assert.False(GatewayRequests.IsKnownClientRequestType("eve_public.Request"));
+
+        foreach (string type in new[] { known, unknown })
+        {
+            var request = new Request
+            {
+                ApplicationInstanceUuid = ByteString.CopyFrom(1, 2, 3),
+                CorrelationUuid = ByteString.CopyFrom(4, 5, 6),
+                Payload = new Any { TypeUrl = $"type.googleapis.com/{type}", Value = ByteString.CopyFrom(0xff) },
+            };
+            var response = gateway.Handle(request);
+            Assert.Equal(501u, response.StatusCode);
+            Assert.Equal(request.ApplicationInstanceUuid, response.ApplicationInstanceUuid);
+            Assert.Equal(request.CorrelationUuid, response.CorrelationUuid);
+            Assert.Null(response.Payload);
+        }
+    }
+
+    [Fact]
     public void UnclaimedAchievementRewardsReturnAnEmptyPagedResponse()
     {
         using TestWorld world = new();

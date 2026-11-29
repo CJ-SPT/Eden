@@ -336,6 +336,22 @@ public sealed class PilotServicesTests
         Assert.Equal($"Unsupported local call eventLog.{method}", body[2]);
     }
 
+    [Fact]
+    public async Task KnownClientPlaceholderKeepsNativeDestinationErrorAndSessionContinues()
+    {
+        var packets = await ExchangeAsync(
+            42,
+            Request("charUnboundMgr", "UpdateCharacterBloodline", [1L]),
+            Request("machoNet", "GetTime", [])
+        );
+        Assert.Equal(2, packets.Count);
+        Assert.EndsWith(".ErrorResponse", packets[0].Name);
+        var body = BlueRead.Tuple(BlueRead.Tuple(packets[0].State, 14)[4], 3);
+        Assert.Equal(0, body[1]);
+        Assert.Equal("Unsupported local call charUnboundMgr.UpdateCharacterBloodline", body[2]);
+        Assert.IsType<long>(Result(packets[1]));
+    }
+
     private sealed class RejectingHandler : ISelectedPilotCallHandler
     {
         public PilotCallResult Call(

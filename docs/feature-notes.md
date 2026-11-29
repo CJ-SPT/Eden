@@ -572,4 +572,8 @@ dotnet run --no-build --artifacts-path artifacts/feature-tests --project src/Ede
 
 ## Protocol coverage
 
-The [client RPC inventory](client-routes/README.md) lists missing handler candidates and compatibility routes from inert inspection of pinned build 3662168. It includes sortable route lists, client call sites and a repeatable audit tool; dynamic calls and partial feature support still need review.
+Eden recognizes statically identified MachoNet routes from pinned build 3662168. Calls that reach the router's fallback
+retain the native unsupported-destination error and identify known routes in verbose diagnostics. The
+[client RPC inventory](client-routes/README.md) records missing handler candidates, compatibility routes and client call sites.
+The [public gateway inventory](client-routes/gateway.md) covers the client protobuf request types and their adapters.
+See the [route recognition record](protocol/compatibility.md#pinned-client-route-recognition-november-29-2026) for scope and verification.

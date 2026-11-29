@@ -225,9 +225,13 @@ internal sealed class PilotCallRouter(
                 return result;
             }
         }
-        return context.Selected && arguments is object?[] args
+        if (arguments is not object?[] args)
+        {
+            return PilotCallResult.Unsupported;
+        }
+        return context.Selected
             ? CallSelected(context, service, method, args, report, keywords)
-            : PilotCallResult.Unsupported;
+            : UnhandledClientRoutes.Reject(service, method, args, report);
     }
 
     private PilotCallResult CallSelected(
@@ -517,7 +521,7 @@ internal sealed class PilotCallRouter(
                 return result;
             }
         }
-        return PilotCallResult.Unsupported;
+        return UnhandledClientRoutes.Reject(service, method, args, report);
     }
 
     private static Dictionary<string, object?>? ServiceKeywords(Dictionary<string, object?>? keywords)
