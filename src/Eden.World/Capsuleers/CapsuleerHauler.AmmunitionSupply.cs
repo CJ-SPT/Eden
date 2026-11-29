@@ -6,7 +6,7 @@ namespace Eden.World.Capsuleers;
 
 internal sealed partial class CapsuleerHauler
 {
-    private bool TryCorporationSupply()
+    private bool TryCorporationSupply(bool reagentsOnly = false)
     {
         if (Live is not { } live || _operation.World is not EconomyTransaction world)
         {
@@ -67,10 +67,11 @@ internal sealed partial class CapsuleerHauler
         }
 
         var avoided = AvoidedSupplierSystems();
-        var collection =
-            ammunitionSupply.PlanFactoryCollection(world, catalog, live, Pilot, avoided, Now, Work)
-            ?? CapsuleerIndustry.PlanCollection(world, catalog, live, Pilot, avoided, Now)
-            ?? PlanRegionalStock(world, live, avoided);
+        var collection = reagentsOnly
+            ? PlanRegionalStock(world, live, avoided, reagentsOnly: true)
+            : ammunitionSupply.PlanFactoryCollection(world, catalog, live, Pilot, avoided, Now, Work)
+                ?? CapsuleerIndustry.PlanCollection(world, catalog, live, Pilot, avoided, Now)
+                ?? PlanRegionalStock(world, live, avoided);
         if (collection is null)
         {
             return false;
@@ -88,9 +89,11 @@ internal sealed partial class CapsuleerHauler
         return true;
     }
 
-    private HashSet<int> AvoidedSupplierSystems() =>
-        (Work.Routine?.Threats ?? [])
-            .Where(observed => observed.ExpiresAt > Work.ActiveTicks)
+    private HashSet<int> AvoidedSupplierSystems() => AvoidedSupplierSystems(Work);
+
+    private static HashSet<int> AvoidedSupplierSystems(HaulerProgress work) =>
+        (work.Routine?.Threats ?? [])
+            .Where(observed => observed.ExpiresAt > work.ActiveTicks)
             .Select(observed => observed.SystemId)
             .ToHashSet();
 

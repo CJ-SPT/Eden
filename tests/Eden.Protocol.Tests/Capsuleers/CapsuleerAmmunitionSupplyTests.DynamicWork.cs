@@ -15,6 +15,7 @@ using Eden.Server;
 using Eden.Server.Maintenance;
 using Eden.World.Capsuleers;
 using Eden.World.Catalog;
+using Eden.World.Configuration;
 using Eden.World.Corporations;
 using Eden.World.Docking;
 using Eden.World.Runtime;
@@ -134,8 +135,11 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
         });
     }
 
-    [Fact]
-    public async Task MinerRoamsAfterRestartAndReturnsToMiningWhenReserveDrops()
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task MinerRoamsAfterRestartAndReturnsToMiningWhenReserveDrops(bool unprofitableBid, bool unattended)
     {
         const int frigate = (int)TechOneHullType.Merlin;
         const int gun = (int)CombatWeaponType.GatlingRailgun75mm;
@@ -143,6 +147,20 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
         CapsuleerCorporationTests.PrepareExistingSave(fixture);
         PrepareCatalog(fixture);
         UseLocalOrders(fixture);
+        if (unattended)
+        {
+            var configuration = new WorldConfigurationStore(fixture.Database, fixture.Clock);
+            var startup = configuration.Read();
+            var draft = startup.Active.Draft;
+            configuration.Save(
+                startup.Generation,
+                draft with
+                {
+                    Settings = draft.Settings with { Capsuleers = draft.Settings.Capsuleers with { RoamPercent = 100 } },
+                },
+                "Use a deterministic roam chance for the unattended replay"
+            );
+        }
         using (CatalogDbContext catalog = new(fixture.Database.CatalogPath, writable: true))
         {
             const string security = "{\"securityStatus\":-0.2}";
@@ -157,6 +175,8 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
         long miner;
         long venture;
         long combat;
+        long? lowBid = null;
+        CapsuleerJob handoffJob;
         using (var host = ServerServices.Build(fixture.Database, fixture.Clock, liveWorld: true))
         {
             var live = host.GetRequiredService<LiveWorld>();
@@ -206,17 +226,28 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
                 AddStock(setup, miner, Depot, gun, 1);
                 // Keep two complete spare magazines in the hangar after normal launch resupply.
                 AddStock(setup, miner, Depot, Rules.ChargeType, 2_000);
-                setup.Add(
-                    new OwnedItem
-                    {
-                        Id = setup.NextItemId(),
-                        OwnerId = corporation,
-                        TypeId = Rules.ChargeType,
-                        LocationId = Depot,
-                        Quantity = 400,
-                        FlagId = CorporationStorageRules.MarketDeliveriesFlag,
-                    }
-                );
+                if (unprofitableBid)
+                {
+                    setup.Pilots.Find(Customer)!.ActiveShip.StationId = Depot;
+                    setup.Add(new PilotWallet { PilotId = Customer, Cents = 100_000_000 });
+                    AddStock(setup, miner, Depot, Rules.BlueprintType, 1);
+                    AddStock(setup, miner, Depot, Tritanium, 27);
+                    AddStock(setup, miner, Depot, Pyerite, 21);
+                }
+                else
+                {
+                    setup.Add(
+                        new OwnedItem
+                        {
+                            Id = setup.NextItemId(),
+                            OwnerId = corporation,
+                            TypeId = Rules.ChargeType,
+                            LocationId = Depot,
+                            Quantity = 400,
+                            FlagId = CorporationStorageRules.MarketDeliveriesFlag,
+                        }
+                    );
+                }
                 var pilot = host.GetRequiredService<SqliteWorld>().FindPilot(setup, CapsuleerCommunityStore.MinerAccountId, miner)!;
                 Assert.Equal(1, CapsuleerIndustry.ReadyHuntReplacements(setup, catalog, pilot, spare));
                 AddStock(setup, miner, Depot, gun, 1);
@@ -224,7 +255,17 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
                 Assert.Equal(spare.Id, CapsuleerWorkHulls.Find(setup, catalog, pilot, CapsuleerProfession.Combat, fixture.Clock.Now)?.Id);
                 setup.Commit();
             }
-            using var selected = host.GetRequiredService<IHumanPresence>().Select(Customer, Home);
+            if (unprofitableBid)
+            {
+                var market = host.GetRequiredService<IPersonalMarket>();
+                market.PlaceBuy(Customer, new(Depot, Rules.ChargeType, 1, 100, 7));
+                lowBid = Assert.Single(market.PersonalOrders(Customer)).Id;
+                using var evaluation = live.Economy.Begin(TransactionParticipants.None);
+                using CatalogDbContext catalog = new(fixture.Database.CatalogPath);
+                var pilot = host.GetRequiredService<SqliteWorld>().FindPilot(evaluation, CapsuleerCommunityStore.MinerAccountId, miner)!;
+                Assert.True(CapsuleerIndustry.HasWorkDemand(evaluation, catalog, pilot, fixture.Clock.Now, requireProductBlueprint: true));
+            }
+            using var selected = StartActivity(host);
             var scheduler = host.GetRequiredService<CapsuleerScheduler>();
             var worker = host.GetRequiredService<CapsuleerMaintenance>();
             for (int turn = 0; turn < 60 && !live.HaulerCheckpoints.ContainsKey(miner); turn++)
@@ -237,11 +278,13 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
             var handedOff = Assert.IsType<HaulerObservation>(scheduler.Hauler(miner));
             Assert.Equal(combat, handedOff.Pilot.ShipId);
             Assert.Null(handedOff.Pilot.Position);
+            handoffJob = Assert.Single(scheduler.Jobs(), job => job.PilotId == miner);
+            Assert.Equal((CapsuleerAction.Trade, handedOff.Work.DueTicks), (handoffJob.Action, handoffJob.DueTicks));
             Assert.Equal(
                 CapsuleerCareer.Hauling,
                 live.Economy.Read(world => CapsuleerCorporations.Organization(world, miner).ActiveWorker)
             );
-            selected.Dispose();
+            selected?.Dispose();
             await live.FlushAsync();
         }
 
@@ -249,7 +292,12 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
         var restored = reopened.GetRequiredService<LiveWorld>();
         var schedulerAfter = reopened.GetRequiredService<CapsuleerScheduler>();
         var maintenance = reopened.GetRequiredService<CapsuleerMaintenance>();
-        using var online = reopened.GetRequiredService<IHumanPresence>().Select(Customer, Home);
+        var savedJob = restored.Economy.Read(world => world.Set<SavedCapsuleerJob>().Find(miner)!);
+        Assert.Equal(
+            (handoffJob.Sequence, handoffJob.Action, handoffJob.DueTicks),
+            (savedJob.Sequence, savedJob.Action, savedJob.DueTicks)
+        );
+        using var online = StartActivity(reopened);
         for (int turn = 0; turn < 120 && restored.HaulerCheckpoints.GetValueOrDefault(miner)?.Work.Ratting?.Patrol is null; turn++)
         {
             fixture.Clock.Seconds++;
@@ -263,6 +311,13 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
         Assert.Equal(PatrolKind.Roam, patrol.Work.Ratting?.Patrol?.Kind);
         using (var stock = restored.Economy.Begin(TransactionParticipants.None))
         {
+            if (lowBid is long order)
+            {
+                Assert.Equal(100, stock.Set<SavedPersonalOrder>().Find(order)!.Remaining);
+                Assert.Empty(stock.Filter<IndustryJob>(job => job.PilotId == miner));
+                Assert.Equal(27, Stock(stock, miner, Depot, Tritanium));
+                Assert.Equal(21, Stock(stock, miner, Depot, Pyerite));
+            }
             var docked = Assert.IsType<Ship>(stock.Ships.Find(venture));
             Assert.Equal(miner, docked.OwnerId);
             Assert.Equal(Depot, docked.StationId);
@@ -296,5 +351,19 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
             Assert.Equal(CapsuleerCareer.Mining, CapsuleerCorporations.Organization(world, miner).ActiveWorker);
             return 0;
         });
+
+        IDisposable? StartActivity(ServiceProvider host)
+        {
+            var presence = host.GetRequiredService<IHumanPresence>();
+            if (!unattended)
+            {
+                return presence.Select(Customer, Home);
+            }
+            host.GetRequiredService<CapsuleerActivitySource>().StartUnattended();
+            var activity = presence.Read();
+            Assert.True(activity.Active);
+            Assert.Empty(activity.ActiveSystems);
+            return null;
+        }
     }
 }

@@ -7,9 +7,11 @@ using Eden.Gameplay.Structures;
 using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
 using Eden.World.Characters;
+using Eden.World.Combat;
 using Eden.World.Corporations;
 using Eden.World.Docking;
 using Eden.World.Fleets;
+using Eden.World.Propulsion;
 using Eden.World.Repair;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
@@ -170,7 +172,7 @@ internal sealed partial class PilotTranslocationStore(
                         TaskEvents.Undocked
                     );
                 }
-                else if (ship.Position.SystemId != target.System.Id && world is EconomyTransaction)
+                else if (world is EconomyTransaction && CrimewatchPersistence.System(catalog, ship) != target.System.Id)
                 {
                     CommandBurstStore.Clear(world, ship.Id);
                     PilotRemoteAssistanceStore.ClearForTravel(world, ship.Id, target.System.Id);
@@ -178,6 +180,7 @@ internal sealed partial class PilotTranslocationStore(
                 ship.Position.SystemId = target.System.Id;
                 (ship.Position.X, ship.Position.Y, ship.Position.Z) = (point.X, point.Y, point.Z);
             }
+            GateCloakPersistence.Cancel(world, ship.Id);
             ShipHeatPersistence.CancelForTravel(world, ship.Id);
             world.SaveChanges();
             var current = PilotFleetStore.Read(catalog, ship);

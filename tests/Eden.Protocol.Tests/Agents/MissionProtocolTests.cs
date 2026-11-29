@@ -208,6 +208,20 @@ public sealed class MissionProtocolTests
     }
 
     [Fact]
+    public void CourierTransportObjectiveUsesNullForMissingEndpointOwners()
+    {
+        using MissionFixture f = new(division: MissionRules.DistributionDivision);
+        var offer = f.Request();
+        Assert.Equal(MissionKind.Courier, offer.Kind);
+        var objectives = BlueRead.Fields(MissionFixture.Reply(f.Call($"@agent:{MissionFixture.AgentId}", "GetMissionObjectiveInfo", [])));
+        var transport = Assert.IsType<object?[]>(Assert.Single(Assert.IsType<List<object?>>(objectives["objectives"])));
+        Assert.Equal("transport", BlueMarshal.Text(transport[0]));
+        var values = Assert.IsType<object?[]>(transport[1]);
+        Assert.Null(values[0]);
+        Assert.Null(values[2]);
+    }
+
+    [Fact]
     public void OrdinaryAgentConversationProvidesNativeLocationHeaderAndEveryObjectiveStatusFlag()
     {
         using MissionFixture f = new(division: MissionRules.SecurityDivision);
@@ -543,6 +557,7 @@ public sealed class MissionProtocolTests
             var bookmark = BlueRead.Fields(Assert.IsType<BlueInstance>(value).State);
             Assert.Equal(offer.Agent.Id, bookmark["agentID"]);
             Assert.Equal(location, BlueMarshal.Text(bookmark["locationType"]));
+            Assert.Equal(location == "objective.source" ? 0L : 1L, bookmark["isAgentBase"]);
             Assert.Equal(0L, bookmark["locationNumber"]);
             Assert.Equal((long)itemId, bookmark["itemID"]);
             Assert.Equal((long)system, bookmark["locationID"]);

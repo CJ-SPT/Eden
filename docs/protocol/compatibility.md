@@ -8,6 +8,10 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Module, fitting and combat audit](#module-fitting-and-combat-audit)
+- [Third emulator bug audit](#third-emulator-bug-audit)
+- [Second emulator bug audit](#second-emulator-bug-audit)
+- [Emulator bug audit](#emulator-bug-audit)
 - [EVE.js comparison for account and station clone reads](#evejs-comparison-for-account-and-station-clone-reads)
 - [EVE.js comparison for map, character and dungeon routes](#evejs-comparison-for-map-character-and-dungeon-routes)
 - [In-game text for routine rejections](#in-game-text-for-routine-rejections)
@@ -16,6 +20,345 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Console logging cleanup (November 5, 2026)](#console-logging-cleanup-november-5-2026)
 - [Placeholder route implementation (November 4, 2026)](#placeholder-route-implementation-november-4-2026)
 - [Gameplay rejection dialogs, November 2, 2026](#gameplay-rejection-dialogs-november-2-2026)
+
+## Module, fitting and combat audit
+
+The audit started at Eden `7ac09a13` and fixed 13 defects. The topic records include the client call sites and
+reference implementation evidence.
+
+- [Capacitor booster cycle and reload HUD](fitting.md#capacitor-booster-cycle-and-reload-hud)
+- [Remote fit preview and fitting receipts](fitting.md#remote-fit-preview-and-fitting-receipts)
+- [Weapon bank grouping and ammunition holds](fitting.md#weapon-bank-grouping-and-ammunition-holds)
+- [Target cancellation, assistance and encounter damage accounting](combat.md#target-cancellation-assistance-and-encounter-damage-accounting)
+
+### Automated validation
+
+The focused selection matched 17 cases. On baseline `7ac09a13`, 16 cases reproduced the defects and the
+unmatched-engagement control passed in 13.33 seconds. All 17 cases passed with the fixes in 18.16 seconds.
+The adjacent selection recorded 447 passes in 299.23 seconds and exposed two outdated logistics-hull assertions.
+Both assertions also failed at `7ac09a13`. They now check the current admission policy while retaining the
+remote-assistance effect checks. The two corrected cases and 37 cargo-container cases passed in 20.50 seconds,
+bringing the combined adjacent coverage to 486 passing cases. The full suite was outside the selected filters.
+
+The final solution build took 51.32 seconds and finished with zero warnings or errors. `Format.ps1 -Check`
+passed in 88.64 seconds in the isolated verification worktree. The catalog setup and formatting policies
+passed 8 and 9 cases respectively.
+
+<details>
+<summary>Test filters</summary>
+
+Prefix each suffix with `Eden.Protocol.Tests.` and join the `FullyQualifiedName` selectors with `|`.
+The focused selection uses `=`.
+
+```text
+Ammunition.CapacitorBoosterTests.NativeBoosterReloadKeepsTheChargeHiddenUntilItsPaidWindowCompletes
+Ammunition.CapacitorBoosterTests.NativeBoosterCyclePublishesThePaidDurationWhenOverloadChanges
+Combat.WeaponBankTests.NativeWeaponGroupingChecksTheLoadedChargeTypeAndQuantity
+Combat.WeaponBankTests.LinkAllRetainsTheExistingWeaponBankMaster
+Combat.WeaponBankTests.NativePartialBankUnloadTreatsQuantityAsOneTotal
+Ammunition.AmmunitionTests.NativeManualReloadUsesTheNamedAmmunitionHoldAndPreservesItsCapacity
+Targeting.TargetingTests.RemovedSharedScanCannotTurnIntoALockWhileTheTargetIsStillVisible
+Combat.RemoteAssistanceTests.HighSecurityAssistanceToASuspectAppliesTheCriminalTimerAndSchedulesConcord
+Combat.RemoteAssistanceTests.OnlyLiveSharedEngagementsAllowAssistanceUnderFullSafety
+Exploration.AbyssalTests.ThreeRoomsRequireKillsAndReturnWithCheckpointedRewards
+Fittings.ApplyFittingTests.NativeGhostFittingReadsTheOwnedRemoteShipAndItsLoadedCharges
+Fittings.ApplyFittingTests.AvailableTurretSlotsReflectOccupiedHardpointsEvenWhenTheTurretIsOffline
+Fittings.ApplyFittingTests.FittingAUnitFromACustomVolumeStackPreservesItsVolumeAndReceipt
+```
+
+The adjacent selection uses `~`.
+
+```text
+Ammunition.
+Combat.WeaponBankTests
+Combat.PilotTurretTests
+Combat.PilotMissileTests
+Combat.PilotCombatTests
+Combat.RemoteAssistanceTests
+Combat.RemoteAssistanceRuleTests
+Combat.ConcordTests
+Targeting.TargetingTests
+Exploration.AbyssalTests
+Fittings.ApplyFittingTests
+Persistence.InactiveShipInventoryTests
+Thermal.RemainingModuleHeatTests
+Thermal.OverloadFittingTests
+Persistence.PassiveFittingTests
+Thermal.MissileHeatTests
+```
+
+The follow-up filter uses `=Combat.RemoteAssistanceTests.AdmittedLogisticsHullsHaveOperationalRemoteAssistanceSelectors`
+and `~Inventory.CargoContainerAssemblyTests`, with the same namespace prefix.
+
+</details>
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+1. Overheat a repeating capacitor booster and toggle heat off while it is cycling.
+2. Use the booster's last charge with auto-reload enabled. Watch the completed cycle, reload sweep, and new charge count.
+3. Use Ghost Fitting on an owned ship with loaded charges at a remote station.
+
+## Third emulator bug audit
+
+The third audit started at Eden `0ae8c93f` and fixed 13 defects. The topic records describe the behavioral changes and the
+related pinned-client, EVE.js and CCP evidence.
+
+- [Militia membership statistics and navy pursuit recovery](faction-warfare.md#militia-membership-statistics-and-navy-pursuit-recovery)
+- [Local Skyhook and resource system resolution](sovereignty.md#local-skyhook-and-resource-system-resolution)
+- [Salvage targets and repair drone safety](drones.md#salvage-targets-and-repair-drone-safety)
+- [Standup fighter tubes across operators](capital-logistics.md#standup-fighter-tubes-across-operators)
+- [Docked progression items and skill queue refresh](characters.md#docked-progression-items-and-skill-queue-refresh)
+- [CONCORD exchange location](industry.md#concord-exchange-location)
+- [Station repair for carried hulls and fittings](fitting.md#station-repair-for-carried-hulls-and-fittings)
+- [Fleet boosts during same-system translocation](navigation.md#fleet-boosts-during-same-system-translocation)
+
+### Automated validation
+
+The 13 exact-method selectors matched 17 cases. On baseline `0ae8c93f`, the 13 regressions failed and the four controls
+passed in 15.45 seconds. All 17 cases passed with the fixes in 20.05 seconds. A pre-existing loyalty store fixture still expected
+an overflow when an existing reward stack was full. The baseline reproduced that failure. The updated fixture verifies a separate
+reward stack, the original stack, both balances, the required items and a single payment receipt. Together with the
+`Market.LoyaltyStoreTests` class, the exact-method selection passed all 40 cases in 19.62 seconds.
+
+The broader affected-feature selection ran 671 cases in 408.35 seconds. Its only failure was the old loyalty fixture.
+The broader run passed all 644 cases outside that class, and the rerun passed all 27 cases in the updated loyalty class.
+
+The solution built with zero warnings or errors. The catalog setup policy (8 tests) and formatting policy (9 tests) passed.
+The full formatting check passed in an isolated checkout in 39.11 seconds, checking 3,342 files and the 140-column limit.
+
+<details>
+<summary>Test filters</summary>
+
+Prefix each suffix with `Eden.Protocol.Tests.` and join the `FullyQualifiedName` selectors with `|`.
+The exact-method selection uses `=`.
+
+```text
+Repair.RepairTests.StationRepairsUseTheLocationOfTheCarrierHoldingTheHull
+Flight.TranslocationTests.SameSystemTranslocationPreservesCommandBurstsAfterNpcUndock
+Sovereignty.SovereigntyResourceBoundaryTests.LocalSkyhooksUseTheDockedOrUndockSystemInsteadOfTheSavedNpcStation
+FactionWarfare.MilitiaProgressionTests.BiomassDropsMilitiaHeadcountsAndKeepsHistoricalActivityAcrossCheckpoint
+FactionWarfare.MilitiaNavyTests.PursuitWaitsAcrossReopenAndDeploysOnlyOneLiveWingPerGrid
+Persistence.ImplantTests.ProgressionItemsUseTheCurrentUpwellHangarInsteadOfThePreviousNpcStation
+PilotSessions.FreeSkillPointServiceTests.QueueSnapshotPublishesExternallyRemovedSkillsBeforeAcknowledgingTheRevision
+Market.LoyaltyStoreTests.RejectedConcordExchangesPreserveBothIssuerBalances
+FactionWarfare.MilitiaProgressionTests.DirectEnlistmentCountsThePilotWithoutEnlistingTheirCorporationInStatistics
+Combat.UtilityDroneIntegrationTests.AutomaticSalvageKeepsItsCycleOnTheAssignedWreckUntilItDisappears
+Combat.UtilityDroneIntegrationTests.SalvageDroneStartsWorkingAtTheResidentTractorPositionBeforeItIsCheckpointed
+Combat.UtilityDroneIntegrationTests.RepairDroneCancelsCleanlyWhenTheTargetDroneOwnerBecomesCriminalBeforeFirstCycle
+Structures.StandupFighterTests.ASecondStructureManagerCannotLoadAnOccupiedTubeUntilItsSquadronLands
+```
+
+The broader affected-feature selection uses `~`.
+
+```text
+Repair.RepairTests
+Flight.TranslocationTests
+Flight.TranslocationTargetTests
+Flight.GateCloakTests
+Sovereignty.SovereigntyResource
+FactionWarfare.MilitiaProgressionTests
+FactionWarfare.MilitiaNavyTests
+FactionWarfare.MilitiaEnlistmentTests
+FactionWarfare.MilitiaOrganizationTests
+Combat.UtilityDrone
+Combat.DroneEquipmentTests
+Structures.StandupFighterTests
+Flight.CapitalTravelTests.Archon
+Persistence.ImplantTests
+Persistence.PilotSkillBookTests
+Persistence.BoosterTests
+Persistence.BoosterTimingTests
+PilotSessions.BoosterServiceTests
+PilotSessions.FreeSkillPointServiceTests
+Market.LoyaltyStoreTests
+Market.LoyaltyStoreSkinLicenseTests
+PilotSessions.LoyaltyWalletServiceTests
+```
+
+</details>
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
+## Second emulator bug audit
+
+The second audit began at Eden `7efbc04d` and fixed 15 defects. The topic records preserve the behavioral changes,
+local EVE.js references and relevant pinned-client evidence for build 3662168.
+
+- [Abyssal cooperative admission and trace expiry](abyssal.md#cooperative-admission-and-exact-trace-expiry)
+- [Wormhole travel after NPC undock](wormholes.md#wormhole-travel-after-npc-undock)
+- [Lost probe reconnection](information.md#lost-probe-reconnection)
+- [NPC station contract hull location](contracts.md#npc-station-contract-hull-location)
+- [Customs access, tax quotes and transit routes](planetary.md#customs-access-tax-quotes-and-transit-routes)
+- [Calendar invite retention and retired mail participants](social.md#calendar-invite-retention-and-retired-mail-participants)
+- [Clone jump station cache updates](characters.md#clone-jump-station-cache-updates)
+- [Missile contact after undocking and disconnecting](combat.md#missile-contact-after-undocking-and-disconnecting)
+- [Ship insurance cancellation deadline](inventory.md#ship-insurance-cancellation-deadline)
+- [Interrupted checkpoint file recovery](performance.md#interrupted-checkpoint-file-recovery)
+
+### Automated validation
+
+The 16 exact-method selectors matched 18 cases. On baseline `7efbc04d`, 17 failed and the explicit-system
+missile control passed in 15.67 seconds. On the corrected revision, all 18 passed in 17.93 seconds.
+The solution built with zero warnings or errors. The 25 affected-feature selectors passed all 407 cases in 192.25 seconds.
+The Python catalog and formatting policy suites passed all 17 cases. The complete formatting and line-width checks passed in
+an isolated checkout in 37.66 seconds, including restore.
+
+<details>
+<summary>Test filters</summary>
+
+Prefix each suffix with `Eden.Protocol.Tests.` and join the `FullyQualifiedName` selectors with `|`.
+The exact-method selection uses `=`.
+
+```text
+Combat.PilotMissileTests.OfflineVictimRemainsHittableAndItsPvpDeadlineExtendsAtImpact
+Persistence.IncrementalCheckpointTests.StartupReclaimsAbandonedCheckpointFilesRegardlessOfCaptureMode
+Persistence.InsuranceTests.PolicyExpiresAtItsDeadlineEvenIfTheClientSendsACancelRequest
+PilotSessions.CalendarContactPolicyTests.ExistingBlockedInviteeDoesNotPreventRemovingAnotherGuest
+PilotSessions.JumpCloneServiceTests.NativeUnboardAndCloneJumpReplaceTheCapsuleAndReleaseOldStationReferencesBeforeTheSessionDelta
+PilotSessions.MailContactPolicyTests.BiomassedRecipientCannotReceivePaidRepliesToHistoricalMail
+PilotSessions.MailingListServiceTests.OwnerBiomassRetiresTheListAndPreservesHistoricalMessagesAcrossReopen
+Persistence.MailingListLifecycleTests.StartupRetiresLegacyMailingListsOwnedByBiomassedPilots
+Exploration.WormholeTravelTests.WormholeJumpAcceptsTheSystemInferredFromAnNpcStationUndock
+Exploration.AbyssalCooperativeTests.TraceOwnerCanStillEnterAfterAMateStartsTheRunAndAnotherDeploymentIsRejected
+Exploration.AbyssalTests.ExpiredAbyssalRunStopsAdvertisingItsTraceAndActiveStateBeforeSettlement
+Exploration.ProbeScanningTests.ReconnectReplaysAlreadyPublishedProbesWithoutConsumingMoreCharges
+PilotSessions.ContractServiceTests.NpcStationContractsExcludeHullsDockedAtUpwellStructures
+Planetary.PlanetaryProtocolTests.CustomsOfficeWindowAndLaunchpadTransfersWorkAwayFromShipCargoRange
+Planetary.PlanetaryProtocolTests.CustomsTransferWithAnOutdatedQuoteRequiresConfirmationAtTheNewRate
+Planetary.PlanetaryIndustryTests.SchematicChangesPreservePlanetaryTransitRoutes
+```
+
+The affected class selection uses `~`.
+
+```text
+Combat.PilotMissileTests
+Combat.CrimewatchTests
+Persistence.IncrementalCheckpointTests
+Persistence.LiveWorldTests
+Persistence.InsuranceTests
+PilotSessions.InsuranceServiceTests
+PilotSessions.CalendarContactPolicyTests
+PilotSessions.CalendarServiceTests
+Persistence.CalendarTests
+PilotSessions.JumpCloneServiceTests
+PilotSessions.MailContactPolicyTests
+PilotSessions.MailingListServiceTests
+Persistence.MailingListLifecycleTests
+Persistence.CharacterDeletionTests
+Exploration.Abyssal
+Exploration.WormholeTravelTests
+Exploration.WormholeLifecycleTests
+Exploration.ProbeScanningTests
+PilotSessions.ContractServiceTests
+PilotSessions.ContractAssetServiceTests
+Persistence.ContractAssetTests
+Planetary.PlanetaryProtocolTests
+Planetary.PlanetaryIndustryTests
+Planetary.CustomsConfigurationTests
+Planetary.PlanetaryConfigurationTests
+```
+
+</details>
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
+## Emulator bug audit
+
+The audit fixed 16 player-facing and host defects in Eden. The topic records explain the corrected behavior and preserve the
+relevant build 3662168 and EVE.js evidence.
+
+- [Launcher credential deadlines](startup.md#launcher-credential-deadlines)
+- [Maintenance and checkpoint failure isolation](performance.md#maintenance-and-checkpoint-failure-isolation)
+- [Market delivery and industry job corrections](industry.md#market-delivery-and-industry-job-corrections)
+- [Live organization mail and mailbox selection](social.md#live-organization-mail-and-mailbox-selection)
+- [Fleet departure and bridge notifications](fleets.md#fleet-departure-and-bridge-notifications)
+- [Cynosural cycles and travel restrictions](navigation.md#cynosural-cycles-and-travel-restrictions)
+
+### Automated validation
+
+Against the original `63ec0c4f` server, 23 of the 25 focused cases failed in 16.73 seconds. The two industry resume
+controls passed. All 25 cases passed against the corrected server in 22.48 seconds using the same exact-method selection.
+
+The solution built with zero warnings or errors. The 22-class follow-up filter passed 406 cases in 385.42 seconds,
+with one optional Rhea acquisition case skipped because `EDEN_CAPITAL_MARKET_CATALOG` was unset. This selection covered
+launcher authentication, checkpointing, industry and markets, corporation wallets, mail, fleets, flight and structures.
+The Python catalog and formatting policy suites passed all 17 cases.
+The full formatting and line-width checks passed in a clean checkout in 38.81 seconds, including restore. The working checkout
+contains a local `.artifacts` archive that CSharpier also scans.
+
+<details>
+<summary>Test filters</summary>
+
+Prefix each suffix with `Eden.Protocol.Tests.` and join the `FullyQualifiedName` selectors with `|`.
+The exact-method selection uses `=`.
+
+```text
+Launcher.LauncherAccountTests.RefreshedAccessExpiresAtTheRememberedSessionDeadline
+Launcher.LauncherApiTests.LaunchReplyReportsTheExactTicketDeadlineNearSessionExpiry
+Economy.EconomicLifecycleTests.FailedMarketDemandDoesNotBlockBeltRenewal
+Persistence.LiveWorldTests.SlowCheckpointStaysSuccessfulWhenTheLogSinkThrows
+Market.StandardMarketTests.StationAsksClearAfterUndockingWhileSystemAndRegionAsksRemain
+Market.CorporationMarketSaleTests.NativeCorporationSaleCreditsTheDivisionAndPreservesTheUnsoldStockAcrossCheckpoint
+Market.PersonalMarketTests.FullHangarStackDoesNotPreventDeliveryOfPurchasedItems
+Structures.StructureTests.ManufacturingUsesEngineeringBonusesAndPausesAtTheExactFuelDeadlineAcrossReopen
+PilotSessions.MailServiceTests.MissingReplacementMaskLeavesExistingMailLabelsIntact
+Alliances.AllianceSocialTests.AllianceMailSnapshotsRecipientsAndCalendarChecksLiveMembershipAcrossReopen
+PilotSessions.CooperativeFleetTests.FleetDepartureStillNotifiesClientAfterPendingEventsOverflow
+Flight.CapitalTravelTests.CovertMobileBeaconSupportsFleetPortalWithHostFuel
+Flight.CapitalTravelTests.JumpPortalPublishesAndRejectsRepeatActivationWithAnImplicitOriginSystem
+Flight.CapitalTravelTests.CynosuralFieldRemainsActiveWhenItsEmitterUndocksFromTheLocalStation
+Flight.CapitalTravelTests.MicroJumpSettlementHonorsPanicAppliedDuringSpool
+Flight.GateCloakTests.DeveloperTranslocationEndsGateCloakInSpaceAndWhenDocking
+```
+
+The class selection uses `~`.
+
+```text
+Launcher.LauncherAccountTests
+Launcher.LauncherApiTests
+Launcher.LoginTicketCheckpointTests
+Launcher.LauncherCleanupTests
+Launcher.PasswordConcurrencyTests
+Hosting.ServerServicesTests
+Persistence.LiveWorldTests
+Persistence.IncrementalCheckpointTests
+Economy.EconomicLifecycleTests
+Market.StandardMarketTests
+Market.PersonalMarketTests
+Market.CorporationMarketSaleTests
+Structures.StructureTests
+PilotSessions.CorporationWalletTests
+Industry.StarterProductionTests
+Alliances.AllianceSocialTests
+PilotSessions.MailServiceTests
+PilotSessions.MailArrivalContractTests
+PilotSessions.CooperativeFleetTests
+Flight.CapitalTravelTests
+Flight.GateCloakTests
+Flight.TypedFlightTests
+```
+
+</details>
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
 
 ## EVE.js comparison for account and station clone reads
 

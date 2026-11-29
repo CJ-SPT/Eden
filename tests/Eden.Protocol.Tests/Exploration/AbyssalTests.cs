@@ -1,3 +1,5 @@
+using Eden.Data.World.Characters;
+using Eden.Data.World.Combat;
 using Eden.Data.World.Combat.Npcs;
 using Eden.Data.World.Exploration;
 using Eden.Data.World.Inventory;
@@ -84,6 +86,29 @@ public sealed class AbyssalTests
             string service = router.ResolveService(context, [1L, (long)PilotLogin.NodeId, null, 0L], binding.Id);
             return Call(service, "ConeScan", Math.Tau, InformationRules.MaximumDirectionalRange, 1d, 0d, 0d);
         }
+    }
+
+    [Fact]
+    public void ExpiredAbyssalRunStopsAdvertisingItsTraceAndActiveStateBeforeSettlement()
+    {
+        using Fixture f = new();
+        Prepare(f);
+        int origin = f.Db.Store.FindPilot(1000001)!.SystemId;
+        long filament = f.Grant(AbyssalRules.TranquilDarkFilament, cargo: true);
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        var abyss = f.Db.Services.GetRequiredService<IAbyssalDeadspace>();
+        var run = abyss.Deploy(f.PilotId, f.ShipId, filament, AbyssalMode.Cruiser).Run;
+        f.Clock.AdvanceWallTime(TimeSpan.FromTicks(run.ExpiresAt - f.Clock.Now - 1));
+        Assert.Equal(AbyssalRules.Trace(run.Id), Assert.Single(abyss.Objects(origin)).Id);
+        Assert.Equal(run, abyss.Read(f.PilotId));
+
+        f.Clock.AdvanceWallTime(TimeSpan.FromTicks(1));
+
+        Assert.Empty(abyss.Objects(origin));
+        Assert.Null(abyss.Read(f.PilotId));
+        Assert.Equal((int)AbyssalStatus.Active, live.Economy.Inspect(world => world.Set<SavedAbyssalRun>().Find(run.Id)!.Status));
+        abyss.Advance();
+        Assert.Equal((int)AbyssalStatus.Failed, live.Economy.Inspect(world => world.Set<SavedAbyssalRun>().Find(run.Id)!.Status));
     }
 
     [Fact]
@@ -190,6 +215,7 @@ public sealed class AbyssalTests
             Assert.Equal(room == 2 ? origin.SystemId : run.SystemId, moved.Pilot.SystemId);
         }
         Assert.Null(abyss.Read(f.PilotId));
+        Assert.Equal(0, live.Economy.Inspect(world => world.Set<SavedCombatDamage>().Count()));
         await live.FlushAsync();
         using var disk = WorldConnections.FileConnection(f.Db.Path);
         using WorldDbContext saved = new(disk);
@@ -198,6 +224,7 @@ public sealed class AbyssalTests
         Assert.Equal(origin.SystemId, saved.Positions.Find(ship)!.SystemId);
         Assert.Equal(3, saved.Set<OwnedItem>().Where(i => i.LocationId == ship && i.TypeId == 56132).Sum(i => i.Quantity));
         Assert.Equal(3, saved.Set<WorldWreck>().Count());
+        Assert.Empty(saved.Set<SavedCombatDamage>());
         Assert.Equal(6, saved.Set<OwnedItem>().Where(i => i.LocationId == ship && i.TypeId == 48112).Sum(i => i.Quantity));
     }
 

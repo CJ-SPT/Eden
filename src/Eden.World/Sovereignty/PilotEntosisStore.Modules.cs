@@ -99,6 +99,37 @@ internal sealed partial class PilotEntosisStore
         _scoringLeases.TryGetValue(moduleId, out long? generation)
         && (generation is null || Live.CapsuleerActivity.Read() is { Active: true } activity && activity.Resumes == generation);
 
+    private IEnumerable<SavedEntosisCycle> LiveGridLinks(
+        WorldAction world,
+        CatalogDbContext catalog,
+        int system,
+        long grid,
+        long now,
+        int? alliance = null
+    )
+    {
+        var cycles = world.Filter<SavedEntosisCycle>(cycle => cycle.HubId == grid && cycle.SystemId == system);
+        if (alliance is int owner)
+        {
+            cycles = cycles.Where(cycle => cycle.AllianceId == owner);
+        }
+        if (!cycles.Any() || Target(world, system, grid) is not { } target)
+        {
+            return [];
+        }
+        return cycles
+            .AsEnumerable()
+            .Where(cycle =>
+                cycle.StartedAt <= now
+                && cycle.EndsAt > now
+                && cycle.Contributing
+                && CanScore(cycle.ModuleId)
+                && Valid(world, catalog, cycle, target)
+            );
+    }
+
+    private static bool CoversGrid(SavedEntosisCycle cycle, long now) => cycle.WarmupUntil <= now || !cycle.Stopping && cycle.Repeats > 0;
+
     private EntosisActivation Start(
         WorldAction world,
         CatalogDbContext catalog,

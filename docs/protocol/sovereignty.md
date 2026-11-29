@@ -2,6 +2,15 @@
 
 [Earlier sovereignty implementation record](https://github.com/CJ-SPT/Eden/blob/c31ac05af42c133567e203bb6859799c19af3852/docs/protocol/sovereignty.md)
 
+## Local skyhook and resource system resolution
+
+The pinned `eve_public.sovereignty.skyhook.api.GetAllLocal` reply now uses the active ship's resolved solar system for both
+its `solar_system` field and the local Skyhook rows. Docking at an Upwell structure uses that structure's system. NPC undock
+positions with an implicit system use the departure station's system. Local deployment and resource transfers use the
+same resolution while enforcing the existing in-space and range checks. Local EVE.js `sovModernState.js` (SHA-256 prefix
+`dd128ff4a953`) also reads the local Skyhook index using the active identity's solar system.
+[CCP Orbital Skyhook](https://support.eveonline.com/hc/en-us/articles/14339732733724-Orbital-Skyhook)
+
 ## Sovereignty hub custody after corporation departure
 
 A sovereignty claim belongs to the alliance. Hub management requires roles in the owning corporation. If that
@@ -117,9 +126,9 @@ and the courier returns to headquarters after any paid travel restriction ends.
 
 The route, cargo and deployed hub ID are checkpointed. A lost ship, unavailable hub or lost expedition authority clears
 or ends the assignment. Normal paid cycle reservations and capture progress survive a checkpoint, and an active scoring
-lease has to be acquired again. Bot scoring uses the human-activity generation so an empty server cannot finish a claim
-from a stale lease. The scope covers the first claim and return, with local equipment availability and funds determining
-admission. Defense and upkeep are tracked in the [bot development plan](../bot-development-plan.md).
+lease has to be acquired again. A pause invalidates the scoring lease. When unattended capsuleer activity is enabled,
+the [alliance review](alliances.md#autonomous-bot-alliances) and first expedition can advance with zero selected players.
+Local equipment availability and funds determine admission.
 
 Pinned build 3662168 supplies the Squall hull (81008), Entosis Link I (34593), hold rules and the hub's catalog capture
 duration. The existing EVE.js snapshot's neutral-versus-owned capture contract is recorded in
@@ -133,6 +142,9 @@ cases in 11.86 seconds including runner startup. It covers a real sell order for
 the Squall kit, infrastructure cargo across checkpoint reopen, reciprocal gate travel, neutral deployment, fuel payment,
 an empty-server interruption, ordinary claim settlement and the trip back to headquarters. Development corrected an
 artificial gate placed inside the fixture star and gave the return an operational dock stop for immediate settlement.
+
+The [November 28 unattended replay](alliances.md#autonomous-bot-alliances) confirms the first claim and return with zero
+selected players, followed by a paid response to a home disruption and command node, reagent delivery and invoice settlement.
 
 Tool and solution restore and the solution build passed with zero warnings and errors. The affected .NET selection
 passed 339 cases in 2 minutes 10 seconds. The `FullyQualifiedName~` filter combined `Eden.Protocol.Tests.Sovereignty`,
@@ -152,21 +164,24 @@ Follow a funded bot expedition through deployment and confirm the owner changes 
 
 ## Bot home defense and upkeep
 
-A bot alliance treats its earliest current claim as home. One fitted capsuleer can stay docked at the executor's
-headquarters between assignments. On a docked review, a funded pilot can respond to a live hostile link or remaining
-disruption at the home hub. During a campaign it can take a reachable command node associated with that hub, prioritizing
-nodes nearest to attacker control. The pilot uses ordinary travel, target locks, fuel, capacitor and Entosis cycles.
-Departure and each on-grid action verify the current owner and target. Paid travel restrictions still apply on retreat.
-The owning alliance's defense updates the existing hub or campaign score, including normal contention and reinforcement rules.
+A bot alliance uses its earliest current claim as home for border strategy. Docked pilots review hubs and campaign nodes
+across all of the alliance's holdings. They prioritize live hostile links, then claims nearer to defeat and targets nearer
+to attacker control. A reachable objective reserves one outbound defender. Other available pilots can respond to different
+objectives while defense, claim, attack or supply expeditions are underway. Saved assignments retain reservations across
+restart. One fitted pilot can stand by at the executor's headquarters between assignments.
+
+Defenders use ordinary travel, target locks, fuel, capacitor and Entosis. A node requires a route to its physical system
+and continued ownership of the claim it represents. Departure and each on-grid action revalidate the objective. Paid
+travel restrictions apply on retreat. Defenders update the native hub or campaign score through the existing contention
+and reinforcement rules. [CCP command-node events](https://support.eveonline.com/hc/en-us/articles/203728981-Command-Nodes-Event)
 
 The executor uses the existing recurring alliance invoice and designated wallet division. The bot review enables the
 native maintenance default for existing bot alliances with a claim and respects any explicit billing preference.
 Defensive outfitting and local reagent purchases retain one monthly alliance reserve. When a configured home upgrade's
 reagents run below its remaining startup cost plus two hours of consumption, a courier can purchase and carry stock toward
-startup plus four hours. The home corporation's Station Manager deposits real cargo through the native fuel ledger, and
-existing power, workforce, startup and hourly rules govern runtime. A bare hub has no reagent budget. Upgrade installation
-and Skyhook deployment remain ordinary corporation actions. The response covers the home claim. Additional claims and
-offensive campaigns remain in the [bot development plan](../bot-development-plan.md).
+startup plus four hours. A reachable hub with configured upgrades can receive deliveries if the executor corporation
+owns it. Its Station Manager deposits the cargo through the native fuel ledger, and power, workforce, startup and hourly
+rules govern runtime. Upgrade installation and Skyhook deployment remain ordinary corporation actions.
 
 Build 3662168's command node (34832) has a catalog radius of 243 m and omits a dogma signature. The resident signature
 read falls back to the physical radius for this type, so both player and bot targeting can use the ordinary lock timer.
@@ -191,6 +206,26 @@ passed 331 cases in 2 minutes 12 seconds. The `FullyQualifiedName~` filter combi
 `CapsuleerAmmunitionSupplyTests`, `TargetingTests`, `CorporationFinancialPanelTests`, `CorporationWalletTests`,
 `PersonalMarketTests` and `Eden.Protocol.Tests.Market.ResidentEconomyTests`. Both Python policy suites passed (8 and 9 cases).
 
+The exact `FullyQualifiedName=` selection for the three methods below passed seven cases in 29.49 seconds after
+a 10.19-second build. All three methods belong to `Eden.Protocol.Tests.Capsuleers.CapsuleerAllianceTests`.
+
+- `UnattendedDefendersProtectLaterClaimAndDivideCampaignNodesAcrossRestart`
+- `FundedRivalsContestAnOwnedHubUnattendedAcrossRestart`
+- `FundedAllianceStagesOneHubAcrossRestartForAnUnobservedClaimableSystem`
+
+The new unattended fixture stages disruption on the later of two claims and observes a paid defender restore the hub.
+It then stages a campaign for that claim with one node in each system. The first outbound assignment survives a
+checkpoint. A second pilot takes the other node, and both pay for overlapping cycles. The campaign reaches native
+defender victory and both holdings survive. Using pre-owned headquarters stock, a courier fuels the later hub's
+configured upgrade and settles startup with four hours of reagent remaining.
+
+The broader `FullyQualifiedName~` selection passed 408 cases in 178.13 seconds. It combined `CapsuleerAllianceTests`,
+`CapsuleerCorporationTests`, `Eden.Protocol.Tests.Alliances`, `Eden.Protocol.Tests.Sovereignty`, `CapsuleerMaintenanceTests`,
+`CapsuleerPopulationSettingsTests`, `RegionalConflictTests`, `RegionalConflictWorldTests`, `CapsuleerTrafficNavigationTests`,
+`TargetingTests` and `PersonalMarketTests`. The solution built in 0.72 seconds with zero warnings or errors. All 17 Python
+policy cases passed in 1.75 seconds. Formatting and whitespace checks passed with the local recovery archive excluded
+from CSharpier.
+
 ### Live acceptance
 
 Not performed. Agent client testing is disabled.
@@ -198,6 +233,561 @@ Not performed. Agent client testing is disabled.
 ### Optional maintainer checks
 
 Observe a funded guard dispatch during a home-system disruption and check the defense score in the sovereignty UI.
+
+## Regional stock for sovereignty reagents
+
+A configured hub can request regional reagent stock when its native fuel ledger falls below the reorder threshold.
+The executor considers holdings owned by its corporation that a courier can reach under the normal route policy.
+The request accounts for matching fuel already in transit, corporate stock at headquarters, and the ordinary open
+orders and production used by regional stock planning.
+
+Couriers quote available volume and prices from real supplier listings, including listings in another station in the same
+region. The route, cargo, market budget, dues reserve and current executor checks still apply. Purchased reagents travel
+as paid corporate freight to headquarters. A hub courier can load a partial quantity from personal stock, corporate
+deliveries and available local asks. A viable reagent trip can take priority over an idle defense standby assignment.
+
+At the hub, the structure manager deposits the owned cargo through the existing inventory and sovereignty owner.
+That owner applies startup consumption and upgrade allocation. The pinned build 3662168 catalog supplies the upgrade
+requirements. EVE.js 261108.1 `server/src/services/sovereignty/sovHubFuelDeposit.js` verifies owned reagent cargo and
+records the debit before crediting the hub. Regional sourcing and reorder quantities are Eden bot policy.
+[CCP Sovereignty Hub](https://support.eveonline.com/hc/en-us/articles/14339751569436-Sovereignty-Hub) ·
+[CCP Orbital Skyhook](https://support.eveonline.com/hc/en-us/articles/14339732733724-Orbital-Skyhook)
+
+### Automated validation
+
+`CapsuleerAllianceTests.SecondaryHubReceivesPaidRegionalReagentsAcrossRestart` passed in 10.10 seconds of test time
+after a 6.25-second feature build. The unattended replay exercises a reserve-only refusal, a partial purchase of 62,615
+units from a same-region supplier, resumed freight after a checkpoint and loading one locally held unit. It asserts one
+market purchase, native startup fuel consumption at the secondary hub, both claims retained and one monthly dues debit.
+
+The combined filter passed 94 cases in 100.19 seconds after a 1.22-second feature build. It covered `CapsuleerAllianceTests`,
+`CapsuleerTrafficNavigationTests`, `CapsuleerMaintenanceTests`, `CorporationMarketPurchaseTests`, `SovereigntyResourceRulesTests`,
+`SovereigntyResourceBoundaryTests`, `SovereigntyResourceProtocolTests`, `SovereigntyUpgradeTests`, and these methods:
+
+- `BotFundsRegionalKitOrdersAndHaulsManufacturedStockAcrossRestarts`
+- `RegionalTradePaysForTwoLossesWithBountyTaxAndProductionMargin`
+- `CourierTakesFundedFactoryWorkAndFillsTheOrderAfterRestart`
+- `BotSupplySeedsOnlyRequestedTypesAndRestartPrunesUnusedOffers`
+
+The solution build, both Python policy suites (8 catalog and 9 formatting cases), and the repository formatter check passed.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
+## Entosis replacement and fuel stock
+
+The headquarters fleet reserve includes Strontium Clathrates for an online Entosis fit or a verified recent loss of
+one. A defender short of the required fuel can take ordinary supply or other docked work. Regional freight checks
+reachable suppliers and carries paid stock to the corporation's Market Deliveries. An Entosis fuel trip buys the
+quantity available at its approved limit. The executor's purchases retain its monthly alliance dues reserve, with
+affordability checked again at the supplier. Purchased cargo and the route use the existing freight checkpoint.
+
+Expedition outfitting combines the pilot's hangar, owned corporate stock and local market purchases. A fitted defense
+Squall can refuel with its existing link. Outfitting prefers a spare cycle and can use the exact minimum when stock or
+cargo space is tight. A lost ship's assignment is released by the normal ship-loss path, so a fueled pilot can take a current
+objective. Replacement and return continue through ordinary docking, fitting and paid Entosis.
+
+Build 3662168 supplies the fuel type and quantity through Entosis dogma. The EVE.js 261108.1
+`entosisLinkRuntime.js` reference delegates locking, capacitor and fuel payment to its module runtime. The inspected
+file has SHA-256 `afe03a1e9e0fa1525aa56a4d3782ef4e91ba06e509a49ce15803e3d1732e1d1d`.
+[CCP Entosis Link](https://support.eveonline.com/hc/en-us/articles/203729281-Entosis-Link) ·
+[UniWiki Entosis Link](https://wiki.eveuniversity.org/Entosis_Link)
+
+### Automated validation
+
+`LostDefenderReplenishesAllianceFromRegionalFuelAcrossRestart` destroys a defender during its first paid cycle on
+the newer of two held claims. The regional planner declines the trip with only dues in the treasury. After funding,
+the backup requests four units, buys the three units a player offers, and pays the native broker fee. The world
+reopens with the paid cargo in flight. The backup delivers it, withdraws the required fuel, restores the contested hub
+with its original ship, and returns to headquarters. Both claims survive, the treasury retains dues, and the seller
+fills a single order with zero human pilots selected during the replay.
+
+The exact `CapsuleerAllianceTests` methods were `LostDefenderReplenishesAllianceFromRegionalFuelAcrossRestart`,
+`UnattendedDefendersProtectLaterClaimAndDivideCampaignNodesAcrossRestart`, `FundedRivalsContestAnOwnedHubUnattendedAcrossRestart`,
+and `FundedAllianceStagesOneHubAcrossRestartForAnUnobservedClaimableSystem`. All eight cases passed on the final
+revision in 40.76 seconds. The isolated solution build took 15.54 seconds with zero warnings or errors.
+
+The final focused filter passed 389 cases in 246.08 seconds. It selected the `Sovereignty` and `Alliances` test
+namespaces plus `CapsuleerAllianceTests`, `CapsuleerAmmunitionSupplyTests`, `PersonalMarketTests`, `PilotCombatTests`
+and `CapsuleCombatTests`. The two Python policy suites passed 17 cases. Formatting and whitespace checks passed
+with the local recovery archive excluded from CSharpier.
+
+### Live acceptance
+
+Not performed. Agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
+## Sovereignty standby readiness
+
+An executor's headquarters guard needs a route to a held hub, an online Entosis link, and enough cargo fuel for the link's
+native warmup and a full hub defense. The route uses the fitted hull, permitted work regions and the pilot's threat memory.
+Standby rechecks the saved guard's active ship, dock, route and fuel. A pilot can yield the post to a ready colleague or leave
+it for ordinary work when no affordable or owned fuel can bring the fit to readiness.
+
+The guard can top up its fitted ship even when the held hubs are quiet. It draws on its hangar and the corporation's paid
+stock before quoting the local market. Corporate buys retain the alliance dues reserve. When fuel is unavailable locally,
+the usual paid regional freight can collect it. Delivery, withdrawal, and guard selection use the resident world and existing
+checkpoints. Active defense still takes priority over standby.
+
+Build 3662168 supplies the defense duration and fitted link characteristics. The EVE.js 261108.1 reference assigns fuel
+consumption to the ordinary module runtime, as recorded in [Entosis replacement and fuel stock](#entosis-replacement-and-fuel-stock).
+[CCP Entosis Link](https://support.eveonline.com/hc/en-us/articles/203729281-Entosis-Link) ·
+[UniWiki Entosis Link](https://wiki.eveuniversity.org/Entosis_Link)
+
+### Automated validation
+
+The exact `CapsuleerAllianceTests.DryGuardStocksFuelWhileClaimsAreQuietAndRespondsAcrossRestart` replay passed in
+10.88 seconds after a 13.95-second feature build. It opens a saved standby assignment with zero fuel and both holdings
+secure. The pilot clears the assignment, pays once for four units and their broker fee, and hauls the fuel to headquarters.
+The same fitted ship loads enough for standby while both hubs are still quiet. After reopening again, a new disruption
+sends that ship to the later claim. The first paid cycle consumes cargo, the hub recovers, both claims survive, and the
+corporation keeps its dues reserve with no second purchase. Zero human pilots were selected.
+
+The dry guard and `LostDefenderReplenishesAllianceFromRegionalFuelAcrossRestart` passed together in 14.21 seconds.
+The loss replay verifies the backup docks at headquarters, clears its completed expedition, and stays available for
+ordinary work when fuel is too low for standby. The final solution build took 0.80 seconds with zero warnings or errors.
+
+The final focused filter passed 314 cases in 124.73 seconds after a 6.52-second build. It selected `Sovereignty` and
+`Alliances`, `CapsuleerAllianceTests`, `CapsuleerPopulationSettingsTests`, `CapsuleerMaintenanceTests`,
+`BotFundsRegionalKitOrdersAndHaulsManufacturedStockAcrossRestarts`, and `PersonalMarketTests`. The two Python policy
+suites passed 17 cases. Formatting and whitespace checks passed with the local recovery archive excluded from CSharpier.
+
+### Live acceptance
+
+Not performed. Agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
+## Allied Entosis coverage for bot defenders
+
+When an alliance pilot already has a live Entosis link on a hub or campaign node, bot couriers can take other
+defensive objectives. A paid scoring cycle covers its exact grid through its deadline. A paid warmup covers the grid
+when the link is scheduled to repeat. The planner uses the native lease, lock, range, fit, ship and alliance checks.
+
+An unpaid courier checks for coverage between travel legs and again before it uses the link. If another pilot covers
+the grid, the courier returns on its saved route and considers the remaining objectives at headquarters. A courier
+which has already paid for a valid cycle finishes it. Regional combat screens still respond to the underlying contest.
+
+The pinned build 3662168 sovereignty owner advances capture by side. The EVE.js 261108.1
+`server/src/space/modules/entosisLinkRuntime.js` validates a link and its lock before scoring. Its
+`server/src/services/sovereignty/sovCampaignState.js` groups scoring links by defender or attacker on each target.
+Eden uses those native behaviors to guide courier assignments. [CCP Entosis Link](https://support.eveonline.com/hc/en-us/articles/203729281-Entosis-Link)
+
+### Automated validation
+
+The final exact method selection passed four cases in 14.22 seconds after a 7.82-second build. It selected
+`UnattendedDefenderYieldsCampaignNodeCoveredByAnAlliedPaidLink`, `UnattendedDefendersProtectLaterClaimAndDivideCampaignNodesAcrossRestart`,
+and `DefensiveCoverageFollowsTheLivePaidCycleAndNativeLock`.
+
+In both handoff replays, the allied pilot paid for and kept its link on the urgent node. The bot paid for the alternative
+node. When the bot had already departed, it turned back from the intermediate system before taking the second gate or
+spending fuel on the covered objective. Both claims stayed held. The native coverage test exercised a single-cycle
+warmup, a repeating warmup, an already-paid cycle and lost target locks.
+
+The broader selection passed 95 cases in 75.34 seconds after a 1.31-second build before the final two-jump assertion.
+It covered `CapsuleerAllianceTests`, `SovereigntyCampaignTests`, `SovereigntyWarfareRulesTests`,
+`SovereigntyWarfareBoundaryTests`, `EntosisBoundaryTests`, `CapsuleerTrafficNavigationTests`, `CapsuleerMaintenanceTests`
+and the regional screen replay. The solution build took 1.09 seconds with zero warnings or errors. The catalog setup
+and formatting policy suites passed all 17 cases.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
+## Bot attacks on rival sovereignty
+
+With **Regional conflicts** and **Start new sovereignty claims** enabled, a bot executor that already holds territory
+can send an available Entosis pilot against a reachable rival claim within three jumps of headquarters. An active war
+or negative alliance standing qualifies a rival. With neutral or unset standing, ordinary gate adjacency between any
+held claim and a foreign bot alliance's claim creates a border rivalry. Positive standing prevents that fallback.
+The executor retains a monthly dues reserve and avoids routes through systems the pilot has recently marked dangerous.
+The pilot uses its fitted link and fuel or buys missing supplies through normal market orders.
+
+The planner prefers reachable command nodes in an active rival campaign. The executor sends one pilot per target and
+can attack several owned hubs or command nodes when qualified ships are available. Attacking an undamaged hub requires
+an open vulnerability window with time for travel and warmup. Attackers carry enough fuel for the current score and
+activity defense multiplier. The home claim and the expected rival alliance, hub and destination survive checkpoint
+reopen. The alliance counts saved expeditions before its pilots resume. The pilot revalidates the objective before
+engaging. Paid cycles and scoring leases follow the same rules as first claims and defense. Home response can dispatch
+another available pilot while an attacker is away.
+
+Paid attacker and defender links can block each other's progress. Native reinforcement sets the campaign deadline,
+and native command-node completion updates the campaign score. An attacker victory destroys the rival hub and opens
+the system for a new claim. The rules follow the existing build 3662168 warfare implementation and the EVE.js
+261108.1 `entosisLinkRuntime.js` reference recorded in [first-claim procurement](alliances.md#first-claim-hub-procurement).
+[CCP Entosis Link](https://support.eveonline.com/hc/en-us/articles/203729281-Entosis-Link) ·
+[UniWiki sovereignty warfare](https://wiki.eveuniversity.org/Sovereignty_Hub#Capturing_existing_structures)
+
+### Automated validation
+
+The exact `FullyQualifiedName=Eden.Protocol.Tests.Capsuleers.CapsuleerAllianceTests.FundedRivalsContestAnOwnedHubUnattendedAcrossRestart`
+filter passed both cases in 18.98 seconds after a 6.74-second build. With zero selected players, a two-corporation alliance
+attacks a three-corporation defender. The fixture checks the dues reserve and friendly standing before departure, then
+reopens an outbound assignment. One replay uses hostile standing and observes both paid links block the hub score.
+The neutral-border replay follows native reinforcement and reopens the command-node campaign at its saved deadline.
+At a defense multiplier of three, the available pilots pay for overlapping cycles on different nodes, destroy the rival
+hub and remove its claim. The original home claim stays held throughout the campaign.
+
+The broader `FullyQualifiedName~` selection passed 379 cases in 169.42 seconds. It combined `CapsuleerAllianceTests`,
+`CapsuleerCorporationTests`, `Eden.Protocol.Tests.Alliances`, `Eden.Protocol.Tests.Sovereignty`, `CapsuleerMaintenanceTests`,
+`CapsuleerPopulationSettingsTests`, `RegionalConflictTests`, `RegionalConflictWorldTests`,
+`CapsuleerTrafficNavigationTests` and `TargetingTests`. The final solution build took 0.87 seconds with zero warnings or
+errors. Both Python policy suites passed all 17 cases in 2.05 seconds. Formatting and whitespace checks passed with the
+local recovery archive excluded from CSharpier.
+
+### Live acceptance
+
+Not performed. Agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
+## Choosing rival sovereignty objectives
+
+The executor compares eligible targets using usable routes, the fitted link's duration, the ship's fuel and the native
+remaining score. Command nodes keep priority, and each outbound raider reserves its exact target. Within
+each priority, the planner prefers a ship that can depart on its current fit and fuel. It weighs live Entosis activity
+and estimates completion from route length, warmup and scoring time, using the hub or campaign's defense multiplier. Fuel needed,
+system ID and target ID resolve ties. If a fit needs supplies, the ordinary market and dues checks still govern the purchase.
+
+For an undamaged hub the vulnerability window must have room for approach and warmup. A disrupted hub retains its native
+overtime admission. Command nodes use the multiplier of their campaign's source system. The estimate assumes uncontested
+scoring; paid opposing links and later changes to the route or claim still affect the actual expedition. Build 3662168
+supplies the native time and score inputs. The EVE.js 261108.1 link runtime uses separate scoring entry points for owned hubs
+and command nodes, as recorded in [Entosis replacement and fuel stock](#entosis-replacement-and-fuel-stock).
+[CCP vulnerability windows](https://support.eveonline.com/hc/en-us/articles/203728711-Vulnerability-Window) ·
+[CCP command-node events](https://support.eveonline.com/hc/en-us/articles/203728981-Command-Nodes-Event) ·
+[UniWiki activity defense multiplier](https://wiki.eveuniversity.org/Sovereignty_Hub#Activity_Defense_Multiplier)
+
+### Automated validation
+
+The exact `CapsuleerAllianceTests.FundedRivalRaiderChoosesLowerDefenseHubAcrossRestart` replay passed in 12.28 seconds
+after an 8.98-second build. Two rival hubs start undamaged, with equal routes and open vulnerability windows. The raider
+has enough fuel for either. The first hub in catalog order has a higher native defense multiplier due to local activity.
+The raider chooses the lower-defense hub, resumes its outbound assignment after reopening, and pays native Entosis cycles
+until the chosen hub enters reinforcement. The stronger hub remains undamaged, both rival claims are still held at
+reinforcement, and the attacking corporation's balance stays at its dues reserve. Zero human pilots were selected.
+
+The focused filter passed 342 cases in 160.66 seconds after a 1.93-second build. It selected `CapsuleerAllianceTests`,
+the `Sovereignty` and `Alliances` test namespaces, `RegionalConflictTests`, `RegionalConflictWorldTests`,
+`CapsuleerTrafficNavigationTests`, and `CapsuleerMaintenanceTests`. The solution built in 0.86 seconds with zero warnings
+or errors. Both Python policy suites passed all 17 cases. Formatting and whitespace checks passed with the local recovery
+archive excluded from CSharpier.
+
+### Live acceptance
+
+Not performed. Agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
+## Concurrent attacks on rival sovereignty objectives
+
+Each outbound expedition reserves its saved hub or command node. A fitted pilot can respond to a separate vulnerable
+hub or a node from another campaign while that expedition is underway. A returning raider releases its reservation.
+The executor reads both resident work and saved checkpoints, so reopening the world preserves outbound reservations.
+
+Each launch still checks the route, current vulnerability, fitted fuel and corporation dues reserve. Home defense
+retains priority. The pinned build 3662168 scoring owner advances each target independently and counts presence by side.
+The EVE.js 261108.1 `server/src/services/sovereignty/sovCampaignState.js` reference also keeps link state per target and
+derives the scoring team from the links on that target. [CCP Entosis Link](https://support.eveonline.com/hc/en-us/articles/203729281-Entosis-Link) ·
+[CCP command-node events](https://support.eveonline.com/hc/en-us/articles/203728981-Command-Nodes-Event)
+
+### Automated validation
+
+The exact `CapsuleerAllianceTests.FundedRaiderWingReservesSeparateRivalHubsAcrossRestart` method filter passed one case
+in 11.48 seconds after a 14.67-second build. The first raider reserved the lower-defense hub before checkpointing,
+and a second raider took the other hub after reopening. Both paid native links advanced their hub scores during
+overlapping cycles. The third fitted pilot took home defense standby without spending fuel. Both defender claims,
+the attacker's home claim and the corporation's dues reserve remained intact. Zero human pilots were selected.
+
+The focused `FullyQualifiedName~` selection passed 36 cases in 50.36 seconds after a 1.32-second build. It covered
+owned-hub attack, target ranking, parallel reservation, border loss, interceptor response, multi-node defense, guard
+fuel stocking and replacement, first-claim staging, and the regional screen replay. It also included
+`SovereigntyCampaignTests`, `SovereigntyWarfareRulesTests`, and `SovereigntyWarfareBoundaryTests`. The solution built
+in 0.81 seconds with zero warnings or errors. The catalog setup and formatting policy suites passed 17 cases.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
+## Live Entosis coverage and opposition for raiders
+
+The executor checks live paid links on each eligible grid. A same-alliance attacker covers the grid during scoring
+or a warmup scheduled to repeat. An unpaid raider checks coverage between travel legs and before activating the link.
+If covered, it returns on its saved route and can take another assignment. A valid paid cycle finishes through its
+existing deadline.
+
+For a command node, a manual allied link can cover the assignment once the alliance has a campaign contribution on
+record. Before then, the executor prefers an otherwise comparable node where its pilot can contribute independently.
+It can still send a pilot to score alongside the manual link. An unrelated attacking alliance shares the native attack rate
+and earns its own contributions. Eden records an autonomous contribution only when a bot's valid scoring cycle
+reaches native node completion.
+
+The planner prefers goals without a scoring defender within the same target and fit-readiness priorities. A defended
+grid stays eligible, including when it is the only reachable objective. The pinned build 3662168 rules and the EVE.js
+261108.1 `server/src/services/sovereignty/sovCampaignState.js` reference both group active scoring links by side on
+each grid. [CCP Entosis Link](https://support.eveonline.com/hc/en-us/articles/203729281-Entosis-Link) ·
+[CCP command-node events](https://support.eveonline.com/hc/en-us/articles/203728981-Command-Nodes-Event)
+
+### Automated validation
+
+The exact method filters for `UnattendedRaiderChoosesAnotherHubWhenAnAlliedLinkAlreadyAttacks`,
+`UnattendedRaiderPrefersAnUndefendedRivalHubWhenAvailable` and `RivalAttackReadsLiveSidesAndPreservesBotCampaignCredit`
+passed five cases in 18.65 seconds after a 6.57-second build. The hub replays verified native fuel and locks when an
+allied link was already scoring, when an allied warmup began after departure, and when a defender was already scoring.
+The late raider returned before paying and spent fuel on the alternative. With no alternative, the raider paid to
+attack the defended hub. The command-node replay verified warmup and scoring, independent attack alliances,
+the campaign credit rule and immediate release of coverage after lock loss.
+
+The broader selection passed 103 cases in 88.75 seconds after a 1.28-second build. It covered `CapsuleerAllianceTests`,
+`SovereigntyCampaignTests`, `SovereigntyWarfareRulesTests`, `SovereigntyWarfareBoundaryTests`, `EntosisBoundaryTests`,
+`EntosisCaptureTests`, `CapsuleerTrafficNavigationTests`, `CapsuleerMaintenanceTests` and the regional screen replay.
+The solution built in 0.79 seconds with zero warnings or errors. The catalog and formatting policy suites passed
+all 17 cases.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
+## Attacks across new sovereignty borders
+
+Eden's neutral-rivalry policy matches the rival claim against every system the attacking alliance holds. It uses
+reciprocal stargates backed by static gate objects. If several holdings border the same target, the oldest qualifying
+claim supplies the attack's saved home system, with system ID breaking ties. Active wars and negative standing can
+qualify a target independently of the border, while positive standing disables the neutral fallback.
+
+The courier starts and ends its route at headquarters. The saved claim establishes the border and is checked again at
+the destination and before Entosis activation or renewal. If that holding falls, the expedition returns and any paid
+cycle settles through the existing Entosis path. Each command-node expedition also retains the rival hub as its campaign
+identity. The saved expedition format continues to use its existing home-system field.
+
+Build 3662168 supplies the gate and sovereignty records. The EVE.js 261108.1 `resolveOwnedHubTarget` reference checks
+that the target is the held hub and belongs to the current defender. Eden uses the border when planning bot work and
+leaves the ordinary Entosis eligibility and scoring to the sovereignty runtime.
+[CCP Sovereignty Hub](https://support.eveonline.com/hc/en-us/articles/14339751569436-Sovereignty-Hub) ·
+[UniWiki sovereignty](https://wiki.eveuniversity.org/Sovereignty_Hub)
+
+### Automated validation
+
+The exact `CapsuleerAllianceTests.NeutralRaiderUsesNewFrontierAndReturnsWhenItIsLostAcrossRestart` replay passed
+in 11.59 seconds after a 9.23-second build. The vulnerable hub is reachable while the alliance holds only its
+original claim, and neutral standing yields no raid. The fixture then adds a second claim that borders the rival.
+Positive standing still prevents launch. Neutral standing admits the attack and the newer claim survives reopening
+as the assignment's saved home system. The raider pays for its warmup. After a seeded loss of only that holding,
+the ship returns to headquarters without renewing the link or damaging the rival hub. The original home remains
+held and zero human pilots were selected.
+
+The focused filter passed 343 cases in 182.84 seconds after a 1.90-second build. It selected `CapsuleerAllianceTests`,
+the `Sovereignty` and `Alliances` test namespaces, `RegionalConflictTests`, `RegionalConflictWorldTests`,
+`CapsuleerTrafficNavigationTests`, and `CapsuleerMaintenanceTests`. The solution built in 1.56 seconds with zero warnings
+or errors. Both Python policy suites passed all 17 cases. Formatting and whitespace checks passed with the local recovery
+archive excluded from CSharpier.
+
+### Live acceptance
+
+Not performed. Agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
+## Grid threats and Entosis withdrawal
+
+With **Situational awareness** enabled, the courier checks visible ships on the objective grid before starting or
+renewing Entosis. Known opposition includes the raid's target alliance, pilots from alliances with negative standing,
+and corporations at war with the courier's corporation. A nearby tackle hull or an armed ship closing into tackle range
+can cause withdrawal. The sighting goes into the pilot's existing threat memory and affects later route selection.
+
+A returning courier keeps its assignment until it can leave. All routes through its travel planner respect the
+paid Entosis deadline, including navigation resumed after combat. Warp disruption cancels pending alignment and the
+courier retries under the same return assignment when it can warp. Entosis payment, scoring, and travel restrictions
+use Eden's native cycle owner for build 3662168. The EVE.js 261108.1 Entosis runtime reference records the same module
+boundary between the paid effect and campaign scoring.
+[CCP Entosis Link](https://support.eveonline.com/hc/en-us/articles/203729281-Entosis-Link) ·
+[UniWiki Entosis Link](https://wiki.eveuniversity.org/Entosis_Link)
+
+### Automated validation
+
+The exact `CapsuleerAllianceTests.UnattendedRaiderRespondsToVisibleInterceptorOnTheHubGrid` filter passed both cases
+in 13.55 seconds after a 6.68-second build. The fixture places an interceptor in visible tackle range after reopening
+the outbound raid. A hostile interceptor causes withdrawal with all fuel intact. The ship returns to headquarters,
+keeps the system in its threat memory after the interceptor leaves, and avoids relaunching the raid while that memory
+is active. An allied interceptor allows the native warmup. The replay then delivers the scheduler's aggression
+notification and checks that the ship starts neither warp nor alignment before the paid deadline. Its normal return
+spends no more Strontium and the target stays undamaged in both cases. Zero human pilots were selected.
+
+The focused filter passed 275 cases in 172.09 seconds after a 2.17-second build. It selected `CapsuleerAllianceTests`,
+the `Sovereignty` namespace, `CapsuleerTrafficNavigationTests`, `RegionalConflictWorldTests`, `CapsuleerDefenseFrameTests`,
+`CapsuleerMaintenanceTests`, `Eden.Protocol.Tests.Propulsion.InterdictionTests`, `GateTravelRulesTests`, and `WarpCapacitorTests`.
+The solution built in 2.83 seconds with zero warnings or errors. Both Python policy suites passed all 17 cases.
+Formatting and whitespace checks passed with the local recovery archive excluded from CSharpier.
+
+### Live acceptance
+
+Not performed. Agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
+## Regional fleets at sovereignty objectives
+
+An available allied combat gang can screen a disrupted or actively attacked hub, or a live command node in a campaign
+for an allied claim. The planner uses native defense objectives and the fleet's normal route bounds and work policy.
+Ready ships can respond outside their routine roaming window. The gang departs from its existing station and can follow
+a round trip to the grid when the destination has no station. Its saved order records the grid, destination system and
+source claim. Separate command nodes can receive separate screens while the ordinary regional operation limits apply.
+
+Fleet members use their existing crew and combat behavior. On grid, they can select a visible ship with a validated
+opposing paid Entosis cycle, or a visible aggressor reported on that grid. The guns, tackle, and support modules act
+through the existing combat owners. The fleet returns when the objective or claim no longer needs defense, when the
+order expires, or when normal combat tactics call for withdrawal. Older gate screens finish through the return path.
+
+The warp target comes from the build 3662168 sovereignty owner. In the local EVE.js 261108.1 reference,
+`server/src/space/modules/entosisLinkRuntime.js` resolves command nodes by campaign source and target identity and
+distinguishes attacking and defending links. Regional dispatch uses Eden's bot fleet policy.
+[CCP command-node events](https://support.eveonline.com/hc/en-us/articles/203728981-Command-Nodes-Event) ·
+[UniWiki sovereignty warfare](https://wiki.eveuniversity.org/Sovereignty_Hub#Capturing_existing_structures)
+
+### Automated validation
+
+The final focused run combined the exact
+`RegionalConflictWorldTests.UnattendedScreenReachesItsSavedSovereigntyGridAndFightsAVisibleEntosisAttacker` method filter with
+`RegionalConflictTests`. All nine cases passed in 19.08 seconds after a 20.01-second build. A regional gang reached the saved
+hub or cross-system campaign node after checkpoint and reopen. The gang ignored a visible ship until it ran a paid opposing
+Entosis cycle, then damaged the ship and used ammunition. In both cases it docked at its launch station after the objective
+resolved. The command-node system had no prepared capsuleer population.
+
+The broader focused run passed 346 cases in 229.47 seconds before the final gate-patrol guard and return assertions.
+It covered regional operations, roaming gangs, capsuleer alliances, sovereignty, traffic navigation, defense frames,
+maintenance and remote repair. The catalog setup and formatting policy suites passed eight and nine cases,
+respectively. The final solution build took 20.88 seconds.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
+## Combat support for blocked sovereignty raids
+
+An available regional combat gang can support an allied autonomous raider when both sides have valid scoring Entosis
+links on the same hub or campaign node. The gang uses its fitted ships, the offensive replacement-stock check, and the
+normal fleet route and size limits. Home defense keeps priority. A defending screen and an opposing support fleet can
+cover the same grid independently.
+
+The order records the raider's alliance, ship, module, campaign source and physical target. The gang can keep the
+assignment across a paid cycle boundary while that raider is still working the same objective. It returns when the
+assignment becomes invalid, the grid resolves, or normal fleet withdrawal rules apply. On grid, it can engage visible
+scoring ships from the owning alliance and respond to witnessed aggression. Guns and tackle use the ordinary combat
+owners. Native Entosis decides when a lost or invalid defender link releases the blocked score.
+
+The pinned 3662168 sovereignty rules and EVE.js 261108.1 `server/src/services/sovereignty/sovCampaignState.js` group
+scoring links by side on each grid. Eden uses the active raid and those verified links as signals for fleet dispatch.
+[CCP Entosis Link](https://support.eveonline.com/hc/en-us/articles/203729281-Entosis-Link) ·
+[CCP command-node events](https://support.eveonline.com/hc/en-us/articles/203728981-Command-Nodes-Event)
+
+### Automated validation
+
+The exact filters for `HomeDefenseAndRaidSupportReserveTheSameGridIndependently`,
+`UnattendedCombatGangBreaksAContestedAlliedSovereigntyRaid` and
+`UnattendedScreenReachesItsSavedSovereigntyGridAndFightsAVisibleEntosisAttacker` passed four cases
+in 15.80 seconds after a 10.26-second build.
+
+The raid replay formed a gang with routine roaming disabled and with no selected human sessions. Both paid links
+had already stalled capture. The gang reached the actual hub, hit the visible defender and spent ammunition. The
+defender lost its lock and the same allied raid resumed capture through its paid link. The fixture reduced the
+defender's remaining health after the stalemate formed to keep the replay short. The defensive replays covered a hub
+and a cross-system command node.
+
+The broader selection passed 154 cases in 194.82 seconds after a 1.46-second build. It covered `CapsuleerAllianceTests`,
+`RegionalConflictTests`, `RegionalConflictWorldTests`, `RoamingGangTests`, `SovereigntyCampaignTests`,
+`SovereigntyWarfareRulesTests`, `SovereigntyWarfareBoundaryTests`, `EntosisBoundaryTests`, `CapsuleerTrafficNavigationTests`,
+and `CapsuleerMaintenanceTests`. The solution built in 0.75 seconds with zero warnings or errors. The catalog and
+formatting policy suites passed all 17 cases.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
+## Bot claims after a campaign victory
+
+When attackers capture a command node, an alliance earns credit if a valid bot link contributes at the completion
+boundary. Native attacker victory settles that credit alongside the destruction of the rival hub. A successful defense
+or the loss of the hub outside the campaign discards its pending credits. Any subsequent claim clears the system's
+credits. Saved-world schema 242 checkpoints these records by destroyed hub and contributing alliance.
+
+With **Start new sovereignty claims** enabled, a bot alliance that already has a home can pursue a credited, unoccupied
+system within three jumps of its headquarters. It uses the same corporate bid, brokerage and monthly dues reserve as
+a first claim. The executor can load an owned hub and the normal Squall route and fuel checks apply. The assignment
+revalidates the home claim, credit and destination before deploying the new hub.
+
+The replacement starts neutral and can be contested through ordinary paid Entosis. Victory credit guides bot planning.
+The first alliance to finish the neutral capture receives the claim through the existing build 3662168 settlement.
+The matching EVE.js 261108.1 neutral hub behavior is recorded in the [procurement reference](alliances.md#first-claim-hub-procurement).
+[CCP command-node events](https://support.eveonline.com/hc/en-us/articles/203728981-Command-Nodes-Event) ·
+[UniWiki sovereignty warfare](https://wiki.eveuniversity.org/Sovereignty_Hub#After_the_event)
+
+### Automated validation
+
+Four exact `FullyQualifiedName=` filters passed six cases in 41.33 seconds. The build took 1.78 seconds.
+
+- `Eden.Protocol.Tests.Capsuleers.CapsuleerAllianceTests.FundedRivalsContestAnOwnedHubUnattendedAcrossRestart`
+- `Eden.Protocol.Tests.Persistence.WorldMigrationTests.Version241UpgradeAddsCampaignCreditBeforeResidentStartup`
+- `Eden.Protocol.Tests.Sovereignty.SovereigntyCampaignTests.PaidAttackReinforcesAndNineAttackerNodesDestroyWithoutTransferringClaim`
+- `Eden.Protocol.Tests.Sovereignty.SovereigntyCampaignTests.UnattendedCampaignDefendsAndKeepsOriginalClaimUntilNextDaysWindow`
+
+The victorious bot replay uses an offline market seller and keeps funds available for a duplicate bid. It verifies a
+single corporate order, escrow and fill, infrastructure cargo bound for the defeated system, neutral deployment,
+three paid cycles, return to headquarters, and credit removal. The first empty system in the generic route search
+remains unclaimed. Both holdings survive checkpoint reopen and the next native dues payment. The returning raiders'
+cycles expire after their target nodes disappear. The other cases check an older save, human-paid victory and pending
+credit cleanup on defense.
+
+The broader `FullyQualifiedName~` selection passed 366 cases in 200.13 seconds. It combined `CapsuleerAllianceTests`,
+`CapsuleerCorporationTests`, `CapsuleerMaintenanceTests`, `CapsuleerTrafficNavigationTests`, `Eden.Protocol.Tests.Alliances`,
+`Eden.Protocol.Tests.Sovereignty`, `PersonalMarketTests`, `WorldInitializationTests` and `WorldMigrationTests`.
+The solution built in 11.78 seconds with zero warnings and errors. All 17 Python cases passed in 1.98 seconds.
+Formatting and whitespace checks passed with the local recovery archive excluded from CSharpier.
+
+### Live acceptance
+
+Not performed. Agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
 
 ## Scope and implementation plan
 

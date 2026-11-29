@@ -2,6 +2,35 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Courier transport owner sentinels — November 28, 2026
+
+The supplied `RecordNotFound, 0` trace was from opening agent **3014018**. The local catalog identifies this
+agent as a Basic Level 1 distribution agent (division 22); its saved offer is Basic Courier mission **2912**
+(objective type **16044**, quantity **10**). That routes the failing objective renderer through the `transport`
+entry, not combat dungeon metadata.
+
+Static inspection of build **3662168** `agentDialogueUtil.pyj` confirmed `_ProcessObjectiveEntry` unpacks a
+transport entry as `(pickupOwnerID, pickupLocation, dropoffOwnerID, dropoffLocation, cargo)` and passes both
+owner IDs to `_OwnerWrap`. `_OwnerWrap` treats `None` as an absent owner; `False` falls through to
+`cfg.eveowners.Get(False)`, which resolves to missing key **0**. Courier transport objectives now send `None`
+for both unavailable endpoint owners. Other objective fields and mission state are unchanged.
+
+The inspected `code.ccp` SHA-256 is **37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368**.
+
+### Automated validation
+
+`dotnet test tests/Eden.Protocol.Tests/Eden.Protocol.Tests.csproj --no-restore --filter
+"FullyQualifiedName=Eden.Protocol.Tests.Agents.MissionProtocolTests.CourierTransportObjectiveUsesNullForMissingEndpointOwners"`
+passed **1/1 tests in 11 seconds**.
+
+### Live acceptance
+
+The maintainer manually tested the change; the missing-owner lookup error no longer occurs.
+
+### Optional maintainer checks
+
+None; the reported client check passed.
+
 ## Mission lifecycle and tracker audit — November 27, 2026
 
 - Mission actions validate their offer ID before processing expiry. Storyline turn-in publishes the offering agent
@@ -26,7 +55,8 @@ was checked through REA's archive inventory and static Python 2 bytecode inspect
 destination as a location ID. `movementFunctions.pyj` passes the bookmark's agent ID, location type and number to
 `WarpToLocation`. The pinned mission catalog establishes the authored route and encounter bindings. Local EVE.js 261108.1
 `agentMissionRuntime.js`, SHA-256 `f9039040331e109b166e9e73d916e11b58c16f13b652d40ba1fa0c4838daf7fa`, was compared
-for courier bookmarks. The EVE University reports describe [mission timers](https://wiki.eveuniversity.org/Missions),
+for courier bookmarks. The pinned tracker reads `isAgentBase` when sorting objective bookmarks, so the
+pickup and drop-off carry the reference values 0 and 1 respectively. The EVE University reports describe [mission timers](https://wiki.eveuniversity.org/Missions),
 [*Home in Peace*](https://wiki.eveuniversity.org/Home_In_Peace), the
 [Enforcer progression](https://wiki.eveuniversity.org/Enforcer_%28Career_Agent%29), and the
 [deadspace warp rules](https://wiki.eveuniversity.org/Deadspace).
@@ -40,6 +70,14 @@ two guarded-site cases assumed the structure alone completed the objectives. The
 11 previously failing cases in a 15-case retest, which took 18.73 seconds. The retest also verified the epic courier
 fixture after a formatting adjustment. The mission content, catalog and formatting Python suites passed 36 checks.
 Repository formatting, line width, documentation links and whitespace checks passed.
+
+Integration with the November 29 main revision built with zero warnings and errors. The exact filter covering new
+lifecycle, courier navigation, stale action, deadline, gate and tracker cases passed all 13 cases in 27.95 seconds.
+The follow-up class filter covered mission protocol, deadlines, gates, tracker, storyline progress, retrieval, epic
+couriers, research, health waves, Enforcer, NPC and pilot missiles, and the exact Spy Stash and guarded-site tests.
+It passed 243 of 244 cases in 196.04 seconds. The datacore case still expected an overflow that main's inventory
+settlement now handles by creating a separate stack. Its resident replacement and the courier bookmark wire case
+passed the exact two-method retest in 14.58 seconds. Catalog, mission content, and formatting Python suites passed 36 cases.
 
 **Live acceptance**
 

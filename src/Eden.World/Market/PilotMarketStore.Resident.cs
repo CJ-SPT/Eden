@@ -477,24 +477,27 @@ internal sealed partial class PilotMarketStore
                 && (buyerId == null || o.PilotId != buyerId)
                 && (buyerCorporationId == null || o.CorporationId != buyerCorporationId)
             )
-            .Select(o => new MarketOrder(
-                o.Id,
-                o.StationId,
-                o.SystemId,
-                o.RegionId,
-                o.CorporationId ?? o.PilotId,
-                o.TypeId,
-                false,
-                o.PriceCents,
-                o.Remaining,
-                o.Entered,
-                o.Issued,
-                o.DurationDays,
-                o.EscrowCents,
-                IsCorporation: o.CorporationId.HasValue
-            ));
+            .Select(SupplyListing);
         return SortSupplyOrders(npc.Concat(personal));
     }
+
+    internal static MarketOrder SupplyListing(EconomySavedPersonalOrder order) =>
+        new(
+            order.Id,
+            order.StationId,
+            order.SystemId,
+            order.RegionId,
+            order.CorporationId ?? order.PilotId,
+            order.TypeId,
+            false,
+            order.PriceCents,
+            order.Remaining,
+            order.Entered,
+            order.Issued,
+            order.DurationDays,
+            order.EscrowCents,
+            IsCorporation: order.CorporationId.HasValue
+        );
 
     private static MarketOrder[] SortSupplyOrders(IEnumerable<MarketOrder> offers) =>
         offers.OrderBy(o => o.PriceCents).ThenBy(o => o.Issued).ThenBy(o => o.Id).ToArray();

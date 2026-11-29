@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Calendar invite retention and retired mail participants](#calendar-invite-retention-and-retired-mail-participants)
 - [Corporation calendar events](#corporation-calendar-events)
 - [Corporation chat MOTD, November 15, 2026](#corporation-chat-motd-november-15-2026)
 
@@ -29,12 +30,34 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Persistent notification inbox and contact messages](#persistent-notification-inbox-and-contact-messages)
 - [Persistent mailing lists](#persistent-mailing-lists)
 - [Mailing-list organization access](#mailing-list-organization-access)
+- [Live organization mail and mailbox selection](#live-organization-mail-and-mailbox-selection)
 - [Mail arrival notification arity](#mail-arrival-notification-arity)
 - [Mail compose optional source defaults](#mail-compose-optional-source-defaults)
 - [Personal mail CSPA](#personal-mail-cspa)
 - [Persistent personal EVE Mail](#persistent-personal-eve-mail)
 - [Station guests, November 4, 2026](#station-guests-november-4-2026)
 
+
+## Calendar invite retention and retired mail participants
+
+`UpdateEventParticipants` applies explicit contact blocks to newly added guests. An already invited guest who later
+blocks the organizer can retain their RSVP while the organizer removes a different guest. The removal still sends
+the normal event notification. The pinned calendar route inventory locates `CalendarSvc.UpdateEventParticipants`
+in build 3662168. EVE.js `calendarRuntimeState.js` (`0f6cde6ad334`) represents additions and removals as separate lists.
+
+Biomass now closes lists owned by that pilot and frees memberships in other lists in the same resident transaction.
+Remaining subscribers receive the native `OnMailingListDeleted` notification. List names become available for reuse and
+old messages retain their original list identity and saved display name. Startup reconciles lists left active by a previous
+biomass and removes unusable memberships in one transaction. Build 3662168's native mail service and EVE.js
+`mailState.js` (`82b61a1f917e`) distinguish deletion from removing a subscriber.
+[EVE University mail and mailing lists](https://wiki.eveuniversity.org/EVE_Mail)
+
+Direct mail to a biomassed pilot fails before the sender pays a contact charge or the source message gains a reply or
+forward flag. Existing mail from the pilot remains readable by its recipients. The archived pilot ID still identifies the
+historical sender. [CCP character deletion](https://support.eveonline.com/hc/en-us/articles/203465591-Deleting-a-character)
+
+Regression cases exercise invite retention and removal, paid replies to a retired pilot, native list deletion and mail
+history after checkpoint reopen, and repeated startup reconciliation of a legacy save.
 
 ## Corporation calendar events
 
@@ -695,6 +718,22 @@ case passed. It verifies native owner search, rule precedence, eviction and the 
 **Live acceptance.** Not performed; agent client testing is disabled.
 
 **Optional maintainer check.** Search for an alliance in the list Access editor, allow its pilots to join a closed list, and block one member corporation.
+
+## Live organization mail and mailbox selection
+
+Build **3662168** `mailSvc.pyj` lines 1396–1433 derive the corporation or alliance label from the sixth
+`OnMailSent` argument. Eden had sent None for every delivery even when the saved mailbox copy had an
+organization label. Live arrivals now carry the destination for those copies. An outside pilot included as a
+direct recipient still receives an Inbox copy. `GetMailHeaders` and `SyncMail` include the saved destination.
+EVE.js `mailNotifications.js` also carries the organization field in the native callback.
+
+The same pinned module sends an explicit label mask with `ReplaceLabels` and uses distinct argument shapes
+for ID-list, all-mail and label/list-filtered operations. The RPC dispatcher now checks the shape for the
+requested operation before applying changes. Omitting a `ReplaceLabels` mask previously cleared the labels.
+An explicit zero mask still clears them. [EVE University EVE Mail](https://wiki.eveuniversity.org/EVE_Mail)
+
+The original archive SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+Regression cases cover the live alliance arrival arguments and label preservation after a missing argument.
 
 ## Mail arrival notification arity
 

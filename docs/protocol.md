@@ -64,8 +64,13 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ## Record index
 
+### Abyssal Deadspace
+
+- [Cooperative admission and exact trace expiry](protocol/abyssal.md#cooperative-admission-and-exact-trace-expiry)
+
 ### Agent missions and research
 
+- [Courier transport owner sentinels](protocol/agents.md#courier-transport-owner-sentinels--november-28-2026)
 - [Mission lifecycle and tracker audit](protocol/agents.md#mission-lifecycle-and-tracker-audit--november-27-2026)
 - [NPC health reinforcement triggers](protocol/agents.md#npc-health-reinforcement-triggers--november-23-2026)
 - [Timed mission reinforcements](protocol/agents.md#timed-mission-reinforcements--november-23-2026)
@@ -176,7 +181,10 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Unvisited systems in Established Universe](protocol/capsuleers.md#unvisited-systems-in-established-universe)
 - [Bot PvP fit progression and rat damage](protocol/capsuleers.md#bot-pvp-fit-progression-and-rat-damage)
 - [Activity-funded PvP ships](protocol/capsuleers.md#activity-funded-pvp-ships)
+- [Remote suppliers for a first fit](protocol/capsuleers.md#remote-suppliers-for-a-first-fit)
 - [Demand-driven bot work](protocol/capsuleers.md#demand-driven-bot-work)
+- [Bot work selection and purchase costs](protocol/capsuleers.md#bot-work-selection-and-purchase-costs)
+- [Unattended miner patrol handoff](protocol/capsuleers.md#unattended-miner-patrol-handoff)
 - [Queue recovery at 10,000 pilots](protocol/capsuleers.md#queue-recovery-at-10000-pilots)
 - [Autonomous pilot creation under load](protocol/capsuleers.md#autonomous-pilot-creation-under-load)
 - [Bot population limits and work regions](protocol/capsuleers.md#bot-population-limits-and-work-regions)
@@ -272,6 +280,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Capital ships and jump logistics
 
+- [Standup fighter tubes across operators](protocol/capital-logistics.md#standup-fighter-tubes-across-operators)
 - [Standard market Rhea acquisition](protocol/capital-logistics.md#standard-market-rhea-acquisition)
 - [Dreadnoughts and force auxiliaries](protocol/capital-logistics.md#dreadnoughts-and-force-auxiliaries)
 - [Carrier launch decks and light attack fighters](protocol/capital-logistics.md#carrier-launch-decks-and-light-attack-fighters)
@@ -301,6 +310,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Characters and skills
 
+- [Docked progression items and skill queue refresh](protocol/characters.md#docked-progression-items-and-skill-queue-refresh)
+- [Clone jump station cache updates](protocol/characters.md#clone-jump-station-cache-updates)
 - [Resident neural remaps](protocol/characters.md#resident-neural-remaps)
 - [Player-created portrait settings](protocol/characters.md#player-created-portrait-settings-november-12-2026)
 - [Universal native search](protocol/characters.md#universal-native-search-november-9-2026)
@@ -351,6 +362,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Chat, mail and contacts
 
+- [Calendar invite retention and retired mail participants](protocol/social.md#calendar-invite-retention-and-retired-mail-participants)
+- [Live organization mail and mailbox selection](protocol/social.md#live-organization-mail-and-mailbox-selection)
 - [Contact notification CSPA](protocol/social.md#contact-notification-cspa)
 - [Personal calendar invitation CSPA](protocol/social.md#personal-calendar-invitation-cspa)
 - [Personal mail CSPA](protocol/social.md#personal-mail-cspa)
@@ -383,6 +396,9 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Combat and NPC populations
 
+- [Target cancellation, assistance and encounter damage accounting](protocol/combat.md#target-cancellation-assistance-and-encounter-damage-accounting)
+
+- [Missile contact after undocking and disconnecting](protocol/combat.md#missile-contact-after-undocking-and-disconnecting)
 - [High-angle turret coverage](protocol/combat.md#high-angle-turret-coverage)
 - [Clone Soldier belt encounters](protocol/combat.md#clone-soldier-belt-encounters)
 - [Security Office tag exchanges](protocol/combat.md#security-office-tag-exchanges)
@@ -447,6 +463,10 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Compatibility and route audits
 
+- [Module, fitting and combat audit](protocol/compatibility.md#module-fitting-and-combat-audit)
+- [Third emulator bug audit](protocol/compatibility.md#third-emulator-bug-audit)
+- [Second emulator bug audit](protocol/compatibility.md#second-emulator-bug-audit)
+- [Emulator bug audit](protocol/compatibility.md#emulator-bug-audit)
 - [EVE.js comparison for account and station clone reads](protocol/compatibility.md#evejs-comparison-for-account-and-station-clone-reads)
 - [EVE.js comparison for map, character and dungeon routes](protocol/compatibility.md#evejs-comparison-for-map-character-and-dungeon-routes)
 - [In-game text for routine rejections](protocol/compatibility.md#in-game-text-for-routine-rejections)
@@ -458,6 +478,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Cooperative fleets
 
+- [Fleet departure and bridge notifications](protocol/fleets.md#fleet-departure-and-bridge-notifications)
 - [Individual fleet invitation CSPA](protocol/fleets.md#individual-fleet-invitation-cspa)
 - [Fleet group invitations](protocol/fleets.md#fleet-group-invitations)
 - [Fleet group moves](protocol/fleets.md#fleet-group-moves)
@@ -474,6 +495,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Corporations
 
+- [Corporation and alliance UI audit](protocol/corporations.md#corporation-and-alliance-ui-audit)
+- [Alliance contacts, applications and calendar audit](protocol/alliances.md#alliance-contacts-applications-and-calendar-audit)
 - [Corporation office asset search](protocol/corporations.md#corporation-office-asset-search)
 - [Corporation mail restrictions](protocol/corporations.md#corporation-mail-restrictions)
 - [Medal award notifications](protocol/corporations.md#medal-award-notifications)
@@ -524,6 +547,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Drones
 
+- [Salvage targets and repair drone safety](protocol/drones.md#salvage-targets-and-repair-drone-safety)
 - [abandoned drones](protocol/drones.md#drone-control-on-ship-destruction--november-17-2026)
 - [Utility and mining drones, November 15, 2026](protocol/drones.md#utility-and-mining-drones-november-15-2026)
 - [Partial drone stack launches](protocol/drones.md#partial-drone-stack-launches)
@@ -542,6 +566,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Faction Warfare
 
+- [Militia membership statistics and navy pursuit recovery](protocol/faction-warfare.md#militia-membership-statistics-and-navy-pursuit-recovery)
 - [Battlefield rally points, friendly fire and defender loot](protocol/faction-warfare.md#battlefield-rally-points-friendly-fire-and-defender-loot)
 - [Aldranette–Nennamaila militia patrols](protocol/faction-warfare.md#aldranettenennamaila-militia-patrols)
 - [Dynamic faction warfare patrols](protocol/faction-warfare.md#dynamic-faction-warfare-patrols)
@@ -558,6 +583,12 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Fitting and module families
 
+- [Fitting workflow audit](protocol/fitting.md#fitting-workflow-audit)
+- [Capacitor booster cycle and reload HUD](protocol/fitting.md#capacitor-booster-cycle-and-reload-hud)
+- [Remote fit preview and fitting receipts](protocol/fitting.md#remote-fit-preview-and-fitting-receipts)
+- [Weapon bank grouping and ammunition holds](protocol/fitting.md#weapon-bank-grouping-and-ammunition-holds)
+
+- [Station repair for carried hulls and fittings](protocol/fitting.md#station-repair-for-carried-hulls-and-fittings)
 - [Strip fitting from a docked ship](protocol/fitting.md#strip-fitting-from-a-docked-ship)
 - [Festival and Display Launchers](protocol/combat.md#festival-and-display-launchers)
 - [Capital Flex Armor and Shield Hardeners](protocol/fitting.md#capital-flex-armor-and-shield-hardeners)
@@ -652,6 +683,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Information modules and salvage
 
+- [Lost probe reconnection](protocol/information.md#lost-probe-reconnection)
 - [Cargo scanning courier packages](protocol/information.md#cargo-scanning-courier-packages)
 - [Cargo scans through containers](protocol/information.md#cargo-scans-through-containers)
 - [Ship scanning Upwell structures](protocol/information.md#ship-scanning-upwell-structures)
@@ -674,6 +706,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Inventory and ship ownership
 
+- [Ship insurance cancellation deadline](protocol/inventory.md#ship-insurance-cancellation-deadline)
 - [Corporation Market Deliveries withdrawal](protocol/inventory.md#corporation-market-delivery-withdrawal)
 - [Fitted ship repackaging](protocol/inventory.md#fitted-ship-repackaging)
 - [Inactive ship transfers and move-rule audit](protocol/inventory.md#inactive-ship-transfers-and-move-rule-audit-november-15-2026)
@@ -707,6 +740,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Mining, industry and markets
 
+- [CONCORD exchange location](protocol/industry.md#concord-exchange-location)
+- [Market delivery and industry job corrections](protocol/industry.md#market-delivery-and-industry-job-corrections)
 - [Packaged equipment and Metal Scraps reprocessing](protocol/industry.md#packaged-equipment-and-metal-scraps-reprocessing)
 
 - [Market and industry output stack condition](protocol/industry.md#market-and-industry-output-stack-condition)
@@ -794,6 +829,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Navigation and travel
 
+- [Fleet boosts during same-system translocation](protocol/navigation.md#fleet-boosts-during-same-system-translocation)
+- [Cynosural cycles and travel restrictions](protocol/navigation.md#cynosural-cycles-and-travel-restrictions)
 - [Faction Warfare map kills](protocol/navigation.md#faction-warfare-map-kills)
 - [Bookmark approach](protocol/navigation.md#bookmark-approach)
 - [Space position diagnostics](protocol/navigation.md#space-position-diagnostics)
@@ -859,6 +896,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Personal contracts
 
+- [NPC station contract hull location](protocol/contracts.md#npc-station-contract-hull-location)
 - [Capsule selection during creation](protocol/contracts.md#capsule-selection-during-creation)
 - [Bulk personal contract cancellation](protocol/contracts.md#bulk-personal-contract-cancellation)
 - [courier package Show Info volume](protocol/contracts.md#courier-package-show-info-volume--november-9-2026)
@@ -877,6 +915,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Planetary industry
 
+- [Customs access, tax quotes and transit routes](protocol/planetary.md#customs-access-tax-quotes-and-transit-routes)
 - [PI customs quantities and transfer refresh](protocol/planetary.md#customs-quantity-parsing-and-staged-transfer-refresh--november-16-2026)
 - [PI customs capacity and tax](protocol/planetary.md#customs-storage-and-tax-configuration--november-16-2026)
 - [PI capacity and factory speed](protocol/planetary.md#storage-capacity-and-factory-speed--november-16-2026)
@@ -930,6 +969,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Session performance and resident state
 
+- [Interrupted checkpoint file recovery](protocol/performance.md#interrupted-checkpoint-file-recovery)
+- [Maintenance and checkpoint failure isolation](protocol/performance.md#maintenance-and-checkpoint-failure-isolation)
 - [Runtime admission and checkpoint recovery](protocol/performance.md#runtime-admission-and-checkpoint-recovery)
 - [SQL-free gameplay and cold market preparation](protocol/performance.md#sql-free-gameplay-and-cold-market-preparation)
 - [Planetary sourcing and tether waits during bot trades](protocol/performance.md#planetary-sourcing-and-tether-waits-during-bot-trades)
@@ -1042,11 +1083,25 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Sovereignty
 
+- [Local Skyhook and resource system resolution](protocol/sovereignty.md#local-skyhook-and-resource-system-resolution)
 - [Sovereignty hub custody after corporation departure](protocol/sovereignty.md#sovereignty-hub-custody-after-corporation-departure)
 - [Sovereignty cleanup on alliance dissolution](protocol/sovereignty.md#sovereignty-cleanup-on-alliance-dissolution)
 - [Alliance Systems window](protocol/sovereignty.md#alliance-systems-window)
 - [Autonomous first claims](protocol/sovereignty.md#autonomous-first-claims)
 - [Bot home defense and upkeep](protocol/sovereignty.md#bot-home-defense-and-upkeep)
+- [Regional stock for sovereignty reagents](protocol/sovereignty.md#regional-stock-for-sovereignty-reagents)
+- [Entosis replacement and fuel stock](protocol/sovereignty.md#entosis-replacement-and-fuel-stock)
+- [Sovereignty standby readiness](protocol/sovereignty.md#sovereignty-standby-readiness)
+- [Allied Entosis coverage for bot defenders](protocol/sovereignty.md#allied-entosis-coverage-for-bot-defenders)
+- [Bot attacks on rival sovereignty](protocol/sovereignty.md#bot-attacks-on-rival-sovereignty)
+- [Choosing rival sovereignty objectives](protocol/sovereignty.md#choosing-rival-sovereignty-objectives)
+- [Concurrent attacks on rival sovereignty objectives](protocol/sovereignty.md#concurrent-attacks-on-rival-sovereignty-objectives)
+- [Live Entosis coverage and opposition for raiders](protocol/sovereignty.md#live-entosis-coverage-and-opposition-for-raiders)
+- [Attacks across new sovereignty borders](protocol/sovereignty.md#attacks-across-new-sovereignty-borders)
+- [Grid threats and Entosis withdrawal](protocol/sovereignty.md#grid-threats-and-entosis-withdrawal)
+- [Regional fleets at sovereignty objectives](protocol/sovereignty.md#regional-fleets-at-sovereignty-objectives)
+- [Combat support for blocked sovereignty raids](protocol/sovereignty.md#combat-support-for-blocked-sovereignty-raids)
+- [Bot claims after a campaign victory](protocol/sovereignty.md#bot-claims-after-a-campaign-victory)
 - [Neutral hub deployment and Entosis capture, November 16, 2026](protocol/sovereignty.md#neutral-hub-deployment-and-entosis-capture--november-16-2026)
 - [Sovereignty conflict and command nodes, November 16, 2026](protocol/sovereignty.md#sovereignty-conflict-and-command-nodes--november-16-2026)
 - [Sovereignty activity and capitals, November 16, 2026](protocol/sovereignty.md#sovereignty-activity-and-capitals--november-16-2026)
@@ -1055,6 +1110,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Startup and authentication
 
+- [Launcher credential deadlines](protocol/startup.md#launcher-credential-deadlines)
 - [Login location priming](protocol/startup.md#location-priming-before-character-selection-november-15-2026)
 - [Startup reconciliation and catalog warm-up](protocol/startup.md#startup-reconciliation-and-catalog-warm-up-november-15-2026)
 - [Gateway stream shutdown](protocol/startup.md#gateway-stream-shutdown-november-15-2026)
@@ -1098,6 +1154,10 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 - [The Agency](protocol/agency.md#native-agency-directories--november-10-2026)
 - [Agents & Missions browsing](protocol/agency.md#agents-and-missions-browsing-and-actions--november-15-2026)
+
+### Wormholes
+
+- [Wormhole travel after NPC undock](protocol/wormholes.md#wormhole-travel-after-npc-undock)
 
 ### World configuration
 

@@ -19,19 +19,34 @@ namespace Eden.World.Capsuleers;
 
 internal sealed partial class CapsuleerHauler
 {
-    private bool TryProtectSovereignty(
+    private bool TryDefendSovereignty(
         EconomyTransaction world,
         CatalogDbContext catalog,
         SavedCorporation corporation,
-        SavedSovereigntyClaim home,
-        bool prepare
+        int alliance,
+        IReadOnlyList<SavedSovereigntyClaim> holdings,
+        IReadOnlyList<SovereigntyExpedition> active,
+        bool prepare,
+        out bool defenseNeeded
     )
     {
+        defenseNeeded = false;
         var avoided = AvoidedSupplierSystems();
         var hull = (HullClass)Pilot.ShipGroupId;
-        foreach (var target in entosis.DefenseTargets(world, home, Now))
+        var reserved = active
+            .Where(expedition => expedition is { Duty: SovereigntyDuty.Defend, Returning: false } && expedition.AllianceId == alliance)
+            .Select(expedition => expedition.HubId)
+            .ToHashSet();
+        foreach (var objective in entosis.DefenseTargets(world, holdings, Now))
         {
-            long duration = EntosisCatalog.Defense(catalog, target.CommandNode).Duration;
+            var target = objective.Target;
+            if (reserved.Contains(target.Id) || entosis.AnotherDefenderCovers(world, catalog, target.SystemId, target.Id, alliance, Now))
+            {
+                continue;
+            }
+            // Keep the usual fuel budget for a fresh fight. A nearly lost node can need two scoring durations.
+            long duration = (long)
+                Math.Ceiling(EntosisCatalog.Defense(catalog, target.CommandNode).Duration * Math.Max(1, 1 - objective.TargetProgress));
             long? module = ReadyEntosisModule(world, catalog, duration);
             var route = CapsuleerTrafficRoutes.ToClaimSystem(
                 catalog,
@@ -46,58 +61,87 @@ internal sealed partial class CapsuleerHauler
             {
                 continue;
             }
+            defenseNeeded = true;
             if (!module.HasValue)
             {
-                return prepare && PrepareSovereigntyFit(world, catalog, corporation, home.AllianceId, duration);
+                bool keepFit = Pilot.ShipTypeId == CapsuleerAllianceRules.ExpeditionSquall;
+                if (prepare && PrepareSovereigntyFit(world, catalog, corporation, alliance, duration, keepFit))
+                {
+                    return true;
+                }
+                continue;
             }
             LaunchSovereignty(
                 route,
                 new(
-                    home.AllianceId,
+                    alliance,
                     corporation.Id,
                     target.SystemId,
                     0,
                     module.Value,
                     target.Id,
                     Duty: SovereigntyDuty.Defend,
-                    HomeSystemId: home.SystemId
+                    HomeSystemId: objective.ClaimSystemId
                 )
             );
             return true;
         }
-        if (home.CorporationId != corporation.Id)
+        return false;
+    }
+
+    private bool TryResupplySovereignty(
+        EconomyTransaction world,
+        CatalogDbContext catalog,
+        SavedCorporation corporation,
+        IReadOnlyList<SavedSovereigntyClaim> holdings,
+        out bool needsSupply
+    )
+    {
+        needsSupply = false;
+        var avoided = AvoidedSupplierSystems();
+        foreach (var claim in holdings)
         {
-            return false;
+            if (claim.CorporationId != corporation.Id || !CapsuleerIndustry.HasConfiguredSovereigntyUpgrades(world, claim.HubId))
+            {
+                continue;
+            }
+            var route = CapsuleerTrafficRoutes.ToClaimSystem(
+                catalog,
+                Pilot.StationId,
+                claim.SystemId,
+                (HullClass)Pilot.ShipGroupId,
+                avoided,
+                CapsuleerAllianceRules.FirstClaimMaximumJumps,
+                policy: world.Settings.Capsuleers
+            );
+            if (route is null)
+            {
+                continue;
+            }
+            var load = ammunitionSupply.LoadSovereigntyReagent(world, catalog, Pilot, corporation, claim, Now, out bool shortage);
+            needsSupply |= shortage;
+            if (load is null)
+            {
+                continue;
+            }
+            _operation.MarketChanged = true;
+            LaunchSovereignty(
+                route,
+                new(
+                    claim.AllianceId,
+                    corporation.Id,
+                    claim.SystemId,
+                    load.ItemId,
+                    0,
+                    claim.HubId,
+                    Duty: SovereigntyDuty.ReagentDelivery,
+                    HomeSystemId: claim.SystemId,
+                    CargoQuantity: load.Quantity
+                )
+            );
+            return true;
         }
-        var supplyRoute = CapsuleerTrafficRoutes.ToClaimSystem(
-            catalog,
-            Pilot.StationId,
-            home.SystemId,
-            hull,
-            avoided,
-            CapsuleerAllianceRules.FirstClaimMaximumJumps,
-            policy: world.Settings.Capsuleers
-        );
-        if (supplyRoute is null || ammunitionSupply.LoadSovereigntyReagent(world, catalog, Pilot, corporation, home, Now) is not { } load)
-        {
-            return false;
-        }
-        _operation.MarketChanged = true;
-        LaunchSovereignty(
-            supplyRoute,
-            new(
-                home.AllianceId,
-                corporation.Id,
-                home.SystemId,
-                load.ItemId,
-                0,
-                home.HubId,
-                Duty: SovereigntyDuty.ReagentDelivery,
-                HomeSystemId: home.SystemId,
-                CargoQuantity: load.Quantity
-            )
-        );
-        return true;
+        return false;
     }
 
     private bool PrepareSovereigntyFit(
@@ -105,10 +149,16 @@ internal sealed partial class CapsuleerHauler
         CatalogDbContext catalog,
         SavedCorporation corporation,
         int alliance,
-        long duration
+        long duration,
+        bool useCurrentFit = false
     )
     {
-        var outfit = ammunitionSupply.OutfitExpedition(world, catalog, Pilot, corporation, alliance, duration, Now);
+        var pilot = world.Pilots.Find(pilotId)!;
+        var profile =
+            useCurrentFit && FittedEntosisModule(world, catalog, pilot) is { } link
+                ? ExpeditionProfile(world, catalog, pilot, link.Id)
+                : null;
+        var outfit = ammunitionSupply.OutfitExpedition(world, catalog, Pilot, corporation, alliance, duration, Now, profile);
         _operation.MarketChanged |= outfit.MarketChanged;
         if (!outfit.Ready)
         {
@@ -125,59 +175,122 @@ internal sealed partial class CapsuleerHauler
 
     private long? ReadyEntosisModule(WorldAction world, CatalogDbContext catalog, long duration)
     {
-        var module = FittedEntosisModule(world, catalog);
+        var pilot = world.Pilots.Find(pilotId)!;
+        var module = FittedEntosisModule(world, catalog, pilot);
         if (module is null)
         {
             return null;
         }
-        var profile = ExpeditionProfile(world, catalog, module.Id);
-        return ExpeditionFuel(world, profile) >= RequiredExpeditionCycles(duration, profile) ? module.Id : null;
+        var profile = ExpeditionProfile(world, catalog, pilot, module.Id);
+        return ExpeditionFuel(world, pilot, profile) >= RequiredExpeditionCycles(duration, profile) ? module.Id : null;
     }
 
-    private OwnedItem? FittedEntosisModule(WorldAction world, CatalogDbContext catalog) =>
-        (HullClass)Pilot.ShipGroupId == HullClass.Interceptor
+    private static OwnedItem? FittedEntosisModule(WorldAction world, CatalogDbContext catalog, Pilot pilot) =>
+        catalog.FittingType(pilot.ActiveShip.TypeId)?.GroupId == (int)HullClass.Interceptor
             ? null
             : world
-                .Filter<OwnedItem>(row => row.LocationId == Pilot.ShipId)
+                .Filter<OwnedItem>(row => row.LocationId == pilot.ActiveShipId)
                 .AsEnumerable()
                 .FirstOrDefault(row =>
-                    row.OwnerId == pilotId
+                    row.OwnerId == pilot.Id
                     && row.Online
                     && row.Singleton
                     && InventoryDefinitions.IsHighSlot(row.FlagId)
                     && EntosisCatalog.Supported(catalog, row.TypeId)
                 );
 
-    private bool StandByAtSovereignty(WorldAction world, CatalogDbContext catalog, SavedCorporation corporation, SavedSovereigntyClaim home)
+    private bool StandByAtSovereignty(
+        EconomyTransaction world,
+        CatalogDbContext catalog,
+        SavedCorporation corporation,
+        IReadOnlyList<SavedSovereigntyClaim> holdings,
+        bool prepare
+    )
     {
-        if (Live is not { } live || FittedEntosisModule(world, catalog) is null)
+        var pilot = world.Pilots.Find(pilotId)!;
+        if (Live is not { } live || FittedEntosisModule(world, catalog, pilot) is not { } link)
         {
-            _work = Work with { HomeDefenseAllianceId = null };
+            ClearSovereigntyStandby();
             return false;
         }
+        int alliance = holdings[0].AllianceId;
+        long duration = EntosisCatalog.Defense(catalog, false).Duration;
         if (
-            Work.HomeDefenseAllianceId != home.AllianceId
-            && world
-                .Filter<Pilot>(pilot => pilot.CorporationId == corporation.Id)
-                .AsEnumerable()
-                .Any(pilot =>
-                    pilot.Id != pilotId
-                    && world.Set<SavedCapsuleerSuspension>().Find(pilot.Id) is null
-                    && live.HaulerCheckpoints.GetValueOrDefault(pilot.Id)?.Work is { } work
-                    && work.ShipId == pilot.ActiveShipId
-                    && work.HomeDefenseAllianceId == home.AllianceId
-                )
+            world.Filter<Pilot>(member => member.CorporationId == corporation.Id).AsEnumerable().Any(CoversStandby)
+            || !ReachesHolding(pilot, Work)
         )
         {
+            ClearSovereigntyStandby();
             return false;
+        }
+        var profile = ExpeditionProfile(world, catalog, pilot, link.Id);
+        if (ExpeditionFuel(world, pilot, profile) < RequiredExpeditionCycles(duration, profile))
+        {
+            var outfit = prepare
+                ? ammunitionSupply.OutfitExpedition(world, catalog, Pilot, corporation, alliance, duration, Now, profile)
+                : default;
+            _operation.MarketChanged |= outfit.MarketChanged;
+            if (!outfit.Ready)
+            {
+                ClearSovereigntyStandby();
+                return false;
+            }
         }
         _work = Work with
         {
-            HomeDefenseAllianceId = home.AllianceId,
+            HomeDefenseAllianceId = alliance,
             DueTicks = Work.ActiveTicks + TimeSpan.FromSeconds(HaulingRules.PollSeconds).Ticks,
-            WaitingReason = "Standing by to defend the alliance's home system.",
+            WaitingReason = "Standing by to defend alliance territory.",
         };
         return true;
+
+        bool CoversStandby(Pilot member)
+        {
+            if (
+                member.Id == pilotId
+                || member.ActiveShip.Position is not null
+                || member.ActiveShip.DockedLocationId != Pilot.StationId
+                || world.Set<SavedCapsuleerSuspension>().Find(member.Id) is not null
+                || HaulerCheckpoint.Read(world, live, member.Id) is not { SovereigntyExpedition: null, CorporationSupply: null } work
+                || work.ShipId != member.ActiveShipId
+                || work.HomeDefenseAllianceId != alliance
+                || FittedEntosisModule(world, catalog, member) is not { } module
+            )
+            {
+                return false;
+            }
+            var fitted = ExpeditionProfile(world, catalog, member, module.Id);
+            return ExpeditionFuel(world, member, fitted) >= RequiredExpeditionCycles(duration, fitted) && ReachesHolding(member, work);
+        }
+
+        bool ReachesHolding(Pilot member, HaulerProgress work)
+        {
+            if (catalog.FittingType(member.ActiveShip.TypeId) is not { } hull)
+            {
+                return false;
+            }
+            var avoided = AvoidedSupplierSystems(work);
+            return holdings.Any(claim =>
+                CapsuleerTrafficRoutes.ToClaimSystem(
+                    catalog,
+                    Pilot.StationId,
+                    claim.SystemId,
+                    (HullClass)hull.GroupId,
+                    avoided,
+                    TrafficJourneyRules.MaximumJumps,
+                    policy: world.Settings.Capsuleers
+                )
+                    is not null
+            );
+        }
+    }
+
+    private void ClearSovereigntyStandby()
+    {
+        if (Work.HomeDefenseAllianceId is not null)
+        {
+            _work = Work with { HomeDefenseAllianceId = null };
+        }
     }
 
     private bool CanContinueSovereignty(WorldAction world, SovereigntyExpedition expedition)
@@ -189,8 +302,14 @@ internal sealed partial class CapsuleerHauler
         int home = expedition.HomeSystemId ?? expedition.TargetSystemId;
         return expedition.Duty switch
         {
-            SovereigntyDuty.Claim when expedition.HubId is null => CanManageOwnedHub(world) && !PilotEntosisStore.HasHub(world, home),
-            SovereigntyDuty.Claim => world.Set<SavedSovereigntyClaim>().Find(home) is null,
+            SovereigntyDuty.Claim when expedition.HubId is null => CanManageOwnedHub(world)
+                && !PilotEntosisStore.HasHub(world, expedition.TargetSystemId)
+                && (
+                    expedition.HomeSystemId is null
+                    || world.Set<SavedSovereigntyClaim>().Find(home)?.AllianceId == expedition.AllianceId
+                        && CapsuleerAlliances.CanRecoverClaim(world, expedition.TargetSystemId, expedition.AllianceId)
+                ),
+            SovereigntyDuty.Claim => world.Set<SavedSovereigntyClaim>().Find(expedition.TargetSystemId) is null,
             SovereigntyDuty.Defend when expedition.HubId is long target => entosis.DefenseNeeded(
                 world,
                 home,
@@ -198,7 +317,8 @@ internal sealed partial class CapsuleerHauler
                 expedition.TargetSystemId,
                 target,
                 Now
-            ),
+            ) && !AnotherDefenderCovers(world, expedition),
+            SovereigntyDuty.Attack => CanContinueSovereigntyAttack(world, _operation.Catalog, expedition),
             SovereigntyDuty.ReagentDelivery => world.Set<SavedSovereigntyClaim>().Find(home) is { } claim
                 && claim.HubId == expedition.HubId
                 && claim.AllianceId == expedition.AllianceId
@@ -207,6 +327,18 @@ internal sealed partial class CapsuleerHauler
             _ => false,
         };
     }
+
+    private bool AnotherDefenderCovers(WorldAction world, SovereigntyExpedition expedition) =>
+        expedition is { Duty: SovereigntyDuty.Defend, HubId: long target }
+        && entosis.AnotherDefenderCovers(
+            world,
+            _operation.Catalog,
+            expedition.TargetSystemId,
+            target,
+            expedition.AllianceId,
+            Now,
+            expedition.ModuleId
+        );
 
     private bool CanManageOwnedHub(WorldAction world) =>
         world.Set<SavedCorporation>().Find(Pilot.CorpId) is { ClosedAt: null } corporation

@@ -6,13 +6,13 @@
 
 Bot-led corporations stage regional offense around their nullsec headquarters constellation. Their daily
 six-hour UTC form-up windows overlap with neighboring corporations and vary by corporation. Escorts,
-witnessed local defense and screening an allied sovereign hub under attack can launch outside those windows.
+witnessed local defense and screens for allied sovereignty objectives can launch outside those windows.
 
 The regional planner compares the actual fitted roster's hull strength with recent opposing combat sightings.
 It prioritizes an exposed freight contact when the available gang can contest the grid and passes on known
 stronger opposition. Specialist freight hulls appear in the same reports. The planner uses normal travel,
-visibility and combat rules. An allied hub's active campaign or ongoing valid attack can send a gang to
-screen an approach gate. It returns after the contest ends.
+visibility and combat rules. In the destination system, a gang can warp to the contested hub or campaign node and
+engage visible opposing Entosis ships. It returns after the contest ends. [Sovereignty screens](sovereignty.md#regional-fleets-at-sovereignty-objectives)
 
 EVE.js 261108.1 references include `server/src/services/faction/factionWarfareAuthority.js` and
 `server/src/services/sovereignty/sovCampaignState.js`. Eden retains the pinned build 3662168 Crimewatch,
@@ -593,6 +593,43 @@ ordinary market orders and `externalservices/market-server/README.md` describes 
 uses compatible captured orders and validated traffic fits from catalog build 3662168. [Making Money](https://wiki.eveuniversity.org/Making_Money) ·
 [Trading](https://wiki.eveuniversity.org/Market) · [Development catalog](../development-client.md#creating-and-recreating-the-databases)
 
+### Remote suppliers for a first fit
+
+A pilot shopping for its first PvP ship checks nearby traffic stops and reachable trade hubs. It prefers its saved
+fit when a supplier can sell the complete kit within budget and the pilot can fit and fly it on the route. Otherwise,
+it can travel to the nearest eligible supplier with a complete, affordable fit it can fly. Local alternative-fit
+searches and supplier searches use separate five-minute retry timers. Existing PvP ships keep the saved upgrade path.
+
+The outbound checkpoint keeps the chosen hull, modules and magazines alongside the route. On arrival, the bot
+checks current stock, settlement prices, wallet, skills, fitting limits and the intended hull's return route before
+buying that kit. It can return in its work ship if the kit becomes unavailable. Both legs account for remembered threats,
+and a temporary threat can delay the return. A supported saved fit can stay in the training plan when it still qualifies
+as a progression upgrade.
+
+This uses the build 3662168 catalog and Eden's resident market, fitting and travel owners. EVE.js 261108.1 documents
+market order precedence in `externalservices/market-server/README.md`. [CCP market orders](https://support.eveonline.com/hc/en-us/articles/203218932-Buy-and-Sell-Orders) ·
+[EVE University trade hubs](https://wiki.eveuniversity.org/Trade_hub)
+
+**Automated validation**
+
+All 11 cases of `EstablishedPilotBuysItsFirstPvpFitFromBountiesAndKeepsItAfterReopen` passed in 23.51 seconds after
+a 10.66-second build. The new cases cover an unqualified saved fit, a flyable but unaffordable saved fit, and a
+competing buyer taking the planned hull in transit. The replay reopens before arrival, then confirms the full fit
+settles against the seeded asks and earned budget or the pilot starts its return without a debit.
+
+All 150 adjacent cases passed in 119.54 seconds. The filter selected `CapsuleerAmmunitionSupplyTests`,
+`CapsuleerMilitiaPatrolTests`, `CapsuleerTrafficRoutesTests`, `CapsuleerTrafficNavigationTests`,
+`CapsuleerCheckpointEncodingTests`, and `StandardMarketTests`. The solution built with zero warnings or errors.
+All 17 Python policy cases, style, CSharpier and line width passed. CSharpier excluded the ignored local archive.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+None.
+
 ### Automated validation
 
 The two cases of `EstablishedPilotBuysItsFirstPvpFitFromBountiesAndKeepsItAfterReopen` passed in 11.08 seconds.
@@ -654,6 +691,91 @@ spares, reopens into a patrol, and returns to active mining after a spare gun is
 also covers factory demand, regional freight, the two-batch moon chain, replacement, observation handoffs,
 roaming combat and two historical replays with the pinned catalog. All 96 targeted cases passed in
 102.61 seconds. Live acceptance and dedicated-server capacity were outside this validation.
+
+## Bot work selection and purchase costs
+
+Docked corporate pilots evaluate production before elective combat. A hauler keeps a factory commitment when
+the planner returns an input request or the pilot has an installed station job. A miner uses the result of its
+existing dockside production pass and keeps assigned moon work. Both can continue with eligible work when the
+planner declines an order that fails its cost checks. Haulers re-evaluate existing input requests at the dock.
+
+An operator assigned to an existing composite reactor can buy raw moon materials at the station or request
+corporate freight. A dedicated Miner II chain still prioritizes mining the feed in its own moon's composition.
+Earned PvP fit selection and acquisition use the same settlement estimate as paid ship replacement. The estimate
+prices each Standard NPC fill at its resting ask and personal fills at the submitted limit. The fit purchase
+retains the original limit and protects the pilot's saved opening balance.
+
+The policy uses build 3662168 catalog definitions and Eden's resident inventory, industry and market owners.
+The EVE.js 261108.1 reference includes `server/src/services/market/marketProxyService.js` and its industry service.
+[CCP reactions](https://support.eveonline.com/hc/en-us/articles/115005405785-Reactions) ·
+[CCP market orders](https://support.eveonline.com/hc/en-us/articles/203218932-Buy-and-Sell-Orders)
+
+**Automated validation**
+
+All 13 exact method cases passed in 33.02 seconds after a 12.27-second build. The selection covered
+`MinerRoamsAfterRestartAndReturnsToMiningWhenReserveDrops`, `CourierTakesFundedFactoryWorkAndFillsTheOrderAfterRestart`,
+`BotBuysMoonFeedForAnExistingReactorWithoutAMiningField`, `BotsDeliverTwoMinerTwoBatchesAcrossRestartsAndReplaceBootstrapReactionFuel`,
+and `EstablishedPilotBuysItsFirstPvpFitFromBountiesAndKeepsItAfterReopen`. The low-bid replay reached a patrol after
+reopen and left the order and materials intact. The reactor replay verified a freight request and a subsequent local
+purchase. The Standard market replay reconciled two different ask prices against exact bounty earnings in both the
+saved-fit and fallback-fit paths.
+
+All 91 adjacent cases passed in 100.57 seconds. The filter matched `CapsuleerAmmunitionSupplyTests`,
+`CapsuleerWorkRulesTests`, `StandardMarketTests`, and `ReactionJobTests`. The solution build, 17 Python policy
+cases, style, CSharpier and line-width checks passed. CSharpier excluded the checkout's ignored local archive.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+None.
+
+## Unattended miner patrol handoff
+
+With the two-spare-kit rule active, a corporate miner can board its fitted combat ship at an unattended nullsec
+station and hand off to the existing flight worker. The station production and replacement checks run first.
+The flight worker applies the configured unattended roam chance and the usual departure checks. It can return
+the pilot to the parked mining ship if the replacement reserve falls.
+
+Miners under the activity-funded policy can also use this handoff in unattended nullsec. Station work has priority,
+and the normal market and fitting checks govern purchases. When the flight worker declines a departure and returns
+the pilot to mining, the miner can resume work on its next turn. It can reconsider combat after five minutes of
+active simulation, and the flight worker continues its previous patrol sequence. Both values survive a checkpoint.
+
+Eden uses build 3662168 system security and the scheduler's observation state for this decision. The EVE.js
+261108.1 reference for background flight and combat is `server/src/space/runtime/scene/tick.js`.
+[EVE University solo PvP](https://wiki.eveuniversity.org/Solo_PvP)
+
+**Automated validation**
+
+All three cases of `MinerRoamsAfterRestartAndReturnsToMiningWhenReserveDrops` passed in 13.03 seconds after a
+9.77-second build. The unattended case had zero selected humans and used a 100% roam setting. It preserved the
+scheduled departure across reopen, started a nullsec patrol, and returned to mining after a spare gun was removed.
+
+All 116 adjacent cases passed in 159.11 seconds. The filter included `CapsuleerHandoffTests`,
+`CapsuleerWorkRulesTests`, `PatrolHullTests`, `RoamingGangTests`, `HuntReserve`, and the neighboring offscreen
+factory and courier replays. The solution build, 17 Python policy cases, style, CSharpier and line-width checks passed.
+CSharpier excluded the checkout's ignored local archive.
+
+All three cases of `UnattendedMinerStagesAnEarnedPatrolAndResumesWorkIfTheFitFails` passed in 11.99 seconds after a
+6.00-second build. They start with a parked earned fit and test a healthy launch, a turret taken offline after
+handoff, and a declined roam draw. The last case uses shortened mining trips and configured consecutive roam draws
+to verify ore collection, one scheduled job, the saved retry deadline, and a later launch from a normal dock turn.
+
+The activity-funded follow-up passed 170 adjacent cases in 234.82 seconds. The filter selected
+`CapsuleerAmmunitionSupplyTests`, `CapsuleerHandoffTests`, `CapsuleerCheckpointEncodingTests`,
+`CapsuleerWorkRulesTests`, `PatrolHullTests`, and `RoamingGangTests`. The solution built without warnings.
+All 17 Python policy cases, style, CSharpier and line width passed. CSharpier excluded the ignored local archive.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+None.
 
 ## Queue recovery at 10,000 pilots
 
@@ -2968,7 +3090,8 @@ An available gang chooses its next objective in this order:
    Local defense can launch and visit a public grid without leaving the home system.
 2. **Escort** an existing owned shipment that is already loaded and still in its source system. The guards follow the
    shipment's actual connected route. The freighter waits at gates for the main body, with a finite rendezvous deadline.
-3. **Intercept** recently sighted rival freight, or alternate raids on a rival extraction site with patrols of its
+3. **Screen** an allied hub or command node under contest using its actual grid and source claim.
+4. **Intercept** recently sighted rival freight, or alternate raids on a rival extraction site with patrols of its
    transport corridor. Destination selection uses public catalog geography and prepared community locations.
 
 Pilots publish bounded, expiring contact reports from their existing observations. Reports retain a pilot, ship,

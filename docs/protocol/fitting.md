@@ -2,6 +2,154 @@
 
 [Documentation](../README.md) / [Protocol index](../protocol.md)
 
+## Fitting workflow audit
+
+The follow-up audit started at Eden `a65c5408`. It covered client refreshes, applying saved fittings, removing fitted
+equipment, and checking imported replacement fits.
+
+- The tuple form of `dogmaIM.ItemGetInfo` reads the same visible capacitor-booster magazine as `GetAllInfo`.
+  A slot refresh during reload preserves the visible count and publishes the new count when the reload completes.
+- A client that already loaded a corporation or alliance fitting list receives the accumulated changes when access
+  returns in the same login. The monitor retains the client's last known revision while membership is absent.
+- Applying a fit gives newly installed modules priority for shutdown when the completed layout exceeds CPU, power
+  grid, or an online group limit. Existing online modules are preserved when the hull can still power them.
+- `DestroyFitting(itemID)` uses the ship bound to the inventory call. An owned inactive hull in the current hangar
+  updates its own fitting. Docked module removal and rig destruction enforce Upwell fitting service access.
+- Replacement-fit preview checks the module's rack, the hull restrictions, rig size, and total calibration using
+  the same rules as the committed fitting path.
+
+Build 3662168 original archive SHA-256 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+`godma.pyj::StateManager.UpdateItem` reads `ItemGetInfo(itemKey)` at offsets 1249–1267. `fittingSvc.pyj` primes a shared
+owner only when its cache is missing (offsets 0–49 in `PrimeFittings`). `LoadFitting` sends the fitting plan at
+offsets 898–958. `fittingSlotController.pyj::Unfit` calls `DestroyFitting` on the bound inventory after confirmation.
+
+EVE.js 261108.1 `fittingOperations.js` (`c0f37f9719aa`) preserves matching modules, reconsiders newly fitted modules
+for onlining, and validates the bound hull and its docked fitting service before rig removal.
+`invBrokerService.js` (`8cec4112de1b`) also checks Upwell fitting access for direct removal.
+`fittingMgrServiceHelpers.js` (`8c41ca9b9c44`) filters shared updates by current owner membership.
+[EVE University fitting rules](https://wiki.eveuniversity.org/Fitting_ships) ·
+[CCP Quantum Core release notes](https://www.eveonline.com/news/view/patch-notes-version-18-12)
+
+### Automated validation
+
+The six exact method filters reproduced all ten cases on `a65c5408` in 34.84 seconds across two runs.
+All ten passed with the fixes in 36.71 seconds after a 10.57-second feature build. The final solution build
+took 5.92 seconds and finished with zero warnings or errors. The adjacent selection passed 165 cases in
+183.22 seconds. The replacement fitting selection passed ten cases in 39.73 seconds. `Format.ps1 -Check` passed
+in 76.44 seconds in the isolated verification worktree. The formatting and catalog setup policies passed nine and
+eight Python cases respectively.
+
+<details>
+<summary>Focused and adjacent test filters</summary>
+
+Prefix each suffix with `Eden.Protocol.Tests.` and join the `FullyQualifiedName` selectors with `|`.
+The focused selection uses `=`.
+
+```text
+Ammunition.CapacitorBoosterTests.NativeBoosterReloadKeepsTheChargeHiddenUntilItsPaidWindowCompletes
+Fittings.SavedFittingsTests.PrimedCorporationFittingsResynchronizeAfterRejoiningInTheSameSession
+Fittings.ApplyFittingTests.NativeApplyKeepsExistingOnlineModuleWhenNewModuleExceedsCpu
+Fittings.ApplyFittingTests.ReplacementFitPreviewRejectsInvalidRigRackSizeAndCalibration
+Fittings.StripFittingTests.NativeDestroyFittingUsesTheBoundLocalInactiveShip
+Fittings.StripFittingTests.NativeUnfitAndRigDestructionRequireAvailableUpwellFittingService
+```
+
+The adjacent selection uses `~` for these prefixes.
+
+```text
+Fittings.
+Ammunition.CapacitorBoosterTests
+Persistence.PilotFittingTests
+Persistence.ModuleFittingTests
+Persistence.ShipRigTests
+Persistence.FittingConstraintTests
+Persistence.PassiveFittingTests
+Structures.StructureFittingRulesTests
+```
+
+It also includes these exact methods.
+
+```text
+Flight.CapitalTravelTests.FittedModuleTogglesAwayFromServiceAndOnlyOnliningChargesCapacitor
+Flight.CapitalTravelTests.VentureRefitsAtRorqualAndRespectsRangeAndWeaponsDeadline
+```
+
+Two additional exact methods cover the consumers of replacement-fit preview.
+
+```text
+Capsuleers.CapsuleerAmmunitionSupplyTests.StrandedBotTravelsToJitaAndBuysAnOnlineFitAcrossRestart
+Capsuleers.CapsuleerAmmunitionSupplyTests.EstablishedPilotBuysItsFirstPvpFitFromBountiesAndKeepsItAfterReopen
+```
+
+</details>
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+1. Apply a fitting that adds one module beyond the ship's available CPU and check which module stays offline.
+2. Remove a rig through the fitting window of an inactive ship in the local hangar.
+3. Reopen the booster tooltip while auto-reload is in progress and check the charge count after the sweep finishes.
+
+## Capacitor booster cycle and reload HUD
+
+In space, a capacitor booster reports the duration of its paid cycle to Godma, including changes when overheating
+starts or ends at a cycle boundary. Repriming an active booster uses that same duration. The paid cycle continues to
+consume one charge (or the catalog charge rate) per activation.
+
+Reload sends the module's reload deadline and the native reload animation before publishing the new charge quantity.
+The charge sublocation updates at the committed deadline, then the button's reload lock clears. A client that reconnects
+and primes during the reload uses the same saved deadline. The existing ammunition transaction reserves the stacks and
+enforces the deadline while the HUD shows the reload.
+
+The pinned Windows client is build 3662168, original archive SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+`shipmodulebutton.pyj::GetEffectTiming` reads the effect's duration attribute first (offsets 18–145) and
+`ShowReloadLeft` uses milliseconds. `godma.pyj::GetReloadTimes` derives the window from `nextActivationTime` and
+`reloadTime`. EVE.js 261108.1 publishes the reload window before it publishes the loaded charge in
+`dogmaService.js` (SHA-256 prefix `2d54d3db0e48`). `localCycleRuntime.js` (`bd87197a9275`) applies the injection
+and charge consumption at the start of the funded cycle. [EVE University capacitor boosters](https://wiki.eveuniversity.org/Capacitor)
+
+## Remote fit preview and fitting receipts
+
+- Ghost Fitting reads an owned remote ship at its saved dockable location. Loaded charges are reported at the
+  matching fitted slots so the simulator can reconstruct the fit. The location and solar system must match.
+- The fitting UI's available turret hardpoints reflect the actual installed turrets, including offline modules.
+- Fitting one unit from a stack preserves its custom volume and builds the fitting receipt from the committed item.
+
+Build 3662168 `tryFit.GhostFitShip` uses `fittingSvc.FittingDictForRemoteShip` and calls
+`invbroker.GetContainerContents(shipID, dockableLocationID, solarSystemID)`.
+The task tracker calls the bound `GetAvailableTurretSlots` on a high-slot change.
+EVE.js 261108.1 references are `invBrokerService.js` (`8cec4112de1b`) and `fittingOperations.js` (`c0f37f9719aa`).
+The resident stack split uses the same item condition and volume fields as the compatible SQL fitting path.
+
+## Weapon bank grouping and ammunition holds
+
+- Matching fitted weapon types also need compatible loaded ammunition and charge counts for grouping. Group All
+  retains an existing eligible bank master.
+- A partial unload takes the requested quantity across the whole bank. The native request carries the bank master
+  and one quantity.
+- Manual loading resolves the named stacks in the ship's specialized ammunition hold. Exchanging charge types
+  preserves the source hold's capacity and returns any removed charges to that hold.
+
+Build 3662168 `clientDogmaLocation.pyj::UnloadAmmoToContainer` resolves the bank master and forwards one quantity.
+`DropLoadChargeToModule` passes the selected charge row's `locationID` through to `LoadAmmo`.
+EVE.js 261108.1 references are `moduleGroupingRules.js`, `moduleGroupingRuntime.js`, and
+`moduleOperation.js` (`c27f281deb63`). [EVE University fitting guide](https://wiki.eveuniversity.org/Fitting_Guidelines)
+
+## Station repair for carried hulls and fittings
+
+Station repair resolves a carried hull and its fitted modules through the carrier's current docking location. An assembled
+hull placed in a ship maintenance bay retains its prior NPC station ID. A carrier in space therefore made the stored hull
+look available for repair at that station. Quotes and settlement now use the same location check. The resident regression
+also covers a carrier docked at the repair facility and preserves the entire payment and repair batch on rejection.
+
+The build 3662168 `repairSvc` calls keep their existing shapes. EVE.js 261108.1 resolves docking through an item's ancestors
+in `services/station/repairRuntime.js` (SHA-256 prefix `bec61da2c6cc`).
+[EVE University assembly and repair](https://wiki.eveuniversity.org/Assembly_and_Repackaging)
+
 ## Dragging loaded charges between fitting slots
 
 The build 3662168 fitting window reads the first returned destination stack ID when a pilot drags a fitted charge

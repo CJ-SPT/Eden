@@ -276,9 +276,10 @@ internal sealed record MissionObjectives(MissionOffer Offer, long Now) : BlueMod
                     "transport",
                     new object?[]
                     {
-                        false,
+                        // The client calls _OwnerWrap on both fields; None is its no-owner sentinel.
+                        null,
                         new MissionLocation(Offer, true),
-                        false,
+                        null,
                         new MissionLocation(Offer),
                         new Dictionary<string, object?>
                         {
@@ -424,6 +425,7 @@ internal sealed record CourierBookmark(MissionOffer Offer, MissionCargo Cargo, b
                 ["itemID"] = Pickup ? Cargo.PickupStation : Cargo.DestinationStation,
                 ["typeID"] = Pickup ? Cargo.PickupTypeId : Cargo.DestinationTypeId,
                 ["locationType"] = Pickup ? "objective.source" : "objective.destination",
+                ["isAgentBase"] = Pickup ? 0 : 1,
                 ["locationNumber"] = 0,
                 ["solarsystemID"] = systemId,
                 ["hint"] = Pickup ? "UI/Agents/Bookmarks/Objective/Pickup" : "UI/Agents/Bookmarks/Objective/DropOffAgentBase",

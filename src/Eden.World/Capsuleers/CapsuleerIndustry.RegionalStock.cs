@@ -1,10 +1,14 @@
 using Eden.Data.Catalog;
+using Eden.Data.World.Alliances;
 using Eden.Data.World.Capsuleers;
 using Eden.Data.World.Characters;
 using Eden.Data.World.Combat;
 using Eden.Data.World.Corporations;
 using Eden.Data.World.Industry;
+using Eden.Data.World.Inventory;
 using Eden.Data.World.Market;
+using Eden.Data.World.Sovereignty;
+using Eden.Gameplay.Alliances;
 using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Docking;
@@ -22,6 +26,7 @@ using Eden.World.Market;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
 using Eden.World.Skills;
+using Eden.World.Sovereignty;
 using Replacement = Eden.Gameplay.Capsuleers.CapsuleerReplacementRules;
 using Rules = Eden.Gameplay.Capsuleers.CapsuleerRegionalStockRules;
 
@@ -36,7 +41,8 @@ internal sealed partial class CapsuleerIndustry
         DockedPilot courier,
         IReadOnlySet<int> avoided,
         long now,
-        int emptySupplier = 0
+        int emptySupplier = 0,
+        bool reagentsOnly = false
     )
     {
         if (
@@ -50,7 +56,11 @@ internal sealed partial class CapsuleerIndustry
             return null;
         }
         var members = world.Filter<Pilot>(pilot => pilot.CorporationId == buyer.Id).ToArray();
-        if (members.Any(pilot => ActiveSupplyRun(live, pilot) is not null))
+        if (
+            members.Any(pilot =>
+                world.Set<SavedCapsuleerSuspension>().Find(pilot.Id) is null && ActiveSupplyRun(live, pilot, world) is not null
+            )
+        )
         {
             return null;
         }
@@ -61,11 +71,13 @@ internal sealed partial class CapsuleerIndustry
             .Distinct()
             .Order()
             .Select(station => (int)station);
-        foreach (int destination in recoveryStations.Append(buyer.StationId))
+        var destinations = reagentsOnly ? [buyer.StationId] : recoveryStations.Append(buyer.StationId);
+        foreach (int destination in destinations)
         {
             if (
                 catalog.Definitions.Stations.TryGetValue(destination, out var station)
-                && PlanRegionalDelivery(world, catalog, courier, buyer, station, members, avoided, now, emptySupplier) is { } pickup
+                && PlanRegionalDelivery(world, catalog, live, courier, buyer, station, members, avoided, now, emptySupplier, reagentsOnly)
+                    is { } pickup
             )
             {
                 return pickup;
@@ -77,17 +89,27 @@ internal sealed partial class CapsuleerIndustry
     private static Collection? PlanRegionalDelivery(
         EconomyTransaction world,
         CatalogDbContext catalog,
+        LiveWorld live,
         DockedPilot courier,
         SavedCorporation buyer,
         CatalogStationDefinition delivery,
         Pilot[] members,
         IReadOnlySet<int> avoided,
         long now,
-        int emptySupplier
+        int emptySupplier,
+        bool reagentsOnly
     )
     {
         bool headquarters = delivery.Id == buyer.StationId;
-        var targets = FleetStockTargets(world, catalog, buyer.Id, delivery.Id, headquarters, members, now);
+        var targets = reagentsOnly ? [] : FleetStockTargets(world, catalog, buyer.Id, delivery.Id, headquarters, members, now);
+        if (headquarters && CapsuleerAlliances.SovereigntyExecutorAlliance(world, buyer.Id) is int alliance)
+        {
+            targets = targets
+                .Concat(ReagentStockTargets(world, catalog, live, courier, buyer.Id, alliance, members, avoided, now))
+                .GroupBy(part => part.TypeId)
+                .Select(group => group.MaxBy(part => part.Quantity)!)
+                .ToArray();
+        }
         if (targets.Length == 0)
         {
             return null;
@@ -127,7 +149,7 @@ internal sealed partial class CapsuleerIndustry
             return null;
         }
 
-        var destinations = RegionalStockSources(world, catalog, buyer, delivery, shortages, now);
+        var destinations = RegionalStockSources(world, catalog, courier.PilotId, buyer, delivery, shortages, now);
         return destinations
             .Where(source => source.Key != emptySupplier)
             .Select(source =>
@@ -159,9 +181,7 @@ internal sealed partial class CapsuleerIndustry
                             courier,
                             buyer,
                             source.Key,
-                            shortages
-                                .Where(part => source.Value.ContainsKey(part.TypeId))
-                                .Select(part => new MarketPurchase(part.TypeId, source.Value[part.TypeId], part.Quantity))
+                            shortages.Where(part => source.Value.ContainsKey(part.TypeId)).Select(part => source.Value[part.TypeId])
                         );
                 return (Route: route, Purchases: purchases);
             })
@@ -182,6 +202,86 @@ internal sealed partial class CapsuleerIndustry
             .FirstOrDefault();
     }
 
+    private static IEnumerable<ReplacementPart> ReagentStockTargets(
+        WorldAction world,
+        CatalogDbContext catalog,
+        LiveWorld live,
+        DockedPilot courier,
+        int corporation,
+        int alliance,
+        IReadOnlyList<Pilot> members,
+        IReadOnlySet<int> avoided,
+        long now
+    )
+    {
+        var holdings = world
+            .Filter<SavedSovereigntyClaim>(claim => claim.AllianceId == alliance)
+            .Where(claim => claim.CorporationId == corporation)
+            .AsEnumerable()
+            .Where(claim => HasConfiguredSovereigntyUpgrades(world, claim.HubId))
+            .ToArray();
+        if (holdings.Length == 0)
+        {
+            return [];
+        }
+        Dictionary<(long Hub, int System, int Type), long> deliveries = [];
+        foreach (var member in members)
+        {
+            if (
+                world.Set<SavedCapsuleerSuspension>().Find(member.Id) is not null
+                || HaulerCheckpoint.Read(world, live, member.Id)
+                    is not { SovereigntyExpedition: { Duty: SovereigntyDuty.ReagentDelivery, Returning: false, HubId: long hub } trip } work
+                || work.ShipId != member.ActiveShipId
+                || trip.AllianceId != alliance
+                || trip.CorporationId != corporation
+                || trip.CargoQuantity <= 0
+                || world.Set<OwnedItem>().Find(trip.CargoId) is not { Singleton: false, FlagId: (int)InventoryFlag.Cargo } cargo
+                || cargo.OwnerId != member.Id
+                || cargo.LocationId != work.ShipId
+                || cargo.Quantity <= 0
+            )
+            {
+                continue;
+            }
+            var key = (hub, trip.TargetSystemId, cargo.TypeId);
+            deliveries[key] = deliveries.GetValueOrDefault(key) + Math.Min(trip.CargoQuantity, cargo.Quantity);
+        }
+
+        Dictionary<int, long> demand = [];
+        foreach (var claim in holdings)
+        {
+            if (
+                CapsuleerTrafficRoutes.ToClaimSystem(
+                    catalog,
+                    courier.StationId,
+                    claim.SystemId,
+                    (HullClass)courier.ShipGroupId,
+                    avoided,
+                    CapsuleerAllianceRules.FirstClaimMaximumJumps,
+                    policy: world.Settings.Capsuleers
+                )
+                is null
+            )
+            {
+                continue;
+            }
+            foreach (var shortage in SovereigntyReagentShortfalls(world, catalog, claim, now))
+            {
+                long inbound = deliveries.GetValueOrDefault((claim.HubId, claim.SystemId, shortage.TypeId));
+                long missing = Math.Max(0, shortage.Quantity - inbound);
+                if (missing > 0)
+                {
+                    demand[shortage.TypeId] = Math.Min(int.MaxValue, demand.GetValueOrDefault(shortage.TypeId) + missing);
+                }
+            }
+        }
+
+        return demand
+            .OrderBy(part => part.Key)
+            .Where(part => IsMarketSupply(catalog, part.Key))
+            .Select(part => new ReplacementPart(part.Key, (int)part.Value));
+    }
+
     private static ReplacementPart[] FleetStockTargets(
         EconomyTransaction world,
         CatalogDbContext catalog,
@@ -195,6 +295,7 @@ internal sealed partial class CapsuleerIndustry
         Dictionary<int, int> reserve = [];
         Dictionary<int, long> recovery = [];
         Dictionary<int, long> attrition = [];
+        bool sovereignty = headquarters && CapsuleerAlliances.SovereigntyExecutorAlliance(world, corporation).HasValue;
         foreach (var pilot in members)
         {
             if (
@@ -217,6 +318,10 @@ internal sealed partial class CapsuleerIndustry
                     foreach (var part in fit.Parts())
                     {
                         reserve[part.TypeId] = Math.Max(reserve.GetValueOrDefault(part.TypeId), part.Quantity);
+                    }
+                    if (sovereignty && EntosisFuelReserve(catalog, fit) is { } fuel)
+                    {
+                        reserve[fuel.TypeId] = Math.Max(reserve.GetValueOrDefault(fuel.TypeId), fuel.Quantity);
                     }
                 }
                 continue;
@@ -267,6 +372,10 @@ internal sealed partial class CapsuleerIndustry
                 {
                     attrition[part.TypeId] = attrition.GetValueOrDefault(part.TypeId) + part.Quantity;
                 }
+                if (sovereignty && EntosisFuelReserve(catalog, kit) is { } fuel)
+                {
+                    attrition[fuel.TypeId] = attrition.GetValueOrDefault(fuel.TypeId) + fuel.Quantity;
+                }
             }
         }
 
@@ -292,12 +401,51 @@ internal sealed partial class CapsuleerIndustry
             .ToArray();
     }
 
+    private static ReplacementPart? EntosisFuelReserve(CatalogDbContext catalog, ReplacementKit kit)
+    {
+        if (catalog.FittingType(kit.HullTypeId)?.GroupId == (int)HullClass.Interceptor)
+        {
+            return null;
+        }
+        var link = kit.Slots.FirstOrDefault(slot =>
+            kit.OnlineSlots.Contains(slot.FlagId)
+            && InventoryDefinitions.IsHighSlot(slot.FlagId)
+            && EntosisCatalog.Supported(catalog, slot.TypeId)
+        );
+        if (link is null)
+        {
+            return null;
+        }
+        var profile = EntosisCatalog.Module(catalog.FittingAttributes(link.TypeId), 1);
+        long duration = EntosisCatalog.Defense(catalog, false).Duration;
+        int quantity = checked((CapsuleerHauler.RequiredExpeditionCycles(duration, profile) + 1) * profile.FuelQuantity);
+        return new(profile.FuelType, quantity);
+    }
+
+    private static HashSet<int> CurrentRegionalStockTypes(CatalogDbContext catalog, out int entosisFuel)
+    {
+        entosisFuel = 0;
+        const int link = CapsuleerAllianceRules.ExpeditionLink;
+        var types = SovereigntyResourceCatalog
+            .Upgrades(catalog)
+            .Where(upgrade => upgrade.FuelTypeId > 0)
+            .Select(upgrade => upgrade.FuelTypeId)
+            .ToHashSet();
+        if (EntosisCatalog.Supported(catalog, link))
+        {
+            entosisFuel = EntosisCatalog.Module(catalog.FittingAttributes(link), 1).FuelType;
+            types.Add(entosisFuel);
+        }
+        return types;
+    }
+
     private static bool IsMarketSupply(CatalogDbContext catalog, int type) =>
         catalog.Read(CatalogData.Client.Types, (long)type) is { Published: 1, MarketGroupID: > 0 };
 
-    private static Dictionary<int, Dictionary<int, long>> RegionalStockSources(
-        WorldAction world,
+    private static Dictionary<int, Dictionary<int, MarketPurchase>> RegionalStockSources(
+        EconomyTransaction world,
         CatalogDbContext catalog,
+        long courier,
         SavedCorporation buyer,
         CatalogStationDefinition delivery,
         ReplacementPart[] shortage,
@@ -305,27 +453,47 @@ internal sealed partial class CapsuleerIndustry
     )
     {
         var nearby = NearbySystems(catalog, delivery.SolarSystemId, Rules.MaximumJumps);
-        Dictionary<int, Dictionary<int, long>> stock = [];
+        Dictionary<int, Dictionary<int, MarketPurchase>> stock = [];
+        int entosisFuel = 0;
+        var currentStock = CapsuleerAlliances.SovereigntyExecutorAlliance(world, buyer.Id) is not null
+            ? CurrentRegionalStockTypes(catalog, out entosisFuel)
+            : [];
         var limits = shortage.ToDictionary(part => part.TypeId, part => Replacement.LimitPrice(ReferencePrice(catalog, part.TypeId)));
         foreach (var part in shortage)
         {
             long limit = limits[part.TypeId];
-            foreach (
-                var listing in world
-                    .Filter<SavedPersonalOrder>(order => order.TypeId == part.TypeId)
-                    .Where(order =>
-                        !order.Bid
-                        && order.CorporationId != buyer.Id
-                        && order.Status == PersonalOrderStatus.Open
-                        && order.Expires > now
-                        && order.Remaining > 0
-                        && (limit == 0 || order.PriceCents <= limit)
-                        && nearby.Contains(order.SystemId)
-                    )
-            )
+            var offers = world
+                .PersonalOrdersOfType(part.TypeId)
+                .Where(order =>
+                    !order.Bid
+                    && order.CorporationId != buyer.Id
+                    && order.Status == PersonalOrderStatus.Open
+                    && order.Expires > now
+                    && order.Remaining > 0
+                    && (limit == 0 || order.PriceCents <= limit)
+                    && nearby.Contains(order.SystemId)
+                );
+            if (part.TypeId != entosisFuel && currentStock.Contains(part.TypeId))
             {
-                AddSource(listing.StationId, part.TypeId, limit > 0 ? limit : listing.PriceCents);
+                foreach (var station in offers.Where(offer => offer.PilotId != courier).GroupBy(offer => offer.StationId))
+                {
+                    var asks = station.OrderBy(offer => offer.PriceCents).ThenBy(offer => offer.Issued).ThenBy(offer => offer.Id);
+                    if (QuoteInput(asks.Select(PilotMarketStore.SupplyListing), part.TypeId, part.Quantity) is { } quote)
+                    {
+                        AddSource(station.Key, quote);
+                    }
+                }
+                continue;
             }
+            foreach (var listing in offers)
+            {
+                AddSource(listing.StationId, new(part.TypeId, limit > 0 ? limit : listing.PriceCents, part.Quantity));
+            }
+        }
+        var manufactured = shortage.Where(part => !currentStock.Contains(part.TypeId) && limits[part.TypeId] > 0).ToArray();
+        if (manufactured.Length == 0)
+        {
+            return stock;
         }
         var recipes = catalog.Definitions.GlobalDefinition(s_recipesByProduct);
         foreach (int system in nearby.Where(system => system != delivery.SolarSystemId))
@@ -361,21 +529,19 @@ internal sealed partial class CapsuleerIndustry
                     bool science = StationCapabilities.Has(catalog, facility.OperationId, StationService.Laboratory);
                     Dictionary<int, int> skills = [];
                     foreach (
-                        var part in shortage.Where(part =>
-                            limits[part.TypeId] > 0
-                            && recipes[part.TypeId]
+                        var part in manufactured.Where(part =>
+                            recipes[part.TypeId]
                                 .Any(recipe =>
                                     recipe.Skills.All(Qualified)
                                     && (
                                         available[recipe.BlueprintTypeId].Any(item => item.BlueprintRuns != 0)
                                         || science && invention[recipe.BlueprintTypeId].Any(HasInventionSource)
                                     )
-                                )
-                            && ManufacturingCatalog.Allowed(catalog, part.TypeId, security)
+                                ) && ManufacturingCatalog.Allowed(catalog, part.TypeId, security)
                         )
                     )
                     {
-                        AddSource(supplier.StationId, part.TypeId, limits[part.TypeId]);
+                        AddSource(supplier.StationId, new(part.TypeId, limits[part.TypeId], part.Quantity));
                     }
 
                     bool Qualified(ManufacturingRequiredSkill skill)
@@ -401,12 +567,12 @@ internal sealed partial class CapsuleerIndustry
         }
         return stock;
 
-        void AddSource(int id, int type, long limit)
+        void AddSource(int id, MarketPurchase purchase)
         {
             if (
                 catalog.Definitions.Stations.GetValueOrDefault(id) is not { } station
                 || id == delivery.Id
-                || delivery.Id == buyer.StationId && station.RegionId == delivery.RegionId
+                || delivery.Id == buyer.StationId && station.RegionId == delivery.RegionId && !currentStock.Contains(purchase.TypeId)
                 || !StationCapabilities.Has(catalog, station.OperationId, StationService.Market)
             )
             {
@@ -417,9 +583,9 @@ internal sealed partial class CapsuleerIndustry
                 types = [];
                 stock.Add(id, types);
             }
-            if (!types.TryGetValue(type, out long current) || limit < current)
+            if (!types.TryGetValue(purchase.TypeId, out var current) || purchase.LimitPriceCents < current.LimitPriceCents)
             {
-                types[type] = limit;
+                types[purchase.TypeId] = purchase;
             }
         }
     }
@@ -434,6 +600,16 @@ internal sealed partial class CapsuleerIndustry
     )
     {
         long budget = buyer.BalanceCents / Rules.BudgetDivisor;
+        if (CapsuleerAlliances.SovereigntyExecutorAlliance(world, buyer.Id) is int alliance)
+        {
+            int members = world.Filter<SavedAllianceMember>(row => row.AllianceId == alliance).Count();
+            if (!CapsuleerAlliances.CanFund(world, buyer, members, budget))
+            {
+                budget = CapsuleerAlliances.CanFund(world, buyer, members, 0)
+                    ? Math.Min(budget, buyer.BalanceCents - AllianceBillingRules.Amount(members))
+                    : 0;
+            }
+        }
         double free = FreeFreightVolume(world, catalog, courier);
         List<MarketPurchase> purchases = [];
         foreach (var part in shortages)
@@ -475,6 +651,8 @@ internal sealed partial class CapsuleerIndustry
     )
     {
         var cart = RegionalStockBudget(world, catalog, courier, buyer, trip.Supplier, trip.Purchases);
+        bool executor = CapsuleerAlliances.SovereigntyExecutorAlliance(world, buyer.Id) is not null;
+        var currentStock = CurrentRegionalStockTypes(catalog, out int entosisFuel);
         List<long> ids = [];
         foreach (var purchase in cart)
         {
@@ -482,10 +660,16 @@ internal sealed partial class CapsuleerIndustry
             {
                 break;
             }
+            bool currentSupply = currentStock.Contains(purchase.TypeId);
+            if (!executor && currentSupply && purchase.TypeId != entosisFuel)
+            {
+                continue;
+            }
             var asks = market.SupplyOrders(world, catalog, trip.Supplier, [purchase.TypeId], courier.PilotId, buyer.Id);
             var quote = QuoteInput(asks.Where(order => order.PriceCents <= purchase.LimitPriceCents), purchase.TypeId, purchase.Quantity);
             bool priced = ReferencePrice(catalog, purchase.TypeId) > 0;
-            if (!priced && quote is null)
+            bool buyAvailableStock = executor && currentSupply || !priced;
+            if (buyAvailableStock && quote is null)
             {
                 continue;
             }
@@ -495,7 +679,7 @@ internal sealed partial class CapsuleerIndustry
                 courier.PilotId,
                 trip.Supplier,
                 buyer,
-                [!priced || quote?.Quantity == purchase.Quantity ? quote! : purchase],
+                [buyAvailableStock || quote?.Quantity == purchase.Quantity ? quote! : purchase],
                 Replacement.OrderDays,
                 ids
             );

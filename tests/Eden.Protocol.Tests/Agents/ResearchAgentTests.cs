@@ -458,17 +458,19 @@ public sealed partial class ResearchAgentTests
     }
 
     [Fact]
-    public void OutputStackOverflowRollsBackPointsAndWallet()
+    public async Task DatacorePurchaseCreatesAnotherStackWhenTheExistingStackIsFull()
     {
-        using var f = Create();
+        const long fullStackId = 80000999;
+        using var f = Create(live: true);
         var project = Start(f);
         f.Clock.AdvanceWallTime(TimeSpan.FromDays(3));
-        using (WorldDbContext world = new(f.Db.Path))
+        var live = LiveWorld.Find(f.Db.Path)!;
+        using (var action = live.Economy.Begin(new(pilots: [MissionFixture.PilotId])))
         {
-            world.Add(
+            action.Add(
                 new OwnedItem
                 {
-                    Id = 80000999,
+                    Id = fullStackId,
                     OwnerId = MissionFixture.PilotId,
                     LocationId = MissionFixture.StationId,
                     FlagId = (int)InventoryFlag.Hangar,
@@ -476,13 +478,22 @@ public sealed partial class ResearchAgentTests
                     Quantity = int.MaxValue,
                 }
             );
-            world.SaveChanges();
+            action.Commit();
         }
-        Assert.Throws<OverflowException>(() => Store(f).BuyDatacores(MissionFixture.PilotId, MissionFixture.AgentId, project.Id, 1));
+
+        var purchase = Store(f).BuyDatacores(MissionFixture.PilotId, MissionFixture.AgentId, project.Id, 1);
+        Assert.Null(purchase.Item.Previous);
+        Assert.NotEqual(fullStackId, purchase.Item.Item.Id);
+        Assert.Equal(1, purchase.Item.Item.Quantity);
+        await live.FlushAsync();
+
         using WorldDbContext check = new(f.Db.Path);
-        Assert.Equal(0, check.Set<SavedResearchProject>().Single().Points);
-        Assert.Equal(StartingCents, check.Set<PilotWallet>().Find(MissionFixture.PilotId)!.Cents);
-        Assert.Equal(int.MaxValue, check.Set<OwnedItem>().Single(i => i.TypeId == Datacore).Quantity);
+        Assert.Equal(3 * project.PointsPerDay - ResearchRules.PointsPerDatacore, check.Set<SavedResearchProject>().Single().Points, 8);
+        Assert.Equal(StartingCents - ResearchRules.CentsPerDatacore, check.Set<PilotWallet>().Find(MissionFixture.PilotId)!.Cents);
+        var stacks = check.Set<OwnedItem>().Where(i => i.TypeId == Datacore).ToDictionary(i => i.Id, i => i.Quantity);
+        Assert.Equal(2, stacks.Count);
+        Assert.Equal(int.MaxValue, stacks[fullStackId]);
+        Assert.Equal(1, stacks[purchase.Item.Item.Id]);
     }
 
     [Theory]

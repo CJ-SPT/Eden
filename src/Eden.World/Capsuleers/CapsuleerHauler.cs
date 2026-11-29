@@ -569,7 +569,18 @@ internal sealed partial class CapsuleerHauler(
             }
             if (Pilot.Position is not null && _warpBlocked && _navigation.Warp is null && _navigation.WarpDestination is not null)
             {
-                throw new InvalidDataException("Warp disruption interrupts the hauler's alignment.");
+                if (Work.SovereigntyExpedition is { Returning: false } interrupted)
+                {
+                    ReturnFromSovereignty(interrupted);
+                }
+                else if (Work.SovereigntyExpedition is { Returning: true })
+                {
+                    BeginTravel();
+                }
+                else
+                {
+                    throw new InvalidDataException("Warp disruption interrupts the hauler's alignment.");
+                }
             }
             if (
                 canWork
@@ -808,6 +819,7 @@ internal sealed partial class CapsuleerHauler(
                 DwellSequence: previous?.DwellSequence ?? 0
             )
             {
+                ActivitySequence = previous?.ActivitySequence ?? 0,
                 CareerPlan = previous?.CareerPlan,
                 Routine = previous?.Routine,
                 Defense = previous?.Defense,
@@ -858,6 +870,12 @@ internal sealed partial class CapsuleerHauler(
             Work.SovereigntyExpedition is { HubId: long hubId } && Work.TargetId == hubId
                 ? PilotEntosisStore.ExpeditionTarget(world, catalog, Pilot.SystemId, hubId)
                 : null;
+        var screen =
+            Work.Gang?.Regional is { Objective: RegionalObjective.Screen } order
+            && Work.TargetId == order.TargetGridId
+            && Pilot.SystemId == order.TargetSystemId
+                ? ScreenGrid(world, catalog, order)
+                : null;
         transaction.Commit();
         transaction.Dispose();
         var activity = Live?.CapsuleerActivity.Read();
@@ -866,6 +884,7 @@ internal sealed partial class CapsuleerHauler(
         );
         _target =
             hub
+            ?? screen
             ?? refinery
             ?? office
             ?? MilitiaFlightTarget(Work.MilitiaPatrol)
@@ -956,13 +975,9 @@ internal sealed partial class CapsuleerHauler(
                 break;
             case HaulerActivity.Waiting when Work.ActiveTicks >= Work.DueTicks:
                 _work = Work with { WaitingReason = null };
-                if (!CanWorkHere)
+                if (!CanWorkHere || Pilot.Position is not null && Work.SovereigntyExpedition is { Returning: true })
                 {
                     BeginTravel();
-                }
-                else if (Pilot.Position is not null && Work.SovereigntyExpedition is { Returning: true } returning)
-                {
-                    ContinueSovereigntyReturn(returning);
                 }
                 else if (
                     Pilot.Position is not null
@@ -1265,6 +1280,10 @@ internal sealed partial class CapsuleerHauler(
 
     private void BeginTravel()
     {
+        if (Work.SovereigntyExpedition is { } sovereignty && HoldSovereigntyTravel(sovereignty))
+        {
+            return;
+        }
         bool canWork = CanWorkHere;
         if (Work.Journey is { Kind: TrafficJourneyKind.NullsecExpedition } journey && PrepareNullsecLeg(journey))
         {
@@ -1275,10 +1294,18 @@ internal sealed partial class CapsuleerHauler(
             ApproachMilitiaGate(patrol);
             return;
         }
-        if (canWork && Work.SovereigntyExpedition is { Returning: false } expedition && Pilot.SystemId == expedition.TargetSystemId)
+        if (Work.SovereigntyExpedition is { Returning: false } expedition)
         {
-            BeginSovereigntyGrid(expedition);
-            return;
+            if (canWork && Pilot.SystemId == expedition.TargetSystemId)
+            {
+                BeginSovereigntyGrid(expedition);
+                return;
+            }
+            if (AnotherDefenderCovers(_operation.World, expedition) || AnotherRaiderCovers(_operation.World, expedition))
+            {
+                ReturnFromSovereignty(expedition);
+                return;
+            }
         }
         var leg = CapsuleerTrafficFlight.Leg(_route, Work, Pilot.SystemId);
         if (!canWork && leg.NextSystemId is null && Work.MilitiaPatrol is not { Phase: MilitiaPatrolPhase.Returning })
@@ -1318,7 +1345,9 @@ internal sealed partial class CapsuleerHauler(
             target,
             Work.Stamp,
             CapsuleerTrafficFlight.ApproachRange,
-            Work.SovereigntyExpedition?.HubId == target.Id ? HubWarpStandOff
+            Work.SovereigntyExpedition?.HubId == target.Id
+                || Work.Gang?.Regional is { Objective: RegionalObjective.Screen } screen && screen.TargetGridId == target.Id
+                    ? HubWarpStandOff
                 : Work.Ratting is { Phase: RattingPhase.TravellingToBelt, Patrol.Camp: { } camp } ? GateCampRules.StandOff(camp.Role)
                 : 0
         );
@@ -1416,6 +1445,11 @@ internal sealed partial class CapsuleerHauler(
         }
         if (Work.MilitiaPatrol is { } patrol && ArriveAtMilitiaPatrolTarget(patrol))
         {
+            return;
+        }
+        if (Work.Gang is { Phase: RoamingGangPhase.Returning, Regional.Objective: RegionalObjective.Screen } && !Work.GangReturning)
+        {
+            ApplyGangReturn();
             return;
         }
         if (Work.Ratting is { Phase: RattingPhase.TravellingToBelt })
