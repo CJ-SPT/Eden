@@ -21,19 +21,28 @@ internal sealed class UniversalSearchStore(WorldDatabase database, IAlliances al
         Estimate: index => 1024 + index.Values.Sum(entries => entries.EstimatedBytes)
     );
 
-    public IReadOnlyList<SearchGroup> Search(SearchRequest request)
+    public IReadOnlyList<SearchGroup> Search(SearchRequest request) =>
+        FindGroups(request).Select(group => new SearchGroup(group.Category, group.Entries.Select(entry => entry.Id).ToArray())).ToArray();
+
+    public IReadOnlyList<SearchEntry> SearchEntries(SearchRequest request) =>
+        FindGroups(request).SelectMany(group => group.Entries).ToArray();
+
+    private IEnumerable<(SearchCategory Category, IEnumerable<SearchEntry> Entries)> FindGroups(SearchRequest request)
     {
         UniversalSearchRules.Check(request);
         if (request.OnlyAlternateName)
         {
-            return request.Categories.Select(category => new SearchGroup(category, [])).ToArray();
+            foreach (var category in request.Categories)
+            {
+                yield return (category, []);
+            }
+            yield break;
         }
         using CatalogDbContext catalog = new(database.CatalogPath);
         var index = catalog.Definition(s_index, 0);
         var resident = LiveWorld.Find(database.Path)?.OwnerDirectory.Snapshot;
         CharacterSearchQuery query = new(request.Query, request.Match);
         using WorldDbContext? world = resident is null ? new(database.Path) : null;
-        List<SearchGroup> groups = [];
         foreach (var category in request.Categories)
         {
             IEnumerable<SearchEntry> entries = index.GetValueOrDefault(category)?.Select(query, request.HideNpc) ?? [];
@@ -71,20 +80,15 @@ internal sealed class UniversalSearchStore(WorldDatabase database, IAlliances al
                         .Where(entry => query.Matches(new(entry.Name)))
                 );
             }
-            groups.Add(
-                new(
-                    category,
-                    entries
-                        .OrderBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
-                        .ThenBy(entry => entry.Id)
-                        .DistinctBy(entry => entry.Id)
-                        .Take(CharacterSearchRules.MaximumResults)
-                        .Select(entry => entry.Id)
-                        .ToArray()
-                )
+            yield return (
+                category,
+                entries
+                    .OrderBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(entry => entry.Id)
+                    .DistinctBy(entry => entry.Id)
+                    .Take(CharacterSearchRules.MaximumResults)
             );
         }
-        return groups;
     }
 
     public IReadOnlyList<SearchEntry> Owners(IReadOnlyList<long> ids)

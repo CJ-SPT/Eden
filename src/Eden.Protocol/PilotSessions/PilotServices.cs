@@ -51,6 +51,7 @@ internal sealed class PilotServices(
         CancellationToken cancellationToken
     )
     {
+        long sessionStartedAt = clock.GetTimestamp();
         // Release station presence even when a read, write or cancellation ends
         // the session before the connection's dependency scope is disposed.
         using var stationPresence = guests;
@@ -65,6 +66,7 @@ internal sealed class PilotServices(
             return new(accountId, pilots.ReadAccount(accountId), pilots.ListPilots(accountId), flights.Create, clientId, signedSettings)
             {
                 Roles = identity.ReadRoles(accountId),
+                StartedTimestamp = sessionStartedAt,
             };
         }
 

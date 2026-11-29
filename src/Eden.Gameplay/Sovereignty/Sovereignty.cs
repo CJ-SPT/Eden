@@ -4,6 +4,8 @@ public sealed record SovereigntyClaim(int SystemId, long HubId, int CorporationI
 
 public sealed record SovereigntySystem(int SystemId, int RegionId, double Security, long? FactionId, bool HubAnchoringAllowed);
 
+public sealed record SovereigntyMapSystem(int SystemId, int ConstellationId, int RegionId, SovereigntyClaim? Claim);
+
 public sealed record SovereigntyIndices(int Military, int Industrial, int Strategic);
 
 public interface ISovereignty
@@ -11,6 +13,7 @@ public interface ISovereignty
     SovereigntyClaim? Read(int systemId);
     IReadOnlyList<SovereigntyClaim> List(int allianceId);
     SovereigntySystem? System(int systemId);
+    IReadOnlyList<SovereigntyMapSystem> CurrentMapData(int locationId);
 }
 
 public static class SovereigntyRules

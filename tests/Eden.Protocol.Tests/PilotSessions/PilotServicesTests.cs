@@ -25,6 +25,49 @@ namespace Eden.Protocol.Tests.PilotSessions;
 public sealed class PilotServicesTests
 {
     [Fact]
+    public async Task SessionPlaytimeUsesElapsedWholeMinutesFromConnectionStart()
+    {
+        TestClock clock = new();
+        clock.AdvanceElapsed(TimeSpan.FromHours(5));
+        using TestWorld world = new(clock: clock, liveWorld: true, simulationObjects: false);
+        using var scope = world.Services.CreateScope();
+        var session = scope.ServiceProvider.GetRequiredService<IPilotSession>();
+        List<BlueInstance> replies = [];
+        int reads = 0;
+        await Assert.ThrowsAsync<EndOfStreamException>(() =>
+            session.RunAsync(
+                () =>
+                {
+                    switch (++reads)
+                    {
+                        case 1:
+                            clock.AdvanceElapsed(TimeSpan.FromSeconds(59));
+                            break;
+                        case 2:
+                            clock.AdvanceWallTime(TimeSpan.FromDays(1));
+                            clock.AdvanceElapsed(TimeSpan.FromSeconds(1));
+                            break;
+                        default:
+                            throw new EndOfStreamException();
+                    }
+                    return Task.FromResult<object?>(Request("userSvc", "GetSessionPlaytimeMinutes", []));
+                },
+                reply =>
+                {
+                    replies.Add(Assert.IsType<BlueInstance>(reply));
+                    return Task.CompletedTask;
+                },
+                _ => { },
+                1000001,
+                42,
+                SignedSettings.Empty,
+                CancellationToken.None
+            )
+        );
+        Assert.Equal(new object?[] { 0L, 1L }, replies.Select(Result));
+    }
+
+    [Fact]
     public async Task LoginLocationPrimingRejectsMalformedRequestsAndAcceptsEmptyLists()
     {
         using TestWorld world = new(liveWorld: true, simulationObjects: false);

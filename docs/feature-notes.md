@@ -572,6 +572,10 @@ dotnet run --no-build --artifacts-path artifacts/feature-tests --project src/Ede
 
 ## Protocol coverage
 
+Legacy owner, corporation, faction and solar-system lookups now use the existing search indexes. The sovereignty map
+reads current claims, and the client can read its own appearance, account PLEX balance and elapsed connection time.
+[Route coverage](protocol/compatibility.md#legacy-directory-sovereignty-and-account-reads)
+
 The client can initialize its visible fleet target tags and read the effective tax of an accessible industry facility.
 QA clients can verify their synchronized planetary colony and list the mission templates Eden can offer through an agent.
 [Route coverage](protocol/compatibility.md#fleet-facility-and-qa-state-reads)

@@ -1,6 +1,7 @@
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Sovereignty;
 using Eden.Infrastructure.Registration;
+using Eden.Protocol.Docking;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 using Eden.Protocol.Sovereignty;
@@ -8,7 +9,7 @@ using Eden.Protocol.Sovereignty;
 namespace Eden.Protocol.Maps;
 
 [Injectable]
-internal sealed class SovereigntyHandler(IPilotEntosis entosis) : ISelectedPilotCallHandler
+internal sealed class SovereigntyHandler(IPilotEntosis entosis, ISovereignty sovereignty) : ISelectedPilotCallHandler
 {
     public PilotCallResult Call(
         PilotCallContext context,
@@ -18,6 +19,16 @@ internal sealed class SovereigntyHandler(IPilotEntosis entosis) : ISelectedPilot
         Dictionary<string, object?>? keywords = null
     )
     {
+        if ((service, method) is ("map", "GetCurrentSovData" or "GetConstellationLPData"))
+        {
+            if (args is not [long and > 0 and <= int.MaxValue and var locationId] || keywords is { Count: > 0 })
+            {
+                return new PilotCallResult.Failure("Choose a valid location for sovereignty map information.");
+            }
+            return method == "GetCurrentSovData"
+                ? new SovereigntyMapReply(sovereignty.CurrentMapData((int)locationId))
+                : new CompatibilityRowset(["solarSystemID", "loyaltyPoints"], []);
+        }
         if (
             (service, method)
             is not (
@@ -67,6 +78,47 @@ internal sealed class SovereigntyHandler(IPilotEntosis entosis) : ISelectedPilot
             _ => PilotCallResult.None,
         };
     }
+}
+
+internal sealed record SovereigntyMapReply(IReadOnlyList<SovereigntyMapSystem> Systems) : BlueModel
+{
+    // Build 3662168 SovService.GetCurrentData indexes the rowset by locationID.
+    public override object ToBlue() =>
+        new CompatibilityRowset(
+            [
+                "locationID",
+                "solarSystemID",
+                "constellationID",
+                "regionID",
+                "ownerID",
+                "allianceID",
+                "corporationID",
+                "claimStructureID",
+                "infrastructureHubID",
+                "stationID",
+                "claimTime",
+            ],
+            Systems.Select(system => new SovereigntyMapRow(system)).ToArray()
+        ).ToBlue();
+}
+
+internal sealed record SovereigntyMapRow(SovereigntyMapSystem System) : BlueModel
+{
+    public override object ToBlue() =>
+        new object?[]
+        {
+            System.SystemId,
+            System.SystemId,
+            System.ConstellationId,
+            System.RegionId,
+            System.Claim?.AllianceId,
+            System.Claim?.AllianceId,
+            System.Claim?.CorporationId,
+            System.Claim?.HubId,
+            System.Claim?.HubId,
+            null,
+            System.Claim?.ClaimedAt ?? 0L,
+        };
 }
 
 internal sealed record SovereigntyDevelopmentIndexReply(long Points, bool Increasing) : BlueModel

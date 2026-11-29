@@ -1,6 +1,6 @@
 # Client RPC route inventory
 
-Client build: **3662168**. Eden comparison base: `fb9d43dd0ca907084c66958dbbf8f5ee63bb9759`.
+Client build: **3662168**. Eden comparison base: `4054598f3087ea5f7a4384d09eadaa5d7171efc6`.
 
 Archive SHA-256: `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
 
@@ -8,9 +8,9 @@ Scanned **12,789 modules** / **171,678 code objects** without executing client c
 
 | Classification | Unique service/method pairs |
 | --- | ---: |
-| compatibility-review | 35 |
-| handler-candidate | 892 |
-| no-handler-found | 437 |
+| compatibility-review | 36 |
+| handler-candidate | 902 |
+| no-handler-found | 426 |
 
 Unresolved dynamic selectors: **30**. Decode/analysis failures: **0**.
 
@@ -45,9 +45,9 @@ A source candidate may represent a different guard branch. Argument/location/rol
 | `posMgr` | 23 | `AnchorOrbital`, `AnchorStructure`, `AssumeStructureControl`, `ChangeStructureProvisionType`, `GetConsumptionFactor`, `GetControlTowers`, `GetMoonForTower`, `GetMoonProcessInfoForTower`, `GetSiloCapacityByItemID`, `GetStarbasePermissions`, `GetTowerNotificationSettings`, `GetTowerSentrySettings`, `LinkResourceForTower`, `MachoBindObject`, `MachoResolveObject`, `OnlineOrbital`, `RelinquishStructureControl`, `RunMoonProcessCycleforTower`, `SetStarbasePermissions`, `SetTowerNotifications`, `SetTowerPassword`, `SetTowerSentrySettings`, `UnanchorOrbital` |
 | `ProjectDiscovery` | 18 | `fix_task_id`, `get_is_player_entitled_to_tutorial_reward`, `get_maximum_bonus_samples`, `get_new_task`, `get_player_state`, `get_player_statistics`, `get_project_id`, `get_remaining_bonus_samples`, `get_total_needed_xp`, `get_tutorial_completion_status`, `get_tutorial_level`, `get_tutorial_xp_reward`, `give_tutorial_rewards`, `increase_tutorial_level`, `new_training_task`, `post_classification`, `reset_tutorial`, `skip_tutorial` |
 | `operationsManager` | 16 | `activate_operation_in_solar_system`, `block_task`, `complete_category_for_character`, `get_active_category_id`, `get_category_state`, `get_character_progress`, `get_mission_avoidance_systems`, `get_operations_completed_at_least_once`, `get_tutorial_state`, `has_skipped_tutorial`, `is_category_complete`, `is_main_tutorial_finished`, `process_client_event`, `skip_task`, `start_site`, `unblock_task` |
-| `userSvc` | 14 | `ActivateCharacterReSculpt`, `ActivateMultiTraining`, `ActivateSoulboundMultiTraining`, `CastDownvote`, `CastUpvote`, `CreateRedeemTokenQA`, `GetSessionPlaytimeMinutes`, `GetUpdatedMultiCharacterTraining`, `GetUserName`, `GetUserToken`, `InvalidateMultiCharacterTrainingCache`, `ProcessEVESessionCreated`, `ReportBot`, `ReportISKSpammer` |
 | `bountyProxy` | 13 | `AddToBounty`, `GMClearBountyCache`, `GMReimburseBounties`, `GetMyBounties`, `GetTopAllianceBounties`, `GetTopAllianceBountyHunters`, `GetTopCorpBounties`, `GetTopCorporationBountyHunters`, `GetTopPilotBounties`, `GetTopPilotBountyHunters`, `SearchAllianceBounties`, `SearchCharBounties`, `SearchCorpBounties` |
 | `seasonManager` | 13 | `challenge_is_dormant`, `claim_challenge_rewards`, `claim_goal_reward`, `fill_up_and_return_challenges_for_character`, `get_challenge`, `get_challenge_expiration_date`, `get_character_progress_by_character_id`, `get_loot_table_by_typeID`, `get_max_active_challenges`, `get_season_end_time`, `process_client_event`, `reload_fsd_data`, `select_season` |
+| `userSvc` | 12 | `ActivateCharacterReSculpt`, `ActivateMultiTraining`, `ActivateSoulboundMultiTraining`, `CastDownvote`, `CastUpvote`, `CreateRedeemTokenQA`, `GetUpdatedMultiCharacterTraining`, `GetUserToken`, `InvalidateMultiCharacterTrainingCache`, `ProcessEVESessionCreated`, `ReportBot`, `ReportISKSpammer` |
 | `machoNet` | 11 | `CheckACL`, `ForwardCharacterNotification`, `GetConnectedClusterMode`, `GetConnectedClusterName`, `GetConnectionProperties`, `GetGlobalConfig`, `GetNodeFromAddress`, `GetPolarisExternalTunnelingAddress`, `NoBlock`, `ReloadClientCodeHash`, `SetGlobalConfigValue` |
 | `beyonce` | 9 | `AdminGetBubbleID`, `CmdAbortSelfDestructStructure`, `CmdSelfDestructStructure`, `CmdTransferCorpAssetOwnership`, `CmdTurboDock`, `GetCapacityOfSiphon`, `GetContainerExpiryDate`, `GetOperationSpawnpointPosition`, `GetRelativity` |
 | `kiringMgr` | 9 | `ActivateRedeemingCode`, `GetAntiAddictionCode`, `GetEveGuardServerAddress`, `GetKiringConfiguration`, `GetSAuthAid`, `IsMonochromeStyleEnabled`, `PerformKiringServerSideAuthenticationFromCode`, `PlaceKiringOrder`, `ShouldKickCheater` |
@@ -64,8 +64,6 @@ A source candidate may represent a different guard branch. Argument/location/rol
 | `alert` | 5 | `BeanDelivery`, `GetLogModeForError`, `GroupBeanDelivery`, `SendClientStackTraceAlert`, `SendProxyStackTraceAlert` |
 | `authentication` | 5 | `AccruedTime`, `AmUnderage`, `Login`, `Logout`, `SetLanguageID` |
 | `dungeon` | 5 | `DEGetArchetypes`, `DEGetDungeons`, `DEGetFactions`, `DEGetRoomObjectPaletteData`, `DEGetRooms` |
-| `lookupSvc` | 5 | `LookupCorporations`, `LookupFactions`, `LookupKnownLocationsByGroup`, `LookupLocationsByGroup`, `LookupOwners` |
-| `map` | 5 | `GetConstellationLPData`, `GetCurrentSovData`, `GetDeadspaceAgentsMap`, `GetDeadspaceComplexMap`, `GetRecentSovActivity` |
 | `planetMgr` | 5 | `GMAddCommodity`, `GMConvertCommandCenter`, `GMForceInstallProgram`, `GMGetLocalDistributionReport`, `GMRunDepletionSim` |
 | `XmppChatMgr` | 4 | `EnsureResourceWarsChannelExists`, `GMMute`, `GMUnmute`, `GrantChannelOwnership` |
 | `activityMgr` | 4 | `ActivitySeen`, `GetActivitiesPopState`, `GetActivityBadgeStatuses`, `SetActivitiesPopState` |
@@ -74,10 +72,9 @@ A source candidate may represent a different guard branch. Argument/location/rol
 | `@inventory` | 3 | `ClearCharges`, `QALockItem`, `QAUnlockItem` |
 | `@systemScan` | 3 | `QAOverrideProbeExpiry`, `QAScanSites`, `SetActivityState` |
 | `bannedwords` | 3 | `check_search_words_allowed`, `check_words_allowed`, `fetch_regexes` |
-| `charMgr` | 3 | `GetCohortsForCharacter`, `GetPaperdollState`, `LogSettings` |
 | `corpRegistry` | 3 | `RegisterNewAcceptStructureSettings`, `RegisterNewAggressionSettings`, `UnBind` |
 | `dogmaIM` | 3 | `AddTargetOBO`, `FullyDescribeAttribute`, `RemoveTargetOBO` |
-| `paperDollServer` | 3 | `GetMyPaperDollData`, `UpdateExistingCharacterFull`, `UpdateExistingCharacterLimited` |
+| `map` | 3 | `GetDeadspaceAgentsMap`, `GetDeadspaceComplexMap`, `GetRecentSovActivity` |
 | `planetOrbitalRegistryBroker` | 3 | `GetSettingsInfo`, `RevertOrbitalsToInterBus`, `UpdateSettings` |
 | `serviceGatewayMgr` | 3 | `qa_disable_hijack_mode`, `qa_enable_hijack_mode`, `qa_is_hijack_mode_enabled` |
 | `shipCosmeticsMgr` | 3 | `GMExpireSkinLicense`, `GiveSkin`, `RemoveSkin` |
@@ -90,6 +87,7 @@ A source candidate may represent a different guard branch. Argument/location/rol
 | `FastCheckoutService` | 2 | `BuyOffer`, `GetOffersForUser` |
 | `browserLockdownSvc` | 2 | `GetDefaultHomePage`, `IsBrowserInLockdown` |
 | `cache` | 2 | `Rowset`, `Setting` |
+| `charMgr` | 2 | `GetCohortsForCharacter`, `LogSettings` |
 | `communityTrackMgr` | 2 | `change_qa_mode`, `get_instance_attributes_public` |
 | `crimewatch` | 2 | `RespondToDuelChallenge`, `StartDuelChallenge` |
 | `dynamicResourceCacheMgr` | 2 | `GetESSReserveBankKeys`, `GetESSSystemDetails` |
@@ -102,6 +100,7 @@ A source candidate may represent a different guard branch. Argument/location/rol
 | `localizationServer` | 2 | `GetAllTextChanges`, `ReloadFSDPickle` |
 | `missionMgr` | 2 | `MachoBindObject`, `MachoResolveObject` |
 | `nes_intro` | 2 | `get_nes_intro_state`, `skip_nes_intro` |
+| `paperDollServer` | 2 | `UpdateExistingCharacterFull`, `UpdateExistingCharacterLimited` |
 | `planetBaseBroker` | 2 | `MachoBindObject`, `MachoResolveObject` |
 | `seasonalLoginCampaignManager` | 2 | `claim_reward`, `get_claim_history` |
 | `ship` | 2 | `GetShipFittingInfo`, `SetShipPassword` |
@@ -123,6 +122,7 @@ A source candidate may represent a different guard branch. Argument/location/rol
 | `facilityManager` | 1 | `SetFacilityTaxes` |
 | `fleetObjectHandler` | 1 | `LoadFleetSetup` |
 | `loginCampaignManager` | 1 | `claim_reward` |
+| `lookupSvc` | 1 | `LookupKnownLocationsByGroup` |
 | `mailMgr` | 1 | `PokePlayerAboutChatMsgGm` |
 | `milestoneMgr` | 1 | `ClaimRewards` |
 | `notificationMgr` | 1 | `LogNotificationInteraction` |
@@ -138,7 +138,6 @@ A source candidate may represent a different guard branch. Argument/location/rol
 | `structureAssetSafety` | 1 | `MoveEjectTimeGM` |
 | `structureVulnerability` | 1 | `UpdateReinforceTimesFromClient` |
 | `tcpRawProxyService` | 1 | `GetESPTunnelingAddressByNodeID` |
-| `vaultManager` | 1 | `get_account_balance` |
 | `warpVectorMgr` | 1 | `UseVector` |
 
 ## Compatibility candidates
@@ -180,3 +179,4 @@ A source candidate may represent a different guard branch. Argument/location/rol
 | `subscriptionMgr.GetCloneGrade` | `src/Eden.Protocol/PilotSessions/AccountCompatibilityHandler.cs` |
 | `userSvc.GetCreateDate` | `src/Eden.Protocol/PilotSessions/AccountCompatibilityHandler.cs` |
 | `userSvc.GetMultiCharactersTrainingSlots` | `src/Eden.Protocol/Docking/DockedCompatibilityHandler.cs` |
+| `userSvc.GetUserName` | `src/Eden.Protocol/PilotSessions/AccountCompatibilityHandler.cs` |

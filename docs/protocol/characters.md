@@ -8,6 +8,8 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Legacy owner and solar-system lookups](#legacy-owner-and-solar-system-lookups)
+- [Own appearance and QA account name](#own-appearance-and-qa-account-name)
 - [Fitting skill requirements](#fitting-skill-requirements)
 - [Pinned achievement rewards and account license gateway reads](#pinned-achievement-rewards-and-account-license-gateway-reads)
 - [Unclaimed achievement-reward read, November 29, 2026](#unclaimed-achievement-reward-read-november-29-2026)
@@ -61,6 +63,22 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Local skill-plan gateway, November 2, 2026](#local-skill-plan-gateway-november-2-2026)
 - [Character creation and first spawn, November 2, 2026](#character-creation-and-first-spawn-november-2-2026)
 - [Initial corvette fitting](#initial-corvette-fitting)
+
+## Own appearance and QA account name
+
+Three calls expose the existing character appearance, recustomization state and authenticated account name.
+
+| Route | Build 3662168 behavior | Eden reply |
+| --- | --- | --- |
+| `paperDollServer.GetMyPaperDollData(characterID)` | `paperdoll/client/service.pyj` sends one character ID at offsets 98–104. Both character creation containers call the wrapper when restoring a character's customization. | The same native doll data used for portrait rendering. Before selection the ID must appear on the authenticated roster. After selection it must match the selected pilot. |
+| `charMgr.GetPaperdollState()` | `StationSvc.GetPaperdollStateCache` reads and caches the scalar at offsets 27–36. `paperdoll/common/state.pyj` defines `no_recustomization` as 0. | The selected pilot's existing selection-card value of 0. |
+| `userSvc.GetUserName(userID)` | `ConnectionLoopTest.Current` passes `session.userid` at offsets 24–33 and prefills the connection test's username field. | The QA caller's authenticated account name, available in both account and pilot phases when the supplied ID matches that account. |
+
+The [client RPC inventory](../client-routes/README.md) records the pinned archive hash. EVE.js **261108.1** uses the same
+appearance data for its own-character and public portrait reads in `paperDollServerService.js` (SHA-256 prefix
+`f56fbca51bcc`). Its `charMgrService.js` confirms the recustomization status values (SHA-256 prefix `82731fcebb67`),
+and its `userService.js` confirms the account-name reply shape (SHA-256 prefix `ef2e6cded872`).
+[EVE University character creator](https://wiki.eveuniversity.org/Character_Creator)
 
 ## Fitting skill requirements
 
@@ -1278,6 +1296,23 @@ References: [EVE University Character Creator](https://wiki.eveuniversity.org/Ch
 
 **Optional maintainer checks.** After restarting host and client, compare the same pilot across the selection card, character sheet, Neocom, chat and station guest list; compare a newly created pilot against its submitted appearance and reopen windows to check cached rendering. See [portrait checks](../live-checks.md#check-character-portraits).
 
+
+## Legacy owner and solar-system lookups
+
+The selected-pilot `lookupSvc` calls `LookupOwners`, `LookupCorporations`, `LookupFactions` and
+`LookupLocationsByGroup` share Eden's existing search indexes, matching modes and result cap. Owner
+lookups include catalog NPC owners and public player identities. Corporation results include the catalog
+or committed ticker, and faction results identify the catalog faction. The observed solar-system group
+returns its own `itemID`, name, constellation and region. The separate known-location lookup for named
+celestials needs its own index.
+
+Build 3662168 `searchOld.pyj:SearchOwners` calls `LookupOwners(searchStr, exact)` at offset 602 and reads
+`groupID`, `ownerID`, `ownerName` and `typeID`. `svc_slash.pyj:cmd_massstanding` calls
+`LookupCorporations` at offset 247 and `LookupFactions` at offset 299 with a single name, then consumes
+the matching corporation or faction ID. `insider.pyj:RegionGateTest` sends `(groupSolarSystem, sysdest)`
+at offset 522 and reads `itemID`. EVE.js 261108.1 `lookupSvcService.js` (SHA-256 prefix
+`5ab15e89a91a`) confirms the optional lookup mode and the category-specific KeyVal fields.
+[Pinned route inventory](../client-routes/README.md) · [EVE University star-map search](https://wiki.eveuniversity.org/Star_Map#Search_tab)
 
 ## Universal native search, November 9, 2026
 

@@ -259,7 +259,11 @@ The inventory mutation and account balance commit together in the resident world
 accounts at zero and uses the account and inventory checkpoint projections to retain both sides of each transfer.
 
 The public gateway serves `BalanceRequest` from the authenticated account in hundredths of a PLEX and publishes balance
-changes to that account's notice stream. Build **3662168** `invControllers.pyj`, `inventory/plexVault.pyj` and
+changes to that account's notice stream. Build **3662168** `vgs/client/vgsClient.pyj`, `VgsClient.get_plex_account_balance`
+at offset 12, passes the single currency code `PLX` to `vaultManager.get_account_balance` and returns the numeric result.
+Eden serves this MachoNet read in whole PLEX from the authenticated account, including during character selection.
+EVE.js 261108.1 `account/vaultManagerService.js` (SHA-256 prefix `36b1ee401322`) confirms the scalar reply.
+Build **3662168** `invControllers.pyj`, `inventory/plexVault.pyj` and
 `market/sellMulti.pyj` use `InventoryToVault`, `VaultToInventory` and `VaultToMarket`. The stock listeners in
 `vgs/common/listeners.pyj` register after the broker replies, so the session queues the matching reference in a later
 `OnPlexDeposited`, `OnPlexItemAddedToInventory`, `OnPlexDepositFailed` or `OnPlexWithdrawFailed` notification.

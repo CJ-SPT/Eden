@@ -350,6 +350,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Characters and skills
 
+- [Legacy owner and solar-system lookups](protocol/characters.md#legacy-owner-and-solar-system-lookups)
+- [Own appearance and QA account name](protocol/characters.md#own-appearance-and-qa-account-name)
 - [Fitting skill requirements](protocol/characters.md#fitting-skill-requirements)
 - [Pinned achievement rewards and account license gateway reads](protocol/characters.md#pinned-achievement-rewards-and-account-license-gateway-reads)
 - [Unclaimed achievement-reward read, November 29, 2026](protocol/characters.md#unclaimed-achievement-reward-read-november-29-2026)
@@ -508,6 +510,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Compatibility and route audits
 
+- [Legacy directory, sovereignty and account reads](protocol/compatibility.md#legacy-directory-sovereignty-and-account-reads)
 - [Fleet, facility and QA state reads](protocol/compatibility.md#fleet-facility-and-qa-state-reads)
 - [Routes backed by existing Eden operations](protocol/compatibility.md#routes-backed-by-existing-eden-operations)
 - [Pinned client route recognition, November 29, 2026](protocol/compatibility.md#pinned-client-route-recognition-november-29-2026)
@@ -1145,6 +1148,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Sovereignty
 
+- [Current sovereignty map data](protocol/sovereignty.md#current-sovereignty-map-data)
 - [Local Skyhook and resource system resolution](protocol/sovereignty.md#local-skyhook-and-resource-system-resolution)
 - [Sovereignty hub custody after corporation departure](protocol/sovereignty.md#sovereignty-hub-custody-after-corporation-departure)
 - [Sovereignty cleanup on alliance dissolution](protocol/sovereignty.md#sovereignty-cleanup-on-alliance-dissolution)

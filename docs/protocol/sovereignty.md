@@ -2,6 +2,26 @@
 
 [Earlier sovereignty implementation record](https://github.com/CJ-SPT/Eden/blob/c31ac05af42c133567e203bb6859799c19af3852/docs/protocol/sovereignty.md)
 
+## Current sovereignty map data
+
+Build 3662168's `eve/client/script/ui/services/sovSvc.pyj`, `SovService.GetCurrentData` at offsets 54 and 193,
+requests `map.GetCurrentSovData(locationID)`. Opening a known solar system requests its parent constellation,
+indexes the returned rowset by `locationID`, and selects that system directly at offsets 66–88. Eden returns
+one row for every catalog system in a requested system, constellation, or region. Each `locationID` is the
+system ID. A committed claim supplies the alliance, owning corporation, hub and claim FILETIME. An unclaimed
+system has empty player ownership fields and a zero claim time. Unknown locations return an empty rowset with the
+same columns. The map reads committed resident claims and uses an index scoped to the catalog generation.
+
+The same client path requests `map.GetConstellationLPData(constellationID)` at offsets 106 and 157 and indexes
+that rowset by `solarSystemID`. Eden returns the native `solarSystemID` and `loyaltyPoints` columns with no
+contributions. The existing faction warzone display uses zero LP upgrade levels for the same game state.
+
+EVE.js 261108.1 `services/sovereignty/sovState.js` (SHA-256 prefix `674bf18c6288`) indexes all catalog systems
+by system, constellation, and region. Its `sovPayloads.js` (prefix `998c373de30e`) confirms the eleven-column
+rowset. Its `services/map/mapService.js` (prefix `6c06a8e47c57`) returns the empty constellation LP rowset.
+The [pinned route inventory](../client-routes/README.md) records the archive hash.
+[EVE University sovereignty](https://wiki.eveuniversity.org/Sovereignty)
+
 ## Local skyhook and resource system resolution
 
 The pinned `eve_public.sovereignty.skyhook.api.GetAllLocal` reply now uses the active ship's resolved solar system for both

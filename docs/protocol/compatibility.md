@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Legacy directory, sovereignty and account reads](#legacy-directory-sovereignty-and-account-reads)
 - [Fleet, facility and QA state reads](#fleet-facility-and-qa-state-reads)
 - [Routes backed by existing Eden operations](#routes-backed-by-existing-eden-operations)
 - [Pinned client route recognition, November 29, 2026](#pinned-client-route-recognition-november-29-2026)
@@ -29,6 +30,51 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Console logging cleanup (November 5, 2026)](#console-logging-cleanup-november-5-2026)
 - [Placeholder route implementation (November 4, 2026)](#placeholder-route-implementation-november-4-2026)
 - [Gameplay rejection dialogs, November 2, 2026](#gameplay-rejection-dialogs-november-2-2026)
+
+## Legacy directory, sovereignty and account reads
+
+| Feature | Pinned routes |
+| --- | --- |
+| Legacy lookup | `lookupSvc.LookupOwners`, `LookupCorporations`, `LookupFactions` and the solar-system group of `LookupLocationsByGroup` |
+| Sovereignty map | `map.GetCurrentSovData` and its `GetConstellationLPData` companion |
+| Character appearance | `paperDollServer.GetMyPaperDollData` and `charMgr.GetPaperdollState` |
+| Account and session | `vaultManager.get_account_balance`, `userSvc.GetSessionPlaytimeMinutes` and QA self-lookup through `userSvc.GetUserName` |
+
+Build 3662168's `regionalui/utils.pyj`, `get_session_playtime` at offset 15, requests a scalar number of minutes and
+passes it to the regional duration formatter. The reply now reports whole elapsed minutes since the authenticated
+MachoNet session began. The clock is monotonic and scoped to the connection. Selecting or logging off a pilot keeps the
+same account session, and reconnecting starts a new one. The EVE.js 261108.1 `userService.js` reference
+(SHA-256 prefix `ef2e6cded872`) exposes the same zero-argument route.
+
+The [legacy lookup notes](characters.md#legacy-owner-and-solar-system-lookups),
+[sovereignty map notes](sovereignty.md#current-sovereignty-map-data),
+[appearance and account notes](characters.md#own-appearance-and-qa-account-name), and
+[vault notes](industry.md#account-plex-vault-and-market-sale) record the other wire contracts.
+The [refreshed MachoNet comparison](../client-routes/README.md) records 902 handler candidates, 36 compatibility-only
+candidates, and 426 pairs with no handler candidate. The QA account-name read is owned by the account compatibility handler.
+
+**Automated validation**
+
+- Tool and solution restore passed. The isolated solution build took 1.46 seconds with zero warnings or errors.
+- Five exact regressions passed in the 20.87-second shared run. The legacy lookup regression then passed in 23.10 seconds
+  after its ticker assertions were corrected for the native byte-string representation.
+- The 119.02-second scan decoded all 12,789 modules without failures and reproduced the embedded route catalog byte for
+  byte. All 20 route audit, eight catalog policy and nine formatting policy tests passed.
+- The focused filter below ran in 81.42 seconds with **107 passed**, one skipped and zero failures. The optional
+  headless portrait adapter test was skipped because `EDEN_TEST_CLIENT_ROOT` was unset.
+- Style, CSharpier and line-width checks passed with the pre-existing `.artifacts` scratch tree excluded.
+
+```text
+FullyQualifiedName~PlexVaultTests|FullyQualifiedName~PilotServicesTests|FullyQualifiedName~CharacterLogoffTests|FullyQualifiedName~UniversalSearchTests|FullyQualifiedName~CharacterSearchTests|FullyQualifiedName~CharacterSheetServiceTests|FullyQualifiedName~CharacterPortraitTests|FullyQualifiedName~Eden.Protocol.Tests.Maps.SovereigntyTests|FullyQualifiedName~SovereigntyProtocolTests
+```
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+None.
 
 ## Fleet, facility and QA state reads
 

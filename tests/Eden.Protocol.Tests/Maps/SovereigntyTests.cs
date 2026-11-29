@@ -1,7 +1,11 @@
+using Eden.Data.World.Sovereignty;
 using Eden.Gameplay.Flight;
+using Eden.Infrastructure.Diagnostics;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 using Eden.Protocol.Tests.PilotSessions;
+using Eden.Protocol.Tests.Sovereignty;
+using Eden.World.Storage;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Eden.Protocol.Tests.Maps;
@@ -10,6 +14,115 @@ public sealed class SovereigntyTests
 {
     private const long HomeSystemId = 30000142;
     private const long NullSecuritySystemId = 30003995; // C-7SBM in the build 3662168 catalog.
+
+    [Fact]
+    public void NativeSovereigntyMapReadsIncludeUnclaimedSystemsAndCommittedClaimsAtEveryScope()
+    {
+        using SovereigntyCaptureFixture fixture = new();
+        long hub = fixture.Deploy();
+        var geography = new WorldDatabase(fixture.World.Path).Catalog.Systems;
+        var system = geography[SovereigntyCaptureFixture.SystemId];
+        long constellation = system.ConstellationId;
+        long region = system.RegionId;
+        using CorporationTestClient client = new(fixture.World, 1000002);
+        string[] columns =
+        [
+            "locationID",
+            "solarSystemID",
+            "constellationID",
+            "regionID",
+            "ownerID",
+            "allianceID",
+            "corporationID",
+            "claimStructureID",
+            "infrastructureHubID",
+            "stationID",
+            "claimTime",
+        ];
+        const string current = "GetCurrentSovData";
+        const string loyalty = "GetConstellationLPData";
+        object?[] withoutClaim =
+        [
+            NullSecuritySystemId,
+            NullSecuritySystemId,
+            constellation,
+            region,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0L,
+        ];
+        Assert.Equal(withoutClaim, Assert.Single(Rows(current, NullSecuritySystemId, columns)));
+        Assert.Equal(withoutClaim, ScopeRow(constellation));
+        Assert.Equal(withoutClaim, ScopeRow(region));
+        Assert.Empty(Rows(current, int.MaxValue, columns));
+        Assert.Empty(Rows(loyalty, constellation, ["solarSystemID", "loyaltyPoints"]));
+
+        using (var action = fixture.Live.Economy.Begin(TransactionParticipants.None))
+        {
+            action.Add(
+                new SavedSovereigntyClaim
+                {
+                    SystemId = SovereigntyCaptureFixture.SystemId,
+                    HubId = hub,
+                    CorporationId = fixture.CorporationId,
+                    AllianceId = fixture.AllianceId,
+                    ClaimedAt = fixture.Clock.Now,
+                }
+            );
+            action.Commit();
+        }
+        object?[] withClaim =
+        [
+            NullSecuritySystemId,
+            NullSecuritySystemId,
+            constellation,
+            region,
+            (long)fixture.AllianceId,
+            (long)fixture.AllianceId,
+            (long)fixture.CorporationId,
+            hub,
+            hub,
+            null,
+            fixture.Clock.Now,
+        ];
+        using (var metrics = SessionPerformance.Begin("warm sovereignty map", _ => { }, force: true)!)
+        {
+            Assert.Equal(withClaim, Assert.Single(Rows(current, NullSecuritySystemId, columns)));
+            Assert.Equal(withClaim, ScopeRow(constellation));
+            Assert.Equal(withClaim, ScopeRow(region));
+            Assert.Equal(0, metrics.Commands);
+            Assert.Equal(0, metrics.Connections);
+        }
+
+        Assert.IsType<PilotCallResult.Failure>(client.CallService("map", current, ["30003995"]));
+        Assert.IsType<PilotCallResult.Failure>(client.CallService("map", current, [region], new() { ["scope"] = region }));
+        client.Context.LogOff();
+        Assert.Same(PilotCallResult.Unsupported, client.CallService("map", current, [region]));
+
+        object?[] ScopeRow(long scope)
+        {
+            var rows = Rows(current, scope, columns);
+            Assert.Equal(
+                geography.Values.Where(s => s.ConstellationId == scope || s.RegionId == scope).Select(s => (long)s.Id).Order(),
+                rows.Select(row => Assert.IsType<long>(row[0]))
+            );
+            return Assert.Single(rows, row => Equals(row[0], NullSecuritySystemId));
+        }
+
+        object?[][] Rows(string method, long location, string[] header)
+        {
+            var success = Assert.IsType<PilotCallResult.Success>(client.CallService("map", method, [location]));
+            var rowset = Assert.IsType<BlueInstance>(BlueMarshal.Decode(BlueMarshal.Encode(success.Reply)));
+            Assert.Equal("eve.common.script.sys.rowset.Rowset", rowset.Name);
+            var fields = BlueRead.Fields(rowset.State);
+            Assert.Equal(header, Assert.IsType<List<object?>>(fields["header"]).Select(BlueMarshal.Text));
+            return Assert.IsType<List<object?>>(fields["lines"]).Select(row => BlueRead.Tuple(row, header.Length)).ToArray();
+        }
+    }
 
     // PanelSov reads indices twice and obtains hub information while computing the
     // strategic index. Include those repeated calls in their native loading order.

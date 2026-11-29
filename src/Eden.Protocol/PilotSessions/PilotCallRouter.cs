@@ -39,6 +39,7 @@ internal sealed class PilotCallContext(
 {
     public long AccountId { get; } = accountId;
     internal long SessionId { get; } = sessionId;
+    internal long? StartedTimestamp { get; init; }
     public long Roles { get; init; } = (long)PilotRole.Player;
     public AccountProfile Account { get; } = account;
     public IReadOnlyList<DockedPilot> Roster { get; set; } = roster;

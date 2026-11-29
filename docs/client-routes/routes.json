@@ -2,13 +2,13 @@
   "metadata": {
     "client_build": 3662168,
     "archive_sha256": "37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368",
-    "eden_revision": "fb9d43dd0ca907084c66958dbbf8f5ee63bb9759",
+    "eden_revision": "4054598f3087ea5f7a4384d09eadaa5d7171efc6",
     "modules_scanned": 12789,
     "code_objects_scanned": 171678,
     "route_counts": {
-      "compatibility-review": 35,
-      "handler-candidate": 892,
-      "no-handler-found": 437
+      "compatibility-review": 36,
+      "handler-candidate": 902,
+      "no-handler-found": 426
     },
     "unresolved_selectors": 30,
     "failures": []
@@ -5077,8 +5077,10 @@
     {
       "service": "charMgr",
       "method": "GetPaperdollState",
-      "status": "no-handler-found",
-      "server_candidates": [],
+      "status": "handler-candidate",
+      "server_candidates": [
+        "src/Eden.Protocol/Characters/CharacterSheetHandler.cs"
+      ],
       "client_sites": [
         {
           "module": "eve/client/script/ui/station/base.pyj",
@@ -12577,8 +12579,10 @@
     {
       "service": "lookupSvc",
       "method": "LookupCorporations",
-      "status": "no-handler-found",
-      "server_candidates": [],
+      "status": "handler-candidate",
+      "server_candidates": [
+        "src/Eden.Protocol/Characters/LegacyLookupHandler.cs"
+      ],
       "client_sites": [
         {
           "module": "eve/devtools/script/svc_slash.pyj",
@@ -12605,8 +12609,10 @@
     {
       "service": "lookupSvc",
       "method": "LookupFactions",
-      "status": "no-handler-found",
-      "server_candidates": [],
+      "status": "handler-candidate",
+      "server_candidates": [
+        "src/Eden.Protocol/Characters/LegacyLookupHandler.cs"
+      ],
       "client_sites": [
         {
           "module": "eve/devtools/script/svc_slash.pyj",
@@ -12631,8 +12637,10 @@
     {
       "service": "lookupSvc",
       "method": "LookupLocationsByGroup",
-      "status": "no-handler-found",
-      "server_candidates": [],
+      "status": "handler-candidate",
+      "server_candidates": [
+        "src/Eden.Protocol/Characters/LegacyLookupHandler.cs"
+      ],
       "client_sites": [
         {
           "module": "eve/devtools/script/insider.pyj",
@@ -12659,8 +12667,10 @@
     {
       "service": "lookupSvc",
       "method": "LookupOwners",
-      "status": "no-handler-found",
-      "server_candidates": [],
+      "status": "handler-candidate",
+      "server_candidates": [
+        "src/Eden.Protocol/Characters/LegacyLookupHandler.cs"
+      ],
       "client_sites": [
         {
           "module": "eve/client/script/ui/util/searchOld.pyj",
@@ -13668,8 +13678,10 @@
     {
       "service": "map",
       "method": "GetConstellationLPData",
-      "status": "no-handler-found",
-      "server_candidates": [],
+      "status": "handler-candidate",
+      "server_candidates": [
+        "src/Eden.Protocol/Maps/SovereigntyHandler.cs"
+      ],
       "client_sites": [
         {
           "module": "eve/client/script/ui/services/sovSvc.pyj",
@@ -13686,8 +13698,10 @@
     {
       "service": "map",
       "method": "GetCurrentSovData",
-      "status": "no-handler-found",
-      "server_candidates": [],
+      "status": "handler-candidate",
+      "server_candidates": [
+        "src/Eden.Protocol/Maps/SovereigntyHandler.cs"
+      ],
       "client_sites": [
         {
           "module": "eve/client/script/ui/services/sovSvc.pyj",
@@ -15801,8 +15815,10 @@
     {
       "service": "paperDollServer",
       "method": "GetMyPaperDollData",
-      "status": "no-handler-found",
-      "server_candidates": [],
+      "status": "handler-candidate",
+      "server_candidates": [
+        "src/Eden.Protocol/Characters/CharacterPortraitHandler.cs"
+      ],
       "client_sites": [
         {
           "module": "paperdoll/client/service.pyj",
@@ -21520,8 +21536,10 @@
     {
       "service": "userSvc",
       "method": "GetSessionPlaytimeMinutes",
-      "status": "no-handler-found",
-      "server_candidates": [],
+      "status": "handler-candidate",
+      "server_candidates": [
+        "src/Eden.Protocol/PilotSessions/SessionPlaytimeHandler.cs"
+      ],
       "client_sites": [
         {
           "module": "regionalui/utils.pyj",
@@ -21546,8 +21564,10 @@
     {
       "service": "userSvc",
       "method": "GetUserName",
-      "status": "no-handler-found",
-      "server_candidates": [],
+      "status": "compatibility-review",
+      "server_candidates": [
+        "src/Eden.Protocol/PilotSessions/AccountCompatibilityHandler.cs"
+      ],
       "client_sites": [
         {
           "module": "eve/devtools/script/connectiontest.pyj",
@@ -21674,8 +21694,10 @@
     {
       "service": "vaultManager",
       "method": "get_account_balance",
-      "status": "no-handler-found",
-      "server_candidates": [],
+      "status": "handler-candidate",
+      "server_candidates": [
+        "src/Eden.Protocol/PilotSessions/StoreHandler.cs"
+      ],
       "client_sites": [
         {
           "module": "vgs/client/vgsClient.pyj",

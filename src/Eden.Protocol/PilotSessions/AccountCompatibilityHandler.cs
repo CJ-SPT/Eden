@@ -53,6 +53,13 @@ internal sealed class AccountCompatibilityHandler(
             ("config", "GetBlackListedPlanets" or "GetOldStationData") => BlueEmpty.List,
             ("air_npe", "is_air_npe_enabled") => false,
             ("subscriptionMgr", "GetCloneGrade") => (int)context.Account.CloneGrade,
+            // Build 3662168's ConnectionLoopTest sends session.userid to prefill its account field.
+            ("userSvc", "GetUserName") when (context.Roles & (long)PilotRole.QualityAssurance) != 0 => arguments
+                is object?[] { Length: 1 } args
+            && Equals(args[0], context.AccountId)
+            && keywords is not { Count: > 0 }
+                ? context.Account.UserName
+                : new PilotCallResult.Failure("Choose the authenticated account."),
             ("userSvc", "GetCreateDate") => arguments is object?[] { Length: 0 } && keywords is not { Count: > 0 }
                 ? context.Account.CreatedAt
                 : new PilotCallResult.Failure("Account creation date does not accept arguments."),
