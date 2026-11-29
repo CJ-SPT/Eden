@@ -292,23 +292,7 @@ internal sealed partial class PilotMissionStore
                 )
                 .Select(n => n.Id)
         );
-        if (
-            member.LootQuantity > 0
-            && ReadSpawnGroup(profile.Definition.Waves[member.Wave], npc.SpawnSlot)?.LootEachMember != true
-            && world
-                .Set<SavedMissionMember>()
-                .Local.Any(m =>
-                    m.MissionId == mission.Id
-                    && m.Wave == member.Wave
-                    && m.NpcId != npc.Id
-                    && m.LootTypeId == member.LootTypeId
-                    && m.LootQuantity > 0
-                    && alive.Contains(m.NpcId)
-                )
-        )
-        {
-            member.LootQuantity = 0;
-        }
+        SettleNpcLoot(new SqlWorldAction(world), catalog, mission, profile, npc, member, alive, now);
         if (mission.ObjectiveComplete)
         {
             return;

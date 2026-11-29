@@ -6,9 +6,11 @@ using Eden.Gameplay.Combat;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Loot;
 using Eden.World.Catalog;
 using Eden.World.Combat.Npcs;
 using Eden.World.Inventory;
+using Eden.World.Loot;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
@@ -167,27 +169,7 @@ internal sealed partial class PilotMissionStore
                 )
                 .Select(n => n.Id)
         );
-        if (
-            member.LootQuantity > 0
-            && ReadSpawnGroup(profile.Definition.Waves[member.Wave], npc.SpawnSlot)?.LootEachMember != true
-            && world
-                .Set<SavedMissionMember>()
-                .Local.Any(m =>
-                    m.MissionId == mission.Id
-                    && m.Wave == member.Wave
-                    && m.NpcId != npc.Id
-                    && m.LootTypeId == member.LootTypeId
-                    && m.LootQuantity > 0
-                    && Enumerable.Contains(alive, m.NpcId)
-                )
-        )
-        {
-            member.LootQuantity = 0;
-        }
-        if (member.LootQuantity > 0 && TryDeliverObjectiveCargo(world, catalog, mission, profile, npc, member))
-        {
-            member.LootQuantity = 0;
-        }
+        SettleNpcLoot(world, catalog, mission, profile, npc, member, alive, now);
         if (mission.ObjectiveComplete)
         {
             return;
@@ -320,18 +302,79 @@ internal sealed partial class PilotMissionStore
         return spawned;
     }
 
-    private static bool TryDeliverObjectiveCargo(
+    private static void SettleNpcLoot(
         WorldAction world,
         CatalogDbContext catalog,
         SavedMission mission,
         MissionProfile profile,
+        WorldNpc npc,
+        SavedMissionMember member,
+        IReadOnlySet<long> alive,
+        long now
+    )
+    {
+        if (member.LootQuantity <= 0)
+        {
+            return;
+        }
+        var group = ReadSpawnGroup(profile.Definition.Waves[member.Wave], npc.SpawnSlot);
+        if (
+            group?.LootEachMember != true
+            && world
+                .Set<SavedMissionMember>()
+                .Local.Any(other =>
+                    other.MissionId == mission.Id
+                    && other.Wave == member.Wave
+                    && other.NpcId != npc.Id
+                    && other.LootTypeId == member.LootTypeId
+                    && other.LootQuantity > 0
+                    && alive.Contains(other.NpcId)
+                )
+        )
+        {
+            member.LootQuantity = 0;
+            return;
+        }
+        if (group?.LootInContainer == true)
+        {
+            var owner = ResidentPilot(world, mission.PilotId);
+            var can = JetcanStore.Create(
+                world,
+                owner,
+                npc.SystemId,
+                new(npc.X, npc.Y, npc.Z),
+                Math.Min(mission.ExpiresAt, checked(now + JetcanRules.Lifetime)),
+                SpaceLootRights.AbandonedAtCreation(world, owner.Id, now)
+            );
+            InventoryPersistence.MergeOutput(
+                world,
+                catalog,
+                owner.Id,
+                can.Id,
+                (int)InventoryFlag.None,
+                member.LootTypeId,
+                member.LootQuantity
+            );
+            member.LootQuantity = 0;
+        }
+        else if (TryDeliverObjectiveCargo(world, catalog, mission, group, npc, member))
+        {
+            member.LootQuantity = 0;
+        }
+    }
+
+    private static bool TryDeliverObjectiveCargo(
+        WorldAction world,
+        CatalogDbContext catalog,
+        SavedMission mission,
+        MissionSpawnGroup? group,
         WorldNpc npc,
         SavedMissionMember member
     )
     {
         if (
             world is not EconomyTransaction
-            || ReadSpawnGroup(profile.Definition.Waves[member.Wave], npc.SpawnSlot) is not { LootToPilotCargo: true } group
+            || group is not { LootToPilotCargo: true }
             || group.LootTypeId != member.LootTypeId
             || world.Pilots.Find(mission.PilotId)?.ActiveShip is not { Position: { } saved } ship
             || (saved.SystemId ?? catalog.RequireStation(ship.StationId).SolarSystemId) != mission.SystemId

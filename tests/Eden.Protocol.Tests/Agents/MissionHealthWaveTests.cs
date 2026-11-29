@@ -10,6 +10,7 @@ using Eden.Gameplay.Combat;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Loot;
 using Eden.Server;
 using Eden.World.Agents;
 using Eden.World.Catalog;
@@ -180,6 +181,82 @@ public sealed class MissionHealthWaveTests
         Assert.True(Hit(live, database, wave: 0, amount: 256, now, slot: 1).Destroyed);
         Assert.Equal([0, 0, 0, 1], Spawned(live));
         Assert.False(Complete(live));
+    }
+
+    [Fact]
+    public async Task FinalEligibleKillPlacesOneSeparateCargoContainerAcrossCheckpoint()
+    {
+        const int cargoType = 9010026;
+        const int cargoGroup = 9010027;
+        const int quantity = 3;
+        const string cargoDefinition = """{"volume":1}""";
+        using MissionFixture fixture = new(configure: catalog =>
+        {
+            DroneCatalog(catalog);
+            catalog.Database.ExecuteSql(
+                $"""
+                INSERT INTO ItemGroup (Id,Name,CategoryId) VALUES ({cargoGroup},'Test survey items',2);
+                INSERT INTO ItemType (Id,Name,GroupId) VALUES ({cargoType},'Test survey data',{cargoGroup});
+                INSERT INTO SourceRecord (Dataset,Key,Data) VALUES
+                    ('client/types',{cargoType.ToString()},{cargoDefinition}),('client/types',{Wreck.ToString()},{cargoDefinition});
+                """
+            );
+        });
+        WorldDatabase database = new(fixture.Db.Path);
+        using var registration = CatalogProvider.Retain(database.CatalogPath);
+        var firstGroup = new MissionSpawnGroup([Drone], 1, 15_000, LootTypeId: cargoType, LootQuantity: quantity)
+        {
+            LootInContainer = true,
+        };
+        var secondGroup = firstGroup with { Range = 35_000 };
+        InstallProfile(database, [new([firstGroup, secondGroup, new([Drone], 1, 50_000, Required: false)], SourceRoom)]);
+        long now = fixture.Clock.Now;
+        long finalNpc;
+        long canId;
+        using (var services = ServerServices.Build(database, fixture.Clock, liveWorld: true))
+        {
+            var live = services.GetRequiredService<LiveWorld>();
+            var loot = services.GetRequiredService<IWrecks>();
+            Seed(live, now);
+            services.GetRequiredService<IPilotMissions>().Arrive(System, s_position);
+            finalNpc = live.Economy.Inspect(action => FindNpc(action, 0, slot: 1).Id);
+            Assert.True(Hit(live, database, 0, 256, now).Destroyed);
+            Assert.DoesNotContain(loot.List(System, now), contact => JetcanRules.IsJetcan(contact.Id));
+            Assert.True(Hit(live, database, 0, 256, now, commit: false, slot: 1).Destroyed);
+            Assert.DoesNotContain(loot.List(System, now), contact => JetcanRules.IsJetcan(contact.Id));
+            Assert.False(Complete(live));
+
+            Assert.True(Hit(live, database, 0, 256, now, slot: 1).Destroyed);
+            var position = Assert.Single(loot.List(System, now), contact => contact.SourceId == finalNpc).Position;
+            var can = Assert.Single(loot.List(System, now), contact => JetcanRules.IsJetcan(contact.Id));
+            Assert.Equal(position, can.Position);
+            Assert.Equal(MissionFixture.PilotId, can.OwnerId);
+            Assert.Equal(JetcanRules.TypeId, can.TypeId);
+            Assert.True(Complete(live));
+            canId = can.Id;
+            using (var move = live.Economy.Begin(new(systems: [System])))
+            {
+                long ship = move.Pilots.Find(MissionFixture.PilotId)!.ActiveShipId;
+                var saved = move.Set<FlightPosition>().Find(ship) ?? move.Add(new FlightPosition { ShipId = ship }).Entity;
+                (saved.SystemId, saved.X, saved.Y, saved.Z) = (System, position.X, position.Y, position.Z);
+                move.Commit();
+            }
+            await live.FlushAsync();
+        }
+
+        using var reopened = ServerServices.Build(database, fixture.Clock, liveWorld: true);
+        var recovered = reopened.GetRequiredService<IWrecks>();
+        var retained = Assert.Single(recovered.List(System, now), contact => JetcanRules.IsJetcan(contact.Id));
+        Assert.Equal(canId, retained.Id);
+        var wreck = Assert.Single(recovered.List(System, now), contact => contact.SourceId == finalNpc);
+        Assert.DoesNotContain(recovered.Read(MissionFixture.PilotId, wreck.Id, now).Items, item => item.TypeId == cargoType);
+        var cargo = Assert.Single(recovered.Read(MissionFixture.PilotId, canId, now).Items);
+        Assert.Equal(cargoType, cargo.TypeId);
+        Assert.Equal(quantity, cargo.Quantity);
+        var resident = reopened.GetRequiredService<LiveWorld>();
+        long activeShip = resident.Economy.Inspect(action => action.Pilots.Find(MissionFixture.PilotId)!.ActiveShipId);
+        recovered.Take(MissionFixture.PilotId, activeShip, canId, [cargo.Id], null, now);
+        Assert.DoesNotContain(recovered.List(System, now), contact => contact.Id == canId);
     }
 
     [Fact]

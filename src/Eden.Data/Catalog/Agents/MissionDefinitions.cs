@@ -24,6 +24,7 @@ public sealed record MissionSpawnGroup(
 {
     public long? AnchorObjectId { get; init; }
     public bool LootEachMember { get; init; }
+    public bool LootInContainer { get; init; }
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<MissionWaveTrigger>))]

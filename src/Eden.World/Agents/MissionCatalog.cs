@@ -5,6 +5,7 @@ using Eden.Data.Catalog.Agents;
 using Eden.Gameplay.Agents;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Flight;
+using Eden.Gameplay.Loot;
 using Eden.Gameplay.Market;
 using Eden.Gameplay.Mining;
 using Eden.World.Catalog;
@@ -877,6 +878,18 @@ internal static class MissionCatalog
             if (group.LootToPilotCargo && group.LootTypeId <= 0)
             {
                 throw new InvalidDataException("Direct mission cargo requires an objective item and positive quantity.");
+            }
+            if (
+                group.LootInContainer
+                && (
+                    group.LootToPilotCargo
+                    || group.LootTypeId <= 0
+                    || group.LootQuantity <= 0
+                    || catalog.RequireItem(JetcanRules.TypeId) is not { GroupId: JetcanRules.GroupId, Capacity: > 0 }
+                )
+            )
+            {
+                throw new InvalidDataException("Mission cargo containers require valid loot and an available cargo container type.");
             }
             if (
                 group.NameId is int nameId

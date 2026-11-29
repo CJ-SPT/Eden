@@ -2,6 +2,35 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Cargo drops on NPC destruction — November 29, 2026
+
+An authored spawn group can set `lootInContainer` alongside a positive `lootTypeId` and `lootQuantity`. Groups in the
+same wave with the same authored loot item share the existing last-survivor rule. The final eligible NPC leaves its
+normal wreck and a separate cargo container at the destruction position. Other groups in the wave can stay alive.
+The `lootEachMember` option retains per-member drops. The direct-to-pilot cargo mode is mutually exclusive with
+container drops.
+
+The kill and its cargo container commit together. The container uses ordinary cargo-container access and transfer
+rules, with the issuing mission pilot as the owner. It expires at the earlier of the mission deadline and the
+normal two-hour cargo-container lifetime. The resident simulation and SQL fallback share the settlement logic.
+
+### Automated validation
+
+The exact `MissionHealthWaveTests.FinalEligibleKillPlacesOneSeparateCargoContainerAcrossCheckpoint` case passed
+in 8.51 seconds after a clean 6.31-second build. It uses a synthetic encounter to test last-eligible-kill behavior,
+rollback, checkpoint reload, the separate wreck and container, and cargo transfer. The solution build took 0.72 seconds
+with zero warnings or errors. All 64 affected tests passed in 26.63 seconds across `MissionHealthWaveTests`,
+`MissionRetrievalTests`, `JettisonTests`, `WreckTests`, and `PublicLootCreationTests`. All 17 Python catalog and
+formatting policy cases passed. `tools/Format.ps1 -Check` and `git diff --check` passed.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
 ## Smuggler Interception — November 29, 2026
 
 Six additions complete the eight build-3662168 entries in this family. Each mission asks for ten Militants, type
