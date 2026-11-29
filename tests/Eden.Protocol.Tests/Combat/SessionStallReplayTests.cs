@@ -218,7 +218,6 @@ public sealed partial class ServerPerformanceReplayTests
                 {
                     await background;
                 }
-                int requestIndex = 0;
                 foreach (
                     var request in new[]
                     {
@@ -234,7 +233,7 @@ public sealed partial class ServerPerformanceReplayTests
                     await calls.ProcessAsync(request);
                     Assert.True(packets.Count > previousPackets);
                     var reply = Assert.IsType<Eden.Protocol.Serialization.BlueInstance>(packets[previousPackets]);
-                    Assert.EndsWith(requestIndex++ == 2 ? ".ErrorResponse" : ".CallRsp", reply.Name);
+                    Assert.EndsWith(".CallRsp", reply.Name);
                     if (sample >= WarmupSamples)
                     {
                         callTimes.Add(Stopwatch.GetElapsedTime(started).TotalMilliseconds);

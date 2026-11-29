@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Ping service keepalive reply, November 29, 2026](#ping-service-keepalive-reply-november-29-2026)
 - [Module, fitting and combat audit](#module-fitting-and-combat-audit)
 - [Third emulator bug audit](#third-emulator-bug-audit)
 - [Second emulator bug audit](#second-emulator-bug-audit)
@@ -20,6 +21,20 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Console logging cleanup (November 5, 2026)](#console-logging-cleanup-november-5-2026)
 - [Placeholder route implementation (November 4, 2026)](#placeholder-route-implementation-november-4-2026)
 - [Gameplay rejection dialogs, November 2, 2026](#gameplay-rejection-dialogs-november-2-2026)
+
+## Ping service keepalive reply, November 29, 2026
+
+The client periodically calls `pingService.Ping` with no arguments to keep its MachoNet connection alive. Eden's
+account compatibility handler now answers this exact call with Python `None`; the router removes the native
+`machoVersion` keyword before dispatch. Unsupported ping methods and calls with arguments remain unsupported.
+
+**Automated validation.** `Eden.Protocol.Tests.PilotSessions.AccountCompatibilityTests.PingServiceAcceptsKeepaliveCallsBeforeAndAfterPilotSelection`
+checks the native call shape both before and after pilot selection. The session-stall replay expects the ping to
+complete with a normal call response.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.
 
 ## Module, fitting and combat audit
 

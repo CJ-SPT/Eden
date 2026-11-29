@@ -483,6 +483,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Compatibility and route audits
 
+- [Ping service keepalive reply, November 29, 2026](protocol/compatibility.md#ping-service-keepalive-reply-november-29-2026)
 - [Module, fitting and combat audit](protocol/compatibility.md#module-fitting-and-combat-audit)
 - [Third emulator bug audit](protocol/compatibility.md#third-emulator-bug-audit)
 - [Second emulator bug audit](protocol/compatibility.md#second-emulator-bug-audit)
