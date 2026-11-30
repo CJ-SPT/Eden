@@ -6,11 +6,13 @@ using Eden.Data.World.Inventory;
 using Eden.Data.World.Structures;
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.Docking;
+using Eden.Gameplay.FactionWarfare;
 using Eden.Gameplay.Structures;
 using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
 using Eden.World.Corporations;
 using Eden.World.Docking;
+using Eden.World.FactionWarfare;
 using Eden.World.Inventory;
 using Eden.World.Runtime.Economy;
 using Eden.World.Skills;
@@ -53,7 +55,10 @@ internal sealed class PilotHomeStationStore(
             ? structure
             : null;
 
-    internal static HomeStation Read(WorldAction world, CatalogDbContext catalog, Pilot pilot, long now)
+    internal static HomeStation Read(WorldAction world, CatalogDbContext catalog, Pilot pilot, long now) =>
+        Resolve(world, catalog, pilot, now) ?? throw new InvalidDataException("No valid home station is available.");
+
+    private static HomeStation? Resolve(WorldAction world, CatalogDbContext catalog, Pilot pilot, long now)
     {
         var saved = world.Set<SavedHomeStation>().Find(pilot.Id);
         long id = saved?.StationId ?? pilot.ActiveShip.StationId;
@@ -65,8 +70,7 @@ internal sealed class PilotHomeStationStore(
         {
             return new(structure.Id, structure.TypeId, structure.SystemId);
         }
-        var fallback = catalog.FindStation(NpcFallback(catalog, pilot));
-        return Snapshot(fallback ?? throw new InvalidDataException("No valid home station is available."), true);
+        return catalog.FindStation(NpcFallback(catalog, pilot)) is { } fallback ? Snapshot(fallback, true) : null;
     }
 
     public HomeStation Read(long pilotId)
@@ -105,6 +109,9 @@ internal sealed class PilotHomeStationStore(
             );
         }
         bool onCooldown = ActiveRemoteChange(world, pilot.Id, now) is not null;
+        var faction = MilitiaEnlistmentStore.Effective(world, pilot);
+        bool EnemyOccupation(int system) =>
+            faction is not null && MilitiaRules.AreEnemies(faction, FactionWarzoneStore.System(world, system)?.Occupier);
         var candidates = stations
             .Distinct()
             .Select(catalog.FindStation)
@@ -119,7 +126,8 @@ internal sealed class PilotHomeStationStore(
                     home.IsFallback ? 0 : home.Id,
                     station.SolarSystemId,
                     station.RegionId,
-                    onCooldown && station.Id != current && station.Id != school
+                    onCooldown && station.Id != current && station.Id != school,
+                    factionWarfareEnemy: EnemyOccupation(station.SolarSystemId)
                 )
             ))
             .ToList();
@@ -131,7 +139,14 @@ internal sealed class PilotHomeStationStore(
         )
         {
             var system = catalog.RequireSystem(structure.SystemId);
-            var errors = HomeStationRules.Errors(location, home.Id, system.Id, system.RegionId);
+            var errors = HomeStationRules.Errors(
+                location,
+                home.Id,
+                system.Id,
+                system.RegionId,
+                structure: true,
+                factionWarfareEnemy: EnemyOccupation(system.Id)
+            );
             candidates.Add(new(new(location, structure.TypeId, system.Id), true, false, errors));
         }
         return candidates;
@@ -154,18 +169,10 @@ internal sealed class PilotHomeStationStore(
         long now = Now;
         var candidate =
             Candidates(world, catalog, pilot, now).SingleOrDefault(candidate => candidate.Station.Id == stationId)
-            ?? throw new InvalidDataException("Choose your current station, your school's headquarters, or a corporation office.");
+            ?? throw new HomeStationValidationException([HomeStationError.InvalidCandidate]);
         if (candidate.Errors.Count > 0)
         {
-            if (candidate.Remote)
-            {
-                throw new HomeStationRemoteValidationException(candidate.Errors);
-            }
-            throw new InvalidDataException(
-                candidate.Errors.Contains(HomeStationError.AlreadyHome)
-                    ? "That station is already your home."
-                    : "That station cannot be selected as your home."
-            );
+            throw new HomeStationValidationException(candidate.Errors);
         }
         if (candidate.Remote && !allowRemote)
         {
@@ -224,25 +231,25 @@ internal sealed class PilotHomeStationStore(
         using WorldActionScope transaction = new(
             database,
             new(pilots: [pilotId]),
-            select: world => new(pilots: [pilotId], systems: [Read(world, catalog, Pilot(world, pilotId), now).SystemId])
+            select: world => new(pilots: [pilotId], systems: [TransferDestination(world, Pilot(world, pilotId)).SystemId])
         );
         var world = transaction.World;
         var pilot = Pilot(world, pilotId);
         var old = pilot.ActiveShip;
-        var home = Read(world, catalog, pilot, now);
+        var home = TransferDestination(world, pilot);
         if (old.Id != expectedShipId || old.OwnerId != pilotId)
         {
-            throw new InvalidDataException("Your active capsule changed before the transfer.");
+            throw new HomeCloneTransferValidationException([HomeCloneTransferError.Unhandled]);
         }
-        var type = catalog.FittingType(old.TypeId) ?? throw new InvalidDataException("Unknown active capsule.");
+        var type = catalog.FittingType(old.TypeId);
         long? docked = DockedLocation(pilot);
-        HomeStationRules.CheckSelfDestruct(docked.HasValue, type.GroupId == FleetDefinitions.CapsuleGroup, docked == home.Id);
+        HomeStationRules.CheckSelfDestruct(docked.HasValue, type?.GroupId == FleetDefinitions.CapsuleGroup, docked == home.Id);
         if (
             home.Id >= StructureRules.FirstStructureId
             && !PilotStructureStore.Access(world, PilotStructureStore.Require(world, home.Id), pilotId)
         )
         {
-            throw new InvalidDataException("Docking access to your home structure is required for clone self-destruction.");
+            throw new HomeCloneTransferValidationException([HomeCloneTransferError.Unhandled]);
         }
         var previous = PilotFleetStore.Read(catalog, old);
         var capsule = ReplacementCapsule(world, catalog, pilot, home);
@@ -268,6 +275,9 @@ internal sealed class PilotHomeStationStore(
         var activePilot = lookup.FindPilot(world, pilot.AccountId, pilotId)!;
         transaction.Commit();
         return new(activePilot, [new(previous with { Quantity = 0 }, previous), new(incoming, null)]);
+
+        HomeStation TransferDestination(WorldAction action, Pilot owner) =>
+            Resolve(action, catalog, owner, now) ?? throw new HomeCloneTransferValidationException([HomeCloneTransferError.Unhandled]);
     }
 }
 

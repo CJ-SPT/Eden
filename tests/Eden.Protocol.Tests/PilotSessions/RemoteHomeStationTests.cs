@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Eden.Data.World.Characters;
 using Eden.Data.World.Corporations;
 using Eden.Data.World.Market;
 using Eden.Gameplay.Characters;
@@ -11,6 +12,7 @@ using Eden.Protocol.Tests.Persistence;
 using Eden.Server;
 using Eden.World.Runtime;
 using Eden.World.Storage;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -24,6 +26,7 @@ public sealed class RemoteHomeStationTests
     private const int FirstOffice = HomeStationTestData.Other;
     private const int SecondOffice = 60004422;
     private const int UnleasedStation = 60004423;
+    private const int OfficeCorporation = CorporationRules.FirstCorporationId;
     private const long Budget = 50_000_000;
 
     [Fact]
@@ -56,7 +59,9 @@ public sealed class RemoteHomeStationTests
             Assert.Equal(false, office["is_school_hq"]);
             Assert.Empty(Assert.IsType<List<object?>>(office["errors"]));
             Assert.DoesNotContain(Candidates(), row => Equals(row["id"], (long)UnleasedStation));
-            Assert.IsType<PilotCallResult.Failure>(Call("set_home_station", (long)UnleasedStation, true));
+            var unavailable = NativeException(Call("set_home_station", (long)UnleasedStation, true));
+            Assert.Equal("homestation.validation.ChangeHomeStationValidationError", unavailable.Name);
+            Assert.Equal(5L, Assert.Single(Assert.IsType<List<object?>>(Assert.Single(unavailable.Arguments))));
             var confirmation = NativeException(Call("set_home_station", (long)FirstOffice, false));
             Assert.Equal("homestation.error.RemoteChangeNotExpectedError", confirmation.Name);
             Assert.Empty(confirmation.Arguments);
@@ -108,6 +113,74 @@ public sealed class RemoteHomeStationTests
         Assert.Equal(deadline.AddDays(365).UtcDateTime.ToFileTimeUtc(), homes.NextRemoteChange(Pilot));
     }
 
+    [Theory]
+    [InlineData(1L, true)]
+    [InlineData(0L, false)]
+    public async Task JoiningAnotherCorporationResetsTheRemoteCooldownOnlyBeforeThirtyDays(long ticksUnderThirtyDays, bool resets)
+    {
+        TestClock clock = new();
+        using TestWorld db = new(clock: clock, liveWorld: true);
+        HomeStationTestData.Prepare(db, false, SecondOffice);
+        var live = db.Services.GetRequiredService<LiveWorld>();
+        SeedMemberAndOffices(live, clock.Now, joinPilot: false);
+        long priorDeadline = clock.Now + 90 * TimeSpan.TicksPerDay;
+        using (var setup = live.Economy.Begin(new(pilots: [Pilot])))
+        {
+            setup.Pilots.Find(Pilot)!.CreatedAt = clock.Now - 30 * TimeSpan.TicksPerDay + ticksUnderThirtyDays;
+            setup.Set<SavedHomeStation>().Find(Pilot)!.NextRemoteChange = priorDeadline;
+            setup.Commit();
+        }
+
+        var homes = db.Services.GetRequiredService<IPilotHomeStation>();
+        using (CorporationTestClient applicant = new(db, 1000001))
+        using (CorporationTestClient ceo = new(db, 1000002))
+        {
+            PilotCallResult Call(string method, params object?[] args) => applicant.CallService("home_station", method, args);
+
+            Assert.NotEqual(OfficeCorporation, applicant.Context.Pilot.CorpId);
+            long invitationId = Assert.IsType<long>(ceo.Reply("InsertInvitation", [Pilot]));
+            var membership = db.Services.GetRequiredService<ICorporationMembership>();
+            var invitation = Assert.Single(membership.Applications(Pilot, false), row => row.Id == invitationId);
+            Assert.Equal(priorDeadline, Assert.IsType<HomeStationRemoteDeadline>(Reply(Call("get_next_remote_change_time"))).Time);
+            var arguments = CorporationMembershipTests.UpdateArgs(invitation, CorporationApplicationStatus.Joined);
+            Assert.Same(PilotCallResult.None, applicant.Call("UpdateApplicationOffer", arguments));
+            Assert.Equal(OfficeCorporation, applicant.Context.Pilot.CorpId);
+            Assert.Equal(Origin, homes.Read(Pilot).Id);
+            var deadlineReply = Call("get_next_remote_change_time");
+            if (resets)
+            {
+                Assert.Same(PilotCallResult.None, deadlineReply);
+            }
+            else
+            {
+                Assert.Equal(priorDeadline, Assert.IsType<HomeStationRemoteDeadline>(Reply(deadlineReply)).Time);
+            }
+
+            await live.FlushAsync();
+            using (var file = WorldConnections.FileConnection(db.Path, SqliteOpenMode.ReadOnly))
+            using (WorldDbContext saved = new(file))
+            {
+                Assert.Equal(resets ? null : priorDeadline, saved.Set<SavedHomeStation>().Find(Pilot)!.NextRemoteChange);
+            }
+
+            if (resets)
+            {
+                Assert.Same(PilotCallResult.None, Call("set_home_station", (long)FirstOffice, true));
+                Assert.Equal(FirstOffice, homes.Read(Pilot).Id);
+            }
+            var blocked = NativeException(Call("set_home_station", (long)SecondOffice, true));
+            Assert.Equal("homestation.validation.ChangeHomeStationValidationError", blocked.Name);
+            Assert.Equal(3L, Assert.Single(Assert.IsType<List<object?>>(Assert.Single(blocked.Arguments))));
+        }
+
+        await live.FlushAsync();
+        db.Services.Dispose();
+        using var reopened = ServerServices.Build(new(db.Path), clock, liveWorld: true);
+        homes = reopened.GetRequiredService<IPilotHomeStation>();
+        Assert.Equal(resets ? FirstOffice : Origin, homes.Read(Pilot).Id);
+        Assert.Equal(resets ? clock.Now + 365 * TimeSpan.TicksPerDay : priorDeadline, homes.NextRemoteChange(Pilot));
+    }
+
     [Fact]
     public void LegacyHomeStationUpgradesInitializeAndPreserveRemoteCooldowns()
     {
@@ -148,9 +221,8 @@ public sealed class RemoteHomeStationTests
     private static BlueConstructor NativeException(PilotCallResult result) =>
         Assert.IsType<BlueConstructor>(Assert.IsType<PilotCallResult.NativeFailure>(result).Exception.ToBlue());
 
-    private static long SeedMemberAndOffices(LiveWorld live, long now)
+    private static long SeedMemberAndOffices(LiveWorld live, long now, bool joinPilot = true)
     {
-        const int corporation = CorporationRules.FirstCorporationId;
         const long ceo = 90000002;
         CorporationDetails details = new(
             "Office Members",
@@ -167,7 +239,7 @@ public sealed class RemoteHomeStationTests
         action.Add(
             new SavedCorporation
             {
-                Id = corporation,
+                Id = OfficeCorporation,
                 CeoId = ceo,
                 CreatorId = ceo,
                 Name = details.Name,
@@ -178,8 +250,11 @@ public sealed class RemoteHomeStationTests
                 MemberLimit = 20,
             }
         );
-        action.Pilots.Find(Pilot)!.CorporationId = corporation;
-        action.Pilots.Find(ceo)!.CorporationId = corporation;
+        if (joinPilot)
+        {
+            action.Pilots.Find(Pilot)!.CorporationId = OfficeCorporation;
+        }
+        action.Pilots.Find(ceo)!.CorporationId = OfficeCorporation;
         action.Add(new PilotWallet { PilotId = Pilot, Cents = Budget });
         for (int index = 0; index < 2; index++)
         {
@@ -187,7 +262,7 @@ public sealed class RemoteHomeStationTests
                 new SavedCorporationOffice
                 {
                     Id = CorporationStorageRules.FirstOfficeId + index,
-                    CorporationId = corporation,
+                    CorporationId = OfficeCorporation,
                     StationId = index == 0 ? FirstOffice : SecondOffice,
                     SystemId = HomeStationTestData.System,
                     RentedAt = now,

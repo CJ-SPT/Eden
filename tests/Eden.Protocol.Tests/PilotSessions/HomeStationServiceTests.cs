@@ -18,6 +18,9 @@ namespace Eden.Protocol.Tests.PilotSessions;
 
 public sealed class HomeStationServiceTests
 {
+    private const string HomeChangeValidationError = "homestation.validation.ChangeHomeStationValidationError";
+    private const string CloneTransferValidationError = "homestation.validation.SelfDestructCloneValidationError";
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -151,7 +154,7 @@ public sealed class HomeStationServiceTests
     [Fact]
     public void InvalidRequestsCannotSpendMoneyChangeHomeOrForgeAnotherPilotsDestination()
     {
-        using Fixture fixture = new();
+        using Fixture fixture = new(liveWorld: true);
         fixture.Select();
         foreach (
             var (method, args) in new (string, object?[])[]
@@ -162,15 +165,21 @@ public sealed class HomeStationServiceTests
                 ("self_destruct_clone", [90000002L]),
                 ("set_home_station", [HomeStationTestData.School]),
                 ("set_home_station", [(long)HomeStationTestData.School, "true"]),
-                ("set_home_station", [(long)HomeStationTestData.Other, true]),
-                ("set_home_station", [long.MaxValue, true]),
             }
         )
         {
             Assert.IsType<PilotCallResult.Failure>(fixture.Call(method, args));
         }
+        AssertValidation(fixture.Call("set_home_station", [(long)HomeStationTestData.Other, true]), HomeChangeValidationError, 5);
+        AssertValidation(fixture.Call("set_home_station", [long.MaxValue, true]), HomeChangeValidationError, 5);
+        AssertValidation(fixture.Call("set_home_station", [(long)HomeStationTestData.Origin, false]), HomeChangeValidationError, 2);
         Assert.IsType<PilotCallResult.Failure>(fixture.Call("get_home_station", [], new() { ["pilotID"] = 90000002L }));
         Assert.Same(PilotCallResult.Unsupported, fixture.Call("unknown_home_method", []));
+        long ship = fixture.Context.Pilot.ShipId;
+        AssertValidation(fixture.Call("self_destruct_clone", []), CloneTransferValidationError, 3, 2);
+        fixture.Db.Store.SetPosition(ship, new(1, 2, 3));
+        AssertValidation(fixture.Call("self_destruct_clone", []), CloneTransferValidationError, 1, 2);
+        Assert.Equal(ship, fixture.Db.Store.FindPilot(1000001)!.ShipId);
         Assert.Empty(fixture.Context.Notifications);
         Assert.Equal(
             HomeStationTestData.Origin,
@@ -211,7 +220,16 @@ public sealed class HomeStationServiceTests
         Assert.Equal(new object?[] { oldShip, fixture.Context.Pilot.ShipId }, changes["shipid"]);
         Assert.Equal(new object?[] { HomeStationTestData.Other, HomeStationTestData.Origin }, changes["stationid"]);
         Assert.Empty(fixture.Context.Notifications);
-        Assert.IsType<PilotCallResult.Failure>(fixture.Call("self_destruct_clone", []));
+        AssertValidation(fixture.Call("self_destruct_clone", []), CloneTransferValidationError, 3);
+    }
+
+    private static void AssertValidation(PilotCallResult result, string className, params long[] reasons)
+    {
+        var error = Assert.IsType<PilotCallResult.NativeFailure>(result).Exception;
+        var constructor = Assert.IsType<BlueConstructor>(error.ToBlue());
+        Assert.Equal(className, constructor.Name);
+        Assert.Equal(reasons, Assert.IsType<List<object?>>(Assert.Single(constructor.Arguments)).Cast<long>());
+        Assert.NotEmpty(BlueMarshal.Encode(error));
     }
 
     private static Dictionary<string, object?> Fields(object? value) => BlueRead.Fields(Assert.IsType<BlueInstance>(value).State);
@@ -227,9 +245,9 @@ public sealed class HomeStationServiceTests
         private readonly IServiceScope _scope;
         public PilotCallRouter Router => _scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
 
-        public Fixture()
+        public Fixture(bool liveWorld = false)
         {
-            Db = new(clock: Clock);
+            Db = new(clock: Clock, liveWorld: liveWorld);
             HomeStationTestData.Prepare(Db);
             _scope = Db.Services.CreateScope();
             var pilot = Db.Store.FindPilot(1000001)!;

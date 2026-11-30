@@ -62,7 +62,7 @@ public sealed class UpwellHomeStationTests
             originalHull = native.Context.Pilot.ShipId;
             Assert.Same(PilotCallResult.None, native.CallService("ship", "LeaveShip", [originalHull]));
             oldCapsule = native.Context.Pilot.ShipId;
-            Assert.IsType<PilotCallResult.Failure>(native.Call("self_destruct_clone"));
+            AssertTransferError(native.Call("self_destruct_clone"), HomeCloneTransferError.AlreadyHome);
         }
         HomeStationTestData.Travel(f.Db, HomeStationTestData.Other);
         await services.GetRequiredService<LiveWorld>().FlushAsync();
@@ -83,7 +83,7 @@ public sealed class UpwellHomeStationTests
                 Assert.Equal(HomeStationTestData.Other, before.DockedLocationId);
                 var binding = native.Context.Reference("invbroker", PilotBindingLifetime.Location);
                 structures.SetAccess(f.PilotId, structure.Id, structure.PublicAccess, [new(f.PilotId, false)]);
-                Assert.IsType<PilotCallResult.Failure>(native.Call("self_destruct_clone"));
+                AssertTransferError(native.Call("self_destruct_clone"), HomeCloneTransferError.Unhandled);
                 Assert.Equal(oldCapsule, store.FindPilot(Account)!.ShipId);
                 Assert.Equal("invbroker", native.Context.ResolveReference(binding.Id));
                 Assert.Empty(native.Context.Notifications.OfType<ItemChanged>());
@@ -188,6 +188,13 @@ public sealed class UpwellHomeStationTests
         Assert.Equal(id, row["stationID"]);
         Assert.Equal((long)type, row["stationTypeID"]);
         Assert.Equal((long)system, row["solarSystemID"]);
+    }
+
+    private static void AssertTransferError(PilotCallResult result, HomeCloneTransferError expected)
+    {
+        var failure = Assert.IsType<PilotCallResult.NativeFailure>(result);
+        var validation = Assert.IsType<HomeCloneTransferValidation>(failure.Exception);
+        Assert.Equal(expected, Assert.Single(validation.Errors));
     }
 
     private static object? Reply(PilotCallResult result) =>

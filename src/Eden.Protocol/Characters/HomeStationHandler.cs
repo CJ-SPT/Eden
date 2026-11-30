@@ -70,10 +70,6 @@ internal sealed class HomeStationHandler(IPilotHomeStation homes, DeferredRefitP
                     context.Notifications.Add(new HomeStationChanged(changed.Id));
                     return PilotCallResult.None;
                 case ("self_destruct_clone", []):
-                    if (context.ControlledStructureId is not null)
-                    {
-                        throw new InvalidDataException("Release structure control before self-destructing your clone.");
-                    }
                     var transfer = homes.SelfDestruct(pilot, context.Pilot.ShipId);
                     refits.Clear();
                     context.ChangeShip(transfer.Pilot);
@@ -92,9 +88,13 @@ internal sealed class HomeStationHandler(IPilotHomeStation homes, DeferredRefitP
         {
             return new PilotCallResult.NativeFailure(new HomeStationRemoteConfirmation());
         }
-        catch (HomeStationRemoteValidationException error)
+        catch (HomeStationValidationException error)
         {
-            return new PilotCallResult.NativeFailure(new HomeStationRemoteValidation(error.Errors));
+            return new PilotCallResult.NativeFailure(new HomeStationValidation(error.Errors));
+        }
+        catch (HomeCloneTransferValidationException error)
+        {
+            return new PilotCallResult.NativeFailure(new HomeCloneTransferValidation(error.Errors));
         }
         catch (InvalidDataException error)
         {
@@ -132,12 +132,21 @@ internal sealed record HomeStationRemoteConfirmation : BlueModel
     public override object ToBlue() => new BlueConstructor("homestation.error.RemoteChangeNotExpectedError", []);
 }
 
-internal sealed record HomeStationRemoteValidation(IReadOnlyList<HomeStationError> Errors) : BlueModel
+internal sealed record HomeStationValidation(IReadOnlyList<HomeStationError> Errors) : BlueModel
 {
     internal static List<object?> ErrorCodes(IReadOnlyList<HomeStationError> errors) =>
         errors.Select(error => (object?)(long)error).ToList();
 
     public override object ToBlue() => new BlueConstructor("homestation.validation.ChangeHomeStationValidationError", [ErrorCodes(Errors)]);
+}
+
+internal sealed record HomeCloneTransferValidation(IReadOnlyList<HomeCloneTransferError> Errors) : BlueModel
+{
+    public override object ToBlue() =>
+        new BlueConstructor(
+            "homestation.validation.SelfDestructCloneValidationError",
+            [Errors.Select(error => (object?)(long)error).ToList()]
+        );
 }
 
 internal sealed record HomeStationRowReply(HomeStation Station) : BlueModel
@@ -168,7 +177,7 @@ internal sealed record HomeStationCandidateReply(HomeStationCandidate Candidate)
                 ["solar_system_id"] = Candidate.Station.SystemId,
                 ["is_current_station"] = Candidate.Current,
                 ["is_school_hq"] = Candidate.School,
-                ["errors"] = HomeStationRemoteValidation.ErrorCodes(Candidate.Errors),
+                ["errors"] = HomeStationValidation.ErrorCodes(Candidate.Errors),
             }
         );
 }

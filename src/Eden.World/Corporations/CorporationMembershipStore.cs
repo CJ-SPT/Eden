@@ -2,6 +2,7 @@ using System.Text.Json;
 using Eden.Data.Catalog;
 using Eden.Data.World.Characters;
 using Eden.Data.World.Corporations;
+using Eden.Gameplay.Characters;
 using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Mail;
 using Eden.Infrastructure.Registration;
@@ -366,6 +367,15 @@ internal sealed partial class CorporationMembershipStore(WorldDatabase database,
             );
         }
         pilot.CorporationId = corporationId;
+        long age = now - pilot.CreatedAt;
+        if (
+            previous != corporationId
+            && age is >= 0 and < HomeStationRules.NewPilotRemoteResetTicks
+            && world.Set<SavedHomeStation>().Find(pilot.Id) is { NextRemoteChange: not null } home
+        )
+        {
+            home.NextRemoteChange = null;
+        }
         world.Add(
             new SavedCorporationEmployment
             {

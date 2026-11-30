@@ -50,6 +50,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Persistent home stations and docked clone transfer](#persistent-home-stations-and-docked-clone-transfer)
 - [Remote home station selection at corporation offices](#remote-home-station-selection-at-corporation-offices)
 - [Upwell home stations](#upwell-home-stations)
+- [Home station eligibility and native validation](#home-station-eligibility-and-native-validation)
 - [Catalog agent directory and saved agents](#catalog-agent-directory-and-saved-agents)
 - [Persistent personal jump clones](#persistent-personal-jump-clones)
 - [Upwell jump clone bays](#upwell-jump-clone-bays)
@@ -812,6 +813,50 @@ concurrent home update and rollback test passed again in 11.16 seconds after wra
 
 **Optional maintainer checks.** Set home while docked at an Upwell structure with no Clone Bay, then transfer from a
 docked capsule at an NPC station. After the structure finishes unanchoring, open Home Station and verify the school fallback.
+
+## Home station eligibility and native validation
+
+The pinned Home Station cooldown tooltip (build **3662168**, `client/localization_fsd_en-us` label **574525**) says a
+pilot who joins a different corporation before age 30 days gets a fresh remote move. `homestation/client/service.py:174–179`
+(`1b1d9fde421e`) clears the cached home and cooldown when the `corpid` session value changes. Eden clears the existing
+deadline in the corporation membership transaction. The exact 30-day boundary keeps the prior deadline, and a subsequent
+confirmed remote relocation starts a new 365-day cooldown. [CCP Phoebe patch notes](https://www.eveonline.com/news/view/patch-notes-for-phoebe) ·
+[EVE University Home Station](https://wiki.eveuniversity.org/Home_Station)
+
+Thera's four NPC stations can be home. The pinned catalog lists system **31000005** and stations **60015148–60015151**.
+Local EVE.js **261108.1** `homeStationRuntime.js:58–66` (`4bc94293d57f`) corroborates the Thera exception. Candidate lists
+show code **1** for disallowed wormhole destinations, **6** for Pochven, and **4** for a system occupied by an enemy militia.
+The pinned label **574538** names enemy occupation. Eden checks the pilot's effective militia and the system's current
+occupier at selection, so a change of control can make the same station available. [CCP Thera and the Shattered Wormholes](https://www.eveonline.com/news/view/thera-and-the-shattered-wormholes)
+
+`homestation/validation.py:11–26,60–88` (`97ce3dd23a04`) and `homestation/whitelist.py` (`abf20e268336`) establish the
+native `ChangeHomeStationValidationError([reasons])` and `SelfDestructCloneValidationError([reasons])` constructors.
+The selection page catches the first error (`homestation/client/ui/page/select.py:114–129`, `433dfb99cb46`). The home
+page catches the second (`homestation/client/ui/page/home.py:309–315`, `f873607c0140`). Invalid or stale candidates return
+code **5**. Clone self-destruction can report several reasons, in the pinned order **3** already home, **1** undocked,
+and **2** wrong hull. EVE.js `homeStationSelfDestructRuntime.js:58–73` (`1a94a56b7626`) corroborates code **0** for
+unavailable transfers such as lost docking access.
+
+**Automated validation.** The exact `JoiningAnotherCorporationResetsTheRemoteCooldownOnlyBeforeThirtyDays`,
+`InvalidRequestsCannotSpendMoneyChangeHomeOrForgeAnotherPilotsDestination`,
+`TheraNpcHomeAllowsSelectionWhileOtherWormholeAndPochvenHomesAreRejected`,
+`EnemyOccupationRejectsHomeSelectionUntilTheSystemChangesHands` and
+`NativeUpwellHomeSurvivesReopenAndRespawnsCapsulesUntilDeparture` methods passed all six cases in 15.35 seconds after a
+12.97-second build. The tests cover one tick before and exactly at the age cutoff, the durable deadline, remote selection
+after joining, linked candidate and mutation errors, Thera, hostile occupation changes and Upwell transfer rejection.
+The solution built in 0.71 seconds with zero warnings or errors. The focused run passed **182 cases** in **51.69 seconds**
+with `HomeStationTests`, `HomeStationServiceTests`, `CapsuleCombatTests`, `JumpCloneTests`,
+`HomeCloneTransferSendsInventoryAndStationSessionChangeBeforeItsSuccessfulReply`, `CorporationMembershipTests`,
+`PlayerCorporationTests`, `CorporationRemovalQueueTests`, `CorporationBulkRemovalTests`, `CorporationClosureTests`,
+`CorporationRecruitmentTests`, `MilitiaEnlistmentTests`, `MilitiaOrganizationTests`, `MilitiaHubTests`,
+`FactionWarzoneFoundationTests`, `GameplayDependenciesTests` and `ServerServicesTests`.
+Both Python policy suites, catalog access, scoped CSharpier, line width, documentation links and the Git diff check passed.
+The repository-wide formatter flagged six ignored Roslyn dependency XML files.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Open Home Station after a pilot younger than 30 days joins a different corporation and
+verify that the remote countdown clears. Verify the candidate explanation at an enemy-occupied station.
 
 ## Catalog agent directory and saved agents
 

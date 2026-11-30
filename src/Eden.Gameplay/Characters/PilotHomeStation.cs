@@ -10,6 +10,7 @@ public enum HomeStationError
     Wormhole = 1,
     AlreadyHome = 2,
     RemoteCooldown = 3,
+    FactionWarfareEnemyStation = 4,
     InvalidCandidate = 5,
     Triglavian = 6,
 }
@@ -21,10 +22,24 @@ public sealed record HomeStationCandidate(HomeStation Station, bool Current, boo
 
 public sealed class HomeStationRemoteConfirmationException() : Exception("Confirm the remote home station change.");
 
-public sealed class HomeStationRemoteValidationException(IReadOnlyList<HomeStationError> errors)
-    : Exception("That corporation office cannot be selected as your home station.")
+public sealed class HomeStationValidationException(IReadOnlyList<HomeStationError> errors)
+    : Exception("That station cannot be selected as your home.")
 {
     public IReadOnlyList<HomeStationError> Errors { get; } = errors;
+}
+
+public enum HomeCloneTransferError
+{
+    Unhandled = 0,
+    NotDocked = 1,
+    NotCapsule = 2,
+    AlreadyHome = 3,
+}
+
+public sealed class HomeCloneTransferValidationException(IReadOnlyList<HomeCloneTransferError> errors)
+    : Exception("Self-destruct your clone only while docked in a capsule away from your home station.")
+{
+    public IReadOnlyList<HomeCloneTransferError> Errors { get; } = errors;
 }
 
 public sealed record HomeStationPayment(
@@ -64,12 +79,17 @@ public static class HomeStationRules
     // Build 3662168 homestation.const uses timedelta(days=365).
     public const long RemoteChangeCooldownTicks = 365 * TimeSpan.TicksPerDay;
 
+    // Build 3662168 localization 574525 specifies a pilot age under 30 days.
+    public const long NewPilotRemoteResetTicks = 30 * TimeSpan.TicksPerDay;
+
     public static IReadOnlyList<HomeStationError> Errors(
         long stationId,
         long homeId,
         int systemId,
         int regionId,
-        bool remoteCooldown = false
+        bool remoteCooldown = false,
+        bool structure = false,
+        bool factionWarfareEnemy = false
     )
     {
         List<HomeStationError> errors = [];
@@ -77,7 +97,7 @@ public static class HomeStationRules
         {
             errors.Add(HomeStationError.AlreadyHome);
         }
-        if (systemId is >= FirstWormholeSystem and <= LastWormholeSystem)
+        if (systemId is >= FirstWormholeSystem and <= LastWormholeSystem && (systemId != JumpCloneRules.TheraSystem || structure))
         {
             errors.Add(HomeStationError.Wormhole);
         }
@@ -89,14 +109,32 @@ public static class HomeStationRules
         {
             errors.Add(HomeStationError.RemoteCooldown);
         }
+        if (factionWarfareEnemy)
+        {
+            errors.Add(HomeStationError.FactionWarfareEnemyStation);
+        }
         return errors;
     }
 
     public static void CheckSelfDestruct(bool docked, bool capsule, bool atHome)
     {
-        if (!docked || !capsule || atHome)
+        // Build 3662168 homestation.validation presents reasons in this order.
+        List<HomeCloneTransferError> errors = [];
+        if (docked && atHome)
         {
-            throw new InvalidDataException("Self-destruct your clone only while docked in a capsule away from your home station.");
+            errors.Add(HomeCloneTransferError.AlreadyHome);
+        }
+        if (!docked)
+        {
+            errors.Add(HomeCloneTransferError.NotDocked);
+        }
+        if (!capsule)
+        {
+            errors.Add(HomeCloneTransferError.NotCapsule);
+        }
+        if (errors.Count > 0)
+        {
+            throw new HomeCloneTransferValidationException(errors);
         }
     }
 }

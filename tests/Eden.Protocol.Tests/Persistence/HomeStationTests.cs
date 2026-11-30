@@ -2,11 +2,13 @@ using System.Text.Json;
 using Eden.Data.Catalog;
 using Eden.Data.World.Characters;
 using Eden.Data.World.Combat;
+using Eden.Data.World.FactionWarfare;
 using Eden.Data.World.Insurance;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Skills;
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.Docking;
+using Eden.Gameplay.FactionWarfare;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Market;
 using Eden.Server;
@@ -15,6 +17,7 @@ using Eden.World.Characters;
 using Eden.World.Combat;
 using Eden.World.Insurance;
 using Eden.World.Inventory;
+using Eden.World.Runtime;
 using Eden.World.Skills;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
@@ -176,7 +179,10 @@ public sealed class HomeStationTests
         HomeStationTestData.Travel(db, HomeStationTestData.Other);
         Assert.Equal(HomeStationTestData.Origin, homes.Read(HomeStationTestData.PilotId).Id);
         Assert.Equal(HomeStationTestData.Other, homes.Set(HomeStationTestData.PilotId, HomeStationTestData.Other, false).Id);
-        Assert.Throws<InvalidDataException>(() => homes.Set(HomeStationTestData.PilotId, HomeStationTestData.Other, true));
+        var duplicate = Assert.Throws<HomeStationValidationException>(() =>
+            homes.Set(HomeStationTestData.PilotId, HomeStationTestData.Other, true)
+        );
+        Assert.Equal(HomeStationError.AlreadyHome, Assert.Single(duplicate.Errors));
         Assert.Equal(50_000_000, db.Services.GetRequiredService<IPilotWalletReader>().Balance(HomeStationTestData.PilotId));
         var pilot = db.Store.FindPilot(1000001)!;
         db.Store.SetPosition(pilot.ShipId, new(1, 2, 3));
@@ -200,8 +206,13 @@ public sealed class HomeStationTests
         using TestWorld db = new();
         HomeStationTestData.Prepare(db, fund: false);
         var homes = db.Services.GetRequiredService<IPilotHomeStation>();
-        Assert.Throws<InvalidDataException>(() => homes.Set(HomeStationTestData.PilotId, HomeStationTestData.Other, confirmation));
-        Assert.Throws<InvalidDataException>(() => homes.Set(HomeStationTestData.PilotId, int.MaxValue, confirmation));
+        foreach (int station in new[] { HomeStationTestData.Other, int.MaxValue })
+        {
+            var invalid = Assert.Throws<HomeStationValidationException>(() =>
+                homes.Set(HomeStationTestData.PilotId, station, confirmation)
+            );
+            Assert.Equal(HomeStationError.InvalidCandidate, Assert.Single(invalid.Errors));
+        }
         Assert.Equal(HomeStationTestData.Origin, homes.Read(HomeStationTestData.PilotId).Id);
         Assert.Equal(HomeStationTestData.School, homes.Set(HomeStationTestData.PilotId, HomeStationTestData.School, confirmation).Id);
         var wallet = db.Services.GetRequiredService<IPilotWalletReader>();
@@ -270,7 +281,8 @@ public sealed class HomeStationTests
                         {
                             return homes.SelfDestruct(HomeStationTestData.PilotId, old);
                         }
-                        catch (InvalidDataException)
+                        catch (HomeCloneTransferValidationException failure)
+                            when (failure.Errors.SequenceEqual([HomeCloneTransferError.Unhandled]))
                         {
                             return null;
                         }
@@ -303,16 +315,19 @@ public sealed class HomeStationTests
         HomeStationTestData.Prepare(db);
         var homes = db.Services.GetRequiredService<IPilotHomeStation>();
         var pilot = db.Store.FindPilot(1000001)!;
-        Assert.Throws<InvalidDataException>(() => homes.SelfDestruct(pilot.PilotId, pilot.ShipId));
+        var notCapsule = Assert.Throws<HomeCloneTransferValidationException>(() => homes.SelfDestruct(pilot.PilotId, pilot.ShipId));
+        Assert.Contains(HomeCloneTransferError.NotCapsule, notCapsule.Errors);
         long old = HomeStationTestData.MakeActiveCapsule(db, HomeStationTestData.Origin);
-        Assert.Throws<InvalidDataException>(() => homes.SelfDestruct(pilot.PilotId, old));
+        var atHome = Assert.Throws<HomeCloneTransferValidationException>(() => homes.SelfDestruct(pilot.PilotId, old));
+        Assert.Equal(HomeCloneTransferError.AlreadyHome, Assert.Single(atHome.Errors));
         using (WorldDbContext world = new(db.Path))
         {
             world.Ships.Find(old)!.StationId = HomeStationTestData.Other;
             world.SaveChanges();
         }
         db.Store.SetPosition(old, SpacePosition.Zero);
-        Assert.Throws<InvalidDataException>(() => homes.SelfDestruct(pilot.PilotId, old));
+        var inSpace = Assert.Throws<HomeCloneTransferValidationException>(() => homes.SelfDestruct(pilot.PilotId, old));
+        Assert.Equal(HomeCloneTransferError.NotDocked, Assert.Single(inSpace.Errors));
         db.Store.SetPosition(old, null);
         using (WorldDbContext world = new(db.Path))
         {
@@ -330,11 +345,136 @@ public sealed class HomeStationTests
     }
 
     [Theory]
-    [InlineData(31000001, 11000001, HomeStationError.Wormhole)]
-    [InlineData(30000142, 10000070, HomeStationError.Triglavian)]
-    public void ForbiddenRegionsProduceNativeCandidateErrorCodes(int system, int region, HomeStationError expected)
+    [InlineData(31000001, 11000001, false, HomeStationError.Wormhole)]
+    [InlineData(31000005, 11000031, true, HomeStationError.Wormhole)]
+    [InlineData(30000142, 10000070, false, HomeStationError.Triglavian)]
+    public void ForbiddenRegionsProduceNativeCandidateErrorCodes(int system, int region, bool structure, HomeStationError expected)
     {
-        Assert.Equal(expected, Assert.Single(HomeStationRules.Errors(60004420, 60003760, system, region)));
+        long location = structure ? 1_000_000_000_000 : 60004420;
+        Assert.Equal(expected, Assert.Single(HomeStationRules.Errors(location, 60003760, system, region, structure: structure)));
+    }
+
+    [Fact]
+    public void TheraNpcHomeAllowsSelectionWhileOtherWormholeAndPochvenHomesAreRejected()
+    {
+        const int theraStation = 60015148;
+        const int otherWormholeStation = 60004422;
+        const int pochvenStation = 60004423;
+        const int theraSystem = 31000005;
+        const int otherWormholeSystem = 31000001;
+        const int pochvenSystem = 30003504;
+        using TestWorld db = new(liveWorld: true);
+        HomeStationTestData.PrepareLocations(db, theraStation, otherWormholeStation, pochvenStation);
+        using (CatalogDbContext catalog = new(new WorldDatabase(db.Path).CatalogPath, writable: true))
+        {
+            AddSystem(theraStation, theraSystem, 21000324, 11000031);
+            AddSystem(otherWormholeStation, otherWormholeSystem, 21000334, 11000033);
+            AddSystem(pochvenStation, pochvenSystem, 20000788, HomeStationRules.PochvenRegion);
+            catalog.SaveChanges();
+
+            void AddSystem(int station, int system, int constellation, int region)
+            {
+                var saved = catalog.Set<Station>().Find(station)!;
+                catalog.Attach(saved);
+                saved.SolarSystem = catalog
+                    .Add(
+                        new SolarSystem
+                        {
+                            Id = system,
+                            Name = $"System {system}",
+                            Constellation = new()
+                            {
+                                Id = constellation,
+                                Name = $"Constellation {constellation}",
+                                Region = new() { Id = region, Name = $"Region {region}" },
+                            },
+                        }
+                    )
+                    .Entity;
+            }
+        }
+        var homes = db.Services.GetRequiredService<IPilotHomeStation>();
+        long pilot = HomeStationTestData.PilotId;
+        HomeStationTestData.Travel(db, theraStation);
+        var candidate = Assert.Single(homes.Candidates(pilot), choice => choice.Current);
+        Assert.Equal(theraStation, candidate.Station.Id);
+        Assert.Equal(theraSystem, candidate.Station.SystemId);
+        Assert.Empty(candidate.Errors);
+        Assert.Equal(theraStation, homes.Set(pilot, theraStation, false).Id);
+        foreach (
+            var (station, system, code) in new[]
+            {
+                (otherWormholeStation, otherWormholeSystem, HomeStationError.Wormhole),
+                (pochvenStation, pochvenSystem, HomeStationError.Triglavian),
+            }
+        )
+        {
+            HomeStationTestData.Travel(db, station);
+            candidate = Assert.Single(homes.Candidates(pilot), choice => choice.Current);
+            Assert.Equal(station, candidate.Station.Id);
+            Assert.Equal(system, candidate.Station.SystemId);
+            Assert.Equal(code, Assert.Single(candidate.Errors));
+            Assert.Equal(code, Assert.Single(Assert.Throws<HomeStationValidationException>(() => homes.Set(pilot, station, false)).Errors));
+            Assert.Equal(theraStation, homes.Read(pilot).Id);
+        }
+        Assert.Null(homes.NextRemoteChange(pilot));
+    }
+
+    [Fact]
+    public void EnemyOccupationRejectsHomeSelectionUntilTheSystemChangesHands()
+    {
+        const int occupiedStation = 60004422;
+        const int occupiedSystem = 30002806;
+        using TestWorld db = new(liveWorld: true);
+        HomeStationTestData.PrepareLocations(db, occupiedStation);
+        using (CatalogDbContext catalog = new(new WorldDatabase(db.Path).CatalogPath, writable: true))
+        {
+            catalog.Add(
+                new SolarSystem
+                {
+                    Id = occupiedSystem,
+                    Name = "Hasmijaala",
+                    ConstellationId = 20000020,
+                }
+            );
+            var station = catalog.Set<Station>().Find(occupiedStation)!;
+            catalog.Attach(station);
+            station.SolarSystemId = occupiedSystem;
+            catalog.SaveChanges();
+        }
+        long pilot = HomeStationTestData.PilotId;
+        var homes = db.Services.GetRequiredService<IPilotHomeStation>();
+        var live = db.Services.GetRequiredService<LiveWorld>();
+        HomeStationTestData.Travel(db, occupiedStation);
+        var candidate = Assert.Single(homes.Candidates(pilot), choice => choice.Current);
+        Assert.Equal(occupiedSystem, candidate.Station.SystemId);
+        Assert.Empty(candidate.Errors);
+
+        using (var world = live.Economy.Begin(new(pilots: [pilot], systems: [occupiedSystem])))
+        {
+            world.Add(new SavedWarzoneOccupation { SystemId = occupiedSystem, Occupier = MilitiaFaction.Caldari });
+            world.Add(new SavedMilitiaEnlistment { PilotId = pilot, DirectFaction = MilitiaFaction.Gallente });
+            world.Commit();
+        }
+        candidate = Assert.Single(homes.Candidates(pilot), choice => choice.Current);
+        Assert.Equal(occupiedStation, candidate.Station.Id);
+        Assert.Equal(HomeStationError.FactionWarfareEnemyStation, Assert.Single(candidate.Errors));
+        var denied = Assert.Throws<HomeStationValidationException>(() => homes.Set(pilot, occupiedStation, false));
+        Assert.Equal(HomeStationError.FactionWarfareEnemyStation, Assert.Single(denied.Errors));
+        Assert.Equal(HomeStationTestData.Origin, homes.Read(pilot).Id);
+
+        SetOccupier(MilitiaFaction.Gallente);
+        Assert.Empty(Assert.Single(homes.Candidates(pilot), choice => choice.Current).Errors);
+        Assert.Equal(occupiedStation, homes.Set(pilot, occupiedStation, false).Id);
+        SetOccupier(MilitiaFaction.Caldari);
+        Assert.Equal(occupiedStation, homes.Read(pilot).Id);
+
+        void SetOccupier(MilitiaFaction faction)
+        {
+            using var world = live.Economy.Begin(new(systems: [occupiedSystem]));
+            world.Set<SavedWarzoneOccupation>().Find(occupiedSystem)!.Occupier = faction;
+            world.Commit();
+        }
     }
 
     [Fact]
@@ -370,7 +510,7 @@ public sealed class HomeStationTests
                         {
                             return homes.Set(HomeStationTestData.PilotId, HomeStationTestData.School, false);
                         }
-                        catch (InvalidDataException)
+                        catch (HomeStationValidationException failure) when (failure.Errors.SequenceEqual([HomeStationError.AlreadyHome]))
                         {
                             return null;
                         }
