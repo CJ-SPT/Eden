@@ -19,6 +19,7 @@ internal static class XmppWire
     internal const string DiscoItemsNamespace = "http://jabber.org/protocol/disco#items";
     internal const string EveDataNamespace = "urn:xmpp:eve_user_data";
     internal const int CharacterType = 1373;
+    private static readonly string s_helpGroup = HelpChatChannels.GroupMessageId.ToString(CultureInfo.InvariantCulture);
 
     internal static string Channel(ChatRoom room) =>
         (
@@ -33,6 +34,7 @@ internal static class XmppWire
                 ChatRoomKind.Fleet => "fleet",
                 ChatRoomKind.Private => "private",
                 ChatRoomKind.Player => "player",
+                ChatRoomKind.Help => "system_" + s_helpGroup,
                 _ => throw new InvalidDataException("Unknown chat channel category."),
             }
         )
@@ -42,6 +44,15 @@ internal static class XmppWire
     internal static ChatRoom ParseChannel(string value)
     {
         string[] parts = value.Split('_');
+        if (
+            parts is ["system", var group, var leaf]
+            && group == s_helpGroup
+            && long.TryParse(leaf, NumberStyles.None, CultureInfo.InvariantCulture, out long helpId)
+            && helpId > 0
+        )
+        {
+            return new(ChatRoomKind.Help, helpId);
+        }
         if (parts.Length != 2 || !long.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out long id) || id <= 0)
         {
             throw new InvalidDataException("Invalid chat channel.");

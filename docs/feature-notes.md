@@ -177,6 +177,9 @@ Native chat now supports multi-pilot Local, corporation and alliance chat, and p
 Declined chat invitations clear the inviter's pending request. The client can display whether the invite was rejected or blocked.
 [Chat invitation declines](protocol/social.md#chat-invitation-declines)
 
+Open **Help** to join the channel for the session language, or choose **Rookie Help** in the chat channel browser.
+[Help and Rookie Help chat](protocol/social.md#help-and-rookie-help-chat)
+
 Mailing lists support native creation, joining, membership and role management, welcome messages and subscriber broadcasts.
 Managers can set access rules for characters, corporations and alliances. Delivery snapshots preserve each mailbox's state
 and keep subscriber identities private. Paid CSPA remains pending.

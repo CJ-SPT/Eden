@@ -259,6 +259,7 @@ public sealed class ChatWorld(long roomSeed = 0)
             ChatRoomKind.Fleet => room.Id == pilot.FleetId,
             ChatRoomKind.Private => _privateAccess.TryGetValue(room, out var allowed) && allowed.Contains(pilot.Id),
             ChatRoomKind.Player => _rooms.ContainsKey(room),
+            ChatRoomKind.Help => HelpChatChannels.Info(room) is not null,
             _ => false,
         };
 
@@ -546,6 +547,10 @@ public sealed class ChatWorld(long roomSeed = 0)
         {
             throw new InvalidDataException("This channel is unavailable.");
         }
+        if (HelpChatChannels.Info(room) is { } help)
+        {
+            return help with { PublicOccupantCount = _members.GetValueOrDefault(room)?.Count ?? 0 };
+        }
         return _rooms.GetValueOrDefault(room)
             ?? new(
                 room,
@@ -557,5 +562,6 @@ public sealed class ChatWorld(long roomSeed = 0)
             );
     }
 
-    public IReadOnlyList<ChatRoomInfo> PublicRooms() => _rooms.Values.Where(r => r.Room.Kind == ChatRoomKind.Player).ToArray();
+    public IReadOnlyList<ChatRoomInfo> PublicRooms() =>
+        HelpChatChannels.Rooms.Concat(_rooms.Values.Where(r => r.Room.Kind == ChatRoomKind.Player)).ToArray();
 }

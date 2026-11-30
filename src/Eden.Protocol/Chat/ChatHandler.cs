@@ -62,6 +62,11 @@ internal sealed class ChatHandler(IPilotChat chat, IAlliances? alliances = null,
             {
                 ("chatAuthenticationService", "GetAuthenticationToken", []) => chat.IssueToken(_session),
                 ("XmppChatMgr", "ResyncSystemChannelAccess", []) => new ChatChannelList(chat.SystemChannels(_session)),
+                ("XmppChatMgr", "GetHelpChannel", []) => XmppWire.Channel(HelpChatChannels.ForLanguage(context.LanguageId)),
+                ("XmppChatMgr", "GetHelpChannel", [string or byte[]]) => XmppWire.Channel(
+                    HelpChatChannels.ForLanguage(SessionLanguage.Read(args[0]) ?? SessionLanguage.DefaultId)
+                ),
+                ("XmppChatMgr", "GetRookieChannel", []) => XmppWire.Channel(HelpChatChannels.Rookie),
                 ("XmppChatMgr", "CreatePrivateChannel", [long id]) when id > 0 => XmppWire.Channel(chat.CreatePrivate(_session, id)),
                 ("XmppChatMgr", "CreatePlayerOwnedChannel", [var name]) when name is string or byte[] => XmppWire.Channel(
                     chat.CreatePublic(_session, BlueMarshal.Text(name))
@@ -77,6 +82,8 @@ internal sealed class ChatHandler(IPilotChat chat, IAlliances? alliances = null,
                 (
                     "XmppChatMgr",
                     "ResyncSystemChannelAccess"
+                        or "GetHelpChannel"
+                        or "GetRookieChannel"
                         or "CreatePrivateChannel"
                         or "CreatePlayerOwnedChannel"
                         or "AddCharacterToChannel"

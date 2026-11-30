@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Help and Rookie Help chat](#help-and-rookie-help-chat)
 - [Chat invitation declines](#chat-invitation-declines)
 - [Logout session role-mask clearing, November 29, 2026](#logout-session-role-mask-clearing-november-29-2026)
 - [Calendar invite retention and retired mail participants](#calendar-invite-retention-and-retired-mail-participants)
@@ -40,6 +41,39 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Persistent personal EVE Mail](#persistent-personal-eve-mail)
 - [Station guests, November 4, 2026](#station-guests-november-4-2026)
 
+
+## Help and Rookie Help chat
+
+Build **3662168** `xmppchatclient/xmppchatsvc.py` lines 997–1011 sends `XmppChatMgr.GetHelpChannel()` or
+`GetHelpChannel(languageID)` and `GetRookieChannel()`. The client uses each returned string as a bare channel name.
+The Help window uses the default lookup at `eve/client/script/ui/shared/neocom/help.py` lines 125–132.
+Eden uses the connection's language for the default lookup and accepts the explicit language override. The IDs in
+`langutils/langconst.py` lines 55–72 give distinct English, German, French, Japanese, Korean, and Russian Help rooms.
+Spanish, Chinese, and languages without a dedicated room use English Help. Rookie Help is available for manual join
+to any selected pilot in Eden. The client uses its own `ROLE_NEWBIE` check for automatic Rookie Help join at login.
+
+All seven fixed rooms accept native XMPP joins and use the ordinary chat membership and message flow.
+The `forme` conference discovery query lists their `system_263238_<messageID>` addresses, and `byname/` can find
+their display names or room IDs. Help items carry an empty `name` so the client uses its own translated labels.
+Room information exposes occupancy before joining. `xmppchatsvc.py` lines 910–975 and 1322–1324 and
+`xmppchatclient/xmppchatchannels.py` lines 110–126 show the discovery requests and numeric label handling.
+
+The pinned archive SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+EVE.js 261108.1 `xmppChatMgrService.js` lines 174–193 (SHA-256 prefix `9d976fd0b8ae`) and
+`staticChannelContracts.js` (SHA-256 prefix `c56748ecdc72`) corroborate the fixed addresses and scalar replies.
+The build 3662168 catalog confirms the English group and room labels for those message IDs.
+[EVE University Help channel overview](https://wiki.eveuniversity.org/Getting_Started_In_EVE_Online#Chat_channels)
+
+**Automated validation.** `NativeHelpRoutesUseConnectionLocaleAndOptionalOverride`,
+`PublicHelpRoomsReuseDiscoveryMembershipAndMessageIsolation`, and `NativeHelpDirectoryAndRoomsSupportCrossSystemChatOverTls`
+passed in 15.88 seconds. They cover locale changes, discovery, name lookup, the nonmember occupant count, rejection
+of unknown room IDs, and cross-system messages in French Help and Rookie Help over loopback TLS.
+The combined chat, localization, stream deadline, character logoff, host registration, and fleet chat revocation
+filter passed 84 cases in 38.71 seconds.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Open Help with French selected. Join Rookie Help from the channel browser with a second pilot.
 
 ## Chat invitation declines
 

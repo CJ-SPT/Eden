@@ -315,6 +315,94 @@ public sealed class XmppChatTests
     }
 
     [Fact]
+    public async Task NativeHelpDirectoryAndRoomsSupportCrossSystemChatOverTls()
+    {
+        using TestWorld world = new();
+        var runtime = world.Services.GetRequiredService<ChatRuntime>();
+        var certificate = world.Services.GetRequiredService<ChatCertificate>();
+        await using var server = world.Services.GetRequiredService<ChatServer>();
+        await server.StartAsync(new(IPAddress.Loopback, 0));
+        Guid a = Guid.NewGuid();
+        Guid b = Guid.NewGuid();
+        const long firstId = 90000001;
+        const long secondId = 90000002;
+        const string french = "system_263238_504075";
+        const string rookie = "system_263238_263259";
+        const string conference = "@conference.eden.chat";
+        runtime.Update(a, new(firstId, "First", 1000044, 30000142, (long)PilotRole.Player));
+        runtime.Update(b, new(secondId, "Second", 1000045, 30000144, (long)PilotRole.Player));
+        string playerRoom = XmppWire.Channel(runtime.CreatePublic(a, "Community & Events"));
+        await using var first = await NativeClient.ConnectAsync(server.Endpoint!, certificate.Certificate, firstId, runtime.IssueToken(a));
+        await using var second = await NativeClient.ConnectAsync(
+            server.Endpoint!,
+            certificate.Certificate,
+            secondId,
+            runtime.IssueToken(b)
+        );
+
+        var rooms = await Directory("forme", "help-directory");
+        var help = rooms.Where(item => ((string?)item.Attribute("jid"))?.StartsWith("system_263238_", StringComparison.Ordinal) == true);
+        Assert.Equal(
+            new[] { 263259, 263262, 263267, 263301, 263302, 504075, 553782 }.Select(id => $"system_263238_{id}{conference}"),
+            help.Select(item => (string?)item.Attribute("jid")).Order(StringComparer.Ordinal)
+        );
+        Assert.All(help, item => Assert.Equal("", (string?)item.Attribute("name") ?? ""));
+        var playerItem = Assert.Single(rooms, item => (string?)item.Attribute("jid") == playerRoom + conference);
+        Assert.Equal("Community & Events", (string?)playerItem.Attribute("name"));
+        var frenchRoom = Assert.Single(await Directory("byname/fReNcH hElP", "help-by-name"));
+        Assert.Equal(french + conference, (string?)frenchRoom.Attribute("jid"));
+        Assert.Equal("", (string?)frenchRoom.Attribute("name"));
+        var rookieRoom = Assert.Single(await Directory($"byname/{rookie}", "help-by-id"));
+        Assert.Equal(rookie + conference, (string?)rookieRoom.Attribute("jid"));
+        var encodedName = Assert.Single(await Directory("byname/Community &amp; Events", "player-by-name"));
+        Assert.Equal(playerRoom + conference, (string?)encodedName.Attribute("jid"));
+        Assert.Empty(await Directory("byname/no matching room", "help-no-match"));
+
+        foreach (string room in new[] { french, rookie })
+        {
+            await first.JoinAsync(room, "first-join");
+            var firstJoin = (await first.UntilAsync(e => (string?)e.Attribute("id") == "first-join"))[^1];
+            Assert.Null(firstJoin.Attribute("type"));
+            await second.SendAsync(
+                $"<iq type='get' id='room-info' to='{room}{conference}'><query xmlns='http://jabber.org/protocol/disco#info'/></iq>"
+            );
+            var info = (await second.UntilAsync(e => (string?)e.Attribute("id") == "room-info"))[^1];
+            Assert.Equal("result", (string?)info.Attribute("type"));
+            var count = Assert.Single(info.Descendants(), field => (string?)field.Attribute("var") == "muc#roominfo_occupants");
+            Assert.Equal("1", count.Value);
+            await second.JoinAsync(room, "second-join");
+            var secondJoin = (await second.UntilAsync(e => (string?)e.Attribute("id") == "second-join"))[^1];
+            Assert.Null(secondJoin.Attribute("type"));
+            Assert.Equal(room + conference + "/" + secondId, (string?)secondJoin.Attribute("from"));
+            string messageId = room + "-message";
+            await first.MessageAsync(room, messageId, "Bonjour 👋");
+            var delivered = (await second.UntilAsync(e => (string?)e.Attribute("id") == messageId))[^1];
+            Assert.Equal("groupchat", (string?)delivered.Attribute("type"));
+            Assert.Equal(room + conference + "/" + firstId, (string?)delivered.Attribute("from"));
+            Assert.Equal("Bonjour 👋", delivered.Elements().Single(element => element.Name.LocalName == "body").Value);
+        }
+        await first.JoinAsync("system_263238_123456", "unknown-help");
+        var failed = (await first.UntilAsync(e => (string?)e.Attribute("id") == "unknown-help"))[^1];
+        Assert.Equal("error", (string?)failed.Attribute("type"));
+
+        async Task<XElement[]> Directory(string node, string id)
+        {
+            XNamespace disco = "http://jabber.org/protocol/disco#items";
+            var request = new XElement(
+                "iq",
+                new XAttribute("id", id),
+                new XAttribute("type", "get"),
+                new XAttribute("to", "conference.eden.chat"),
+                new XElement(disco + "query", new XAttribute("node", node))
+            );
+            await first.SendAsync(XmppWire.Xml(request));
+            var reply = (await first.UntilAsync(e => (string?)e.Attribute("id") == id))[^1];
+            Assert.Equal("result", (string?)reply.Attribute("type"));
+            return Assert.Single(reply.Elements()).Elements(disco + "item").ToArray();
+        }
+    }
+
+    [Fact]
     public async Task PrivateInvitationAndRoomInformationUseNativeAddressesAndOccupantCounts()
     {
         using TestWorld world = new();

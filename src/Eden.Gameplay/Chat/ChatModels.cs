@@ -13,6 +13,7 @@ public enum ChatRoomKind
     Fleet,
     Alliance,
     Militia,
+    Help,
 }
 
 public sealed record ChatRoom(ChatRoomKind Kind, long Id);
@@ -30,7 +31,10 @@ public sealed record ChatPilot(
     MilitiaFaction? WarFaction = null
 );
 
-public sealed record ChatRoomInfo(ChatRoom Room, string Name, long? OwnerId = null);
+public sealed record ChatRoomInfo(ChatRoom Room, string Name, long? OwnerId = null)
+{
+    public int? PublicOccupantCount { get; init; }
+}
 
 public enum ChatInviteDeclineReason
 {

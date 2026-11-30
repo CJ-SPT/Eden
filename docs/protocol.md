@@ -411,6 +411,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Chat, mail and contacts
 
+- [Help and Rookie Help chat](protocol/social.md#help-and-rookie-help-chat)
 - [Chat invitation declines](protocol/social.md#chat-invitation-declines)
 - [Calendar invite retention and retired mail participants](protocol/social.md#calendar-invite-retention-and-retired-mail-participants)
 - [Live organization mail and mailbox selection](protocol/social.md#live-organization-mail-and-mailbox-selection)

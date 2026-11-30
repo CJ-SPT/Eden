@@ -300,6 +300,51 @@ public sealed class ChatWorldTests
     }
 
     [Fact]
+    public void PublicHelpRoomsReuseDiscoveryMembershipAndMessageIsolation()
+    {
+        ChatWorld world = new();
+        Guid a = Guid.NewGuid(),
+            b = Guid.NewGuid(),
+            c = Guid.NewGuid();
+        Guid first = Guid.NewGuid(),
+            second = Guid.NewGuid(),
+            outsider = Guid.NewGuid();
+        world.Update(a, First);
+        world.Update(b, Second);
+        world.Update(c, Second with { Id = 90000003, CorporationId = 1000001 });
+        world.Connect(a, first);
+        world.Connect(b, second);
+        world.Connect(c, outsider);
+        var publicRoom = world.CreatePublic(a, "Player room");
+        var help = HelpChatChannels.ForLanguage("FR");
+        var rookie = HelpChatChannels.Rookie;
+        var discovered = world.PublicRooms();
+        Assert.Equal(7, discovered.TakeWhile(room => room.Room.Kind == ChatRoomKind.Help).Count());
+        Assert.Equal(publicRoom, discovered[^1].Room);
+        Assert.Equal("French Help", world.RoomInfo(first, help).Name);
+        Assert.Equal("Rookie Help", world.RoomInfo(first, rookie).Name);
+        Assert.DoesNotContain(world.SystemChannels(a), room => room.Kind == ChatRoomKind.Help);
+        ChatRoom unknown = new(ChatRoomKind.Help, 1);
+        Assert.Throws<InvalidDataException>(() => world.RoomInfo(first, unknown));
+        Assert.Throws<InvalidDataException>(() => world.Join(first, unknown, "forged"));
+        Assert.Throws<InvalidDataException>(() => world.Send(first, help, "before join", "bad", 0));
+
+        world.Join(first, help, "first");
+        world.Join(second, help, "second");
+        world.Join(outsider, rookie, "rookie");
+        Assert.Equal(new[] { First, Second }, world.Members(first, help));
+        Assert.Equal(2, world.RoomInfo(outsider, help).PublicOccupantCount);
+        Assert.Throws<InvalidDataException>(() => world.Members(outsider, help));
+        var deliveries = world.Send(first, help, "Bonjour", "help", 0);
+        Assert.Equal(2, deliveries.Count);
+        Assert.Contains(deliveries, e => e.Recipient == first);
+        Assert.Contains(deliveries, e => e.Recipient == second);
+        Assert.All(deliveries, e => Assert.Equal(new ChatEvent.Message(help, First, "Bonjour", "help"), e.Event));
+        world.Disconnect(second);
+        Assert.Equal(first, Assert.Single(world.Send(first, help, "Still here", "second", 0)).Recipient);
+    }
+
+    [Fact]
     public void PrivateAndCorporationAccessRejectForgedMembershipWithoutChangingRecipients()
     {
         ChatWorld world = new();
@@ -501,7 +546,7 @@ public sealed class ChatWorldTests
         Guid session = Guid.NewGuid();
         world.Update(session, First);
         var room = world.CreatePublic(session, "Eden pilots");
-        Assert.Equal("Eden pilots", Assert.Single(world.PublicRooms()).Name);
+        Assert.Equal("Eden pilots", Assert.Single(world.PublicRooms(), info => info.Room.Kind == ChatRoomKind.Player).Name);
         Assert.Throws<InvalidDataException>(() => world.CreatePublic(session, "EDEN PILOTS"));
         Assert.Throws<InvalidDataException>(() => world.CreatePublic(session, "  "));
         for (int index = 1; index < ChatRules.MaximumCreatedRooms; index++)
