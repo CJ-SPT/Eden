@@ -1,5 +1,12 @@
 namespace Eden.Gameplay.Combat;
 
+public sealed record BountyPayoutNotice(long PilotId, long AmountCents, long PayoutTime, int EnemyTypeId, bool IsModified);
+
+public interface IBountyPayoutEvents
+{
+    void Publish(BountyPayoutNotice notice);
+}
+
 public interface IActivityRewardTicks
 {
     void Advance();

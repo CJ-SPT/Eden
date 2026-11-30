@@ -389,9 +389,9 @@ solution build took 15.17 seconds with zero warnings or errors.
 
 The broader Market namespace, PersonalAssetServiceTests, and CorporationDeliveriesTests filter passed 380 of 382 cases in
 239.04 seconds. Inventory merging has used a new stack for a purchase into a full stack since `7efbc04d`. The corrected
-test passed and checks both stacks, the successful purchase, and sale rollback on wallet overflow. The existing resident
-schema audit still fails because `SavedActivityRewardTick` has a resident registration and lacks a `WorldDbContext`
-mapping at the starting revision, `cb512dc5`.
+test passed and checks both stacks, the successful purchase, and sale rollback on wallet overflow. At the starting
+revision, `cb512dc5`, the resident schema audit found that `SavedActivityRewardTick` lacked a `WorldDbContext` mapping.
+The [bounty notice follow-up](combat.md#native-bounty-combat-log-notices) added the missing mapping.
 
 The final selection passed **117 cases** in **95.30 seconds**, with zero failures or skips. It covered `MarketTests`,
 `PersonalMarketTests`, `RemoteMarketTests`, `RangedMarketTests`, `RegionalMarketTests`, `CorporationMarketPurchaseTests`,

@@ -378,6 +378,7 @@ Inert inspection of build **3662168**, archive SHA-256
 `FullyQualifiedName=Eden.Protocol.Tests.Alliances.CorporationMedalTests.NativeMedalsChargeTheSelectedDivisionAndPersistVisibilityAcrossCheckpoint`
 passed in 0.43 seconds. It exercises native fee quotes and confirmations, role checks, selected wallet debits, repeat
 awards, insufficient-funds rollback, private and public reads, discard, and checkpoint reload.
+The existing medal and award tables have EF model bindings covered by the [resident schema audit](combat.md#native-bounty-combat-log-notices).
 
 ### Live acceptance
 

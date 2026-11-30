@@ -55,28 +55,44 @@ internal sealed class ActivityRewardTickStore(WorldDatabase database, TimeProvid
 
     internal static void RecordMining(WorldAction world, long pilotId, long points, long now)
     {
-        if (points > 0 && !TryAccrue(world, pilotId, points, now))
+        if (points > 0 && Accrue(world, pilotId, points, now) is null)
         {
             CreditSkillPoints(world, pilotId, points);
         }
     }
 
-    internal static NpcBounty? RecordBounty(WorldAction world, Pilot pilot, WorldNpc npc, long cents, long points, long now)
+    internal static NpcBounty? RecordBounty(
+        WorldAction world,
+        Pilot pilot,
+        WorldNpc npc,
+        long cents,
+        long points,
+        long now,
+        bool isModified = false,
+        IBountyPayoutEvents? events = null
+    )
     {
-        if (TryAccrue(world, pilot.Id, points, now, npc, cents))
+        long? dueAt = Accrue(world, pilot.Id, points, now, npc, cents);
+        NpcBounty? paid = null;
+        if (dueAt is null)
         {
-            return null;
+            CreditSkillPoints(world, pilot.Id, points);
+            paid = PayBounty(world, pilot, npc.SystemId, new(npc.Id, npc.TypeId, cents), now);
         }
-        CreditSkillPoints(world, pilot.Id, points);
-        return PayBounty(world, pilot, npc.SystemId, new(npc.Id, npc.TypeId, cents), now);
+        if (events is not null)
+        {
+            BountyPayoutNotice notice = new(pilot.Id, cents, dueAt ?? now, npc.TypeId, isModified);
+            world.AfterCommit(() => events.Publish(notice));
+        }
+        return paid;
     }
 
-    private static bool TryAccrue(WorldAction world, long pilotId, long points, long now, WorldNpc? npc = null, long cents = 0)
+    private static long? Accrue(WorldAction world, long pilotId, long points, long now, WorldNpc? npc = null, long cents = 0)
     {
         int interval = world.Settings.Rewards.BountyTickSeconds;
         if (interval == 0 || world is not EconomyTransaction)
         {
-            return false;
+            return null;
         }
 
         // A late maintenance pass cannot pull an award at or after the deadline into an older tick.
@@ -100,7 +116,7 @@ internal sealed class ActivityRewardTickStore(WorldDatabase database, TimeProvid
                 bounty is null ? new(npc.Id, npc.TypeId, cents) : bounty with { AmountCents = checked(bounty.AmountCents + cents) }
             );
         }
-        return true;
+        return tick.DueAt;
     }
 
     private static void CreditSkillPoints(WorldAction world, long pilotId, long points)

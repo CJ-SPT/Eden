@@ -1,3 +1,4 @@
+using Eden.Data.World.Corporations;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,6 +9,20 @@ internal static class CorporationMedalSchema
     internal const int Version = 230;
     internal const string MedalTable = "WorldCorporationMedal";
     internal const string AwardTable = "WorldCorporationMedalAward";
+
+    internal static void Configure(ModelBuilder model)
+    {
+        var medal = model.Entity<SavedCorporationMedal>().ToTable(MedalTable);
+        medal.HasKey(row => row.Id);
+        medal.Property(row => row.Id).ValueGeneratedNever();
+        medal.HasIndex(row => row.CorporationId);
+
+        var award = model.Entity<SavedCorporationMedalAward>().ToTable(AwardTable);
+        award.HasKey(row => row.Id);
+        award.Property(row => row.Id).ValueGeneratedNever();
+        award.HasIndex(row => row.MedalId);
+        award.HasIndex(row => row.RecipientId);
+    }
 
     internal static void Upgrade(WorldDbContext world) =>
         world.Database.ExecuteSqlRaw(

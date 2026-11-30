@@ -201,6 +201,7 @@ public sealed partial class WorldDbContext(string path) : DbContext
         ConfigureInteractionHistory(model);
         ConfigureCorporations(model);
         Eden.World.Corporations.CorporationContactSchema.Configure(model);
+        Eden.World.Corporations.CorporationMedalSchema.Configure(model);
         Eden.World.Corporations.CorporationRecruitmentSchema.Configure(model);
         Eden.World.Corporations.CorporationVotingSchema.Configure(model);
         Eden.World.Corporations.CorporationRemovalSchema.Configure(model);
@@ -547,6 +548,7 @@ public sealed partial class WorldDbContext(string path) : DbContext
         model.Entity<NpcBounty>().HasOne<WorldNpc>().WithMany().HasForeignKey(b => b.NpcId);
         model.Entity<NpcBounty>().HasIndex(b => new { b.NpcId, b.PilotId }).IsUnique();
         model.Entity<NpcBounty>().HasIndex(b => new { b.PilotId, b.Time });
+        ActivityRewardTickSchema.Configure(model);
         model
             .Entity<WorldNpc>()
             .ToTable(

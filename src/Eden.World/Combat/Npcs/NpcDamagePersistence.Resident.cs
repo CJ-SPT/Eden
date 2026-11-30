@@ -255,12 +255,23 @@ internal static partial class NpcDamagePersistence
                         .ToArray()
                     ?? [];
                 long share = cents / (others.Length + 1);
-                reward = ActivityRewardTickStore.RecordBounty(world, pilot, npc, cents - share * others.Length, skillPoints, now);
+                bool isModified = multiplier != 1m || cents != originalCents;
+                var events = live?.BountyPayoutEvents;
+                reward = ActivityRewardTickStore.RecordBounty(
+                    world,
+                    pilot,
+                    npc,
+                    cents - share * others.Length,
+                    skillPoints,
+                    now,
+                    isModified,
+                    events
+                );
                 if (share > 0)
                 {
                     foreach (long recipient in others)
                     {
-                        ActivityRewardTickStore.RecordBounty(world, world.Pilots.Find(recipient)!, npc, share, 0, now);
+                        ActivityRewardTickStore.RecordBounty(world, world.Pilots.Find(recipient)!, npc, share, 0, now, isModified, events);
                     }
                 }
             }

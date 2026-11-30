@@ -137,6 +137,43 @@ Not performed; agent client testing is disabled.
 
 None.
 
+### Native bounty combat-log notices
+
+Each eligible pilot receives an `OnBountyAddedToPayout` combat-log notice when the kill or fleet share commits.
+The notice carries that recipient's share and their saved payout deadline. Immediate payouts use the award time.
+Selected sessions drain their own notices. The wallet updates when the award pays, and earned activity SP credits
+the unallocated pool silently.
+
+Build **3662168** `notifications/client/bountyNotificationAdapter.py` lines 9–22 reads `amount`, `payoutTime`,
+`enemyTypeID` and `isModified`. `eve/client/script/ui/shared/uilog.py` lines 265–276 honors the combat bounty display
+setting and uses the modified-bounty text when a rate changes the gross award. The character-addressed native notice
+uses a `util.KeyVal` with whole ISK, a 64-bit FILETIME, NPC type and modification flag. EVE.js **261108.1**
+`bountyRuntime.js` lines 545–564 and 1137–1143 corroborates that form and queues each fleet member's share separately
+(SHA-256 prefix `978bb72212f5`). The stock `code.ccp` SHA-256 is
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. [EVE University bounty payouts](https://wiki.eveuniversity.org/Ratting#Bounties)
+
+The resident schema audit now covers the existing activity reward tick table, its pilot and deadline key, and the
+system-keyed bounty JSON. The same audit covers the existing corporation medal and medal award tables. These
+mappings use the current schema version.
+
+**Automated validation.** `NativeBountyNoticeUsesEachFleetShareAndSavedDeadlineBeforeSettlement`,
+`MiningOpensTheSharedTickAndLateSettlementKeepsPilotDeadlinesSeparate`, and
+`RegisteredResidentRowsCoverEveryScalarColumnOfTheirSavedModels` passed in 17.97 seconds. The build retained
+the default arguments for existing direct callers. The native-session fixture needed empty asteroid-count records
+for its belt metadata. The final native case checks distinct fleet shares and deadlines, no early wallet or SP
+credit, and exactly-once settlement. The checkpoint case reads both saved tick shapes through EF before reopening.
+
+The affected filter passed **213 cases** in **222.12 seconds**, with zero failures or skips. It selected
+`NpcSkillPointRewardTests`, `MiningSkillPointRewardTests`, `PilotCombatTests`, `MissileCombatTests`, `SmartbombTests`,
+`PilotDroneTests`, `IncursionSystemEffectsTests`, `CorporationMedalTests`, `WorldMigrationTests`, and the exact resident
+schema audit. The solution built in 0.99 seconds without warnings or errors. Both Python policy suites (8 catalog and
+9 formatting tests), catalog runtime policy, .NET style, scoped CSharpier, line width, and documentation links passed.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** With combat bounty messages enabled, defeat a bounty NPC while a fleetmate is
+on grid. Compare the two combat-log shares and confirm that each wallet updates at its payout time.
+
 ## Aggression box indicators — November 15, 2026
 
 The maintainer reported intermittent aggression boxes while mission NPCs were firing. Two outbound paths omitted the offensive
