@@ -4,14 +4,20 @@ using Eden.Gameplay.Docking;
 using Eden.Protocol.Gateway;
 using Eden.Protocol.Gateway.CharacterTitles.Api;
 using Eden.Protocol.Gateway.Plans;
+using Eden.Protocol.Gateway.PublicCharacter;
 using Eden.Protocol.Gateway.StargateLocks.Api;
 using Eden.Protocol.Gateway.StructurePaintwork.Api;
+using Eden.Protocol.Tests.Alliances;
 using Eden.Protocol.Tests.PilotSessions;
+using Eden.Server;
 using Eden.World.Runtime.Economy;
 using Google.Protobuf;
 using Google.Protobuf.WellKnownTypes;
 using Microsoft.Extensions.DependencyInjection;
 using AchievementRewards = Eden.Protocol.Gateway.AchievementRewards.Api;
+using AchievementScore = Eden.Protocol.Gateway.AchievementScore;
+using GoalTypes = Eden.Protocol.Gateway.Goals;
+using Palette = Eden.Protocol.Gateway.CorporationPalette;
 using ShipLogoEntitlementRequest = Eden.Protocol.Gateway.ShipLogoEntitlements.GetAllRequest;
 using ShipLogoEntitlementResponse = Eden.Protocol.Gateway.ShipLogoEntitlements.GetAllResponse;
 using UserLicense = Eden.Protocol.Gateway.UserLicenses;
@@ -25,12 +31,14 @@ public sealed class GatewayRequestsTests
     private const string MercenaryDenActivityApi = "type.googleapis.com/eve_public.sovereignty.mercenaryden.activity.api.";
     private const string ShipEntitlementApi = "type.googleapis.com/eve_public.entitlement.character.";
     private const string FreelanceApi = "type.googleapis.com/eve_public.freelance.project.api.";
-    private const string AchievementApi = "type.googleapis.com/eve_public.achievement.api.";
+    private const string AchievementRewardApi = "type.googleapis.com/eve_public.achievement.reward.api.";
+    private const string AchievementScoreApi = "type.googleapis.com/eve_public.achievement.showcase.api.";
     private const string StargateLockApi = "type.googleapis.com/eve_public.stargate.lock.api.";
     private const string StructurePaintworkApi = "type.googleapis.com/eve_public.cosmetic.structure.paintwork.api.";
     private const string CorruptionApi = "type.googleapis.com/eve_public.pirate.corruption.api.";
     private const string SuppressionApi = "type.googleapis.com/eve_public.pirate.suppression.api.";
     private const string CorporationGoalApi = "type.googleapis.com/eve_public.corporationgoal.api.";
+    private const string GoalApi = "type.googleapis.com/eve_public.goal.api.";
 
     [Fact]
     public void KnownUnimplementedAndUnknownClientRequestTypesKeepTheSameGatewayError()
@@ -69,7 +77,7 @@ public sealed class GatewayRequestsTests
             CorrelationUuid = ByteString.CopyFrom(Guid.NewGuid().ToByteArray()),
             Payload = new Any
             {
-                TypeUrl = AchievementApi + "GetUnclaimedRewardsRequest",
+                TypeUrl = AchievementRewardApi + "GetUnclaimedRequest",
                 Value = ByteString.CopyFrom(0x0a, 0x02, 0x08, 0x64),
             },
         };
@@ -78,11 +86,68 @@ public sealed class GatewayRequestsTests
         Assert.Equal(200u, response.StatusCode);
         Assert.Equal(request.ApplicationInstanceUuid, response.ApplicationInstanceUuid);
         Assert.Equal(request.CorrelationUuid, response.CorrelationUuid);
-        Assert.Equal(AchievementApi + "GetUnclaimedRewardsResponse", response.Payload.TypeUrl);
+        Assert.Equal(AchievementRewardApi + "GetUnclaimedResponse", response.Payload.TypeUrl);
         Assert.Empty(response.Payload.Value);
 
         request.Payload.Value = ByteString.CopyFrom(0x0a);
         Assert.Equal(400u, world.Services.GetRequiredService<GatewayRequests>().Handle(request).StatusCode);
+    }
+
+    [Fact]
+    public void CharacterAchievementScoreUsesNotFoundForNoProgress()
+    {
+        using TestWorld world = new();
+        var gateway = world.Services.GetRequiredService<GatewayRequests>();
+        var request = new Request
+        {
+            Payload = Any.Pack(new AchievementScore.GetCharacterScoreRequest { Character = new Identifier { Sequential = 90000004 } }),
+        };
+
+        var response = gateway.Handle(request);
+        Assert.Equal(404u, response.StatusCode);
+        Assert.Null(response.Payload);
+
+        request.Payload = Any.Pack(new AchievementScore.GetCharacterScoreRequest());
+        Assert.Equal(400u, gateway.Handle(request).StatusCode);
+        request.Payload = new Any { TypeUrl = AchievementScoreApi + "GetCharacterScoreRequest", Value = ByteString.CopyFrom(0x0a) };
+        Assert.Equal(400u, gateway.Handle(request).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("eve_public.campaign.api.GetAllRequest", "eve_public.campaign.api.GetAllResponse")]
+    [InlineData("eve_public.dailygoal.api.GetAllWithRewardsRequest", "eve_public.dailygoal.api.GetAllWithRewardsResponse")]
+    [InlineData("eve_public.payment.schedule.api.GetActiveByTypeRequest", "eve_public.payment.schedule.api.GetActiveByTypeResponse")]
+    [InlineData("eve_public.payment.schedule.api.GetRequest", "eve_public.payment.schedule.api.GetResponse")]
+    public void UnsupportedLoginReadsReturnEmptyDefaultResponses(string requestType, string responseType)
+    {
+        using TestWorld world = new();
+        var request = new Request
+        {
+            Payload = new Any { TypeUrl = "type.googleapis.com/" + requestType, Value = ByteString.CopyFrom(0x0a, 0x02, 0x08, 0x64) },
+        };
+        var gateway = world.Services.GetRequiredService<GatewayRequests>();
+
+        var response = gateway.Handle(request);
+        Assert.Equal(200u, response.StatusCode);
+        Assert.Equal("type.googleapis.com/" + responseType, response.Payload.TypeUrl);
+        Assert.Empty(response.Payload.Value);
+
+        request.Payload.Value = ByteString.CopyFrom(0x0a);
+        Assert.Equal(400u, gateway.Handle(request).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("eve_public.career.goal.api.GetDefinitionsRequest")]
+    [InlineData("eve_public.career.goal.api.GetAllRequest")]
+    public void CareerGoalReadsRequireNativeDefinitionsAndProgress(string requestType)
+    {
+        using TestWorld world = new();
+        var response = world
+            .Services.GetRequiredService<GatewayRequests>()
+            .Handle(new Request { Payload = new Any { TypeUrl = "type.googleapis.com/" + requestType } });
+
+        Assert.Equal(501u, response.StatusCode);
+        Assert.Null(response.Payload);
     }
 
     [Fact]
@@ -159,13 +224,17 @@ public sealed class GatewayRequestsTests
         using TestWorld world = new();
         var request = new Request
         {
+            AuthoritativeContext = new()
+            {
+                Identity = new() { Character = new() { Sequential = checked((uint)AllianceCreationTests.Ceo) } },
+            },
             Payload = Any.Pack(
                 new Protocol.Gateway.CorporationGoals.GetMineWithRewardsRequest { Page = new Protocol.Gateway.Page { Size = 25 } }
             ),
         };
         var gateway = world.Services.GetRequiredService<GatewayRequests>();
 
-        var response = gateway.Handle(request);
+        var response = gateway.Handle(request, 1000001);
         Assert.Equal(200u, response.StatusCode);
         Assert.Equal(CorporationGoalApi + "GetMineWithRewardsResponse", response.Payload.TypeUrl);
         var result = response.Payload.Unpack<Protocol.Gateway.CorporationGoals.GetMineWithRewardsResponse>();
@@ -173,7 +242,210 @@ public sealed class GatewayRequestsTests
         Assert.Null(result.NextPage);
 
         request.Payload = new Any { TypeUrl = CorporationGoalApi + "GetMineWithRewardsRequest", Value = ByteString.CopyFrom(0x0a, 0x01) };
-        Assert.Equal(400u, gateway.Handle(request).StatusCode);
+        Assert.Equal(400u, gateway.Handle(request, 1000001).StatusCode);
+    }
+
+    [Fact]
+    public void CorporationGoalTabReadsReturnPersistentCollectionsAndCapacity()
+    {
+        using TestWorld world = new(liveWorld: true);
+        int corporationId = AllianceCreationTests.Corporation(world);
+        var gateway = world.Services.GetRequiredService<GatewayRequests>();
+        var activeRequest = new Request
+        {
+            AuthoritativeContext = new()
+            {
+                Identity = new() { Character = new() { Sequential = checked((uint)AllianceCreationTests.Ceo) } },
+            },
+            Payload = Any.Pack(new Protocol.Gateway.CorporationGoals.GetActiveRequest { Page = new Protocol.Gateway.Page { Size = 25 } }),
+        };
+        var active = gateway.Handle(activeRequest, 1000001);
+        Assert.Equal(200u, active.StatusCode);
+        Assert.Equal(CorporationGoalApi + "GetActiveResponse", active.Payload.TypeUrl);
+        var activeResponse = active.Payload.Unpack<Protocol.Gateway.CorporationGoals.GetActiveResponse>();
+        Assert.Empty(activeResponse.GoalIds);
+        Assert.Null(activeResponse.NextPage);
+
+        var inactiveRequest = new Request
+        {
+            AuthoritativeContext = activeRequest.AuthoritativeContext,
+            Payload = Any.Pack(new Protocol.Gateway.CorporationGoals.GetInactiveRequest()),
+        };
+        var inactive = gateway.Handle(inactiveRequest, 1000001);
+        Assert.Equal(200u, inactive.StatusCode);
+        Assert.Empty(inactive.Payload.Unpack<Protocol.Gateway.CorporationGoals.GetInactiveResponse>().GoalIds);
+
+        var capacity = gateway.Handle(
+            new Request
+            {
+                AuthoritativeContext = activeRequest.AuthoritativeContext,
+                Payload = Any.Pack(new GoalTypes.GetCapacityRequest()),
+            },
+            1000001
+        );
+        Assert.Equal(200u, capacity.StatusCode);
+        var capacityResponse = capacity.Payload.Unpack<Protocol.Gateway.Goals.GetCapacityResponse>();
+        Assert.Equal((0u, 10u), (capacityResponse.Count, capacityResponse.Capacity));
+
+        activeRequest.Payload.Value = ByteString.CopyFrom(0x0a);
+        Assert.Equal(400u, gateway.Handle(activeRequest, 1000001).StatusCode);
+
+        var all = gateway.Handle(
+            new Request
+            {
+                AuthoritativeContext = activeRequest.AuthoritativeContext,
+                Payload = Any.Pack(new Protocol.Gateway.CorporationGoals.GetAllRequest()),
+            },
+            1000001
+        );
+        Assert.Equal(200u, all.StatusCode);
+        Assert.Empty(all.Payload.Unpack<Protocol.Gateway.CorporationGoals.GetAllResponse>().GoalIds);
+        Assert.True(corporationId > 0);
+    }
+
+    [Fact]
+    public async Task CorporationGoalsCanBeCreatedNotifiedReadAndPersistedWithManualProgress()
+    {
+        using TestWorld world = new(liveWorld: true);
+        int corporationId = AllianceCreationTests.Corporation(world);
+        var database = new Eden.World.Storage.WorldDatabase(world.Path);
+        var gateway = world.Services.GetRequiredService<GatewayRequests>();
+        Request Authenticated(IMessage payload) =>
+            new()
+            {
+                AuthoritativeContext = new()
+                {
+                    Identity = new() { Character = new() { Sequential = checked((uint)AllianceCreationTests.Ceo) } },
+                },
+                Payload = Any.Pack(payload),
+            };
+        Response Send(IMessage payload) => gateway.Handle(Authenticated(payload), 1000001);
+
+        var create = new GoalTypes.CreateRequest
+        {
+            Name = "Mine Plagio",
+            Description = "Mine Plagioclase for the corporation.",
+            DesiredProgress = 100,
+            ContributionConfiguration = ByteString.CopyFrom(0x0a, 0x01, 0x01),
+            NoExpiry = true,
+            Unlimited = true,
+            ContributionUnlimited = true,
+            Default = true,
+            Career = 2,
+        };
+        var membership = world.Services.GetRequiredService<ICorporationMembership>();
+        var invite = membership.Invite(AllianceCreationTests.Ceo, AllianceCreationTests.Other);
+        membership.Update(
+            AllianceCreationTests.Other,
+            new(invite.Id, AllianceCreationTests.Other, corporationId, "", CorporationApplicationStatus.Joined, "", invite.AppliedAt)
+        );
+        var memberRequest = new Request
+        {
+            AuthoritativeContext = new()
+            {
+                Identity = new() { Character = new() { Sequential = checked((uint)AllianceCreationTests.Other) } },
+            },
+            Payload = Any.Pack(create),
+        };
+        Assert.Equal(403u, gateway.Handle(memberRequest, 1000002).StatusCode);
+        var paidGoal = create.Clone();
+        paidGoal.RewardPools.Add(ByteString.Empty);
+        Assert.Equal(501u, Send(paidGoal).StatusCode);
+
+        var created = Send(create);
+        Assert.Equal(200u, created.StatusCode);
+        Assert.Equal(GoalApi + "CreateResponse", created.Payload.TypeUrl);
+        var goalId = created.Payload.Unpack<GoalTypes.CreateResponse>().Goal;
+        Assert.Equal(16, goalId.Uuid.Length);
+        var createdNotice = Assert.Single(gateway.DrainPendingNotices(1000001));
+        Assert.Equal(AllianceCreationTests.Ceo, createdNotice.TargetGroup.Character);
+        var createdNoticePayload = createdNotice.Payload.Unpack<GoalTypes.CreatedNotice>();
+        Assert.Equal(goalId, createdNoticePayload.Id);
+        Assert.Equal("Mine Plagio", createdNoticePayload.Goal.UserInputName);
+
+        var active = Send(new Protocol.Gateway.CorporationGoals.GetActiveRequest());
+        Assert.Equal(goalId, Assert.Single(active.Payload.Unpack<Protocol.Gateway.CorporationGoals.GetActiveResponse>().GoalIds));
+        var get = Send(new GoalTypes.GetRequest { Goal = goalId });
+        var attributes = get.Payload.Unpack<GoalTypes.GetResponse>().Goal;
+        Assert.Equal("Mine Plagio", attributes.UserInputName);
+        Assert.Equal(100ul, attributes.Progress.Desired);
+        Assert.Equal(0ul, attributes.Progress.Current);
+        Assert.Equal(1u, attributes.State);
+        Assert.Equal(create.ContributionConfiguration, attributes.ContributionConfig);
+        Assert.Equal(AllianceCreationTests.Ceo, GoalTypes.CharacterIdentifierPayload.Parser.ParseFrom(attributes.Creator).Sequential);
+        Assert.Equal((uint)corporationId, GoalTypes.OrganizationPayload.Parser.ParseFrom(attributes.Organization).Corporation.Sequential);
+
+        var all = Send(new GoalTypes.GetAllRequest { ShowAllStates = true });
+        Assert.Equal(goalId, Assert.Single(all.Payload.Unpack<GoalTypes.GetAllResponse>().Goals).Id);
+        var progress = Send(
+            new GoalTypes.SetCurrentProgressRequest
+            {
+                Goal = goalId,
+                CurrentProgress = 0,
+                NewProgress = 40,
+            }
+        );
+        Assert.Equal(200u, progress.StatusCode);
+        var progressedNotice = Assert.Single(gateway.DrainPendingNotices(1000001)).Payload.Unpack<GoalTypes.ProgressedNotice>();
+        Assert.Equal(goalId, progressedNotice.Goal);
+        Assert.Equal(40ul, progressedNotice.CurrentProgress);
+        var completion = Send(
+            new GoalTypes.SetCurrentProgressRequest
+            {
+                Goal = goalId,
+                CurrentProgress = 40,
+                NewProgress = 100,
+            }
+        );
+        Assert.Equal(200u, completion.StatusCode);
+        Assert.Collection(
+            gateway.DrainPendingNotices(1000001).Select(notice => notice.Payload),
+            notice => Assert.Equal(goalId, notice.Unpack<GoalTypes.ProgressedNotice>().Goal),
+            notice => Assert.Equal(goalId, notice.Unpack<GoalTypes.CompletedNotice>().Goal)
+        );
+        Assert.Equal(3u, Send(new GoalTypes.GetRequest { Goal = goalId }).Payload.Unpack<GoalTypes.GetResponse>().Goal.State);
+        Assert.Empty(
+            Send(new Protocol.Gateway.CorporationGoals.GetActiveRequest())
+                .Payload.Unpack<Protocol.Gateway.CorporationGoals.GetActiveResponse>()
+                .GoalIds
+        );
+        Assert.Equal(
+            goalId,
+            Assert.Single(
+                Send(new Protocol.Gateway.CorporationGoals.GetInactiveRequest())
+                    .Payload.Unpack<Protocol.Gateway.CorporationGoals.GetInactiveResponse>()
+                    .GoalIds
+            )
+        );
+        Assert.Equal(
+            goalId,
+            Assert.Single(Send(new GoalTypes.GetAllRequest { ShowOnlyState = 3 }).Payload.Unpack<GoalTypes.GetAllResponse>().Goals).Id
+        );
+        Assert.Empty(Send(new GoalTypes.GetAllRequest { ShowOnlyState = 1 }).Payload.Unpack<GoalTypes.GetAllResponse>().Goals);
+
+        var closeRequest = create.Clone();
+        closeRequest.Name = "Close and delete";
+        var closeGoal = Send(closeRequest).Payload.Unpack<GoalTypes.CreateResponse>().Goal;
+        Assert.Single(gateway.DrainPendingNotices(1000001));
+        Assert.Equal(200u, Send(new GoalTypes.CloseRequest { Goal = closeGoal }).StatusCode);
+        var closedNotice = Assert.Single(gateway.DrainPendingNotices(1000001)).Payload.Unpack<GoalTypes.ClosedNotice>();
+        Assert.Equal(closeGoal, closedNotice.Goal);
+        Assert.Equal(AllianceCreationTests.Ceo, checked((long)closedNotice.Closer.Sequential));
+        Assert.Equal(200u, Send(new GoalTypes.DeleteRequest { Goal = closeGoal }).StatusCode);
+        Assert.Equal(closeGoal, Assert.Single(gateway.DrainPendingNotices(1000001)).Payload.Unpack<GoalTypes.DeletedNotice>().Goal);
+
+        await world.Services.GetRequiredService<Eden.World.Runtime.LiveWorld>().FlushAsync();
+        world.Services.Dispose();
+        Eden.World.Storage.WorldInitialization.Initialize(database);
+        using var reopened = ServerServices.Build(database, liveWorld: true);
+        Request ReopenedRequest(IMessage payload) =>
+            new() { AuthoritativeContext = Authenticated(payload).AuthoritativeContext, Payload = Any.Pack(payload) };
+        var restored = reopened
+            .GetRequiredService<GatewayRequests>()
+            .Handle(ReopenedRequest(new GoalTypes.GetRequest { Goal = goalId }), 1000001);
+        var saved = restored.Payload.Unpack<GoalTypes.GetResponse>().Goal;
+        Assert.Equal((uint)corporationId, GoalTypes.OrganizationPayload.Parser.ParseFrom(saved.Organization).Corporation.Sequential);
+        Assert.Equal(100ul, saved.Progress.Current);
     }
 
     [Fact]
@@ -231,6 +503,34 @@ public sealed class GatewayRequestsTests
         );
     }
 
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void InactiveCorporationGoalsRejectTimespansWithMissingNestedFields(bool hasStart, bool hasDuration)
+    {
+        using TestWorld world = new(liveWorld: true);
+        _ = AllianceCreationTests.Corporation(world);
+        var span = new Protocol.Gateway.CorporationGoals.Timespan();
+        if (hasStart)
+        {
+            span.StartTime = Timestamp.FromDateTimeOffset(DateTimeOffset.UnixEpoch);
+        }
+        if (hasDuration)
+        {
+            span.Duration = Duration.FromTimeSpan(TimeSpan.FromDays(1));
+        }
+        var request = new Request
+        {
+            AuthoritativeContext = new()
+            {
+                Identity = new() { Character = new() { Sequential = checked((uint)AllianceCreationTests.Ceo) } },
+            },
+            Payload = Any.Pack(new Protocol.Gateway.CorporationGoals.GetInactiveRequest { EndedTimespan = span }),
+        };
+
+        Assert.Equal(400u, world.Services.GetRequiredService<GatewayRequests>().Handle(request, 1000001).StatusCode);
+    }
+
     [Fact]
     public void StructurePaintworkReadReturnsAnEmptySolarSystemCollection()
     {
@@ -250,6 +550,22 @@ public sealed class GatewayRequestsTests
         var unsupported = world.Services.GetRequiredService<GatewayRequests>().Handle(request);
         Assert.Equal(501u, unsupported.StatusCode);
         Assert.Null(unsupported.Payload);
+    }
+
+    [Fact]
+    public void StructurePaintworkCorporationLicenseReadReturnsAnEmptyCollection()
+    {
+        using TestWorld world = new();
+        var request = new Request { Payload = Any.Pack(new GetAllOwnedByCorporationRequest()) };
+        request.Payload.TypeUrl = StructurePaintworkApi + "GetAllOwnedByCorporationRequest";
+
+        var response = world.Services.GetRequiredService<GatewayRequests>().Handle(request);
+        Assert.Equal(200u, response.StatusCode);
+        Assert.Equal(StructurePaintworkApi + "GetAllOwnedByCorporationResponse", response.Payload.TypeUrl);
+        Assert.Empty(response.Payload.Unpack<GetAllOwnedByCorporationResponse>().Licenses);
+
+        request.Payload.Value = ByteString.CopyFrom(0x0a);
+        Assert.Equal(400u, world.Services.GetRequiredService<GatewayRequests>().Handle(request).StatusCode);
     }
 
     [Fact]
@@ -440,10 +756,10 @@ public sealed class GatewayRequestsTests
     [InlineData("Get", "0AFF", false, 400u)]
     [InlineData("Get", "", false, 400u)]
     [InlineData("Get", "0A070A050881B9DD2E", false, 404u)]
-    [InlineData("GetOwn", "", false, 400u)]
+    [InlineData("GetOwn", "", false, 401u)]
     [InlineData("GetOwn", "", true, 404u)]
-    [InlineData("Set", "", true, 501u)]
-    public void PaletteReadsValidateTargetsAndLeaveWritesUnsupported(string route, string payload, bool activePilot, uint status)
+    [InlineData("Set", "", true, 400u)]
+    public void PaletteRequestsValidateTargetsAndSetPayloads(string route, string payload, bool activePilot, uint status)
     {
         using TestWorld world = new();
         var request = new Request
@@ -462,6 +778,106 @@ public sealed class GatewayRequestsTests
     }
 
     [Fact]
+    public void DirectorCanSetAndReadBackThePersistedCorporationPalette()
+    {
+        using TestWorld world = new();
+        int corporationId = CorporationAdministrationTests.CreateAndJoin(world);
+        var attributes = new Palette.Attributes
+        {
+            MainColor = new()
+            {
+                Red = 65,
+                Green = 97,
+                Blue = 129,
+            },
+            SecondaryColor = new()
+            {
+                Red = 12,
+                Green = 34,
+                Blue = 56,
+            },
+            NoTertiaryColor = true,
+        };
+        var gateway = world.Services.GetRequiredService<GatewayRequests>();
+        var request = new Request
+        {
+            AuthoritativeContext = new()
+            {
+                Identity = new ActiveIdentity { Character = new CharacterIdentifier { Sequential = 90000001 } },
+            },
+            Payload = Any.Pack(new Palette.SetRequest { Attributes = attributes }),
+        };
+
+        Assert.Equal(403u, gateway.Handle(request, 1000002).StatusCode);
+        Assert.Null(world.Services.GetRequiredService<IPlayerCorporations>().Read(corporationId)!.Details.Palette);
+
+        var response = gateway.Handle(request, 1000001);
+        Assert.Equal(200u, response.StatusCode);
+        Assert.Equal(PaletteApi + "SetResponse", response.Payload.TypeUrl);
+        Assert.Empty(response.Payload.Value);
+
+        var saved = world.Services.GetRequiredService<IPlayerCorporations>().Read(corporationId)!.Details.Palette!;
+        Assert.Equal(attributes.MainColor.Red, saved.Colors.MainColor.Red);
+        Assert.Equal(attributes.MainColor.Green, saved.Colors.MainColor.Green);
+        Assert.Equal(attributes.MainColor.Blue, saved.Colors.MainColor.Blue);
+        Assert.Equal(new CorporationRgb(12, 34, 56), saved.Colors.SecondaryColor);
+        Assert.Null(saved.Colors.TertiaryColor);
+        Assert.Equal(90000001, saved.LastModifierId);
+
+        request.Payload = Any.Pack(new Palette.GetOwnRequest());
+        var ownResponse = gateway.Handle(request);
+        Assert.Equal(200u, ownResponse.StatusCode);
+        var own = ownResponse.Payload.Unpack<Palette.GetOwnResponse>();
+        Assert.Equal(attributes, own.Attributes);
+        Assert.Equal(90000001UL, own.LastModifier.Sequential);
+        Assert.NotNull(own.LastModified);
+
+        request.AuthoritativeContext = new()
+        {
+            Identity = new ActiveIdentity { Character = new CharacterIdentifier { Sequential = 90000002 } },
+        };
+        request.Payload = Any.Pack(new Palette.SetRequest { Attributes = attributes });
+        Assert.Equal(403u, gateway.Handle(request, 1000002).StatusCode);
+    }
+
+    [Fact]
+    public void CorporationPaletteSetRejectsMissingAuthorityAndOutOfRangeColors()
+    {
+        using TestWorld world = new();
+        CorporationAdministrationTests.CreateAndJoin(world);
+        var gateway = world.Services.GetRequiredService<GatewayRequests>();
+        var request = new Request { Payload = Any.Pack(new Palette.SetRequest { Attributes = ValidPaletteAttributes() }) };
+
+        Assert.Equal(401u, gateway.Handle(request).StatusCode);
+        request.AuthoritativeContext = new()
+        {
+            Identity = new ActiveIdentity { Character = new CharacterIdentifier { Sequential = 90000001 } },
+        };
+        var incompleteAttributes = ValidPaletteAttributes();
+        incompleteAttributes.NoSecondaryColor = false;
+        request.Payload = Any.Pack(new Palette.SetRequest { Attributes = incompleteAttributes });
+        Assert.Equal(400u, gateway.Handle(request, 1000001).StatusCode);
+
+        var invalidAttributes = ValidPaletteAttributes();
+        invalidAttributes.MainColor = new() { Red = 256 };
+        request.Payload = Any.Pack(new Palette.SetRequest { Attributes = invalidAttributes });
+        Assert.Equal(400u, gateway.Handle(request, 1000001).StatusCode);
+    }
+
+    private static Palette.Attributes ValidPaletteAttributes() =>
+        new()
+        {
+            MainColor = new()
+            {
+                Red = 65,
+                Green = 97,
+                Blue = 129,
+            },
+            NoSecondaryColor = true,
+            NoTertiaryColor = true,
+        };
+
+    [Fact]
     public void CorporationFreelanceTabReceivesAnEmptyNativeProjectCollection()
     {
         using TestWorld world = new();
@@ -478,6 +894,36 @@ public sealed class GatewayRequestsTests
         Assert.Equal("type.googleapis.com/eve_public.freelance.project.api.GetAllActiveForCorporationResponse", response.Payload.TypeUrl);
         Assert.Empty(response.Payload.Unpack<Protocol.Gateway.Freelance.GetAllActiveForCorporationResponse>().Projects);
         Assert.Empty(response.Payload.Value);
+    }
+
+    [Fact]
+    public void FreelanceManagerReadsReturnEmptyProjectsAndDisabledCreationLimits()
+    {
+        using TestWorld world = new();
+        var gateway = world.Services.GetRequiredService<GatewayRequests>();
+        var activeRequest = new Request { Payload = Any.Pack(new Protocol.Gateway.Freelance.GetAllActiveRequest()) };
+        var active = gateway.Handle(activeRequest);
+        Assert.Equal(200u, active.StatusCode);
+        Assert.Empty(active.Payload.Unpack<Protocol.Gateway.Freelance.GetAllActiveResponse>().Projects);
+
+        var limitsRequest = new Request { Payload = Any.Pack(new Protocol.Gateway.Freelance.GetCreationLimitsRequest()) };
+        var limits = gateway.Handle(limitsRequest);
+        Assert.Equal(200u, limits.StatusCode);
+        var response = limits.Payload.Unpack<Protocol.Gateway.Freelance.GetCreationLimitsResponse>();
+        Assert.Equal(0u, response.MaxActiveProjectsPerCorporation);
+        Assert.Equal(0u, response.MaxActiveProjectsBroadcastPerSystem);
+
+        var pricesRequest = new Request { Payload = Any.Pack(new Protocol.Gateway.Freelance.GetCreationPricesRequest()) };
+        var prices = gateway.Handle(pricesRequest);
+        Assert.Equal(200u, prices.StatusCode);
+        Assert.NotNull(prices.Payload.Unpack<Protocol.Gateway.Freelance.GetCreationPricesResponse>().Prices);
+
+        limitsRequest.Payload = new Any
+        {
+            TypeUrl = "type.googleapis.com/eve_public.freelance.project.api.GetCreationLimitsRequest",
+            Value = ByteString.CopyFrom(0x0a),
+        };
+        Assert.Equal(400u, gateway.Handle(limitsRequest).StatusCode);
     }
 
     [Fact]

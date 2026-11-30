@@ -88,7 +88,10 @@ public sealed class AllianceIntegrationTests
             Assert.Equal((long)corporation, update[0]);
             var fields = BlueRead.Fields(update[1]);
             Assert.Equal(new object?[] { (long?)before, (long?)after }, fields["allianceID"]);
-            Assert.Equal(new object?[] { (long)corporation, (long)corporation }, fields["corporationID"]);
+            Assert.DoesNotContain("corporationID", fields.Keys);
+            var stableDescription = BlueRead.Tuple(fields["description"], 2);
+            Assert.NotNull(stableDescription[0]);
+            Assert.Equal(stableDescription[0], stableDescription[1]);
         }
     }
 

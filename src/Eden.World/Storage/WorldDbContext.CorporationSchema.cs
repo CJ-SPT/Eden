@@ -16,6 +16,7 @@ public sealed partial class WorldDbContext
     {
         CorporationCalendarSchema.Configure(model);
         UpwellOfficeBillingSchema.Configure(model);
+        CorporationGoalSchema.Configure(model);
         model
             .Entity<SavedCorporationOffice>()
             .ToTable("WorldCorporationOffice", t => t.HasCheckConstraint("CK_CorporationOffice_Fee", "FeeCents>=0"))

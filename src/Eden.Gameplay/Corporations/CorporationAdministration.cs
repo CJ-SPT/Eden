@@ -73,6 +73,7 @@ public interface ICorporationAdministration
     void Update(long actorId, CorporationProperties properties);
     int UpdateAbilities(long actorId);
     void UpdateLogo(long actorId, CorporationLogo logo);
+    void UpdatePalette(long accountId, long actorId, CorporationPaletteColors colors);
     void UpdateDivisions(long actorId, CorporationDivisions divisions);
     bool RestrictsCorpMails(long actorId);
     void SetCorpMailRestriction(long actorId, bool restricted);

@@ -5,6 +5,31 @@ option csharp_namespace = "Eden.Protocol.Gateway.Freelance";
 import "envelope.proto";
 import "freelance_project.proto";
 import "solar_system.proto";
+import "google/protobuf/duration.proto";
+
+message GetAllActiveRequest {}
+
+message GetAllActiveResponse {
+  repeated eve_public.freelance.project.Identifier projects = 1;
+}
+
+message GetCreationLimitsRequest {}
+
+message GetCreationLimitsResponse {
+  uint32 max_active_projects_per_corporation = 1;
+  uint32 max_active_projects_broadcast_per_system = 2;
+  uint32 max_character_age_days = 3;
+  uint32 max_broadcasting_locations_per_project = 4;
+  uint32 max_committed_participants_per_project = 5;
+  double max_contribution_multiplier = 6;
+  google.protobuf.Duration max_project_duration = 7;
+}
+
+message GetCreationPricesRequest {}
+
+message GetCreationPricesResponse {
+  eve_public.freelance.project.CreationPrices prices = 1;
+}
 
 // Pinned requests_pb2.pyj: the Show Info repository reads repeated projects.
 message GetAllActiveForCorporationResponse {

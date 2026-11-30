@@ -527,14 +527,52 @@ exits.
 **Unresolved log entries.** The capture also reports a `set object doesn't support item deletion` error in the
 client's `ProcessSessionReset`; the server-side regression cannot confirm whether avoiding the duplicate delta removes
 it, so native acceptance is still needed. XMPP close/lost-connection exceptions originate in client packages not
-present in this repository. The capture and preceding report also show 501 responses for payment schedules,
-career-goal definitions and achievement/title content APIs; those endpoints remain unimplemented and are independent
-of the Macho logout reset.
+present in this repository.
 
 **Live acceptance.** Not performed; agent client testing is disabled.
 
 **Optional maintainer checks.** Restart the server and verify logout reaches character selection without remote
-session-change callbacks; separately validate chat shutdown and the public content APIs if those features are in scope.
+session-change callbacks; separately validate chat shutdown.
+
+## Login-time gateway reads, November 29, 2026
+
+The first login capture showed 501 responses for active payment schedules, career-goal definitions, daily goals and
+unclaimed achievement rewards. Eden has no payment schedules, daily-goal state or newer achievement reward ledger,
+so those reads receive their native empty protobuf responses. Career-goal definitions are excluded because the client
+requires real definitions and progress, as detailed below. The achievement reward handler uses the pinned build's
+exact `eve_public.achievement.reward.api.GetUnclaimedRequest` route.
+
+The follow-up login capture confirms the daily goals and active-schedule lookup now return successfully. It exposed
+unhandled payment-schedule detail (`eve_public.payment.schedule.api.GetRequest`) and campaign-list
+(`eve_public.campaign.api.GetAllRequest`) reads; those stateless reads now also receive empty responses.
+
+The capture also shows that empty career-goal definitions and progress are not valid substitutes for service data.
+The client assumes a career-path goal definition exists for path 4, then dereferences its `goal_id`; an empty
+definitions response therefore produces an `AttributeError`. Both career-goal reads now remain explicitly
+unsupported until Eden can provide native definitions and per-character progress.
+
+The client also logs `Failed to get a valid ballpark in time after trying 30 times` during station login. The capture
+does not establish whether the server omitted an expected Destiny/ballpark initialization or the client was waiting
+for one while docked; correlate with server session and Destiny logs before changing that path.
+
+Separate flatbuffer CDN requests for achievement definitions, character-title definitions and space content-map tags
+remain unsupported. Those responses require valid version checkpoints and downloadable, checksummed flatbuffer
+content; returning a default protobuf or fabricated checkpoint would make the client fail later while fetching or
+decoding the content. A preceding capture also reported ship-SKIN gateway 401s; authorization is required for these
+reads and must not be bypassed with unauthenticated state. The skill-plan 401 is intentionally deferred as requested.
+
+Two startup localization exceptions arise while the pinned client's freelance-project mock definitions validate
+localized text with a missing `min_value` argument. Their stack traces stay inside client package initialization and
+do not represent failed Eden requests.
+
+**Automated validation.** `FullyQualifiedName~GatewayRequestsTests` passed all 30 cases after the follow-up route
+fixes. Focused gateway tests cover the native achievement reward route, empty responses and malformed protobuf
+rejection.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Restart the server and check Neocom rewards, daily goals, payment schedules and
+campaigns. Career goals require real definitions and progress before client acceptance.
 
 ## Safe logoff in space
 

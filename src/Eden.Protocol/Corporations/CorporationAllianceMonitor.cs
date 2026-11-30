@@ -3,6 +3,7 @@ using Eden.Gameplay.Corporations;
 using Eden.Protocol.Alliances;
 using Eden.Protocol.Calendar;
 using Eden.Protocol.PilotSessions;
+using Eden.Protocol.Serialization;
 
 namespace Eden.Protocol.Corporations;
 
@@ -76,7 +77,12 @@ internal sealed partial class CorporationHandler
             if (before != after)
             {
                 _observedCorporationAlliances[corporationId] = after;
-                context.Notifications.Add(new CorporationAllianceChanged(corporationId, before, after));
+                if (corporations.Read(corporationId) is { } corporation)
+                {
+                    context.Notifications.Add(
+                        new CorporationAllianceChanged(corporationId, before, after, corporation.Details.Description)
+                    );
+                }
             }
         }
         _allianceCursor = Math.Max(_allianceCursor, head);
@@ -102,16 +108,23 @@ internal sealed partial class CorporationHandler
     }
 }
 
-internal sealed record CorporationAllianceChanged(int CorporationId, int? Before, int? After) : PilotNotification("OnCorporationChanged")
+internal sealed record CorporationAllianceChanged(int CorporationId, int? Before, int? After, string Description)
+    : PilotNotification("OnCorporationChanged")
 {
-    public override object?[] Arguments =>
-        [
-            CorporationId,
-            new Dictionary<string, object?>
-            {
-                // The native cache treats all-None old or new values as insertion or removal.
-                ["corporationID"] = new object?[] { CorporationId, CorporationId },
-                ["allianceID"] = new object?[] { Before, After },
-            },
-        ];
+    public override object?[] Arguments
+    {
+        get
+        {
+            var description = new BlueUnicode(Description);
+            return
+            [
+                CorporationId,
+                new Dictionary<string, object?>
+                {
+                    ["allianceID"] = new object?[] { Before, After },
+                    ["description"] = new object?[] { description, description },
+                },
+            ];
+        }
+    }
 }

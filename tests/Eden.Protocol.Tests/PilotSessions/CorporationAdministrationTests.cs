@@ -282,7 +282,10 @@ public sealed class CorporationAdministrationTests
         {
             var notice = Assert.Single(client.Context.Notifications.OfType<CorporationDetailsChanged>());
             var delta = BlueRead.Fields(notice.Arguments[1]);
-            Assert.Equal(new object?[] { id, id }, BlueRead.Tuple(delta["corporationID"], 2));
+            Assert.DoesNotContain("corporationID", delta.Keys);
+            var stableDescription = BlueRead.Tuple(delta["description"], 2);
+            Assert.NotNull(stableDescription[0]);
+            Assert.Equal(stableDescription[0], stableDescription[1]);
             var values = delta.Values.Select(value => BlueRead.Tuple(value, 2)).ToArray();
             // These are the tests the pinned cache uses to distinguish changes from insertion/removal.
             Assert.Contains(values, pair => pair[0] is not null);

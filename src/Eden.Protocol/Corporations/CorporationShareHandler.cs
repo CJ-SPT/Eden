@@ -67,7 +67,7 @@ internal sealed record CorporationShareholdersReply(IReadOnlyList<CorporationSha
 {
     public override object ToBlue() =>
         new BlueInstance(
-            "util.IndexRowset",
+            "eve.common.script.sys.rowset.IndexRowset",
             new Dictionary<string, object?>
             {
                 ["header"] = new BlueList<string>(CorporationShareLine.Header),

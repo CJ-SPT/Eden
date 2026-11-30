@@ -33,7 +33,7 @@ public sealed class CorporationShareTests
         var line = Assert.IsType<List<object?>>(Assert.Single(Assert.IsType<List<object?>>(fields["lines"])));
         Assert.Equal(new object?[] { (long)corporation, (long)corporation, CorporationRules.InitialShares, null }, line);
         var holders = Assert.IsType<BlueInstance>(client.Reply("GetShareholders", [(long)corporation]));
-        Assert.Equal("util.IndexRowset", holders.Name);
+        Assert.Equal("eve.common.script.sys.rowset.IndexRowset", holders.Name);
         var indexed = BlueRead.Fields(holders.State);
         Assert.Equal("shareholderID", BlueMarshal.Text(indexed["idName"]));
         Assert.Equal(line, Assert.IsType<Dictionary<long, object?>>(indexed["items"])[corporation]);

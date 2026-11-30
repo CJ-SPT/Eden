@@ -98,6 +98,8 @@ public sealed record MedalAwardNotificationContent(long MedalId, int Corporation
 
 public sealed record OfficeRentalBillNotice(int DebtorId, int CreditorId, long StructureId, long IssuedAt, long DueAt, long AmountCents);
 
+public sealed record AllianceMaintenanceBillNotificationContent(long DueAt);
+
 public sealed record CorporationApplicationNotificationContent(
     long CharacterId,
     int CorporationId,
@@ -157,6 +159,7 @@ public sealed record InboxNotification(
 )
 {
     public StructureDeliveryContent? StructureDelivery { get; init; }
+    public AllianceMaintenanceBillNotificationContent? AllianceMaintenanceBill { get; init; }
     public int? ExpertSystemTypeId { get; init; }
     public CorporationWarNotificationContent? CorporationWar { get; init; }
     public MedalAwardNotificationContent? MedalAward { get; init; }

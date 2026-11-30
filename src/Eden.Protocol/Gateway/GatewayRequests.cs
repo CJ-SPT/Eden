@@ -14,7 +14,7 @@ using Google.Protobuf.WellKnownTypes;
 
 namespace Eden.Protocol.Gateway;
 
-internal sealed record GatewayReply(HttpStatusCode Status, IMessage? Payload = null);
+internal sealed record GatewayReply(HttpStatusCode Status, IMessage? Payload = null, IReadOnlyList<Notice>? Notifications = null);
 
 [Injectable(InjectionType.Singleton)]
 public sealed class GatewayRequests(
@@ -28,10 +28,13 @@ public sealed class GatewayRequests(
     IFactionWarzones? factionWarzones = null,
     IPersonalSkillPlans? personalSkillPlans = null,
     ShipSkinGateway? shipSkins = null,
-    IPlexVault? plexVault = null
+    IPlexVault? plexVault = null,
+    ICorporationAdministration? corporationAdministration = null,
+    ICorporationGoals? corporationGoals = null
 )
 {
     private readonly ConcurrentDictionary<long, ConcurrentDictionary<int, MilitiaAdvantageState>> _factionObservations = new();
+    private readonly ConcurrentDictionary<long, ConcurrentQueue<Notice>> _pendingNotices = new();
 
     private readonly ByteString _instanceId = ByteString.CopyFrom(Guid.NewGuid().ToByteArray());
     private const string FreelanceProjects = "eve_public.freelance.project.api.";
@@ -95,14 +98,44 @@ public sealed class GatewayRequests(
             ?? StructurePaintworkRequests.Read(type, payload)
             ?? AchievementRewardRequests.Read(type, payload)
             ?? UserLicenseRequests.Read(type, payload, authenticatedAccount, pilots)
+            ?? AchievementScoreRequests.Read(type, payload)
+            ?? EmptyLoginReadRequests.Read(type, payload)
             ?? CharacterTitleRequests.Read(type, payload, request.AuthoritativeContext)
             ?? shipSkins?.Read(type, payload, request.AuthoritativeContext, authenticatedAccount)
             ?? ShipLogoEntitlementRequests.Read(type, payload, request.AuthoritativeContext, authenticatedAccount)
-            ?? CorporationGoalRequests.Read(type, payload)
+            ?? (
+                corporationGoals is null
+                    ? null
+                    : CorporationGoalRequests.Read(
+                        type,
+                        payload,
+                        request.AuthoritativeContext,
+                        authenticatedAccount,
+                        corporationGoals,
+                        clock
+                    )
+            )
+            ?? FreelanceProjectRequests.Read(type, payload)
             ?? PirateInsurgencyRequests.Read(type, payload)
             ?? (plexVault is null ? null : PlexVaultLogRequests.Read(type, payload, authenticatedAccount, plexVault))
-            ?? CorporationPaletteRequests.Read(type, payload, request.AuthoritativeContext, characters, corporations)
+            ?? CorporationPaletteRequests.Read(
+                type,
+                payload,
+                request.AuthoritativeContext,
+                authenticatedAccount,
+                characters,
+                corporations,
+                corporationAdministration
+            )
             ?? CelestialResourceRequests.Read(type, payload, celestialResources);
+        if (reply is { Status: HttpStatusCode.OK, Notifications: { } notifications } && authenticatedAccount is long account)
+        {
+            var pending = _pendingNotices.GetOrAdd(account, static _ => new());
+            foreach (Notice notification in notifications)
+            {
+                pending.Enqueue(notification);
+            }
+        }
         IMessage? result =
             reply?.Payload
             ?? (
@@ -161,6 +194,20 @@ public sealed class GatewayRequests(
     }
 
     public IReadOnlyList<Notice> SovereigntyNotices(long accountId) => sovereigntyUpdates?.Notices(accountId) ?? [];
+
+    public IReadOnlyList<Notice> DrainPendingNotices(long accountId)
+    {
+        if (!_pendingNotices.TryGetValue(accountId, out var queue))
+        {
+            return [];
+        }
+        List<Notice> notices = [];
+        while (queue.TryDequeue(out var notice))
+        {
+            notices.Add(notice);
+        }
+        return notices;
+    }
 
     public IReadOnlyList<Notice> ShipSkinNotices(long accountId, ShipSkinNoticeCursor cursor) =>
         shipSkins?.Notices(accountId, cursor) ?? [];

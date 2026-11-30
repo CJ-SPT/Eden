@@ -78,6 +78,7 @@ public sealed class CorporationWalletTests
             Assert.Equal(5010, wallet.Balance(90000001, 1001));
             Assert.Null(ceo.Reply("SetAccountKey", [1001L]));
             Assert.Equal(1001, ceo.Context.Pilot.Identity.CorporationAccountKey);
+            Assert.Equal(41.15, Assert.IsType<double>(Reply(ceo, "GetCashBalance", [1L, 1000L])));
             Assert.Equal(50.10, Assert.IsType<double>(Reply(ceo, "GetCashBalance", [1L])));
             var divisions = Assert.IsType<List<object?>>(Reply(ceo, "GetWalletDivisionsInfo", []));
             Assert.Equal(7, divisions.Count);

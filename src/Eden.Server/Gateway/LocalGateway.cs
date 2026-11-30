@@ -3,6 +3,7 @@ using Eden.Infrastructure.Diagnostics;
 using Eden.Infrastructure.Operations;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Gateway;
+using Eden.Server.Authentication;
 using Eden.Server.Launcher;
 using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
@@ -11,6 +12,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using IPAddress = System.Net.IPAddress;
 
 namespace Eden.Server.Gateway;
 
@@ -102,9 +104,33 @@ internal sealed class RequestStream(
         await foreach (var request in input.ReadAllAsync(context.CancellationToken))
         {
             using var operation = operations?.Begin();
-            long? account = authentication.Account(context.RequestHeaders.GetValue("authorization") ?? "");
-            var response = requests.Handle(request, account);
+            string authorization = context.RequestHeaders.GetValue("authorization") ?? "";
+            string? authenticationFailure = null;
+            long? authenticatedAccount;
+            if (authentication is DevelopmentIdentity identity)
+            {
+                authenticatedAccount = identity.Account(authorization, out authenticationFailure);
+            }
+            else
+            {
+                authenticatedAccount = authentication.Account(authorization);
+            }
+
+            long? account = authenticatedAccount;
             string type = Any.GetTypeName(request.Payload?.TypeUrl ?? "");
+            var response = requests.Handle(request, account);
+            if (
+                response.StatusCode == (uint)HttpStatusCode.Unauthorized
+                && (
+                    type.StartsWith("eve_public.corporationgoal.api.", StringComparison.Ordinal)
+                    || type.StartsWith("eve_public.goal.api.", StringComparison.Ordinal)
+                )
+            )
+            {
+                response.StatusMessage = account is null
+                    ? authenticationFailure ?? "The bearer token was not recognized for an active account."
+                    : "The request is missing its active character identity.";
+            }
             bool unimplemented =
                 response.StatusCode == (uint)HttpStatusCode.NotImplemented && GatewayRequests.IsKnownClientRequestType(type);
             string status = unimplemented ? $"{response.StatusCode}, known client request unimplemented" : $"{response.StatusCode}";
@@ -145,7 +171,8 @@ internal sealed class NoticeStream(GatewayRequests requests, IGatewayAuthenticat
                 }
                 foreach (
                     var notice in requests
-                        .SovereigntyNotices(account)
+                        .DrainPendingNotices(account)
+                        .Concat(requests.SovereigntyNotices(account))
                         .Concat(requests.FactionActivityNotices(account))
                         .Concat(requests.ShipSkinNotices(account, skinNotices))
                 )

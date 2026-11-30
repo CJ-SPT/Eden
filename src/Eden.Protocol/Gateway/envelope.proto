@@ -13,10 +13,36 @@ message Request {
   AuthoritativeContext authoritative_context = 6;
 }
 
-// Build 3662168 public_pb2.pyj. The client supplies the active pilot for public
-// read routing. This projection is not an authentication credential.
+// Build 3662168 public_pb2.pyj. These client-supplied context fields are
+// projections, not credentials; gateway authentication comes from the bearer token.
 message AuthoritativeContext {
-  ActiveIdentity identity = 10;
+  google.protobuf.Timestamp received = 1;
+  IPAddress ip_address = 2;
+  string tenant = 3;
+  oneof user {
+    bool no_authenticated_user = 4;
+    AuthenticatedUser authenticated_user = 5;
+  }
+  oneof character {
+    bool no_active_character = 6 [deprecated = true];
+    CharacterIdentifier active_character = 7 [deprecated = true];
+  }
+  bytes gateway_instance_uuid = 8;
+  oneof active_identity {
+    bool no_active_identity = 9;
+    ActiveIdentity identity = 10;
+  }
+}
+
+message IPAddress {
+  oneof version {
+    fixed32 v4 = 1;
+    bytes v6 = 2;
+  }
+}
+
+message AuthenticatedUser {
+  int64 sequential = 1;
 }
 
 message ActiveIdentity {

@@ -1,0 +1,9 @@
+syntax = "proto3";
+package eve_public.achievement.showcase.api;
+option csharp_namespace = "Eden.Protocol.Gateway.AchievementScore";
+
+import "public_character.proto";
+
+message GetCharacterScoreRequest {
+  eve_public.character.Identifier character = 1;
+}

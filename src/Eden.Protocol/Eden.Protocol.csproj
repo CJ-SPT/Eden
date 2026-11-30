@@ -30,10 +30,11 @@
     />
     <Protobuf Include="Gateway/corporation_goal*.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/achievement_reward.proto;Gateway/user_license*.proto" ProtoRoot="Gateway" GrpcServices="None" />
+    <Protobuf Include="Gateway/goal_api_*.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/plan_*.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/plex.proto;Gateway/plex_vault*.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf
-      Include="Gateway/solar_system.proto;Gateway/freelance_project.proto;Gateway/freelance_requests.proto"
+      Include="Gateway/solar_system.proto;Gateway/isk.proto;Gateway/freelance_project.proto;Gateway/freelance_requests.proto"
       ProtoRoot="Gateway"
       GrpcServices="None"
     />
@@ -45,6 +46,7 @@
     <Protobuf Include="Gateway/ship_*logo_entitlement.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/stargate_lock*.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/structure_paintwork*.proto" ProtoRoot="Gateway" GrpcServices="None" />
+    <Protobuf Include="Gateway/achievement_score.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/corporation_palette.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/ship_skin_*.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/semanticversion.proto;Gateway/celestial_resource_values.proto" ProtoRoot="Gateway" GrpcServices="None" />

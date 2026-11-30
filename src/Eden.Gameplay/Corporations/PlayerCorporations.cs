@@ -5,6 +5,12 @@ namespace Eden.Gameplay.Corporations;
 
 public sealed record CorporationLogo(int? Shape1, int? Shape2, int? Shape3, int? Color1, int? Color2, int? Color3, int? Typeface);
 
+public readonly record struct CorporationRgb(byte Red, byte Green, byte Blue);
+
+public sealed record CorporationPaletteColors(CorporationRgb MainColor, CorporationRgb? SecondaryColor, CorporationRgb? TertiaryColor);
+
+public sealed record CorporationPaletteState(CorporationPaletteColors Colors, long LastModifierId, DateTimeOffset LastModified);
+
 public sealed record CorporationDetails(
     string Name,
     string Ticker,
@@ -20,7 +26,8 @@ public sealed record CorporationDetails(
     long RecruitmentRevision = 0,
     long GovernanceRevision = 0,
     IReadOnlyList<MilitiaFaction>? AllowedMilitiaFactions = null,
-    bool RestrictCorpMails = false
+    bool RestrictCorpMails = false,
+    CorporationPaletteState? Palette = null
 );
 
 public sealed record PlayerCorporation(

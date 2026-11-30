@@ -545,6 +545,10 @@ the default argument required by the client rowset method. The signed login adap
 returns `None` for a missing medal, preserving existing explicit-default behavior. The adapter is idempotent and
 installs on login; restart the host and fully reopen the client to receive it.
 
+`corporationSvc.GetRecipientsOfMedal` returns a list of mutable `utillib.KeyVal` rows. The pinned `medals.pyj`
+normalizes each recipient's `reason` by assigning the value back to the row; tuple-backed rowsets therefore raise a
+`TypeError` when the Decorations panel refreshes after a medal event.
+
 Inert inspection of build **3662168**, archive SHA-256
 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`, confirmed the operations and quote flow in
 `medals.pyj`, the layered ribbon and medal triples in `medalribbonranks.pyj` and the statuses and journal references in
@@ -563,7 +567,7 @@ Live client acceptance was not performed.
 
 `FullyQualifiedName=Eden.Protocol.Tests.Alliances.CorporationMedalTests.NativeMedalsChargeTheSelectedDivisionAndPersistVisibilityAcrossCheckpoint`
 passed in 0.43 seconds. It exercises native fee quotes and confirmations, role checks, selected wallet debits, repeat
-awards, insufficient-funds rollback, private and public reads, discard, and checkpoint reload.
+awards, mutable recipient rows, insufficient-funds rollback, private and public reads, discard, and checkpoint reload.
 The existing medal and award tables have EF model bindings covered by the [resident schema audit](combat.md#native-bounty-combat-log-notices).
 
 ### Live acceptance
@@ -1107,9 +1111,10 @@ Build 3662168 includes **Goals Deliveries (flag 184, division index 14)** in `fl
 the seven numbered flags **115–121**: its permission helper rejected flag 184 before considering Director authority, and
 its native `ListByFlags` adapter rejected the combined list. The read paths now recognize this native entry with deliveries
 query permissions. Invalid flags and unauthorized/revoked members remain rejected. The separate corporation Deliveries
-container **10012** now binds and lists real resident station inventory under market-deliveries flag **62**, with current
-corporation and query-authority checks on every read. This adds reads, not corporate market trading, project delivery
-mutations or withdrawal actions.
+container **10012** now binds and lists real resident station inventory under market-deliveries flag **62**. Its native
+`GetInventory(containerID, corporationID)` bind verifies the requested corporation against the selected pilot; every list
+read also rechecks current corporation and query authority. This adds reads, not corporate market trading, project
+delivery mutations or withdrawal actions.
 
 Sources: inert inspection of prepared client build **3662168**, `code.ccp` SHA-256
 `AC15883C14B8547F4846A74E125A0E30073880C4EDF55E214DCAED804A4A19C6`, particularly
@@ -1912,7 +1917,7 @@ independent service requirements.
 
 Player corporations can rent a local NPC-station office, deposit materials, equipment and inactive ships into seven divisions, and withdraw to personal hangars or permitted active-ship holds. Assembled hulls withdraw to the station hangar with their fittings and cargo; ship insurance is voided when ownership changes, matching existing contract transfers. Active ships, installed industry blueprints, sealed courier packages, filled standalone containers and ships containing nested hulls are rejected. Deeper container trees require their own ownership lifecycle and are also rejected. Hauling an inactive ship into an office updates its retained station identity.
 
-`officeManager` now owns `GetMyCorporationsOffices` and station-bound `GetCorporationsWithOffices`, `GetEmptyOfficeCount`, `GetPriceQuote(corporationID)`, `RentOffice(cost)`, `UnrentOffice`, `PrimeOfficeItem` and `HasCorpImpoundedItems`. Bind/resolve requests must name the current docked station. Office rows expose `officeID`, `corporationID`, `stationID`, `solarsystemID` and `officeFolderID`. `invbroker.GetInventoryFromId(officeID, passive)` returns a location-scoped office reference; the native numeric default `passive=0` and explicit boolean forms are accepted. Office inventory implements `GetSelfInvItem`, `List(flag=None)`, `ListByFlags(flags=...)`, `Add`, `MultiAdd` and division-scoped `StackAll`. The existing inventory manager's `SplitStack(stationID,itemID,quantity,ownerID)` also accepts an authorized corporation owner. Inventory rows retain the native nine-field DBRow descriptor and explicit assembled quantity. `corpmgr.GetAssetInventory(corporationID,'offices')` and `GetAssetInventoryForLocation(corporationID,stationID,'offices')` expose rented-office summaries and permitted rows, including remote read-only reports.
+`officeManager` now owns `GetMyCorporationsOffices` and station-bound `GetCorporationsWithOffices`, `GetEmptyOfficeCount`, `GetPriceQuote(corporationID)`, `RentOffice(cost)`, `UnrentOffice`, `PrimeOfficeItem` and `HasCorpImpoundedItems`. Bind/resolve requests must name the current docked station. Office rows expose `officeID`, `corporationID`, `stationID`, `stationTypeID`, `solarsystemID` and `officeFolderID`. The pinned `GetSubContentMyCorporationsOffices` passes `stationTypeID` to `CorpOfficeEntry`; omitting it raises `AttributeError` while opening the Offices group. `invbroker.GetInventoryFromId(officeID, passive)` returns a location-scoped office reference; the native numeric default `passive=0` and explicit boolean forms are accepted. Office inventory implements `GetSelfInvItem`, `List(flag=None)`, `ListByFlags(flags=...)`, `Add`, `MultiAdd` and division-scoped `StackAll`. The existing inventory manager's `SplitStack(stationID,itemID,quantity,ownerID)` also accepts an authorized corporation owner. Inventory rows retain the native nine-field DBRow descriptor and explicit assembled quantity. `corpmgr.GetAssetInventory(corporationID,'offices')` and `GetAssetInventoryForLocation(corporationID,stationID,'offices')` expose rented-office summaries and permitted rows, including remote read-only reports.
 
 Every operation checks the saved actor's actual corporation, docking/location and effective current roles, including titles and HQ/base/other-station scopes. Members may donate without query access. Reading requires the division's query bit; withdrawal, division moves, splitting and consolidation require query and take bits. CEO/Director authority covers all seven divisions. Active-ship cargo capacity and hold type restrictions apply to withdrawals. Cached references cannot retain access after leaving, revocation or travel. Other local members receive inventory updates only for currently readable divisions; crossing into a hidden division removes the old row without publishing the destination. Rental changes use the native `OnOfficeRentalChange(corporationID,officeID)` event. Durable change records and asset/payment writes commit together; observer cursors prevent duplicate delivery within a connection.
 
@@ -1924,13 +1929,17 @@ Sources: inert inspection of pinned build **3662168** `code.ccp`, SHA-256 `37FB2
 
 **Automated validation:** tool/solution restore and build passed with zero warnings/errors. Final filter `FullyQualifiedName~CorporationStorageTests|FullyQualifiedName~InventoryOwnershipTests|FullyQualifiedName~CorporationScreenTests|FullyQualifiedName~CorporationRoleTests|FullyQualifiedName~InventoryStackSplitTests|FullyQualifiedName~ShipInventoryRulesTests|FullyQualifiedName~MiningTests|FullyQualifiedName~CorporationMembershipTests|FullyQualifiedName~CorporationAdministrationTests|FullyQualifiedName~CorporationWalletTests|FullyQualifiedName~CorporationFinancialPanelTests|FullyQualifiedName~CorporationShareTests|FullyQualifiedName~PlayerCorporationTests|FullyQualifiedName~InventoryPersistenceTests|FullyQualifiedName~PilotInventoryTests|FullyQualifiedName~ProductionInventoryTests|FullyQualifiedName~DockedServicesTests|FullyQualifiedName~Eden.Protocol.Tests.Hosting|FullyQualifiedName~Eden.Protocol.Tests.Serialization` passed **561 tests** (73 seconds reported by the runner; 76 seconds elapsed including runner startup). Both Python policy suites passed (**3 catalog and 9 formatting cases**); formatting verified **915 files**, and added documentation links, UTF-8/newlines/whitespace and diff checks passed. The required validation sequence took **99 seconds**. The 21 storage cases cover native requests, separate query/take rights for all divisions and station scopes, titles and stale references, local observer filtering, split/consolidation, disk/resident reopen, version-96 migration, saved policy, rental authority/fees/capacity, rejected/late-failing batches and simultaneous withdrawals. Development began with exact filter `FullyQualifiedName=Eden.Protocol.Tests.PilotSessions.CorporationStorageTests.RentalAndLocalNativeInventoryTransfersChargeOnceAndConserveOwnership`. Expanded boundary coverage passed **416 tests in 44 seconds** before the final additional native-default, migration and rollback cases. Earlier failures exposed EF's immutable ship ownership alternate key (corrected using the existing transactional contract pattern) and test expectations for outbound DBRows and native tuple rows; the latter were corrected without extending the receive codec. A direct-constructor mining fixture was updated for the added storage dependency. No full .NET suite was requested or run.
 
+**November 29 follow-up validation.** The exact `CorporationStorageTests.RentalAndLocalNativeInventoryTransfersChargeOnceAndConserveOwnership`
+filter passed **1 test** in **8 seconds**, including an assertion that the office row's `stationTypeID` matches the station
+directory. Formatting verification passed for **3,379 files** and `git diff --check` passed.
+
 **Live acceptance:** Not performed; agent client testing is disabled. Native office lobby, division rendering and drag/drop feel remain unverified.
 
 **Optional maintainer checks:** rent an office and verify the lobby/hangar divisions; use a second member with query-only then query/take roles to inspect transfer presentation and live updates.
 
 ## Corporation share holdings and native wallet panels
 
-The Shares screenshot's `corpRegistry.MachoBindObject` failure concealed the bind's first `GetSharesByShareholder` call. The corporation handler now owns that method, `GetShareholders`, `MoveCompanyShares` and `MovePrivateShares`. Holdings return an ordinary native Rowset that the client indexes by `corporationID`; shareholders return an IndexRowset keyed by `shareholderID`. Both expose `corporationID`, `shareholderID`, `shares` and nullable `shareholderCorporationID` with explicit native row/list forms.
+The Shares screenshot's `corpRegistry.MachoBindObject` failure concealed the bind's first `GetSharesByShareholder` call. The corporation handler now owns that method, `GetShareholders`, `MoveCompanyShares` and `MovePrivateShares`. Holdings return an ordinary native Rowset that the client indexes by `corporationID`; shareholders return `eve.common.script.sys.rowset.IndexRowset` keyed by `shareholderID`. The shorter `util.IndexRowset` name is not exported by the pinned client and causes unmarshal failure. Both shapes expose `corporationID`, `shareholderID`, `shares` and nullable `shareholderCorporationID` with explicit native row/list forms.
 
 World schema **80** records issued supply, per-owner holdings, transfer history and ordered member notifications. Existing corporations receive their previously advertised **1,000** initial shares in treasury once; creation issues the same treasury holding within the corporation-creation transaction. Subsequent startup preserves distributed shares and zero treasury balances. Transfers conserve the issued supply, require a positive whole amount and a known saved pilot/player-corporation recipient, and commit both holdings, history and pending events together. Company holdings require financial read authority and Director transfer authority in the actor's current corporation. Personal ownership survives leaving the issuer, and personal holders may transfer their own shares. A corporation can own and transfer another issuer's shares. Shareholder-list reads require current financial authority in the issuer or a personal holding in that issuer.
 
@@ -2006,7 +2015,7 @@ Sources: inert build **3662168** `loyaltyPointsWalletSvc._LoadCorporationLPData`
 
 ## Shared corporation ISK wallets and bounty taxation
 
-World schema **76** adds six secondary division balances (master remains the existing corporation balance), saved per-member wallet selection, a shared typed transfer/tax ledger and an explicit bounty tax amount. Seven divisions use native keys **1000–1006**. `account.GetWalletDivisionsInfo`, corporate `GetCashBalance` and corporate `GetTransactions` expose authorized balances/history. Accountants and Junior Accountants may view divisions; withdrawal requires that division's Account Can Take bit or Director. Selecting a division with `corpRegistry.SetAccountKey` requires withdrawal access and updates `corpAccountKey` before later calls. Revocation resets an inaccessible selection; leaving clears it.
+World schema **76** adds six secondary division balances (master remains the existing corporation balance), saved per-member wallet selection, a shared typed transfer/tax ledger and an explicit bounty tax amount. Seven divisions use native keys **1000–1006**. `account.GetWalletDivisionsInfo`, corporate `GetCashBalance` and corporate `GetTransactions` expose authorized balances/history. `account.GetCashBalance(1, accountKey)` reads the explicitly selected corporate division; the native dividend payout dialog uses this form to check master-wallet funds regardless of the member's currently selected division. The one-argument `GetCashBalance(1)` continues to read the selected division. Accountants and Junior Accountants may view divisions; withdrawal requires that division's Account Can Take bit or Director. Selecting a division with `corpRegistry.SetAccountKey` requires withdrawal access and updates `corpAccountKey` before later calls. Revocation resets an inaccessible selection; leaving clears it.
 
 `account.GiveCash` implements the native personal funding request, including `toAccountKey`; `GiveCashFromCorpAccount` implements withdrawal/internal division transfers with `toAccountKey` and `reason`. Recipients are saved Eden pilots/player corporations. The authenticated selected pilot determines the source owner. Destination accounts, roles, balances, amount precision and overflow are checked inside the transfer transaction; both balances and both journal entries commit together. A failure leaves both sides unchanged. Public deposits convey no balance-read or withdrawal access. Personal and corporation observers receive authorized `OnAccountChange` updates. `WalletHandler` retains sole ownership of both personal/corporate balance and transaction service pairs.
 
@@ -2048,8 +2057,11 @@ The client applies the live update through `CorporationsO.OnCorporationChanged`.
 `BaseCorpObject.GetAddRemoveFromChange` classifier (64–158) treats an all-None previous side as an insertion and an
 all-None new side as a removal. A first rename from localized defaults supplied an insertion-shaped partial delta.
 The corporation cache rejected it because the update lacked the complete DBRow (39–91). Clearing every name could
-also remove the cached row. Nullable-only updates now carry the unchanged `corporationID` pair, so both the CEO's
-and current members' caches apply the changes to the existing row.
+also remove the cached row. The follow-up log exposed a second client quirk: any `corporationID` key in the change
+dictionary makes `OnCorporationChanged` assign into `cfg.corptickernames.data`, whose rows are tuples, raising
+`TypeError`. Nullable-only detail updates and alliance changes now carry an unchanged `description` pair instead.
+This keeps the classifier in update mode without touching the static corporation row, so both the CEO's and
+current members' caches apply changes to the existing corporation.
 
 The signed archive SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
 Local EVE.js 261108.1 `corpRegistryRuntime.js` (`41d691387ff4`) also uses fourteen positional fields.
@@ -2060,6 +2072,10 @@ nullable so the pinned client can use localized labels. [Corporation divisions](
 passed in the combined five-case exact run. It replays the pinned classifier against the CEO and member updates
 after both a first save and a clear, and checks that an ordinary member cannot edit names. The build took 15.83 seconds
 and the tests took 9.70 seconds.
+
+**November 29 follow-up validation.** The exact division-name and alliance-affiliation regressions passed **2 tests**.
+Both verify that `corporationID` is absent from deltas and the unchanged description pair remains non-null. Formatting
+verification passed for **3,379 files** and `git diff --check` passed.
 
 ## Persistent corporation administration
 

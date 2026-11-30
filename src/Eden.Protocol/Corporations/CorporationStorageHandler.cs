@@ -156,7 +156,7 @@ internal sealed class CorporationStorageHandler(ICorporationStorage storage) : I
             {
                 case ("GetMyCorporationsOffices", []):
                     return new BlueList<CorporationOfficeReply>(
-                        storage.Offices(actor).Select(o => new CorporationOfficeReply(o)).ToArray()
+                        storage.Offices(actor).Select(office => new CorporationOfficeReply(office)).ToArray()
                     );
                 case ("GetCorporationsWithOffices", []):
                     return new BlueList<int>(storage.Tenants(actor));

@@ -13,7 +13,7 @@ using Eden.World.Storage;
 namespace Eden.World.Corporations;
 
 [Injectable]
-internal sealed class CorporationAdministrationStore(WorldDatabase database) : ICorporationAdministration
+internal sealed class CorporationAdministrationStore(WorldDatabase database, TimeProvider clock) : ICorporationAdministration
 {
     private static readonly int[] s_capacitySkills =
     [
@@ -64,6 +64,9 @@ internal sealed class CorporationAdministrationStore(WorldDatabase database) : I
 
     public void UpdateLogo(long actorId, CorporationLogo logo) => Change(actorId, details => details with { Logo = logo });
 
+    public void UpdatePalette(long accountId, long actorId, CorporationPaletteColors colors) =>
+        Change(actorId, details => details with { Palette = new(colors, actorId, clock.GetUtcNow()) }, accountId);
+
     public void UpdateDivisions(long actorId, CorporationDivisions divisions) =>
         Change(actorId, details => details with { Divisions = divisions });
 
@@ -97,11 +100,15 @@ internal sealed class CorporationAdministrationStore(WorldDatabase database) : I
         action.Commit();
     }
 
-    private void Change(long actorId, Func<CorporationDetails, CorporationDetails> update)
+    private void Change(long actorId, Func<CorporationDetails, CorporationDetails> update, long? accountId = null)
     {
         using WorldActionScope transaction = new(database, TransactionParticipants.None);
         var world = transaction.World;
         var actor = world.Pilots.Find(actorId) ?? throw new InvalidDataException("Unknown pilot.");
+        if (accountId is long expectedAccountId && actor.AccountId != expectedAccountId)
+        {
+            throw new UnauthorizedAccessException("The selected pilot does not belong to the authenticated account.");
+        }
         var corporation =
             world.Set<SavedCorporation>().Find(actor.CorporationId)
             ?? throw new InvalidDataException("Join a player corporation before editing its details.");

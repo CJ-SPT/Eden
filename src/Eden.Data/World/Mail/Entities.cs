@@ -44,6 +44,10 @@ public sealed class SavedInboxNotification
                 : null
         )
         {
+            AllianceMaintenanceBill =
+                Type == InboxNotificationType.AllianceMaintenanceBill && Message.Length > 0
+                    ? JsonSerializer.Deserialize<AllianceMaintenanceBillNotificationContent>(Message)
+                    : null,
             StructureDelivery =
                 Type == InboxNotificationType.StructureItemsDelivered
                     ? JsonSerializer.Deserialize<StructureDeliveryContent>(Message)

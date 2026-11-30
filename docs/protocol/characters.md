@@ -13,7 +13,9 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Fitting skill requirements](#fitting-skill-requirements)
 - [Pinned achievement rewards and account license gateway reads](#pinned-achievement-rewards-and-account-license-gateway-reads)
 - [Unclaimed achievement-reward read, November 29, 2026](#unclaimed-achievement-reward-read-november-29-2026)
+- [Achievement character-score read, November 29, 2026](#achievement-character-score-read-november-29-2026)
 - [Character equipped-title gateway read, November 29, 2026](#character-equipped-title-gateway-read-november-29-2026)
+- [Corporation palette writes, November 29, 2026](#corporation-palette-writes-november-29-2026)
 - [Docked progression items and skill queue refresh](#docked-progression-items-and-skill-queue-refresh)
 - [Alpha skill queue activation errors](#alpha-skill-queue-activation-errors)
 - [Clone jump station cache updates](#clone-jump-station-cache-updates)
@@ -140,13 +142,34 @@ C# and project files.
 ## Unclaimed achievement-reward read, November 29, 2026
 
 The original compatibility read used `eve_public.achievement.api.GetUnclaimedRewardsRequest` and returned a successful
-empty protobuf response or a bad-request status for malformed data. The
-[pinned gateway follow-up](#pinned-achievement-rewards-and-account-license-gateway-reads) records the exact request name
-used by the Neocom achievement badge.
+empty protobuf response or a bad-request status for malformed data. Build 3662168 requests
+`eve_public.achievement.reward.api.GetUnclaimedRequest` to update the Neocom achievement badge. Eden does not issue or
+persist rewards for the newer achievement system, so this read returns an empty `GetUnclaimedResponse` instead of
+`Not Implemented(501)`. It does not award, claim, or imply support for achievements. Malformed protobuf data still
+receives a bad-request status. The
+[pinned gateway follow-up](#pinned-achievement-rewards-and-account-license-gateway-reads) records the exact current
+request name used by the Neocom achievement badge.
 
-**Automated validation.** The filter `FullyQualifiedName~Eden.Protocol.Tests.Gateway.GatewayRequestsTests` passed all
-24 cases in six seconds. `UnclaimedAchievementRewardsReturnAnEmptyPagedResponse` verifies the page request, empty
-response type and payload, and malformed-message rejection. `Format.ps1 -Check` passed across 3,377 files.
+The pinned login capture showed the earlier handler targeting a different API and method; the exact reward endpoint is
+now handled alongside the legacy compatibility read.
+
+**Automated validation.** `UnclaimedAchievementRewardsReturnAnEmptyPagedResponse` verifies the native page request,
+empty response type and payload, and malformed-message rejection.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.
+
+## Achievement character-score read, November 29, 2026
+
+The achievement chip requests `eve_public.achievement.showcase.api.GetCharacterScoreRequest` while caching a
+character's score. Eden does not track the newer achievement system, and the pinned client explicitly treats a
+404 response as “No Progress” with score zero. The gateway now validates the character identifier and returns
+404 for a valid score request instead of 501; absent identifiers and malformed protobuf data receive 400. This
+avoids presenting an invented success response or implying achievement tracking is implemented.
+
+**Automated validation.** `CharacterAchievementScoreUsesNotFoundForNoProgress` verifies the native request route,
+404 no-progress behavior, missing-target rejection and malformed-input rejection.
 
 **Live acceptance.** Not performed; agent client testing is disabled.
 
@@ -300,8 +323,11 @@ that corporation and `GetRequest` for other viewers. Eden returned 501 for both.
 Both gateway reads now return the saved corporation's first logo color as 8-bit RGB, with the native default white
 for unset or unrecognized logo colors. The response explicitly marks secondary and tertiary colors absent. The
 same-corporation route reads the public corporation of the active pilot named in the request envelope. The request
-identity is used only to look up public data. This read-only compatibility reply requires no save migration and
-palette editing is outside its scope.
+identity is used only to look up public data. `SetRequest` saves submitted 8-bit RGB values separately from logo
+color catalog IDs, records the modifying pilot and timestamp, and returns the native empty `SetResponse`. Only
+corporation directors may edit the palette; malformed channels or incomplete color choices are rejected rather than
+truncated or silently defaulted. The palette is stored in the existing corporation details JSON, so no schema
+migration is required.
 
 Inert inspection used the pinned archive SHA-256
 **37FB2AF4FA0EC5C8FA320F34CD28C8B7DBF4917418336B38CBA20A7860DB0368**. Relevant paths include
@@ -333,6 +359,25 @@ FullyQualifiedName~Eden.Protocol.Tests.Gateway|FullyQualifiedName~CharacterSheet
 
 **Optional maintainer checks** — After updating the server, open Character Show Info for a player-corporation member
 from both a corp mate and an outside pilot. Confirm the corporation banner, membership and tabs render.
+
+## Corporation palette writes, November 29, 2026
+
+The client reported `SetRequest` returning 501 when a corporation director saved custom brand colors. The public
+palette gateway now accepts `SetRequest`, validates all RGB channels as 8-bit values and requires an explicit
+secondary and tertiary color or the corresponding `no_*_color = true` choice. The director-authorized write stores
+custom RGB independently of the logo's catalog color IDs, records the modifier and timestamp, and returns the
+native empty `SetResponse`. Subsequent `Get` and `GetOwn` reads return the saved colors; `GetOwn` includes the
+modifier and timestamp. Existing corporations without a custom palette continue to derive the banner colors from
+their saved logo.
+
+**Automated validation.** `FullyQualifiedName~GatewayRequestsTests` passed **32 tests** in 10 seconds. Coverage
+includes exact palette readback after writing, director authorization, missing identity, incomplete colors,
+out-of-range channels and native response shapes. The format check passed across 3,378 files, and `git diff --check`
+passed.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.
 
 ## Player-created portrait settings, November 12, 2026
 
