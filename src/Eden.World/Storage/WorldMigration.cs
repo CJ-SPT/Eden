@@ -21,7 +21,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = Eden.World.Agents.MissionSchema.ResearchInvitationVersion;
+    internal const int CurrentVersion = PersonalMarketSchema.OrderHistoryVersion;
 
     public static void Open(
         WorldDbContext world,

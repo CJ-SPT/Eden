@@ -26,38 +26,65 @@ internal static class MarketWire
         ("isCorp", BlueColumnType.Boolean),
     ];
 
+    private static readonly BlueConstructor s_orderHistoryDescriptor = BlueRows.Descriptor([
+        .. s_columns,
+        ("orderState", BlueColumnType.Int32),
+        ("lastStateChange", BlueColumnType.Int64),
+    ]);
+
+    private enum HistoryState
+    {
+        // Build 3662168 marketHistory distinguishes completion by zero remaining volume.
+        FilledOrExpired = 2,
+        Cancelled = 3,
+    }
+
     private static double Isk(long cents) => (double)cents / MarketDefinitions.CentsPerIsk;
 
     internal static BlueConstructor Row(MarketOrder order, int? duration = null) =>
-        new(
-            "blue.DBRow",
-            [
-                BlueRows.Descriptor(s_columns),
-                new object?[]
-                {
-                    order.Id,
-                    order.TypeId,
-                    order.OwnerId,
-                    order.RegionId,
-                    order.StationId,
-                    order.SystemId,
-                    order.Range,
-                    order.Bid,
-                    Isk(order.PriceCents),
-                    order.Entered,
-                    order.Remaining,
-                    order.MinimumVolume,
-                    order.Issued,
-                    duration ?? order.DurationDays,
-                    0,
-                    Isk(order.EscrowCents),
-                    order.IsCorporation,
-                },
-            ]
-        );
+        new("blue.DBRow", [BlueRows.Descriptor(s_columns), OrderValues(order, duration)]);
+
+    private static object?[] OrderValues(MarketOrder order, int? duration = null) =>
+        [
+            order.Id,
+            order.TypeId,
+            order.OwnerId,
+            order.RegionId,
+            order.StationId,
+            order.SystemId,
+            order.Range,
+            order.Bid,
+            Isk(order.PriceCents),
+            order.Entered,
+            order.Remaining,
+            order.MinimumVolume,
+            order.Issued,
+            duration ?? order.DurationDays,
+            0,
+            Isk(order.EscrowCents),
+            order.IsCorporation,
+        ];
 
     internal static BlueConstructor Rows(IEnumerable<MarketOrder> orders) =>
         new("carbon.common.script.sys.crowset.CRowset", [BlueRows.Descriptor(s_columns), orders.Select(o => (object?)Row(o)).ToList()]);
+
+    internal static BlueConstructor OrderHistory(IReadOnlyList<PersonalMarketHistoryEntry> orders) =>
+        new(
+            "carbon.common.script.sys.crowset.CRowset",
+            [s_orderHistoryDescriptor, orders.Select(entry => (object?)HistoryRow(entry)).ToList()]
+        );
+
+    private static BlueConstructor HistoryRow(PersonalMarketHistoryEntry entry)
+    {
+        var state = entry.Status switch
+        {
+            PersonalOrderStatus.Filled or PersonalOrderStatus.Expired => HistoryState.FilledOrExpired,
+            PersonalOrderStatus.Cancelled => HistoryState.Cancelled,
+            _ => throw new InvalidDataException("Expected a closed market order."),
+        };
+        object?[] values = [.. OrderValues(entry.Order), (int)state, entry.ClosedAt];
+        return new("blue.DBRow", [s_orderHistoryDescriptor, values]);
+    }
 
     internal static BlueConstructor HistoryRows(IEnumerable<MarketHistoryDay> days)
     {

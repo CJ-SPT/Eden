@@ -30,6 +30,10 @@ internal static class InitialEconomyMigration
         {
             PersonalMarketSchema.UpgradeBuyRange(world);
         }
+        if (version < PersonalMarketSchema.OrderHistoryVersion)
+        {
+            PersonalMarketSchema.UpgradeOrderHistory(world);
+        }
         if (!world.Set<SavedWorldEconomy>().Any())
         {
             world.Add(

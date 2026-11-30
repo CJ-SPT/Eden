@@ -67,6 +67,11 @@ internal sealed record MarketOrderRows(IReadOnlyList<MarketOrder> Orders) : Blue
     public override object ToBlue() => MarketWire.Rows(Orders);
 }
 
+internal sealed record PersonalMarketHistoryRows(IReadOnlyList<PersonalMarketHistoryEntry> Orders) : BlueModel
+{
+    public override object ToBlue() => MarketWire.OrderHistory(Orders);
+}
+
 internal sealed record MarketOrderBook(IReadOnlyList<MarketOrder> Sell, IReadOnlyList<MarketOrder> Buy) : BlueModel
 {
     public override object ToBlue() => new object?[] { new MarketOrderRows(Sell), new MarketOrderRows(Buy) };

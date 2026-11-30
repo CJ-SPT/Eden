@@ -25,6 +25,29 @@ Validation covers the fractional rate under the committed policy, the native rep
 requests, another corporation's ID and unavailable structures. See the
 [route implementation validation](compatibility.md#fleet-facility-and-qa-state-reads).
 
+## Market Order History status and dates
+
+In build **3662168**, `eve/client/script/ui/shared/market/marketHistory.py` lines 226–256 read
+`orderState` and `lastStateChange` for the Status and Updated columns. Bytecode in
+`GetEntryDataForOrder` confirms that state **2** with zero remaining volume displays Completed,
+state **2** with remaining volume displays Expired, and state **3** displays Cancelled. For an expired
+row with no timestamp, the client derives the deadline from the issue date and duration.
+
+Eden now returns these fields on `marketProxy.GetMarketOrderHistory`. It records the fill or cancellation
+time at settlement and uses the saved expiration deadline for expired orders. Schema version **244**
+preserves existing rows with an unknown closure time. The tested resident checkpoint writes the timestamp
+alongside the order state. The active order book retains its existing row format.
+
+The original script archive SHA-256 is
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+EVE.js **261108.1** `marketProxyService.js`, SHA-256 prefix `f457cb1b181c`, supplies both fields but
+uses state 1 for Filled. Eden uses the build 3662168 bytecode's state mapping.
+[EVE University trading reference](https://wiki.eveuniversity.org/Trading)
+
+`NativeOrderHistoryShowsCompletedCancelledAndExpiredOrdersWithTheirClosureTimes` checks the wire
+descriptor, status codes, exact expiry and persisted timestamps. `OrderHistoryMigrationPreservesLegacyRowsWithUnknownClosureTimes`
+checks the schema 243 upgrade and resident load.
+
 ## Station and system market ask tuples
 
 Build 3662168 routes the Station and System market ranges through `marketProxy.GetStationAsks` and `GetSystemAsks`.

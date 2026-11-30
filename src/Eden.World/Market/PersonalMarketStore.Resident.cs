@@ -418,7 +418,7 @@ internal sealed partial class PilotMarketStore
                 resting.Remaining -= quantity;
                 if (resting.Remaining == 0)
                 {
-                    resting.Status = PersonalOrderStatus.Filled;
+                    SetClosed(resting, PersonalOrderStatus.Filled, now);
                 }
                 Event(world, resting, MarketOrderChangeKind.Settled, !incoming.Bid && delivery is not null ? [delivery] : []);
             }
@@ -444,7 +444,7 @@ internal sealed partial class PilotMarketStore
         }
         if (incoming.Remaining == 0)
         {
-            incoming.Status = PersonalOrderStatus.Filled;
+            SetClosed(incoming, PersonalOrderStatus.Filled, now);
         }
         return trades;
     }
@@ -820,7 +820,7 @@ internal sealed partial class PilotMarketStore
                 )
             );
         }
-        order.Status = status;
+        SetClosed(order, status, Now);
         Event(world, order, MarketOrderChangeKind.Settled, changes);
     }
 

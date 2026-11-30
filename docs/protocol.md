@@ -417,6 +417,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Personal calendar invitation CSPA](protocol/social.md#personal-calendar-invitation-cspa)
 - [Personal mail CSPA](protocol/social.md#personal-mail-cspa)
 - [Mailing-list organization access](protocol/social.md#mailing-list-organization-access)
+- [Mailing-list folders after mail synchronization](protocol/social.md#mailing-list-folders-after-mail-synchronization)
 - [Corporation calendar events](protocol/social.md#corporation-calendar-events)
 - [Corporation chat MOTD](protocol/social.md#corporation-chat-motd-november-15-2026)
 - [Notepad and shared settings](protocol/social.md#notepad-and-shared-settings--november-14-2026)
@@ -805,6 +806,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Mining, industry and markets
 
+- [Market Order History status and dates](protocol/industry.md#market-order-history-status-and-dates)
 - [Station and System market ask tuples](protocol/industry.md#station-and-system-market-ask-tuples)
 
 - [Facility tax reads](protocol/industry.md#facility-tax-reads)
@@ -897,6 +899,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Navigation and travel
 
+- [Shared bookmark move notifications](protocol/navigation.md#shared-bookmark-move-notifications)
 - [Positional flight controls](protocol/navigation.md#positional-flight-controls)
 
 - [Keyboard steering](protocol/navigation.md#keyboard-steering)

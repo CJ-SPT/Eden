@@ -54,6 +54,11 @@ public sealed class MailingListServiceTests
         Assert.Equal(id, automaticArgs[1]);
         Assert.Equal(id, automaticArgs[4]);
         Assert.Equal(32L, automaticArgs[7]);
+        var memberSync = Fields(Reply(member.Call("SyncMail", [null, 0L], "mailMgr")));
+        var welcomeHeader = Fields(Assert.Single(Assert.IsType<List<object?>>(memberSync["newMail"])));
+        Assert.Equal(id, Assert.IsType<long>(welcomeHeader["senderID"]));
+        Assert.Equal(id, Assert.IsType<long>(welcomeHeader["toListID"]));
+
         long posted = Assert.IsType<long>(Reply(member.Call("SendMail", Post(id), "mailMgr")));
         clock.AdvanceWallTime(TimeSpan.FromSeconds(1));
         owner.Advance();
@@ -65,8 +70,11 @@ public sealed class MailingListServiceTests
         Assert.Equal(id, args[4]);
         var synced = Fields(Reply(owner.Call("SyncMail", [null, 0L], "mailMgr")));
         var header = Fields(Assert.Single(Assert.IsType<List<object?>>(synced["newMail"])));
-        Assert.Equal(id.ToString(), BlueMarshal.Text(header["toListID"]));
+        Assert.Equal(id, Assert.IsType<long>(header["toListID"]));
         Assert.Equal("", BlueMarshal.Text(header["toCharacterIDs"]));
+        var fetched = Reply(owner.Call("GetMailHeaders", [new List<object?> { posted }], "mailMgr"));
+        var fetchedHeader = Fields(Assert.Single(Assert.IsType<List<object?>>(fetched)));
+        Assert.Equal(id, Assert.IsType<long>(fetchedHeader["toListID"]));
     }
 
     [Fact]

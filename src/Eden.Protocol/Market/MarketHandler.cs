@@ -166,7 +166,7 @@ internal sealed class MarketHandler(
                 case "GetCharOrders" when args.Length == 0:
                     return Rows(personal.PersonalOrders(context.Pilot.PilotId));
                 case "GetMarketOrderHistory" when args.Length == 0:
-                    return Rows(personal.PersonalOrders(context.Pilot.PilotId, history: true));
+                    return new PersonalMarketHistoryRows(personal.PersonalOrderHistory(context.Pilot.PilotId));
                 case "GetCharEscrow" when args.Length == 0:
                     var escrow = personal.Escrow(context.Pilot.PilotId);
                     return new EscrowInfo(Isk(escrow.IskCents), Isk(escrow.ItemsValueCents));

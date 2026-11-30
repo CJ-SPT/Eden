@@ -27,6 +27,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Travel configuration, November 15, 2026](#travel-configuration-november-15-2026)
 - [Stargate handoff timing, November 14, 2026](#stargate-handoff-timing-november-14-2026)
 - [Shared bookmark folders and access lists, November 11, 2026](#shared-bookmark-folders-and-access-lists--november-11-2026)
+- [Shared bookmark move notifications](#shared-bookmark-move-notifications)
 
 - [Dynamic and scan-result bookmarks, November 11, 2026](#dynamic-and-scan-result-bookmarks--november-11-2026)
 
@@ -627,6 +628,25 @@ $filter = @(
 **Optional maintainer checks:** connect a shared folder from a second pilot and compare Use/Manage behavior; revoke
 access while its window is open; bookmark an asteroid into the shared folder and compare availability before and
 after two minutes.
+
+## Shared bookmark move notifications
+
+Build **3662168** applies shared-folder updates to a client cache keyed by bookmark ID. When a bookmark moved to a
+folder listed before its source, Eden sent an addition followed by a removal for the same ID. The second update
+removed the visible destination row. An observer subscribed to both folders now gets one `bookmarksMoved` update
+with the destination rows and the source and destination folder IDs. Observers subscribed to just one of the two
+folders receive the appropriate addition or removal. This keeps the move visible to eligible pilots in Locations
+and on the map. [EVE University bookmark folders](https://wiki.eveuniversity.org/Bookmarks#Copy_and_move)
+
+The decompiled `eve/client/script/ui/shared/bookmarks/bookmarkSvc.py`, lines 233–267, shows the move handler
+and ordinary add/remove handlers. In the original archive, the move branch starts at bytecode offset 22 and
+unpacks three arguments at offset 40. The original archive SHA-256 is
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+EVE.js **261108.1** uses the same move tuple in `services/bookmark/bookmarkNotifications.js` (SHA-256 prefix
+`4979b7e7f8d7`).
+
+`SharedBookmarkMovePreservesTheClientCacheAcrossFolderSubscriptions` covers the selected-pilot move RPC and the
+serialized notification for three resident observers' subscription configurations.
 
 ## Dynamic and scan-result bookmarks — November 11, 2026
 

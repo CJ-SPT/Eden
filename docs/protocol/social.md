@@ -30,6 +30,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Contact notification CSPA](#contact-notification-cspa)
 - [Persistent notification inbox and contact messages](#persistent-notification-inbox-and-contact-messages)
 - [Persistent mailing lists](#persistent-mailing-lists)
+- [Mailing-list folders after mail synchronization](#mailing-list-folders-after-mail-synchronization)
 - [Mailing-list organization access](#mailing-list-organization-access)
 - [Live organization mail and mailbox selection](#live-organization-mail-and-mailbox-selection)
 - [Mail arrival notification arity](#mail-arrival-notification-arity)
@@ -721,6 +722,20 @@ Reference: unchanged `code.ccp` SHA-256 **37FB2AF4FA0EC5C8FA320F34CD28C8B7DBF491
 **Live acceptance.** Not performed; agent client testing is disabled.
 
 **Optional maintainer checks.** Create/join a list and exchange a broadcast between disposable pilots; use roles and allow/block/welcome controls; reconnect and inspect historic list mail, labels and alerts. Native rendering, input and list-cache presentation remain unverified.
+
+### Mailing-list folders after mail synchronization
+
+Build **3662168** `eve/client/script/ui/services/mail/mailSvc.py` copies `toListID` from synchronized and refetched mail
+headers at lines 165 and 196–203. The mailing-list folder compares that value to its numeric list ID at line 543, and
+unread counters use the same value as a lookup key. The client also compares the value to the automated sender ID to
+display the list name for welcome mail. The original archive bytecode confirms the header reads and the comparisons.
+The archive SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+
+`mailMgr.SyncMail` and `GetMailHeaders` now return the saved list ID as a Python integer, matching live mail notifications
+and EVE.js **261108.1** `server/src/services/mail/mailMgrService.js`, SHA-256 prefix `cf0491958c10`.
+`NativeCreateJoinWelcomeAndBroadcastUseTheActualListAndMailWireShapes` round-trips both reads and the live notification.
+For headers the client cached before this fix, its built-in **Clear Mail Cache** action fetches the corrected headers
+on the next synchronization. [EVE University EVE Mail and cache reference](https://wiki.eveuniversity.org/EVE_Mail)
 
 ### Mailing list organization access
 

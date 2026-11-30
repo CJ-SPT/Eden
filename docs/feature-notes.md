@@ -177,6 +177,9 @@ and keep subscriber identities private. Paid CSPA remains pending.
 [Mailing-list notes](protocol/social.md#persistent-mailing-lists) ·
 [Organization access](protocol/social.md#mailing-list-organization-access)
 
+Synchronized mailing-list messages populate their folders and unread counts.
+[Mailing-list synchronization](protocol/social.md#mailing-list-folders-after-mail-synchronization)
+
 Mail-arrival events now match the stock client's eight-argument callback. An extra label-mask argument previously caused the recipient callback to be rejected before its native unread/popup handling. See the [arrival-event correction](protocol/social.md#mail-arrival-notification-arity); live popup/blink confirmation remains pending.
 
 New personal mail now accepts the stock compose window's `False` defaults for unused reply/forward IDs. This fixes the reported **Expected a mail identifier or None** rejection when sending to another pilot. See the [compose-default correction](protocol/social.md#mail-compose-optional-source-defaults); live confirmation of the fix remains pending.
@@ -300,6 +303,9 @@ brings the ship toward a saved point or a visible object within 10,000 km. Pilot
 expiry. [Personal bookmarks](protocol/navigation.md#personal-bookmarks-and-saved-location-warp) ·
 [Shared folders and access lists](protocol/navigation.md#shared-bookmark-folders-and-access-lists--november-11-2026) ·
 [Bookmark approach](protocol/navigation.md#bookmark-approach)
+
+Personal Locations updates both shared folders when a subscribed bookmark moves between them.
+[Shared bookmark move notifications](protocol/navigation.md#shared-bookmark-move-notifications)
 
 The station directory returns every catalog station for remote station lookup and map consumers, with catalog names, locations, owners and service masks. The pinned client assigns mask bits by sorted service IDs. Native map/window presentation remains unverified; see the [station directory notes](protocol/navigation.md#catalog-station-directory).
 
@@ -446,6 +452,9 @@ Buy orders can accept fulfillment within a selected range. Visibility governs th
 
 The Regional Market's Station and System views can display local best asks.
 [Station and System market ask tuples](protocol/industry.md#station-and-system-market-ask-tuples)
+
+Market Order History shows completed, expired and cancelled personal orders with their recorded close dates.
+[Market Order History status and dates](protocol/industry.md#market-order-history-status-and-dates)
 
 Immediate NPC-station purchases and Multibuy can use a corporation wallet. Traders with withdrawal access pay from the
 selected division, with goods collected from the seller station's Market Deliveries and each fill recorded in the

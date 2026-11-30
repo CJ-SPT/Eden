@@ -18,7 +18,7 @@ internal sealed record MailHeaderReply(MailHeader Header) : BlueModel
                 ["senderID"] = Header.SenderId,
                 ["sentDate"] = Header.SentAt,
                 ["toCharacterIDs"] = string.Join(',', Header.Recipients.Select(id => id.ToString(CultureInfo.InvariantCulture))),
-                ["toListID"] = Header.ListId?.ToString(CultureInfo.InvariantCulture),
+                ["toListID"] = Header.ListId,
                 ["toCorpOrAllianceID"] = Header.OrganizationId,
                 ["title"] = new BlueUnicode(Header.Subject),
             }
