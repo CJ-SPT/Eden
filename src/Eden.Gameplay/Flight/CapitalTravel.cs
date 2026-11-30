@@ -96,7 +96,11 @@ public interface IPilotCapitalTravel
     IReadOnlyList<JumpPortal> FleetPortals(long pilotId);
 }
 
-public sealed record CynoDeployment(IReadOnlyDictionary<long, long> Launched, IReadOnlyList<InventoryChange> Changes);
+public sealed record CynoDeployment(
+    IReadOnlyDictionary<long, long> Launched,
+    IReadOnlyList<InventoryChange> Changes,
+    bool HasCargoContainers = false
+);
 
 public sealed record CynoDeployableActivation(bool Active, long OnlineAt, long ExpiresAt, ShipHealth Health, long DamagedAt);
 

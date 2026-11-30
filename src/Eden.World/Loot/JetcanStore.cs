@@ -24,11 +24,11 @@ internal sealed record JetcanView(IReadOnlyList<WreckContact> Contacts, long Nex
 [Injectable]
 internal sealed class JetcanStore(WorldDatabase database) : ICargoJettison
 {
-    public JettisonResult Jettison(long pilotId, long shipId, IReadOnlyList<long> itemIds, long now)
+    public JettisonResult Jettison(long pilotId, long shipId, IReadOnlyList<long> itemIds, long now, SpacePosition? heading = null)
     {
         using WorldActionScope action = new(database, new(pilots: [pilotId], ships: [shipId]));
         using CatalogDbContext catalog = new(database.CatalogPath);
-        var result = Jettison(action.World, catalog, pilotId, shipId, itemIds, now);
+        var result = Jettison(action.World, catalog, pilotId, shipId, itemIds, now, heading: heading);
         action.Commit();
         return result;
     }
@@ -40,7 +40,8 @@ internal sealed class JetcanStore(WorldDatabase database) : ICargoJettison
         long shipId,
         IReadOnlyList<long> itemIds,
         long now,
-        bool allowSplit = false
+        bool allowSplit = false,
+        SpacePosition? heading = null
     )
     {
         if (itemIds.Count is 0 or > JetcanRules.MaximumItemsPerCall)
@@ -54,10 +55,20 @@ internal sealed class JetcanStore(WorldDatabase database) : ICargoJettison
         {
             throw new InvalidDataException("Jettison cargo from your active ship in space.");
         }
+        List<InventoryChange> changes = [];
+        List<long> launched = [];
+        if (world is EconomyTransaction && !allowSplit)
+        {
+            itemIds = LaunchContainers(world, catalog, pilot, itemIds, heading ?? SpacePosition.Zero, now, changes, launched);
+            if (itemIds.Count == 0)
+            {
+                return new(changes) { LaunchedItemIds = launched };
+            }
+        }
         var cooldown = world.Set<SavedJettisonCooldown>().Find(pilotId);
         if (cooldown is not null && cooldown.ReadyAt > now)
         {
-            return new([], cooldown.ReadyAt - now);
+            return new(changes, cooldown.ReadyAt - now) { LaunchedItemIds = launched };
         }
         var type = catalog.RequireItem(JetcanRules.TypeId);
         var items = LoadCargo(world, catalog, pilot, itemIds).ToDictionary(i => i.Row.Id);
@@ -85,7 +96,7 @@ internal sealed class JetcanStore(WorldDatabase database) : ICargoJettison
         }
         if (selected.Count == 0)
         {
-            return new([]);
+            return new(changes) { LaunchedItemIds = launched };
         }
 
         var point = JetcanRules.LaunchPosition(position, hull.Radius ?? 0, type.Radius ?? 0);
@@ -100,8 +111,46 @@ internal sealed class JetcanStore(WorldDatabase database) : ICargoJettison
         );
         cooldown ??= world.Add(new SavedJettisonCooldown { PilotId = pilotId }).Entity;
         cooldown.ReadyAt = checked(now + JetcanRules.Cooldown);
-        var changes = selected.SelectMany(stack => Transfer(world, catalog, stack.Cargo, can.Id, stack.Quantity)).ToArray();
-        return new(changes, Contact: Contact(type, can, ownerAccess.SecurityStatus));
+        changes.AddRange(selected.SelectMany(stack => Transfer(world, catalog, stack.Cargo, can.Id, stack.Quantity)));
+        return new(changes, Contact: Contact(type, can, ownerAccess.SecurityStatus))
+        {
+            JettisonedToCanIds = selected.Select(stack => stack.Cargo.Row.Id).ToArray(),
+            LaunchedItemIds = launched,
+        };
+    }
+
+    private static IReadOnlyList<long> LaunchContainers(
+        WorldAction world,
+        CatalogDbContext catalog,
+        Pilot pilot,
+        IReadOnlyList<long> itemIds,
+        SpacePosition heading,
+        long now,
+        List<InventoryChange> changes,
+        List<long> launched
+    )
+    {
+        List<long> loose = [];
+        // The native Jettison tuple distinguishes standalone container launches from items moved into a new jetcan.
+        foreach (long id in itemIds.Distinct())
+        {
+            var item = world.Set<OwnedItem>().Find(id);
+            if (
+                item is null
+                || catalog.FittingType(item.TypeId) is not { } type
+                || !CargoContainerAssemblyRules.IsContainer(type.Id, type.GroupId)
+            )
+            {
+                loose.Add(id);
+                continue;
+            }
+            if (CargoContainerDeployment.LaunchFromShip(world, catalog, pilot, item, heading, now) is { } deployed)
+            {
+                changes.AddRange(deployed);
+                launched.Add(id);
+            }
+        }
+        return loose;
     }
 
     internal static SavedJetcan Create(WorldAction world, Pilot owner, int system, SpacePosition position, long expiresAt, bool abandoned)

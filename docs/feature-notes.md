@@ -426,6 +426,9 @@ Pilots can also launch surviving assembled ships from nearby wrecks or public st
 [Launching ships from wrecks](protocol/inventory.md#launching-assembled-ships-from-wrecks-and-loot-containers)
 Launching an eligible packaged ship from a wreck or an Upwell Hangar Container assembles one unit in space.
 [Launching packaged ships](protocol/inventory.md#launching-packaged-ships-from-wrecks-and-upwell-hangar-containers)
+Pilots can launch reusable cargo containers directly from an active ship. Eden assembles one unit from a packaged
+stack and preserves the contents and settings of assembled containers.
+[Launching reusable cargo containers](protocol/inventory.md#launching-reusable-cargo-containers-from-a-ship)
 Released reusable cargo containers can be opened and scooped from space with their contents and settings intact.
 [Releasing reusable cargo containers](protocol/inventory.md#releasing-reusable-cargo-containers-from-space-loot)
 

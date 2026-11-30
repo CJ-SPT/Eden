@@ -781,6 +781,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Inventory and ship ownership
 
+- [Launching reusable cargo containers from a ship](protocol/inventory.md#launching-reusable-cargo-containers-from-a-ship)
 - [Releasing reusable cargo containers from space loot](protocol/inventory.md#releasing-reusable-cargo-containers-from-space-loot)
 - [Launching packaged ships from wrecks and Upwell hangar containers](protocol/inventory.md#launching-packaged-ships-from-wrecks-and-upwell-hangar-containers)
 - [Launching assembled ships from wrecks and loot containers](protocol/inventory.md#launching-assembled-ships-from-wrecks-and-loot-containers)

@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Launching reusable cargo containers from a ship](#launching-reusable-cargo-containers-from-a-ship)
 - [Releasing reusable cargo containers from space loot](#releasing-reusable-cargo-containers-from-space-loot)
 - [Launching assembled ships from wrecks and loot containers](#launching-assembled-ships-from-wrecks-and-loot-containers)
 - [Launching packaged ships from wrecks and Upwell hangar containers](#launching-packaged-ships-from-wrecks-and-upwell-hangar-containers)
@@ -49,6 +50,49 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Native recovery corvettes, November 2, 2026](#native-recovery-corvettes-november-2-2026)
 - [Inventory refresh during capsule adoption, November 2, 2026](#inventory-refresh-during-capsule-adoption-november-2-2026)
 
+## Launching reusable cargo containers from a ship
+
+**Launch for Self** deploys a standard, freight, secure or audit-log cargo container from the active ship in
+ordinary space. Assembled containers keep their item ID, settings and contents. A packaged stack assembles one
+unit in space and leaves the remainder in the hold. A single packaged unit keeps its item ID. The container
+starts at rest 275 metres beyond the ship's radius in the direction it faces. It uses Eden's existing deployed
+container access, scoop and 11:00 UTC downtime expiry rules. Anchoring and Abyssal room deployment are outside
+this implementation.
+
+The build **3662168** standard and freight menu routes to bound `ship.Jettison([itemID, ...])`. The first reply
+list contains the original IDs sent into a disposable jetcan. The second contains the original IDs launched
+as standalone containers. A jetcan cooldown still blocks loose cargo and allows standalone launches in the
+same request. The anchorable container menu sends `ship.Drop([(itemID, 1), ...], charID, false)` and receives
+a map from each source ID to its deployed ID. Both calls stage inventory changes and add the resulting
+container to the current scene.
+
+Pinned sources include `itemCheckers.py:456–485` (`a64c492cf41d`), `menusvc.py:351–364,3450–3452` (`8cfb42a501b7`),
+`invItemFunctions.py:57–73` (`600516591b4a`) and `eveMisc.py:14–49` (`0ba813aa768e`). EVE.js **261108.1**
+`jettisonRuntime.js:688–763` (`232f8811b55a`), `cargoContainerRuntime.js:1719–1910` (`a12a6c60e5fb`),
+`orbitalLaunchRuntime.js:552–593` (`b13a375822ca`) and `shipService.js:1539–1569,1614–1628` (`c34c3573c11c`)
+show the two response shapes and the one-unit deployment. The unanchored lifetime follows the EVE.js
+reference. Current UniWiki guidance describes different persistence for standard containers.
+[EVE University on reusable containers](https://wiki.eveuniversity.org/Containers)
+
+**Automated validation.** The exact `Test-Feature.ps1` filter ran five cases in 13.84 seconds after a
+22.31-second build. It selected `JettisonDeploysReusableContainersIndependentlyOfTheJetcanCooldown`,
+`DropDeploysReusableContainerOnlyFromTheActorsOwnActiveCargo`,
+`BoundJettisonReportsTheOriginalContainerStackDuringLooseCargoCooldown` and
+`BoundDropMapsASecureFleetHangarStackToTheDeployedContainer`. The cases cover both native replies, in-grid
+updates, mixed cooldown handling, invalid sources and restart recovery.
+
+The solution built in 1.15 seconds with zero warnings or errors. The affected filter passed 96 cases in
+47.76 seconds. It selected `Loot.JettisonTests`, `Loot.WreckTests`, `Inventory.CargoContainerAssemblyTests`,
+the four mobile launch cases in `Flight.CapitalTravelTests` and
+`MiningTests.AutoMiningJettisonSplitsOnlyHarvestedCargoAndPersistsTheSharedCooldown`. Both Python suites,
+the catalog access policy, scoped formatting, line-width and protocol link checks passed. The root
+`Format.ps1 -Check` flagged six ignored NuGet XML files under `.artifacts`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Launch a standard container and a secure container from the native
+**Launch for Self** menus and scoop both back into cargo.
+
 ## Releasing reusable cargo containers from space loot
 
 **Launch from Container** releases an assembled reusable cargo container from a nearby cargo drop or ejected
@@ -69,7 +113,8 @@ route the singleton menu to `eject.LaunchShipOrContainerFromWreckOrContainer(sou
 or `ScoopToFleetHangar(itemID)`. `invControllers.py:1273–1301` uses ordinary bound container inventory.
 EVE.js **261108.1** `ejectRuntime.js:684–918` (`5805cc0e7764`) resolves release. `cargoContainerRuntime.js:1073–1156,1974–2150`
 (`a12a6c60e5fb`) supplies scoop and custody checks, and `inventorySpaceEntity.js:231–250` (`b55fcd5a1585`) sets the
-unanchored expiry if missing. The pinned cargo-hold menu uses its own jettison or drop route for fresh releases.
+unanchored expiry if missing. [Launching reusable cargo containers from a ship](#launching-reusable-cargo-containers-from-a-ship)
+records the cargo-hold routes.
 [CCP on cargo ownership and safety](https://support.eveonline.com/hc/en-us/articles/115000597345-Container-and-Wreck-Ownership) ·
 [EVE University on reusable containers](https://wiki.eveuniversity.org/Containers)
 

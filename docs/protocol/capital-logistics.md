@@ -163,7 +163,9 @@ and the whitespace check passed.
 ## Mobile cynos and inhibitors
 
 In build 3662168, `eveMisc.LaunchFromShip` calls `ship.Drop(items, whoseBehalfID, ignoreWarning)` and expects a
-map from source stacks to the IDs of launched objects. The standard beacon (`57319`) and inhibitor (`33476`)
+map from source stacks to the IDs of launched objects. The native call also supports
+[personal cargo container launches](inventory.md#launching-reusable-cargo-containers-from-a-ship).
+The standard beacon (`57319`) and inhibitor (`33476`)
 use the pinned `client/spacecomponentsbytype` launch distances, warm-up deadlines and one-hour decay. Both
 require Anchoring III. The beacon starts a two-minute warm-up and binds to the launching fleet. It then
 projects field `57425` and publishes `OnFleetJumpBeaconDeployableChange(deployableID, solarSystemID, beaconID,

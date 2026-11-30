@@ -2,6 +2,8 @@ using Eden.Data.Catalog;
 using Eden.Data.World.Characters;
 using Eden.Data.World.Inventory;
 using Eden.Gameplay.Alliances;
+using Eden.Gameplay.Docking;
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Loot;
@@ -15,6 +17,56 @@ namespace Eden.World.Inventory;
 
 internal static class CargoContainerDeployment
 {
+    internal static IReadOnlyList<InventoryChange>? LaunchFromShip(
+        WorldAction world,
+        CatalogDbContext catalog,
+        Pilot pilot,
+        OwnedItem item,
+        SpacePosition heading,
+        long now
+    )
+    {
+        var ship = pilot.ActiveShip;
+        if (
+            ship.Position is not { } saved
+            || item.OwnerId != pilot.Id
+            || item.LocationId != ship.Id
+            || (InventoryFlag)item.FlagId is not (InventoryFlag.Cargo or InventoryFlag.InfrastructureHold or InventoryFlag.FleetHangar)
+            || item.Online
+            || item.Quantity <= 0
+            || item.Singleton && item.Quantity != 1
+            || catalog.FittingType(item.TypeId) is not { } type
+            || !CargoContainerAssemblyRules.CanDeploy(type.Id, type.GroupId)
+        )
+        {
+            return null;
+        }
+        int system = CrimewatchPersistence.System(catalog, ship);
+        if (AbyssalRules.IsSystem(system))
+        {
+            return null;
+        }
+        var position = SpaceBoardingRules.LaunchPosition(
+            new(saved.X, saved.Y, saved.Z),
+            catalog.RequireItem(ship.TypeId).Radius ?? 0,
+            heading
+        );
+        if (item.Singleton)
+        {
+            return [Launch(world, catalog, item, system, position, pilot.CorporationId, now)];
+        }
+        if (world.ContainedInventoryIds(item.Id).Count != 0)
+        {
+            return null;
+        }
+        var previous = PilotInventoryStore.Read(catalog, item);
+        var assembled = CargoContainerAssemblyStore.AssembleOne(world, item);
+        var deployed = Launch(world, catalog, assembled, system, position, pilot.CorporationId, now);
+        return assembled == item
+            ? [deployed with { Previous = previous }]
+            : [new(PilotInventoryStore.Read(catalog, item), previous), deployed with { Previous = null }];
+    }
+
     internal static InventoryChange Launch(
         WorldAction world,
         CatalogDbContext catalog,
