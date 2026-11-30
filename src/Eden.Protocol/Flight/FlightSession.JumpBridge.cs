@@ -13,10 +13,12 @@ internal sealed partial class FlightSession
             throw new InvalidDataException("Wait until your ship can use the Ansiblex jump bridge.");
         }
         var destination = bridges.CheckJump(Pilot.PilotId, Pilot.ShipId, source);
+        var objects = systems.Load(destination.System.Id);
+        CancelSelfDestruct();
         CancelGateCloak();
         PilotNavigationRevision++;
         _travel.BeginGate(
-            new(source, destination.Exit, destination.System, systems.Load(destination.System.Id), Bridge: bridges),
+            new(source, destination.Exit, destination.System, objects, Bridge: bridges),
             Stamp,
             clock.GetUtcNow().UtcDateTime.ToFileTimeUtc()
         );

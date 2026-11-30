@@ -17,6 +17,7 @@ public enum SafeLogoffBlocker
     Targeting,
     Moving,
     Warping,
+    SelfDestruct,
     Invulnerable,
     Abyssal,
     Activity,

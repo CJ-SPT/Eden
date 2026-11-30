@@ -153,7 +153,8 @@ internal sealed record ShipContact(
     long ConnectionId = 0,
     Eden.Gameplay.Structures.PilotTether? Tether = null,
     IReadOnlyList<ShipCompressionFacility>? Compression = null,
-    SpacePosition? DestinationPoint = null
+    SpacePosition? DestinationPoint = null,
+    long? SelfDestructTime = null
 )
 {
     // A remote client may only enter warp once the simulation has started the course.

@@ -39,7 +39,8 @@ internal sealed class PilotServices(
     Eden.Gameplay.FactionWarfare.IFactionWarzones? warzones = null,
     ExpertSystemHandler? expertSystems = null,
     Eden.Protocol.Exploration.IncursionAgencyMonitor? incursionAgency = null,
-    SafeLogoffHandler? safeLogoff = null
+    SafeLogoffHandler? safeLogoff = null,
+    ShipSelfDestructHandler? selfDestruct = null
 ) : IPilotSession
 {
     public async Task RunAsync(
@@ -89,7 +90,8 @@ internal sealed class PilotServices(
             handoff,
             presentation,
             expertSystems,
-            safeLogoff
+            safeLogoff,
+            selfDestruct
         );
         PilotSessionTick tick = new(
             clock,
@@ -108,15 +110,17 @@ internal sealed class PilotServices(
             expertSystems: expertSystems,
             incursionAgency: incursionAgency,
             safeLogoff: safeLogoff,
-            pilots: pilots
+            pilots: pilots,
+            selfDestruct: selfDestruct
         );
-        async Task<(object? Packet, long Received, bool BeforeLogoffDeadline)> ReadArrivalAsync()
+        long? CountdownDeadline() => context.SafeLogoff?.Deadline ?? context.ActiveFlight?.SelfDestructTime;
+
+        async Task<(object? Packet, long Received, long? CountdownReceivedAt)> ReadArrivalAsync()
         {
             var packet = await read();
             long received = Stopwatch.GetTimestamp();
-            bool beforeLogoffDeadline =
-                context.SafeLogoff?.Deadline is long deadline && clock.GetUtcNow().UtcDateTime.ToFileTimeUtc() < deadline;
-            return (packet, received, beforeLogoffDeadline);
+            long? countdownReceivedAt = CountdownDeadline() is null ? null : clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+            return (packet, received, countdownReceivedAt);
         }
         // A rental keeps an otherwise idle pilot's session asleep until its deadline.
         async Task WaitForExpertSystemExpiryAsync(Task incoming)
@@ -180,6 +184,7 @@ internal sealed class PilotServices(
                             && (
                                 flight.Moving
                                 || flight.InBallpark
+                                || flight.SelfDestructTime is not null
                                 || context.SafeLogoff is not null
                                 || context.NextSkillCompletion.HasValue
                                 || updates.IsMonitoring
@@ -191,20 +196,20 @@ internal sealed class PilotServices(
                     schedule.ResumeMeasurement();
                     checkpoint ??= Task.Delay(schedule.Remaining, clock, cancellationToken);
                     await Task.WhenAny(incoming, checkpoint);
-                    if (context.SafeLogoff is not null && (incoming.IsFaulted || incoming.IsCanceled))
+                    if (CountdownDeadline() is not null && (incoming.IsFaulted || incoming.IsCanceled))
                     {
                         break;
                     }
                     if (checkpoint.IsCompleted)
                     {
                         await checkpoint;
-                        if (context.SafeLogoff is not null)
+                        if (CountdownDeadline() is long deadline)
                         {
                             cancellationToken.ThrowIfCancellationRequested();
                             if (
-                                safeLogoff?.DeadlineReached(context) == true
+                                clock.GetUtcNow().UtcDateTime.ToFileTimeUtc() >= deadline
                                 && incoming.IsCompletedSuccessfully
-                                && (await incoming).BeforeLogoffDeadline
+                                && (await incoming).CountdownReceivedAt < deadline
                             )
                             {
                                 // Process one buffered call before the deadline frame, then advance even if more calls are ready.
@@ -226,7 +231,7 @@ internal sealed class PilotServices(
                 }
                 var arrived = await incoming;
                 SessionPerformance.ReportQueue(arrived.Received, diagnostics?.Trace ?? report);
-                await calls.ProcessAsync(arrived.Packet, arrived.Received);
+                await calls.ProcessAsync(arrived.Packet, arrived.Received, arrived.CountdownReceivedAt);
                 modSession.Observe();
                 if (advanceAfterCall)
                 {

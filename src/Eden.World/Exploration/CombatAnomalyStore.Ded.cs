@@ -437,7 +437,10 @@ internal sealed partial class CombatAnomalyStore
         return (site, pilot, gate);
     }
 
-    public SpacePosition WarpDestination(int systemId, SpacePosition origin, SpacePosition destination, long now, long pilotId = 0)
+    public SpacePosition WarpDestination(int systemId, SpacePosition origin, SpacePosition destination, long now, long pilotId = 0) =>
+        LiveWorld.Execute(database.Path, () => WarpDestinationOwned(systemId, origin, destination, now, pilotId), nameof(WarpDestination));
+
+    private SpacePosition WarpDestinationOwned(int systemId, SpacePosition origin, SpacePosition destination, long now, long pilotId)
     {
         using var ownership = LiveWorld.Find(database.Path)?.Enter();
         using var movement = database.EnterMovement();

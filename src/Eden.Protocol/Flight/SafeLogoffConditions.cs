@@ -55,6 +55,7 @@ internal sealed class SafeLogoffConditions(
         Add(targeting.Outgoing, SafeLogoffBlocker.Targeting);
         Add(flight.HasSafeLogoffMovementOrder, SafeLogoffBlocker.Moving);
         Add(flight.InWarp || flight.PreparingWarp, SafeLogoffBlocker.Warping);
+        Add(flight.SelfDestructTime is not null, SafeLogoffBlocker.SelfDestruct);
         Add(flight.InvulnerableForLogoff, SafeLogoffBlocker.Invulnerable);
         Add(AbyssalRules.IsSystem(pilot.SystemId), SafeLogoffBlocker.Abyssal);
         return blockers;

@@ -552,6 +552,8 @@ insurance. The hull must be undamaged and free of cargo and rigs.
   [Bounty ticks](protocol/combat.md#bounty-and-activity-sp-ticks) · [Security gain](protocol/combat.md#persistent-security-status-from-pirate-kills) ·
   [Capsule loss](protocol/combat.md#capsule-destruction-and-home-station-respawn-november-7-2026) ·
   [NPC wreck ownership](protocol/inventory.md#npc-wreck-ownership-from-damage)
+- Ships and capsules can start or abort the native two-minute self-destruct in space. Hull loss creates a capsule,
+  and capsule loss respawns the pilot at home. [In-space ship and capsule self-destruct](protocol/combat.md#in-space-ship-and-capsule-self-destruct)
 - Docked pilots can insure eligible ships and repair at NPC station facilities or the native Upwell repair shop where
   available. Eligible Upwell structures also provide tether repair and asset safety.
   [NPC station repair](protocol/combat.md#native-station-repair-november-2-2026) · [Upwell repair](protocol/structures.md#native-upwell-repair-shop)

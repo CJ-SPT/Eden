@@ -645,6 +645,7 @@ dotnet test tests/Eden.Protocol.Tests/Eden.Protocol.Tests.csproj --no-build --ar
 - [NPC bounty skill point rewards, November 9, 2026](#npc-bounty-skill-point-rewards-november-9-2026)
 
 - [Capsule destruction and home-station respawn, November 7, 2026](#capsule-destruction-and-home-station-respawn-november-7-2026)
+- [In-space ship and capsule self-destruct](#in-space-ship-and-capsule-self-destruct)
 - [Offline missile contact reads, November 7, 2026](#offline-missile-contact-reads-november-7-2026)
 - [Pilot missile combat and automatic retaliation (November 6, 2026)](#pilot-missile-combat-and-automatic-retaliation-november-6-2026)
 - [Pilot turret combat and loss settlement (November 6, 2026)](#pilot-turret-combat-and-loss-settlement-november-6-2026)
@@ -695,6 +696,53 @@ The separate profile filter was `FullyQualifiedName=Eden.Protocol.Tests.Persiste
 **Live acceptance:** Not performed; agent client testing is disabled.
 
 **Optional maintainer checks:** With two pilots in a legal combat setting, inspect pod death, home-station loading and subsequent boarding/undock; compare implant and training displays before and after the loss.
+
+## In-space ship and capsule self-destruct
+
+The native `ship` moniker accepts `SelfDestruct(shipID)` and `AbortSelfDestruct(shipID)` for the current ship in space.
+Both successful calls return Python None. The two-minute deadline is a FILETIME in the ship's `selfDestructTime` slim
+field. It appears in the pilot's and observers' existing Destiny updates and snapshots. Abort replaces the slim without
+the timer, and a duplicate start preserves the original deadline. The pilot receives the native localized start, abort,
+warp cancellation, and completion messages. Eden uses the pinned `maxSelfDestruct` constant of 15,000 meters for
+the distinct nearby observer messages.
+
+Starting the countdown clears cloak and tether protection. Ordinary movement can continue, and an admitted warp or
+leaving the scene cancels the timer. Safe Logoff reports the dedicated self-destruct condition. The countdown is tied
+to the active flight and clears on disconnect. A request received before the deadline can abort the pending loss.
+The cold private escalation lookup now enters the resident retry boundary before the warp command changes flight state.
+
+Settlement uses the existing resident ship-loss transaction. A ship creates its ordinary wreck, eligible insurance,
+and an in-space capsule. A destroyed capsule removes the active clone body and its implants and respawns at home.
+Abyssal self-destruct settles the ship and capsule together and suppresses the wreck. A regular kill report credits
+the highest recorded damage among recent player aggressors still in space in the same system. Eden records solo
+self-destructs in the saved loss history. The terminal notification follows the committed loss and precedes the existing
+ballpark and session transition.
+
+Build **3662168** `menuFunctions.py` lines 548–576 (`a9c1c4c49984`) and `eveMoniker.py` lines 43–50 (`8176db461f99`)
+identify the calls. `celestialCheckers.py` lines 1320–1329 and 1962–1963 (`790de9513e6a`) reads the countdown marker.
+`michelle.py` lines 1484–1488 (`7c12610fce53`) replaces the old slim. `gameui.py` lines 349–358 and 462–463
+(`fda542c00fd5`) handles observer messages and the terminal ship change. Pinned localization resources
+`61f854588cc2` and `3dc0ccb96870` verify the owner and observer message payloads and the two-minute confirmation.
+EVE.js **261108.1** `shipService.js` (`c34c3573c11c`) and `selfDestructRuntime.js` (`5f2328ad73e4`) corroborate
+the replies and scene-bound countdown. [CCP Inferno 1.2 notes](https://www.eveonline.com/news/view/patch-notes-for-inferno-1.2) · [CCP Masterplan on solo losses](https://forums-archive.eveonline.com/message/1707289/) · [EVE University home station](https://wiki.eveuniversity.org/Home_Station#Self-destruction)
+
+**Automated validation.** Eight exact cases passed in 21.56 seconds. The filter selected the four native
+`ShipSelfDestructTests` methods, the three cases of `OnlyRecentAggressorsStillInSpaceReceiveTheFinalBlow`, and
+`SelfDestructSettlesTheAbyssalHullAndCapsuleInOneCompletion`. The cases cover bound replies, the native slim and
+messages, manual and warp cancellation, Safe Logoff, the exact deadline and old-hull request rejection, ordinary
+wreck and capsule settlement, active implant loss, combat attribution, and Abyssal cleanup.
+
+The affected filter passed 291 cases in 195.84 seconds with zero failures or skips. It covered self-destruct and
+Safe Logoff, character logoff and pilot sessions, capsule, NPC, turret and missile combat, Abyssal solo,
+environment and cooperative runs, DED and ghost sites, wrecks, insurance, tethering, and gate activity. The solution
+built in 0.86 seconds without warnings or errors. Both Python policy suites (8 catalog and 9 formatting cases),
+catalog runtime policy, .NET style, scoped CSharpier, line width, and documentation checks passed. The
+repository-wide formatter flagged six ignored NuGet XML files under `.artifacts`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** With a nearby observer, start and abort the countdown. Complete it on an expendable
+ship, then check the wreck and respawn from the replacement capsule.
 
 ## Offline missile contact reads, November 7, 2026
 

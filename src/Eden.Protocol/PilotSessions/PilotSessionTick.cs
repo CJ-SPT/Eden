@@ -30,7 +30,8 @@ internal sealed class PilotSessionTick(
     ExpertSystemHandler? expertSystems = null,
     Eden.Protocol.Exploration.IncursionAgencyMonitor? incursionAgency = null,
     SafeLogoffHandler? safeLogoff = null,
-    IPilotLookup? pilots = null
+    IPilotLookup? pilots = null,
+    ShipSelfDestructHandler? selfDestruct = null
 )
 {
     public async Task AdvanceAsync(
@@ -179,6 +180,10 @@ internal sealed class PilotSessionTick(
             {
                 beforeAttack = updates.Advance(context);
                 autoMining?.Advance(context, sessionTick: true);
+            }
+            if (selfDestruct?.Advance(context) == true)
+            {
+                updates.ApplyPlayerDamage(context);
             }
             if (context.SafeLogoff is { } countdown && safeLogoff?.DeadlineReached(context) == true)
             {

@@ -488,6 +488,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Local anomaly scenery visibility, November 8, 2026](protocol/combat.md#local-anomaly-scenery-visibility-november-8-2026)
 - [NPC overview error loop and resident polling, November 8, 2026](protocol/combat.md#npc-overview-error-loop-and-resident-polling-november-8-2026)
 - [Capsule destruction and home-station respawn, November 7, 2026](protocol/combat.md#capsule-destruction-and-home-station-respawn-november-7-2026)
+- [In-space ship and capsule self-destruct](protocol/combat.md#in-space-ship-and-capsule-self-destruct)
 - [Offline missile contact reads, November 7, 2026](protocol/combat.md#offline-missile-contact-reads-november-7-2026)
 - [Pilot missile combat and automatic retaliation, November 6, 2026](protocol/combat.md#pilot-missile-combat-and-automatic-retaliation-november-6-2026)
 - [Pilot turret combat and loss settlement, November 6, 2026](protocol/combat.md#pilot-turret-combat-and-loss-settlement-november-6-2026)

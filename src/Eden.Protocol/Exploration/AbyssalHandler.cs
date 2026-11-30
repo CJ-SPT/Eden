@@ -42,6 +42,11 @@ internal sealed class AbyssalHandler(IAbyssalDeadspace abyss, ISystemObjects sys
             {
                 return new PilotCallResult.Failure("Wait until your ship is ready to enter the Abyssal conduit.");
             }
+            // Build 3662168's Abyssal entrance validator checks the active ship's selfDestructTime field.
+            if (method is "AbyssalEntranceDeployment" or "AbyssalEntranceGateActivation" && context.Flight.SelfDestructTime is not null)
+            {
+                return new PilotCallResult.Failure("Abort self-destruct before entering the Abyss.");
+            }
             AbyssalTransition moved;
             if (method == "AbyssalEntranceDeployment" && args is [long item, long mode])
             {

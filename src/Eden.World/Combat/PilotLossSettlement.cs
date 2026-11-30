@@ -32,17 +32,21 @@ internal sealed class PilotLossSettlement(PilotTrainingStore training, IShipLoot
         int system,
         FlightPosition position,
         long now,
-        CombatParty attacker
+        CombatParty? attacker,
+        bool suppressWreck = false
     )
     {
         var old = pilot.ActiveShip;
-        if (old.Id != shipId || old.OwnerId != pilot.Id || old.Position is null || world.Set<ShipLoss>().Any(l => l.ShipId == shipId))
+        if (old.Id != shipId || old.OwnerId != pilot.Id || old.Position is null || world.Set<ShipLoss>().Find(shipId) is not null)
         {
             throw new InvalidDataException("The destroyed ship is no longer the pilot's active ship.");
         }
         if (catalog.RequireItem(old.TypeId).GroupId != FleetDefinitions.CapsuleGroup)
         {
-            return new(ShipLossPersistence.Apply(world, catalog, pilot, null, shipId, system, position, now, lootRoll, attacker), []);
+            return new(
+                ShipLossPersistence.Apply(world, catalog, pilot, null, shipId, system, position, now, lootRoll, attacker, suppressWreck),
+                []
+            );
         }
         var home = PilotHomeStationStore.Read(world, catalog, pilot);
         var previous = PilotFleetStore.Read(catalog, old);
@@ -74,7 +78,7 @@ internal sealed class PilotLossSettlement(PilotTrainingStore training, IShipLoot
             {
                 ShipId = shipId,
                 PilotId = pilot.Id,
-                AttackerPilotId = attacker.CharacterId,
+                AttackerPilotId = attacker?.CharacterId,
                 CapsuleId = replacement.Id,
                 TypeId = old.TypeId,
                 SystemId = system,
@@ -88,18 +92,25 @@ internal sealed class PilotLossSettlement(PilotTrainingStore training, IShipLoot
                 Z = position.Z,
             }
         );
-        PilotInteractionHistoryStore.Destroyed(
-            world,
-            pilot.Id,
-            $"ship:{shipId}",
-            now,
-            system,
-            PilotInteractionHistoryStore.Player(world, pilot, shipId),
-            attacker,
-            lostItems,
-            shareWithAttackers: true,
-            catalog: catalog
-        );
+        if (attacker is not null)
+        {
+            PilotInteractionHistoryStore.Destroyed(
+                world,
+                pilot.Id,
+                $"ship:{shipId}",
+                now,
+                system,
+                PilotInteractionHistoryStore.Player(world, pilot, shipId),
+                attacker,
+                lostItems,
+                shareWithAttackers: true,
+                catalog: catalog
+            );
+        }
+        else
+        {
+            PilotInteractionHistoryStore.ForgetDamage(world, shipId);
+        }
         world.Add(
             new SavedHomeCloneTransfer
             {

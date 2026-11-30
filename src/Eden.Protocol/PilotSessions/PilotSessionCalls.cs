@@ -25,13 +25,14 @@ internal sealed class PilotSessionCalls(
     ICapsuleerHandoff? handoff = null,
     ICapsuleerPresentation? presentation = null,
     ExpertSystemHandler? expertSystems = null,
-    SafeLogoffHandler? safeLogoff = null
+    SafeLogoffHandler? safeLogoff = null,
+    ShipSelfDestructHandler? selfDestruct = null
 )
 {
     private bool _initialStateSent;
     private readonly PilotClientCalls _clientCalls = new();
 
-    public async Task ProcessAsync(object? incoming, long? received = null)
+    public async Task ProcessAsync(object? incoming, long? received = null, long? countdownReceivedAt = null)
     {
         var packet = IncomingMachoPacket.Read(incoming);
         PilotClientCalls.Pending? resumed = null;
@@ -92,17 +93,24 @@ internal sealed class PilotSessionCalls(
             {
                 presentation?.Refresh();
             }
+            bool selfDestructed;
             using (SessionLatency.Measure(SessionLatencyPhase.PendingDamage))
             {
                 updates.ApplyPlayerDamage(context);
+                selfDestructed = selfDestruct?.Advance(context, countdownReceivedAt) == true;
+                if (selfDestructed)
+                {
+                    updates.ApplyPlayerDamage(context);
+                }
             }
             using (SessionLatency.Measure(SessionLatencyPhase.Handler))
             using (SessionPerformance.Begin("dispatch", diagnostics?.Trace ?? report))
             {
-                result = resumed is not null
-                    ? context.Selected && context.Pilot.PilotId == resumed.PilotId
-                        ? resumed.Dialog.Complete(answer)
-                        : new PilotCallResult.Failure("The agent dialog belongs to a previous pilot session.")
+                result =
+                    selfDestructed ? new PilotCallResult.Failure("The ship completed self-destruct before this request could run.")
+                    : resumed is not null
+                        ? context.Selected && context.Pilot.PilotId == resumed.PilotId ? resumed.Dialog.Complete(answer)
+                            : new PilotCallResult.Failure("The agent dialog belongs to a previous pilot session.")
                     : modResult ?? router.Call(context, service, method, call.Arguments, report, call.Keywords);
             }
             if (!selected && context.Selected)
