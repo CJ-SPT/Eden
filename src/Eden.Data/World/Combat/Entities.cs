@@ -58,6 +58,7 @@ public sealed class NpcBounty
     public long AmountCents { get; set; }
     public long BalanceCents { get; set; }
     public long TaxCents { get; set; }
+    public SavedNpcBountyBreakdown? Breakdown { get; set; }
 }
 
 public sealed class PendingSecurityReward

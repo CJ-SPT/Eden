@@ -596,6 +596,71 @@ public sealed class FlightSessionTests
     }
 
     [Fact]
+    public void KeyboardSteeringUsesTheAuthoritativeFlightHeading()
+    {
+        Clock clock = new();
+        using TestWorld db = new(clock: clock, liveWorld: true);
+        using var scope = db.Services.CreateScope();
+        var factory = scope.ServiceProvider.GetRequiredService<FlightSessionFactory>();
+        var pilot = db.Store.FindPilot(1000001)!;
+        using PilotCallContext context = new(1000001, pilot.Account, [pilot], factory.Create, 42, SignedSettings.Empty);
+        context.Select(pilot);
+        var router = scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
+        Assert.Same(PilotCallResult.None, router.Call(context, "ship", "Undock", new object?[] { pilot.ShipId }, _ => { }));
+        context.Flight.Snapshot();
+        context.Flight.Updates.Clear();
+        var launch = context.Pilot.Position!;
+
+        Assert.Same(PilotCallResult.None, router.Call(context, "beyonce", "CmdSteerDirection", new object?[] { 0d, 1d, 0d }, _ => { }));
+        Assert.Equal(new SpacePosition(0, 1, 0), context.Flight.Heading);
+        Assert.Contains(context.Flight.Updates, update => update.Command is DestinyCommand.GotoDirection);
+        clock.Seconds = 3;
+        context.Flight.Checkpoint();
+        Assert.True(context.Pilot.Position!.Y > launch.Y);
+    }
+
+    [Fact]
+    public void PositionalNavigationHomesToTheAbsolutePoint()
+    {
+        Clock clock = new();
+        using TestWorld db = new(clock: clock, liveWorld: true);
+        using var scope = db.Services.CreateScope();
+        var factory = scope.ServiceProvider.GetRequiredService<FlightSessionFactory>();
+        var pilot = db.Store.FindPilot(1000001)!;
+        var start = pilot.Home.Position + new SpacePosition(1_000_000, 2_000_000, 3_000_000);
+        db.Store.SetPosition(pilot.ShipId, start);
+        pilot = db.Store.FindPilot(1000001)!;
+        using PilotCallContext context = new(1000001, pilot.Account, [pilot], factory.Create, 42, SignedSettings.Empty);
+        context.Select(pilot);
+        var router = scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
+        var flight = context.Flight;
+        flight.Snapshot();
+        flight.Updates.Clear();
+
+        var point = start + new SpacePosition(250, 1250, 500);
+        Assert.Same(PilotCallResult.None, Move([point.X, point.Y, (long)point.Z]));
+        var order = Assert.Single(flight.Updates.Select(update => update.Command).OfType<DestinyCommand.GotoPoint>());
+        Assert.Equal(new DestinyCommand.GotoPoint(pilot.ShipId, point.X, point.Y, (long)point.Z), order);
+
+        flight.Updates.Clear();
+        Assert.Same(PilotCallResult.Unsupported, Move([5d, 10d]));
+        Assert.Same(PilotCallResult.Unsupported, Move([double.NaN, 10d, 20d]));
+        Assert.Same(PilotCallResult.Unsupported, Move([double.MaxValue, 10d, 20d]));
+        Assert.Empty(flight.Updates);
+
+        for (int tick = 0; tick < 90; tick++)
+        {
+            clock.Seconds++;
+            flight.Checkpoint();
+            Assert.False(flight.InWarp);
+        }
+        Assert.InRange(context.Pilot.Position!.DistanceTo(point), 0, 70);
+        Assert.InRange(flight.Velocity.Length, 0, 1);
+
+        PilotCallResult Move(object?[] args) => router.Call(context, "beyonce", "CmdGotoPoint", args, _ => { });
+    }
+
+    [Fact]
     public void UndockFlyStopAndDockSurviveWorldReopens()
     {
         using TestWorld db = new();

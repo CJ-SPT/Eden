@@ -2,6 +2,59 @@
 
 [Protocol index](../protocol.md)
 
+## Lowsec and nullsec border patrols
+
+Unattended preparation rotates available pilot slots between nullsec, lowsec and highsec. Within the first two bands,
+station communities on opposite ends of a reciprocal gate have the same priority, so the early crews can reach one another.
+Fleets can rally from two jumps away and choose objectives up to three jumps away. Their routes through lowsec and
+nullsec can cross regional borders. Reports and loss accounting belong to the community's home region.
+In lowsec, Crimewatch determines whether the pilot can fire. Faction warfare pilots also need the normal enlistment,
+site access and fitted weapons to fight at a Frontline. [Faction warfare patrols](faction-warfare.md#dynamic-faction-warfare-patrols)
+
+The build 3662168 catalog has stations in 1,002 highsec, 476 lowsec and 276 nullsec systems. Matching station systems
+against reciprocal stargates with celestial objects at both ends gives five direct lowsec-to-nullsec station-system
+pairs. All five cross region lines, including Sendaya–Doril and Reblier–6-CZ49. The security source was the pinned
+`client/systems` dataset, SHA-256 `bf987be4acb65756ec9dc9c090b59b4ecd019eab5c134581407188dcad84daed`.
+EVE.js 261108.1's `space/runtime/systemSecurityBand.js` supplies the reference boundaries of 0 and 0.45.
+The station priorities, fleet ranges and per-Frontline staffing limits are Eden simulation policies.
+[EVE University system security](https://wiki.eveuniversity.org/System_security) ·
+[EVE University faction warfare](https://wiki.eveuniversity.org/Faction_Warfare)
+
+**Automated validation**
+
+- `UnattendedPreparationBuildsNeighboringBorderCrewsAndHighsecTrafficUnderOneCap` exercised all three security bands under one active cap.
+- `RegionalPatrolUsesLowsecDetourAroundHighsecShortcut` checked a gang route when the ordinary shortest path crosses highsec.
+- `RivalDefenseEngagesAVisibleRaidWithOwnedWeaponsAndRealDamage` followed a lowsec gang across the regional border
+  into nullsec with no selected players. Both fleets consumed their own ammunition and dealt damage to the other fleet.
+- `HighsecHunterPatrolsStationlessLowsecAndReturnsAfterRestart` covered the return flight from a stationless objective.
+  `EstablishedPilotBuysItsFirstPvpFitFromBountiesAndKeepsItAfterReopen` covered a highsec pilot buying a dedicated
+  fit at a trade hub with bounty income and patrolling lowsec in that ship.
+- `OneMilitiaCanStaffTwoReachableFrontlinesAtTheSameTime` placed four pilots from one militia on two different Frontlines.
+
+The combined test filter selected classes and individual methods under `Eden.Protocol.Tests`.
+
+- `FullyQualifiedName~` matched the `Capsuleers` classes `CapsuleerBackgroundPreparationTests`, `CapsuleerGlobalPopulationTests`,
+  `CapsuleerPopulationRetryTests`, `CapsuleerTrafficRoutesTests`, `RegionalConflictWorldTests`, `RegionalConflictTests`,
+  `RoamingGangTests`, `PatrolTests`, `PatrolHuntTests`, `GateCampTests`, `CapsuleerMilitiaPatrolTests`,
+  `PilotSpaceActivitiesTests` and `PatrolHullTests`, plus `Combat.CrimewatchTests` and `Administration.WorldSettingsPageTests`.
+- `FullyQualifiedName=` selected `Capsuleers.CapsuleerAmmunitionSupplyTests.EstablishedPilotBuysItsFirstPvpFitFromBountiesAndKeepsItAfterReopen`,
+  `Capsuleers.CapsuleerDeadlinePerformanceTests.MatchedMaintenanceFramesPreserveJobsAndAssetsWithFewerIdleTurns`
+  and `Administration.AdministrationTests.WorldSetupRequiresAdminAndPersistsEstablishedEconomyBeforeInitialization`.
+
+All 312 cases passed in 275.37 seconds including runner overhead. Both offscreen opposing-militia combat replays
+passed. The three matched scheduler replays each took 10 due turns and 200 polling turns, with matching jobs,
+assets and fitting rebuilds. The solution built without warnings and both Python policy suites passed all 17 cases.
+Two fixture failures also reproduced on `7bc2ca05`. The shopping replay now isolates the seller's price from NPC
+offers, and the bounty replay checks the balance before and after the scheduled payout.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+None.
+
 ## Regional offensive shifts and sovereignty screens
 
 Bot-led corporations stage regional offense around their nullsec headquarters constellation. Their daily
@@ -1151,8 +1204,6 @@ startup. The pre-existing `ShoppingChoosesRealAffordableStockAndHonorsThreatMemo
 Python policy suites passed 17 checks, and formatting passed.
 
 The historical catalog-backed run passed four cases in 166.86 seconds. The preceding revision records the exact filter.
-
-```
 
 ### Live acceptance
 

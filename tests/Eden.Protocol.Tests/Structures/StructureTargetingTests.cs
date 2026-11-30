@@ -199,7 +199,8 @@ public sealed class StructureTargetingTests
             removed => removed.Id == other.ShipId
         );
         Assert.DoesNotContain(context.Flight.Updates.Select(update => update.Command), command => command is DestinyCommand.SetState);
-        Success("dogmaIM", "ClearTargets", []);
+        Success("dogmaIM", "RemoveTargets", [new List<object?> { TargetId, TargetId }]);
+        Assert.Empty(Assert.IsType<BlueList<long>>(Success("dogmaIM", "GetTargets", []).Reply).Items);
         var cancelled = Assert.IsType<TargetLockReply>(Success("dogmaIM", "AddTarget", [TargetId]).Reply);
         Assert.False(cancelled.Completion!.IsCompleted);
         Success("structureControl", "ReleaseControl", []);

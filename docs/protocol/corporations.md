@@ -8,8 +8,10 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Corporate invite, wallet recipient and aggression lookups](#corporate-invite-wallet-recipient-and-aggression-lookups)
 - [Corporation and alliance UI audit](#corporation-and-alliance-ui-audit)
 - [Corporation office asset search](#corporation-office-asset-search)
+- [Corporation Asset Safety search](#corporation-asset-safety-search)
 - [Corporation Kill Reports](#corporation-kill-reports)
 - [Corporation medals](#corporation-medals)
 - [Medal award notifications](#medal-award-notifications)
@@ -59,6 +61,39 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Corporation window voting-capability startup correction](#corporation-window-voting-capability-startup-correction)
 - [Player corporation applications and membership](#player-corporation-applications-and-membership)
 - [Player corporations: creation foundation](#player-corporations-creation-foundation)
+
+## Corporate invite, wallet recipient and aggression lookups
+
+The corporation invitation selector gets local player characters from `lookupSvc.LookupEvePlayerCharacters`.
+`LookupCharacters` uses the same directory and character-row reply. Rows include `characterID`, names, owner type,
+corporation and alliance. The corporation wallet recipient picker uses `LookupNoneNPCAccountOwners` to find local
+player characters and active player corporations. Its owner rows carry `ownerID`; alliances are available through
+the existing `LookupPCOwners` route. These selected-pilot lookups feed the existing invitation and payment workflows.
+
+`corpmgr.GetAggressionSettingsForCorps` accepts the client's integer set of up to 1,000 corporation IDs and returns
+a dictionary from corporation ID to the same `AggressionSettings` object used by the scalar read. Both routes report
+the saved creation preference for player corporations and the disabled default used by the scalar read for other IDs.
+This is a settings read. Combat legality and scheduled preference changes require separate gameplay support.
+
+Build **3662168**, `code.ccp` SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+`corp_ui_applications.InviteToCorpWnd.Search` calls the character lookup at offset 116 and reads `characterID`.
+`noneNPCAccountOwnerDialog.Search` calls the account-owner lookup at offset 103 and reads `ownerID`.
+`svc_slash.GetCharacter` calls `LookupCharacters` at offset 12 and also reads `characterID`.
+`base_corporation.Corporation.GetAggressionSettingsForCorps` builds a Python set for missing cache entries,
+calls the server at offset 98 and iterates the returned dictionary. EVE.js **261108.1** confirms the row and
+dictionary forms in `lookupSvcService.js` (SHA-256 prefix `5ab15e89a91a`) and `corpmgrService.js`
+(`0ceac2c9c098`). [EVE.js](https://github.com/evejs-emu/evejs) ·
+[EVE University corporation formation and friendly-fire settings](https://wiki.eveuniversity.org/Forming_a_corporation)
+
+**Automated validation** — Exact methods `CharacterSearchTests.NativeCorporateInviteAndWalletRecipientLookupsReturnEligibleOwners`
+and `CorporationMembershipTests.BulkAggressionSettingsUseNativeSetAndExistingCorporationPreferences` passed in 4.66 and
+0.66 seconds respectively. They exercise the native row and dictionary payloads, character and organization filtering,
+request validation, selection gating, and equality with the scalar aggression read.
+
+**Live acceptance** — Not performed; agent client testing is disabled.
+
+**Optional maintainer checks** — None.
 
 ## Corporation and alliance UI audit
 
@@ -237,6 +272,51 @@ and Goals Deliveries visibility. The affected `CorporationStorageTests`, `Corpor
 **Optional maintainer checks.** Search for an assembled ship and a stack in different offices, then
 expand each matching result while using a character with the Junior Accountant role.
 
+## Corporation Asset Safety search
+
+Corporation Assets → Search → Asset Safety lists locations with wraps belonging to the selected pilot's corporation.
+Pending wraps use the origin solar system. Delivered wraps use the destination NPC station or Upwell structure,
+including 64-bit structure IDs. Each result expands into a native inventory `CRowset` with one singleton Asset Safety
+Wrap row per saved wrap. The search applies category, group, type and minimum stack quantity to these rows. Each wrap
+has a stack size of one. Recovering all of a wrap's contents removes it from search and from the location's detail rows.
+
+The CEO, Directors, Accountants and Junior Accountants can read the reports and resolve the original wrap names.
+The dedicated Safety tab uses the [custody routes](structures.md#asset-safety-and-public-structure-loot). The
+[Star Map filter](navigation.md#corporation-asset-safety-map) places Upwell deliveries at solar-system coordinates.
+Search, detail, and name reads use resident data and current corporation authority. Due delivery uses the existing
+deadline settlement before search or detail projection.
+
+Build **3662168** `corp_ui_accounts.py` lines 421–458, 655 and 739–787 send
+`corpmgr.SearchAssets('assetwraps', categoryID, groupID, typeID, minimumQuantity)` and
+`GetAssetInventoryForLocation(corporationID, locationID, 'assetwraps')`. The pinned client resolves Upwell results
+with the location cache and a `structureDirectory` fallback. `eveCfg.py` line 667 and Carbon `cfg.py` lines 574–584,
+631–643 connect client-side cache misses to `config.GetMultiLocationsEx`. The client extends the inventory header's
+virtual columns and reapplies the same predicates to the expanded rows. It resolves the row's title through
+`uix.py` lines 313–314 and `assetSafetySvc.py`
+lines 74–81, which call `structureAssetSafety.GetWrapNames`. `inventorycommon/const.py` lines 131 and 1339 establish
+flag 36 and type 60. The client archive SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+
+EVE.js **261108.1** `corpAssetState.js` lines 175–189, 323–334 and 416–424, 450–524 establish the wrap rows,
+locations, and matching behavior (SHA-256 prefix `787dda9c937e`). `corpmgrService.js` lines 600–646 corroborate the
+detail and search calls (prefix `0ceac2c9c098`). [EVE University Asset safety](https://wiki.eveuniversity.org/Asset_safety)
+
+**Automated validation.** The exact `NativeCorporationAssetSafetySearchListsAndExpandsCurrentWraps` filter passed
+in 15.87 seconds. It covers pending, NPC station and 64-bit Upwell locations, singleton predicates, packed rows,
+wrap names, role grants and revocation, custody permissions, and recovery. The warm search and detail reads
+opened zero database connections and issued zero SQL commands. Tool and solution restore, the solution build
+(5.42 seconds, zero warnings or errors), both Python policy suites (8 catalog and 9 formatting tests), catalog
+runtime policy, .NET style, scoped CSharpier, line width, and documentation link checks passed.
+
+The affected filter passed **67 cases** in **71.07 seconds**, with zero failures or skips. It selected
+`AssetSafetyTests`, `CorporationStorageTests`, `CorporationDeliveriesTests`, `CorporationRoleTests`,
+`PersonalAssetServiceTests`, `NativeStructureDirectoryHangarAndUndockUseLongStructureIds`, and
+`DeliveredWrapReentersSafetyWhenItsDestinationUnanchorsWithoutWrappingItself`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** As a Junior Accountant, search for Asset Safety Wraps and expand an Upwell result
+to verify the destination and original wrap name.
+
 ## Corporation Kill Reports
 
 **Corporation → General → Kill Reports** shows recent capsuleer ship and capsule kills and losses for the selected pilot's
@@ -309,6 +389,7 @@ Live client acceptance was not performed.
 `FullyQualifiedName=Eden.Protocol.Tests.Alliances.CorporationMedalTests.NativeMedalsChargeTheSelectedDivisionAndPersistVisibilityAcrossCheckpoint`
 passed in 0.43 seconds. It exercises native fee quotes and confirmations, role checks, selected wallet debits, repeat
 awards, insufficient-funds rollback, private and public reads, discard, and checkpoint reload.
+The existing medal and award tables have EF model bindings covered by the [resident schema audit](combat.md#native-bounty-combat-log-notices).
 
 ### Live acceptance
 

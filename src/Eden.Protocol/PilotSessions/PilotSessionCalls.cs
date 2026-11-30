@@ -135,9 +135,12 @@ internal sealed class PilotSessionCalls(
         // Its durable capsule transition still has to reach the client.
         if (previous is not null && !context.Selected)
         {
-            await output.WriteAsync(
-                new PilotSessionChange(accountId, clientId, null, previous, PreviousControlledStructureId: previousControl).ToBlue()
-            );
+            if (result is not PilotCallResult.Success { Reply: CharacterLogoffReply })
+            {
+                await output.WriteAsync(
+                    new PilotSessionChange(accountId, clientId, null, previous, PreviousControlledStructureId: previousControl).ToBlue()
+                );
+            }
             (diagnostics?.Information ?? report)(
                 $"Logged off pilot {previous.PilotId}; returned account {accountId} to character selection."
             );
@@ -250,7 +253,7 @@ internal sealed class PilotSessionCalls(
         if (!_initialStateSent && service == "machoNet" && method == "GetServiceInfo")
         {
             _initialStateSent = true;
-            await output.WriteAsync(InitialState(accountId, clientId, context.Roles));
+            await output.WriteAsync(InitialState(accountId, clientId, context.Roles, context.LanguageId));
         }
     }
 

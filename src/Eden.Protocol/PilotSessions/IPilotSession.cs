@@ -9,6 +9,7 @@ public interface IPilotSession
         long accountId,
         long clientId,
         SignedSettings signedSettings,
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken,
+        string languageId = SessionLanguage.DefaultId
     );
 }

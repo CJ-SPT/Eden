@@ -104,7 +104,11 @@ internal sealed class RequestStream(
             using var operation = operations?.Begin();
             long? account = authentication.Account(context.RequestHeaders.GetValue("authorization") ?? "");
             var response = requests.Handle(request, account);
-            ServerLog.Console.Debug($"Gateway {Any.GetTypeName(request.Payload?.TypeUrl ?? "")} ({response.StatusCode}).");
+            string type = Any.GetTypeName(request.Payload?.TypeUrl ?? "");
+            bool unimplemented =
+                response.StatusCode == (uint)HttpStatusCode.NotImplemented && GatewayRequests.IsKnownClientRequestType(type);
+            string status = unimplemented ? $"{response.StatusCode}, known client request unimplemented" : $"{response.StatusCode}";
+            ServerLog.Console.Debug($"Gateway {type} ({status}).");
             await output.WriteAsync(response);
         }
     }

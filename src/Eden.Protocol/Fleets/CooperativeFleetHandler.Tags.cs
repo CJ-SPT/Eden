@@ -32,16 +32,25 @@ internal sealed partial class CooperativeFleetHandler
             ?? context.Flight.LocalObject(item)?.Position;
     }
 
-    private void AdvanceTags(PilotCallContext context)
-    {
-        long? fleet = fleets.Identity(context.Pilot.PilotId)?.FleetId;
-        var tags = fleets.TargetTags(context.Pilot.PilotId);
-        var visible = tags.Where(tag =>
+    private FleetTargetTag[] VisibleTags(PilotCallContext context) =>
+        fleets
+            .TargetTags(context.Pilot.PilotId)
+            .Where(tag =>
                 tag.SystemId == context.Pilot.SystemId
                 && TagPosition(context, tag.ItemId) is { } position
                 && context.Pilot.Position!.DistanceTo(position) <= FleetRules.CommandRange
             )
             .ToArray();
+
+    internal PilotCallResult ReadState(PilotCallContext context, object?[] args, Dictionary<string, object?>? keywords) =>
+        args is [] && keywords is null or { Count: 0 }
+            ? new FleetStateReply(VisibleTags(context))
+            : new PilotCallResult.Failure("Fleet state does not accept arguments.");
+
+    private void AdvanceTags(PilotCallContext context)
+    {
+        long? fleet = fleets.Identity(context.Pilot.PilotId)?.FleetId;
+        var visible = VisibleTags(context);
         if (_tagFleet == fleet && _sentTags is not null && _sentTags.SequenceEqual(visible))
         {
             return;

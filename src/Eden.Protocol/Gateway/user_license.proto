@@ -1,0 +1,18 @@
+syntax = "proto3";
+package eve_public.user.license;
+option csharp_namespace = "Eden.Protocol.Gateway.UserLicenses";
+
+import "google/protobuf/timestamp.proto";
+
+// Build 3662168 eve_public/user/license/license.proto.
+message Identifier {
+  string license_type = 1;
+}
+
+message Attributes {
+  oneof has_expiry_date {
+    bool no_expiry_date = 1;
+    .google.protobuf.Timestamp expiry_date = 2;
+  }
+  .google.protobuf.Timestamp last_modified = 3;
+}

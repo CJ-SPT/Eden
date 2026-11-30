@@ -9,6 +9,7 @@ using Eden.Gameplay.Fleets;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Market;
 using Eden.Gameplay.Notifications;
+using Eden.Infrastructure.Diagnostics;
 using Eden.Protocol.Agents;
 using Eden.Protocol.Characters;
 using Eden.Protocol.PilotSessions;
@@ -471,6 +472,69 @@ public sealed class EpicArcProgressionTests
         });
     }
 
+    [Theory]
+    [InlineData(false, null)]
+    [InlineData(true, null)]
+    [InlineData(true, 4L)]
+    public void DedAgentsReportReturnsLocalizedUniquePublicSitesOrNone(bool spaceContacts, long? difficulty)
+    {
+        using var fixture = Create(spaceContacts: spaceContacts, configureSpaceSites: IsolateSpaceSites);
+        fixture.Services.GetRequiredService<CatalogProvider>().PrepareRuntime();
+        var pilot = fixture.Context.Pilot;
+        fixture.Context.LogOff();
+        Assert.Same(PilotCallResult.Unsupported, Call("EN"));
+        fixture.Context.Select(pilot);
+
+        Assert.IsType<PilotCallResult.Failure>(Call());
+        Assert.IsType<PilotCallResult.Failure>(Call(42L));
+        Assert.IsType<PilotCallResult.Failure>(Call(" "));
+        Assert.IsType<PilotCallResult.Failure>(fixture.Call("map", "GetDeadspaceAgentsMap", [], new() { ["languageID"] = "EN" }));
+        if (!spaceContacts)
+        {
+            Assert.Same(PilotCallResult.None, Call("EN"));
+            return;
+        }
+
+        AssertSite("EN", "Epic Arc meeting point");
+        AssertSite("FR"u8.ToArray(), "Point de rendez-vous de l’arc épique");
+        AssertSite("DE", "Epic Arc meeting point");
+        AssertSite("unknown", "Epic Arc meeting point");
+
+        using var metrics = SessionPerformance.Begin("map-public-agent-sites-warm", _ => { }, force: true)!;
+        AssertSite("fr", "Point de rendez-vous de l’arc épique");
+        AssertSite("en-us", "Epic Arc meeting point");
+        Assert.Equal(0, metrics.Commands);
+        Assert.Equal(0, metrics.Connections);
+
+        PilotCallResult Call(params object?[] args) => fixture.Call("map", "GetDeadspaceAgentsMap", args);
+
+        void AssertSite(object language, string name)
+        {
+            var sites = Assert.IsType<List<object?>>(MissionFixture.Reply(Call(language)));
+            Assert.Equal(new object?[] { 30000144L, 9901L, difficulty, name }, Assert.IsType<object?[]>(Assert.Single(sites)));
+        }
+
+        void IsolateSpaceSites(CatalogDbContext catalog)
+        {
+            catalog.Database.ExecuteSql(
+                $"""
+                DELETE FROM SourceRecord WHERE Dataset='client/agentsinspace'
+                    AND (NOT {spaceContacts} OR Key NOT IN ('3019442','3019443'))
+                """
+            );
+            Assert.Equal(spaceContacts ? 2 : 0, catalog.Records(CatalogData.Client.Agentsinspace).Count);
+            if (spaceContacts && difficulty is long level)
+            {
+                catalog.Database.ExecuteSql(
+                    $"""
+                    UPDATE SourceRecord SET Data=json_set(Data,'$.difficulty',{level})
+                    WHERE Dataset='client/dungeons' AND Key='9901'
+                    """
+                );
+            }
+        }
+    }
+
     [Fact]
     public void FleetReferralRequiresInteractionRangeAtTheSpaceContact()
     {
@@ -884,7 +948,8 @@ public sealed class EpicArcProgressionTests
         bool turnInRewards = false,
         bool spaceContacts = false,
         bool remoteCombat = false,
-        int startingLevel = 1
+        int startingLevel = 1,
+        Action<CatalogDbContext>? configureSpaceSites = null
     ) =>
         new(
             live: true,
@@ -916,6 +981,7 @@ public sealed class EpicArcProgressionTests
                           ('client/localization_fsd_en-us','4019442','{{"text":"Space referral agent"}}'),
                           ('client/localization_fsd_en-us','4019443','{{"text":"Space receiving agent"}}'),
                           ('client/localization_fsd_en-us','9009901','{{"text":"Epic Arc meeting point"}}'),
+                          ('client/localization_fsd_fr','9009901','{{"text":"Point de rendez-vous de l’arc épique"}}'),
                           ('client/dungeons','9901','{{"entryObjectID":1,"dungeonNameID":9009901,"rooms":{{"1":{{"objects":{{
                             "1":{{"objectID":1,"typeID":10124,"position":{{"x":0,"y":0,"z":0}}}},
                             "2":{{"objectID":2,"typeID":602,"position":{{"x":0,"y":15000,"z":0}}}},
@@ -924,6 +990,7 @@ public sealed class EpicArcProgressionTests
                         """
                     );
                 }
+                configureSpaceSites?.Invoke(catalog);
 
                 var sequences = new (int Mission, long Agent, int[] Next)[]
                 {

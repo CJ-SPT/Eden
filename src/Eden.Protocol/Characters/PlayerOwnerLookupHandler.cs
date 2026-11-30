@@ -19,7 +19,10 @@ internal sealed class PlayerOwnerLookupHandler(ILocalCharacterSearch search, ICh
         Dictionary<string, object?>? keywords = null
     )
     {
-        if (service != "lookupSvc" || method != "LookupPCOwners")
+        if (
+            service != "lookupSvc"
+            || method is not ("LookupPCOwners" or "LookupNoneNPCAccountOwners" or "LookupEvePlayerCharacters" or "LookupCharacters")
+        )
         {
             return PilotCallResult.Unsupported;
         }
@@ -29,19 +32,31 @@ internal sealed class PlayerOwnerLookupHandler(ILocalCharacterSearch search, ICh
             {
                 throw new InvalidDataException("Invalid player-owner lookup arguments.");
             }
-            string name = BlueMarshal.Text(query);
+            string name = BlueRead.Text(query);
             var match = (CharacterSearchMatch)mode;
             var ids = search.Search(name, match);
-            return new BlueList<PlayerOwnerLookupRow>(
-                directory
-                    .Read(ids)
-                    .Where(p => !p.IsNpc)
+            var pilots = directory.Read(ids).Where(p => !p.IsNpc);
+            if (method is "LookupEvePlayerCharacters" or "LookupCharacters")
+            {
+                var characters = pilots
+                    .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(p => p.Id)
+                    .Take(CharacterSearchRules.MaximumResults)
+                    .ToArray();
+                var affiliations = directory.Affiliations(characters.Select(p => p.Id).ToArray());
+                return new BlueList<PlayerCharacterLookupRow>(
+                    characters.Select(p => new PlayerCharacterLookupRow(p, affiliations.GetValueOrDefault(p.Id))).ToArray()
+                );
+            }
+            var groups = organizations.PlayerOrganizations(new(name, match));
+            return new BlueList<OwnerLookupRow>(
+                pilots
                     .Select(p => new SearchEntry(SearchCategory.Character, p.Id, p.Name))
-                    .Concat(organizations.PlayerOrganizations(new(name, match)))
+                    .Concat(method == "LookupNoneNPCAccountOwners" ? groups.Where(g => g.Category == SearchCategory.Corporation) : groups)
                     .OrderBy(owner => owner.Name, StringComparer.OrdinalIgnoreCase)
                     .ThenBy(owner => owner.Id)
                     .Take(CharacterSearchRules.MaximumResults)
-                    .Select(owner => new PlayerOwnerLookupRow(owner))
+                    .Select(owner => new OwnerLookupRow(owner))
                     .ToArray()
             );
         }
@@ -52,31 +67,52 @@ internal sealed class PlayerOwnerLookupHandler(ILocalCharacterSearch search, ICh
     }
 }
 
-internal sealed record PlayerOwnerLookupRow(SearchEntry Owner) : BlueModel
+internal sealed record OwnerLookupRow(SearchEntry Owner) : BlueModel
 {
     // Build 3662168 inventorycommon.const and the existing owner-table adapter.
-    private const int CharacterGroup = 1;
-    private const int CharacterType = 1373;
+    internal const int CharacterGroup = 1;
+    internal const int CharacterType = 1373;
     private const int CorporationGroup = 2;
+    private const int FactionGroup = 19;
+    private const int FactionType = 30;
     private const int AllianceGroup = 32;
 
-    public override object ToBlue()
+    internal static Dictionary<string, object?> Fields(SearchEntry owner)
     {
-        var (type, group) = Owner.Category switch
+        var (type, group) = owner.Category switch
         {
             SearchCategory.Corporation => (CorporationRules.CorporationType, CorporationGroup),
             SearchCategory.Alliance => (AllianceRules.AllianceTypeId, AllianceGroup),
+            SearchCategory.Faction => (FactionType, FactionGroup),
             _ => (CharacterType, CharacterGroup),
         };
-        return new BlueInstance(
+        return new()
+        {
+            ["ownerID"] = owner.Id,
+            ["ownerName"] = new BlueUnicode(owner.Name),
+            ["typeID"] = type,
+            ["groupID"] = group,
+        };
+    }
+
+    public override object ToBlue() => new BlueInstance("utillib.KeyVal", Fields(Owner));
+}
+
+internal sealed record PlayerCharacterLookupRow(CharacterIdentity Character, CharacterAffiliation Affiliation) : BlueModel
+{
+    public override object ToBlue() =>
+        new BlueInstance(
             "utillib.KeyVal",
             new Dictionary<string, object?>
             {
-                ["ownerID"] = Owner.Id,
-                ["ownerName"] = new BlueUnicode(Owner.Name),
-                ["typeID"] = type,
-                ["groupID"] = group,
+                ["characterID"] = Character.Id,
+                ["characterName"] = new BlueUnicode(Character.Name),
+                ["ownerID"] = Character.Id,
+                ["ownerName"] = new BlueUnicode(Character.Name),
+                ["typeID"] = OwnerLookupRow.CharacterType,
+                ["groupID"] = OwnerLookupRow.CharacterGroup,
+                ["corporationID"] = Affiliation.CorporationId,
+                ["allianceID"] = Affiliation.AllianceId,
             }
         );
-    }
 }

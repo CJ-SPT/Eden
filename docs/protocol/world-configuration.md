@@ -304,6 +304,7 @@ The original build 3662168 archive (SHA-256 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf
 shows that `ActiveItem.CheckBounty`, the alternate Selected Item panel and the Show Info header import `get_entity_bounty`.
 That helper reads catalog dogma attribute 481 and can apply a catalog owner multiplier. The build's native system bounty
 percentage uses a separate service. Evejs 261108.1 was consulted for its NPC slim payload and separate dynamic bounty reply.
+See [NPC bounty eligibility by owner](combat.md#npc-bounty-eligibility-by-owner) for the later owner-specific base calculation.
 The [Carbon Destiny AddBall binding](https://github.com/carbonengine/destiny/blob/114e89fa584f0e1a81eb0a679aabf41af8870072/src/Ballpark_Blue.cpp)
 was consulted for the scene boundary. [EVE University ratting reference](https://wiki.eveuniversity.org/Ratting)
 

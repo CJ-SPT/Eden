@@ -127,11 +127,14 @@ public sealed class SovereigntyCampaignTests
         SovereigntyDevelopmentTests.AddClaim(fixture, 30003990);
         long hub = Claim(fixture, defender);
         var original = fixture.Claims.Read(SovereigntyCaptureFixture.SystemId)!;
+        SovereigntyOwnershipChange gain = new(original.SystemId, original.AllianceId, null, original.ClaimedAt);
+        Assert.Equal(gain, Assert.Single(fixture.Claims.RecentOwnershipChanges()));
         Assert.False(Screen(original.AllianceId));
         Reinforce(fixture, attacker, hub);
         var conflict = fixture.Entosis.Hub(SovereigntyCaptureFixture.SystemId)!.Conflict!;
         Assert.Equal(SovereigntyPhase.Reinforced, conflict.Phase);
         Assert.Equal(original, fixture.Claims.Read(SovereigntyCaptureFixture.SystemId));
+        Assert.Equal(gain, Assert.Single(fixture.Claims.RecentOwnershipChanges()));
         Assert.False(Screen(original.AllianceId));
         fixture.Clock.AdvanceWallTime(TimeSpan.FromTicks(conflict.CampaignAt!.Value - fixture.Clock.Now));
         fixture.Entosis.AdvanceAll();
@@ -152,13 +155,16 @@ public sealed class SovereigntyCampaignTests
         Assert.False(Screen(original.AllianceId));
         Assert.Null(fixture.Entosis.Hub(SovereigntyCaptureFixture.SystemId));
         Assert.Empty(Nodes(fixture));
-        fixture.Live.Economy.Inspect(world =>
+        long lostAt = fixture.Live.Economy.Inspect(world =>
         {
-            Assert.Equal(StructureState.Destroyed, world.Set<SavedStructure>().Find(hub)!.State);
+            var destroyed = world.Set<SavedStructure>().Find(hub)!;
+            Assert.Equal(StructureState.Destroyed, destroyed.State);
             Assert.Null(world.Set<SavedSovereigntyConflict>().Find(SovereigntyCaptureFixture.SystemId));
             Assert.Empty(world.Set<SavedSovereigntyCampaignCredit>());
-            return true;
+            return destroyed.StateStartedAt;
         });
+        SovereigntyOwnershipChange[] history = [new(original.SystemId, null, original.AllianceId, lostAt), gain];
+        Assert.Equal(history, fixture.Claims.RecentOwnershipChanges());
         long replacement = fixture.Deploy();
         Assert.NotEqual(hub, replacement);
         await fixture.Live.FlushAsync();
@@ -166,7 +172,9 @@ public sealed class SovereigntyCampaignTests
         using var reopened = Eden.Server.ServerServices.Build(new(fixture.World.Path), fixture.Clock, liveWorld: true);
         var restored = reopened.GetRequiredService<IPilotEntosis>();
         Assert.Equal(replacement, restored.Hub(SovereigntyCaptureFixture.SystemId)!.HubId);
-        Assert.Null(reopened.GetRequiredService<ISovereignty>().Read(SovereigntyCaptureFixture.SystemId));
+        var sovereignty = reopened.GetRequiredService<ISovereignty>();
+        Assert.Null(sovereignty.Read(SovereigntyCaptureFixture.SystemId));
+        Assert.Equal(history, sovereignty.RecentOwnershipChanges());
         var live = reopened.GetRequiredService<Eden.World.Runtime.LiveWorld>();
         Assert.Empty(live.Economy.Inspect(world => world.Set<SavedSovereigntyNode>().ToArray()));
         Assert.Empty(live.Economy.Inspect(world => world.Set<SavedSovereigntyCampaignCredit>().ToArray()));

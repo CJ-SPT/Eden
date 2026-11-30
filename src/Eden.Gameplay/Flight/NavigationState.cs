@@ -165,20 +165,26 @@ public sealed class NavigationState
         return true;
     }
 
-    public void GoToPoint(SpacePosition origin, SpacePosition point)
+    public bool GoToPoint(SpacePosition origin, SpacePosition point)
     {
         var direction = point - origin;
+        double distance = direction.Length;
+        if (!double.IsFinite(distance))
+        {
+            return false;
+        }
         FollowTarget = null;
         DestinationPoint = point;
-        if (direction.Length > 0)
+        if (distance > 0)
         {
-            LastHeading = direction.Unit;
+            LastHeading = direction * (1 / distance);
         }
         Direction = LastHeading;
         if (SpeedFraction == 0)
         {
             SpeedFraction = 1;
         }
+        return true;
     }
 
     public NavigationOrderResult Follow(

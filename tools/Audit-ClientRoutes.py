@@ -19,7 +19,12 @@ import zlib
 
 PINNED_SHA256 = "37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368"
 UNKNOWN = ("unknown", "")
-SELECTORS = {"RemoteSvc", "ProxySvc", "StartServiceAndWaitForRemote", "ConnectToRemoteService"}
+SELECTORS = {
+    "RemoteSvc", "ProxySvc", "StartServiceAndWaitForRemote", "ConnectToRemoteService",
+    "ConnectToSolServerService", "ConnectToProxyServerService", "ConnectToAnyService",
+    "ConnectToProxyService", "ServiceProxy",
+}
+DIRECT_CALLS = {"RemoteServiceCall", "RemoteServiceCallWithoutTheStars"}
 LOCAL_SELECTORS = {"GetService", "StartService", "GetServiceIfRunning"}
 MONIKER_HELPERS = {
     "SetSessionCheck", "Bind", "Unbind", "GetSelfLocal", "GetSelfLocalWithLog",
@@ -38,10 +43,34 @@ LOCAL_REMOTE_BRIDGES = {
 # These RPCs return another remote object, rather than an ordinary value.
 RETURNED_REFERENCES = {
     ("skillMgr2", "GetMySkillHandler"): "@skills",
+    ("scanMgr", "GetSystemScanMgr"): "@systemScan",
+    ("fleetObjectHandler", "CreateFleet"): "fleetObjectHandler",
+    ("trademgr", "InitiateTrade"): "trademgr",
     ("invbroker", "GetInventory"): "@inventory",
     ("invbroker", "GetInventoryFromId"): "@inventory",
 }
 INVENTORY_ALIASES = {"@hangar", "@ship", "@pilot", "@globalInventory"}
+
+# Trade windows receive the server's trade-session moniker as an argument,
+# either from InitiateTrade or the OnTradeInitiate notification.
+CLIENT_REMOTE_FIELDS = {
+    ("eve/client/script/ui/station/pvptrade/pvptradewnd.pyj", "<module>.PVPTrade", "tradeSession"): "trademgr",
+    ("eve/client/script/environment/invControllers.pyj", "<module>.PlayerTrade", "tradeSession"): "trademgr",
+}
+
+# Bound containers and the fleet advert partial class dispatch without a
+# literal service argument. Match only the methods of the verified adapter.
+INDIRECT_DISPATCH = {
+    "Docking/CargoContainerHandler.cs": ("@inventory", {"Add", "ALSCConfigGet", "List", "MultiAdd"}),
+    "Docking/ShipRigHandler.cs": ("@inventory", {"DestroyFitting"}),
+    "Fittings/ApplyFittingHandler.cs": ("@inventory", {"FitFitting", "StripFitting"}),
+    "Fleets/CooperativeFleetHandler.Adverts.cs": ("fleetProxy", None),
+    "PilotSessions/CharacterSelectionHandler.cs": ("populationCap", {"GetCharacterLoadSlot"}),
+    "Planetary/PlanetaryInventoryHandler.cs": ("@inventory", {"ImportExportWithPlanet"}),
+    "Reprocessing/ReprocessingHandler.cs": ("@inventory", {"Reprocess"}),
+    "Structures/AssetSafetyHandler.cs": ("@inventory", {"GetPriceForItems"}),
+    "Structures/StructureInventoryHandler.cs": ("@inventory", {"DestroyFitting"}),
+}
 
 
 def symbol(name):
@@ -70,40 +99,67 @@ def strings(pattern):
     return re.findall(r'"([^"\n]+)"', pattern)
 
 
+def pinned_decoder(unmarshaller):
+    class Python27Unmarshaller(unmarshaller):
+        def t_long(self, save_ref, bytes_for_s=False):
+            # Python 2 writes a signed count of 15-bit digits. xdis 6.3.0's
+            # unsigned read cannot decode negative long constants.
+            count = self.read_int32()
+            value = sum(self.read_int16() << (index * 15) for index in range(abs(count)))
+            return self.r_ref(-value if count < 0 else value, save_ref)
+
+    def decode(raw):
+        if raw[:4] != b"\x03\xf3\r\n":
+            raise ValueError("Expected a Python 2.7 bytecode header")
+        return Python27Unmarshaller(io.BytesIO(raw[8:]), 62211, False, {}).load()
+
+    return decode
+
+
 def server_candidates(root):
     """Conservative source candidates, including guard dispatch and wire adapters.
 
-    A cross-product within a dispatch file deliberately over-approximates matches.
-    This prevents reporting an absent handler merely because it uses an if/guard
-    instead of a tuple switch. Candidates always require semantic review.
+    Keep tuple patterns paired. Independent service and method guards in a
+    mixed dispatcher can still produce candidates requiring semantic review.
     """
     candidates = defaultdict(set)
     exact = defaultdict(set)
-    files = sorted((root / "src/Eden.Protocol").rglob("*.cs"))
+    protocol = root / "src/Eden.Protocol"
+    files = sorted(protocol.rglob("*.cs"))
+    literal_pattern = r'(?:(?:"[A-Za-z_@][A-Za-z_0-9@]*")\s*(?:or\s*)?)+'
+    comparison_pattern = r'\s*(?:==|!=|is\s+(?:not\s+)?)\s*\(?\s*'
     for file in files:
         text = file.read_text(encoding="utf-8-sig")
-        if not re.search(r"\bstring service\b", text):
+        indirect = INDIRECT_DISPATCH.get(file.relative_to(protocol).as_posix())
+        if not indirect and not re.search(r"\bstring service\b", text):
             continue
         path = file.relative_to(root).as_posix()
         # Remove comments before collecting dispatch literals.
         text = re.sub(r"//[^\n]*|/\*.*?\*/", "", text, flags=re.S)
         services = set()
-        for match in re.finditer(r'\(\s*((?:"[^"\n]+"\s*(?:or\s*)?)+),\s*'
-                                 r'((?:"[^"\n]+"\s*(?:or\s*)?)+)\)', text):
+        for match in re.finditer(r'\(\s*(' + literal_pattern + r'),\s*(' + literal_pattern + r')[),]', text):
             for service in strings(match[1]):
-                services.add(service)
                 for method in strings(match[2]):
                     exact[service, method].add(path)
-        for match in re.finditer(r'\bservice\s*(?:==|!=|is\s+(?:not\s+)?)\s*'
-                                 r'\(?\s*((?:"[^"\n]+"\s*(?:or\s*)?)+)', text):
+                    candidates[service, method].add(path)
+        for match in re.finditer(r'\bservice' + comparison_pattern + '(' + literal_pattern + ')', text):
             services.update(strings(match[1]))
         for match in re.finditer(r'\bservice\s*(?:==|!=)\s*(\w+)', text):
             constant = re.search(r'const\s+string\s+' + re.escape(match[1]) + r'\s*=\s*"([^"\n]+)"', text)
             if constant:
                 services.add(constant[1])
-        # Use every identifier-like string for candidates only. This also covers
-        # method enums, nested switches, negated guards and delegated parsers.
-        methods = {s for s in strings(text) if re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", s)}
+        methods = set()
+        for match in re.finditer(r'\bmethod' + comparison_pattern + '(' + literal_pattern + ')', text):
+            methods.update(strings(match[1]))
+        # Handle method switch arms and cases, including tuple patterns with
+        # arguments. Values in ordinary constructor calls are excluded.
+        for match in re.finditer(r'(?:\bcase\s+|(?m:^[ \t]*))\(?\s*(' + literal_pattern +
+                                 r')(?=\s*(?:=>|:|when\b|,))', text):
+            methods.update(strings(match[1]))
+        if indirect:
+            alias, verified_methods = indirect
+            for method in methods if verified_methods is None else set(strings(text)) & verified_methods:
+                candidates[alias, method].add(path)
         for service in services:
             for method in methods:
                 candidates[service, method].add(path)
@@ -115,7 +171,8 @@ class Inspector:
         self.bytecode = bytecode
         self.opcodes = opcodes
         self.summaries = {}
-        self.attributes = {}
+        self.attributes = {field: ("remote", service) for field, service in CLIENT_REMOTE_FIELDS.items()}
+        self.globals = {}
         self.owners = {}
         self.service_summaries = {}
         self.local_services = set()
@@ -123,6 +180,23 @@ class Inspector:
         self.routes = defaultdict(set)
         self.unresolved = set()
         self.failures = []
+
+    def find_globals(self, module, code):
+        literals = {}
+        repeated = set()
+        previous = None
+        stores = set()
+        for instruction in self.bytecode(code, self.opcodes):
+            name = instruction.argval
+            if instruction.opname in {"STORE_NAME", "STORE_GLOBAL", "DELETE_NAME", "DELETE_GLOBAL"}:
+                if name in stores:
+                    repeated.add(name)
+                stores.add(name)
+                if (instruction.opname.startswith("STORE_") and previous and previous.opname == "LOAD_CONST"
+                        and isinstance(previous.argval, str)):
+                    literals[name] = ("constant", previous.argval)
+            previous = instruction
+        self.globals[module] = {name: value for name, value in literals.items() if name not in repeated}
 
     def inspect(self, module, path, code, collect):
         stack = []
@@ -142,9 +216,26 @@ class Inspector:
                     return ("local", value[2])
             return value
 
+        def literal_string(value):
+            return value[1] if value[0] == "constant" and isinstance(value[1], str) else None
+
         def call(function, args, offset):
             name = leaf(function)
-            literal = args[0][1] if args and args[0][0] == "constant" and isinstance(args[0][1], str) else None
+            literal = literal_string(args[0]) if args else None
+            if (name == "GetStaticData" and module == "eve/client/script/ui/services/accountsvc.pyj"
+                    and function[0] == "attribute" and function[1] == symbol("self")):
+                # Account.GetStaticData calls getattr(account, itemName)(*args).
+                if collect and literal:
+                    self.routes["account", literal].add((*location, offset))
+                return UNKNOWN
+            if name in DIRECT_CALLS and len(args) >= 3:
+                service, method = literal_string(args[1]), literal_string(args[2])
+                if collect:
+                    if service and method:
+                        self.routes[service, method].add((*location, offset))
+                    else:
+                        self.unresolved.add((*location, offset, service or name, "dynamic direct RPC target"))
+                return UNKNOWN
             # eveMisc.CSPAChargedAction(label, remote, method, *args) invokes
             # getattr(remote, method); mail sending uses this string dispatcher.
             if name == "CSPAChargedAction" and len(args) >= 3 and args[1][0] == "remote":
@@ -156,6 +247,9 @@ class Inspector:
                 return UNKNOWN
             if name in SELECTORS or name == "Moniker":
                 if literal:
+                    if collect and name == "Moniker":
+                        for method in ("MachoBindObject", "MachoResolveObject"):
+                            self.routes[literal, method].add((*location, offset))
                     return ("remote", literal)
                 if collect:
                     self.unresolved.add((*location, offset, name, "dynamic service name"))
@@ -207,7 +301,9 @@ class Inspector:
             op, arg = instruction.opname, instruction.argval
             if op == "LOAD_CONST":
                 stack.append(("constant", arg) if isinstance(arg, (str, int, float, type(None))) else UNKNOWN)
-            elif op in {"LOAD_FAST", "LOAD_NAME", "LOAD_GLOBAL", "LOAD_DEREF"}:
+            elif op in {"LOAD_NAME", "LOAD_GLOBAL"}:
+                stack.append(locals_.get(arg, self.globals.get(module, {}).get(arg, symbol(arg))))
+            elif op in {"LOAD_FAST", "LOAD_DEREF"}:
                 stack.append(locals_.get(arg, symbol(arg)))
             elif op == "LOAD_ATTR":
                 receiver = resolve(pop())
@@ -256,7 +352,8 @@ class Inspector:
                 stack[-2:] = stack[-2:][::-1]
             elif op == "POP_TOP" or op.startswith("POP_JUMP"):
                 pop()
-            elif op in {"JUMP_FORWARD", "JUMP_ABSOLUTE", "SETUP_LOOP", "POP_BLOCK", "NOP", "EXTENDED_ARG"}:
+            elif op in {"JUMP_FORWARD", "JUMP_ABSOLUTE", "SETUP_LOOP", "SETUP_EXCEPT", "SETUP_FINALLY", "POP_BLOCK",
+                        "NOP", "EXTENDED_ARG"}:
                 pass
             elif op.startswith("BINARY_") or op in {"COMPARE_OP", "INPLACE_ADD", "INPLACE_SUBTRACT"}:
                 pop()
@@ -289,6 +386,8 @@ class Inspector:
     def scan(self, modules):
         for module, codes in modules:
             for path, code in codes:
+                if path == "<module>":
+                    self.find_globals(module, code)
                 for value in getattr(code, "co_consts", ()):
                     if isinstance(value, str) and re.fullmatch(r"svc\.[A-Za-z_0-9]+", value):
                         self.owners[module, path] = value[4:]
@@ -304,7 +403,8 @@ class Inspector:
             # An expression can only acquire a known remote receiver through
             # one of these symbols. Skip decoding unrelated instructions while
             # still visiting every code object's names and constants.
-            return (SELECTORS | LOCAL_SELECTORS | {"Moniker", "eveMoniker", "getattr"} | self.local_services
+            return (SELECTORS | LOCAL_SELECTORS | DIRECT_CALLS | {"Moniker", "eveMoniker", "getattr", "GetStaticData"}
+                    | self.local_services
                     | {name for _, name in self.summaries} | {name for _, _, name in self.attributes}
                     | {name for _, name in LOCAL_REMOTE_BRIDGES})
 
@@ -342,7 +442,7 @@ class Inspector:
 
 
 def classify(service, method, candidates, exact):
-    aliases = INVENTORY_ALIASES if service == "@inventory" else {service}
+    aliases = INVENTORY_ALIASES | {service} if service == "@inventory" else {service}
     paths = set().union(*(candidates.get((alias, method), set()) for alias in aliases))
     exact_paths = set().union(*(exact.get((alias, method), set()) for alias in aliases))
     if not paths:
@@ -383,7 +483,7 @@ def write_results(output, root, archive, inspector, module_count, code_count):
     for route in routes:
         if route["status"] == "no-handler-found":
             missing[route["service"]].append(route["method"])
-    lines = ["# Client RPC route inventory", "", f"Client build: **3662168**. Eden source: `{revision}`.", "",
+    lines = ["# Client RPC route inventory", "", f"Client build: **3662168**. Eden comparison base: `{revision}`.", "",
              f"Archive SHA-256: `{metadata['archive_sha256']}`.", "",
              f"Scanned **{module_count:,} modules** / **{code_count:,} code objects** without executing client code.", "",
              "| Classification | Unique service/method pairs |", "| --- | ---: |"]
@@ -398,12 +498,15 @@ def write_results(output, root, archive, inspector, module_count, code_count):
                   "", "This is a static lower bound, not an exhaustive list of everything the client or server can do. Dynamic service/method names,",
                   "cross-module wrappers, HTTP/gateway APIs, native binary calls and data-driven dispatch can escape this scan. Branches are inspected",
                   "linearly; dead, developer-only, deprecated and feature-flagged calls are included and need triage. The scanner follows literal",
-                  "remote selectors, moniker factories, simple local aliases, self attributes and four rounds of remote-return wrapper summaries.",
+                  "remote selectors, module string constants, moniker factories, simple local aliases, self attributes and four rounds of",
+                  "remote-return wrapper summaries. It records explicit Carbon remote calls and the automatic MachoBindObject/MachoResolveObject",
+                  "routes at literal Moniker factory sites. Shared engine modules include proxy and server branch references.",
                   "Local service GUIDs connect return summaries across modules. Explicit pinned-client bridges cover Michelle's remote park and",
                   "invCache's dynamic manager/container wrappers. Inventory methods can be local cache operations and require per-call review.",
                   "Remote method references are included, covering callbacks passed to thread/session helpers; reachability is not established.",
                   "The pinned CSPAChargedAction string dispatcher is traced explicitly, including mail sending.",
-                  "Server candidates conservatively match dispatch-file literals; exact tuple matches are preferred in the evidence column.",
+                  "Server candidates match paired dispatch tuple patterns, dispatch guards and verified indirect aliases.",
+                  "Exact tuple matches are preferred in the evidence column.",
                   "A source candidate may represent a different guard branch. Argument/location/role restrictions and partial implementations need review.",
                   "", "## No handler found, grouped by service", "", "| Service | Count | Methods |", "| --- | ---: | --- |"])
     for service, methods in sorted(missing.items(), key=lambda item: (-len(item[1]), item[0])):
@@ -416,29 +519,37 @@ def write_results(output, root, archive, inspector, module_count, code_count):
     print(json.dumps(metadata, indent=2))
 
 
+def write_registry(output, routes):
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with output.open("w", encoding="utf-8", newline="\n") as stream:
+        for service, method in sorted(routes):
+            stream.write(f"{service}\t{method}\n")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", required=True, type=Path)
     parser.add_argument("--output", type=Path, default=Path("artifacts/client-route-inventory"))
+    parser.add_argument("--registry-output", type=Path, help="Write all observed service/method pairs as sorted TSV")
     parser.add_argument("--python-libs", type=Path)
     args = parser.parse_args()
     if args.python_libs:
         sys.path.insert(0, str(args.python_libs.resolve()))
     from xdis.bytecode import Bytecode
-    from xdis.load import load_module_from_file_object
     from xdis.opcodes.opcode_2x import opcode_27
+    from xdis.unmarshal import VersionIndependentUnmarshaller
 
     if hashlib.sha256(args.archive.read_bytes()).hexdigest() != PINNED_SHA256:
-        parser.error("Archive does not match pinned build 3662168; use the staged client.")
+        parser.error("Archive does not match pinned build 3662168. Supply the original code.ccp archive.")
     inspector = Inspector(Bytecode, opcode_27)
+    decode = pinned_decoder(VersionIndependentUnmarshaller)
     modules = []
     with zipfile.ZipFile(args.archive) as archive:
         for name in sorted(set(archive.namelist())):
             if not name.endswith(".pyj"):
                 continue
             try:
-                raw = zlib.decompress(archive.read(name))
-                code = load_module_from_file_object(io.BytesIO(raw), name)[3]
+                code = decode(zlib.decompress(archive.read(name)))
                 modules.append((name, list(walk(code))))
             except Exception as error:
                 inspector.failures.append({"module": name, "error": str(error)})
@@ -447,6 +558,8 @@ def main():
                   len(modules), sum(len(codes) for _, codes in modules))
     if inspector.failures:
         raise SystemExit("Inventory contains decode/analysis failures; inspect routes.json.")
+    if args.registry_output:
+        write_registry(args.registry_output, inspector.routes)
 
 
 if __name__ == "__main__":

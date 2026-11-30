@@ -19,6 +19,16 @@ internal sealed class MapStatisticsStore(WorldDatabase database, TimeProvider cl
     public IReadOnlyList<MapSystemVisit> SystemVisits(long characterId) =>
         LiveWorld.Find(database.Path)?.MapStatistics.SystemVisits(characterId) ?? [];
 
+    public IReadOnlyList<MapCorporationMember> CorporationMembers(long characterId)
+    {
+        if (LiveWorld.Find(database.Path) is not { } live)
+        {
+            return [];
+        }
+        using var ownership = live.EnterPersistence("map corporation presence");
+        return live.Economy.IsLoaded ? live.Economy.MapCorporationMembers(characterId, live.CapsuleerActivity.Read()) : [];
+    }
+
     internal static void ClearVisitsOnCommit(WorldAction world, long pilot)
     {
         if (world is EconomyTransaction && LiveWorld.Find(world.WorldPath) is { } live)

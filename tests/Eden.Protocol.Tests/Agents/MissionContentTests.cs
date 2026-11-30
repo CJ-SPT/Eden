@@ -43,6 +43,10 @@ public sealed partial class MissionContentTests
                         ? m.OfferOrder > 0
                             && !m.Waves.IsEmpty
                             && m.Chain is null
+                            && !m.Containers.Any(container => container.CompletesOnTake)
+                            && !IsUnauthorizedMilitaryPresence(m.MissionId)
+                            && !IsNewSmugglerInterception(m.MissionId)
+                            && m.MissionId != AttackOfTheDrones
                             && m.MissionId is not (StopTheThiefLevelTwo or StopTheThiefLevelThree or StopTheThiefLevelFour)
                         : m.Waves.IsEmpty && !m.Mining && !m.Trade && m.Chain is null
                 )
@@ -60,7 +64,7 @@ public sealed partial class MissionContentTests
         using CatalogDbContext catalog = new(new WorldDatabase(f.Db.Path).CatalogPath);
         var profiles = MissionCatalog.Read(catalog);
         Assert.Equal(Content().Missions.Length, profiles.Length);
-        Assert.Equal(118, profiles.Count(p => p.Kind == MissionKind.Combat));
+        Assert.Equal(155, profiles.Count(p => p.Kind == MissionKind.Combat));
         Assert.Equal(288, profiles.Count(p => p.Kind == MissionKind.Courier));
         Assert.Equal(30, profiles.Count(p => p.Kind == MissionKind.Mining));
         Assert.Equal(54, profiles.Count(p => p.Kind == MissionKind.Trade));
@@ -112,14 +116,16 @@ public sealed partial class MissionContentTests
             if (profile.CargoType != 0)
             {
                 Assert.False(Current(f).ObjectiveComplete);
-                long recovery = MissionContainerRules.Id(offer.Id, 0);
-                var obj = f.Missions.Sites(offer.SystemId).SelectMany(s => s.Objects).Single(o => o.Id == recovery);
+                var obj = Assert.Single(
+                    f.Missions.Sites(offer.SystemId).SelectMany(s => s.Objects),
+                    o => MissionContainerRules.IsContainer(o.Id)
+                );
                 Move(f, offer.SystemId, obj.Position);
                 var containers = f.Services.GetRequiredService<IPilotMissionContainers>();
-                var cargo = Assert.Single(containers.Read(MissionFixture.PilotId, recovery).Items);
+                var cargo = Assert.Single(containers.Read(MissionFixture.PilotId, obj.Id).Items);
                 Assert.Equal(profile.CargoQuantity, cargo.Quantity);
-                containers.Take(MissionFixture.PilotId, f.Context.Pilot.ShipId, new([cargo.Id], recovery, (int)InventoryFlag.Cargo, null));
-                Assert.Empty(containers.Read(MissionFixture.PilotId, recovery).Items);
+                containers.Take(MissionFixture.PilotId, f.Context.Pilot.ShipId, new([cargo.Id], obj.Id, (int)InventoryFlag.Cargo, null));
+                Assert.Empty(containers.Read(MissionFixture.PilotId, obj.Id).Items);
             }
         }
         else
@@ -188,17 +194,26 @@ public sealed partial class MissionContentTests
         Assert.Empty(missions.Sites(offer.SystemId));
     }
 
-    private static MissionFixture Create(int id, int level, int division, bool live = false)
+    private static MissionFixture Create(
+        int id,
+        int level,
+        int division,
+        bool live = false,
+        long? issuerCorporation = null,
+        bool combatScene = false
+    )
     {
         var f = new MissionFixture(
             level,
             division,
             live: live,
+            combatScene: combatScene,
             configure: catalog =>
             {
                 var mission = catalog.Require(CatalogData.Client.Missions, (long)id);
                 long corporation =
-                    mission.CorporationID
+                    issuerCorporation
+                    ?? mission.CorporationID
                     ?? (
                         mission.FactionID is > 0
                             ? catalog.Require(CatalogData.Client.Factions, mission.FactionID.Value).CorporationID

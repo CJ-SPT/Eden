@@ -1,6 +1,9 @@
+using System.Globalization;
 using System.Runtime.CompilerServices;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Eden.Gameplay.Combat;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Market;
 using Eden.Protocol.PilotSessions;
@@ -34,19 +37,30 @@ internal sealed record MarketOrderRow(MarketOrder Order, int? Duration = null) :
 
 internal sealed record MarketBestAsks : BlueModel
 {
-    private static readonly ConditionalWeakTable<IReadOnlyList<MarketOrder>, MarketBestAsks> s_replies = new();
+    private static readonly ConditionalWeakTable<IReadOnlyList<MarketOrder>, MarketBestAsks> s_regionReplies = new();
+    private static readonly ConditionalWeakTable<IReadOnlyList<MarketOrder>, MarketBestAsks> s_localReplies = new();
     private readonly IReadOnlyList<MarketOrder> _orders;
+    private readonly bool _useTuples;
     private readonly Lazy<byte[]> _encoded;
 
-    private MarketBestAsks(IReadOnlyList<MarketOrder> orders)
+    private MarketBestAsks(IReadOnlyList<MarketOrder> orders, bool useTuples)
     {
         _orders = orders;
+        _useTuples = useTuples;
         _encoded = new(() => BlueMarshal.Encode(this));
     }
 
-    internal static MarketBestAsks Read(IReadOnlyList<MarketOrder> orders) => s_replies.GetValue(orders, static orders => new(orders));
+    internal static MarketBestAsks Read(IReadOnlyList<MarketOrder> orders, MarketScope scope) =>
+        scope == MarketScope.Region
+            ? s_regionReplies.GetValue(orders, static orders => new(orders, useTuples: false))
+            : s_localReplies.GetValue(orders, static orders => new(orders, useTuples: true));
 
-    public override object ToBlue() => _orders.ToDictionary(order => (long)order.TypeId, order => (object?)new MarketOrderRow(order));
+    // Build 3662168 passes station and system values to BestByOrder(*order).
+    public override object ToBlue() =>
+        _orders.ToDictionary(order => (long)order.TypeId, order => _useTuples ? LocalAsk(order) : (object?)new MarketOrderRow(order));
+
+    private static object?[] LocalAsk(MarketOrder order) =>
+        [(double)order.PriceCents / MarketDefinitions.CentsPerIsk, order.Remaining, order.TypeId, order.StationId];
 
     internal override byte[] EncodeReply() => _encoded.Value;
 }
@@ -54,6 +68,11 @@ internal sealed record MarketBestAsks : BlueModel
 internal sealed record MarketOrderRows(IReadOnlyList<MarketOrder> Orders) : BlueModel
 {
     public override object ToBlue() => MarketWire.Rows(Orders);
+}
+
+internal sealed record PersonalMarketHistoryRows(IReadOnlyList<PersonalMarketHistoryEntry> Orders) : BlueModel
+{
+    public override object ToBlue() => MarketWire.OrderHistory(Orders);
 }
 
 internal sealed record MarketOrderBook(IReadOnlyList<MarketOrder> Sell, IReadOnlyList<MarketOrder> Buy) : BlueModel
@@ -157,7 +176,8 @@ internal sealed record WalletJournalEntry(
     long ReferenceId,
     long AmountCents,
     long BalanceCents,
-    string? Description = null
+    string? Description = null,
+    NpcBountyBreakdown? BountyBreakdown = null
 ) : BlueModel
 {
     public override object ToBlue() =>
@@ -173,13 +193,34 @@ internal sealed record WalletJournalEntry(
                 ["referenceID"] = ReferenceId,
                 ["amount"] = (double)AmountCents / MarketDefinitions.CentsPerIsk,
                 ["balance"] = (double)BalanceCents / MarketDefinitions.CentsPerIsk,
-                // Native transactionsUtil reads safe YAML metadata. JSON is a
-                // compatible subset; escaping DESC keeps player text inert.
-                ["description"] = string.IsNullOrEmpty(Description)
-                    ? null
-                    : new BlueUnicode(JsonSerializer.Serialize(new WalletDescription(Description))),
+                ["description"] = Describe(),
             }
         );
+
+    private BlueUnicode? Describe()
+    {
+        if (BountyBreakdown is not { } breakdown || breakdown is { Counts.Count: 0, IsIncomplete: false })
+        {
+            // Native transactionsUtil reads safe YAML metadata. JSON escaping keeps free text inert.
+            return string.IsNullOrEmpty(Description) ? null : new BlueUnicode(JsonSerializer.Serialize(new WalletDescription(Description)));
+        }
+
+        // YAML plain scalar keys load as integers for the pinned client's type lookups.
+        StringBuilder description = new(breakdown.Counts.Count == 0 ? "NBL: {}" : "NBL:");
+        foreach (var (typeId, count) in breakdown.Counts.OrderBy(pair => pair.Key))
+        {
+            description.Append(CultureInfo.InvariantCulture, $"\n  {typeId}: {count}");
+        }
+        if (breakdown.IsIncomplete)
+        {
+            description.Append("\nNBLT: 1");
+        }
+        if (!string.IsNullOrEmpty(Description))
+        {
+            description.Append("\nDESC: ").Append(JsonSerializer.Serialize(Description));
+        }
+        return new BlueUnicode(description.ToString());
+    }
 }
 
 internal sealed record WalletDescription([property: JsonPropertyName("DESC")] string Reason);

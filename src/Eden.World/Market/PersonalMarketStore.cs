@@ -114,25 +114,34 @@ internal sealed partial class PilotMarketStore
             .ToArray();
     }
 
-    public IReadOnlyList<MarketOrder> PersonalOrders(long pilotId, bool history = false)
+    public IReadOnlyList<MarketOrder> PersonalOrders(long pilotId, bool history = false) =>
+        ReadPersonalOrders(pilotId, history, static order => order.Snapshot());
+
+    public IReadOnlyList<PersonalMarketHistoryEntry> PersonalOrderHistory(long pilotId) =>
+        ReadPersonalOrders(
+            pilotId,
+            history: true,
+            static order => new PersonalMarketHistoryEntry(order.Snapshot(), order.Status, order.ClosedAt)
+        );
+
+    private IReadOnlyList<TResult> ReadPersonalOrders<TResult>(long pilotId, bool history, Func<SavedPersonalOrder, TResult> project)
     {
         if (Eden.World.Runtime.LiveWorld.Find(database.Path) is { } live)
         {
-            return ResidentPersonalOrders(live, pilotId, history);
+            return live.Economy.Inspect(world => Read(world.Filter<SavedPersonalOrder>(order => order.PilotId == pilotId)));
         }
         using WorldDbContext world = new(database.Path);
-        return world
-            .Set<SavedPersonalOrder>()
-            .AsNoTracking()
-            .Where(o =>
-                o.PilotId == pilotId
-                && o.CorporationId == null
-                && (history ? o.Status != PersonalOrderStatus.Open : o.Status == PersonalOrderStatus.Open)
-            )
-            .OrderByDescending(o => o.Id)
-            .AsEnumerable()
-            .Select(o => o.Snapshot())
-            .ToArray();
+        return Read(world.Set<SavedPersonalOrder>().AsNoTracking().Where(order => order.PilotId == pilotId));
+
+        TResult[] Read(IQueryable<SavedPersonalOrder> pilotOrders) =>
+            pilotOrders
+                .Where(o =>
+                    o.CorporationId == null && (history ? o.Status != PersonalOrderStatus.Open : o.Status == PersonalOrderStatus.Open)
+                )
+                .OrderByDescending(o => o.Id)
+                .AsEnumerable()
+                .Select(project)
+                .ToArray();
     }
 
     public MarketEscrow Escrow(long pilotId)
@@ -447,7 +456,7 @@ internal sealed partial class PilotMarketStore
                 resting.Remaining -= quantity;
                 if (resting.Remaining == 0)
                 {
-                    resting.Status = PersonalOrderStatus.Filled;
+                    SetClosed(resting, PersonalOrderStatus.Filled, now);
                 }
                 Event(world, resting, MarketOrderChangeKind.Settled, !incoming.Bid && delivery is not null ? [delivery] : []);
             }
@@ -468,34 +477,24 @@ internal sealed partial class PilotMarketStore
         }
         if (incoming.Remaining == 0)
         {
-            incoming.Status = PersonalOrderStatus.Filled;
+            SetClosed(incoming, PersonalOrderStatus.Filled, now);
         }
         return trades;
     }
 
     public void PlaceBuy(long pilotId, PersonalMarketBuy request)
     {
-        if (
-            !PersonalMarketRules.ValidBuyRange(request.Range)
-            || request.DurationDays == 0 && request.Range != MarketDefinitions.StationRange
-        )
-        {
-            throw new InvalidDataException("Choose a valid fulfillment range for this buy order.");
-        }
+        RequireValidBuyRange(request.Range);
         if (request.MinimumVolume < 1 || request.MinimumVolume > request.Quantity)
         {
             throw new InvalidDataException("Choose a minimum volume between one and the buy order quantity.");
-        }
-        if (request.DurationDays == 0 && request.MinimumVolume > 1)
-        {
-            throw new InvalidDataException("Only a buy listing can set a minimum volume above one.");
         }
         ExecuteBuy(
             pilotId,
             request.StationId,
             [new(request.TypeId, request.PriceCents, request.Quantity)],
             request.DurationDays,
-            request.MinimumVolume,
+            request.DurationDays == 0 ? 1 : request.MinimumVolume,
             request.Range
         );
     }
@@ -573,7 +572,7 @@ internal sealed partial class PilotMarketStore
         }
         PilotTaskTrackingStore.Record(world, catalog, pilotId, Now, TaskEvents.Bought, trades.Count);
         world.SaveChanges();
-        return new(Wallet(world, pilotId).Cents, trades.Select(Read).ToArray(), changes, station.SolarSystemId, station.RegionId);
+        return BuildResult(catalog, station, Wallet(world, pilotId).Cents, trades, changes);
     }
 
     private MarketResult ExecuteSell(long pilotId, IReadOnlyList<MarketSale> items, int days)
@@ -664,7 +663,7 @@ internal sealed partial class PilotMarketStore
         }
         PilotTaskTrackingStore.Record(world, catalog, pilotId, Now, TaskEvents.Sold, trades.Count);
         world.SaveChanges();
-        return new(Wallet(world, pilotId).Cents, trades.Select(Read).ToArray(), changes, station.SolarSystemId, station.RegionId);
+        return BuildResult(catalog, station, Wallet(world, pilotId).Cents, trades, changes);
     }
 
     private SavedPersonalOrder OwnedOrder(WorldDbContext world, CatalogDbContext catalog, long pilotId, long id)
@@ -781,8 +780,14 @@ internal sealed partial class PilotMarketStore
                 )
             );
         }
-        order.Status = status;
+        SetClosed(order, status, Now);
         Event(world, order, MarketOrderChangeKind.Settled, changes);
+    }
+
+    private static void SetClosed(SavedPersonalOrder order, PersonalOrderStatus status, long now)
+    {
+        order.Status = status;
+        order.ClosedAt = status == PersonalOrderStatus.Expired ? order.Expires : now;
     }
 
     public void Cancel(long pilotId, long orderId, int regionId)

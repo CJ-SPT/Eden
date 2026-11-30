@@ -88,34 +88,51 @@ internal sealed class JetcanStore(WorldDatabase database) : ICargoJettison
             return new([]);
         }
 
-        long canId = world.Next("WorldJetcan", JetcanRules.FirstId - 1);
-        if (!JetcanRules.IsJetcan(canId))
-        {
-            throw new InvalidDataException("No container identity is available.");
-        }
         var point = JetcanRules.LaunchPosition(position, hull.Radius ?? 0, type.Radius ?? 0);
         var ownerAccess = SpaceLootRights.OwnerAccess(world, pilotId, now);
-        var can = world
-            .Add(
-                new SavedJetcan
-                {
-                    Id = canId,
-                    OwnerId = pilotId,
-                    ShipId = ship.Id,
-                    CorporationId = pilot.CorporationId,
-                    SystemId = system,
-                    X = point.X,
-                    Y = point.Y,
-                    Z = point.Z,
-                    ExpiresAt = checked(now + JetcanRules.Lifetime),
-                    Abandoned = LootRightsRules.AbandonedAtCreation(ownerAccess, playerWreck: false),
-                }
-            )
-            .Entity;
+        var can = Create(
+            world,
+            pilot,
+            system,
+            point,
+            checked(now + JetcanRules.Lifetime),
+            LootRightsRules.AbandonedAtCreation(ownerAccess, playerWreck: false)
+        );
         cooldown ??= world.Add(new SavedJettisonCooldown { PilotId = pilotId }).Entity;
         cooldown.ReadyAt = checked(now + JetcanRules.Cooldown);
         var changes = selected.SelectMany(stack => Transfer(world, catalog, stack.Cargo, can.Id, stack.Quantity)).ToArray();
         return new(changes, Contact: Contact(type, can, ownerAccess.SecurityStatus));
+    }
+
+    internal static SavedJetcan Create(WorldAction world, Pilot owner, int system, SpacePosition position, long expiresAt, bool abandoned)
+    {
+        // SQLite's sequence advances at the flush. Account for any other drops staged by the same transaction.
+        long minimum =
+            world is SqlWorldAction
+                ? world.Set<SavedJetcan>().Local.Select(can => can.Id).DefaultIfEmpty(JetcanRules.FirstId - 1).Max()
+                : JetcanRules.FirstId - 1;
+        long canId = world.Next("WorldJetcan", Math.Max(minimum, JetcanRules.FirstId - 1));
+        if (!JetcanRules.IsJetcan(canId))
+        {
+            throw new InvalidDataException("No container identity is available.");
+        }
+        return world
+            .Add(
+                new SavedJetcan
+                {
+                    Id = canId,
+                    OwnerId = owner.Id,
+                    ShipId = owner.ActiveShipId,
+                    CorporationId = owner.CorporationId,
+                    SystemId = system,
+                    X = position.X,
+                    Y = position.Y,
+                    Z = position.Z,
+                    ExpiresAt = expiresAt,
+                    Abandoned = abandoned,
+                }
+            )
+            .Entity;
     }
 
     public IReadOnlyList<InventoryChange> Deposit(long pilotId, long canId, InventoryMoveRequest request, long now)

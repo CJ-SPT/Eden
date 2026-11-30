@@ -368,7 +368,10 @@ public sealed class MissionLayoutTests
                                 group,
                                 groups[group].Range,
                                 catalog.RequireItem(type).GroupId == NpcEncounterDefinitions.SentryGroup
-                            ),
+                            )
+                            {
+                                AnchorObjectId = groups[group].AnchorObjectId,
+                            },
                             groups[group].Count
                         )
                     );

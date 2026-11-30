@@ -62,7 +62,7 @@ public sealed class PilotLogin(
         authenticated?.Invoke(accountId);
         using var gatewayAccess = identity.OpenGatewayAccess(credentials.Ticket, accountId);
         long clientId = Interlocked.Increment(ref s_nextClientId);
-        await packets.WriteAsync(new LoginSession(accountId, clientId, identity.ReadRoles(accountId)));
+        await packets.WriteAsync(new LoginSession(accountId, clientId, identity.ReadRoles(accountId), credentials.LanguageId));
         (diagnostics?.Information ?? report)($"Authenticated account {accountId}; session {clientId} established.");
 
         // Build 3662168 expects a signed Python 2.7 function body for its optional settings statistics.
@@ -85,7 +85,8 @@ public sealed class PilotLogin(
             accountId,
             clientId,
             new SignedSettings(settingsCode, settingsSignature),
-            cancellationToken
+            cancellationToken,
+            credentials.LanguageId
         );
     }
 }

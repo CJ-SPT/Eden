@@ -34,7 +34,10 @@ internal sealed class CharacterPortraitHandler(ICharacterPortraits portraits, IP
             }
             return new PublicCharacterInfo(profile);
         }
-        if (service != "paperDollServer" || method is not ("GetPaperDollData" or "GetPaperDollDataBatch" or "GetPaperDollPortraitDataFor"))
+        if (
+            service != "paperDollServer"
+            || method is not ("GetMyPaperDollData" or "GetPaperDollData" or "GetPaperDollDataBatch" or "GetPaperDollPortraitDataFor")
+        )
         {
             return PilotCallResult.Unsupported;
         }
@@ -53,6 +56,14 @@ internal sealed class CharacterPortraitHandler(ICharacterPortraits portraits, IP
         }
         else if (args[0] is long id)
         {
+            // The character creator sends an owned roster ID while still in account selection.
+            if (
+                method == "GetMyPaperDollData"
+                && !(context.Selected ? context.Pilot.PilotId == id : context.Roster.Any(pilot => pilot.PilotId == id))
+            )
+            {
+                return new PilotCallResult.Failure("Choose your own character's appearance.");
+            }
             ids = [id];
         }
         else

@@ -8,6 +8,16 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Legacy directory, sovereignty and account reads](#legacy-directory-sovereignty-and-account-reads)
+- [Fleet, facility and QA state reads](#fleet-facility-and-qa-state-reads)
+- [Routes backed by existing Eden operations](#routes-backed-by-existing-eden-operations)
+- [Pinned client route recognition, November 29, 2026](#pinned-client-route-recognition-november-29-2026)
+- [Faction warfare map zone information, November 29, 2026](#faction-warfare-map-zone-information-november-29-2026)
+- [Corporation goal reward polling, November 29, 2026](#corporation-goal-reward-polling-november-29-2026)
+- [Pirate suppression threshold reads, November 29, 2026](#pirate-suppression-threshold-reads-november-29-2026)
+- [Structure paintwork solar-system read, November 29, 2026](#structure-paintwork-solar-system-read-november-29-2026)
+- [Restricted stargate system list, November 29, 2026](#restricted-stargate-system-list-november-29-2026)
+- [Ping service keepalive reply, November 29, 2026](#ping-service-keepalive-reply-november-29-2026)
 - [Module, fitting and combat audit](#module-fitting-and-combat-audit)
 - [Third emulator bug audit](#third-emulator-bug-audit)
 - [Second emulator bug audit](#second-emulator-bug-audit)
@@ -20,6 +30,283 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Console logging cleanup (November 5, 2026)](#console-logging-cleanup-november-5-2026)
 - [Placeholder route implementation (November 4, 2026)](#placeholder-route-implementation-november-4-2026)
 - [Gameplay rejection dialogs, November 2, 2026](#gameplay-rejection-dialogs-november-2-2026)
+
+## Legacy directory, sovereignty and account reads
+
+| Feature | Pinned routes |
+| --- | --- |
+| Legacy lookup | `lookupSvc.LookupOwners`, `LookupCorporations`, `LookupFactions` and the solar-system group of `LookupLocationsByGroup` |
+| Sovereignty map | `map.GetCurrentSovData` and its `GetConstellationLPData` companion |
+| Character appearance | `paperDollServer.GetMyPaperDollData` and `charMgr.GetPaperdollState` |
+| Account and session | `vaultManager.get_account_balance`, `userSvc.GetSessionPlaytimeMinutes` and QA self-lookup through `userSvc.GetUserName` |
+
+Build 3662168's `regionalui/utils.pyj`, `get_session_playtime` at offset 15, requests a scalar number of minutes and
+passes it to the regional duration formatter. The reply now reports whole elapsed minutes since the authenticated
+MachoNet session began. The clock is monotonic and scoped to the connection. Selecting or logging off a pilot keeps the
+same account session, and reconnecting starts a new one. The EVE.js 261108.1 `userService.js` reference
+(SHA-256 prefix `ef2e6cded872`) exposes the same zero-argument route.
+
+The [legacy lookup notes](characters.md#legacy-owner-and-solar-system-lookups),
+[sovereignty map notes](sovereignty.md#current-sovereignty-map-data),
+[appearance and account notes](characters.md#own-appearance-and-qa-account-name), and
+[vault notes](industry.md#account-plex-vault-and-market-sale) record the other wire contracts.
+The [refreshed MachoNet comparison](../client-routes/README.md) records 902 handler candidates, 36 compatibility-only
+candidates, and 426 pairs with no handler candidate. The QA account-name read is owned by the account compatibility handler.
+
+**Automated validation**
+
+- Tool and solution restore passed. The isolated solution build took 1.46 seconds with zero warnings or errors.
+- Five exact regressions passed in the 20.87-second shared run. The legacy lookup regression then passed in 23.10 seconds
+  after its ticker assertions were corrected for the native byte-string representation.
+- The 119.02-second scan decoded all 12,789 modules without failures and reproduced the embedded route catalog byte for
+  byte. All 20 route audit, eight catalog policy and nine formatting policy tests passed.
+- The focused filter below ran in 81.42 seconds with **107 passed**, one skipped and zero failures. The optional
+  headless portrait adapter test was skipped because `EDEN_TEST_CLIENT_ROOT` was unset.
+- Style, CSharpier and line-width checks passed with the pre-existing `.artifacts` scratch tree excluded.
+
+```text
+FullyQualifiedName~PlexVaultTests|FullyQualifiedName~PilotServicesTests|FullyQualifiedName~CharacterLogoffTests|FullyQualifiedName~UniversalSearchTests|FullyQualifiedName~CharacterSearchTests|FullyQualifiedName~CharacterSheetServiceTests|FullyQualifiedName~CharacterPortraitTests|FullyQualifiedName~Eden.Protocol.Tests.Maps.SovereigntyTests|FullyQualifiedName~SovereigntyProtocolTests
+```
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+None.
+
+## Fleet, facility and QA state reads
+
+Four more pinned routes now use Eden's existing state and rules:
+
+| Route | Existing state |
+| --- | --- |
+| `beyonce.GetFleetState` | Current target tags visible to the fleet member in space |
+| `facilityManager.GetFacilityTaxes` | The effective tax rate for an accessible industry facility |
+| `planetMgr.GMGetSynchedServerState` | The QA pilot's synchronized colony on the planet bound to that connection |
+| `agentMgr.GetPlausibleMissionIDs` | Mission IDs from the existing offer catalog for the agent in the QA picker |
+
+The mission picker lookup ends at the list of eligible templates. The separate offer command remains a follow-up.
+The [refreshed route inventory](../client-routes/README.md) records 892 handler candidates, 35 compatibility-only candidates,
+and 437 pairs without a handler candidate.
+
+Build-specific wire evidence is in the [fleet tag notes](fleets.md#fleet-target-tags-november-14-2026),
+[facility tax notes](industry.md#facility-tax-reads), [planetary QA notes](planetary.md#qa-planetary-simulation-verification),
+and [mission picker notes](agents.md#qa-mission-picker).
+
+**Automated validation**
+
+- Tool and solution restore passed. The isolated solution build passed in 1.00 second with zero warnings and errors.
+- The exact methods passed all six cases across three runs of 10.20, 10.03 and 10.04 seconds.
+- The focused filter below passed all **120 tests** in **81.62 seconds**.
+- The pinned client scan took 62.00 seconds, decoded all 12,789 modules without failures and reproduced the runtime
+  route registry byte for byte. All 20 route audit, eight catalog policy and nine formatting policy tests passed.
+  Style, CSharpier and line-width checks passed with the pre-existing `.artifacts` scratch tree excluded.
+
+```text
+FullyQualifiedName~CooperativeFleetTests|FullyQualifiedName~SpatialModuleOperationTests|FullyQualifiedName~IndustryFacilityLookupTests|FullyQualifiedName~PlanetaryProtocolTests|FullyQualifiedName~MissionCatalogLookupTests|FullyQualifiedName~AgencyAgentTests
+```
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+None.
+
+## Routes backed by existing Eden operations
+
+The follow-up to the pinned client audit adds dispatch for eleven MachoNet calls and two public gateway request types:
+
+| Existing capability | Routes |
+| --- | --- |
+| Flight and targeting | `beyonce.CmdSteerDirection`, `dogmaIM.RemoveTargets` |
+| Fitting and inventory | `dogmaIM.GetRequiredSkillLevels`, `dogmaIM.ShipOnlineModules`, `invbroker.IsMyItemAtDockableLocation`, bound asset safety `GetPriceForItems` |
+| Catalog geography | `stationSvc.GetSolarSystem` |
+| Corporation and character lookup | `corpmgr.GetAggressionSettingsForCorps`, `lookupSvc.LookupCharacters`, `lookupSvc.LookupEvePlayerCharacters`, `lookupSvc.LookupNoneNPCAccountOwners` |
+| Public gateway | `eve_public.achievement.reward.api.GetUnclaimedRequest`, `eve_public.user.license.api.GetRequest` |
+
+The [refreshed MachoNet comparison](../client-routes/README.md) identifies 888 handler candidates, 35 compatibility-only
+candidates and 441 pairs with no handler candidate. The [gateway comparison](../client-routes/gateway.md) identifies
+57 handler candidates and 238 request types without one. The same pinned archive supplies both runtime registries.
+
+**Automated validation**
+
+- Tool and solution restores passed. The solution build passed in 7.95 seconds with zero warnings or errors.
+- Exact route tests passed after correcting fixture assumptions about target limits, item ownership and starter fitting state.
+  The combined filter below passed all **195 tests** in **53.43 seconds**, including the corrected cases.
+- The 49.80-second MachoNet scan confirmed all eleven candidate changes, zero decode failures and an identical runtime
+  route registry. The gateway scan confirmed both adapter matches. All 20 route audit, 8 catalog policy and 9 formatting
+  policy tests passed. Style, CSharpier and line-width checks passed with the pre-existing `.artifacts` scratch tree excluded.
+
+```text
+FullyQualifiedName~FlightSessionTests|FullyQualifiedName~TargetingTests|FullyQualifiedName~PilotTrainingTests|FullyQualifiedName~GatewayRequestsTests|FullyQualifiedName~DockedServicesTests|FullyQualifiedName~StationDirectoryTests|FullyQualifiedName~CargoContainerAssemblyTests|FullyQualifiedName~AssetSafetyTests|FullyQualifiedName~CorporationMembershipTests|FullyQualifiedName~CharacterSearchTests|FullyQualifiedName~TypedCallResultTests
+```
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+None.
+
+## Pinned client route recognition, November 29, 2026
+
+Eden embeds the audited MachoNet service/method pairs from pinned Windows build **3662168** in
+[`PilotSessions/client-routes.tsv`](../../src/Eden.Protocol/PilotSessions/client-routes.tsv). If account or selected-pilot
+dispatch falls through, an exact match produces a `Known client route not handled` diagnostic under `EDEN_VERBOSE_LOGGING=1`.
+This applies to named calls and resolved object references, including first calls bundled into a bind request. The
+placeholder ends the request with the native unsupported-destination error before issuing a binding.
+Implemented handlers and existing compatibility replies retain precedence. Some handlers own validation for a whole service,
+so a route rejected by an existing guard can still return that handler's usual error.
+
+The [MachoNet inventory](../client-routes/README.md) covers 12,789 modules, 171,678 code objects and 1,364 route pairs.
+The Eden source comparison found 452 pairs without a handler candidate and 35 pairs with compatibility-only candidates. The
+[`routes.json`](../client-routes/routes.json) records client module, function and bytecode offsets for every discovered pair.
+`no-handler-found` is a source comparison result. A handler candidate can still cover only some locations, arguments or pilot
+roles. The audit includes QA, developer and feature-flagged call sites. The [unresolved selectors](../client-routes/unresolved.csv)
+record 30 dynamic dispatch sites where the receiver or method could not be established statically.
+
+The [public gateway inventory](../client-routes/gateway.md) separately records 295 protobuf request types, with 240 lacking
+a matching Eden adapter. The gateway logs a known unimplemented request when that type produces status 501. Native-only
+callers and external HTTP services require separate evidence.
+
+The existing compatibility replies include acknowledgments for activity status, milestone logon and client statistics.
+Those routes already have dispatch owners. Their behavioral limits are tracked separately from missing dispatch entries.
+
+The staged client copy contains Eden add-ons and module changes. The scanners use the original archive with SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. EVE.js **261108.1** service registration and bound object
+dispatch were checked against the local `serviceManager.js` snapshot (SHA-256 prefix `7e4dbeeb079a`). The pinned client supplies
+the route names. Carbon Blue remains the serialization reference for the existing native error response.
+[EVE.js reference](https://github.com/evejs-emu/evejs) ·
+[Carbon Blue Marshal.cpp, fcbf0c2e](https://github.com/carbonengine/blue/blob/fcbf0c2e7f092568adb82edb7b8fb97df75ad4ae/src/Marshal.cpp) ·
+[EVE University Neocom feature context](https://wiki.eveuniversity.org/Neocom)
+
+Refresh the MachoNet evidence and runtime registry together from the repository root with xdis 6.3.0 installed:
+
+```powershell
+python tools/Audit-ClientRoutes.py `
+  --archive 'E:\EdenDev\downpatch-3662168\tq\code.ccp' `
+  --output docs/client-routes `
+  --registry-output src/Eden.Protocol/PilotSessions/client-routes.tsv
+```
+
+**Automated validation**
+
+- The pinned MachoNet scan completed in 60.43 seconds with zero decode or analysis failures. The gateway scan reproduced its
+  CSV and runtime registry byte for byte in 6.37 seconds. All 20 Python audit tests and both Python policy suites passed.
+- Tool and solution restore passed. The isolated solution build took 14.18 seconds with zero warnings or errors.
+- Style, CSharpier and line-width checks passed with the pre-existing `.artifacts` scratch tree excluded. The standard
+  formatting command also scans that scratch tree and reported unrelated generated files.
+- The exact placeholder tests passed all 3 cases in 8.01 seconds. The focused filter
+  `FullyQualifiedName~Eden.Protocol.Tests.PilotSessions.TypedCallResultTests|FullyQualifiedName~Eden.Protocol.Tests.PilotSessions.PilotServicesTests|FullyQualifiedName~PilotBindingsTests|FullyQualifiedName~CharacterLogoffTests|FullyQualifiedName~Eden.Protocol.Tests.Gateway`
+  passed all 94 cases in 20.88 seconds. This covers exact matching, handler precedence, bound failures, selection and
+  logoff, the native MachoNet destination error, and the gateway 501 envelope.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+None.
+
+## Faction warfare map zone information, November 29, 2026
+
+The factional warfare info panel calls `map.GetFacWarZoneInfo(factionID)` to look up `systemUpgradeLevel` by solar system ID.
+The pinned client also reads `factionPoints` and `maxWarZonePoints` when calculating the LP donation tax. The map service
+returns a `util.KeyVal` with the faction ID and zero upgrade levels for every system in its warzone. It counts one point per
+occupied system toward the faction score and six possible points per warzone system.
+
+**References.** Build 3662168 `code.ccp` (SHA-256 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`)
+reads the upgrade map in `facWarSvc.pyj` (`GetSolarSystemUpgradeLevel`, offset 86) and the points in
+`facwarCommon.pyj` (`GetDonationTax`, offsets 64 and 73).
+The point totals follow the EVE.js `buildZoneInfo` implementation in `fwQueryPayloads.js` (SHA-256 prefix `fb504cd7b163`).
+The `util.KeyVal` map shape is also used by [EVE.rs `GetFacWarZoneInfo`](https://github.com/Fokiiiiiii/eve.rs/blob/b18848f1d55adbb80bd6733f5d5e71c5ef41c0fb/dotnet/src/Eve.Services.Station/StationService.cs#L372-L378).
+
+**Automated validation.** `FactionWarzoneProtocolTests.MapFactionWarzoneInfoIncludesUpgradeLevelsAndDonationTaxInputs`
+covers the map shape, both sides of the warzone, the point totals and malformed arguments.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Open the factional-warfare info panel in an occupied warzone system and confirm its upgrade level loads.
+
+## Corporation goal reward polling, November 29, 2026
+
+The client polls `eve_public.corporationgoal.api.GetMineWithRewardsRequest` with a page and expects a paged response
+containing goal identifiers. The EVE.js reference schema defines `identifiers` as repeated goal UUID identifiers and
+`next_page` as the continuation token. Eden does not persist corporation goals or rewards, so the gateway now
+returns the correctly typed empty collection with no next page. Other corporation-goal operations remain unsupported.
+
+**Reference.** [EVE.js `corpGoalsProto.js`](https://github.com/evejs-emu/evejs/blob/a57aa32437710af8e2eb2e1360fbc88b8b65c42f/server/src/_secondary/express/gatewayServices/corpGoalsProto.js#L410-L418).
+
+**Automated validation.** `Eden.Protocol.Tests.Gateway.GatewayRequestsTests.MineWithRewardsReturnsAnEmptyPagedCollection`
+covers the response shape and malformed input.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Open Corporation Goals and confirm reward polling completes without a client exception.
+
+## Pirate suppression threshold reads, November 29, 2026
+
+The Insurgency client requests stage thresholds before reading suppression progress. Eden returns five thresholds
+in equal fifths for both corruption and suppression, following the EVE.js `insurgencyGatewayService.js` baseline
+(SHA-256 prefix `4af0d0c6798b`). In pinned build 3662168, `corruptionSuppressionSvc.pyj` compares the current stage
+to `len(thresholds) - 1` in `IsCurrentSystemFullyCorrupted` (offsets 58–77), so an empty list marks stage zero
+as fully corrupted. System-info reads return stage zero and zero progress. Eden does not simulate Insurgency progression.
+
+**Automated validation.** `GatewayRequestsTests.CorruptionAndSuppressionThresholdRequestsReturnFiveStages`
+and `SuppressionSystemInfoUsesTheZeroStageBaseline` cover response shapes and malformed input.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Open a station in an insurgency region and confirm corruption/suppression state loads without an exception.
+
+## Structure paintwork solar-system read, November 29, 2026
+
+The client polls `eve_public.cosmetic.structure.paintwork.api.GetAllInSolarSystemRequest` and expects a
+`GetAllInSolarSystemResponse` containing `paintworks`. Eden does not persist structure paintwork, so the
+gateway now returns the correctly typed response with an empty collection instead of HTTP 501. Individual
+structure paintwork and license operations remain unsupported.
+
+**Automated validation.** `Eden.Protocol.Tests.Gateway.GatewayRequestsTests.StructurePaintworkReadReturnsAnEmptySolarSystemCollection`
+covers the empty response, malformed payload and unsupported sibling request.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Open a structure in the client and confirm the cosmetic-state poll completes without an exception.
+
+## Restricted stargate system list, November 29, 2026
+
+The client's Emanation Lock read calls `eve_public.stargate.lock.api.GetRestrictedSystemsRequest` and expects
+a response containing `solarsystems`. The unsupported gateway response left the client with `None`, causing
+`get_restricted_systems_request` to fail when it accessed that field. Eden does not persist stargate locks, so
+the gateway now returns a valid empty `GetRestrictedSystemsResponse`. Other stargate-lock operations remain
+unsupported.
+
+**Automated validation.** `Eden.Protocol.Tests.Gateway.GatewayRequestsTests.RestrictedStargateSystemsReadReturnsAnEmptyNativeList`
+covers the empty response, malformed payload and unsupported sibling request.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Open the Emanation Lock panel and confirm its restricted-system list loads without a client exception.
+
+## Ping service keepalive reply, November 29, 2026
+
+The client periodically calls `pingService.Ping` with no arguments to keep its MachoNet connection alive. Eden's
+account compatibility handler now answers this exact call with Python `None`; the router removes the native
+`machoVersion` keyword before dispatch. Unsupported ping methods and calls with arguments remain unsupported.
+
+**Automated validation.** `Eden.Protocol.Tests.PilotSessions.AccountCompatibilityTests.PingServiceAcceptsKeepaliveCallsBeforeAndAfterPilotSelection`
+checks the native call shape both before and after pilot selection. The session-stall replay expects the ping to
+complete with a normal call response.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.
 
 ## Module, fitting and combat audit
 
@@ -489,7 +776,7 @@ access-denied error. Using `EDEN_TEST_TEMP_DIRECTORY` on the repository drive re
 
 ## Client RPC backlog inventory (November 5, 2026)
 
-The [client route inventory](../client-routes/README.md) compares pinned build **3662168** with Eden production source **01dea7b6a045afed1727a6eec842929ffbee044a**. Inert inspection decoded **12,789 modules** and visited **171,678 code objects**, finding **1,204 unique service/method pairs**: **835 no-handler-found**, **45 compatibility-review**, and **324 handler-candidate**. **39 dynamic selectors** remain unresolved; decoding and analysis reported **zero failures**. The CSV is sortable, the JSON retains all detected client module/function/bytecode-offset evidence and server source candidates, and the separate unresolved CSV identifies dynamic selectors.
+The [original client route inventory](https://github.com/CJ-SPT/Eden/tree/4c1fe418fe557f481867be3c15688af41b866f58/docs/client-routes) compares pinned build **3662168** with Eden production source **01dea7b6a045afed1727a6eec842929ffbee044a**. Inert inspection decoded **12,789 modules** and visited **171,678 code objects**, finding **1,204 unique service/method pairs**: **835 no-handler-found**, **45 compatibility-review**, and **324 handler-candidate**. **39 dynamic selectors** remained unresolved; decoding and analysis reported **zero failures**. The CSV is sortable, the JSON retains all detected client module/function/bytecode-offset evidence and server source candidates, and the separate unresolved CSV identifies dynamic selectors. See the [current route recognition record](#pinned-client-route-recognition-november-29-2026) for the refreshed scan and runtime registry.
 
 These are source candidates, not an exhaustive implementation checklist. The scanner follows literal remote/proxy selectors, moniker factories, aliases, self fields, local-service GUIDs, bounded remote-return summaries, CSPA string dispatch and remote method references passed to callbacks. Explicit bridges cover Michelle's remote ballpark and invCache's dynamic container wrappers; local inventory cache methods are excluded from automatic forwarding. Server matching conservatively combines dispatch-file literals and prefers exact tuple matches in its evidence. A handler candidate does not establish argument, role, location, persistence or gameplay support. Compatibility replies need semantic review: some intentionally represent valid empty state. Developer-only, deprecated, feature-flagged and unreachable client references remain in the backlog; dynamic dispatch, unknown wrappers, native binaries and HTTP/gateway APIs can escape it.
 

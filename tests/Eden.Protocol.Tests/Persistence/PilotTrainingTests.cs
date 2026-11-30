@@ -159,6 +159,7 @@ public sealed class PilotTrainingTests
             ),
             new(clock, db.Services.GetRequiredService<Eden.Gameplay.Propulsion.IPilotPropulsion>()),
             scope.ServiceProvider.GetRequiredService<Eden.Protocol.Docking.FittingOperations>(),
+            db.Services.GetRequiredService<Eden.Gameplay.Inventory.IPilotFitting>(),
             db.Services.GetRequiredService<Eden.Gameplay.Characters.IPilotCharacterSheet>(),
             db.Services.GetRequiredService<Eden.Gameplay.Characters.IPilotJumpCloneSkills>()
         );

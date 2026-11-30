@@ -91,13 +91,18 @@ internal sealed class PilotStructureTargetStore(
             }
         );
 
-    public StructureTargetingState Remove(StructureControlToken token, long targetId) =>
+    public StructureTargetingState Remove(StructureControlToken token, long targetId) => Remove(token, [targetId]);
+
+    public StructureTargetingState Remove(StructureControlToken token, IReadOnlyList<long> targetIds) =>
         Execute(
             token,
             null,
             (world, catalog, lease, source, now) =>
             {
-                Drop(world, lease, targetId);
+                foreach (long targetId in targetIds)
+                {
+                    Drop(world, lease, targetId);
+                }
                 Advance(world, catalog, lease, source, now);
                 return Snapshot(world, lease);
             }

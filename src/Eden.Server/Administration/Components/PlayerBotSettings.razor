@@ -127,20 +127,20 @@
                       Help="Buy a separate PvP ship and fit. Pilots use their earnings when bot refit funding is off.">
             <Control Context="field"><InputCheckbox id="@field.Input" @bind-Value="Form.EarnedPvpShips" aria-describedby="@field.Help" /></Control>
         </SettingField>
-        <SettingField Label="Nullsec PvP roams"
-                      Help="Allows eligible armed pilots to hunt targets while traveling in nullsec.">
+        <SettingField Label="Lowsec and nullsec PvP roams"
+                      Help="Let armed pilots hunt in lowsec and nullsec. Lowsec patrols need a legal target to open fire.">
             <Control Context="field"><InputCheckbox id="@field.Input" @bind-Value="Form.RoamingPvp" aria-describedby="@field.Help" /></Control>
         </SettingField>
-        <SettingField Label="Independent nullsec expeditions"
-                      Help="Lets eligible bots travel to work in reachable nullsec systems and return to an accessible station.">
+        <SettingField Label="Independent lowsec and nullsec expeditions"
+                      Help="Let pilots travel from home to hunt or rat in nullsec, or hunt in lowsec when nullsec is out of reach.">
             <Control Context="field"><InputCheckbox id="@field.Input" @bind-Value="Form.NullsecExpeditions" aria-describedby="@field.Help" /></Control>
         </SettingField>
         <SettingField Label="Faction warfare patrols"
-                      Help="Lets eligible bots stage and contest suitable complexes at reachable Frontlines in either empire warzone.">
+                      Help="Let up to two pilots per faction contest complexes at each reachable Frontline in either empire warzone.">
             <Control Context="field"><InputCheckbox id="@field.Input" @bind-Value="Form.MilitiaPatrols" aria-describedby="@field.Help" /></Control>
         </SettingField>
         <SettingField Label="Persistent roaming gangs"
-                      Help="Allows eligible nullsec pilots to assemble coordinated gangs using their existing ships.">
+                      Help="Let pilots based in lowsec and nullsec form gangs and rally their own ships from nearby stations.">
             <Control Context="field"><InputCheckbox id="@field.Input" @bind-Value="Form.RoamingGangs" aria-describedby="@field.Help" /></Control>
         </SettingField>
         <SettingField Label="Roaming gang size (3–6)"
@@ -151,8 +151,8 @@
                       Help="Chance per eligible departure to start a roam or independent roaming expedition. Also used for gang formation.">
             <Control Context="field"><InputNumber id="@field.Input" @bind-Value="Form.RoamPercent" aria-describedby="@field.Help" /></Control>
         </SettingField>
-        <SettingField Label="Combat fits among generated nullsec pilots (%)"
-                      Help="Share of new nullsec pilots generated with combat fits.">
+        <SettingField Label="Combat fits for new lowsec and nullsec pilots (%)"
+                      Help="Share of new traffic pilots selected for combat fits where patrols are enabled.">
             <Control Context="field"><InputNumber id="@field.Input" @bind-Value="Form.GeneratedCombatPercent" aria-describedby="@field.Help" /></Control>
         </SettingField>
         <SettingField Label="Regional conflicts"

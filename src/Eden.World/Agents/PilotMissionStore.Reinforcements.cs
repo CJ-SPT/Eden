@@ -112,7 +112,13 @@ internal sealed partial class PilotMissionStore
         profile.Definition.Waves[wave].Trigger == MissionWaveTrigger.RoomArrivalDelay;
 
     private static bool IsIndependentWave(MissionWave wave) =>
-        wave.Trigger is MissionWaveTrigger.RoomArrivalDelay or MissionWaveTrigger.NpcHealthThreshold or MissionWaveTrigger.NpcDestroyed;
+        wave.Trigger
+            is MissionWaveTrigger.RoomArrivalDelay
+                or MissionWaveTrigger.NpcHealthThreshold
+                or MissionWaveTrigger.NpcDestroyed
+                or MissionWaveTrigger.ContainerApproach
+                or MissionWaveTrigger.ContainerLooted
+                or MissionWaveTrigger.NpcApproach;
 
     internal static bool WaveStarted(WorldAction world, SavedMission mission, MissionProfile profile, int wave) =>
         IsIndependentWave(profile.Definition.Waves[wave])

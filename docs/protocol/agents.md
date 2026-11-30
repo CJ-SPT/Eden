@@ -2,6 +2,414 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## QA mission picker
+
+Build 3662168's `evemissions/client/qa_tools.pyj` calls `agentMgr.GetPlausibleMissionIDs(agentID)` at offset 12 in
+`_select_mission`. The picker iterates the integer IDs at offsets 94–107, looks up each mission in its client catalog,
+and opens the selection window. Choosing a mission invokes the separate `/agent … offer …` command at offsets 196–219.
+The pinned archive hash is recorded in the [client RPC inventory](../client-routes/README.md).
+
+Eden exposes the picker to selected pilots on accounts with the QA role. The reply is a Python list of distinct,
+ordered catalog mission IDs. It shares the offer pool for ordinary, fixed-location event, militia, and storyline agents
+at the agent's catalog level. Division, faction, eligibility, chain-entry and resident-world filters apply as they do to
+ordinary offers. Unknown NPC agents and agents outside these pools have an empty list. The query reads the catalog and
+leaves the journal untouched. Special career, epic arc, research, and Paragon flows retain their own selectors. The
+separate client slash command remains outside this route.
+
+EVE.js **261108.1** uses an agent-scoped candidate list in `agentMgrService.js` and `missionAuthority.js`
+(SHA-256 prefixes `34544351a7ad` and `969438da8440`). [EVE University agent categories](https://wiki.eveuniversity.org/Agents)
+
+## Cargo drops on NPC destruction — November 29, 2026
+
+An authored spawn group can set `lootInContainer` alongside a positive `lootTypeId` and `lootQuantity`. Groups in the
+same wave with the same authored loot item share the existing last-survivor rule. The final eligible NPC leaves its
+normal wreck and a separate cargo container at the destruction position. Other groups in the wave can stay alive.
+The `lootEachMember` option retains per-member drops. The direct-to-pilot cargo mode is mutually exclusive with
+container drops.
+
+The kill and its cargo container commit together. The container uses ordinary cargo-container access and transfer
+rules, with the issuing mission pilot as the owner. It expires at the earlier of the mission deadline and the
+normal two-hour cargo-container lifetime. The resident simulation and SQL fallback share the settlement logic.
+
+### Automated validation
+
+The exact `MissionHealthWaveTests.FinalEligibleKillPlacesOneSeparateCargoContainerAcrossCheckpoint` case passed
+in 8.51 seconds after a clean 6.31-second build. It uses a synthetic encounter to test last-eligible-kill behavior,
+rollback, checkpoint reload, the separate wreck and container, and cargo transfer. The solution build took 0.72 seconds
+with zero warnings or errors. All 64 affected tests passed in 26.63 seconds across `MissionHealthWaveTests`,
+`MissionRetrievalTests`, `JettisonTests`, `WreckTests`, and `PublicLootCreationTests`. All 17 Python catalog and
+formatting policy cases passed. `tools/Format.ps1 -Check` and `git diff --check` passed.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
+## Smuggler Interception — November 29, 2026
+
+Six additions complete the eight build-3662168 entries in this family. Each mission asks for ten Militants, type
+25373, from two transport ships. The level-one and level-three Serpentis encounters supply ten in each transport
+wreck, as reported by players. The remaining variants use Eden's shared rule for a single shipment in the final
+transport wreck. The level-three Serpentis gates use native ship type list 451.
+
+| Record | Faction and level | Dungeon | Required combat |
+| --- | --- | --- | --- |
+| 2541 | Serpentis 1 | 969 | Both transports and three destroyers |
+| 2543 | Serpentis 3 | 973 | Both transports and six escorts in the final pocket |
+| 2544 | Angel 4 | 975 | All 21 first-pocket ships, then both transports and six escorts |
+| 2545 | Blood Raider 1 | 968 | Both transports and five escorts |
+| 2547 | Guristas 3 | 972 | All 20 first-pocket ships, then the two transports, battlecruiser, and ten reinforcements |
+| 2548 | Blood Raider 4 | 974 | All 20 first-pocket ships, then both transports and ten escorts |
+
+Level-one Serpentis spawns two four-frigate groups when a ship approaches either living transport. The source
+reports give the arrival trigger and reinforcement positions. Eden uses the native 15 km acquisition value for
+the approach threshold. Level-one Blood Raider reinforcements respond to initial shield damage on either of the two
+optional patrol destroyers. Damage to identically typed convoy escorts leaves the patrol wave pending. The EVE.js
+Blood Raider capture infers a timer and a pickup beside the superstructure from separated log events. Eden uses
+the observed destroyer attack and transport wreck rules from the player reports.
+[Serpentis revision 231155](https://wiki.eveuniversity.org/Smuggler_Interception_(Serpentis)_(Level_1)) ·
+[Blood Raider revision 191940](https://wiki.eveuniversity.org/Smuggler_Interception_(Blood_Raiders)_(Level_1)) ·
+[Blood Raider firsthand report](https://eve-survival.org/wikka.php?show_comments=1&wakka=SmugglerInterception1br) ·
+[EVE.js pack revisions](#mission-layout-corrections--november-9-2026)
+
+The Guristas level-three sequence follows the detailed 2014 playthrough. In the first pocket, damage the
+Mortifier's armor and then the armor of any reinforcement Silencer to bring in the two groups. In the final
+pocket, hull damage to the Assaulter brings in ten required enemies. Their destruction brings in an optional
+Mortifier and Inferno. At 30% armor, the Inferno can bring in four more optional cruisers. Later reports give
+different rosters and completion conditions. Eden uses one documented branch at the pinned room-local anchors.
+[Guristas revision 214690](https://wiki.eveuniversity.org/Smuggler_Interception_(Guristas_Pirates)_(Level_3)) ·
+[Guristas dated walkthrough](https://eve-survival.org/?wakka=SmugglerInterception3gu)
+
+The level-four Blood Raider roster follows the detailed EVE-Survival report. Both level-four reports agree on
+the full first-pocket clear and the final transport group. The level-three Serpentis objective uses the middle
+group. Eden uses its shared NPC acquisition and incidental loot behavior for all six additions.
+[Serpentis level-three report](https://eve-survival.org/?wakka=SmugglerInterception3se) ·
+[Angel level-four report](https://wiki.eveuniversity.org/Smuggler_Interception_(Angel_Cartel)_(Level_4)) ·
+[Blood Raider level-four report](https://eve-survival.org/?wakka=SmugglerInterception4br)
+
+The flight session matches pending approach targets against visible NPC contacts. The resident mission store checks
+the current positions of the owner and live targets before committing the new groups. Health events can target a
+source group by saved NPC slot. Approaches and qualifying damage settle with the spawned wave, and persisted
+membership guards against duplicate reinforcements after checkpoint reload.
+
+### Automated validation
+
+The exact feature build took 9.53 seconds with no warnings or errors. All **16 focused cases passed in 22.67 seconds**.
+The filters used the following methods in `Eden.Protocol.Tests.Agents`.
+
+- `MissionContentTests.SmugglerInterceptionUsesPinnedGatesAndCompletesAfterItsConvoy`
+- `MissionContentTests.SmugglerInterceptionSerpentisPatrolsRespondToLiveTransportProximity`
+- `MissionContentTests.SmugglerInterceptionBloodRaidersReinforceOnTheFirstHitToEitherOptionalDestroyer`
+- `MissionContentTests.SmugglerInterceptionGuristasReinforcementsTrackHealthAndClearanceAcrossCheckpoint`
+- `MissionHealthWaveTests.NpcHealthWaveOnlyTriggersForTheSelectedGroupIncludingOnLethalDamage`
+- `MissionContentTests.ExpandedContentLoadsEveryDefinitionAndCorrectsNuisanceFactionRosters`
+- `MissionContentTests.CargoDeliveryBloodPatrolTriggersOnlyNearTheWarehouse`
+
+The cases verify pickup from both wrecks where authored, ten-unit turn-in, gate passage and clearance, group-only
+damage and rollback, and progress across checkpoints. Three identical warmed flight updates outside the transport
+boundary used zero SQL commands, database connections, or fitting rebuilds. The 39 Python policy cases passed.
+Fresh read-only catalog exports reproduced all three artifacts in 4.46 seconds. The fixture adds 16 types and
+75 source records.
+
+The solution build took 0.73 seconds with no warnings or errors. The affected .NET suite passed all **256 cases
+in 202.28 seconds**. It covered `MissionGateTests`, `MissionGateAccessTests`, `MissionLayoutTests`,
+`MissionSpawnClearanceTests`, `MissionReinforcementTests`, `MissionHealthWaveTests`, `MissionRetrievalTests`,
+`MissionEncounterTests`, `MissionStructureTests`, `CombatAnomalyTests`, `IdleAnomalyFrameTests`, and the
+Smuggler Interception methods in `MissionContentTests`. The filter also included the Cargo Delivery proximity,
+Attack of the Drones checkpoint, expanded catalog, and shared combat objective cases in that class.
+`tools/Format.ps1 -Check` and `git diff --check` passed.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
+## Unauthorized Military Presence — November 29, 2026
+
+Ten build-3662168 `BasicKillMission` records bind to their own dungeons, transport hulls, and ten-unit cargo objectives.
+The transport wreck carries the native shipment. The mission requires the listed enemies and cargo at the agent.
+Native gate objects bind the room order. Angel level four locks its first gate until all seven entrance guards are
+destroyed. The Gallente level-one gates use default open access, and both combat pockets count toward completion.
+
+| Record | Faction and level | Dungeon | Required combat | Cargo |
+| --- | --- | --- | --- | --- |
+| 2389 | Guristas 1 | 943 | Transport after the final-pocket trigger | Militants |
+| 2392 | Gallente 1 | 945 | All 25 ships across both combat pockets | Marines |
+| 2395 | Ammatar 2 | 940 | Transport and six escorts | Marines |
+| 2396 | Angel 2 | 873 | Timed transport and six escorts | Militants |
+| 2397 | Blood Raider 2 | 939 | Transport and six escorts | Militants |
+| 2399 | Serpentis 3 | 953 | Transport | Militants |
+| 2402 | Blood Raider 4 | 902 | Timed transport and ten escorts | Militants |
+| 2403 | Angel 4 | 961 | Seven entrance guards, then the transport and eleven escorts | Militants |
+| 2404 | Gallente 4 | 960 | Transport and twelve escorts | Marines |
+| 2405 | Caldari 4 | 959 | Two transports and thirteen escorts | Marines |
+
+The Guristas level-one roster uses the documented Invader and Saboteur death triggers. The two gates are open.
+The second trigger launches the required transport while its escort ships stay optional. The Serpentis level-three
+transport alone meets the combat requirement, consistent with the latest blitz report. Its spawn uses the pinned
+Solar Harvester anchor, about 90 km from entry, which carries the distinct convoy grouping.
+[Guristas dated reports](https://eve-survival.org/wikka.php?show_comments=1&wakka=UnauthorizedMilitaryPresence1gu) ·
+[Serpentis revision 231945](https://wiki.eveuniversity.org/Unauthorized_Military_Presence_(Serpentis))
+
+The level-two Angel convoy arrives 20 seconds after entering its pocket. Level-four Blood Raider reports describe a
+short delay. Eden models five seconds and keeps the reported optional force together at the Holy Dome. Those reports
+give the combined roster for that cluster. The level-four Angel gate follows the April 2026 report. Older pilots
+reported an unlocked gate. For Caldari level four, the original overview image separates the far transport cohort
+from nearer groups. Eden uses the later requirement to clear the whole cohort and its standard single shipment in
+the last transport wreck.
+[Level-two Angel revision 231149](https://wiki.eveuniversity.org/Unauthorized_Military_Presence_(Angel_Cartel)_(Level_2)) ·
+[Level-four Blood Raider report](https://wiki.eveuniversity.org/Unauthorized_Military_Presence_(Blood_Raiders)_(Level_4)) ·
+[Level-four Angel revision 230471](https://wiki.eveuniversity.org/Unauthorized_Military_Presence_(Angel_Cartel)_(Level_4)) ·
+[Caldari report](https://eve-survival.org/wikka.php?wakka=UnauthorizedMilitaryPresence4ca) ·
+[Caldari entrance overview](https://eve-survival.org/missions/militarypresence4ca-1.jpg) ·
+[Caldari transport overview](https://eve-survival.org/missions/militarypresence4ca-2.jpg)
+
+The Ammatar level-two and Gallente level-four cargo follows the pinned Marines objective and briefing. Some
+reports call the cargo Militants. The local EVE.js packs mark the family provisional. For example, the Blood
+Raider level-four pack chooses a Corpus Apostle carrier. Eden binds the reported Blood Raider Personnel Transport
+and uses the pinned encounter geometry. These variants use Eden's shared NPC acquisition and incidental loot rules.
+[Mission reports by faction](https://wiki.eveuniversity.org/Unauthorized_Military_Presence) ·
+[EVE.js pack revisions](#mission-layout-corrections--november-9-2026)
+
+Six other catalog rows remain unresolved. Mordu level one needs the transport base hull and Sabre damage trigger.
+Guristas level three needs its independent group attack and clear triggers. The remaining Amarr, Minmatar, and
+Caldari variants need rosters and objective evidence tied to their own dungeons.
+
+### Automated validation
+
+The final exact run matched 14 cases in `Eden.Protocol.Tests.Agents.MissionContentTests`. The feature build took
+11.51 seconds with zero warnings or errors. All 14 passed in 21.29 seconds.
+
+- `UnauthorizedMilitaryPresenceUsesPinnedGatesAndTransportWreckForTurnIn`
+- `UnauthorizedMilitaryPresenceGuristasReinforcementsStayLocalAndSurviveCheckpoint`
+- `UnauthorizedMilitaryPresenceTimedConvoyKeepsItsRoomArrivalDeadlineAcrossCheckpoint`
+- `ExpandedContentLoadsEveryDefinitionAndCorrectsNuisanceFactionRosters`
+
+The cases exercise the native gate sequence, required guards, wreck inventory and one-time payment for all ten
+records. The checkpoint cases verify the two convoy deadlines and room-local kill triggers. All 39 Python policy
+tests passed across the mission, catalog, and formatting suites. Re-export from the read-only catalog reproduced
+the manifest, audit, and fixture byte for byte in 4.10 seconds. The fixture added 101 types and 337 source records.
+
+The solution built with zero warnings or errors. All **234 affected .NET cases passed in 166.90 seconds**.
+The filter matched `MissionGateTests`, `MissionGateAccessTests`, `MissionLayoutTests`, `MissionSpawnClearanceTests`,
+`MissionReinforcementTests`, `MissionHealthWaveTests`, `MissionRetrievalTests`, `MissionEncounterTests`, and
+`MissionStructureTests`. It also matched the `MissionContentTests.UnauthorizedMilitaryPresence` prefix, the exact
+catalog load above, and `EveryNewCombatVariantHasWorkingObjectivesCargoAndExactlyOnceTurnIn`.
+`Format.ps1 -Check` and `git diff --check` passed.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
+## Cargo Delivery warehouse ambushes — November 29, 2026
+
+The build-3662168 catalog contains sixteen `BasicKillMission` records in eight exact encounter pairs. Each pair
+shares one ungated pocket, a named warehouse 38.89 km from the entry, and a native cargo objective. Acceptance
+seeds only the mission-owned warehouse. Retrieve its full shipment and return the required quantity to the agent.
+Buying the same commodity leaves the warehouse objective pending. [EVE-Survival blitz report](https://eve-survival.org/?wakka=CargoDeliveryBlitz)
+
+| Encounter | Mission records | Dungeon | Warehouse | Shipment |
+| --- | --- | --- | --- | --- |
+| Angel, level 1 | 2959, 2960 | 1982 | 576942 | 1 crate of Synthetic Oil (2652) |
+| Blood, level 1 | 2961, 2962 | 1983 | 577033 | 1 crate of Synthetic Oil (2652) |
+| Angel, level 2 | 2963, 2966 | 1984 | 576851 | 1 crate of Silicate Glass (2732) |
+| Blood, level 2 | 2964, 2965 | 1986 | 577215 | 1 crate of Silicate Glass (2732) |
+| Blood, level 3 | 2968, 2969 | 1987 | 577397 | 10 Spiced Wine (42) |
+| Serpentis, level 3 | 2967, 2970 | 1989 | 577852 | 10 Spiced Wine (42) |
+| Blood, level 4 | 2971, 2973 | 1988 | 577488 | 10 Quafe Ultra (12865) |
+| Serpentis, level 4 | 2972, 2974 | 1990 | 669019 | 10 Quafe Ultra (12865) |
+
+Eden uses a 15 km surface threshold for the two low-level Blood Raider patrols. The level-one report gives the
+distance, and the level-two report confirms an approach trigger in the same warehouse layout. The other six
+encounters trigger the warehouse ambush on the first successful transfer, including a partial transfer. Opening the
+warehouse leaves the ambush pending. The level-four Serpentis room also has three initial defenders. Its Chief
+Infantry casualty can bring in an independent wave before or after pickup.
+[Cargo Delivery reports by variant](https://wiki.eveuniversity.org/Cargo_Delivery) ·
+[Serpentis level-four player observations](https://eve-survival.org/wikka.php?show_comments=1&wakka=CargoDelivery4se)
+
+For Angel level one, Eden follows the 2026 pickup report. The older report describes an approach trigger. For
+Blood level four, the sources identify both Cleric and Friar destroyers, so either authored type can call the
+reinforcements. The eight named enemies keep their pinned display names. Eden selects reported base hulls where
+identified and compatible hulls for the other names. Blood level two uses the Corpii Diviner frigate for the
+reported Corpii Devoter slot. The pinned Devoter is a destroyer. The EVE.js security packs mark these entries
+provisional and model cargo from NPCs. The native warehouses and the pickup reports govern the Eden bindings.
+[Angel level-one report](https://wiki.eveuniversity.org/Cargo_Delivery_(Angel_Cartel)_(Level_1)) ·
+[Blood level-four report](https://wiki.eveuniversity.org/Cargo_Delivery_(Blood_Raiders)_(Level_4)) ·
+[EVE.js pack revisions](#mission-layout-corrections--november-9-2026)
+
+The resident transaction commits each trigger with its wave. The same transaction settles cargo, pickup progress, and
+the pickup ambush. Saved wave membership makes repeat approach and partial transfers idempotent across checkpoint
+reload. The warm mission view exposes pending approach points to the owner’s flight session and refreshes them after
+the commit. Combat progress can bring in optional reinforcements while the pilot retrieves cargo or leaves the pocket.
+
+### Automated validation
+
+`Test-Feature.ps1` built the affected project in 6.10 seconds with zero warnings or errors. All 26 focused cases passed
+in 30.41 seconds using these exact methods on `Eden.Protocol.Tests.Agents.MissionContentTests`.
+
+- `CargoDeliveryTakesPinnedWarehouseCargoAndTurnsInWithSurvivingGuards`
+- `CargoDeliveryBloodPatrolTriggersOnlyNearTheWarehouse`
+- `CargoDeliverySerpentisRespondsIndependentlyToPickupAndDefenderClear`
+- `CargoDeliveryPurchasedCargoLeavesTheWarehouseObjectivePending`
+- `CargoDeliveryAngelReinforcementsRespondToEitherReportedHullClassOnce`
+- `ExpandedContentLoadsEveryDefinitionAndCorrectsNuisanceFactionRosters`
+
+The cases cover all sixteen warehouse turn-ins, the 15 km flight boundary and cached point refresh, failed and
+partial transfers, checkpoints, each of the two level-two Angel trigger classes, and the level-four Serpentis waves
+in either order. All 22 mission policy, eight catalog policy, and nine formatting policy cases passed. The exporters
+reproduced the manifest, audit, and fixture byte for byte in 3.77 seconds. The fixture adds 34 types and 200 records.
+
+The four Blood Raider cases passed again in 13.78 seconds with an added check for three identical warm flight
+updates outside the patrol boundary. Those updates used zero SQL commands, database connections, or fitting rebuilds.
+
+The solution built in 10.81 seconds with zero warnings or errors. All **237 affected .NET cases passed in
+180.74 seconds**. The filter matched `MissionRetrievalTests`, `MissionReinforcementTests`, `MissionHealthWaveTests`,
+`MissionLayoutTests`, `MissionSpawnClearanceTests`, `MissionEncounterTests`, `MissionStructureTests`,
+`EpicArcDeliveryTests`, `EpicArcHackingTests`, `EpicArcProgressionTests`, `CombatAnomalyTests`, and
+`IdleAnomalyFrameTests`. It also matched the `MissionContentTests.CargoDelivery` prefix, the exact catalog load above,
+`EveryNewCombatVariantHasWorkingObjectivesCargoAndExactlyOnceTurnIn`, and
+`AttackOfTheDronesSpawnsOnlyTheDestroyedOpeningShipsWaveAcrossCheckpoint`. `Format.ps1 -Check` and `git diff --check` passed.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
+## Attack of the Drones — November 29, 2026
+
+Level-four mission 3060 uses dungeon 2022, room 14355 and entry 611858. The native `BasicKillMission` has no
+cargo objective. The encounter occupies one ungated, normal-space pocket. The client dungeon uses faction 500021.
+Its four opening anchors share NPC grouping 30914. Four separate groupings supply the reinforcement anchors.
+Every Eden spawn uses the Rogue Drone faction 500025.
+
+Each opening ship brings in its own reinforcement group when destroyed. The current UniWiki report calls for
+a full clear, consistent with December 2015 player reports of clearing all four groups to complete the mission.
+Earlier accounts describe using the position of an opening ship to select a particular reinforcement. The older
+EVE.js level-four security pack ties 3060 to the same dungeon and treats the roster and wave triggers as provisional.
+[UniWiki revision 223905](https://wiki.eveuniversity.org/Attack_of_the_Drones) ·
+[EVE-Survival report and player comments](https://eve-survival.org/?show_comments=3&wakka=AttackoftheDrones4) ·
+[EVE.js pack revisions](#mission-layout-corrections--november-9-2026)
+
+Pinned build-3662168 source record SHA-256 values are `a37c28dde20bd924584c0b1479c571b13e8c23b5b053bd2a328932c79869ce48`
+for mission 3060 and `81378ec0e989b94c642877a65638a2a8cd9241c9fb0bbd358b20679073e7bdff` for dungeon 2022.
+
+The pinned anchors carry the same trigger flag and supply no mapping from an opening ship to its reinforcement.
+Eden uses the associations below and selects compatible hulls from the reported roster. The four ships appear
+on arrival. Player reports describe a short opening delay without a duration. The modeled groups add ten
+battleships in total, consistent with the current UniWiki report.
+
+| Opening ship and anchor | Reinforcement anchor | Reinforcements |
+| --- | --- | --- |
+| Bomber Alvum, 611864 | 611866 | Three elite frigates and two battleships |
+| Bomber Alvum, 611879 | 611882 | Three destroyers and two battleships |
+| Defeater Alvatis, 611894 | 611899 | Three cruisers and three battleships |
+| Defeater Alvatis, 611910 | 611915 | Three battlecruisers and three battleships |
+
+An authored group can bind to a specific mobile anchor in its own room. A death trigger can select the zero-based
+spawn slot of one member of an earlier wave in the same room. The slot is part of the saved NPC, so ships with the
+same hull can cause different reinforcements in any kill order. The kill and new group commit together through the
+resident mission transaction. The saved wave membership guards against repeated spawns after checkpoint reload.
+
+### Automated validation
+
+`Test-Feature.ps1` built the feature in 6.24 seconds with zero warnings or errors. All six cases passed in 11.44
+seconds using these exact methods in `Eden.Protocol.Tests.Agents`.
+
+- `MissionContentTests.AttackOfTheDronesSpawnsOnlyTheDestroyedOpeningShipsWaveAcrossCheckpoint`
+- `MissionContentTests.ExpandedContentLoadsEveryDefinitionAndCorrectsNuisanceFactionRosters`
+- `MissionHealthWaveTests.NpcDeathWaveSourceSlotRequiresAnEarlierGuaranteedRoomLocalMember`
+- `MissionHealthWaveTests.MissionSpawnGroupAnchorMustReferenceAMobileAnchorInItsRoom`
+- `MissionReinforcementTests.CountedNpcDeathsSpawnIndependentWavesAcrossRollbackAndReopen`
+
+The mission test checks the four waves in nonsequential order, rollback, checkpoint reopen, anchor positions, all 26
+required kills and one-time payouts. The mission, catalog and formatting policy suites passed 22, eight and nine
+cases. Both exporters reproduced the manifest, support audit and fixture in 3.38 seconds against the installed
+read-only catalog. The fixture adds ten types and 34 source records.
+
+The solution built with zero warnings or errors. All **200 affected .NET cases passed in 132.29 seconds**.
+The filter matched `MissionReinforcementTests`, `MissionHealthWaveTests`, `MissionSpawnRuleTests`,
+`MissionSpawnClearanceTests`, `MissionLayoutTests`, `MissionEncounterTests`, `MissionGateTests`, `MissionStructureTests`,
+the `MissionContentTests.StopTheThief` method prefix, both exact `MissionContentTests` methods above, and
+`MissionContentTests.EveryNewCombatVariantHasWorkingObjectivesCargoAndExactlyOnceTurnIn`. The layout and spawn
+clearance tests use the authored anchor bindings when checking each wave. `Format.ps1 -Check` and `git diff --check` passed.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
+## Black Market Hub and Disgruntled Employee — November 29, 2026
+
+*The Black Market Hub* records 1236 and 1579 share level-three dungeon 325. Gate 673100 leads from lobby
+15374 to pocket 15376. Gate 673162 opens into pocket 15375 after all ten mercenary ships in the first combat
+pocket are destroyed. The four missile batteries and the final pocket's escorts are optional. The reports identify
+the Docked Bestower, pinned object 673146 (Stationary Bestower, type 17626), as the objective. Destroying it puts
+ten Small Sealed Cargo Containers (type 16044, 100 m³ total) in the mission-owned recovery container. The nearby
+Caldari Starbase Control Tower is independently destructible. Eden uses its usual aggression and wreck rules for
+incidental combat. The reports describe battery-specific aggro and missile drops with details that remain unverified.
+[UniWiki revision 205335](https://wiki.eveuniversity.org/The_Black_Market_Hub) ·
+[EVE-Survival report](https://eve-survival.org/wikka.php?wakka=BlackMarketHub3)
+
+*The Disgruntled Employee* records 921 and 2211 share level-one dungeon 229. Gate 96987 leads from lobby
+4465 to room 4464. The Ex-Employee (type 11594) is the required target. Two optional Rogue Drones use their own
+faction. Eden selects the recorded Infester Alvi and Belphegor Apis pair. Their pinned anchor is 15.54 km from the
+combat-room entry, while The Ex-Employee's anchor is 36.78 km away and has a 1 km acquisition range. Destroying
+The Ex-Employee is enough to satisfy the encounter objective.
+[UniWiki revision 209817](https://wiki.eveuniversity.org/The_Disgruntled_Employee) ·
+[EVE-Survival player report](https://eve-survival.org/wikka.php?show_comments=1&wakka=DisgruntledEmployee1)
+
+The pinned `killMission` payload matches in full within each pair. The exporter binds each reviewed encounter to
+both records and retains their own native briefing IDs. The provisional EVE.js level-one pack suggests a full clear
+for The Disgruntled Employee. Both player reports identify the named frigate as the sole completion target. The
+provisional level-three pack assigns Black Market Hub's cargo to a Mercenary Commander. Both published
+walkthroughs recover it from the Docked Bestower.
+[EVE.js pack revisions](#mission-layout-corrections--november-9-2026)
+
+### Automated validation
+
+`Test-Feature.ps1` matched five cases using exact filters in `Eden.Protocol.Tests.Agents.MissionContentTests`.
+The feature build took 13.54 seconds with zero warnings or errors. All five cases passed in 13.43 seconds.
+
+- `BlackMarketHubReleasesItsCargoAfterDestroyingTheBestower`
+- `DisgruntledEmployeeRequiresItsNamedTargetBehindTheGateAcrossCheckpoint`
+- `ExpandedContentLoadsEveryDefinitionAndCorrectsNuisanceFactionRosters`
+
+The cases check locked gate access, optional enemies, rollback, recovery through a checkpoint, and exactly-once
+turn-in. The mission, catalog and formatting Python policies passed 22, 8 and 9 cases. Both exporters reproduced the
+manifest, support audit and fixture in 3.34 seconds against the installed read-only catalog. The fixture adds 13 types
+and 61 source records.
+
+The solution build took 13.78 seconds with zero warnings or errors. All **211 affected .NET cases passed in
+142.87 seconds**. The filter matched classes `MissionGateTests`, `MissionGateAccessTests`, `MissionLayoutTests`,
+`MissionStructureTests`, `MissionRetrievalTests` and `MissionEncounterTests`, the three exact methods above and
+`MissionContentTests.EveryNewCombatVariantHasWorkingObjectivesCargoAndExactlyOnceTurnIn`. The shared cargo
+test locates the recovery container from the mission site so it also covers the Bestower as the second destructible
+structure. `Format.ps1 -Check` and `git diff --check` passed.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
 ## War Situation — November 29, 2026
 
 The two level-four Minmatar Security stages are 1384 → 1388. The pinned `BasicKillMission` rows name
@@ -1361,7 +1769,7 @@ catalog binds that report's mission ID 3060 to dungeon 2022. The EVE.js level-fo
 provisional. Its server `dungeonUniverseSiteService.js`, SHA-256
 `9e2e62853ea4a9fb7eb36bb185c8df88ce151ab443cc3eba8004ff19f9ffeba6`, publishes entity destruction before wave
 clear and supports a source-wave prerequisite. The regression uses a synthetic encounter to exercise casualty
-counting. Catalog admission for mission 3060 remains open.
+counting. [Attack of the Drones](#attack-of-the-drones--november-29-2026) now uses the slot-based trigger in the supported catalog.
 [Attack of the Drones report, UniWiki revision 223905](https://wiki.eveuniversity.org/index.php?title=Attack_of_the_Drones&oldid=223905)
 
 **Automated validation**

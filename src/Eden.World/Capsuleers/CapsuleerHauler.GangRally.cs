@@ -26,16 +26,12 @@ internal sealed partial class CapsuleerHauler
                 Pilot.SystemId,
                 (HullClass)Pilot.ShipGroupId,
                 RoamingGangRules.MaximumRallyJumps,
-                avoided
+                avoided,
+                allowHighSecurity: false
             );
             foreach (var (system, _) in nearby.Systems.OrderBy(stop => stop.Jumps).ThenBy(stop => stop.SystemId))
             {
-                if (
-                    !policy.CanWork(catalog.Definitions, system)
-                    || !CapsuleerTrafficRoutes.IsNullsec(catalog.Definitions, system)
-                    || nearby.PathTo(system, (ulong)pilotId) is not { } path
-                    || path.Any(next => !CapsuleerTrafficRoutes.IsNullsec(catalog.Definitions, next))
-                )
+                if (!policy.CanWork(catalog.Definitions, system) || nearby.PathTo(system, (ulong)pilotId) is not { } path)
                 {
                     continue;
                 }

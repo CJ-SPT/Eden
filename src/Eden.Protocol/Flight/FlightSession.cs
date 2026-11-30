@@ -1725,6 +1725,8 @@ internal sealed partial class FlightSession(
                 return AlignTo(align.Position);
             case FlightCommand.ApproachBookmark bookmark:
                 return ApproachBookmark(bookmark);
+            case FlightCommand.GoToPoint point when InBallpark && Pilot.Position is { } origin:
+                return GoToPoint(origin, point.Position);
             case FlightCommand.Heading(var x, var y, var z):
                 if (!_navigation.SetHeading(x, y, z))
                 {
@@ -1817,8 +1819,15 @@ internal sealed partial class FlightSession(
         {
             return Follow(target, 0, orbit: false);
         }
-        var point = bookmark.Position;
-        _navigation.GoToPoint(position, point);
+        return GoToPoint(position, bookmark.Position);
+    }
+
+    private PilotCallResult GoToPoint(SpacePosition origin, SpacePosition point)
+    {
+        if (!_navigation.GoToPoint(origin, point))
+        {
+            return PilotCallResult.Unsupported;
+        }
         Update(new DestinyCommand.GotoPoint(Pilot.ShipId, point.X, point.Y, point.Z));
         Update(new DestinyCommand.SetSpeedFraction(Pilot.ShipId, _navigation.SpeedFraction));
         return PilotCallResult.None;

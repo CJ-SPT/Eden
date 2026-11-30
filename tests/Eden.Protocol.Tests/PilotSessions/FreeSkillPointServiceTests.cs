@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Eden.Data.World.Inventory;
+using Eden.Data.World.Skills;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Redemption;
@@ -22,6 +23,55 @@ namespace Eden.Protocol.Tests.PilotSessions;
 
 public sealed class FreeSkillPointServiceTests(ITestOutputHelper output)
 {
+    [Theory]
+    [InlineData(1, "SkillInQueueOverAlphaSpTrainingSize")]
+    [InlineData(5, "SkillInQueueRequiresOmegaCloneState")]
+    public void AlphaQueueActivationReturnsTheNativeErrorAndAllowsAPausedSave(int level, string errorName)
+    {
+        const int skill = 3327;
+        const long pilot = FreePointTestData.Pilot;
+        var clock = CalendarTestData.Clock();
+        using var db = FreePointTestData.Create(clock);
+        using LiveWorld live = new(new(db.Path), clock, _ => { });
+        using (var setup = live.Economy.Begin(new(pilots: [pilot])))
+        {
+            setup.Set<PilotSkill>().Find(pilot, skill)!.Points = TrainedSkill.PointsForLevel(1, level - 1);
+            if (level == 1)
+            {
+                PilotTrainingStore.CreditSilentFreePoints(setup, pilot, TrainingRules.MaximumAlphaPoints);
+            }
+            setup.Commit();
+        }
+        using CourierServiceTests.Client client = new(db, clock, RedemptionTests.Account);
+        client.Refresh();
+        client.Context.Notifications.Clear();
+        Dictionary<long, object?> queue = new() { [0] = new object?[] { (long)skill, (long)level } };
+
+        var error = Assert.IsType<PilotCallResult.NamedFailure>(Save(activate: true));
+        Assert.Equal(errorName, error.Name);
+        var values = BlueRead.Fields(BlueMarshal.Decode(BlueMarshal.Encode(error.Values)));
+        if (level == 1)
+        {
+            Assert.Equal(TrainingRules.MaximumAlphaPoints, values["limit"]);
+        }
+        else
+        {
+            Assert.Empty(values);
+        }
+        var training = FreePointTestData.Training(db);
+        Assert.Empty(training.Advance(pilot).Queue);
+        Assert.Empty(training.History(pilot, 10));
+        Assert.Empty(client.Context.Notifications.OfType<SkillQueueSaved>());
+
+        Assert.Same(PilotCallResult.None, Save(activate: false));
+        var saved = Assert.Single(training.Advance(pilot).Queue);
+        Assert.Equal(new TrainingTarget(skill, level), saved.Target);
+        Assert.Null(saved.StartTime);
+        Assert.Null(saved.EndTime);
+
+        PilotCallResult Save(bool activate) => client.Call("SaveNewQueue", [queue], "@skills", new() { ["activate"] = activate });
+    }
+
     [Fact]
     public void QueueSnapshotPublishesExternallyRemovedSkillsBeforeAcknowledgingTheRevision()
     {

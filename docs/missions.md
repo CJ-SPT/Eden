@@ -2,11 +2,11 @@
 
 [Documentation index](README.md) / [Implementation and validation record](protocol/agents.md#supported-mission-content-expansion--november-9-2026)
 
-The build-3662168 audit admits **959 definitions**. That includes **118 combat encounters, 196 ordinary deliveries, 92 delivery
+The build-3662168 audit admits **996 definitions**. That includes **155 combat encounters, 196 ordinary deliveries, 92 delivery
 storylines, four trade storylines, 50 Data Center missions, 30 mining definitions, 41 Paragon hull exchanges, five R&D bonus
 missions, 16 militia encounters, 180 career stages, and 227 epic arc stages**.
 The [complete catalog audit](data/mission-support-3662168.csv) lists all **2,892** records and explains why the other
-**1,933** are blocked. Militia missions use their own [enlistment and offer rules](protocol/faction-warfare.md).
+**1,896** are blocked. Militia missions use their own [enlistment and offer rules](protocol/faction-warfare.md).
 
 Ordinary offers with a base ISK reward include a timed bonus of **50% of the quoted base reward** for turn-in within **six hours of acceptance**.
 The base reward remains available after that window. Existing saved offers keep their original rewards.
@@ -114,6 +114,8 @@ offer slots as their older counterparts. [Pirate-agent mining variants](protocol
 | Dread Pirate Scarlet | Both catalog templates, level 4, same reviewed dungeon | 2 |
 | Stop the Thief | Mercenaries, levels 2–4 | 3 |
 | War Situation | Amarr targets, two level-four Minmatar Security stages | 2 |
+| The Black Market Hub | Mercenaries, two level-three catalog variants | 2 |
+| The Disgruntled Employee | Mixed mercenary and drone pocket, two level-one catalog variants | 2 |
 | The Spy Stash | Guristas, level 3 | 1 |
 | The Hidden Stash | Angel, Blood, Guristas, Sansha, Serpentis; levels 1 and 2 | 10 |
 | Duo of Death | Angel, Blood, Guristas, Sansha, Serpentis; levels 3 and 4 | 10 |
@@ -125,7 +127,10 @@ offer slots as their older counterparts. [Pirate-agent mining variants](protocol
 | The Score | Angel and Guristas level 1, Blood and Serpentis level 2, Guristas level 3 | 5 |
 | The Roving Rogue Drones and The Drone Infestation | Level 1 | 2 |
 | Rogue Drone Harassment | Levels 2 and 3, four templates per level | 8 |
-| Smuggler Interception | Angel and Sansha level 2 | 2 |
+| Attack of the Drones | Rogue Drones, level 4 | 1 |
+| Cargo Delivery | Angel levels 1–2, Blood levels 1–4, Serpentis levels 3–4 | 16 |
+| Unauthorized Military Presence | Levels 1–4 across seven factions | 10 |
+| Smuggler Interception | Eight faction variants across levels 1–4 | 8 |
 
 Avenge a Fallen Comrade requires destruction of the **Habitat** in the Angel, Guristas, Serpentis and level-two DED pockets; guards are optional and no cargo is required. Level-one DED instead requires all six DED soldiers. Each variant retains its empty entrance room and acceleration gate. The remaining variants with unverified reinforcement triggers stay blocked. See the [evejs comparison and validation](protocol/agents.md#avenge-a-fallen-comrade--november-14-2026).
 
@@ -162,7 +167,7 @@ variants require all five final battlecruisers. Earlier defenders can survive in
 
 The level-three Guristas Score locks the second gate behind the first combat pocket's guards. The four ships
 at the radio telescope complete the final objective. The Drone Infestation requires destroying its Drone Silo.
-In both Smuggler Interception variants the last of two destroyed transports drops ten Militants for turn-in.
+In both level-two Smuggler Interception variants the last of two destroyed transports drops ten Militants for turn-in.
 [Encounter evidence and validation](protocol/agents.md#mission-gap-expansion--november-22-2026)
 
 The level-four Mordus Headhunters requires clearing the first combat pocket to open the second gate. The final objective
@@ -180,6 +185,11 @@ ship on grid if it has room. Otherwise the wreck holds the Reports. Return the R
 first combat pocket to unlock the inner gate, then destroy the General's Quarters and the remaining defenders.
 [War Situation encounter record](protocol/agents.md#war-situation--november-29-2026)
 
+In *The Black Market Hub*, destroy all ten mercenary ships in the first combat pocket to open the second gate.
+The four missile batteries can survive. Destroy the Docked Bestower in the final pocket and return its ten Small
+Sealed Cargo Containers. In *The Disgruntled Employee*, take the entrance gate and destroy The Ex-Employee.
+The two Rogue Drones can survive. [Encounter records](protocol/agents.md#black-market-hub-and-disgruntled-employee--november-29-2026)
+
 The Blood Raider Spies requires the six ships in the third group. Attack the Angel Hideout requires the Angel cruiser
 and its five escorts. The Seven's Brothel and Prison Facility each require a named leader and one bodyguard.
 [Encounter evidence](protocol/agents.md#reported-security-mission-targets--november-23-2026)
@@ -187,6 +197,24 @@ and its five escorts. The Seven's Brothel and Prison Facility each require a nam
 Rogue Drone Harassment locks the second gate until the initial combat pocket is clear. Level two requires the Wrecker Alvum
 in the final pocket. Level three uses the reported variant that requires the first two final groups, with the separate Bomber
 Alvum optional. [Encounter evidence](protocol/agents.md#rogue-drone-harassment--november-23-2026)
+
+In *Attack of the Drones*, each of the four opening ships brings in a separate reinforcement group. Destroy all four
+opening ships and their reinforcements to finish the mission. [Encounter record](protocol/agents.md#attack-of-the-drones--november-29-2026)
+
+In *Cargo Delivery*, take the shipment from the mission warehouse about 39 km from the warp-in and return it to the agent.
+The Blood Raider level-one and level-two patrols respond when your ship approaches. The other ambushes respond when you
+take cargo. The level-four Serpentis defenders are already on grid when you arrive. All combat is optional.
+[Encounter record](protocol/agents.md#cargo-delivery-warehouse-ambushes--november-29-2026)
+
+In *Unauthorized Military Presence*, recover ten Marines or Militants from the transport wreck and return them to the
+agent. Level-one Gallente requires both combat pockets. Level-four Angel requires clearing the entrance gate. In the
+level-two Angel and level-four Blood Raider variants, wait for the convoy to arrive after entering the transport pocket.
+[Encounter record](protocol/agents.md#unauthorized-military-presence--november-29-2026)
+
+In *Smuggler Interception*, recover ten Militants from the transport wrecks. Both level-four variants and level-three
+Guristas lock the second gate until the first combat pocket is clear. Approaching the level-one Serpentis transports
+or damaging a level-one Blood Raider patrol destroyer brings in optional reinforcements.
+[Encounter record](protocol/agents.md#smuggler-interception--november-29-2026)
 
 Eliminate the Stargate Campers requires defeating the DED patrol in a single normal-space pocket.
 The Small Armory and Ritualist Raids require clearing the ships guarding the second gate. Destroy the

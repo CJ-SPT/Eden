@@ -39,6 +39,8 @@ internal sealed class PilotCallContext(
 {
     public long AccountId { get; } = accountId;
     internal long SessionId { get; } = sessionId;
+    internal long? StartedTimestamp { get; init; }
+    internal string LanguageId { get; set; } = SessionLanguage.DefaultId;
     public long Roles { get; init; } = (long)PilotRole.Player;
     public AccountProfile Account { get; } = account;
     public IReadOnlyList<DockedPilot> Roster { get; set; } = roster;
@@ -225,9 +227,13 @@ internal sealed class PilotCallRouter(
                 return result;
             }
         }
-        return context.Selected && arguments is object?[] args
+        if (arguments is not object?[] args)
+        {
+            return PilotCallResult.Unsupported;
+        }
+        return context.Selected
             ? CallSelected(context, service, method, args, report, keywords)
-            : PilotCallResult.Unsupported;
+            : UnhandledClientRoutes.Reject(service, method, args, report);
     }
 
     private PilotCallResult CallSelected(
@@ -517,7 +523,7 @@ internal sealed class PilotCallRouter(
                 return result;
             }
         }
-        return PilotCallResult.Unsupported;
+        return UnhandledClientRoutes.Reject(service, method, args, report);
     }
 
     private static Dictionary<string, object?>? ServiceKeywords(Dictionary<string, object?>? keywords)

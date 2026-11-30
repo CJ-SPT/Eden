@@ -145,13 +145,15 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
     [InlineData(true, false, PvpGoalBlocker.Skills, false, true, false)]
     [InlineData(true, false, PvpGoalBlocker.Skills, false, true, true)]
     [InlineData(true, false, PvpGoalBlocker.Price, false, true, false)]
+    [InlineData(true, false, PvpGoalBlocker.None, false, false, false, true)]
     public async Task EstablishedPilotBuysItsFirstPvpFitFromBountiesAndKeepsItAfterReopen(
         bool remoteSupplier,
         bool progress,
         PvpGoalBlocker goalBlocker,
         bool fundedRefit,
         bool splitAsks,
-        bool withdrawStock
+        bool withdrawStock,
+        bool highsecHome = false
     )
     {
         const int incursus = (int)TechOneHullType.Incursus;
@@ -167,6 +169,7 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
         const int charge = CapsuleerAmmunitionSupplyRules.ChargeType;
         const int pirate = 30380;
         const int jitaTradeHub = 60003760;
+        const int lowsecObjective = 31000001;
         const long priceCents = MarketDefinitions.CentsPerIsk;
         const long openingCents = 100_000 * MarketDefinitions.CentsPerIsk;
         bool blockedGoal = goalBlocker != PvpGoalBlocker.None;
@@ -196,6 +199,13 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
                     WHERE Dataset='client/solarsystemcontent' AND Key='30000141';
                 """
             );
+            if (highsecHome)
+            {
+                foreach (var (system, security) in new[] { (Home, 0.9), (lowsecObjective, 0.2) })
+                {
+                    TestCatalog.SetSystemSecurity(edit, system, security);
+                }
+            }
         }
 
         using CatalogDbContext catalog = new(fixture.Database.CatalogPath);
@@ -365,7 +375,7 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
             using (var work = live.Economy.Begin())
             {
                 var docked = ships.FindPilot(work, CapsuleerCommunityStore.MinerAccountId, pilotId)!;
-                Assert.True(CapsuleerIndustry.CanStagePvp(work, catalog, docked.SystemId));
+                Assert.Equal(!highsecHome, CapsuleerIndustry.CanStagePvp(work, catalog, docked.SystemId));
                 Assert.True(CapsuleerWorkHulls.CanLeaveShip(work, catalog, docked));
                 Assert.False(CapsuleerIndustry.HasPvpShip(work, pilotId, workShipId));
                 if (!fundedRefit)
@@ -509,6 +519,10 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
                 );
                 Assert.Equal(new[] { Home, listingStation.SolarSystemId }, tripPlan.Systems);
                 Assert.Equal(incursus, Assert.IsType<CapsuleerPvpFitGoal>(tripPlan.PvpShoppingFit).HullTypeId);
+                if (highsecHome)
+                {
+                    Assert.Equal(lowsecObjective, tripPlan.PvpExpeditionSystemId);
+                }
                 Assert.True(live.Economy.ActiveShip(pilotId, workShipId));
                 if (withdrawStock)
                 {
@@ -546,6 +560,7 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
                 Assert.Equal(departure.Kind, saved.Kind);
                 Assert.Equal(departure.DestinationStationId, saved.DestinationStationId);
                 Assert.Equal(departure.Systems, saved.Systems);
+                Assert.Equal(departure.PvpExpeditionSystemId, saved.PvpExpeditionSystemId);
                 var plannedFit = Assert.IsType<CapsuleerPvpFitGoal>(departure.PvpShoppingFit);
                 var savedFit = Assert.IsType<CapsuleerPvpFitGoal>(saved.PvpShoppingFit);
                 Assert.Equal(plannedFit.HullTypeId, savedFit.HullTypeId);
@@ -749,7 +764,7 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
         var launched = Assert.IsType<HaulerObservation>(scheduler.Hauler(pilotId));
         Assert.Equal(PatrolKind.Roam, launched.Work.Ratting?.Patrol?.Kind);
         Assert.Equal(paidShipId, launched.Pilot.ShipId);
-        Assert.Equal(Home, launched.Pilot.SystemId);
+        Assert.Equal(highsecHome ? lowsecObjective : Home, launched.Pilot.SystemId);
         Assert.NotNull(launched.Pilot.Position);
         if (remoteSupplier)
         {

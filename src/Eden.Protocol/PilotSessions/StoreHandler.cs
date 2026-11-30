@@ -1,11 +1,15 @@
+using Eden.Gameplay.Inventory;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Serialization;
 
 namespace Eden.Protocol.PilotSessions;
 
 [Injectable]
-internal sealed class StoreHandler : IPilotCallHandler
+internal sealed class StoreHandler(IPlexVault vault) : IPilotCallHandler
 {
+    // Build 3662168 vgs.common.const.PLX_CURRENCY.
+    private const string PlexCurrency = "PLX";
+
     public PilotCallResult Call(
         PilotCallContext context,
         string service,
@@ -14,6 +18,16 @@ internal sealed class StoreHandler : IPilotCallHandler
         Dictionary<string, object?>? keywords
     )
     {
+        if (service == "vaultManager" && method == "get_account_balance")
+        {
+            return
+                arguments is object?[] currency
+                && currency is [string or byte[]]
+                && BlueRead.Text(currency[0]) == PlexCurrency
+                && keywords is null or { Count: 0 }
+                ? vault.Balance(context.AccountId)
+                : new PilotCallResult.Failure("Choose PLEX for the vault balance.");
+        }
         if (service != "storeManager" || method is not ("get_offers" or "get_products" or "get_categories"))
         {
             return PilotCallResult.Unsupported;

@@ -70,6 +70,13 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Agent missions and research
 
+- [QA mission picker](protocol/agents.md#qa-mission-picker)
+- [Cargo drops on NPC destruction](protocol/agents.md#cargo-drops-on-npc-destruction--november-29-2026)
+- [Smuggler Interception](protocol/agents.md#smuggler-interception--november-29-2026)
+- [Unauthorized Military Presence](protocol/agents.md#unauthorized-military-presence--november-29-2026)
+- [Cargo Delivery warehouse ambushes](protocol/agents.md#cargo-delivery-warehouse-ambushes--november-29-2026)
+- [Attack of the Drones](protocol/agents.md#attack-of-the-drones--november-29-2026)
+- [Black Market Hub and Disgruntled Employee](protocol/agents.md#black-market-hub-and-disgruntled-employee--november-29-2026)
 - [War Situation](protocol/agents.md#war-situation--november-29-2026)
 - [Tidings of Conflict](protocol/agents.md#tidings-of-conflict--november-29-2026)
 - [Like Drones to a Cloud](protocol/agents.md#like-drones-to-a-cloud--november-29-2026)
@@ -196,6 +203,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Autonomous capsuleers
 
+- [Lowsec and nullsec border patrols](protocol/capsuleers.md#lowsec-and-nullsec-border-patrols)
 - [Regional offensive shifts and sovereignty screens](protocol/capsuleers.md#regional-offensive-shifts-and-sovereignty-screens)
 - [Fleet attrition, replacement stock, and escorts](protocol/capsuleers.md#fleet-attrition-replacement-stock-and-escorts)
 - [Roaming gang rallies, scout commitment, and logistics](protocol/capsuleers.md#roaming-gang-rallies-scout-commitment-and-logistics)
@@ -312,6 +320,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Capital ships and jump logistics
 
+- [Ship fighter bay menu](protocol/capital-logistics.md#ship-fighter-bay-menu)
 - [Standup fighter tubes across operators](protocol/capital-logistics.md#standup-fighter-tubes-across-operators)
 - [Standard market Rhea acquisition](protocol/capital-logistics.md#standard-market-rhea-acquisition)
 - [Dreadnoughts and force auxiliaries](protocol/capital-logistics.md#dreadnoughts-and-force-auxiliaries)
@@ -342,6 +351,14 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Characters and skills
 
+- [Alpha skill queue activation errors](protocol/characters.md#alpha-skill-queue-activation-errors)
+
+- [Legacy owner and solar-system lookups](protocol/characters.md#legacy-owner-and-solar-system-lookups)
+- [Own appearance and QA account name](protocol/characters.md#own-appearance-and-qa-account-name)
+- [Fitting skill requirements](protocol/characters.md#fitting-skill-requirements)
+- [Pinned achievement rewards and account license gateway reads](protocol/characters.md#pinned-achievement-rewards-and-account-license-gateway-reads)
+- [Unclaimed achievement-reward read, November 29, 2026](protocol/characters.md#unclaimed-achievement-reward-read-november-29-2026)
+- [Character equipped-title gateway read, November 29, 2026](protocol/characters.md#character-equipped-title-gateway-read-november-29-2026)
 - [Docked progression items and skill queue refresh](protocol/characters.md#docked-progression-items-and-skill-queue-refresh)
 - [Clone jump station cache updates](protocol/characters.md#clone-jump-station-cache-updates)
 - [Owned ship-logo entitlements, November 29, 2026](protocol/characters.md#owned-ship-logo-entitlements-november-29-2026)
@@ -358,6 +375,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Personalization SKIN license reads, November 8, 2026](protocol/characters.md#personalization-skin-license-reads-november-8-2026)
 - [Pilot services subscription and checkout, November 8, 2026](protocol/characters.md#pilot-services-subscription-and-checkout-november-8-2026)
 - [Character biomass (November 6, 2026)](protocol/characters.md#character-biomass-november-6-2026)
+- [Activity rewards and character biomass](protocol/characters.md#activity-rewards-and-character-biomass)
 - [Ship Tree recent-skill lookup, November 15, 2026](protocol/characters.md#ship-tree-recent-skill-lookup-november-15-2026)
 - [Resident character, clone, and skill services](protocol/characters.md#resident-character-clone-and-skill-services)
 - [Neocom skill startup, November 11, 2026](protocol/characters.md#neocom-skill-startup-november-11-2026)
@@ -396,12 +414,15 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Chat, mail and contacts
 
+- [Help and Rookie Help chat](protocol/social.md#help-and-rookie-help-chat)
+- [Chat invitation declines](protocol/social.md#chat-invitation-declines)
 - [Calendar invite retention and retired mail participants](protocol/social.md#calendar-invite-retention-and-retired-mail-participants)
 - [Live organization mail and mailbox selection](protocol/social.md#live-organization-mail-and-mailbox-selection)
 - [Contact notification CSPA](protocol/social.md#contact-notification-cspa)
 - [Personal calendar invitation CSPA](protocol/social.md#personal-calendar-invitation-cspa)
 - [Personal mail CSPA](protocol/social.md#personal-mail-cspa)
 - [Mailing-list organization access](protocol/social.md#mailing-list-organization-access)
+- [Mailing-list folders after mail synchronization](protocol/social.md#mailing-list-folders-after-mail-synchronization)
 - [Corporation calendar events](protocol/social.md#corporation-calendar-events)
 - [Corporation chat MOTD](protocol/social.md#corporation-chat-motd-november-15-2026)
 - [Notepad and shared settings](protocol/social.md#notepad-and-shared-settings--november-14-2026)
@@ -457,6 +478,9 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [CONCORD criminal response, November 9, 2026](protocol/combat.md#concord-criminal-response--november-9-2026)
 - [Lowsec unlawful aggression penalties](protocol/combat.md#lowsec-unlawful-aggression-penalties)
 - [Bounty and activity SP ticks](protocol/combat.md#bounty-and-activity-sp-ticks)
+- [Native bounty combat-log notices](protocol/combat.md#native-bounty-combat-log-notices)
+- [Bounty wallet kill breakdown](protocol/combat.md#bounty-wallet-kill-breakdown)
+- [NPC bounty eligibility by owner](protocol/combat.md#npc-bounty-eligibility-by-owner)
 - [Silent bounty SP rewards, November 9, 2026](protocol/combat.md#silent-bounty-sp-rewards-november-9-2026)
 - [NPC bounty skill point rewards, November 9, 2026](protocol/combat.md#npc-bounty-skill-point-rewards-november-9-2026)
 - [NPC population template exclusion and resident spawn pools, November 8, 2026](protocol/combat.md#npc-population-template-exclusion-and-resident-spawn-pools-november-8-2026)
@@ -482,6 +506,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - <a id="npc-population-foundation"></a>[NPC population foundation](protocol/combat.md#npc-population-foundation)
 - <a id="persistent-security-status-from-pirate-kills"></a>[Persistent security status from pirate kills](protocol/combat.md#persistent-security-status-from-pirate-kills)
 - [Character kill rights](protocol/combat.md#character-kill-rights)
+- [Bulk target unlock](protocol/combat.md#bulk-target-unlock)
 - <a id="native-target-locking-november-2-2026"></a>[Native target locking, November 2, 2026](protocol/combat.md#native-target-locking-november-2-2026)
 - <a id="combat-calculation-groundwork-november-2-2026"></a>[Combat calculation groundwork, November 2, 2026](protocol/combat.md#combat-calculation-groundwork-november-2-2026)
 - <a id="saved-ship-health-november-2-2026"></a>[Saved ship health, November 2, 2026](protocol/combat.md#saved-ship-health-november-2-2026)
@@ -497,6 +522,16 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Compatibility and route audits
 
+- [Legacy directory, sovereignty and account reads](protocol/compatibility.md#legacy-directory-sovereignty-and-account-reads)
+- [Fleet, facility and QA state reads](protocol/compatibility.md#fleet-facility-and-qa-state-reads)
+- [Routes backed by existing Eden operations](protocol/compatibility.md#routes-backed-by-existing-eden-operations)
+- [Pinned client route recognition, November 29, 2026](protocol/compatibility.md#pinned-client-route-recognition-november-29-2026)
+- [Faction warfare map zone information, November 29, 2026](protocol/compatibility.md#faction-warfare-map-zone-information-november-29-2026)
+- [Corporation goal reward polling, November 29, 2026](protocol/compatibility.md#corporation-goal-reward-polling-november-29-2026)
+- [Pirate suppression threshold reads, November 29, 2026](protocol/compatibility.md#pirate-suppression-threshold-reads-november-29-2026)
+- [Structure paintwork solar-system read, November 29, 2026](protocol/compatibility.md#structure-paintwork-solar-system-read-november-29-2026)
+- [Restricted stargate system list, November 29, 2026](protocol/compatibility.md#restricted-stargate-system-list-november-29-2026)
+- [Ping service keepalive reply, November 29, 2026](protocol/compatibility.md#ping-service-keepalive-reply-november-29-2026)
 - [Module, fitting and combat audit](protocol/compatibility.md#module-fitting-and-combat-audit)
 - [Third emulator bug audit](protocol/compatibility.md#third-emulator-bug-audit)
 - [Second emulator bug audit](protocol/compatibility.md#second-emulator-bug-audit)
@@ -511,6 +546,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - <a id="gameplay-rejection-dialogs-november-2-2026"></a>[Gameplay rejection dialogs, November 2, 2026](protocol/compatibility.md#gameplay-rejection-dialogs-november-2-2026)
 
 ### Cooperative fleets
+
+- [Fleet Finder standing refresh](protocol/fleets.md#fleet-finder-standing-refresh)
 
 - [Fleet departure and bridge notifications](protocol/fleets.md#fleet-departure-and-bridge-notifications)
 - [Individual fleet invitation CSPA](protocol/fleets.md#individual-fleet-invitation-cspa)
@@ -529,9 +566,11 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Corporations
 
+- [Logout session role-mask clearing, November 29, 2026](protocol/social.md#logout-session-role-mask-clearing-november-29-2026)
 - [Corporation and alliance UI audit](protocol/corporations.md#corporation-and-alliance-ui-audit)
 - [Alliance contacts, applications and calendar audit](protocol/alliances.md#alliance-contacts-applications-and-calendar-audit)
 - [Corporation office asset search](protocol/corporations.md#corporation-office-asset-search)
+- [Corporation Asset Safety search](protocol/corporations.md#corporation-asset-safety-search)
 - [Corporation mail restrictions](protocol/corporations.md#corporation-mail-restrictions)
 - [Medal award notifications](protocol/corporations.md#medal-award-notifications)
 - [Corporation medals](protocol/corporations.md#corporation-medals)
@@ -559,6 +598,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Corporation offices and shared storage, November 6, 2026](protocol/corporations.md#corporation-offices-and-shared-storage-november-6-2026)
 - [Resident corporation services](protocol/corporations.md#resident-corporation-services)
 - [Corporation registry lifetime and application replies](protocol/corporations.md#corporation-registry-lifetime-and-application-replies)
+- [Corporate invite, wallet recipient and aggression lookups](protocol/corporations.md#corporate-invite-wallet-recipient-and-aggression-lookups)
 - [Update corporation with CEO skills](protocol/corporations.md#update-corporation-with-ceo-skills)
 - [Current recruitment filters and inbox notices](protocol/corporations.md#current-recruitment-filters-and-inbox-notices)
 - [Corporation contacts and standings, November 11, 2026](protocol/corporations.md#corporation-contacts-and-standings--november-11-2026)
@@ -740,6 +780,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Inventory and ship ownership
 
+- [Native dockable item, fitted-module and recovery fee reads](protocol/inventory.md#native-dockable-item-fitted-module-and-recovery-fee-reads)
 - [Ship insurance cancellation deadline](protocol/inventory.md#ship-insurance-cancellation-deadline)
 - [Corporation Market Deliveries withdrawal](protocol/inventory.md#corporation-market-delivery-withdrawal)
 - [Fitted ship repackaging](protocol/inventory.md#fitted-ship-repackaging)
@@ -774,6 +815,10 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Mining, industry and markets
 
+- [Market Order History status and dates](protocol/industry.md#market-order-history-status-and-dates)
+- [Station and System market ask tuples](protocol/industry.md#station-and-system-market-ask-tuples)
+
+- [Facility tax reads](protocol/industry.md#facility-tax-reads)
 - [CONCORD exchange location](protocol/industry.md#concord-exchange-location)
 - [Market delivery and industry job corrections](protocol/industry.md#market-delivery-and-industry-job-corrections)
 - [Packaged equipment and Metal Scraps reprocessing](protocol/industry.md#packaged-equipment-and-metal-scraps-reprocessing)
@@ -788,6 +833,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Remote manufacturing installation at NPC stations](protocol/industry.md#remote-manufacturing-installation-at-npc-stations)
 - [Remote settlement of personal NPC-station industry jobs](protocol/industry.md#remote-settlement-of-personal-npc-station-industry-jobs)
 - [Ranged personal buy orders](protocol/industry.md#ranged-personal-buy-orders)
+- [Ranged immediate market purchases](protocol/industry.md#ranged-immediate-market-purchases)
 - [Ship SKIN licenses from NPC loyalty stores](protocol/industry.md#ship-skin-licenses-from-npc-loyalty-stores)
 - [Mercoxit mining pollution clouds](protocol/industry.md#mercoxit-mining-pollution-clouds)
 - [Procurement and Marketing at remote stations](protocol/industry.md#procurement-and-marketing-at-remote-stations)
@@ -863,6 +909,15 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Navigation and travel
 
+- [Shared bookmark move notifications](protocol/navigation.md#shared-bookmark-move-notifications)
+- [Positional flight controls](protocol/navigation.md#positional-flight-controls)
+
+- [Keyboard steering](protocol/navigation.md#keyboard-steering)
+- [DED Agents Report](protocol/navigation.md#ded-agents-report)
+- [DED Deadspace Report](protocol/navigation.md#ded-deadspace-report)
+- [Corporation Asset Safety map](protocol/navigation.md#corporation-asset-safety-map)
+- [Native solar-system faction read](protocol/navigation.md#native-solar-system-faction-read)
+- [Personal agent and corporation map filters](protocol/navigation.md#personal-agent-and-corporation-map-filters)
 - [Fleet boosts during same-system translocation](protocol/navigation.md#fleet-boosts-during-same-system-translocation)
 - [Cynosural cycles and travel restrictions](protocol/navigation.md#cynosural-cycles-and-travel-restrictions)
 - [Faction Warfare map kills](protocol/navigation.md#faction-warfare-map-kills)
@@ -949,6 +1004,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Planetary industry
 
+- [QA planetary simulation verification](protocol/planetary.md#qa-planetary-simulation-verification)
 - [Customs access, tax quotes and transit routes](protocol/planetary.md#customs-access-tax-quotes-and-transit-routes)
 - [PI customs quantities and transfer refresh](protocol/planetary.md#customs-quantity-parsing-and-staged-transfer-refresh--november-16-2026)
 - [PI customs capacity and tax](protocol/planetary.md#customs-storage-and-tax-configuration--november-16-2026)
@@ -1117,6 +1173,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Sovereignty
 
+- [Recent sovereignty changes](protocol/sovereignty.md#recent-sovereignty-changes)
+- [Current sovereignty map data](protocol/sovereignty.md#current-sovereignty-map-data)
 - [Local Skyhook and resource system resolution](protocol/sovereignty.md#local-skyhook-and-resource-system-resolution)
 - [Sovereignty hub custody after corporation departure](protocol/sovereignty.md#sovereignty-hub-custody-after-corporation-departure)
 - [Sovereignty cleanup on alliance dissolution](protocol/sovereignty.md#sovereignty-cleanup-on-alliance-dissolution)
@@ -1144,6 +1202,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Startup and authentication
 
+- [Client session language](protocol/startup.md#client-session-language)
 - [Launcher credential deadlines](protocol/startup.md#launcher-credential-deadlines)
 - [Login location priming](protocol/startup.md#location-priming-before-character-selection-november-15-2026)
 - [Startup reconciliation and catalog warm-up](protocol/startup.md#startup-reconciliation-and-catalog-warm-up-november-15-2026)
@@ -1173,6 +1232,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - <a id="first-flight-acceptance-november-2-2026"></a>[First-flight acceptance, November 2, 2026](protocol/startup.md#first-flight-acceptance-november-2-2026)
 - <a id="two-pilots-in-jita-november-2-2026"></a>[Two pilots in Jita, November 2, 2026](protocol/startup.md#two-pilots-in-jita-november-2-2026)
 - <a id="character-logoff-to-selection-november-4-2026"></a>[Character logoff to selection, November 4, 2026](protocol/startup.md#character-logoff-to-selection-november-4-2026)
+- [Character logoff reset sequencing follow-up, November 29, 2026](protocol/startup.md#character-logoff-reset-sequencing-follow-up-november-29-2026)
 - <a id="client-requested-exit-logging-november-4-2026"></a>[Client-requested exit logging, November 4, 2026](protocol/startup.md#client-requested-exit-logging-november-4-2026)
 - [Resident launcher authentication](protocol/startup.md#resident-launcher-authentication-november-14-2026)
 

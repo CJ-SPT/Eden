@@ -46,6 +46,40 @@ public sealed class CapsuleerTrafficRoutesTests
     }
 
     [Fact]
+    public void RegionalPatrolUsesLowsecDetourAroundHighsecShortcut()
+    {
+        using Fixture fixture = new();
+        int low = FirstSystem + 1;
+        int firstGate = FirstSystem + 2;
+        int secondGate = FirstSystem + 4;
+        int nullsec = FirstSystem + 5;
+        fixture.AddStation(FirstStation, low);
+        fixture.AddStation(FirstStation + 1, nullsec);
+        fixture.AddStation(FirstStation + 2, FirstSystem);
+        fixture.Connect(low, FirstSystem);
+        fixture.Connect(FirstSystem, nullsec);
+        fixture.Connect(low, firstGate);
+        fixture.Connect(firstGate, secondGate);
+        fixture.Connect(secondGate, nullsec);
+        using CatalogDbContext catalog = new(fixture.Path);
+        int[] expected = [low, firstGate, secondGate, nullsec];
+        Assert.Equal(expected, Assert.Single(CapsuleerTrafficRoutes.RegionalRoutes(catalog, FirstStation)).Systems);
+        Assert.Equal(expected, CapsuleerTrafficRoutes.Roam(catalog, FirstStation, 42)!.Systems);
+        Assert.Null(CapsuleerTrafficRoutes.Roam(catalog, FirstStation + 2, 42));
+        CapsuleerPopulationPolicy policy = new();
+        Assert.Empty(
+            CapsuleerTrafficRoutes.RegionalRoutes(
+                catalog,
+                FirstStation,
+                policy with
+                {
+                    SystemAccess = policy.SystemAccess.Add(nullsec, CapsuleerRegionAccess.TransitOnly),
+                }
+            )
+        );
+    }
+
+    [Fact]
     public void ExpeditionPathsDiversifyAcrossSeedsAndReplanAroundObservedThreats()
     {
         using Fixture fixture = new();

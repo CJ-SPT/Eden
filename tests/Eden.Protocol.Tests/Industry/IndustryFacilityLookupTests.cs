@@ -1,4 +1,6 @@
+using Eden.Data.World.Economy;
 using Eden.Data.World.Structures;
+using Eden.Gameplay.Economy;
 using Eden.Gameplay.Industry;
 using Eden.Gameplay.Structures;
 using Eden.Infrastructure.Diagnostics;
@@ -157,6 +159,56 @@ public sealed class IndustryFacilityLookupTests
     }
 
     [Fact]
+    public void NativeFacilityTaxReadUsesTheResidentIndustryPriceAndSessionCorporation()
+    {
+        using Fixture f = new();
+        using var host = ServerServices.Build(new(f.Db.Path), f.Clock, liveWorld: true);
+        using var context = Context(f);
+        var handler = new IndustryHandler(f.Store);
+        long facility = f.Pilot.StationId;
+        long corporation = f.Pilot.CorpId;
+        using (var world = host.GetRequiredService<LiveWorld>().Economy.Begin())
+        {
+            world.Set<SavedEconomicPolicy>().Single().ChargeServiceCosts = false;
+            world.Commit();
+        }
+        Assert.Equal(0d, Assert.IsType<IndustryFacilityTaxReply>(Success(Call([facility, corporation]))).CorporationRate);
+        using (var world = host.GetRequiredService<LiveWorld>().Economy.Begin())
+        {
+            world.Set<SavedEconomicPolicy>().Single().ChargeServiceCosts = true;
+            world.Commit();
+        }
+
+        var reply = Assert.IsType<BlueInstance>(BlueMarshal.Decode(BlueMarshal.Encode(Success(Call([facility, corporation])))));
+        Assert.Equal("utillib.KeyVal", reply.Name);
+        var fields = BlueRead.Fields(reply.State);
+        Assert.Equal((double)EconomicRules.NpcFacilityTax, Assert.IsType<double>(fields["taxCorporation"]));
+        Assert.Equal(7, fields.Count);
+        foreach (
+            string name in new[]
+            {
+                "taxAlliance",
+                "taxStandingsHorrible",
+                "taxStandingsBad",
+                "taxStandingsNeutral",
+                "taxStandingsGood",
+                "taxStandingsHigh",
+            }
+        )
+        {
+            Assert.Null(fields[name]);
+        }
+        Assert.IsType<PilotCallResult.Failure>(Call([facility, corporation + 1]));
+        Assert.IsType<PilotCallResult.Failure>(Call([long.MaxValue, corporation]));
+        Assert.IsType<PilotCallResult.Failure>(Call([facility]));
+        Assert.IsType<PilotCallResult.Failure>(Call([facility, corporation], new() { ["taxCorporation"] = 0.1d }));
+        Assert.Empty(context.Notifications);
+
+        PilotCallResult Call(object?[] args, Dictionary<string, object?>? keywords = null) =>
+            handler.Call(context, "facilityManager", "GetFacilityTaxes", args, keywords);
+    }
+
+    [Fact]
     public void FacilityBatchObservesCurrentResidentStructureServicesAccessAndDestruction()
     {
         using Eden.Protocol.Tests.Structures.StructureTests.Fixture f = new(liveWorld: true);
@@ -166,9 +218,22 @@ public sealed class IndustryFacilityLookupTests
         f.Structures.DepositFuel(f.PilotId, structure.Id, f.Item(4051, 5000), 5000);
         f.Structures.SetServiceOnline(f.PilotId, structure.Id, module, true);
         var industry = f.Db.Services.GetRequiredService<IPilotIndustry>();
+        var pilot = f.Db.Store.FindPilot(1000001)!;
+        using PilotCallContext context = new(
+            1000001,
+            pilot.Account,
+            [pilot],
+            p => new(f.Db.Store, p, f.Clock, new(), []),
+            7,
+            SignedSettings.Empty
+        );
+        context.Select(pilot);
+        var handler = new IndustryHandler(industry);
         Assert.Equal(structure.Id, Assert.Single(industry.FacilitiesById(f.PilotId, [structure.Id])).Id);
+        Assert.IsType<IndustryFacilityTaxReply>(Success(ReadTaxes()));
         f.Structures.SetAccess(f.PilotId, structure.Id, false, [new(f.PilotId, false)]);
         Assert.Empty(industry.FacilitiesById(f.PilotId, [structure.Id]));
+        Assert.IsType<PilotCallResult.Failure>(ReadTaxes());
         f.Structures.SetAccess(f.PilotId, structure.Id, false, []);
         f.Structures.SetServiceOnline(f.PilotId, structure.Id, module, false);
         Assert.False(Assert.Single(industry.FacilitiesById(f.PilotId, [structure.Id])).Manufacturing);
@@ -180,6 +245,9 @@ public sealed class IndustryFacilityLookupTests
             action.Commit();
         }
         Assert.Empty(industry.FacilitiesById(f.PilotId, [structure.Id]));
+        Assert.IsType<PilotCallResult.Failure>(ReadTaxes());
+
+        PilotCallResult ReadTaxes() => handler.Call(context, "facilityManager", "GetFacilityTaxes", [structure.Id, (long)pilot.CorpId]);
     }
 
     private static PilotCallContext Context(Fixture f)

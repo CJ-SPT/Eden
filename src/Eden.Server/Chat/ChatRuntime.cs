@@ -203,6 +203,14 @@ internal sealed class ChatRuntime(
         }
     }
 
+    public void Decline(Guid connection, ChatRoom room, long inviter, ChatInviteDeclineReason reason)
+    {
+        lock (_gate)
+        {
+            Dispatch(_world.Decline(connection, room, inviter, reason));
+        }
+    }
+
     public IReadOnlyList<ChatRoom> SystemChannels(Guid session)
     {
         lock (_gate)

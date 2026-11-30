@@ -80,6 +80,13 @@ internal static class FlightRequestWire
             ),
             ("UpdateStateRequest", _) => new FlightCommand.RefreshState(),
             ("CmdGotoDirection", [double x, double y, double z]) => new FlightCommand.Heading(x, y, z),
+            ("CmdSteerDirection", [double x, double y, double z]) when keywords is null or { Count: 0 } => new FlightCommand.Heading(
+                x,
+                y,
+                z
+            ),
+            // Build 3662168 positional controls send three absolute solar-system coordinates.
+            ("CmdGotoPoint", [var x, var y, var z]) when keywords is null or { Count: 0 } => ReadPoint(x, y, z),
             ("CmdFollowBall" or "CmdOrbit", [long target, var distance]) when distance is double or long => new FlightCommand.Follow(
                 target,
                 Convert.ToDouble(distance),
@@ -90,5 +97,17 @@ internal static class FlightRequestWire
             ("CmdDock", [long station, long ship]) => new FlightCommand.Dock(station, ship),
             _ => null,
         };
+    }
+
+    private static FlightCommand.GoToPoint? ReadPoint(object? x, object? y, object? z)
+    {
+        try
+        {
+            return new(new(BlueRead.Number(x), BlueRead.Number(y), BlueRead.Number(z)));
+        }
+        catch (InvalidDataException)
+        {
+            return null;
+        }
     }
 }

@@ -325,16 +325,16 @@ public sealed partial class CorporationStorageTests
         var reply = Assert.IsType<PilotCallResult.Success>(
             client.CallService("corpmgr", "SearchAssets", [selector, (long?)category, (long?)group, (long?)type, minimumQuantity])
         );
-        var model = Assert.IsType<CorporationOfficeAssetSearchReply>(reply.Reply);
+        var model = Assert.IsType<CorporationAssetSearchReply>(reply.Reply);
         var descriptor = BlueRows.Descriptor([("locationID", BlueColumnType.Int64)]);
         var expected = new BlueConstructor(
             "carbon.common.script.sys.crowset.CRowset",
             [
                 descriptor,
-                model.Stations.Select(id => (object?)new BlueConstructor("blue.DBRow", [descriptor, new object?[] { (long)id }])).ToList(),
+                model.Locations.Select(id => (object?)new BlueConstructor("blue.DBRow", [descriptor, new object?[] { id }])).ToList(),
             ]
         );
         Assert.Equal(BlueMarshal.Encode(expected), BlueMarshal.Encode(reply.Reply));
-        return model.Stations.ToArray();
+        return model.Locations.Select(id => checked((int)id)).ToArray();
     }
 }

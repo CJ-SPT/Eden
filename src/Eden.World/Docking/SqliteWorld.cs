@@ -134,15 +134,17 @@ public sealed partial class SqliteWorld : IDockedWorld, IStationDocking, ISystem
         return transfer;
     }
 
-    public AccountProfile ReadAccount(long accountId)
+    public AccountProfile ReadAccount(long accountId) =>
+        FindAccount(accountId) ?? throw new InvalidOperationException("Account not found.");
+
+    public AccountProfile? FindAccount(long accountId)
     {
         if (LiveWorld.Find(_database.Path) is { } live)
         {
             return live.Economy.Inspect(world =>
-                world
-                    .Filter<Account>(a => a.Id == accountId)
-                    .Select(a => new AccountProfile(a.UserName, a.CreatedAt, a.CloneGrade))
-                    .Single()
+                world.Set<Account>().Find(accountId) is { } account
+                    ? new AccountProfile(account.UserName, account.CreatedAt, account.CloneGrade)
+                    : null
             );
         }
         using WorldDbContext world = new(_database.Path);
@@ -150,7 +152,7 @@ public sealed partial class SqliteWorld : IDockedWorld, IStationDocking, ISystem
             .Set<Account>()
             .Where(a => a.Id == accountId)
             .Select(a => new AccountProfile(a.UserName, a.CreatedAt, a.CloneGrade))
-            .Single();
+            .SingleOrDefault();
     }
 
     public DockedPilot Dock(long pilotId, long shipId, long stationId)

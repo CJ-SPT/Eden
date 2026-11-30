@@ -29,6 +29,24 @@ namespace Eden.Protocol.Tests.Maps;
 public sealed partial class MapNavigationTests
 {
     [Fact]
+    public void NativeDeadspaceComplexReportUsesNoneForTheEmptyPublicDirectory()
+    {
+        using TestWorld world = new();
+        using CorporationTestClient client = new(world, 1000001);
+        const string method = "GetDeadspaceComplexMap";
+
+        Assert.Same(PilotCallResult.None, client.CallService("map", method, ["EN"]));
+        Assert.Same(PilotCallResult.None, client.CallService("map", method, ["FR"u8.ToArray()]));
+        Assert.IsType<PilotCallResult.Failure>(client.CallService("map", method, []));
+        Assert.IsType<PilotCallResult.Failure>(client.CallService("map", method, [42L]));
+        Assert.IsType<PilotCallResult.Failure>(client.CallService("map", method, [" "]));
+        Assert.IsType<PilotCallResult.Failure>(client.CallService("map", method, ["EN"], new() { ["systemID"] = 30000142L }));
+
+        client.Context.LogOff();
+        Assert.Same(PilotCallResult.Unsupported, client.CallService("map", method, ["EN"]));
+    }
+
+    [Fact]
     public void StructureMapCacheUsesCurrentFileTimeOnEveryRefresh()
     {
         var clock = CalendarTestData.Clock();

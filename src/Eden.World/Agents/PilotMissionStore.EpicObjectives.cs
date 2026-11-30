@@ -40,9 +40,12 @@ internal sealed partial class PilotMissionStore
         return required.Length == 0 || (profile.Definition.RequiresAllHacks ? required.All(Hacked) : required.Any(Hacked));
     }
 
-    private static bool EpicCombatObjectivesReady(WorldAction world, SavedMission mission, MissionProfile profile) =>
-        profile.Definition.EpicArcId is null
-        || profile.Definition.CareerVisit is null
-            && !profile.Definition.Containers.Any(c => c.CompletesOnTake || c.DepositTypeId > 0 && c.DepositCompletesMission)
-            && EpicHacksReady(world, mission, profile);
+    private static bool CombatObjectivesReady(WorldAction world, SavedMission mission, MissionProfile profile) =>
+        !profile.RequiresContainerLoot
+        && (
+            profile.Definition.EpicArcId is null
+            || profile.Definition.CareerVisit is null
+                && !profile.Definition.Containers.Any(c => c.DepositTypeId > 0 && c.DepositCompletesMission)
+                && EpicHacksReady(world, mission, profile)
+        );
 }

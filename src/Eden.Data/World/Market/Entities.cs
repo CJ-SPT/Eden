@@ -112,6 +112,7 @@ public sealed class SavedPersonalOrder
     public long Issued { get; set; }
     public long Expires { get; set; }
     public long Modified { get; set; }
+    public long? ClosedAt { get; set; }
     public int DurationDays { get; set; }
     public long EscrowCents { get; set; }
     public PersonalOrderStatus Status { get; set; }

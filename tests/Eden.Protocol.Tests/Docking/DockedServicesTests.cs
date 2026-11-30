@@ -1,9 +1,11 @@
 using Eden.Data.World.Inventory;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Inventory;
+using Eden.Protocol.Docking;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 using Eden.World.Inventory;
+using Eden.World.Runtime;
 using Eden.World.Storage;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -11,6 +13,66 @@ namespace Eden.Protocol.Tests.Docking;
 
 public sealed class DockedServicesTests
 {
+    [Fact]
+    public void NativeOnlineModuleReadUsesTheActiveShipFit()
+    {
+        using TestWorld db = new(liveWorld: true);
+        var pilot = db.Store.FindPilot(1000001)!;
+        using var scope = db.Services.CreateScope();
+        var router = scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
+        using PilotCallContext context = new(
+            1000001,
+            pilot.Account,
+            [pilot],
+            selected => new(db.Store, selected, TimeProvider.System, new(), db.Objects),
+            10,
+            SignedSettings.Empty
+        );
+        Assert.Same(PilotCallResult.Unsupported, router.Call(context, "dogmaIM", "ShipOnlineModules", Array.Empty<object?>(), _ => { }));
+        context.Select(pilot);
+        var live = db.Services.GetRequiredService<LiveWorld>();
+        long[] modules = Read().Cast<long>().ToArray();
+        long online;
+        using (var action = live.Economy.Begin())
+        {
+            online = Seed(InventoryFlag.HighSlot0, online: true);
+            Seed(InventoryFlag.HighSlot1, online: false);
+            Seed(InventoryFlag.Cargo, online: true);
+            action.Commit();
+
+            long Seed(InventoryFlag flag, bool online)
+            {
+                long id = InventoryPersistence.NextId(action);
+                action.Add(
+                    new OwnedItem
+                    {
+                        Id = id,
+                        OwnerId = pilot.PilotId,
+                        LocationId = pilot.ShipId,
+                        TypeId = InventoryDefinitions.CivilianMinerType,
+                        FlagId = (int)flag,
+                        Quantity = 1,
+                        Singleton = true,
+                        Online = online,
+                    }
+                );
+                return id;
+            }
+        }
+        Assert.Equal(modules.Append(online), Read().Cast<long>());
+        using (var action = live.Economy.Begin())
+        {
+            action.Set<OwnedItem>().Find(online)!.Online = false;
+            action.Commit();
+        }
+        Assert.Equal(modules, Read().Cast<long>());
+        Assert.Same(PilotCallResult.Unsupported, router.Call(context, "dogmaIM", "ShipOnlineModules", new object?[] { 1L }, _ => { }));
+        Assert.Empty(context.Notifications);
+
+        List<object?> Read() =>
+            Assert.IsType<List<object?>>(router.CallWire(context, "dogmaIM", "ShipOnlineModules", Array.Empty<object?>(), _ => { }));
+    }
+
     [Fact]
     public void SelectingAnotherPilotCachesZeroBountiesAndNoKillRights()
     {

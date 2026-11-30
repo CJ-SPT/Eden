@@ -720,7 +720,8 @@ public sealed class RoamingGangTests
             bool unattended = false,
             Action<string>? additionalCatalogData = null,
             int remoteMembers = 0,
-            bool logisticsCatalog = false
+            bool logisticsCatalog = false,
+            bool lowsecHome = false
         )
         {
             _world = new(legacyFounders: false, isolateRoute: true, additionalCatalogData: additionalCatalogData);
@@ -833,13 +834,7 @@ public sealed class RoamingGangTests
                 }
                 foreach (int system in new[] { Home, Away })
                 {
-                    string key = system.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                    catalog.Database.ExecuteSql(
-                        $"UPDATE SourceRecord SET Data='{{\"security\":-0.2}}' WHERE Dataset='client/solarsystemcontent' AND Key={key}"
-                    );
-                    catalog.Database.ExecuteSql(
-                        $"INSERT OR REPLACE INTO SourceRecord VALUES('client/systems',{key},'{{\"securityStatus\":-0.2}}')"
-                    );
+                    TestCatalog.SetSystemSecurity(catalog, system, system == Home && lowsecHome ? 0.2 : -0.2);
                 }
             }
             if (snapshot is not null)

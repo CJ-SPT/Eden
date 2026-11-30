@@ -1,4 +1,5 @@
 using Eden.Data.World.Characters;
+using Eden.Data.World.Combat;
 using Eden.Data.World.Contracts;
 using Eden.Data.World.Corporations;
 using Eden.Data.World.Docking;
@@ -74,6 +75,7 @@ internal sealed class CharacterDeletionStore(WorldDatabase database, TimeProvide
         // Keep identities, ownership and historical references intact. The tombstone
         // permanently removes account access and releases the slot without reusing IDs.
         saved!.DeletedAt = now;
+        world.RemoveRange(world.Filter<SavedActivityRewardTick>(tick => tick.PilotId == pilotId));
         world.RemoveRange(world.Filter<QueuedLevel>(q => q.PilotId == pilotId).ToArray());
         var hulls = world.Filter<Ship>(ship => ship.OwnerId == pilotId).Select(ship => ship.Id).ToArray();
         world.RemoveRange(world.Filter<FlightPosition>(position => Enumerable.Contains(hulls, position.ShipId)).ToArray());

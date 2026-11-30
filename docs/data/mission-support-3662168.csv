@@ -27,7 +27,7 @@ missionId,name,template,status,reason
 918,Eliminate a Pirate Nuisance,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 919,Eliminate a Pirate Nuisance,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 920,Eliminate a Pirate Nuisance,BasicKillMission,admitted,Catalog cargo or reviewed encounter
-921,The Disgruntled Employee,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
+921,The Disgruntled Employee,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 922,Seek and Destroy,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 923,Seek and Destroy,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 924,Seek and Destroy,BasicKillMission,admitted,Catalog cargo or reviewed encounter
@@ -133,7 +133,7 @@ missionId,name,template,status,reason
 1233,The Hidden Stash,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 1234,The Hidden Stash,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 1235,The Hidden Stash,BasicKillMission,admitted,Catalog cargo or reviewed encounter
-1236,The Black Market Hub,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
+1236,The Black Market Hub,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 1237,The Roving Rogue Drones,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 1238,Duo of Death,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 1239,Duo of Death,BasicKillMission,admitted,Catalog cargo or reviewed encounter
@@ -392,7 +392,7 @@ missionId,name,template,status,reason
 1575,Rogue Drone Harassment,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 1576,Rogue Drone Harassment,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 1578,Rogue Drone Harassment,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-1579,The Black Market Hub,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
+1579,The Black Market Hub,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 1580,Vengeance,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 1581,Whispers in the Dark - First Contact (1 of 4),GenericStorylineKillMission,blocked,Requires another mission or agent lifecycle
 1582,Whispers in the Dark - First Contact (1 of 4),GenericStorylineKillMission,blocked,Requires another mission or agent lifecycle
@@ -885,7 +885,7 @@ missionId,name,template,status,reason
 2208,The Uprising - The Disappearance (1 of 4),BasicKillMission,blocked,Requires complete mission-chain bindings or additional part mechanics
 2209,The Uprising - The Disappearance (1 of 4),BasicKillMission,blocked,Requires complete mission-chain bindings or additional part mechanics
 2210,The Uprising - The Disappearance (1 of 4),BasicKillMission,blocked,Requires complete mission-chain bindings or additional part mechanics
-2211,The Disgruntled Employee,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
+2211,The Disgruntled Employee,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 2216,Success Comes At A Price,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 2217,What Comes Around Goes Around,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 2218,What Comes Around Goes Around,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
@@ -1025,23 +1025,23 @@ missionId,name,template,status,reason
 2386,Police Invasion,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 2387,Police Invasion,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 2388,Police Invasion,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2389,Unauthorized Military Presence,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
+2389,Unauthorized Military Presence,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 2390,Unauthorized Military Presence,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 2391,The Score,BasicKillMission,admitted,Catalog cargo or reviewed encounter
-2392,Unauthorized Military Presence,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
+2392,Unauthorized Military Presence,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 2393,Unauthorized Military Presence,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 2394,Unauthorized Military Presence,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2395,Unauthorized Military Presence,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2396,Unauthorized Military Presence,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2397,Unauthorized Military Presence,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
+2395,Unauthorized Military Presence,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2396,Unauthorized Military Presence,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2397,Unauthorized Military Presence,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 2398,Unauthorized Military Presence,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2399,Unauthorized Military Presence,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
+2399,Unauthorized Military Presence,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 2400,Unauthorized Military Presence,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 2401,Unauthorized Military Presence,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2402,Unauthorized Military Presence,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2403,Unauthorized Military Presence,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2404,Unauthorized Military Presence,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2405,Unauthorized Military Presence,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
+2402,Unauthorized Military Presence,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2403,Unauthorized Military Presence,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2404,Unauthorized Military Presence,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2405,Unauthorized Military Presence,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 2407,The Score,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 2408,The Score,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 2409,The Score,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
@@ -1075,14 +1075,14 @@ missionId,name,template,status,reason
 2538,The Assault,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 2539,The Assault,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 2540,The Assault,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2541,Smuggler Interception,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
+2541,Smuggler Interception,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 2542,Smuggler Interception,BasicKillMission,admitted,Catalog cargo or reviewed encounter
-2543,Smuggler Interception,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2544,Smuggler Interception,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2545,Smuggler Interception,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
+2543,Smuggler Interception,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2544,Smuggler Interception,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2545,Smuggler Interception,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 2546,Smuggler Interception,BasicKillMission,admitted,Catalog cargo or reviewed encounter
-2547,Smuggler Interception,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2548,Smuggler Interception,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
+2547,Smuggler Interception,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2548,Smuggler Interception,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 2550,The Mordus Headhunters,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 2551,The Mordus Headhunters,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 2552,The Mordus Headhunters,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
@@ -1451,22 +1451,22 @@ missionId,name,template,status,reason
 2956,The Damsel In Distress,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 2957,The Damsel In Distress,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 2958,The Damsel In Distress,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2959,Cargo Delivery,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2960,Cargo Delivery,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2961,Cargo Delivery,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2962,Cargo Delivery,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2963,Cargo Delivery,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2964,Cargo Delivery,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2965,Cargo Delivery,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2966,Cargo Delivery,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2967,Cargo Delivery,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2968,Cargo Delivery,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2969,Cargo Delivery,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2970,Cargo Delivery,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2971,Cargo Delivery,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2972,Cargo Delivery,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2973,Cargo Delivery,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
-2974,Cargo Delivery,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
+2959,Cargo Delivery,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2960,Cargo Delivery,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2961,Cargo Delivery,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2962,Cargo Delivery,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2963,Cargo Delivery,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2964,Cargo Delivery,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2965,Cargo Delivery,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2966,Cargo Delivery,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2967,Cargo Delivery,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2968,Cargo Delivery,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2969,Cargo Delivery,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2970,Cargo Delivery,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2971,Cargo Delivery,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2972,Cargo Delivery,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2973,Cargo Delivery,BasicKillMission,admitted,Catalog cargo or reviewed encounter
+2974,Cargo Delivery,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 2984,Recon (1 of 3),BasicKillMission,blocked,Requires complete mission-chain bindings or additional part mechanics
 2987,Angel Taghunter,StorylineTradeMission,blocked,Requires verified trade content or another agent lifecycle
 2988,Angel Taghunter,StorylineTradeMission,blocked,Requires verified trade content or another agent lifecycle
@@ -1539,7 +1539,7 @@ missionId,name,template,status,reason
 3057,Recon (1 of 3),BasicKillMission,blocked,Requires complete mission-chain bindings or additional part mechanics
 3058,Recon (1 of 3),BasicKillMission,blocked,Requires complete mission-chain bindings or additional part mechanics
 3059,Recon (1 of 3),BasicKillMission,blocked,Requires complete mission-chain bindings or additional part mechanics
-3060,Attack of the Drones,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
+3060,Attack of the Drones,BasicKillMission,admitted,Catalog cargo or reviewed encounter
 3061,Break Their Will,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 3062,Break Their Will,BasicKillMission,blocked,Requires verified NPC roster and objective scripts
 3063,Break Their Will,BasicKillMission,blocked,Requires verified NPC roster and objective scripts

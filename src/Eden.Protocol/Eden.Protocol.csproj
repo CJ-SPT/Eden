@@ -17,15 +17,19 @@
     <EmbeddedResource Include="Skills/clone_license_client.py" />
     <EmbeddedResource Include="Planetary/planetary_client.py" />
     <EmbeddedResource Include="Planetary/customs_transfer_client.py" />
+    <EmbeddedResource Include="PilotSessions/client-routes.tsv" LogicalName="Eden.Protocol.PilotSessions.ClientRoutes" />
+    <EmbeddedResource Include="Gateway/client-gateway-requests.txt" LogicalName="Eden.Protocol.Gateway.ClientRequests" />
     <PackageReference Include="Google.Protobuf" Version="3.36.2" />
     <PackageReference Include="CommunityToolkit.HighPerformance" Version="8.4.2" />
     <PackageReference Include="ZLinq" Version="1.6.1" />
     <PackageReference Include="Grpc.Tools" Version="2.85.0" PrivateAssets="all" />
     <Protobuf
-      Include="Gateway/envelope.proto;Gateway/plans.proto;Gateway/fraction.proto;Gateway/corruption.proto"
+      Include="Gateway/envelope.proto;Gateway/plans.proto;Gateway/fraction.proto;Gateway/corruption.proto;Gateway/suppression.proto"
       ProtoRoot="Gateway"
       GrpcServices="None"
     />
+    <Protobuf Include="Gateway/corporation_goal*.proto" ProtoRoot="Gateway" GrpcServices="None" />
+    <Protobuf Include="Gateway/achievement_reward.proto;Gateway/user_license*.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/plan_*.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/plex.proto;Gateway/plex_vault*.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf
@@ -36,9 +40,11 @@
     <Protobuf Include="Gateway/mercenary_den_activity.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/militia_faction.proto;Gateway/faction_activity.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/public_character.proto;Gateway/faction_activity.proto" ProtoRoot="Gateway" GrpcServices="None" />
-    <Protobuf Include="Gateway/character_title.proto;Gateway/character_title_requests.proto" ProtoRoot="Gateway" GrpcServices="None" />
+    <Protobuf Include="Gateway/character_title*.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/shiptype_identifier.proto;Gateway/ship_logo_entitlements.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/ship_*logo_entitlement.proto" ProtoRoot="Gateway" GrpcServices="None" />
+    <Protobuf Include="Gateway/stargate_lock*.proto" ProtoRoot="Gateway" GrpcServices="None" />
+    <Protobuf Include="Gateway/structure_paintwork*.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/corporation_palette.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/ship_skin_*.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/semanticversion.proto;Gateway/celestial_resource_values.proto" ProtoRoot="Gateway" GrpcServices="None" />

@@ -1,13 +1,20 @@
+using Eden.Data.World.Characters;
 using Eden.Gameplay.Corporations;
+using Eden.Gameplay.Docking;
 using Eden.Protocol.Gateway;
 using Eden.Protocol.Gateway.CharacterTitles.Api;
 using Eden.Protocol.Gateway.Plans;
+using Eden.Protocol.Gateway.StargateLocks.Api;
+using Eden.Protocol.Gateway.StructurePaintwork.Api;
 using Eden.Protocol.Tests.PilotSessions;
+using Eden.World.Runtime.Economy;
 using Google.Protobuf;
 using Google.Protobuf.WellKnownTypes;
 using Microsoft.Extensions.DependencyInjection;
+using AchievementRewards = Eden.Protocol.Gateway.AchievementRewards.Api;
 using ShipLogoEntitlementRequest = Eden.Protocol.Gateway.ShipLogoEntitlements.GetAllRequest;
 using ShipLogoEntitlementResponse = Eden.Protocol.Gateway.ShipLogoEntitlements.GetAllResponse;
+using UserLicense = Eden.Protocol.Gateway.UserLicenses;
 
 namespace Eden.Protocol.Tests.Gateway;
 
@@ -18,6 +25,293 @@ public sealed class GatewayRequestsTests
     private const string MercenaryDenActivityApi = "type.googleapis.com/eve_public.sovereignty.mercenaryden.activity.api.";
     private const string ShipEntitlementApi = "type.googleapis.com/eve_public.entitlement.character.";
     private const string FreelanceApi = "type.googleapis.com/eve_public.freelance.project.api.";
+    private const string AchievementApi = "type.googleapis.com/eve_public.achievement.api.";
+    private const string StargateLockApi = "type.googleapis.com/eve_public.stargate.lock.api.";
+    private const string StructurePaintworkApi = "type.googleapis.com/eve_public.cosmetic.structure.paintwork.api.";
+    private const string CorruptionApi = "type.googleapis.com/eve_public.pirate.corruption.api.";
+    private const string SuppressionApi = "type.googleapis.com/eve_public.pirate.suppression.api.";
+    private const string CorporationGoalApi = "type.googleapis.com/eve_public.corporationgoal.api.";
+
+    [Fact]
+    public void KnownUnimplementedAndUnknownClientRequestTypesKeepTheSameGatewayError()
+    {
+        using TestWorld world = new();
+        var gateway = world.Services.GetRequiredService<GatewayRequests>();
+        const string known = "eve_public.achievement.reward.api.ClaimRequest";
+        const string unknown = "eve_public.achievement.reward.api.Claimrequest";
+        Assert.True(GatewayRequests.IsKnownClientRequestType(known));
+        Assert.False(GatewayRequests.IsKnownClientRequestType(unknown));
+        Assert.False(GatewayRequests.IsKnownClientRequestType("eve_public.Request"));
+
+        foreach (string type in new[] { known, unknown })
+        {
+            var request = new Request
+            {
+                ApplicationInstanceUuid = ByteString.CopyFrom(1, 2, 3),
+                CorrelationUuid = ByteString.CopyFrom(4, 5, 6),
+                Payload = new Any { TypeUrl = $"type.googleapis.com/{type}", Value = ByteString.CopyFrom(0xff) },
+            };
+            var response = gateway.Handle(request);
+            Assert.Equal(501u, response.StatusCode);
+            Assert.Equal(request.ApplicationInstanceUuid, response.ApplicationInstanceUuid);
+            Assert.Equal(request.CorrelationUuid, response.CorrelationUuid);
+            Assert.Null(response.Payload);
+        }
+    }
+
+    [Fact]
+    public void UnclaimedAchievementRewardsReturnAnEmptyPagedResponse()
+    {
+        using TestWorld world = new();
+        var request = new Request
+        {
+            ApplicationInstanceUuid = ByteString.CopyFrom(Guid.NewGuid().ToByteArray()),
+            CorrelationUuid = ByteString.CopyFrom(Guid.NewGuid().ToByteArray()),
+            Payload = new Any
+            {
+                TypeUrl = AchievementApi + "GetUnclaimedRewardsRequest",
+                Value = ByteString.CopyFrom(0x0a, 0x02, 0x08, 0x64),
+            },
+        };
+
+        var response = world.Services.GetRequiredService<GatewayRequests>().Handle(request);
+        Assert.Equal(200u, response.StatusCode);
+        Assert.Equal(request.ApplicationInstanceUuid, response.ApplicationInstanceUuid);
+        Assert.Equal(request.CorrelationUuid, response.CorrelationUuid);
+        Assert.Equal(AchievementApi + "GetUnclaimedRewardsResponse", response.Payload.TypeUrl);
+        Assert.Empty(response.Payload.Value);
+
+        request.Payload.Value = ByteString.CopyFrom(0x0a);
+        Assert.Equal(400u, world.Services.GetRequiredService<GatewayRequests>().Handle(request).StatusCode);
+    }
+
+    [Fact]
+    public void PinnedAchievementRewardReadReturnsAnEmptyPageAndValidatesNestedPayload()
+    {
+        using TestWorld world = new(liveWorld: true);
+        var gateway = world.Services.GetRequiredService<GatewayRequests>();
+        var request = new Request
+        {
+            ApplicationInstanceUuid = ByteString.CopyFrom(1, 2, 3),
+            CorrelationUuid = ByteString.CopyFrom(4, 5, 6),
+            Payload = Any.Pack(
+                new AchievementRewards.GetUnclaimedRequest
+                {
+                    Page = new Page { Size = 100, Token = "1" },
+                }
+            ),
+        };
+
+        var response = Response.Parser.ParseFrom(gateway.Handle(request, 1000001).ToByteArray());
+        Assert.Equal(200u, response.StatusCode);
+        Assert.Equal(request.ApplicationInstanceUuid, response.ApplicationInstanceUuid);
+        Assert.Equal(request.CorrelationUuid, response.CorrelationUuid);
+        Assert.Empty(response.Payload.Value);
+        Assert.Null(response.Payload.Unpack<AchievementRewards.GetUnclaimedResponse>().NextPage);
+
+        request.Payload.Value = ByteString.CopyFrom(0x0A, 0x01, 0x08);
+        var invalid = gateway.Handle(request, 1000001);
+        Assert.Equal(400u, invalid.StatusCode);
+        Assert.Null(invalid.Payload);
+    }
+
+    [Fact]
+    public void UserLicenseReadUsesTheAuthenticatedAccountsSavedCloneGrade()
+    {
+        const long omegaAccount = 1000001;
+        const long alphaAccount = 1000002;
+        using TestWorld world = new(liveWorld: true);
+        using (var setup = new WorldActionScope(new(world.Path)))
+        {
+            setup.World.Set<Account>().Find(omegaAccount)!.CloneGrade = AccountCloneGrade.Omega;
+            setup.Commit();
+        }
+        var gateway = world.Services.GetRequiredService<GatewayRequests>();
+        var request = new Request
+        {
+            AuthoritativeContext = new() { Identity = new() { Character = new() { Sequential = 90000001 } } },
+            Payload = Any.Pack(new UserLicense.Api.GetRequest { License = new() { LicenseType = "eve_clonestate_omega" } }),
+        };
+
+        Assert.Equal(401u, gateway.Handle(request).StatusCode);
+        Assert.Equal(401u, gateway.Handle(request, long.MaxValue).StatusCode);
+        Assert.Equal(404u, gateway.Handle(request, alphaAccount).StatusCode);
+        request.AuthoritativeContext = null; // The gateway credential also works before character selection.
+        var response = Response.Parser.ParseFrom(gateway.Handle(request, omegaAccount).ToByteArray());
+        Assert.Equal(200u, response.StatusCode);
+        var license = response.Payload.Unpack<UserLicense.Api.GetResponse>().License;
+        Assert.Equal(UserLicense.Attributes.HasExpiryDateOneofCase.ExpiryDate, license.HasExpiryDateCase);
+        Assert.Equal(new DateTime(2999, 12, 31, 0, 0, 0, DateTimeKind.Utc), license.ExpiryDate.ToDateTime());
+        Assert.Equal(DateTime.UnixEpoch, license.LastModified.ToDateTime());
+        Assert.Equal(response.Payload, gateway.Handle(request, omegaAccount).Payload);
+
+        request.Payload = Any.Pack(new UserLicense.Api.GetRequest { License = new() { LicenseType = "unavailable" } });
+        Assert.Equal(404u, gateway.Handle(request, omegaAccount).StatusCode);
+        request.Payload = Any.Pack(new UserLicense.Api.GetRequest());
+        Assert.Equal(400u, gateway.Handle(request, omegaAccount).StatusCode);
+        request.Payload.Value = ByteString.CopyFrom(0xFF);
+        Assert.Equal(400u, gateway.Handle(request, omegaAccount).StatusCode);
+    }
+
+    [Fact]
+    public void MineWithRewardsReturnsAnEmptyPagedCollection()
+    {
+        using TestWorld world = new();
+        var request = new Request
+        {
+            Payload = Any.Pack(
+                new Protocol.Gateway.CorporationGoals.GetMineWithRewardsRequest { Page = new Protocol.Gateway.Page { Size = 25 } }
+            ),
+        };
+        var gateway = world.Services.GetRequiredService<GatewayRequests>();
+
+        var response = gateway.Handle(request);
+        Assert.Equal(200u, response.StatusCode);
+        Assert.Equal(CorporationGoalApi + "GetMineWithRewardsResponse", response.Payload.TypeUrl);
+        var result = response.Payload.Unpack<Protocol.Gateway.CorporationGoals.GetMineWithRewardsResponse>();
+        Assert.Empty(result.Identifiers);
+        Assert.Null(result.NextPage);
+
+        request.Payload = new Any { TypeUrl = CorporationGoalApi + "GetMineWithRewardsRequest", Value = ByteString.CopyFrom(0x0a, 0x01) };
+        Assert.Equal(400u, gateway.Handle(request).StatusCode);
+    }
+
+    [Fact]
+    public void CorruptionAndSuppressionThresholdRequestsReturnFiveStages()
+    {
+        using TestWorld world = new();
+        var gateway = world.Services.GetRequiredService<GatewayRequests>();
+
+        var corruption = gateway.Handle(new Request { Payload = new Any { TypeUrl = CorruptionApi + "GetStageThresholdsRequest" } });
+        Assert.Equal(200u, corruption.StatusCode);
+        Assert.Equal(CorruptionApi + "GetStageThresholdsResponse", corruption.Payload.TypeUrl);
+        var corruptionThresholds = corruption.Payload.Unpack<Protocol.Gateway.Corruption.GetStageThresholdsResponse>().Thresholds;
+        Assert.Equal(new[] { 1ul, 2ul, 3ul, 4ul, 5ul }, corruptionThresholds.Select(threshold => threshold.Numerator));
+        Assert.All(corruptionThresholds, threshold => Assert.Equal(5ul, threshold.Denominator));
+
+        var suppressionRequest = new Request { Payload = new Any { TypeUrl = SuppressionApi + "GetStageThresholdsRequest" } };
+        var suppression = gateway.Handle(suppressionRequest);
+        Assert.Equal(200u, suppression.StatusCode);
+        Assert.Equal(SuppressionApi + "GetStageThresholdsResponse", suppression.Payload.TypeUrl);
+        Assert.Equal(
+            corruptionThresholds,
+            suppression.Payload.Unpack<Protocol.Gateway.Suppression.GetStageThresholdsResponse>().Thresholds
+        );
+
+        suppressionRequest.Payload = new Any { TypeUrl = SuppressionApi + "GetStageThresholdsRequest", Value = ByteString.CopyFrom(0x0a) };
+        Assert.Equal(400u, gateway.Handle(suppressionRequest).StatusCode);
+    }
+
+    [Fact]
+    public void SuppressionSystemInfoUsesTheZeroStageBaseline()
+    {
+        using TestWorld world = new();
+        var request = new Request
+        {
+            Payload = Any.Pack(
+                new Protocol.Gateway.Suppression.GetSystemInfoRequest
+                {
+                    System = new Eden.Protocol.Gateway.SolarSystems.Identifier { Sequential = 30002544 },
+                }
+            ),
+        };
+        request.Payload.TypeUrl = SuppressionApi + "GetSystemInfoRequest";
+        var result = world.Services.GetRequiredService<GatewayRequests>().Handle(request);
+        Assert.Equal(200u, result.StatusCode);
+        Assert.Equal(SuppressionApi + "GetSystemInfoResponse", result.Payload.TypeUrl);
+        var system = result.Payload.Unpack<Protocol.Gateway.Suppression.GetSystemInfoResponse>();
+        Assert.Equal(0u, system.Stage);
+        Assert.All(
+            new[] { system.TotalProgress, system.EveContribution, system.VanguardContribution },
+            progress =>
+            {
+                Assert.Equal(0ul, progress.Numerator);
+                Assert.Equal(1ul, progress.Denominator);
+            }
+        );
+    }
+
+    [Fact]
+    public void StructurePaintworkReadReturnsAnEmptySolarSystemCollection()
+    {
+        using TestWorld world = new();
+        var request = new Request { Payload = Any.Pack(new GetAllInSolarSystemRequest()) };
+        request.Payload.TypeUrl = StructurePaintworkApi + "GetAllInSolarSystemRequest";
+
+        var response = world.Services.GetRequiredService<GatewayRequests>().Handle(request);
+        Assert.Equal(200u, response.StatusCode);
+        Assert.Equal(StructurePaintworkApi + "GetAllInSolarSystemResponse", response.Payload.TypeUrl);
+        Assert.Empty(response.Payload.Unpack<GetAllInSolarSystemResponse>().Paintworks);
+
+        request.Payload = new Any { TypeUrl = StructurePaintworkApi + "GetAllInSolarSystemRequest", Value = ByteString.CopyFrom(0x0a) };
+        Assert.Equal(400u, world.Services.GetRequiredService<GatewayRequests>().Handle(request).StatusCode);
+
+        request.Payload.TypeUrl = StructurePaintworkApi + "GetRequest";
+        var unsupported = world.Services.GetRequiredService<GatewayRequests>().Handle(request);
+        Assert.Equal(501u, unsupported.StatusCode);
+        Assert.Null(unsupported.Payload);
+    }
+
+    [Fact]
+    public void RestrictedStargateSystemsReadReturnsAnEmptyNativeList()
+    {
+        using TestWorld world = new();
+        var request = new Request { Payload = Any.Pack(new GetRestrictedSystemsRequest()) };
+        request.Payload.TypeUrl = StargateLockApi + "GetRestrictedSystemsRequest";
+
+        var response = world.Services.GetRequiredService<GatewayRequests>().Handle(request);
+        Assert.Equal(200u, response.StatusCode);
+        Assert.Equal(StargateLockApi + "GetRestrictedSystemsResponse", response.Payload.TypeUrl);
+        Assert.Empty(response.Payload.Unpack<GetRestrictedSystemsResponse>().Solarsystems);
+
+        request.Payload = new Any { TypeUrl = StargateLockApi + "GetRestrictedSystemsRequest", Value = ByteString.CopyFrom(0x0a) };
+        Assert.Equal(400u, world.Services.GetRequiredService<GatewayRequests>().Handle(request).StatusCode);
+
+        request.Payload.TypeUrl = StargateLockApi + "GetRequest";
+        var unsupported = world.Services.GetRequiredService<GatewayRequests>().Handle(request);
+        Assert.Equal(501u, unsupported.StatusCode);
+        Assert.Null(unsupported.Payload);
+    }
+
+    [Fact]
+    public void EquippedCharacterTitleReadReturnsAnExplicitEmptyState()
+    {
+        using TestWorld world = new();
+        var request = new Request
+        {
+            AuthoritativeContext = new AuthoritativeContext
+            {
+                Identity = new ActiveIdentity { Character = new CharacterIdentifier { Sequential = 90000003 } },
+            },
+            Payload = Any.Pack(
+                new GetEquippedForCharacterRequest
+                {
+                    Character = new Eden.Protocol.Gateway.PublicCharacter.Identifier { Sequential = 90000003 },
+                }
+            ),
+        };
+        request.Payload.TypeUrl = CharacterTitleApi + "GetEquippedForCharacterRequest";
+
+        var response = world.Services.GetRequiredService<GatewayRequests>().Handle(request);
+        Assert.Equal(200u, response.StatusCode);
+        Assert.Equal(CharacterTitleApi + "GetEquippedForCharacterResponse", response.Payload.TypeUrl);
+        Assert.Equal(new byte[] { 0x10, 0x01 }, response.Payload.Value.ToByteArray());
+        var equipped = response.Payload.Unpack<GetEquippedForCharacterResponse>();
+        Assert.True(equipped.NoTitle);
+        Assert.Null(equipped.Title);
+
+        request.Payload = new Any { TypeUrl = CharacterTitleApi + "GetEquippedForCharacterRequest", Value = ByteString.CopyFrom(0x0a) };
+        Assert.Equal(400u, world.Services.GetRequiredService<GatewayRequests>().Handle(request).StatusCode);
+
+        request.Payload = new Any { TypeUrl = CharacterTitleApi + "GetEquippedForCharacterRequest" };
+        request.AuthoritativeContext = null;
+        Assert.Equal(400u, world.Services.GetRequiredService<GatewayRequests>().Handle(request).StatusCode);
+
+        request.Payload.TypeUrl = CharacterTitleApi + "GetOwnedRequest";
+        var unsupported = world.Services.GetRequiredService<GatewayRequests>().Handle(request);
+        Assert.Equal(501u, unsupported.StatusCode);
+        Assert.Null(unsupported.Payload);
+    }
 
     [Theory]
     [InlineData("GetAllBroadcasted", "0A0508EAC5A70E0A0508EBC5A70E")]
@@ -76,43 +370,6 @@ public sealed class GatewayRequestsTests
         var unsupported = gateway.Handle(request);
         Assert.Equal(501u, unsupported.StatusCode);
         Assert.Null(unsupported.Payload);
-    }
-
-    [Fact]
-    public void EquippedCharacterTitleReadReturnsAnExplicitEmptyState()
-    {
-        using TestWorld world = new();
-        var request = new Request
-        {
-            ApplicationInstanceUuid = ByteString.CopyFrom(Guid.NewGuid().ToByteArray()),
-            CorrelationUuid = ByteString.CopyFrom(Guid.NewGuid().ToByteArray()),
-            Payload = Any.Pack(new GetEquippedForCharacterRequest { Character = new() { Sequential = 90000004 } }),
-        };
-
-        var response = Response.Parser.ParseFrom(world.Services.GetRequiredService<GatewayRequests>().Handle(request).ToByteArray());
-        Assert.Equal(200u, response.StatusCode);
-        Assert.Equal(request.ApplicationInstanceUuid, response.ApplicationInstanceUuid);
-        Assert.Equal(request.CorrelationUuid, response.CorrelationUuid);
-        Assert.Equal(CharacterTitleApi + "GetEquippedForCharacterResponse", response.Payload.TypeUrl);
-        var equipped = response.Payload.Unpack<GetEquippedForCharacterResponse>();
-        Assert.True(equipped.NoTitle);
-        Assert.Null(equipped.Title);
-
-        request.Payload = new Any
-        {
-            TypeUrl = CharacterTitleApi + "GetEquippedForCharacterRequest",
-            Value = ByteString.CopyFrom(0x0a, 0xff),
-        };
-        Assert.Equal(400u, world.Services.GetRequiredService<GatewayRequests>().Handle(request).StatusCode);
-        request.Payload = Any.Pack(new GetEquippedForCharacterRequest());
-        Assert.Equal(400u, world.Services.GetRequiredService<GatewayRequests>().Handle(request).StatusCode);
-        request.AuthoritativeContext = new AuthoritativeContext
-        {
-            Identity = new ActiveIdentity { Character = new CharacterIdentifier { Sequential = 90000001 } },
-        };
-        var active = world.Services.GetRequiredService<GatewayRequests>().Handle(request);
-        Assert.Equal(200u, active.StatusCode);
-        Assert.True(active.Payload.Unpack<GetEquippedForCharacterResponse>().NoTitle);
     }
 
     [Fact]

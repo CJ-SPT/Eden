@@ -6,9 +6,11 @@ using Eden.Gameplay.Combat;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Loot;
 using Eden.World.Catalog;
 using Eden.World.Combat.Npcs;
 using Eden.World.Inventory;
+using Eden.World.Loot;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
@@ -50,7 +52,10 @@ internal sealed partial class PilotMissionStore
             && world.Set<SavedMissionMember>().Find(npc.Id) is { } member
             && profile
                 .HealthWaves[npc.TypeId]
-                .Any(entry => entry.Trigger.SourceWave == member.Wave && !WaveStarted(world, mission, profile, entry.Wave));
+                .Any(entry =>
+                    MatchesHealthSource(profile, entry.Trigger, member.Wave, npc.SpawnSlot)
+                    && !WaveStarted(world, mission, profile, entry.Wave)
+                );
     }
 
     internal static void NpcHealthChanged(
@@ -79,7 +84,7 @@ internal sealed partial class PilotMissionStore
         foreach (var (wave, trigger) in profile.HealthWaves[npc.TypeId])
         {
             if (
-                member.Wave == trigger.SourceWave
+                MatchesHealthSource(profile, trigger, member.Wave, npc.SpawnSlot)
                 && MissionEncounterRules.CrossesHealthThreshold(before, after, defense, trigger.Layer, trigger.RemainingFraction)
                 && !WaveStarted(world, mission, profile, wave)
             )
@@ -87,6 +92,24 @@ internal sealed partial class PilotMissionStore
                 Spawn(world, catalog, mission, profile, wave, now);
             }
         }
+    }
+
+    private static bool MatchesHealthSource(MissionProfile profile, MissionNpcHealthTrigger trigger, int wave, int slot)
+    {
+        if (trigger.SourceWave != wave)
+        {
+            return false;
+        }
+        if (trigger.SourceGroup is not int groupIndex)
+        {
+            return true;
+        }
+        var groups = profile.Definition.Waves[wave].Groups;
+        for (int index = 0; index < groupIndex; index++)
+        {
+            slot -= groups[index].Count;
+        }
+        return slot >= 0 && slot < groups[groupIndex].Count;
     }
 
     internal static void Killed(WorldAction world, CatalogDbContext catalog, WorldNpc npc, long now)
@@ -114,7 +137,7 @@ internal sealed partial class PilotMissionStore
         var profile = MissionCatalog.Find(catalog, mission.MissionId);
         SettleMissionReinforcements(world, catalog, mission, profile, now);
         var member = world.Set<SavedMissionMember>().Find(npc.Id)!;
-        SpawnNpcDeathWaves(world, catalog, mission, profile, member.Wave, npc.TypeId, now);
+        SpawnNpcDeathWaves(world, catalog, mission, profile, member.Wave, npc, now);
         _ = world.Set<SavedMissionMember>().Where(m => m.MissionId == mission.Id).ToArray();
         var members = world
             .Set<SavedMissionMember>()
@@ -146,26 +169,7 @@ internal sealed partial class PilotMissionStore
                 )
                 .Select(n => n.Id)
         );
-        if (
-            member.LootQuantity > 0
-            && world
-                .Set<SavedMissionMember>()
-                .Local.Any(m =>
-                    m.MissionId == mission.Id
-                    && m.Wave == member.Wave
-                    && m.NpcId != npc.Id
-                    && m.LootTypeId == member.LootTypeId
-                    && m.LootQuantity > 0
-                    && Enumerable.Contains(alive, m.NpcId)
-                )
-        )
-        {
-            member.LootQuantity = 0;
-        }
-        if (member.LootQuantity > 0 && TryDeliverObjectiveCargo(world, catalog, mission, profile, npc, member))
-        {
-            member.LootQuantity = 0;
-        }
+        SettleNpcLoot(world, catalog, mission, profile, npc, member, alive, now);
         if (mission.ObjectiveComplete)
         {
             return;
@@ -193,7 +197,7 @@ internal sealed partial class PilotMissionStore
         if (
             decision.Complete
             && profile.Definition.SalvageObjectId is null
-            && EpicCombatObjectivesReady(world, mission, profile)
+            && CombatObjectivesReady(world, mission, profile)
             && (!profile.Definition.Mining || profile.Definition.Scripted || MiningDepositsDepleted(world, mission))
         )
         {
@@ -208,36 +212,43 @@ internal sealed partial class PilotMissionStore
         SavedMission mission,
         MissionProfile profile,
         int sourceWave,
-        int destroyedType,
+        WorldNpc destroyedNpc,
         long now
     )
     {
         var anyType = (sourceWave, 0);
-        var matchingType = (sourceWave, destroyedType);
+        var matchingType = (sourceWave, destroyedNpc.TypeId);
         if (!profile.DeathWaves.Contains(anyType) && !profile.DeathWaves.Contains(matchingType))
         {
             return;
         }
 
+        var waves = profile.DeathWaves[anyType].Concat(profile.DeathWaves[matchingType]).OrderBy(entry => entry.Wave).ToArray();
         int destroyed = 0;
         int matching = 0;
-        _ = world.Filter<SavedMissionMember>(m => m.MissionId == mission.Id && m.Wave == sourceWave).ToArray();
-        foreach (var source in world.Set<SavedMissionMember>().Local.Where(m => m.MissionId == mission.Id && m.Wave == sourceWave))
+        if (waves.Any(entry => entry.Trigger.SourceSlot is null && entry.Trigger.NpcTypeIds.IsDefaultOrEmpty))
         {
-            if (world.Set<WorldNpc>().Find(source.NpcId) is { DestroyedAt: not null } npc)
+            _ = world.Filter<SavedMissionMember>(m => m.MissionId == mission.Id && m.Wave == sourceWave).ToArray();
+            foreach (var source in world.Set<SavedMissionMember>().Local.Where(m => m.MissionId == mission.Id && m.Wave == sourceWave))
             {
-                destroyed++;
-                if (npc.TypeId == destroyedType)
+                if (world.Set<WorldNpc>().Find(source.NpcId) is { DestroyedAt: not null } npc)
                 {
-                    matching++;
+                    destroyed++;
+                    if (npc.TypeId == destroyedNpc.TypeId)
+                    {
+                        matching++;
+                    }
                 }
             }
         }
 
-        foreach (var (wave, trigger) in profile.DeathWaves[anyType].Concat(profile.DeathWaves[matchingType]).OrderBy(entry => entry.Wave))
+        foreach (var (wave, trigger) in waves)
         {
-            int count = trigger.NpcTypeId == 0 ? destroyed : matching;
-            if (count >= trigger.KillCount && !WaveStarted(world, mission, profile, wave))
+            bool reached =
+                trigger.SourceSlot is int slot ? destroyedNpc.SpawnSlot == slot && destroyedNpc.DestroyedAt.HasValue
+                : !trigger.NpcTypeIds.IsDefaultOrEmpty ? destroyedNpc.DestroyedAt.HasValue
+                : (trigger.NpcTypeId == 0 ? destroyed : matching) >= trigger.KillCount;
+            if (reached && !WaveStarted(world, mission, profile, wave))
             {
                 Spawn(world, catalog, mission, profile, wave, now);
             }
@@ -252,28 +263,103 @@ internal sealed partial class PilotMissionStore
                 -1
             );
 
-    private static void SpawnTriggeredWaves(
+    private static bool SpawnTriggeredWaves(
         WorldAction world,
         CatalogDbContext catalog,
         SavedMission mission,
         MissionProfile profile,
         MissionWaveTrigger trigger,
         long objectId,
-        long now
+        long now,
+        double? approachDistance = null
     )
     {
+        bool spawned = false;
         for (int index = 0; index < profile.Definition.Waves.Length; index++)
         {
             var wave = profile.Definition.Waves[index];
-            if (wave.Trigger != trigger || wave.TriggerObjectId != objectId)
+            if (
+                wave.Trigger != trigger
+                || wave.TriggerObjectId != objectId
+                || trigger == MissionWaveTrigger.ContainerApproach && !(approachDistance <= wave.TriggerRange)
+            )
             {
                 continue;
             }
-            int active = world.Set<SavedMissionRoom>().Find(mission.Id, profile.WaveRoom(index))?.Wave ?? -1;
-            if (active < index)
+            bool started = IsIndependentWave(wave)
+                ? WaveStarted(world, mission, profile, index)
+                : (world.Set<SavedMissionRoom>().Find(mission.Id, profile.WaveRoom(index))?.Wave ?? -1) >= index;
+            if (!started)
             {
                 Spawn(world, catalog, mission, profile, index, now);
+                spawned = true;
             }
+        }
+        if (spawned && trigger == MissionWaveTrigger.ContainerApproach && LiveWorld.Find(world.WorldPath)?.Reads is { } reads)
+        {
+            world.AfterCommit(() => reads.InvalidateMissionSites(mission.SystemId));
+        }
+        return spawned;
+    }
+
+    private static void SettleNpcLoot(
+        WorldAction world,
+        CatalogDbContext catalog,
+        SavedMission mission,
+        MissionProfile profile,
+        WorldNpc npc,
+        SavedMissionMember member,
+        IReadOnlySet<long> alive,
+        long now
+    )
+    {
+        if (member.LootQuantity <= 0)
+        {
+            return;
+        }
+        var group = ReadSpawnGroup(profile.Definition.Waves[member.Wave], npc.SpawnSlot);
+        if (
+            group?.LootEachMember != true
+            && world
+                .Set<SavedMissionMember>()
+                .Local.Any(other =>
+                    other.MissionId == mission.Id
+                    && other.Wave == member.Wave
+                    && other.NpcId != npc.Id
+                    && other.LootTypeId == member.LootTypeId
+                    && other.LootQuantity > 0
+                    && alive.Contains(other.NpcId)
+                )
+        )
+        {
+            member.LootQuantity = 0;
+            return;
+        }
+        if (group?.LootInContainer == true)
+        {
+            var owner = ResidentPilot(world, mission.PilotId);
+            var can = JetcanStore.Create(
+                world,
+                owner,
+                npc.SystemId,
+                new(npc.X, npc.Y, npc.Z),
+                Math.Min(mission.ExpiresAt, checked(now + JetcanRules.Lifetime)),
+                SpaceLootRights.AbandonedAtCreation(world, owner.Id, now)
+            );
+            InventoryPersistence.MergeOutput(
+                world,
+                catalog,
+                owner.Id,
+                can.Id,
+                (int)InventoryFlag.None,
+                member.LootTypeId,
+                member.LootQuantity
+            );
+            member.LootQuantity = 0;
+        }
+        else if (TryDeliverObjectiveCargo(world, catalog, mission, group, npc, member))
+        {
+            member.LootQuantity = 0;
         }
     }
 
@@ -281,14 +367,15 @@ internal sealed partial class PilotMissionStore
         WorldAction world,
         CatalogDbContext catalog,
         SavedMission mission,
-        MissionProfile profile,
+        MissionSpawnGroup? group,
         WorldNpc npc,
         SavedMissionMember member
     )
     {
         if (
             world is not EconomyTransaction
-            || !DeliversToPilotCargo(profile.Definition.Waves[member.Wave], npc.SpawnSlot, member.LootTypeId)
+            || group is not { LootToPilotCargo: true }
+            || group.LootTypeId != member.LootTypeId
             || world.Pilots.Find(mission.PilotId)?.ActiveShip is not { Position: { } saved } ship
             || (saved.SystemId ?? catalog.RequireStation(ship.StationId).SolarSystemId) != mission.SystemId
         )
@@ -325,17 +412,17 @@ internal sealed partial class PilotMissionStore
         return true;
     }
 
-    private static bool DeliversToPilotCargo(MissionWave wave, int remainingSlot, int lootType)
+    private static MissionSpawnGroup? ReadSpawnGroup(MissionWave wave, int remainingSlot)
     {
         foreach (var group in wave.Groups)
         {
             if (remainingSlot < group.Count)
             {
-                return group.LootToPilotCargo && group.LootTypeId == lootType;
+                return group;
             }
             remainingSlot -= group.Count;
         }
-        return false;
+        return null;
     }
 
     private static void Spawn(WorldAction world, CatalogDbContext catalog, SavedMission mission, MissionProfile profile, int wave, long now)
@@ -366,6 +453,7 @@ internal sealed partial class PilotMissionStore
                         new(type, groupIndex, group.Range, npcProfile.Type.GroupId == NpcEncounterDefinitions.SentryGroup)
                         {
                             Radius = (float)(npcProfile.Type.Radius ?? 0),
+                            AnchorObjectId = group.AnchorObjectId,
                         },
                         npcProfile,
                         name
@@ -439,6 +527,15 @@ internal sealed partial class PilotMissionStore
                 ?? world.Add(new SavedMissionRoom { MissionId = mission.Id, RoomId = roomId }).Entity;
             progress.Wave = wave;
             mission.Wave = Math.Max(mission.Wave, wave);
+        }
+        if (
+            (
+                profile.Definition.Waves[wave].ApproachTrigger is not null
+                || profile.Definition.Waves.Any(candidate => candidate.ApproachTrigger?.SourceWave == wave)
+            ) && LiveWorld.Find(world.WorldPath)?.Reads is { } reads
+        )
+        {
+            world.AfterCommit(() => reads.InvalidateMissionSites(mission.SystemId));
         }
     }
 

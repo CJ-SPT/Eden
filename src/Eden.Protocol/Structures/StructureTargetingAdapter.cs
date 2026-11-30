@@ -37,7 +37,13 @@ internal sealed class StructureTargetingAdapter(IPilotStructureTargeting targeti
         }
     }
 
-    internal PilotCallResult Call(PilotCallContext context, string method, object?[] args, Dictionary<string, object?>? keywords)
+    internal PilotCallResult Call(
+        PilotCallContext context,
+        string method,
+        object?[] args,
+        Dictionary<string, object?>? keywords,
+        IReadOnlyList<long>? targets
+    )
     {
         if (keywords is { Count: > 0 })
         {
@@ -67,6 +73,9 @@ internal sealed class StructureTargetingAdapter(IPilotStructureTargeting targeti
                     return new TargetLockReply(true, Locked()) { Completion = completion.Task };
                 case "RemoveTarget" or "CancelAddTarget" when args is [long target]:
                     Apply(context, targeting.Remove(token, target));
+                    return PilotCallResult.None;
+                case "RemoveTargets" when targets is not null:
+                    Apply(context, targeting.Remove(token, targets));
                     return PilotCallResult.None;
                 case "ClearTargets" when args is []:
                     Apply(context, targeting.Clear(token));

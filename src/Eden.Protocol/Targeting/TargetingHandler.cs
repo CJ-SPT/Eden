@@ -256,6 +256,7 @@ internal sealed class TargetingHandler(
         bool handled = (method, args) switch
         {
             ("AddTarget" or "RemoveTarget" or "CancelAddTarget", [long]) => true,
+            ("RemoveTargets", [List<object?>]) when keywords is not { Count: > 0 } => true,
             ("ClearTargets" or "GetTargets" or "GetTargeters", []) => true,
             _ => false,
         };
@@ -263,9 +264,21 @@ internal sealed class TargetingHandler(
         {
             return PilotCallResult.Unsupported;
         }
+        long[]? targets = null;
+        if (method == "RemoveTargets" && args is [List<object?> values])
+        {
+            try
+            {
+                targets = BlueRead.PositiveIds(values, "target IDs");
+            }
+            catch (InvalidDataException error)
+            {
+                return new PilotCallResult.Failure(error.Message);
+            }
+        }
         if (context.ControlledStructureId is not null)
         {
-            return structureTargeting?.Call(context, method, args, keywords)
+            return structureTargeting?.Call(context, method, args, keywords, targets)
                 ?? new PilotCallResult.Failure("Structure targeting is unavailable.");
         }
         context.Flight.Checkpoint();
@@ -281,8 +294,9 @@ internal sealed class TargetingHandler(
                 ExcludeAutoMiningTarget(target);
                 Remove(context, target);
                 return PilotCallResult.None;
+            case "RemoveTargets":
             case "ClearTargets" when args.Length == 0:
-                foreach (long id in _pending.Keys.Concat(_locked).ToArray())
+                foreach (long id in targets ?? _pending.Keys.Concat(_locked).ToArray())
                 {
                     ExcludeAutoMiningTarget(id);
                     Remove(context, id);

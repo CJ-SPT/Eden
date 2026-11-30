@@ -200,11 +200,19 @@ public sealed record MissionSite(
     public CombatAnomaly? CareerScanner { get; init; }
     public MissionVisitPoint? CareerVisit { get; init; }
     public MissionVisitPoint? CareerHazard { get; init; }
+    public IReadOnlyList<MissionVisitPoint> NearbyReinforcements { get; init; } = [];
+    public IReadOnlyList<MissionNpcApproachPoint> NearbyNpcReinforcements { get; init; } = [];
 }
 
 public sealed record MissionVisitPoint(SpacePosition Position, double Range, long ObjectId, double Radius = 0)
 {
     public bool Contains(SpacePosition position, double shipRadius = 0) => Position.DistanceTo(position) - Radius - shipRadius <= Range;
+}
+
+public sealed record MissionNpcApproachPoint(long NpcId, int Wave, double Range)
+{
+    public bool Contains(SpacePosition ship, double shipRadius, SpacePosition npc, double npcRadius) =>
+        ship.DistanceTo(npc) - shipRadius - npcRadius <= Range;
 }
 
 public sealed record MissionGate(long Id, SpacePosition Position, float Radius, SpacePosition Destination, bool RequiresClear)
@@ -216,6 +224,7 @@ public sealed record MissionGate(long Id, SpacePosition Position, float Radius, 
 
 public interface IPilotMissions
 {
+    IReadOnlyList<int> PlausibleMissionIds(long agentId);
     IReadOnlySet<long> CompletedCareerAgents(long pilotId, IReadOnlySet<long> agentIds);
     IReadOnlyList<long> AvailableEventAgents(long pilotId, IReadOnlySet<long> agentIds);
     IReadOnlyList<EpicArcProgress> ArcStatus(long pilotId) => [];
@@ -246,6 +255,7 @@ public interface IPilotMissions
         Sites(systemId).Where(site => site.PilotId == pilotId).Select(site => site.CareerScanner).OfType<CombatAnomaly>().ToArray();
     void Arrive(int systemId, SpacePosition position);
     bool VisitCareerSite(long pilotId, int systemId, long missionId) => false;
+    bool TriggerNearbyReinforcements(long pilotId, int systemId, long missionId) => false;
     MissionGate Gate(long pilotId, long gateId);
     MissionGateActivation ActivateGate(long pilotId, long gateId, SpacePosition destination);
     SpacePosition WarpDestination(int systemId, SpacePosition origin, SpacePosition destination);

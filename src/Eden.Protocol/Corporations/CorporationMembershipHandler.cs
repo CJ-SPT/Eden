@@ -8,6 +8,8 @@ namespace Eden.Protocol.Corporations;
 
 internal sealed partial class CorporationHandler
 {
+    private const int MaximumAggressionSettingsLookup = 1000;
+
     private long? _observedPilot;
     private long _cursor;
     public bool IsMonitoring => _observedPilot.HasValue;
@@ -175,11 +177,26 @@ internal sealed partial class CorporationHandler
         Dictionary<string, object?>? keywords
     )
     {
-        if (service == "corpmgr" && method == "GetAggressionSettings")
+        if (service == "corpmgr" && method is "GetAggressionSettings" or "GetAggressionSettingsForCorps")
         {
-            return args is [long id] && id is > 0 and <= int.MaxValue && keywords is null or { Count: 0 }
-                ? new CorporationAggressionReply(corporations.Read((int)id)?.Details.FriendlyFireEnabled ?? false)
-                : new PilotCallResult.Failure("Choose a corporation.");
+            // Build 3662168 base_corporation sends a Python set of cache misses and iterates the returned dictionary.
+            return (method, args, keywords) switch
+            {
+                ("GetAggressionSettings", [long id], null or { Count: 0 }) when id is > 0 and <= int.MaxValue => ReadAggressionSettings(
+                    (int)id
+                ),
+                ("GetAggressionSettingsForCorps", [HashSet<long> ids], null or { Count: 0 })
+                    when ids.Count <= MaximumAggressionSettingsLookup && ids.All(id => id is > 0 and <= int.MaxValue) => new BlueMap<
+                    long,
+                    CorporationAggressionReply
+                >(
+                    corporations
+                        .ReadFriendlyFire(ids.Order().Select(id => (int)id).ToArray())
+                        .ToDictionary(pair => (long)pair.Key, pair => new CorporationAggressionReply(pair.Value))
+                ),
+                ("GetAggressionSettingsForCorps", _, _) => new PilotCallResult.Failure("Choose a set of up to 1,000 corporations."),
+                _ => new PilotCallResult.Failure("Choose a corporation."),
+            };
         }
         if (
             service != "corpRegistry"
@@ -294,7 +311,7 @@ internal sealed partial class CorporationHandler
                         (int)page
                     );
                 case ("GetAggressionSettings", []):
-                    return new CorporationAggressionReply(corporations.Read(context.Pilot.CorpId)?.Details.FriendlyFireEnabled ?? false);
+                    return ReadAggressionSettings(context.Pilot.CorpId);
                 default:
                     throw new InvalidDataException("Invalid corporation membership request.");
             }
@@ -304,6 +321,9 @@ internal sealed partial class CorporationHandler
             return new PilotCallResult.Failure(error.Message);
         }
     }
+
+    private CorporationAggressionReply ReadAggressionSettings(int corporation) =>
+        new(corporations.Read(corporation)?.Details.FriendlyFireEnabled ?? false);
 }
 
 internal sealed record CorporationMemberRemovalReply(CorporationMemberRemovalResult Result) : BlueModel

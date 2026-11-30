@@ -1,7 +1,9 @@
 using System.Collections.Concurrent;
+using System.Collections.Frozen;
 using System.Net;
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.Corporations;
+using Eden.Gameplay.Docking;
 using Eden.Gameplay.FactionWarfare;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Maps;
@@ -20,6 +22,7 @@ public sealed class GatewayRequests(
     ICelestialResourceDirectory celestialResources,
     ICharacterDirectory characters,
     IPlayerCorporations corporations,
+    IPilotLookup pilots,
     Eden.Gameplay.Sovereignty.ISovereigntyResources? sovereignty = null,
     Eden.Protocol.Sovereignty.SovereigntyGatewayUpdates? sovereigntyUpdates = null,
     IFactionWarzones? factionWarzones = null,
@@ -32,6 +35,27 @@ public sealed class GatewayRequests(
 
     private readonly ByteString _instanceId = ByteString.CopyFrom(Guid.NewGuid().ToByteArray());
     private const string FreelanceProjects = "eve_public.freelance.project.api.";
+
+    public static bool IsKnownClientRequestType(string type) => ClientRequests.Types.Contains(type);
+
+    private static class ClientRequests
+    {
+        internal static readonly FrozenSet<string> Types = Load();
+
+        private static FrozenSet<string> Load()
+        {
+            using var stream =
+                typeof(GatewayRequests).Assembly.GetManifestResourceStream("Eden.Protocol.Gateway.ClientRequests")
+                ?? throw new InvalidOperationException("Missing pinned gateway request inventory.");
+            using StreamReader reader = new(stream);
+            HashSet<string> types = new(StringComparer.Ordinal);
+            while (reader.ReadLine() is { } type)
+            {
+                types.Add(type);
+            }
+            return types.ToFrozenSet(StringComparer.Ordinal);
+        }
+    }
 
     public Response Handle(Request request, long? authenticatedAccount = null)
     {
@@ -67,9 +91,15 @@ public sealed class GatewayRequests(
                     ? null
                     : PersonalSkillPlanRequests.Read(type, payload, request.AuthoritativeContext, authenticatedAccount, personalSkillPlans)
             )
+            ?? StargateLockRequests.Read(type, payload)
+            ?? StructurePaintworkRequests.Read(type, payload)
+            ?? AchievementRewardRequests.Read(type, payload)
+            ?? UserLicenseRequests.Read(type, payload, authenticatedAccount, pilots)
+            ?? CharacterTitleRequests.Read(type, payload, request.AuthoritativeContext)
             ?? shipSkins?.Read(type, payload, request.AuthoritativeContext, authenticatedAccount)
             ?? ShipLogoEntitlementRequests.Read(type, payload, request.AuthoritativeContext, authenticatedAccount)
-            ?? CharacterTitleRequests.Read(type, payload, request.AuthoritativeContext)
+            ?? CorporationGoalRequests.Read(type, payload)
+            ?? PirateInsurgencyRequests.Read(type, payload)
             ?? (plexVault is null ? null : PlexVaultLogRequests.Read(type, payload, authenticatedAccount, plexVault))
             ?? CorporationPaletteRequests.Read(type, payload, request.AuthoritativeContext, characters, corporations)
             ?? CelestialResourceRequests.Read(type, payload, celestialResources);

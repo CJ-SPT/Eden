@@ -55,7 +55,7 @@ internal sealed partial class PilotMissionStore
                 drop.Quantity
             );
         }
-        if (!mission.ObjectiveComplete && EpicCombatObjectivesReady(world, mission, profile))
+        if (!mission.ObjectiveComplete && CombatObjectivesReady(world, mission, profile))
         {
             mission.ObjectiveComplete = MissionStructureRules.Complete(
                 EnemiesComplete(world, mission, profile),

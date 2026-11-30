@@ -22,13 +22,10 @@ internal static partial class CapsuleerTrafficRoutes
     ) =>
         catalog
             .Definition(s_journeys, station)
-            .Where(route =>
-                route.Systems.Length <= RoamingGangRules.MaximumJumps + 1
-                && policy?.CanUse(catalog.Definitions, route) != false
-                && route.Systems.All(system => catalog.Definitions.SystemSecurity.GetValueOrDefault(system, 1) <= 0)
-            )
+            .Where(route => policy?.CanUse(catalog.Definitions, route) != false)
             .OrderBy(route => route.Systems.Length)
             .ThenBy(route => route.DestinationStationId)
+            .DistinctBy(route => route.Systems[^1])
             .Take(MaximumRegionalRoutes)
             .ToArray();
 
@@ -40,11 +37,7 @@ internal static partial class CapsuleerTrafficRoutes
     ) =>
         catalog
             .Definition(s_journeys, station)
-            .Where(route =>
-                route.Systems.Length is > 1 and <= RoamingGangRules.MaximumJumps + 1
-                && policy?.CanUse(catalog.Definitions, route) != false
-                && route.Systems.All(system => catalog.Definitions.SystemSecurity.GetValueOrDefault(system, 1) <= 0)
-            )
+            .Where(route => policy?.CanUse(catalog.Definitions, route) != false)
             .OrderBy(route => TravelerRoutineRules.Mix((ulong)route.DestinationStationId ^ (ulong)seed))
             .FirstOrDefault();
 
@@ -125,7 +118,8 @@ internal static partial class CapsuleerTrafficRoutes
         int sourceSystemId,
         HullClass hull,
         int maximumJumps,
-        IReadOnlySet<int>? avoided = null
+        IReadOnlySet<int>? avoided = null,
+        bool allowHighSecurity = true
     )
     {
         ArgumentOutOfRangeException.ThrowIfNegative(maximumJumps);
@@ -136,7 +130,7 @@ internal static partial class CapsuleerTrafficRoutes
             return new NearbyRoutes(graph, new([], []), maximumJumps);
         }
 
-        bool unrestricted = TrafficRules.RouteAllows(hull, true);
+        bool unrestricted = allowHighSecurity && TrafficRules.RouteAllows(hull, true);
         var maps = unrestricted ? s_journeyMaps : s_capitalJourneyMaps;
         var map = avoided is { Count: > 0 }
             ? LoadJourneyMap(catalog, sourceSystemId, unrestricted, maximumJumps, avoided)
@@ -402,17 +396,15 @@ internal static partial class CapsuleerTrafficRoutes
     {
         var graph = catalog.Definitions.GlobalDefinition(s_graph);
         int source = catalog.RequireStation(stationId).SolarSystemId;
-        var map = catalog.Definition(s_journeyMaps.LongDistance, source);
-        // Patrol planning keeps its bounded, geographically prioritized list.
+        // Search the space a gang can patrol. A shorter highsec shortcut must not hide a viable border route.
+        var map = catalog.Definition(s_capitalJourneyMaps.Nearby, source);
         return map
-            .StationSystems.SelectMany(stop => graph.Stations[stop.Id].Select(station => (System: stop.Id, Station: station, stop.Jumps)))
-            .Where(stop => stop.Station != stationId)
-            .OrderByDescending(stop => CapsuleerEncounterRules.IsTradeHubStation(stop.Station))
-            .ThenByDescending(stop => graph.Stations[stop.System].Length)
-            .ThenBy(stop => stop.Station)
-            .GroupBy(stop => stop.Jumps)
-            .SelectMany(group => group.Take(MaximumRoutes))
-            .Select(stop => new CapsuleerTrafficRoute(stationId, stop.Station, JourneyPath(graph, map, stop.System)))
+            .StationSystems.Where(stop => stop.Jumps is > 0 and <= RoamingGangRules.MaximumJumps)
+            .SelectMany(stop =>
+            {
+                var systems = JourneyPath(graph, map, stop.Id);
+                return graph.Stations[stop.Id].Select(destination => new CapsuleerTrafficRoute(stationId, destination, systems));
+            })
             .ToArray();
     }
 
@@ -425,9 +417,7 @@ internal static partial class CapsuleerTrafficRoutes
     )
     {
         var graph = catalog.Definitions.GlobalDefinition(s_graph);
-        var security = catalog.Definitions.SystemSecurity;
-        bool Allows(int system) =>
-            unrestricted || TrafficRules.SecurityBand(security.GetValueOrDefault(system)) != TrafficSecurityBand.High;
+        bool Allows(int system) => unrestricted || IsRoamingSpace(catalog.Definitions, system);
         if (!Allows(source))
         {
             return new([], []);

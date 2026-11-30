@@ -2,8 +2,10 @@ using Eden.Data.World.Corporations;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Market;
 using Eden.Data.World.Structures;
+using Eden.Gameplay.Bookmarks;
 using Eden.Gameplay.Contracts;
 using Eden.Gameplay.Corporations;
+using Eden.Gameplay.Docking;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Loot;
 using Eden.Gameplay.Structures;
@@ -13,6 +15,7 @@ using Eden.Protocol.Flight;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 using Eden.Protocol.Structures;
+using Eden.Protocol.Tests.PilotSessions;
 using Eden.World.Catalog;
 using Eden.World.Inventory;
 using Eden.World.Runtime;
@@ -25,7 +28,7 @@ using Fixture = Eden.Protocol.Tests.Structures.StructureTests.Fixture;
 
 namespace Eden.Protocol.Tests.Structures;
 
-public sealed class AssetSafetyTests
+public sealed partial class AssetSafetyTests
 {
     private const int StationId = 60015159;
     private const long Budget = 1_000_000_000;
@@ -138,12 +141,47 @@ public sealed class AssetSafetyTests
         Assert.True(partial.BalanceCents < Budget);
         Assert.Contains(partial.Changes, c => c.Item.LocationId == StationId && c.Item.TypeId == 34 && c.Item.Quantity == 25);
         Assert.Equal(75, safety.Inventory(f.PilotId, wrap.Id).Items.Single(i => i.Id == ore).Quantity);
+        Assert.IsType<PilotCallResult.Failure>(
+            router.Call(
+                context,
+                binding,
+                "GetPriceForItems",
+                new object?[]
+                {
+                    new List<object?> { ore, ore },
+                },
+                _ => { }
+            )
+        );
+        Assert.IsType<PilotCallResult.Failure>(
+            router.Call(
+                context,
+                binding,
+                "GetPriceForItems",
+                new object?[]
+                {
+                    new List<object?> { ore, nested },
+                },
+                _ => { }
+            )
+        );
+        int notificationCount = context.Notifications.Count;
+        double quote = Assert.IsType<double>(
+            router.CallWire(context, binding, "GetPriceForItems", new object?[] { new List<object?> { ore } }, _ => { })
+        );
+        Assert.True(quote > 0);
+        Assert.Equal(notificationCount, context.Notifications.Count);
+        using (WorldActionScope balance = Scope(f))
+        {
+            Assert.Equal(partial.BalanceCents, balance.World.Set<PilotWallet>().Find(f.PilotId)!.Cents);
+        }
         Assert.IsType<PilotCallResult.Success>(router.Call(context, "@hangar", "Add", new object?[] { ore, wrap.Id }, _ => { }));
         long paid;
         using (WorldActionScope balance = Scope(f))
         {
             paid = balance.World.Set<PilotWallet>().Find(f.PilotId)!.Cents;
         }
+        Assert.Equal(quote, (partial.BalanceCents - paid) / 100d, 8);
         Assert.Throws<InvalidDataException>(() =>
             safety.Recover(f.PilotId, StationId, new([ore], wrap.Id, (int)InventoryFlag.Hangar, null))
         );
@@ -254,6 +292,113 @@ public sealed class AssetSafetyTests
     }
 
     [Fact]
+    public void CorporationAssetSafetyMapTracksPendingDeliveredAndRecoveredWraps()
+    {
+        using Fixture f = Prepare();
+        var structure = f.Online();
+        var safety = f.Db.Services.GetRequiredService<IPilotAssetSafety>();
+        using CorporationTestClient ceo = new(f.Db, 1000001);
+        _ = Item(f, structure.Id, 34, 100);
+        Assert.NotNull(safety.Move(f.PilotId, Fixture.SystemId, structure.Id, false));
+        AssertLocations(ceo);
+
+        using (WorldActionScope action = Scope(f))
+        {
+            action.World.Set<SavedCorporation>().Find(f.CorporationId)!.BalanceCents = Budget;
+            action.Commit();
+        }
+        long stationOre = Item(f, structure.Id, 34, 100, owner: f.CorporationId);
+        var stationWrap = safety.Move(f.PilotId, Fixture.SystemId, structure.Id, true)!;
+        long structureOre = Item(f, structure.Id, 34, 200, owner: f.CorporationId);
+        var structureWrap = safety.Move(f.PilotId, Fixture.SystemId, structure.Id, true)!;
+        object?[] system = [(long)Fixture.SystemId, (long)Fixture.SystemId, BookmarkRules.SolarSystemTypeId];
+        AssertLocations(ceo, system);
+        using (CorporationTestClient outsider = new(f.Db, 1000002))
+        {
+            Assert.IsType<PilotCallResult.Failure>(Call(outsider));
+        }
+
+        var membership = f.Db.Services.GetRequiredService<ICorporationMembership>();
+        var application = membership.Apply(90000002, f.CorporationId, "Application");
+        CorporationApplicationUpdate update = new(
+            application.Id,
+            application.PilotId,
+            f.CorporationId,
+            application.Text,
+            CorporationApplicationStatus.Offered,
+            "",
+            application.AppliedAt
+        );
+        membership.Update(f.PilotId, update);
+        membership.Update(application.PilotId, update with { Status = CorporationApplicationStatus.Joined });
+        using CorporationTestClient member = new(f.Db, 1000002);
+        AssertLocations(member);
+        f.Db.Services.GetRequiredService<ICorporationRoles>()
+            .UpdateMembers(
+                f.PilotId,
+                [new(application.PilotId, null, null, null, new((long)CorporationRole.JuniorAccountant, 0, 0, 0, 0, 0, 0, 0), null, 0)]
+            );
+        AssertLocations(member, system);
+
+        f.Clock.AdvanceWallTime(TimeSpan.FromDays(AssetSafetyRules.ManualDays));
+        Assert.Equal(StationId, safety.Deliver(f.PilotId, stationWrap.Id, Fixture.SystemId, StationId).DestinationId);
+        Assert.Equal(structure.Id, safety.Deliver(f.PilotId, structureWrap.Id, Fixture.SystemId, structure.Id).DestinationId);
+        var station = new WorldDatabase(f.Db.Path).Catalog.FindStation(StationId)!;
+        AssertLocations(ceo, system, [(long)station.Id, (long)station.SolarSystemId, station.TypeId]);
+
+        int deliveries = CorporationStorageRules.MarketDeliveriesFlag;
+        Dock(f, StationId);
+        safety.Recover(f.PilotId, StationId, new([stationOre], stationWrap.Id, deliveries, null));
+        AssertLocations(ceo, system);
+        f.Db.Store.SetPosition(f.ShipId, Fixture.Point, Fixture.SystemId);
+        f.Db.Services.GetRequiredService<IStationDocking>().Dock(f.PilotId, f.ShipId, structure.Id);
+        safety.Recover(f.PilotId, structure.Id, new([structureOre], structureWrap.Id, deliveries, null));
+        AssertLocations(ceo);
+        Assert.Single(safety.List(f.PilotId, false));
+
+        f.Db.Store.SetPosition(f.ShipId, Fixture.Point, Fixture.SystemId);
+        _ = Item(f, structure.Id, 34, 100, owner: f.CorporationId);
+        var automaticWrap = safety.Move(f.PilotId, Fixture.SystemId, structure.Id, true)!;
+        f.Clock.AdvanceWallTime(TimeSpan.FromDays(AssetSafetyRules.AutomaticDays) - TimeSpan.FromTicks(1));
+        AssertLocations(member, system);
+        using (var metrics = SessionPerformance.Begin("warm corporation asset safety map", _ => { }, force: true)!)
+        {
+            AssertLocations(member, system);
+            Assert.Equal(0, metrics.Connections);
+            Assert.Equal(0, metrics.Commands);
+        }
+        f.Clock.AdvanceWallTime(TimeSpan.FromTicks(1));
+        object?[] automaticStation =
+        [
+            automaticWrap.NearestStation.Id,
+            (long)automaticWrap.NearestStation.SystemId,
+            automaticWrap.NearestStation.TypeId,
+        ];
+        AssertLocations(member, automaticStation);
+        AssertLocations(ceo, automaticStation);
+        using WorldActionScope result = Scope(f);
+        Assert.Equal(automaticWrap.AutomaticAt, result.World.Set<SavedAssetSafety>().Find(automaticWrap.Id)!.DeliveredAt);
+
+        PilotCallResult Call(CorporationTestClient client) =>
+            client.CallService("corpmgr", "GetAssetInventory", [(long)f.CorporationId, "assetwraps"]);
+
+        void AssertLocations(CorporationTestClient client, params object?[][] locations)
+        {
+            var descriptor = BlueRows.Descriptor([
+                ("locationID", BlueColumnType.Int64),
+                ("solarsystemID", BlueColumnType.Int64),
+                ("typeID", BlueColumnType.Int32),
+            ]);
+            var expected = new BlueConstructor(
+                "carbon.common.script.sys.crowset.CRowset",
+                [descriptor, locations.Select(location => (object?)new BlueConstructor("blue.DBRow", [descriptor, location])).ToList()]
+            );
+            var reply = Assert.IsType<PilotCallResult.Success>(Call(client));
+            Assert.Equal(BlueMarshal.Encode(expected), BlueMarshal.Encode(reply.Reply));
+        }
+    }
+
+    [Fact]
     public void UndeliveredWrapAutomaticallyRelocatesOnceAtTheSavedTwentyDayDeadline()
     {
         using Fixture f = Prepare();
@@ -355,7 +500,15 @@ public sealed class AssetSafetyTests
 
     private static WorldActionScope Scope(Fixture f) => new(new(f.Db.Path), new(pilots: [f.PilotId], systems: [Fixture.SystemId]));
 
-    private static long Item(Fixture f, long location, int type, int quantity, bool singleton = false, int flag = (int)InventoryFlag.Hangar)
+    private static long Item(
+        Fixture f,
+        long location,
+        int type,
+        int quantity,
+        bool singleton = false,
+        int flag = (int)InventoryFlag.Hangar,
+        long? owner = null
+    )
     {
         using var action = Scope(f);
         long id = InventoryPersistence.NextId(action.World);
@@ -363,7 +516,7 @@ public sealed class AssetSafetyTests
             new OwnedItem
             {
                 Id = id,
-                OwnerId = f.PilotId,
+                OwnerId = owner ?? f.PilotId,
                 TypeId = type,
                 Quantity = quantity,
                 Singleton = singleton,

@@ -1,3 +1,4 @@
+using Eden.Gameplay.Combat;
 using Eden.Gameplay.Configuration;
 using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Docking;
@@ -43,9 +44,11 @@ public static class PatrolRules
     public static bool Choose(long pilot, long sequence, int percent) =>
         TravelerRoutineRules.Mix((ulong)pilot ^ TravelerRoutineRules.Mix((ulong)sequence)) % 100 < (ulong)percent;
 
+    public static bool IsRoamingSpace(double? security) => security is >= -1 and < CrimewatchRules.HighSecurity;
+
     public static bool Allowed(PatrolProgress patrol, double security, CapsuleerPopulationPolicy policy) =>
         patrol.Kind is PatrolKind.Roam or PatrolKind.Transit
-            ? security <= 0 && policy.RoamingPvp
+            ? IsRoamingSpace(security) && policy.RoamingPvp
             : policy.GateCamps
                 && (security <= 0 || policy.LowsecGateCamps && TrafficRules.SecurityBand(security) == TrafficSecurityBand.Low);
 

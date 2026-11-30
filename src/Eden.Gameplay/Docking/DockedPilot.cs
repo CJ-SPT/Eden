@@ -8,6 +8,7 @@ namespace Eden.Gameplay.Docking;
 public interface IPilotLookup
 {
     AccountProfile ReadAccount(long accountId);
+    AccountProfile? FindAccount(long accountId);
     IReadOnlyList<DockedPilot> ListPilots(long accountId);
     int CountPilots(long accountId);
 }

@@ -1,3 +1,4 @@
+using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Loot;
@@ -5,6 +6,10 @@ using Eden.Gameplay.Loot;
 namespace Eden.Gameplay.Structures;
 
 public sealed record AssetSafetyDestination(long Id, int TypeId, int SystemId, string Name);
+
+public sealed record CorporationAssetSafetyLocation(int LocationId, int SystemId, int TypeId);
+
+public sealed record CorporationAssetSafetyWrap(long WrapId, int CorporationId, long LocationId, string Name, int GroupId, int CategoryId);
 
 public sealed record AssetSafetyWrap(
     long Id,
@@ -31,11 +36,15 @@ public interface IPilotAssetSafety
     long Revision(long ownerId);
     bool Handles(long inventoryId);
     IReadOnlyList<AssetSafetyWrap> List(long pilotId, bool corporation);
+    IReadOnlyList<CorporationAssetSafetyLocation> CorporationLocations(long pilotId, int corporationId);
+    IReadOnlyList<CorporationAssetSafetyWrap> CorporationWraps(long pilotId, int corporationId, long locationId);
+    IReadOnlyList<long> SearchCorporationWrapLocations(long pilotId, int corporationId, CorporationOfficeAssetSearch search);
     AssetSafetyWrap? Move(long pilotId, int systemId, long structureId, bool corporation);
     AssetSafetyWrap Deliver(long pilotId, long wrapId, int systemId, long destinationId);
     AssetSafetyTargets Destinations(long pilotId, int systemId);
     IReadOnlyDictionary<long, string?> Names(long pilotId, IReadOnlyList<long> ids);
     AssetSafetyContents Inventory(long pilotId, long wrapId);
+    long QuoteRecoveryFee(long pilotId, long wrapId, IReadOnlyList<long> itemIds);
     AssetSafetyRecovery Recover(long pilotId, long destinationId, InventoryMoveRequest request);
 }
 

@@ -20,7 +20,12 @@ public sealed record MissionSpawnGroup(
     bool CareerPassive = false,
     string? CareerName = null,
     int? NameId = null
-);
+)
+{
+    public long? AnchorObjectId { get; init; }
+    public bool LootEachMember { get; init; }
+    public bool LootInContainer { get; init; }
+}
 
 [JsonConverter(typeof(JsonStringEnumConverter<MissionWaveTrigger>))]
 public enum MissionWaveTrigger
@@ -35,12 +40,25 @@ public enum MissionWaveTrigger
     RoomArrivalDelay,
     NpcHealthThreshold,
     NpcDestroyed,
+    ContainerApproach,
+    ContainerLooted,
+    NpcApproach,
 }
 
-public sealed record MissionNpcHealthTrigger(int SourceWave, int NpcTypeId, MissionHealthLayer Layer, double RemainingFraction);
+public sealed record MissionNpcHealthTrigger(int SourceWave, int NpcTypeId, MissionHealthLayer Layer, double RemainingFraction)
+{
+    // A zero type ID selects any member of this zero-based source wave group.
+    public int? SourceGroup { get; init; }
+}
 
-// A zero type ID counts every NPC from the source wave.
-public sealed record MissionNpcDeathTrigger(int SourceWave, int NpcTypeId, int KillCount = 1);
+public sealed record MissionNpcDeathTrigger(int SourceWave, int NpcTypeId, int KillCount = 1)
+{
+    // A slot selects one NPC in the source wave. Without a slot, a zero type ID counts every NPC in that wave.
+    public int? SourceSlot { get; init; }
+    public ImmutableArray<int> NpcTypeIds { get; init; } = [];
+}
+
+public sealed record MissionNpcApproachTrigger(int SourceWave, int SourceGroup, double Range);
 
 public sealed record MissionWave(
     ImmutableArray<MissionSpawnGroup> Groups,
@@ -50,7 +68,11 @@ public sealed record MissionWave(
     long DelayTicks = 0,
     MissionNpcHealthTrigger? HealthTrigger = null,
     MissionNpcDeathTrigger? DeathTrigger = null
-);
+)
+{
+    public double TriggerRange { get; init; }
+    public MissionNpcApproachTrigger? ApproachTrigger { get; init; }
+}
 
 public sealed record MissionCareerVisitDefinition(long ObjectId, double Range, bool RemoveObject = false, double ThermalDamage = 0)
 {

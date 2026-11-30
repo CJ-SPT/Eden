@@ -1,0 +1,14 @@
+syntax = "proto3";
+package eve_public.user.license.api;
+option csharp_namespace = "Eden.Protocol.Gateway.UserLicenses.Api";
+
+import "user_license.proto";
+
+// Build 3662168 eve_public/user/license/api/requests.proto.
+message GetRequest {
+  .eve_public.user.license.Identifier license = 1;
+}
+
+message GetResponse {
+  .eve_public.user.license.Attributes license = 1;
+}

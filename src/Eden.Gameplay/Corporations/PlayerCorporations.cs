@@ -70,6 +70,7 @@ public sealed record CorporationIdentity(
 public interface IPlayerCorporations
 {
     PlayerCorporation? Read(int corporationId);
+    IReadOnlyDictionary<int, bool> ReadFriendlyFire(IReadOnlyList<int> corporationIds);
     CorporationCreation Create(long pilotId, CorporationDetails details);
     IReadOnlyList<CorporationMember> Members(long viewerId);
     IReadOnlyList<CorporationMemberName> MemberNames(long viewerId);

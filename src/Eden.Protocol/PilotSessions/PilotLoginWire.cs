@@ -28,13 +28,17 @@ internal sealed record LoginKeyExchange(byte[] SessionKey, byte[] SessionIv)
     }
 }
 
-internal sealed record LoginCredentials(byte[] Challenge, string Ticket)
+internal sealed record LoginCredentials(byte[] Challenge, string Ticket, string LanguageId)
 {
     public static LoginCredentials Read(object? value)
     {
         var fields = BlueRead.Tuple(value, 2);
         var credentials = BlueRead.Fields(fields[1]);
-        return new(BlueRead.Bytes(fields[0]), BlueMarshal.Text(credentials["user_sso_token"]));
+        return new(
+            BlueRead.Bytes(fields[0]),
+            BlueMarshal.Text(credentials["user_sso_token"]),
+            SessionLanguage.Read(credentials.GetValueOrDefault("user_languageid")) ?? SessionLanguage.DefaultId
+        );
     }
 }
 
@@ -72,12 +76,17 @@ internal sealed record ServerVersionAndBuild : BlueModel
     public override object ToBlue() => new object[] { CompatibilityHandshake.BootVersion, CompatibilityHandshake.Build };
 }
 
-internal sealed record LoginSession(long AccountId, long ClientId, long Roles = (long)PilotRole.Player) : BlueModel
+internal sealed record LoginSession(
+    long AccountId,
+    long ClientId,
+    long Roles = (long)PilotRole.Player,
+    string LanguageId = SessionLanguage.DefaultId
+) : BlueModel
 {
     public override object ToBlue() =>
         new Dictionary<string, object?>
         {
-            ["session_init"] = new AccountSessionState(AccountId, Roles),
+            ["session_init"] = new AccountSessionState(AccountId, Roles, LanguageId),
             ["session_id"] = ClientId,
             ["sessionID"] = ClientId,
             ["clientID"] = ClientId,

@@ -137,6 +137,109 @@ Not performed; agent client testing is disabled.
 
 None.
 
+### Native bounty combat-log notices
+
+Each eligible pilot receives an `OnBountyAddedToPayout` combat-log notice when the kill or fleet share commits.
+The notice carries that recipient's share and their saved payout deadline. Immediate payouts use the award time.
+Selected sessions drain their own notices. The wallet updates when the award pays, and earned activity SP credits
+the unallocated pool silently.
+
+Build **3662168** `notifications/client/bountyNotificationAdapter.py` lines 9–22 reads `amount`, `payoutTime`,
+`enemyTypeID` and `isModified`. `eve/client/script/ui/shared/uilog.py` lines 265–276 honors the combat bounty display
+setting and uses the modified-bounty text when a rate changes the gross award. The character-addressed native notice
+uses a `util.KeyVal` with whole ISK, a 64-bit FILETIME, NPC type and modification flag. EVE.js **261108.1**
+`bountyRuntime.js` lines 545–564 and 1137–1143 corroborates that form and queues each fleet member's share separately
+(SHA-256 prefix `978bb72212f5`). The stock `code.ccp` SHA-256 is
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. [EVE University bounty payouts](https://wiki.eveuniversity.org/Ratting#Bounties)
+
+The resident schema audit now covers the existing activity reward tick table, its pilot and deadline key, and the
+system-keyed bounty JSON. The same audit covers the existing corporation medal and medal award tables. These
+mappings use the current schema version.
+
+**Automated validation.** `NativeBountyNoticeUsesEachFleetShareAndSavedDeadlineBeforeSettlement`,
+`MiningOpensTheSharedTickAndLateSettlementKeepsPilotDeadlinesSeparate`, and
+`RegisteredResidentRowsCoverEveryScalarColumnOfTheirSavedModels` passed in 17.97 seconds. The build retained
+the default arguments for existing direct callers. The native-session fixture needed empty asteroid-count records
+for its belt metadata. The final native case checks distinct fleet shares and deadlines, no early wallet or SP
+credit, and exactly-once settlement. The checkpoint case reads both saved tick shapes through EF before reopening.
+
+The affected filter passed **213 cases** in **222.12 seconds**, with zero failures or skips. It selected
+`NpcSkillPointRewardTests`, `MiningSkillPointRewardTests`, `PilotCombatTests`, `MissileCombatTests`, `SmartbombTests`,
+`PilotDroneTests`, `IncursionSystemEffectsTests`, `CorporationMedalTests`, `WorldMigrationTests`, and the exact resident
+schema audit. The solution built in 0.99 seconds without warnings or errors. Both Python policy suites (8 catalog and
+9 formatting tests), catalog runtime policy, .NET style, scoped CSharpier, line width, and documentation links passed.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** With combat bounty messages enabled, defeat a bounty NPC while a fleetmate is
+on grid. Compare the two combat-log shares and confirm that each wallet updates at its payout time.
+
+### Bounty wallet kill breakdown
+
+The wallet journal for an NPC bounty payout now shows the number of kills of each NPC type. Counts accrue in the
+recipient's payout window, separately for each solar system. Each eligible fleet recipient gets one count per kill
+that contributes to their own payout. An immediate payout records the single victim. The journal retains its existing
+CONCORD payer, system reference, gross bounty, and separate corporation tax entry.
+
+Schema **246** adds the nullable `WorldNpcBounty.Breakdown` column. Pending ticks and settled payouts carry the same
+type counts through checkpoints. Existing rows without counts remain readable. If an older pending bucket receives
+new kills, the journal shows the known counts with the native incomplete-list marker.
+
+Build **3662168** `transactionsUtil.py` lines 113–154 loads the wallet description as YAML and resolves integer keys
+in `NBL` as NPC type IDs. The presence of `NBLT` displays the incomplete-list hint. `appConst.py` lines 961–962 names
+both fields. EVE.js **261108.1** `bountyRuntime.js` lines 688–695, 826–837, and 1188–1206 records counts per type,
+persists them, and emits numeric YAML keys (SHA-256 prefix `978bb72212f5`). The stock `code.ccp` SHA-256 is
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. [EVE University bounty payouts](https://wiki.eveuniversity.org/Ratting#Bounties)
+
+**Automated validation.** `NativeBountyJournalPreservesVictimCountsAcrossBothCheckpoints`,
+`Version245BountyJournalKeepsUnknownAndPartialBreakdownsDistinct`, `KillAddsToTheSavedPoolWithoutSkillPointNotifications`,
+and `RegisteredResidentRowsCoverEveryScalarColumnOfTheirSavedModels` passed all six cases in 41.70 seconds.
+They cover NPC type ordering, multiple kills, separate system and fleet payouts, native journal replies, old and
+partially known entries, immediate settlement, and duplicate-payment prevention across checkpoints.
+
+The affected filter passed **97 cases** in **55.46 seconds**, with zero failures or skips. It selected the bounty
+journal and reward tests, pilot combat, corporation wallets, typed service models, and world migrations, along with
+the exact fleet bounty, autonomous ratting, and resident column-audit cases. The solution built in 0.72 seconds without
+warnings or errors. Both Python policy suites (8 catalog and 9 formatting tests), catalog runtime policy, .NET style,
+scoped CSharpier, line width, and documentation links passed.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Kill two different bounty NPC types in one system and inspect the wallet journal
+tooltip for the resulting payout.
+
+### NPC bounty eligibility by owner
+
+NPC display and settlement read the same owner-specific base bounty. On a type with an `entityBounty` component,
+the base attribute 481 is multiplied by the NPC's listed owner rate. An owner absent from that component yields zero.
+Types without the component keep their usual role-based bounty. The configured world and Incursion rates continue
+to apply to the resolved base before payout, fleet splitting, and activity SP calculations.
+
+The pinned catalog lists a 50,000 ISK type bounty for the mining Venture (type 42533). Its bounty owner map
+omits the empire mining corporations Eden seeds. Their mining hulls have no bounty and yield their usual wreck and
+standing consequences. The owner-multiplier lookup adds no saved world fields.
+
+Build **3662168** `npcs/client/components/entity_bounty.py` lines 26–35 reads the actual slim-item `ownerID`
+and the typed catalog component (SHA-256 prefix `9e7a380e4c42`). Eden's slim row uses the NPC's corporation ID.
+EVE.js **261108.1** `npcPresentation.js` lines 199–224 reads the authored amount or dogma fallback (prefix
+`2330911cf930`). The pinned component supplies the owner rule. [EVE University NPC mining operations](https://wiki.eveuniversity.org/NPC_Mining_Operations)
+
+**Automated validation.** The exact filter for `NativeNpcBountyUsesItsActualOwnerForDisplayAndSettlement`,
+`KillsTransferHarvestedOreToWreckAndLoseOnlyCorporationStanding`, and `KillRewardsUseRoleAndActualCorporation`
+passed all 13 cases in 15.81 seconds. They cover component absence, a fractional owner rate, an unlisted owner,
+AddBalls and SetState slim rows, deferred and immediate ISK and skill points, and empire mining wreck cargo and standing.
+
+The affected filter passed 192 cases in 113.15 seconds with zero failures or skips. It covered NPC population, mining,
+bounty and skill-point rewards, encounters, scene reads, catalog sharing, Incursion effects, world tuning, and the
+exact warmed contact and fleet bounty cases. The solution built without warnings or errors in 0.70 seconds.
+The Python catalog and formatting suites (8 and 9 cases), catalog runtime policy, .NET style, scoped CSharpier,
+line width, and documentation links passed. The repository-wide formatter reported six ignored NuGet XML files under
+`.artifacts`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Compare the Selected Item bounty for an empire mining NPC and an eligible pirate.
+
 ## Aggression box indicators — November 15, 2026
 
 The maintainer reported intermittent aggression boxes while mission NPCs were firing. Two outbound paths omitted the offensive
@@ -535,6 +638,8 @@ dotnet test tests/Eden.Protocol.Tests/Eden.Protocol.Tests.csproj --no-build --ar
 
 ## Contents
 
+- [Bulk target unlock](#bulk-target-unlock)
+
 - [Silent bounty SP rewards, November 9, 2026](#silent-bounty-sp-rewards-november-9-2026)
 
 - [NPC bounty skill point rewards, November 9, 2026](#npc-bounty-skill-point-rewards-november-9-2026)
@@ -691,7 +796,7 @@ A paid offensive action alerts the operation in the same transaction as the atta
 
 Response weapons use the existing turret/missile combat paths. New behavior effects **6743–6745, 6746, 6754, 6755 and 6757** admit catalog webs, disruption/scrambling, guidance disruption, painting, dampening and ECM. Guidance disruption changes loaded missile velocity, lifetime, explosion radius and explosion velocity without modifying turrets. The Crucifier's declared tracking effect has no exported static tracking strength, so no replacement strength is invented. Logistics uses effects **6741/6742** and attributes **2491–2498** for range, falloff, duration and capacitor, together with catalog repair amount. It repairs missing fleet health, respects falloff and capacitor, and cannot pay/heal the same cycle twice.
 
-Destroyed civilian miners/haulers pay their catalog bounty without pirate security rewards. Harvested cargo moves to the catalog wreck exactly once. Mining-fleet kills apply the guide's **0.0667% corporation standing loss**, without applying the type's legacy faction-loss attribute. Haulers may also drop their owning corporation's catalog strong box: Eden uses a stable **50% identity roll**, since neither a probability nor a strong-box contents table is available in the supplied reference/export. Opening the sealed boxes, combat probing of escaped fleets, remote-assister aggression and friendly-player logistics remain future work. This implements the mining/haul/escape/response loop rather than the complete retail behavior graph or player support/probe systems.
+Destroyed civilian miners and haulers use catalog bounty eligibility for their owner. They grant no pirate security rewards. Harvested cargo moves to the catalog wreck exactly once. Mining-fleet kills apply the guide's **0.0667% corporation standing loss**, without applying the type's legacy faction-loss attribute. Haulers may also drop their owning corporation's catalog strong box: Eden uses a stable **50% identity roll**, since neither a probability nor a strong-box contents table is available in the supplied reference/export. Opening the sealed boxes, combat probing of escaped fleets, remote-assister aggression and friendly-player logistics remain future work. This implements the mining/haul/escape/response loop rather than the complete retail behavior graph or player support/probe systems.
 
 Persistence adds `WorldNpcMiningOperation`, `WorldNpcMiningMember` and `WorldNpcMiningCargo`. Schema **84** retains the concurrently published saved-fitting schema. Mining table creation is idempotent on every open, including saves already upgraded to 84 by that feature before mining was installed. Per-member cycle, capacitor, transit, support and cargo state survive reopen; existing worlds need no reset. Mining alerts use the transactional combat fallback so resident and SQL combat preserve the same payment/alert ordering.
 
@@ -1045,6 +1150,17 @@ The broader 349-case filter passed 347 cases and skipped one optional case.
 training-queue assertion at the same line on both the worktree and baseline `7eb62ab9`.
 
 **Live acceptance.** Not performed; agent client testing is disabled.
+
+## Bulk target unlock
+
+Build 3662168's `eve/client/script/parklife/targetMgr.pyj`, `TargetMgr.UnlockTargets` at offset 30, passes a Python list
+from `targetsByID.keys()` to `dogmaIM.RemoveTargets` and discards the reply. Eden validates the entire list before
+dispatching through the existing ship or controlled-structure target owner. Listed locks and scans use the same removal
+and notification rules as single-target unlock. The call returns Python None. Duplicate IDs are safe to retry and
+unlisted targets retain their locks. Pinned archive SHA-256 is recorded in the [route inventory](../client-routes/README.md).
+
+EVE.js 261108.1 `services/dogma/dogmaService/targeting.js` (SHA-256 prefix `8ad39ae7bf26`) also uses the existing
+target-removal path with source and target notifications. See [EVE University targeting](https://wiki.eveuniversity.org/Targeting).
 
 ## Native target locking, November 2, 2026
 

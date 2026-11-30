@@ -60,7 +60,10 @@ internal static class PilotSessionWire
     {
         var before = previous is null ? new Dictionary<string, object?>() : SessionFields(previous, previousControlledStructureId);
         var after = pilot is null
-            ? before.ToDictionary(field => field.Key, _ => (object?)null)
+            ? before.ToDictionary(
+                field => field.Key,
+                field => (object?)(field.Key is "rolesAtAll" or "rolesAtHQ" or "rolesAtBase" or "rolesAtOther" ? 0L : null)
+            )
             : SessionFields(pilot, controlledStructureId);
         var changes = after
             .Where(field => !Equals(before.GetValueOrDefault(field.Key), field.Value))
@@ -109,7 +112,7 @@ internal static class PilotSessionWire
             }
         );
 
-    internal static BlueInstance InitialState(long accountId, long clientId, long roles = (long)PilotRole.Player)
+    internal static BlueInstance InitialState(long accountId, long clientId, long roles, string languageId)
     {
         return new BlueInstance(
             PacketNamespace + "SessionInitialStateNotification",
@@ -119,7 +122,7 @@ internal static class PilotSessionWire
                 new MachoAddress.Node(PilotLogin.NodeId).ToBlue(),
                 new MachoAddress.Client(clientId).ToBlue(),
                 accountId,
-                new object?[] { clientId, 5, new AccountSessionState(accountId, roles) },
+                new object?[] { clientId, 5, new AccountSessionState(accountId, roles, languageId) },
                 new Dictionary<string, object?>(),
                 null,
                 null,

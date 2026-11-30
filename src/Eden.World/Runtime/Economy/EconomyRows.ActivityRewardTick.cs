@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.Json;
 using Eden.Data.World.Combat;
+using Eden.World.Combat.Npcs;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
 
@@ -42,7 +43,7 @@ internal sealed partial class ResidentEconomy
     {
         Register(
             new EconomyTable<SavedActivityRewardTick, ActivityRewardTickRow>(
-                "WorldActivityRewardTick",
+                ActivityRewardTickSchema.Table,
                 row => new(row.PilotId, row.DueAt),
                 row => new(row.PilotId, row.DueAt, row.SkillPoints, row.Bounties),
                 state => new SavedActivityRewardTick
@@ -59,8 +60,7 @@ internal sealed partial class ResidentEconomy
                         reader.GetInt64(1),
                         reader.GetInt64(2),
                         reader.GetInt64(3),
-                        JsonSerializer.Deserialize<ImmutableSortedDictionary<int, SavedActivityBounty>>(reader.GetString(4))
-                            ?? throw new InvalidDataException("Missing saved bounty totals.")
+                        ActivityRewardTickSchema.ReadBounties(reader.GetString(4))
                     ),
                 state => new(state.PilotId, state.DueAt),
                 indexes: [new("PilotId", row => row.PilotId)],

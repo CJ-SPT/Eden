@@ -3,6 +3,17 @@ package eve_public.pirate.corruption.api;
 option csharp_namespace = "Eden.Protocol.Gateway.Corruption";
 
 import "fraction.proto";
+import "solar_system.proto";
+
+message GetStageThresholdsRequest {}
+
+message GetStageThresholdsResponse {
+  repeated eve_public.math.Fraction thresholds = 1;
+}
+
+message GetSystemInfoRequest {
+  eve_public.solarsystem.Identifier system = 1;
+}
 
 message GetSystemInfoResponse {
   eve_public.math.Fraction total_progress = 1;

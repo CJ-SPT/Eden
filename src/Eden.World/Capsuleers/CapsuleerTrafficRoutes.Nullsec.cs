@@ -15,6 +15,9 @@ internal static partial class CapsuleerTrafficRoutes
 
     internal static bool IsNullsec(CatalogProvider catalog, int system) => catalog.SystemContentSecurity(system) is <= 0;
 
+    internal static bool IsRoamingSpace(CatalogProvider catalog, int system) =>
+        PatrolRules.IsRoamingSpace(catalog.SystemContentSecurity(system));
+
     internal static NullsecDestination? NullsecExpedition(
         CatalogDbContext catalog,
         int source,
@@ -30,11 +33,16 @@ internal static partial class CapsuleerTrafficRoutes
         var definitions = catalog.Definitions;
         var nearby = Nearby(catalog, source, hull, NullsecExpeditionRules.MaximumJumps, avoided);
         var work = roaming ? NullsecExpeditionWork.Roaming : NullsecExpeditionWork.Ratting;
-        (bool MultipleNullSystems, bool MultipleJumps, ulong Rank) best = default;
+        (bool Nullsec, bool MultipleNullSystems, bool MultipleJumps, ulong Rank) best = default;
         int[]? selected = null;
         foreach (var (system, jumps) in nearby.Systems)
         {
-            if (jumps < NullsecExpeditionRules.MinimumJumps || !IsNullsec(definitions, system) || !policy.CanWork(definitions, system))
+            bool nullsec = IsNullsec(definitions, system);
+            if (
+                jumps < NullsecExpeditionRules.MinimumJumps
+                || !nullsec && (!roaming || best.Nullsec || !IsRoamingSpace(definitions, system))
+                || !policy.CanWork(definitions, system)
+            )
             {
                 continue;
             }
@@ -55,15 +63,15 @@ internal static partial class CapsuleerTrafficRoutes
                 : 1UL + residents;
             ulong rank = destinationDraw / divisor;
             bool multipleJumps = jumps > NullsecExpeditionRules.MinimumJumps;
-            // A path can only match the winner's first priority once it crosses multiple nullsec systems.
+            // Only reconstruct paths whose best possible priority could beat the current destination.
             if (
-                best.MultipleNullSystems && (multipleJumps, rank).CompareTo((best.MultipleJumps, best.Rank)) <= 0
+                selected is not null && (nullsec, nullsec && multipleJumps, multipleJumps, rank).CompareTo(best) <= 0
                 || nearby.PathTo(system, destinationDraw) is not { } systems
             )
             {
                 continue;
             }
-            var priority = (systems.Skip(1).Count(next => IsNullsec(definitions, next)) >= 2, multipleJumps, rank);
+            var priority = (nullsec, nullsec && systems.Skip(1).Count(next => IsNullsec(definitions, next)) >= 2, multipleJumps, rank);
             if (selected is null || priority.CompareTo(best) > 0)
             {
                 best = priority;

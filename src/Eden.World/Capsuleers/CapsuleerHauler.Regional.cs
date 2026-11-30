@@ -351,7 +351,7 @@ internal sealed partial class CapsuleerHauler
         {
             if (RegionalConflictStore.NeedsReport(database, home.SystemId, report))
             {
-                RegionalConflictStore.Report(_operation.World, _operation.Catalog, home.StationId, report);
+                RegionalConflictStore.Report(_operation.World, _operation.Catalog, home, report);
             }
         }
     }

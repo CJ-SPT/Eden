@@ -130,6 +130,7 @@ public sealed record LiveCombatNpc(
     public long AnchorId { get; init; }
     public long AvailableUntil { get; init; } = long.MaxValue;
     public bool RequiresMissionDamageSettlement { get; init; }
+    public long BaseBountyCents { get; init; }
     public NpcStandingThresholds? StandingThresholds { get; init; }
     public IReadOnlyList<ElectronicWarfareContact> IncomingElectronicWarfare { get; init; } = [];
 

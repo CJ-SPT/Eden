@@ -1,0 +1,15 @@
+syntax = "proto3";
+package eve_public.achievement.reward.api;
+option csharp_namespace = "Eden.Protocol.Gateway.AchievementRewards.Api";
+
+import "envelope.proto";
+
+// Build 3662168 eve_public/achievement/reward/api/requests.proto.
+message GetUnclaimedRequest {
+  .eve_public.Page page = 1;
+}
+
+message GetUnclaimedResponse {
+  // The repeated reward messages at field 1 are absent in Eden's empty page.
+  .eve_public.NextPage next_page = 2;
+}

@@ -16,6 +16,41 @@ namespace Eden.Protocol.Tests.Docking;
 public sealed class StationDirectoryTests
 {
     [Fact]
+    public void NativeSolarSystemReadUsesTheRequestedCatalogSystem()
+    {
+        using TestWorld db = new(liveWorld: true);
+        PassiveCatalogFixture.LoadSovereignty(new WorldDatabase(db.Path).CatalogPath);
+        var pilot = db.Store.FindPilot(1000001)!;
+        using var scope = db.Services.CreateScope();
+        var router = scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
+        using PilotCallContext context = new(
+            1000001,
+            pilot.Account,
+            [pilot],
+            selected => new(db.Store, selected, TimeProvider.System, new(), db.Objects),
+            10,
+            SignedSettings.Empty
+        );
+        const long remoteSystem = 30003990;
+        Assert.Same(PilotCallResult.Unsupported, Call([remoteSystem]));
+        context.Select(pilot);
+        Assert.NotEqual(remoteSystem, pilot.SystemId);
+        var reply = Assert.IsType<PilotCallResult.Success>(Call([remoteSystem])).Reply;
+        var record = Assert.IsType<BlueInstance>(BlueMarshal.Decode(BlueMarshal.Encode(reply)));
+        var fields = BlueRead.Fields(record.State);
+        Assert.Equal("utillib.KeyVal", record.Name);
+        Assert.Equal(remoteSystem, fields["solarSystemID"]);
+        Assert.Equal(10000050L, fields["regionID"]);
+        Assert.Equal(-0.24559, fields["security"]);
+        Assert.Null(fields["factionID"]);
+        Assert.Same(PilotCallResult.None, Call([(long)int.MaxValue]));
+        Assert.IsType<PilotCallResult.Failure>(Call([0L]));
+        Assert.IsType<PilotCallResult.Failure>(Call([remoteSystem, remoteSystem]));
+
+        PilotCallResult Call(object?[] args) => router.Call(context, "stationSvc", "GetSolarSystem", args, _ => { });
+    }
+
+    [Fact]
     public void StationCountIncludesSystemsWithoutStationsInNativePairs()
     {
         using TestWorld db = new(liveWorld: true);

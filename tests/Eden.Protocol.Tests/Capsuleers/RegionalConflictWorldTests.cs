@@ -1232,7 +1232,12 @@ public sealed class RegionalConflictWorldTests
     [InlineData(true, false)]
     [InlineData(true, true)]
     [InlineData(false, true)]
-    public void RivalDefenseEngagesAVisibleRaidWithOwnedWeaponsAndRealDamage(bool reportedIncursion, bool snapshotEnabled)
+    [InlineData(true, false, true)]
+    public void RivalDefenseEngagesAVisibleRaidWithOwnedWeaponsAndRealDamage(
+        bool reportedIncursion,
+        bool snapshotEnabled,
+        bool lowsecBorder = false
+    )
     {
         var snapshot = Enumerable
             .Range(0, 32)
@@ -1251,8 +1256,15 @@ public sealed class RegionalConflictWorldTests
                 }
             )
             .ToArray();
-        using var fixture = new RoamingGangTests.Fixture(regional: true, snapshot: snapshotEnabled ? snapshot : null);
+        using var fixture = new RoamingGangTests.Fixture(
+            regional: true,
+            snapshot: snapshotEnabled ? snapshot : null,
+            lowsecHome: lowsecBorder,
+            splitRegions: lowsecBorder,
+            unattended: lowsecBorder
+        );
         var raid = fixture.Form();
+        Assert.Equal(new[] { Home, Away }, raid.Regional!.Systems);
         int defenderGroup = fixture.Database.Catalog.Systems[Away].ConstellationId;
         long[] defenders;
         using (var catalog = new CatalogDbContext(fixture.Database.CatalogPath))
@@ -1306,7 +1318,12 @@ public sealed class RegionalConflictWorldTests
             }
             action.Commit();
         }
-        using var defenderObserver = fixture.Host.GetRequiredService<IHumanPresence>().Select(Human + 1, Away);
+        var presence = fixture.Host.GetRequiredService<IHumanPresence>();
+        using var defenderObserver = lowsecBorder ? null : presence.Select(Human + 1, Away);
+        if (lowsecBorder)
+        {
+            Assert.Empty(presence.Read().ActiveSystems);
+        }
         fixture.Scheduler.PopulationPrepared(Away);
         RoamingGang? response = null;
         for (int turn = 0; turn < 120 && response is null; turn++)
@@ -1325,7 +1342,7 @@ public sealed class RegionalConflictWorldTests
             );
             Assert.Contains(raid.Members.Concat(response.Members), member => identities.Contains(member.PilotId));
         }
-        defenderObserver.Dispose();
+        defenderObserver?.Dispose();
         var combat = fixture.Live.Combat!;
         long Ammo(long pilot) => combat.DefenseShip(pilot, fixture.Clock.Now)!.Turrets.Values.Sum(turret => (long)turret.Quantity);
         var magazines = raid.Members.Concat(response.Members).ToDictionary(member => member.PilotId, member => Ammo(member.PilotId));
@@ -1349,7 +1366,11 @@ public sealed class RegionalConflictWorldTests
         Assert.True(raidHit, "The raiders did not deal paid weapon damage to the other gang.");
         Assert.True(responseHit, "The other gang did not deal paid weapon damage to the raiders.");
         Assert.Contains(
-            Assert.Single(fixture.Host.GetRequiredService<IRegionalConflictDiagnostics>().ReadConflicts()).Reports,
+            fixture
+                .Host.GetRequiredService<IRegionalConflictDiagnostics>()
+                .ReadConflicts()
+                .Single(region => region.RegionId == raid.Regional.Key.RegionId)
+                .Reports,
             report =>
                 report.ObserverGroupId == raid.Regional!.Key.GroupId
                 && report.OtherGroupId == defenderGroup

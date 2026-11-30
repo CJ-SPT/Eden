@@ -100,6 +100,94 @@ public sealed class PersonalMarketTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task NativeOrderHistoryShowsCompletedCancelledAndExpiredOrdersWithTheirClosureTimes(bool resident)
+    {
+        using Fixture f = new(resident);
+        f.List(10);
+        long completed = f.Order().Id;
+        f.Clock.AdvanceWallTime(TimeSpan.FromMinutes(1));
+        f.Buy(10);
+        long completedAt = f.Clock.Now;
+
+        f.List(10);
+        long cancelled = f.Order().Id;
+        f.Clock.AdvanceWallTime(TimeSpan.FromMinutes(2));
+        f.Market.Cancel(Seller, cancelled, f.Pilot.RegionId);
+        long cancelledAt = f.Clock.Now;
+
+        f.List(10);
+        long expired = f.Order().Id;
+        f.Clock.AdvanceWallTime(TimeSpan.FromDays(1));
+        long expiredAt = f.Clock.Now;
+        f.Clock.AdvanceWallTime(TimeSpan.FromMinutes(3));
+        Assert.Equal(1, f.Market.Expire());
+        f.List(10);
+        Assert.DoesNotContain(f.Order().Id, f.Market.PersonalOrderHistory(Seller).Select(entry => entry.Order.Id));
+
+        using CourierServiceTests.Client seller = new(f.Db, f.Clock, 1000001);
+        seller.Refresh();
+        var reply = Assert.IsAssignableFrom<BlueModel>(
+            Assert.IsType<PilotCallResult.Success>(seller.Call("GetMarketOrderHistory", [], "marketProxy")).Reply
+        );
+        Assert.NotEmpty(BlueMarshal.Encode(reply));
+        var rowset = Assert.IsType<BlueConstructor>(reply.ToBlue());
+        Assert.Equal("carbon.common.script.sys.crowset.CRowset", rowset.Name);
+        var header = Assert.IsType<BlueRowDescriptor>(BlueMarshal.Decode(BlueMarshal.Encode(rowset.Arguments[0])));
+        var names = header.Columns.Select(column => column.Name).ToList();
+        Assert.Equal(("orderState", BlueColumnType.Int32), header.Columns[^2]);
+        Assert.Equal(("lastStateChange", BlueColumnType.Int64), header.Columns[^1]);
+        var rows = Assert
+            .IsType<List<object?>>(rowset.Arguments[1])
+            .Cast<BlueConstructor>()
+            .Select(row => Assert.IsType<object?[]>(row.Arguments[1]))
+            .ToDictionary(row => Assert.IsType<long>(row[names.IndexOf("orderID")]));
+        Assert.Equal(3, rows.Count);
+        CheckRow(completed, 2, 0, completedAt);
+        CheckRow(cancelled, 3, 10, cancelledAt);
+        CheckRow(expired, 2, 10, expiredAt);
+        Assert.Empty(f.Market.PersonalOrderHistory(Buyer));
+
+        if (resident)
+        {
+            await f.Db.Services.GetRequiredService<LiveWorld>().FlushAsync();
+        }
+        using WorldDbContext saved = new(f.Db.Path);
+        Assert.Equal(completedAt, saved.Set<SavedPersonalOrder>().Find(completed)!.ClosedAt);
+        Assert.Equal(cancelledAt, saved.Set<SavedPersonalOrder>().Find(cancelled)!.ClosedAt);
+        Assert.Equal(expiredAt, saved.Set<SavedPersonalOrder>().Find(expired)!.ClosedAt);
+
+        void CheckRow(long id, int state, int remaining, long time)
+        {
+            var row = rows[id];
+            Assert.Equal(state, row[names.IndexOf("orderState")]);
+            Assert.Equal(remaining, row[names.IndexOf("volRemaining")]);
+            Assert.Equal(time, row[names.IndexOf("lastStateChange")]);
+        }
+    }
+
+    [Fact]
+    public void OrderHistoryMigrationPreservesLegacyRowsWithUnknownClosureTimes()
+    {
+        using Fixture f = new();
+        f.List(10);
+        long id = f.Order().Id;
+        f.Market.Cancel(Seller, id, f.Pilot.RegionId);
+        using (WorldDbContext world = new(f.Db.Path))
+        {
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldPersonalOrder DROP COLUMN ClosedAt; PRAGMA user_version=243;");
+        }
+        WorldInitialization.Initialize(new(f.Db.Path), f.Clock);
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        var legacy = Assert.Single(f.Market.PersonalOrderHistory(Seller));
+        Assert.Equal(id, legacy.Order.Id);
+        Assert.Equal(PersonalOrderStatus.Cancelled, legacy.Status);
+        Assert.Equal(10, legacy.Order.Remaining);
+        Assert.Null(legacy.ClosedAt);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void FullHangarStackDoesNotPreventDeliveryOfPurchasedItems(bool resident)
     {
         using Fixture f = new(resident);

@@ -1,14 +1,64 @@
 using Eden.Gameplay.Agents;
 using Eden.Infrastructure.Diagnostics;
+using Eden.Protocol.Flight;
+using Eden.Protocol.PilotSessions;
+using Eden.Protocol.Serialization;
 using Eden.World.Agents;
 using Eden.World.Catalog;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Eden.Protocol.Tests.Agents;
 
 public sealed class MissionCatalogLookupTests
 {
+    [Fact]
+    public void QaMissionPickerListsSupportedOffersWithoutCreatingOne()
+    {
+        using MissionFixture fixture = new(live: true);
+        const string service = "agentMgr";
+        const string method = "GetPlausibleMissionIDs";
+        Assert.Same(PilotCallResult.Unsupported, fixture.Call(service, method, [MissionFixture.AgentId]));
+
+        var pilot = fixture.Context.Pilot;
+        using var scope = fixture.Services.CreateScope();
+        var router = scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
+        var flight = scope.ServiceProvider.GetRequiredService<FlightSessionFactory>();
+        using PilotCallContext qa = new(1000001, pilot.Account, [pilot], flight.Create, 43, SignedSettings.Empty)
+        {
+            Roles = (long)(PilotRole.Player | PilotRole.QualityAssurance),
+        };
+        Assert.Same(PilotCallResult.Unsupported, Call(MissionFixture.AgentId));
+        qa.Select(pilot);
+
+        var reply = Assert.IsType<List<object?>>(MissionFixture.Reply(Call(MissionFixture.AgentId)));
+        var missionIds = reply.Select(id => Assert.IsType<long>(id)).ToArray();
+        Assert.NotEmpty(missionIds);
+        Assert.Equal(missionIds.Distinct().Order(), missionIds);
+        using CatalogDbContext catalog = new(new WorldDatabase(fixture.Db.Path).CatalogPath);
+        Assert.All(
+            missionIds,
+            id =>
+            {
+                var profile = MissionCatalog.Find(catalog, checked((int)id));
+                Assert.Equal(MissionKind.Courier, profile.Kind);
+                Assert.Equal(1, profile.Definition.Level);
+                Assert.False(profile.Definition.Storyline);
+                Assert.True(profile.Definition.Chain is null or { PreviousMissionId: 0 });
+            }
+        );
+        Assert.Empty(Assert.IsType<List<object?>>(MissionFixture.Reply(Call(NpcCharacterIds.Last))));
+        Assert.IsType<PilotCallResult.Failure>(Call("not an agent"));
+        Assert.IsType<PilotCallResult.Failure>(Call(MissionFixture.AgentId, MissionFixture.AgentId));
+        Assert.Empty(qa.Notifications);
+        Assert.Empty(fixture.Missions.Journal(MissionFixture.PilotId));
+        Assert.Contains(fixture.Request().MissionId, missionIds);
+
+        PilotCallResult Call(params object?[] args) =>
+            router.Call(qa, service, method, BlueMarshal.Decode(BlueMarshal.Encode(args)), _ => { });
+    }
+
     [Fact]
     public void ColdAgentPoolLoadsOnlyItsLevelAndStorylineProfiles()
     {

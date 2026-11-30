@@ -25,6 +25,49 @@ namespace Eden.Protocol.Tests.PilotSessions;
 public sealed class PilotServicesTests
 {
     [Fact]
+    public async Task SessionPlaytimeUsesElapsedWholeMinutesFromConnectionStart()
+    {
+        TestClock clock = new();
+        clock.AdvanceElapsed(TimeSpan.FromHours(5));
+        using TestWorld world = new(clock: clock, liveWorld: true, simulationObjects: false);
+        using var scope = world.Services.CreateScope();
+        var session = scope.ServiceProvider.GetRequiredService<IPilotSession>();
+        List<BlueInstance> replies = [];
+        int reads = 0;
+        await Assert.ThrowsAsync<EndOfStreamException>(() =>
+            session.RunAsync(
+                () =>
+                {
+                    switch (++reads)
+                    {
+                        case 1:
+                            clock.AdvanceElapsed(TimeSpan.FromSeconds(59));
+                            break;
+                        case 2:
+                            clock.AdvanceWallTime(TimeSpan.FromDays(1));
+                            clock.AdvanceElapsed(TimeSpan.FromSeconds(1));
+                            break;
+                        default:
+                            throw new EndOfStreamException();
+                    }
+                    return Task.FromResult<object?>(Request("userSvc", "GetSessionPlaytimeMinutes", []));
+                },
+                reply =>
+                {
+                    replies.Add(Assert.IsType<BlueInstance>(reply));
+                    return Task.CompletedTask;
+                },
+                _ => { },
+                1000001,
+                42,
+                SignedSettings.Empty,
+                CancellationToken.None
+            )
+        );
+        Assert.Equal(new object?[] { 0L, 1L }, replies.Select(Result));
+    }
+
+    [Fact]
     public async Task LoginLocationPrimingRejectsMalformedRequestsAndAcceptsEmptyLists()
     {
         using TestWorld world = new(liveWorld: true, simulationObjects: false);
@@ -186,7 +229,7 @@ public sealed class PilotServicesTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task CharacterLogoffClearsSessionFieldsBeforeReplyAndAllowsAnotherOwnedPilotOnTheSameConnection(bool inSpace)
+    public async Task CharacterLogoffUsesClientSessionResetAndAllowsAnotherOwnedPilotOnTheSameConnection(bool inSpace)
     {
         using TestWorld world = new(liveWorld: true);
         TestCatalog.AddSchool(new WorldDatabase(world.Path).CatalogPath, 18, 1, 1, 30001392, 60015159, 601);
@@ -205,6 +248,7 @@ public sealed class PilotServicesTests
             Request("skillMgr2", "GetMySkillHandler", []),
             Request("userSvc", "UserLogOffCharacter", []),
             Request("charUnboundMgr", "GetCharacterSelectionData", []),
+            Request("shipCosmeticsMgr", "GetEnabledCosmetics", [null]),
             Request(null, "List", [4L], "N=10001:42-2"),
             Request("charUnboundMgr", "SelectCharacterID", [other]),
             Request("userSvc", "UserLogOffCharacter", []),
@@ -212,27 +256,42 @@ public sealed class PilotServicesTests
             Request("charMgr", "GetPublicInfo", [90000001L])
         );
         var changes = packets.Where(p => p.Name.EndsWith(".SessionChangeNotification", StringComparison.Ordinal)).ToArray();
-        Assert.Equal(5, changes.Length);
-        for (int index = 1; index <= 3; index += 2)
-        {
-            var state = BlueRead.Tuple(changes[index].State, 14);
-            Assert.Equal(1000001L, state[3]);
-            var fields = BlueRead.Fields(BlueRead.Tuple(BlueRead.Tuple(state[4], 3)[1], 2)[1]);
-            Assert.Equal(new object?[] { index == 1 ? 90000001L : other, null }, fields["charid"]);
-            Assert.All(fields.Values, value => Assert.Null(BlueRead.Tuple(value, 2)[1]));
-            Assert.Contains("shipid", fields.Keys);
-            Assert.Contains("locationid", fields.Keys);
-            Assert.DoesNotContain("userid", fields.Keys);
-            Assert.DoesNotContain("role", fields.Keys);
-            int packetIndex = packets.IndexOf(changes[index]);
-            Assert.EndsWith(".CallRsp", packets[packetIndex + 1].Name);
-            Assert.True(Assert.IsType<bool>(Result(packets[packetIndex + 1])));
-        }
+        Assert.Equal(3, changes.Length);
+        Assert.Equal(
+            new long?[] { 90000001L, other, 90000001L },
+            changes.Select(change =>
+            {
+                var state = BlueRead.Tuple(change.State, 14);
+                var fields = BlueRead.Fields(BlueRead.Tuple(BlueRead.Tuple(state[4], 3)[1], 2)[1]);
+                return (long?)BlueRead.Tuple(fields["charid"], 2)[1];
+            })
+        );
+        var callReplies = packets.Where(p => p.Name.EndsWith(".CallRsp", StringComparison.Ordinal)).ToArray();
+        Assert.True(Assert.IsType<bool>(Result(callReplies[3])));
+        Assert.True(Assert.IsType<bool>(Result(callReplies[7])));
+        Assert.Empty(Assert.IsType<Dictionary<string, object?>>(Result(callReplies[5])));
         var error = Assert.Single(packets, p => p.Name.EndsWith(".ErrorResponse", StringComparison.Ordinal));
         var errorBody = BlueRead.Tuple(BlueRead.Tuple(error.State, 14)[4], 3);
         Assert.Equal("Unsupported local call unknown binding.List", errorBody[2]);
         var publicInfo = BlueRead.Fields(Assert.IsType<BlueInstance>(Result(packets[^1])).State);
         Assert.Equal(90000001L, publicInfo["characterID"]);
+    }
+
+    [Fact]
+    public void ServerInitiatedSessionExitClearsCorporationRoleMasksToZero()
+    {
+        using TestWorld world = new(liveWorld: true);
+        var pilot = world.Store.FindPilot(1000001)!;
+        pilot = pilot with { Identity = pilot.Identity with { CorporationAccess = new(new(1, 0, 2, 0, 4, 0, 8, 0)) } };
+        var packet = PilotSessionWire.SessionChange(1000001, 42, null, pilot);
+        var state = BlueRead.Tuple(packet.State, 14);
+        var fields = BlueRead.Fields(BlueRead.Tuple(BlueRead.Tuple(state[4], 3)[1], 2)[1]);
+        foreach (string name in new[] { "rolesAtAll", "rolesAtHQ", "rolesAtBase", "rolesAtOther" })
+        {
+            Assert.Equal(0L, BlueRead.Tuple(fields[name], 2)[1]);
+        }
+        Assert.Null(BlueRead.Tuple(fields["charid"], 2)[1]);
+        Assert.Null(BlueRead.Tuple(fields["locationid"], 2)[1]);
     }
 
     [Fact]
@@ -318,6 +377,22 @@ public sealed class PilotServicesTests
         var body = BlueRead.Tuple(BlueRead.Tuple(packet.State, 14)[4], 3);
         Assert.Equal(0, body[1]);
         Assert.Equal($"Unsupported local call eventLog.{method}", body[2]);
+    }
+
+    [Fact]
+    public async Task KnownClientPlaceholderKeepsNativeDestinationErrorAndSessionContinues()
+    {
+        var packets = await ExchangeAsync(
+            42,
+            Request("charUnboundMgr", "UpdateCharacterBloodline", [1L]),
+            Request("machoNet", "GetTime", [])
+        );
+        Assert.Equal(2, packets.Count);
+        Assert.EndsWith(".ErrorResponse", packets[0].Name);
+        var body = BlueRead.Tuple(BlueRead.Tuple(packets[0].State, 14)[4], 3);
+        Assert.Equal(0, body[1]);
+        Assert.Equal("Unsupported local call charUnboundMgr.UpdateCharacterBloodline", body[2]);
+        Assert.IsType<long>(Result(packets[1]));
     }
 
     private sealed class RejectingHandler : ISelectedPilotCallHandler

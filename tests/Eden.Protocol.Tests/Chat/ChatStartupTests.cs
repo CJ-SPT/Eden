@@ -9,6 +9,46 @@ namespace Eden.Protocol.Tests.Chat;
 public sealed class ChatStartupTests
 {
     [Fact]
+    public void NativeHelpRoutesUseConnectionLocaleAndOptionalOverride()
+    {
+        using TestWorld world = new();
+        using var scope = world.Services.CreateScope();
+        var pilot = world.Store.FindPilot(1000001)!;
+        using PilotCallContext context = new(
+            1000001,
+            pilot.Account,
+            [pilot],
+            p => new(world.Store, p, TimeProvider.System, new(), []),
+            42,
+            SignedSettings.Empty
+        )
+        {
+            LanguageId = "FR",
+        };
+        var router = scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
+
+        Assert.Same(PilotCallResult.Unsupported, Call("GetHelpChannel"));
+        context.Select(pilot);
+        Assert.Equal("system_263238_504075", Channel(Call("GetHelpChannel")));
+        Assert.Equal("system_263238_263267", Channel(Call("GetHelpChannel", "DE"u8.ToArray())));
+        Assert.Equal("system_263238_263262", Channel(Call("GetHelpChannel", "ES")));
+        Assert.Equal("system_263238_504075", Channel(Call("GetHelpChannel")));
+        Assert.Equal("system_263238_263259", Channel(Call("GetRookieChannel")));
+
+        Assert.Same(PilotCallResult.None, router.Call(context, "authentication", "SetLanguageID", new object?[] { "KO" }, _ => { }));
+        Assert.Equal("system_263238_553782", Channel(Call("GetHelpChannel")));
+        Assert.IsType<PilotCallResult.Failure>(Call("GetHelpChannel", 42L));
+        Assert.IsType<PilotCallResult.Failure>(Call("GetHelpChannel", "FR", "DE"));
+        Assert.IsType<PilotCallResult.Failure>(Call("GetRookieChannel", "FR"));
+
+        PilotCallResult Call(string method, params object?[] args) =>
+            router.Call(context, "XmppChatMgr", method, args, _ => { }, new() { ["machoVersion"] = 1L });
+
+        static string Channel(PilotCallResult result) =>
+            BlueMarshal.Text(BlueMarshal.Decode(BlueMarshal.Encode(Assert.IsType<PilotCallResult.Success>(result).Reply)));
+    }
+
+    [Fact]
     public void DiscoveryAndUrlSafetyWorkBeforeSelectionWhileChatAuthenticationRemainsGated()
     {
         using TestWorld world = new();

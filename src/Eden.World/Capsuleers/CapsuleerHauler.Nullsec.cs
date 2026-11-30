@@ -121,11 +121,7 @@ internal sealed partial class CapsuleerHauler
                 _operation.MarketChanged |= supplies.SpentCents != spent;
                 _work = Work with { Resupply = supplies };
             }
-            else if (
-                CapsuleerRefitFunding.Applies(world, pilotId)
-                && CapsuleerIndustry.CanStagePvp(world, catalog, Pilot.SystemId)
-                && TryShopForPvpShip(world)
-            )
+            else if (TryShopForPvpShip(world, potentialRoam.Systems[^1]))
             {
                 return true;
             }
@@ -212,12 +208,14 @@ internal sealed partial class CapsuleerHauler
         && (
             journey.NullsecWork switch
             {
-                NullsecExpeditionWork.Ratting => policy.BeltRatting,
-                NullsecExpeditionWork.Roaming => policy.RoamingPvp && policy.RoamPercent > 0,
+                NullsecExpeditionWork.Ratting => policy.BeltRatting
+                    && CapsuleerTrafficRoutes.IsNullsec(database.Catalog, journey.Systems[^1]),
+                NullsecExpeditionWork.Roaming => policy.RoamingPvp
+                    && policy.RoamPercent > 0
+                    && CapsuleerTrafficRoutes.IsRoamingSpace(database.Catalog, journey.Systems[^1]),
                 _ => false,
             }
         )
-        && CapsuleerTrafficRoutes.IsNullsec(database.Catalog, journey.Systems[^1])
         && policy.CanWork(database.Catalog, journey.Systems[^1]);
 
     private HashSet<int> NullsecThreats() =>
@@ -297,7 +295,7 @@ internal sealed partial class CapsuleerHauler
             _target = null;
             _navigation.SetAtRest();
             _work = Work with { TargetId = 0 };
-            Wait("Waiting for a reachable nullsec refuge.", (int)CapsuleerWorkRegions.HoldInterval.TotalSeconds);
+            Wait("Waiting for a reachable return station.", (int)CapsuleerWorkRegions.HoldInterval.TotalSeconds);
             return true;
         }
 

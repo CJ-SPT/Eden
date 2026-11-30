@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using Eden.Data.World.Inventory;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
@@ -76,6 +77,42 @@ public sealed partial class CargoContainerAssemblyTests
         f.Context.ChangeShip(f.Db.Store.FindPilot(1000001)!);
         Assert.Null(f.Context.ResolveReference(reference.Id));
         Assert.Same(PilotCallResult.Unsupported, f.Service("GetInventoryFromId", [station, 0L]));
+    }
+
+    [Fact]
+    public void NativeInventoryLocationCheckUsesTheOwnedItemsResidentAncestry()
+    {
+        using Fixture f = new();
+        var pilot = f.Context.Pilot;
+        long container = f.Assembled(SmallStandardContainer);
+        long child = f.Add(InventoryDefinitions.CivilianMinerType, 1, container, flag: InventoryFlag.Unlocked);
+        var descriptor = Assert.IsType<BlueRowDescriptor>(BlueMarshal.Decode(BlueMarshal.Encode(InventoryWire.Descriptor())));
+        var wireRow = Pack(child);
+        Assert.Equal(true, Success(f.Service("IsMyItemAtDockableLocation", [pilot.DockedLocationId, wireRow])).ToBlue());
+        Assert.Equal(false, Success(f.Service("IsMyItemAtDockableLocation", [pilot.DockedLocationId + 1, wireRow])).ToBlue());
+        long foreign = f.Add(InventoryDefinitions.CivilianMinerType, 1, pilot.DockedLocationId, owner: 90000002);
+        Assert.Equal(false, Success(f.Service("IsMyItemAtDockableLocation", [pilot.DockedLocationId, Pack(foreign)])).ToBlue());
+        Assert.IsType<PilotCallResult.Failure>(f.Service("IsMyItemAtDockableLocation", [pilot.DockedLocationId, child]));
+        using (var action = f.Db.Services.GetRequiredService<LiveWorld>().Economy.Begin())
+        {
+            var parent = action.Set<OwnedItem>().Find(container)!;
+            parent.LocationId = pilot.ShipId;
+            parent.FlagId = (int)InventoryFlag.Cargo;
+            action.Commit();
+        }
+        Assert.Equal(true, Success(f.Service("IsMyItemAtDockableLocation", [pilot.DockedLocationId, wireRow])).ToBlue());
+        f.Db.Store.SetPosition(pilot.ShipId, SpacePosition.Zero);
+        f.Context.ChangeShip(f.Db.Store.FindPilot(1000001)!);
+        Assert.Equal(false, Success(f.Service("IsMyItemAtDockableLocation", [pilot.DockedLocationId, wireRow])).ToBlue());
+        Assert.Empty(f.Context.Notifications);
+
+        BluePackedRow Pack(long itemId)
+        {
+            // Invalid owner and location fields leave the saved row authoritative.
+            byte[] identity = new byte[InventoryWire.PackedSize];
+            BinaryPrimitives.WriteInt64LittleEndian(identity, itemId);
+            return new(descriptor, [0, .. identity[..16], 0, .. identity[16..32], 0, .. identity[32..]], [""]);
+        }
     }
 
     [Fact]

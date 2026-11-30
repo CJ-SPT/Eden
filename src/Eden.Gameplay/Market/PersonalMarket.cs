@@ -10,6 +10,8 @@ public enum PersonalOrderStatus
     Expired,
 }
 
+public sealed record PersonalMarketHistoryEntry(MarketOrder Order, PersonalOrderStatus Status, long? ClosedAt);
+
 public sealed record PersonalMarketBuy(
     int StationId,
     int TypeId,
@@ -73,6 +75,7 @@ public interface IPersonalMarket
     long Observe(long pilotId);
     IReadOnlyList<PersonalMarketChange> Changes(long pilotId, long after);
     IReadOnlyList<MarketOrder> PersonalOrders(long pilotId, bool history = false);
+    IReadOnlyList<PersonalMarketHistoryEntry> PersonalOrderHistory(long pilotId);
     IReadOnlyList<MarketOrder> CorporationOrders(long pilotId);
     MarketEscrow Escrow(long pilotId);
     void PlaceBuy(long pilotId, PersonalMarketBuy request);

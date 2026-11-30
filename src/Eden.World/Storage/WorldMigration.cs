@@ -12,6 +12,7 @@ using Eden.World.Loot;
 using Eden.World.Market;
 using Eden.World.Mining;
 using Eden.World.Repair;
+using Eden.World.Sovereignty;
 using Eden.World.Storage.Migrations;
 using Eden.World.Structures;
 using Eden.World.Thermal;
@@ -21,7 +22,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = Eden.World.Agents.MissionSchema.ResearchInvitationVersion;
+    internal const int CurrentVersion = NpcBountyJournalSchema.Version;
 
     public static void Open(
         WorldDbContext world,
@@ -97,6 +98,10 @@ internal static class WorldMigration
         }
         // NPC columns must exist before the history backfills materialize current entities.
         NpcSchemaReconciliation.Apply(world, version);
+        if (version < NpcBountyJournalSchema.Version)
+        {
+            NpcBountyJournalSchema.Upgrade(world);
+        }
         Eden.World.Exploration.CombatAnomalySchema.Upgrade(world);
         InventoryLookupSchema.Upgrade(world);
         Eden.World.Structures.StructureSchema.Upgrade(world);
@@ -237,6 +242,7 @@ internal static class WorldMigration
         }
         Eden.World.Alliances.AllianceSocialSchema.Upgrade(world);
         Eden.World.Sovereignty.SovereigntySchema.Upgrade(world);
+        SovereigntyOwnershipHistorySchema.Upgrade(world);
         Eden.World.Sovereignty.SovereigntySchema.UpgradeCapture(world, version);
         Eden.World.Sovereignty.SovereigntyWarfareSchema.Upgrade(world);
         Eden.World.Sovereignty.SovereigntyActivitySchema.Upgrade(world, version);

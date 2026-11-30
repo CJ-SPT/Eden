@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.Json;
 using Eden.Data.Catalog;
 using Eden.Data.Catalog.Agents;
@@ -9,6 +10,7 @@ using Eden.Gameplay.Combat;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Loot;
 using Eden.Server;
 using Eden.World.Agents;
 using Eden.World.Catalog;
@@ -148,6 +150,116 @@ public sealed class MissionHealthWaveTests
     }
 
     [Fact]
+    public void NpcHealthWaveOnlyTriggersForTheSelectedGroupIncludingOnLethalDamage()
+    {
+        using MissionFixture fixture = new(configure: DroneCatalog);
+        WorldDatabase database = new(fixture.Db.Path);
+        using var registration = CatalogProvider.Retain(database.CatalogPath);
+        InstallProfile(
+            database,
+            [
+                new([new([Drone], 1, 15000), new([Drone], 2, 35000)], SourceRoom),
+                Threshold(MissionHealthLayer.Armor, 1) with
+                {
+                    HealthTrigger = new(0, 0, MissionHealthLayer.Armor, 1) { SourceGroup = 1 },
+                },
+            ]
+        );
+        long now = fixture.Clock.Now;
+        using var services = ServerServices.Build(database, fixture.Clock, liveWorld: true);
+        var live = services.GetRequiredService<LiveWorld>();
+        Seed(live, now);
+        services.GetRequiredService<IPilotMissions>().Arrive(System, s_position);
+        Assert.Equal([0, 0, 0], Spawned(live));
+
+        Assert.True(Hit(live, database, wave: 0, amount: 256, now, slot: 0).Destroyed);
+        Assert.Equal(Capacity, Hit(live, database, wave: 0, amount: Capacity, now, slot: 1).Health.Remaining.Armor);
+        Assert.Equal([0, 0, 0], Spawned(live));
+
+        Assert.True(Hit(live, database, wave: 0, amount: 256, now, slot: 2).Destroyed);
+        Assert.Equal([0, 0, 0, 1], Spawned(live));
+        Assert.True(Hit(live, database, wave: 0, amount: 256, now, slot: 1).Destroyed);
+        Assert.Equal([0, 0, 0, 1], Spawned(live));
+        Assert.False(Complete(live));
+    }
+
+    [Fact]
+    public async Task FinalEligibleKillPlacesOneSeparateCargoContainerAcrossCheckpoint()
+    {
+        const int cargoType = 9010026;
+        const int cargoGroup = 9010027;
+        const int quantity = 3;
+        const string cargoDefinition = """{"volume":1}""";
+        using MissionFixture fixture = new(configure: catalog =>
+        {
+            DroneCatalog(catalog);
+            catalog.Database.ExecuteSql(
+                $"""
+                INSERT INTO ItemGroup (Id,Name,CategoryId) VALUES ({cargoGroup},'Test survey items',2);
+                INSERT INTO ItemType (Id,Name,GroupId) VALUES ({cargoType},'Test survey data',{cargoGroup});
+                INSERT INTO SourceRecord (Dataset,Key,Data) VALUES
+                    ('client/types',{cargoType.ToString()},{cargoDefinition}),('client/types',{Wreck.ToString()},{cargoDefinition});
+                """
+            );
+        });
+        WorldDatabase database = new(fixture.Db.Path);
+        using var registration = CatalogProvider.Retain(database.CatalogPath);
+        var firstGroup = new MissionSpawnGroup([Drone], 1, 15_000, LootTypeId: cargoType, LootQuantity: quantity)
+        {
+            LootInContainer = true,
+        };
+        var secondGroup = firstGroup with { Range = 35_000 };
+        InstallProfile(database, [new([firstGroup, secondGroup, new([Drone], 1, 50_000, Required: false)], SourceRoom)]);
+        long now = fixture.Clock.Now;
+        long finalNpc;
+        long canId;
+        using (var services = ServerServices.Build(database, fixture.Clock, liveWorld: true))
+        {
+            var live = services.GetRequiredService<LiveWorld>();
+            var loot = services.GetRequiredService<IWrecks>();
+            Seed(live, now);
+            services.GetRequiredService<IPilotMissions>().Arrive(System, s_position);
+            finalNpc = live.Economy.Inspect(action => FindNpc(action, 0, slot: 1).Id);
+            Assert.True(Hit(live, database, 0, 256, now).Destroyed);
+            Assert.DoesNotContain(loot.List(System, now), contact => JetcanRules.IsJetcan(contact.Id));
+            Assert.True(Hit(live, database, 0, 256, now, commit: false, slot: 1).Destroyed);
+            Assert.DoesNotContain(loot.List(System, now), contact => JetcanRules.IsJetcan(contact.Id));
+            Assert.False(Complete(live));
+
+            Assert.True(Hit(live, database, 0, 256, now, slot: 1).Destroyed);
+            var position = Assert.Single(loot.List(System, now), contact => contact.SourceId == finalNpc).Position;
+            var can = Assert.Single(loot.List(System, now), contact => JetcanRules.IsJetcan(contact.Id));
+            Assert.Equal(position, can.Position);
+            Assert.Equal(MissionFixture.PilotId, can.OwnerId);
+            Assert.Equal(JetcanRules.TypeId, can.TypeId);
+            Assert.True(Complete(live));
+            canId = can.Id;
+            using (var move = live.Economy.Begin(new(systems: [System])))
+            {
+                long ship = move.Pilots.Find(MissionFixture.PilotId)!.ActiveShipId;
+                var saved = move.Set<FlightPosition>().Find(ship) ?? move.Add(new FlightPosition { ShipId = ship }).Entity;
+                (saved.SystemId, saved.X, saved.Y, saved.Z) = (System, position.X, position.Y, position.Z);
+                move.Commit();
+            }
+            await live.FlushAsync();
+        }
+
+        using var reopened = ServerServices.Build(database, fixture.Clock, liveWorld: true);
+        var recovered = reopened.GetRequiredService<IWrecks>();
+        var retained = Assert.Single(recovered.List(System, now), contact => JetcanRules.IsJetcan(contact.Id));
+        Assert.Equal(canId, retained.Id);
+        var wreck = Assert.Single(recovered.List(System, now), contact => contact.SourceId == finalNpc);
+        Assert.DoesNotContain(recovered.Read(MissionFixture.PilotId, wreck.Id, now).Items, item => item.TypeId == cargoType);
+        var cargo = Assert.Single(recovered.Read(MissionFixture.PilotId, canId, now).Items);
+        Assert.Equal(cargoType, cargo.TypeId);
+        Assert.Equal(quantity, cargo.Quantity);
+        var resident = reopened.GetRequiredService<LiveWorld>();
+        long activeShip = resident.Economy.Inspect(action => action.Pilots.Find(MissionFixture.PilotId)!.ActiveShipId);
+        recovered.Take(MissionFixture.PilotId, activeShip, canId, [cargo.Id], null, now);
+        Assert.DoesNotContain(recovered.List(System, now), contact => contact.Id == canId);
+    }
+
+    [Fact]
     public void NpcDeathWaveRequiresEarlierRoomLocalGuaranteedRoster()
     {
         const int gatedMission = 875;
@@ -218,6 +330,83 @@ public sealed class MissionHealthWaveTests
             MissionCatalog.BindRooms(catalog, profile.Definition with { Waves = [source, wave] }, dungeon, profile.EnemyCorporation);
     }
 
+    [Fact]
+    public void NpcDeathWaveSourceSlotRequiresAnEarlierGuaranteedRoomLocalMember()
+    {
+        const int gatedMission = 875;
+        const int reliefDrone = 9010025;
+        using MissionFixture fixture = new();
+        using CatalogDbContext catalog = new(new WorldDatabase(fixture.Db.Path).CatalogPath);
+        var profile = MissionCatalog.Find(catalog, gatedMission);
+        var dungeon = catalog.Require(CatalogData.Client.Dungeons, (long)profile.DungeonId!.Value);
+        int sourceRoom = profile.Rooms[0].Id;
+        int otherRoom = profile.Rooms[1].Id;
+        MissionWave source = new([new([Drone], 2, 15000), new([reliefDrone], 2, 20000)], sourceRoom);
+
+        Validate(new(0, 0) { SourceSlot = 0 });
+        Validate(new(0, 0) { SourceSlot = 2 });
+        Validate(new(0, 0) { SourceSlot = 3 });
+        Validate(new(0, Drone, 2));
+        Validate(new(0, 0, 4));
+
+        MissionNpcDeathTrigger[] invalid =
+        [
+            new(0, 0) { SourceSlot = -1 },
+            new(0, 0) { SourceSlot = 4 },
+            new(0, 0, 2) { SourceSlot = 1 },
+            new(0, Drone) { SourceSlot = 1 },
+            new(1, 0) { SourceSlot = 1 },
+        ];
+        foreach (var trigger in invalid)
+        {
+            Assert.Throws<InvalidDataException>(() => Validate(trigger));
+        }
+        Assert.Throws<InvalidDataException>(() => Validate(new(0, 0) { SourceSlot = 1 }, otherRoom));
+
+        void Validate(MissionNpcDeathTrigger trigger, int? roomId = null)
+        {
+            MissionWave dependent = new(
+                [new([Drone], 1, 15000)],
+                roomId ?? sourceRoom,
+                MissionWaveTrigger.NpcDestroyed,
+                DeathTrigger: trigger
+            );
+            MissionCatalog.BindRooms(catalog, profile.Definition with { Waves = [source, dependent] }, dungeon, profile.EnemyCorporation);
+        }
+    }
+
+    [Fact]
+    public void MissionSpawnGroupAnchorMustReferenceAMobileAnchorInItsRoom()
+    {
+        const int missionWithSentries = 892;
+        using MissionFixture fixture = new();
+        using CatalogDbContext catalog = new(new WorldDatabase(fixture.Db.Path).CatalogPath);
+        var profile = MissionCatalog.Find(catalog, missionWithSentries);
+        var dungeon = catalog.Require(CatalogData.Client.Dungeons, (long)profile.DungeonId!.Value);
+        var room = Assert.Single(profile.Rooms);
+        var mobile = room.SpawnAnchors.First(anchor => anchor.SentryTypeId is null);
+        var sentry = room.SpawnAnchors.First(anchor => anchor.SentryTypeId is not null);
+        var group = profile
+            .Definition.Waves.SelectMany(wave => wave.Groups)
+            .First(candidate => candidate.Types.All(type => catalog.RequireItem(type).GroupId != NpcEncounterDefinitions.SentryGroup));
+
+        Validate(group);
+        Validate(group with { AnchorObjectId = mobile.ObjectId });
+        Assert.Throws<InvalidDataException>(() => Validate(group with { AnchorObjectId = sentry.ObjectId }));
+        Assert.Throws<InvalidDataException>(() => Validate(group with { AnchorObjectId = long.MaxValue }));
+
+        void Validate(MissionSpawnGroup spawn) =>
+            MissionCatalog.BindRooms(
+                catalog,
+                profile.Definition with
+                {
+                    Waves = [new([spawn], room.Id)],
+                },
+                dungeon,
+                profile.EnemyCorporation
+            );
+    }
+
     private static void DroneCatalog(CatalogDbContext catalog)
     {
         string definition = JsonSerializer.Serialize(new { wreckTypeID = Wreck });
@@ -239,7 +428,7 @@ public sealed class MissionHealthWaveTests
         );
     }
 
-    private static void InstallProfile(WorldDatabase database)
+    private static void InstallProfile(WorldDatabase database, ImmutableArray<MissionWave>? waves = null)
     {
         using CatalogDbContext catalog = new(database.CatalogPath);
         MissionProfile profile = new(
@@ -250,15 +439,17 @@ public sealed class MissionHealthWaveTests
                 false,
                 "Test authored",
                 "1",
-                [
-                    new([new([Drone], 1, 15000)], SourceRoom),
-                    new([new([Drone], 1, 15000, Required: false)], DecoyRoom),
-                    Threshold(MissionHealthLayer.Shield, 0.75),
-                    Threshold(MissionHealthLayer.Armor, 0.5),
-                    Threshold(MissionHealthLayer.Hull, 1),
-                    Threshold(MissionHealthLayer.Hull, 0),
-                    new([new([Drone], 1, 15000, Required: false)], SourceRoom),
-                ]
+                waves
+                    ??
+                    [
+                        new([new([Drone], 1, 15000)], SourceRoom),
+                        new([new([Drone], 1, 15000, Required: false)], DecoyRoom),
+                        Threshold(MissionHealthLayer.Shield, 0.75),
+                        Threshold(MissionHealthLayer.Armor, 0.5),
+                        Threshold(MissionHealthLayer.Hull, 1),
+                        Threshold(MissionHealthLayer.Hull, 0),
+                        new([new([Drone], 1, 15000, Required: false)], SourceRoom),
+                    ]
             ),
             "Emergency relay drill",
             0,
@@ -302,12 +493,20 @@ public sealed class MissionHealthWaveTests
         action.Commit();
     }
 
-    private static CombatDamageSettlement Hit(LiveWorld live, WorldDatabase database, int wave, int amount, long now, bool commit = true)
+    private static CombatDamageSettlement Hit(
+        LiveWorld live,
+        WorldDatabase database,
+        int wave,
+        int amount,
+        long now,
+        bool commit = true,
+        int slot = 0
+    )
     {
         using var action = live.Economy.Begin(new(systems: [System]));
         using CatalogDbContext catalog = new(database.CatalogPath);
         var pilot = action.Pilots.Find(MissionFixture.PilotId)!;
-        var npc = FindNpc(action, wave);
+        var npc = FindNpc(action, wave, slot);
         var profile = new NpcProfileCatalog().Read(catalog, npc.TypeId);
         var result = NpcDamagePersistence.Apply(
             action,
@@ -327,11 +526,11 @@ public sealed class MissionHealthWaveTests
         return result;
     }
 
-    private static WorldNpc FindNpc(WorldAction action, int wave)
-    {
-        var member = action.Filter<SavedMissionMember>(m => m.MissionId == Mission && m.Wave == wave).Single();
-        return action.Set<WorldNpc>().Find(member.NpcId)!;
-    }
+    private static WorldNpc FindNpc(WorldAction action, int wave, int slot = 0) =>
+        action
+            .Filter<SavedMissionMember>(m => m.MissionId == Mission && m.Wave == wave)
+            .Select(member => action.Set<WorldNpc>().Find(member.NpcId)!)
+            .Single(npc => npc.SpawnSlot == slot);
 
     private static int[] Spawned(LiveWorld live) =>
         live.Economy.Inspect(action =>

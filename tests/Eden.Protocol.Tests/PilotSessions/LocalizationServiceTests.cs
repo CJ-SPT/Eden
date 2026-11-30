@@ -8,6 +8,53 @@ namespace Eden.Protocol.Tests.PilotSessions;
 public sealed class LocalizationServiceTests
 {
     [Fact]
+    public void AccountLanguageRemainsConnectionLocalAcrossPilotSelectionAndLogoff()
+    {
+        using TestWorld world = new();
+        using var scope = world.Services.CreateScope();
+        var flights = scope.ServiceProvider.GetRequiredService<FlightSessionFactory>();
+        var pilot = world.Store.FindPilot(1000001)!;
+        using PilotCallContext context = new(1000001, pilot.Account, [pilot], flights.Create, 42, SignedSettings.Empty);
+        using PilotCallContext peer = new(1000001, pilot.Account, [pilot], flights.Create, 43, SignedSettings.Empty);
+        var router = scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
+
+        Assert.Equal("EN", context.LanguageId);
+        Assert.Same(PilotCallResult.None, Change(context, ["FR"]));
+        Assert.Same(PilotCallResult.None, Change(peer, ["DE"]));
+        Assert.Equal("FR", context.LanguageId);
+        context.Select(pilot);
+        Assert.Equal("FR", context.LanguageId);
+        Assert.Same(PilotCallResult.None, Change(context, ["JA"u8.ToArray()]));
+
+        Assert.IsType<PilotCallResult.Failure>(Change(context, ["ZZ"]));
+        Assert.IsType<PilotCallResult.Failure>(Change(context, [42L]));
+        Assert.IsType<PilotCallResult.Failure>(Change(context, []));
+        Assert.IsType<PilotCallResult.Failure>(Change(context, ["EN", "FR"]));
+        Assert.IsType<PilotCallResult.Failure>(Change(context, ["EN"], new() { ["accountID"] = context.AccountId }));
+        Assert.Equal("JA", context.LanguageId);
+        Assert.Equal("DE", peer.LanguageId);
+        Assert.Empty(context.Notifications);
+        Assert.Empty(context.NotificationsBeforeFlight);
+
+        context.LogOff();
+        Assert.False(context.Selected);
+        Assert.Equal("JA", context.LanguageId);
+        context.Select(pilot);
+        Assert.Equal("JA", context.LanguageId);
+        Assert.Equal("DE", peer.LanguageId);
+
+        PilotCallResult Change(PilotCallContext connection, object?[] arguments, Dictionary<string, object?>? keywords = null) =>
+            router.Call(
+                connection,
+                "authentication",
+                "SetLanguageID",
+                BlueMarshal.Decode(BlueMarshal.Encode(arguments)),
+                _ => { },
+                keywords ?? new() { ["machoVersion"] = 1L }
+            );
+    }
+
+    [Fact]
     public void QaWrappingIsConnectionLocalAndValidatesTheNativeBooleanBeforeAndAfterSelection()
     {
         using TestWorld world = new();

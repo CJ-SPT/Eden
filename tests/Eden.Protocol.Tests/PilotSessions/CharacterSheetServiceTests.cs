@@ -6,6 +6,7 @@ using Eden.Gameplay.Drones;
 using Eden.Gameplay.FactionWarfare;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Skills;
+using Eden.Protocol.Characters;
 using Eden.Protocol.Docking;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
@@ -21,6 +22,41 @@ namespace Eden.Protocol.Tests.PilotSessions;
 
 public sealed class CharacterSheetServiceTests
 {
+    [Fact]
+    public void PaperdollStateAndQaAccountNameUseTheirExistingSessionState()
+    {
+        using TestWorld db = new(liveWorld: true);
+        using var scope = db.Services.CreateScope();
+        var router = scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
+        const long ownAccount = 1000001;
+        const long otherAccount = 1000002;
+        var pilot = db.Store.FindPilot(ownAccount)!;
+        using PilotCallContext player = new(ownAccount, pilot.Account, [pilot], StartFlight, 42, SignedSettings.Empty);
+        using PilotCallContext qa = new(ownAccount, pilot.Account, [pilot], StartFlight, 43, SignedSettings.Empty)
+        {
+            Roles = (long)(PilotRole.Player | PilotRole.QualityAssurance),
+        };
+
+        Assert.Same(PilotCallResult.Unsupported, Call(player, "userSvc", "GetUserName", [ownAccount]));
+        Assert.Equal(pilot.Account.UserName, BlueRead.Text(Reply(Call(qa, "userSvc", "GetUserName", [ownAccount]))));
+        Assert.IsType<PilotCallResult.Failure>(Call(qa, "userSvc", "GetUserName", [otherAccount]));
+        Assert.IsType<PilotCallResult.Failure>(Call(qa, "userSvc", "GetUserName", []));
+        Assert.Same(PilotCallResult.Unsupported, Call(player, "charMgr", "GetPaperdollState", []));
+
+        player.Select(pilot);
+        Assert.Same(PilotCallResult.Unsupported, Call(player, "userSvc", "GetUserName", [ownAccount]));
+        var card = Assert.IsType<BlueInstance>(BlueMarshal.Decode(BlueMarshal.Encode(new CharacterSelectionCard(pilot, 0, null, null, 0))));
+        Assert.Equal(0L, BlueRead.Fields(card.State)["paperdollState"]);
+        Assert.Equal(BlueRead.Fields(card.State)["paperdollState"], Reply(Call(player, "charMgr", "GetPaperdollState", [])));
+        Assert.IsType<PilotCallResult.Failure>(Call(player, "charMgr", "GetPaperdollState", [pilot.PilotId]));
+
+        Eden.Protocol.Flight.FlightSession StartFlight(Eden.Gameplay.Docking.DockedPilot selected) =>
+            new(db.Store, selected, TimeProvider.System, new(), db.Objects);
+
+        PilotCallResult Call(PilotCallContext context, string service, string method, object?[] args) =>
+            router.Call(context, service, method, BlueMarshal.Decode(BlueMarshal.Encode(args)), _ => { });
+    }
+
     [Fact]
     public void CharacterCreationDateAndOrganizationFallbackUseTheSelectedPilotAndCommittedAffiliations()
     {

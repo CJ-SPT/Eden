@@ -44,6 +44,8 @@ internal sealed partial class PilotFittingStore(WorldDatabase database, TimeProv
         return ReadAttributes(catalog, typeId);
     }
 
+    public IReadOnlyDictionary<int, int> RequiredSkills(int typeId) => CatalogProvider.Open(database.CatalogPath).RequiredSkills(typeId);
+
     private static readonly CatalogDefinition<ImmutableDictionary<DogmaAttributeId, double>> s_baseAttributes = new(
         "fitting-base-attributes",
         (catalog, type) =>

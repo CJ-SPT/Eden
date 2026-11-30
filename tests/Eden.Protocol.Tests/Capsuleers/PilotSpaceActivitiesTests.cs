@@ -222,7 +222,15 @@ public sealed partial class PilotSpaceActivitiesTests
         world.Add(item);
         world.SaveChanges();
         long price = CapsuleerResupply.Limit(215) + (overpriced ? 1 : 0);
-        host.GetRequiredService<PilotMarketStore>().ExecuteSell(world, catalog, seller, [new(item.Id, 60003760, 215, price, 1000)], 30);
+        var market = host.GetRequiredService<PilotMarketStore>();
+        market.ExecuteSell(world, catalog, seller, [new(item.Id, 60003760, 215, price, 1000)], 30);
+        // Isolate the seller's asking price from the fixture's NPC ammunition offers.
+        market.SupplyOrders(world, catalog, 60003760, [item.TypeId]);
+        foreach (var offer in world.Set<NpcMarketOrder>().Where(order => !order.Bid && order.TypeId == item.TypeId))
+        {
+            offer.Remaining = 0;
+        }
+        world.SaveChanges();
         ResupplyProgress progress = new(Station, 2500000, 0) { Requirements = [new(215, 250, false, .025)] };
         var route = host.GetRequiredService<CapsuleerResupply>()
             .Shop(
@@ -344,15 +352,22 @@ public sealed partial class PilotSpaceActivitiesTests
             }
         }
         Assert.True(destroyed);
+        var wallet = f.Db.Services.GetRequiredService<IPilotWalletReader>();
+        var ticks = f.Db.Services.GetRequiredService<IActivityRewardTicks>();
+        Assert.Equal(0, points.Balance(pilot.PilotId));
+        Assert.Empty(wallet.Journal(pilot.PilotId).Rewards);
+        f.Clock.Seconds += ActivityRewardTickRules.DefaultIntervalSeconds;
+        ticks.Advance();
         Assert.Equal(2, points.Balance(pilot.PilotId));
-        using WorldDbContext saved = new(f.Db.Path);
-        var reward = Assert.Single(saved.Set<NpcBounty>().Where(b => b.NpcId == enemy.Id));
-        long balance = saved.Set<PilotWallet>().Find(pilot.PilotId)!.Cents;
+        var reward = Assert.Single(wallet.Journal(pilot.PilotId).Rewards);
+        Assert.Equal(enemy.Id, reward.NpcId);
+        long balance = wallet.Balance(pilot.PilotId);
         controller.Advance(pilot, navigation, defense, f.Clock.Now, 200, []);
+        f.Clock.Seconds += ActivityRewardTickRules.DefaultIntervalSeconds;
+        ticks.Advance();
         Assert.Equal(2, points.Balance(pilot.PilotId));
-        using WorldDbContext reread = new(f.Db.Path);
-        Assert.Equal(reward.Id, Assert.Single(reread.Set<NpcBounty>().Where(b => b.NpcId == enemy.Id)).Id);
-        Assert.Equal(balance, reread.Set<PilotWallet>().Find(pilot.PilotId)!.Cents);
+        Assert.Equal(reward, Assert.Single(wallet.Journal(pilot.PilotId).Rewards));
+        Assert.Equal(balance, wallet.Balance(pilot.PilotId));
     }
 
     [Fact]

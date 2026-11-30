@@ -2,6 +2,20 @@
 
 [Documentation index](../README.md) / [Protocol index](../protocol.md)
 
+## QA planetary simulation verification
+
+The bound `planetMgr.GMGetSynchedServerState(characterID)` call advances the selected pilot's colony on that planet
+through the resident planetary simulation. It returns a tuple containing the elapsed 100 ns ticks for the
+synchronization and the standard colony `KeyVal`. The call requires the account's QA role and the selected
+character's ID. A bound planet without a colony returns a request failure.
+
+Build 3662168 `eve/client/script/environment/planet/clientPlanet.pyj`
+(SHA-256 `9ef4ad5d728aa85daa6d5745ab876adcac005fceaeaffcdd0dbd26d54aa6958d`) calls the bound handler with
+`session.charid` at offsets 19–28. The verifier unpacks two values at offset 31, uses `currentSimTime` to advance
+its local simulation, and compares the returned `pins`. EVE.js 261108.1 `planetMgrService.js` (SHA-256 prefix
+`726ee5e88e5b`) likewise returns elapsed ticks and serialized colony data.
+[EVE University colony management](https://wiki.eveuniversity.org/Colony_management)
+
 ## Customs access, tax quotes and transit routes
 
 An undocked, uncloaked pilot in the customs office's solar system can open their compartment and transfer commodities

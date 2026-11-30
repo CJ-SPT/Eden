@@ -99,6 +99,7 @@ internal sealed partial class PilotEntosisStore
                     ClaimedAt = capturedAt,
                 }
             );
+            SovereigntyStore.RecordOwnershipChange(world, system, winner.AllianceId, null, capturedAt);
             world.RemoveRange(world.Filter<SavedSovereigntyCampaignCredit>(row => row.SystemId == system).ToArray());
             EnsureConflict(world, catalog, world.Set<SavedSovereigntyClaim>().Find(system)!, capturedAt);
             world.AfterCommit(() => Interlocked.Increment(ref _viewRevision));

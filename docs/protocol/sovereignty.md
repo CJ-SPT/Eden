@@ -2,6 +2,59 @@
 
 [Earlier sovereignty implementation record](https://github.com/CJ-SPT/Eden/blob/c31ac05af42c133567e203bb6859799c19af3852/docs/protocol/sovereignty.md)
 
+## Recent sovereignty changes
+
+Build **3662168** `eve/client/script/ui/services/sovSvc.py` lines 268–270 calls `map.GetRecentSovActivity()` without
+arguments. The Star Map's Recent Changes, Gains, and Losses filters iterate the rows in `mapFilterSovChanges.py`
+lines 76–106 and `starModeHandler.py` lines 161–184. System events require Python None in `stationID`, and gains
+and losses read `ownerID` and `oldOwnerID` respectively. `starMapSvc.py` lines 2533–2538 also feeds the same
+rows to the legacy map's sovereignty tile highlighting.
+
+Eden records neutral-hub capture and claimed-hub destruction, including alliance dissolution, with their exact
+settlement times. A gain carries the new alliance ID and a loss carries the former alliance ID. The event commits
+with its claim change and persists through checkpoints. A corporation custody transfer within the same alliance
+preserves ownership. The reply orders events newest first, then by solar-system ID for tied times. Schema 245
+starts recording ownership changes on existing worlds as they occur.
+
+EVE.js 261108.1 `mapService.js` lines 693–695 (SHA-256 prefix `6c06a8e47c57`) and `sovPayloads.js` lines 199–211
+(prefix `998c373de30e`) confirm the five-column Rowset and FILETIME. `sovState.js` lines 1403–1412 and 3456–3459
+(prefix `674bf18c6288`) orders the saved events without adding a time cutoff. The pinned client tooltips also give
+no fixed duration. The stock script archive SHA-256 is
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+[EVE University Star Map](https://wiki.eveuniversity.org/Star_Map)
+
+**Automated validation.** `NativeRecentSovereigntyMapReportsClaimAndLossAcrossReopen`,
+`RecentSovereigntyMapUpgradeKeepsOlderClaimsWithoutBackfillingHistory`, and
+`PaidAttackReinforcesAndNineAttackerNodesDestroyWithoutTransferringClaim` passed in 20.99 seconds. Coverage includes
+the native Rowset, exact gain and loss timestamps, closed-alliance owner names, version 244 migration, checkpoint
+reopen, and zero SQL commands and connections for the resident map read.
+The combined sovereignty, sovereignty map, world migration, market-history migration, and unattended-raider
+restart filter passed 194 cases in 125.84 seconds.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** After a hub capture or loss, open the Star Map's Recent Changes, Gains, and Losses filters.
+
+## Current sovereignty map data
+
+Build 3662168's `eve/client/script/ui/services/sovSvc.pyj`, `SovService.GetCurrentData` at offsets 54 and 193,
+requests `map.GetCurrentSovData(locationID)`. Opening a known solar system requests its parent constellation,
+indexes the returned rowset by `locationID`, and selects that system directly at offsets 66–88. Eden returns
+one row for every catalog system in a requested system, constellation, or region. Each `locationID` is the
+system ID. A committed claim supplies the alliance, owning corporation, hub and claim FILETIME. An unclaimed
+system has empty player ownership fields and a zero claim time. Unknown locations return an empty rowset with the
+same columns. The map reads committed resident claims and uses an index scoped to the catalog generation.
+
+The same client path requests `map.GetConstellationLPData(constellationID)` at offsets 106 and 157 and indexes
+that rowset by `solarSystemID`. Eden returns the native `solarSystemID` and `loyaltyPoints` columns with no
+contributions. The existing faction warzone display uses zero LP upgrade levels for the same game state.
+
+EVE.js 261108.1 `services/sovereignty/sovState.js` (SHA-256 prefix `674bf18c6288`) indexes all catalog systems
+by system, constellation, and region. Its `sovPayloads.js` (prefix `998c373de30e`) confirms the eleven-column
+rowset. Its `services/map/mapService.js` (prefix `6c06a8e47c57`) returns the empty constellation LP rowset.
+The [pinned route inventory](../client-routes/README.md) records the archive hash.
+[EVE University sovereignty](https://wiki.eveuniversity.org/Sovereignty)
+
 ## Local skyhook and resource system resolution
 
 The pinned `eve_public.sovereignty.skyhook.api.GetAllLocal` reply now uses the active ship's resolved solar system for both

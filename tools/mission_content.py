@@ -8,8 +8,11 @@ import copy
 import json
 import re
 from collections import Counter
+from math import dist
 from pathlib import Path
 from mission_fixed_agents import data_center_definitions
+from mission_smuggler import smuggler_interception_definitions
+from mission_unauthorized import unauthorized_military_presence_definitions
 
 # Build-3662168 destructible Habitat; the similarly named scenery is not an objective.
 HABITAT_TYPE = 19715
@@ -359,6 +362,151 @@ def drone_gas_mining_definitions(db, group):
     return definitions
 
 
+def cargo_delivery_definitions(db, group):
+    angel = (500011, 'Angel_Cartel')
+    blood = (500012, 'Blood_Raiders')
+    serpentis = (500020, 'Serpentis')
+    # Original and equivalent mission, dungeon/room/entry, warehouse and its
+    # type, objective, invisible trigger cloud, named spawn and report revisions.
+    sites = [
+        ((2959, 2960), 1982, 13727, 576959, 576942, 26975, 2652, 1, 1022883, 118133, 'Mitylen Likk', 1, angel, 230790, '1an'),
+        ((2961, 2962), 1983, 13728, 577050, 577033, 26975, 2652, 1, 1022884, 118134, 'Kazem Tatha', 1, blood, 218047, '1br'),
+        ((2963, 2966), 1984, 13726, 576868, 576851, 26977, 2732, 1, 1022885, 118135, 'Irmur Filara', 2, angel, 231122, '2an'),
+        ((2964, 2965), 1986, 13730, 577232, 577215, 26977, 2732, 1, 1022886, 118136, 'Zorenyen Zitil', 2, blood, 216597, '2br'),
+        ((2968, 2969), 1987, 13732, 577414, 577397, 26976, 42, 10, 1022887, 118137, 'Shecon Pouta', 3, blood, 204018, '3br'),
+        ((2967, 2970), 1989, 13737, 577869, 577852, 26976, 42, 10, 1022890, 118139, 'Amone Veal', 3, serpentis, 204017, '3se'),
+        ((2971, 2973), 1988, 13733, 577505, 577488, 26978, 12865, 10, 1022889, 118138, 'Kubi Gayar', 4, blood, 191606, '4br'),
+        ((2972, 2974), 1990, 15290, 669036, 669019, 26978, 12865, 10, 1022891, 118140, 'Dune Conal', 4, serpentis, 223305, '4se'),
+    ]
+    # Each tuple is (count, pinned spawn anchor ordinal, reported alternatives).
+    # Ordinal 7 is the native named actor. Its published base hull is used
+    # where known, otherwise a same-class hull from the report's faction.
+    rosters = {
+        1982: [
+            [(6, 0, 'Gistii Outlaw/Gistii Thug/Gistii Raider'), (1, 1, 'Gistii Ambusher/Gistii Raider')],
+            [(10, 4, 'Gistii Hijacker/Gistii Rogue/Gistii Thug/Gistii Outlaw'), (1, 7, 'Gistii Rogue')],
+        ],
+        1983: [
+            [(8, 0, 'Corpii Herald/Corpii Upholder'), (2, 1, 'Corpii Raider')],
+            [(8, 4, 'Corpii Worshipper'), (1, 7, 'Corpii Reaver')],
+        ],
+        1984: [
+            [(2, 0, 'Arch Gistii Ambusher/Arch Gistii Raider'), (1, 1, 'Gistii Ambusher/Gistii Impaler/Gistii Raider'),
+             (3, 2, 'Gistior Defiler/Gistior Haunter/Gistior Seizer'), (2, 3, 'Gistum Depredator/Gistum Predator')],
+            [(6, 4, 'Gistii Ambusher/Gistii Hunter/Gistii Impaler/Gistii Raider'),
+             (4, 5, 'Gistior Seizer/Gistior Shatterer/Gistior Trasher'), (1, 7, 'Arch Gistii Impaler')],
+        ],
+        1986: [
+            # The report lists a Corpii Devoter frigate. That name exists
+            # only for destroyers in the pins. Use a same-class Corpii Diviner.
+            [(2, 0, 'Corpii Engraver'), (4, 1, 'Corpii Diviner'), (4, 2, 'Corpior Templar')],
+            [(6, 4, 'Corpior Converter/Corpior Friar/Corpior Templar'),
+             (2, 5, 'Corpum Arch Engraver'), (1, 7, 'Elder Corpii Engraver')],
+        ],
+        1987: [
+            [(2, 0, 'Elder Corpii Collector/Elder Corpii Seeker'), (2, 1, 'Corpior Cleric/Corpior Friar'),
+             (3, 2, 'Corpum Arch Priest/Corpum Arch Sage'), (4, 3, 'Corpatis Fanatic/Corpatis Shade')],
+            [(4, 4, 'Corpior Cleric/Corpior Friar/Corpior Templar'), (2, 5, 'Corpum Priest/Corpum Sage'),
+             (3, 6, 'Corpatis Bishop/Corpatis Seer'), (1, 7, 'Elder Corpum Dark Priest')],
+        ],
+        1989: [
+            [(2, 0, 'Coreli Guardian Patroller/Coreli Guardian Watchman'), (1, 1, 'Corelior Artillery/Corelior Infantry'),
+             (1, 2, 'Corelum Guardian Chief Guard/Corelum Guardian Chief Safeguard'), (2, 3, 'Corelum Chief Infantry'),
+             (1, 3, 'Corelatis Platoon Leader')],
+            [(4, 4, 'Corelior Sentinel'), (5, 5, 'Corelum Chief Infantry/Corelum Chief Sentinel'),
+             (1, 7, 'Corelum Guardian Chief Safeguard')],
+        ],
+        1988: [
+            # The report's trigger note and roster name Friar and Cleric
+            # respectively. Treat the first of the opening destroyers as the trigger.
+            [(2, 0, 'Elder Corpii Herald'), (2, 1, 'Corpior Cleric/Corpior Friar'),
+             (3, 2, 'Elder Corpum Shadow Sage/Elder Corpum Dark Priest'), (3, 3, 'Corpatis Exorcist/Corpatis Phantom')],
+            [(3, 4, 'Elder Corpii Diviner/Elder Corpii Engraver'), (2, 5, 'Corpum Arch Priest/Corpum Arch Sage'),
+             (1, 6, 'Corpatis Exorcist'), (5, 6, 'Corpus Archbishop/Corpus Harbinger'), (1, 7, 'Corpus Pope')],
+        ],
+        1990: [
+            [(2, 0, 'Core Port Admiral/Core Rear Admiral'), (1, 1, 'Corelum Chief Infantry')],
+            [(2, 2, 'Corelatis High Captain'), (1, 3, 'Corelum Guardian Chief Guard'),
+             (1, 3, 'Core Rear Admiral'), (1, 4, 'Coreli Guardian Watchman')],
+            [(4, 5, 'Corelum Guardian Chief Defender/Corelum Guardian Chief Protector'),
+             (2, 6, 'Core Port Admiral/Core Rear Admiral'), (1, 7, 'Core Rear Admiral')],
+        ],
+    }
+    # Trigger group indices in the opening wave. An empty selection means
+    # any opening casualty. The Serpentis L4 kill and loot waves are independent.
+    death_groups = {1982: [], 1983: [1], 1984: [2, 3], 1986: [], 1987: [1], 1989: [1], 1988: [1], 1990: [1]}
+    anchor_offsets = [32, 36, 47, 53, 65, 69, 75, 85]
+    cargo_title = 'Cargo Delivery'
+    localization = 'client/localization_fsd_en-us'
+
+    def coordinates(obj):
+        return tuple(obj['position'][axis] for axis in 'xyz')
+
+    definitions = []
+    for (mission_ids, dungeon_id, room, entry, warehouse, warehouse_type, cargo, quantity, cloud, name_id, alias,
+         level, (faction, faction_title), revision, survival_suffix) in sites:
+        for mission_id in mission_ids:
+            mission = source(db, 'client/missions', mission_id) or {}
+            sde = source(db, 'sde/missions', mission_id) or {}
+            if (sde.get('name', {}).get('en') != cargo_title
+                    or mission.get('contentTemplate') != 'agent.missionTemplatizedContent_BasicKillMission'
+                    or mission.get('killMission') != dict(dungeonID=dungeon_id, objectiveTypeID=cargo, objectiveQuantity=quantity)
+                    or any(key in mission for key in ('nodeGraphID', 'clientObjectives', 'contentTags', 'initialAgentGiftTypeID'))
+                    or any('nextmission' in key for key in mission.get('messages', {}))):
+                raise ValueError(f'Unreviewed Cargo Delivery mission {mission_id}')
+
+        dungeon = source(db, 'client/dungeons', dungeon_id) or {}
+        rooms = dungeon.get('rooms', {})
+        objects = {o['objectID']: o for o in rooms.get(str(room), {}).get('objects', {}).values()}
+        holder = objects.get(warehouse, {})
+        trigger_cloud = objects.get(cloud, {})
+        actors = sorted((e for o in objects.values() for e in o.get('entities', {}).values()), key=lambda e: e['entityID'])
+        anchors = [warehouse + offset for offset in anchor_offsets]
+        if (dungeon.get('factionID') != faction or dungeon.get('difficulty') != level
+                or dungeon.get('entryObjectID') != entry or list(rooms) != [str(room)] or dungeon.get('connections')
+                or not objects.get(entry, {}).get('position') or not holder.get('position') or holder.get('typeID') != warehouse_type
+                or (source(db, localization, holder.get('objectNameID')) or {}).get('text') != 'Warehouse'
+                or trigger_cloud.get('typeID') != 2894
+                or trigger_cloud.get('guardCommand', {}).get('objectTriggerSpawn') != int(dungeon_id != 1990)
+                or [e.get('objectID') for e in actors] != anchors or any(e.get('triggerSpawn') != 1 for e in actors)
+                or any(not objects.get(a, {}).get('position') for a in anchors)
+                or [e['entityNameID'] for e in actors if 'entityNameID' in e] != [name_id]
+                or actors[-1].get('entityNameID') != name_id or (source(db, localization, name_id) or {}).get('text') != alias):
+            raise ValueError(f'Unreviewed Cargo Delivery pocket {dungeon_id}')
+
+        waves = []
+        arrival = coordinates(objects[entry])
+        for roster in rosters[dungeon_id]:
+            groups = []
+            for count, ordinal, names in roster:
+                anchor = anchors[ordinal]
+                flags = dict(nameId=name_id) if ordinal == len(anchors) - 1 else {}
+                groups.append(group(names, count, round(dist(arrival, coordinates(objects[anchor]))), required=False,
+                                    anchorObjectId=anchor, **flags))
+            waves.append(dict(groups=groups))
+
+        inspect_wave = waves[1] if dungeon_id == 1990 else waves[0]
+        if dungeon_id in (1983, 1986):
+            # The L1 player report specifies 15 km. Apply the same threshold
+            # to the L2 approach ambush, whose native site has the same geometry.
+            inspect_wave.update(trigger='ContainerApproach', triggerObjectId=warehouse, triggerRange=15000)
+        else:
+            inspect_wave.update(trigger='ContainerLooted', triggerObjectId=warehouse)
+        types = [npc_type for index in death_groups[dungeon_id] for npc_type in waves[0]['groups'][index]['types']]
+        death = dict(sourceWave=0, npcTypeId=types[0] if len(types) == 1 else 0, killCount=1)
+        if len(types) > 1:
+            death['npcTypeIds'] = types
+        waves[-1].update(trigger='NpcDestroyed', deathTrigger=death)
+
+        definitions.append(dict(
+            missionId=mission_ids[0], level=level, difficulty=500, storyline=False, offerOrder=1, deadspace=True,
+            source=f'https://wiki.eveuniversity.org/Cargo_Delivery_({faction_title})_(Level_{level})',
+            sourceRevision=f'oldid={revision}; EVE-Survival CargoDelivery{survival_suffix}; build-3662168',
+            containers=[dict(objectId=warehouse, typeId=cargo, quantity=quantity, completesOnTake=True)], waves=waves,
+        ))
+    return definitions
+
+
 def extend(db, missions, group):
     def encounter(mid, faction, title, revision, groups, entry=None, warehouse=False, delivery=False, deadspace=True,
                   habitat=False, structure_type=None):
@@ -550,6 +698,44 @@ def extend(db, missions, group):
          group('Blood Raider Sentry Gun', 6, 27500, required=False),
          group('Blood Heavy Missile Battery', 6, 27500, required=False)])
 
+    black_market = source(db, 'client/missions', 1236)['killMission']
+    dungeon = source(db, 'client/dungeons', black_market['dungeonID'])
+    first_pocket, second_pocket = 15376, 15375
+    rooms = [(15374, 673101), (first_pocket, 673150), (second_pocket, 673102)]
+    gates = (673100, 673162)
+    tower, bestower = 673103, 673146
+    native_rooms = dungeon['rooms']
+    targets = native_rooms.get(str(second_pocket), {}).get('objects', {})
+    if (black_market != dict(dungeonID=325, objectiveTypeID=16044, objectiveQuantity=10)
+            or dungeon['difficulty'] != 3 or dungeon['factionID'] != 500021
+            or dungeon['entryObjectID'] != rooms[0][1] or len(native_rooms) != len(rooms)
+            or [g['fromObjectID'] for g in dungeon['connections']] != list(gates)
+            or any(str(entry) not in native_rooms[str(rid)]['objects'] for rid, entry in rooms)
+            or any(str(gate) not in native_rooms[str(rid)]['objects'] for (rid, _), gate in zip(rooms, gates))
+            or targets.get(str(tower), {}).get('typeID') != 17778 or targets.get(str(bestower), {}).get('typeID') != 17626):
+        raise ValueError('Unreviewed Black Market Hub topology or retrieval objective')
+    missions.append(dict(
+        missionId=1236, level=3, difficulty=500, storyline=False, offerOrder=1,
+        source='https://wiki.eveuniversity.org/The_Black_Market_Hub',
+        sourceRevision='oldid=205335; EVE-Survival BlackMarketHub3',
+        rooms=[dict(roomId=rid, entryObjectId=entry) for rid, entry in rooms],
+        gates=[dict(fromObjectId=gates[0], destinationRoomId=first_pocket),
+               dict(fromObjectId=gates[1], destinationRoomId=second_pocket, requiresClear=True)],
+        structures=[dict(objectId=tower), dict(objectId=bestower, required=True, completesMission=True,
+                                              drop=dict(typeId=black_market['objectiveTypeID'],
+                                                        quantity=black_market['objectiveQuantity']))],
+        waves=[
+            dict(roomId=first_pocket, groups=[
+                group('Mercenary Elite Fighter', 2, 11000), group('Mercenary Commander', 2, 11000),
+                group('Mercenary Commander', 3, 57500), group('Mercenary Commander', 3, 62500),
+                group('Caldari Heavy Missile Battery', 4, 60000, required=False)]),
+            dict(roomId=second_pocket, groups=[
+                group('Mercenary Elite Fighter', 2, 22000, required=False),
+                group('Mercenary Commander', 2, 22000, required=False),
+                group('Tower Sentry Caldari I', 1, 22000, required=False),
+                group('Tower Sentry Caldari II', 1, 22000, required=False)]),
+        ]))
+
     hidden = [
         (1227, 500020, 'Serpentis', 1, 192024, 590136, [('Coreli Initiate', 12, 15000)]),
         (1228, 500010, 'Guristas_Pirates', 1, 192019, 590184, [('Pithi Arrogator/Pithi Imputor', 5, 20000)]),
@@ -600,6 +786,12 @@ def extend(db, missions, group):
                group('Centii Savage/Centii Servant/Centii Slavehunter', 2, 50000)], 46891)
     encounter(919, 500020, 'Eliminate_a_Pirate_Nuisance_(Serpentis)', 191671,
               [group('Coreli Initiate', 2, 4000), group('Coreli Agent/Coreli Spy', 2, 40000)], 53120)
+    # The dated run observed exactly these two optional rogue drones.
+    encounter(921, 500021, 'The_Disgruntled_Employee', 209817,
+              [group('Infester Alvi', 1, 15540, npc_group=805, required=False, enemyFaction=500025),
+               group('Belphegor Apis', 1, 15540, required=False, enemyFaction=500025),
+               group('The Ex-Employee', 1, 36778)], 96977)
+    missions[-1]['sourceRevision'] += '; EVE-Survival DisgruntledEmployee1'
     encounter(894, 500020, 'The_Serpentis_Spies_(Level_2)', 192058,
               [group('Coreli Agent/Coreli Initiate/Coreli Safeguard', 5, 20000), group('Coreli Spy', 3, 70000)], 53179)
     encounter(888, 500010, 'The_Guristas_Spies_(Level_2)', 192010,
@@ -783,6 +975,45 @@ def extend(db, missions, group):
     encounter(1237, 500021, 'The_Roving_Rogue_Drones', 203054,
               [group('Belphegor Apis/Mammon Apis', 4, 55000, enemyFaction=drone_faction),
                group('Infester Alvi', 1, 55000, npc_group=infester_group, enemyFaction=drone_faction)], 59191)
+
+    attack = source(db, 'client/missions', 3060)
+    attack_dungeon = source(db, 'client/dungeons', 2022)
+    room_id, entry = 14355, 611858
+    opening = [
+        (611864, 27735, 'Bomber Alvum', 803), (611879, 27975, 'Bomber Alvum', 803),
+        (611894, 29490, 'Defeater Alvatis', 801), (611910, 23045, 'Defeater Alvatis', 801),
+    ]
+    reinforcements = [
+        (611866, 23695, 3677, 'Strain Infester Alvi/Strain Splinter Alvi', 805, 2),
+        (611882, 26516, 3687, 'Predator Alvior/Marauder Alvior', 804, 2),
+        (611899, 26708, 3727, 'Nuker Alvum', 803, 3),
+        (611915, 26814, 3657, 'Striker Alvatis/Enforcer Alvatis', 801, 3),
+    ]
+    expected_anchors = {anchor: 30914 for anchor, *_ in opening}
+    expected_anchors.update({anchor: grouping for anchor, _, grouping, *_ in reinforcements})
+    native_rooms = attack_dungeon['rooms']
+    native_objects = native_rooms.get(str(room_id), {}).get('objects', {})
+    actual_anchors = {o['objectID']: [(entity['npcGroupingID'], entity['triggerSpawn']) for entity in o['entities'].values()]
+                      for o in native_objects.values() if o.get('entities')}
+    if (attack['contentTemplate'] != 'agent.missionTemplatizedContent_BasicKillMission'
+            or attack['killMission'] != dict(dungeonID=2022, objectiveQuantity=0)
+            or attack_dungeon['difficulty'] != 4 or attack_dungeon['factionID'] != 500021
+            or attack_dungeon['entryObjectID'] != entry or set(native_rooms) != {str(room_id)} or attack_dungeon.get('connections')
+            or actual_anchors != {anchor: [(grouping, 1)] for anchor, grouping in expected_anchors.items()}):
+        raise ValueError('Unreviewed Attack of the Drones topology or trigger anchors')
+    # Arrival starts the four triggers because the reports do not quantify the opening delay.
+    # The source-slot order is Eden's fixed association for the reported variable waves.
+    encounter(3060, 500021, 'Attack_of_the_Drones', 223905,
+              [drone_group(name, 1, distance, npc_group, anchorObjectId=anchor) for anchor, distance, name, npc_group in opening],
+              deadspace=False)
+    missions[-1]['sourceRevision'] += '; EVE-Survival AttackoftheDrones4 2021-12-04 11:50 UTC'
+    missions[-1]['rooms'] = [dict(roomId=room_id, entryObjectId=entry)]
+    for slot, (anchor, distance, _, name, npc_group, battleships) in enumerate(reinforcements):
+        missions[-1]['waves'].append(dict(
+            trigger='NpcDestroyed', deathTrigger=dict(sourceWave=0, npcTypeId=0, sourceSlot=slot, killCount=1),
+            groups=[drone_group(name, 3, distance, npc_group, anchorObjectId=anchor),
+                    drone_group('Supreme Alvus Parasite/Alvus Ruler', battleships, distance, 802, anchorObjectId=anchor)]))
+
     encounter(1214, 500021, 'The_Drone_Infestation_(Level_1)', 230772,
               [group('Belphegor Apis/Mammon Apis', 2, 30000, required=False, enemyFaction=drone_faction),
                group('Infester Alvi', 1, 30000, npc_group=infester_group, required=False, enemyFaction=drone_faction),
@@ -913,6 +1144,9 @@ def extend(db, missions, group):
     missions.extend(data_center_definitions(db))
     missions.extend(drone_gas_mining_definitions(db, group))
     missions.extend(war_situation_definitions(db, group))
+    missions.extend(cargo_delivery_definitions(db, group))
+    missions.extend(smuggler_interception_definitions(db, group, source))
+    missions.extend(unauthorized_military_presence_definitions(db, group, source))
     admitted = {m['missionId'] for m in missions}
     encounters = {tuple(sorted(source(db, 'client/missions', m['missionId'])['killMission'].items())): m
                   for m in missions if m['waves'] and not m.get('mining') and not m.get('chain')}
