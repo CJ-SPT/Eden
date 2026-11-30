@@ -12,6 +12,7 @@ using Eden.Protocol.Information;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Targeting;
 using Eden.World.Catalog;
+using Eden.World.Fittings;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
@@ -99,8 +100,10 @@ public sealed partial class InformationTests
                 INSERT OR IGNORE INTO ItemType(Id,Name,GroupId,Mass,Radius,Capacity) VALUES
                     (17363,'Small Audit Log Secure Container',448,10000,10,120);
                 INSERT OR IGNORE INTO SourceRecord VALUES ('client/types','17363',{0});
+                INSERT OR REPLACE INTO SourceRecord VALUES ('client/dogmaattributes','552',{1});
                 """,
-                """{"volume":100}"""
+                """{"volume":100}""",
+                """{"attributeID":552,"name":"signatureRadius","defaultValue":100}"""
             );
         }
         long module = f.Fit(442);
@@ -130,6 +133,12 @@ public sealed partial class InformationTests
         Assert.Equal(can, Assert.Single(jettison.Jettison(owner.PilotId, owner.ShipId, [can], f.Clock.Now).LaunchedItemIds));
         var containers = f.Db.Services.GetRequiredService<ICargoContainers>();
         Assert.Throws<CargoContainerPasswordRequiredException>(() => containers.Read(scanner.PilotId, can, new()));
+        using (CatalogDbContext catalog = new(f.CatalogPath))
+        {
+            Assert.False(catalog.FittingAttributes(auditContainer).ContainsKey(DogmaAttributeId.SignatureRadius));
+            Assert.Equal(100, PilotFittingStore.ReadAttributes(catalog, auditContainer)[DogmaAttributeId.SignatureRadius]);
+        }
+        Assert.Equal(10, f.Fitting.SignatureRadius(can, auditContainer));
         using var source = Client(f, 1000001);
         using var scope = f.Db.Services.CreateScope();
         Lock(f, source, scope.ServiceProvider.GetRequiredService<TargetingHandler>(), can);

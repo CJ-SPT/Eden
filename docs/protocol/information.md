@@ -19,21 +19,23 @@ Build **3662168** `shipscan.py:193–216` (`27358550b63e`) reads signed quantity
 `appConst.py:2000–2001` (`b424150a6925`) identifies the original and copy singleton markers. The pinned
 `inventorycommon/const.py:2753–2766` (`1f21e9c7f2aa`) lists environment container groups and distinguishes the
 Cargo Container, Hangar Container, and Planetary Launch Container identities. Small reusable types such as
-Small Audit Log Secure Container **17363** omit dogma signature radius. Eden uses their catalog physical radius
-for targeting if the assembled container is deployed. EVE.js **261108.1** `scannerModuleRuntime.js:103–109,164–237`
+Small Audit Log Secure Container **17363** omit a type-specific dogma signature radius. Eden uses their physical radius
+when deployed, following EVE.js **261108.1** `inventorySpaceEntity.js:759–783` (`b55fcd5a1585`). Its
+`scannerModuleRuntime.js:103–109,164–237`
 (`1f5ddd4448f6`) uses the target's direct cargo, one-layer container projection, and signed blueprint quantities.
 [EVE University cargo scanning](https://wiki.eveuniversity.org/Cargo_scanning) ·
 [CCP Retribution patch notes](https://www.eveonline.com/news/view/patch-notes-for-retribution-1)
 
-**Automated validation.** The exact method filter passed eight cases in 19.53 seconds after a 14.55-second build.
+**Automated validation.** The exact method filter passed eight cases in 19.56 seconds after a 28.40-second build.
 `NativeCargoScanPreservesBlueprintQuantitiesInShipAndWreckHolds` verifies ordinary and nested blueprint quantities,
 one-layer disclosure, the paid deadline, and unchanged custody. `NativeCargoScanReadsForeignJetcanAndStopsWhenItsLastStackIsRecovered`
 exercises native locks and completion at scanner range, including removal during a paid cycle.
 `CargoScanReadsLockedAuditCanContentsWithoutOpeningTheCanAndStopsAtEffectiveExpiry` verifies native targeting,
-password-protected contents, and the anchored deadline. `CargoScanReadsUpwellAndOrbitalLootOnlyInSystemAndModuleRange`
+the 10 m physical radius with the 100 m generic dogma default present, password-protected contents, and the anchored
+deadline. `CargoScanReadsUpwellAndOrbitalLootOnlyInSystemAndModuleRange`
 and `NativeCargoScanShowsOnlyImmediateCourierEscrowAssets` verify ejected and sealed cargo paths.
 
-The solution built in 0.94 seconds with zero warnings or errors. The affected filter passed all 216 cases in 137.56 seconds.
+The solution built in 0.87 seconds with zero warnings or errors. The affected filter passed all 216 cases in 139.77 seconds.
 It included `Information`, `Loot.JettisonTests`, `Inventory.CargoContainerAssemblyTests`, `Persistence.CourierContractTests`,
 `PilotSessions.CourierServiceTests`, `Targeting.TargetingTests`, the planetary command-launch collection case, and the
 wormhole structure-loot case. Both Python suites, the catalog access policy, scoped formatting, line-width checks,

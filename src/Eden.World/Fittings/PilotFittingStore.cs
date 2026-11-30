@@ -162,16 +162,14 @@ internal sealed partial class PilotFittingStore(WorldDatabase database, TimeProv
         if (world.Ships.Find(itemId) is not { } ship)
         {
             double npcSignature = PlayerEwarStore
-                .NpcAttributes(world, itemId, ReadAttributes(catalog, typeId))
+                .NpcAttributes(world, itemId, TargetSignatureAttributes(new SqlWorldAction(world), catalog, itemId, typeId))
                 .GetValueOrDefault(DogmaAttributeId.SignatureRadius);
             if (npcSignature <= 0 && catalog.FittingType(typeId) is { GroupId: MiningDefinitions.GasCloudGroup } cloud)
             {
                 // Gas types have no dogma signature. Use their physical catalog radius for locking.
                 return cloud.Radius ?? 0;
             }
-            return npcSignature <= 0
-                ? DeployedContainerSignatureRadius(new SqlWorldAction(world), catalog, itemId, typeId) ?? npcSignature
-                : npcSignature;
+            return npcSignature;
         }
         var pilot = world.Pilots.Include(p => p.ActiveShip).Single(p => p.Id == ship.OwnerId);
         double signature = ShipAttributes(world, catalog, pilot, ship).GetValueOrDefault(DogmaAttributeId.SignatureRadius);

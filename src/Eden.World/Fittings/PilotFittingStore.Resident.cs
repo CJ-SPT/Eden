@@ -112,7 +112,7 @@ internal sealed partial class PilotFittingStore
         if (world.Ships.Find(itemId) is not { } ship)
         {
             double npcSignature = PlayerEwarStore
-                .NpcAttributes(world, itemId, ReadAttributes(catalog, typeId))
+                .NpcAttributes(world, itemId, TargetSignatureAttributes(world, catalog, itemId, typeId))
                 .GetValueOrDefault(DogmaAttributeId.SignatureRadius);
             if (npcSignature <= 0 && typeId == SovereigntyWarfareRules.CommandNodeTypeId)
             {
@@ -133,18 +133,35 @@ internal sealed partial class PilotFittingStore
                 // Gas types have no dogma signature. Use their physical catalog radius for locking.
                 return cloud.Radius ?? 0;
             }
-            return npcSignature <= 0 ? DeployedContainerSignatureRadius(world, catalog, itemId, typeId) ?? npcSignature : npcSignature;
+            return npcSignature;
         }
         var pilot = world.Pilots.Single(p => p.Id == ship.OwnerId);
         double signature = ShipAttributes(world, catalog, pilot, ship).GetValueOrDefault(DogmaAttributeId.SignatureRadius);
         return signature;
     }
 
-    // Build 3662168 omits a dogma signature for some deployed cargo container types.
-    private static double? DeployedContainerSignatureRadius(WorldAction world, CatalogDbContext catalog, long itemId, int typeId) =>
-        CargoContainerDeployment.Find(world, itemId) is { Item.TypeId: var deployedType } && deployedType == typeId
-            ? catalog.FittingType(typeId)?.Radius
-            : null;
+    private static IReadOnlyDictionary<DogmaAttributeId, double> TargetSignatureAttributes(
+        WorldAction world,
+        CatalogDbContext catalog,
+        long itemId,
+        int typeId
+    )
+    {
+        var attributes = ReadAttributes(catalog, typeId);
+        // Some deployed cargo types omit a signature. Use the ball radius for those types before applying e-war.
+        if (
+            catalog.FittingAttributes(typeId).GetValueOrDefault(DogmaAttributeId.SignatureRadius) <= 0
+            && CargoContainerDeployment.Find(world, itemId) is { Item.TypeId: var deployedType }
+            && deployedType == typeId
+            && catalog.FittingType(typeId)?.Radius is > 0 and var radius
+        )
+        {
+            var target = attributes.ToDictionary();
+            target[DogmaAttributeId.SignatureRadius] = radius;
+            return target;
+        }
+        return attributes;
+    }
 
     private void ExpireTimedModules(WorldAction world)
     {
