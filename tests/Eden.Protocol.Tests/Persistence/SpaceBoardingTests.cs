@@ -93,6 +93,86 @@ public sealed class SpaceBoardingTests
         Assert.Equal(2, saved.Set<ShipHealthState>().Find(start.ShipId)!.ArmorDamage);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PilotedShipBumpsVacantHullAndBoardingUsesCheckpointedMotion(bool combatObjects)
+    {
+        using Fixture f = new();
+        PassiveCatalogFixture.LoadCapitalTravel(f.CatalogPath);
+        var owner = f.Db.Store.FindPilot(OwnerAccount)!;
+        var guest = f.Db.Store.FindPilot(GuestAccount)!;
+        int system = owner.SystemId;
+        var approach = s_departure - new SpacePosition(owner.Flight.ShipRadius + guest.Flight.ShipRadius + 20, 0, 0);
+        f.Db.Store.SetPosition(owner.ShipId, s_departure - new SpacePosition(1, 0, 0), system);
+        f.Db.Store.SetPosition(guest.ShipId, approach, system);
+        var database = f.Db.Services.GetRequiredService<WorldDatabase>();
+        var boarding = f.Db.Services.GetRequiredService<IPilotSpaceBoarding>();
+        var movement = f.Db.Services.GetRequiredService<ISystemMotionStore>();
+        VacantShipContact bumped;
+        long capsule;
+        using (LiveWorld live = new(database, f.Clock, combatObjects: combatObjects))
+        {
+            var runtime = live.CombatForSystem(system);
+            Assert.Equal(combatObjects, runtime is not null);
+            if (runtime is not null)
+            {
+                Assert.Equal(owner.ShipId, runtime.Health(owner.PilotId, f.Clock.Now)!.ShipId);
+                runtime.PublishPilotPosition(owner.ShipId, system, s_departure);
+                Assert.Contains(runtime.CaptureCheckpoint().Positions, position => position.ShipId == owner.ShipId);
+            }
+            var departed = boarding.Eject(owner.PilotId, owner.ShipId, new(system, s_departure, SpacePosition.Zero));
+            capsule = departed.Pilot.ShipId;
+            Assert.Equal(s_departure, departed.Pilot.Position);
+            Assert.Equal(s_departure, Assert.IsType<VacantShipContact>(departed.Vacated).Position);
+            var capsulePosition = s_departure + new SpacePosition(0, 500, 0);
+            f.Db.Store.SetPosition(capsule, capsulePosition, system);
+            if (runtime is not null)
+            {
+                Assert.Equal(capsule, runtime.Health(owner.PilotId, f.Clock.Now)!.ShipId);
+                runtime.PublishPilotPosition(owner.ShipId, system, s_departure + new SpacePosition(30_000_000, 0, 0));
+                Assert.DoesNotContain(runtime.CaptureCheckpoint().Positions, position => position.ShipId == owner.ShipId);
+            }
+            f.Clock.AdvanceWallTime(TimeSpan.FromSeconds(1));
+            NavigationState navigation = new();
+            navigation.SetVelocity(new SpacePosition(240, 0, 0));
+            const int stamp = 1;
+            ShipMotion approaching = new(guest.ShipId, system, 0, approach, guest.Flight, navigation);
+            var impact = Assert.Single(movement.Advance(system, stamp, f.Clock.Now, [approaching], [], f.Clock.Now));
+            Assert.Equal(guest.ShipId, impact.Ship.Id);
+            Assert.True(impact.Bumped);
+            Assert.Equal(stamp, database.CollisionStamps[owner.ShipId]);
+            bumped = Assert.Single(boarding.List(system, s_departure));
+            Assert.Equal(owner.ShipId, bumped.Id);
+            Assert.True(bumped.Position.X > s_departure.X);
+            Assert.True(bumped.Velocity.X > 0);
+            if (runtime is not null)
+            {
+                Assert.Equal(capsulePosition, runtime.CurrentShip(owner.PilotId).Position);
+                Assert.DoesNotContain(runtime.CaptureCheckpoint().Positions, position => position.ShipId == owner.ShipId);
+            }
+            await live.FlushAsync();
+        }
+
+        using (LiveWorld reopened = new(database, f.Clock, combatObjects: combatObjects))
+        {
+            Assert.Equal(bumped, Assert.Single(boarding.List(system, s_departure)));
+            f.Clock.AdvanceWallTime(SpaceBoardingRules.SessionChangeDelay - TimeSpan.FromSeconds(1));
+            var drift = Assert.Single(boarding.List(system, s_departure));
+            Assert.True(drift.Position.X > bumped.Position.X);
+            var boarded = boarding.Board(owner.PilotId, capsule, owner.ShipId, At(f.Db.Store.FindPilot(OwnerAccount)!));
+            Assert.Equal(owner.ShipId, boarded.Pilot.ShipId);
+            Assert.Equal(drift.Position, boarded.Pilot.Position);
+            Assert.Equal(drift.Velocity, boarded.Velocity);
+            Assert.Empty(boarding.List(system, s_departure));
+            await reopened.FlushAsync();
+        }
+
+        using WorldDbContext saved = new(f.Db.Path);
+        Assert.Null(saved.Ships.Find(capsule));
+        Assert.Equal(owner.ShipId, saved.Pilots.Find(owner.PilotId)!.ActiveShipId);
+    }
+
     [Fact]
     public async Task ForeignBoardingRejectsRangeAndThirdPartyLocksThenTransfersAssetsOnce()
     {

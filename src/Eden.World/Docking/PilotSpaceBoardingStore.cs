@@ -8,7 +8,6 @@ using Eden.Gameplay.Characters;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Contracts;
 using Eden.Gameplay.Docking;
-using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Insurance;
@@ -57,13 +56,10 @@ internal sealed class PilotSpaceBoardingStore(
         using CatalogDbContext catalog = new(database.CatalogPath);
         long now = Now;
         return live.Economy.Inspect(world =>
-            world
-                .Filter<SavedVacantShip>(row => row.SystemId == systemId)
-                .AsEnumerable()
-                .Select(row => ReadContact(world, catalog, row, now))
-                .OfType<VacantShipContact>()
+            VacantShipMotion
+                .ReadSystem(world, catalog, systemId)
+                .Select(anchor => anchor.Sample(now))
                 .Where(contact => origin.DistanceTo(contact.Position) <= NpcEncounterDefinitions.VisibilityRange)
-                .OrderBy(contact => contact.Id)
                 .ToArray()
         );
     }
@@ -111,7 +107,7 @@ internal sealed class PilotSpaceBoardingStore(
             world.Set<SavedVacantShip>().Find(targetShipId) is not { } vacant
             || vacant.SystemId != departure.SystemId
             || world.Ships.Find(targetShipId) is not { } target
-            || ReadContact(world, catalog, vacant, now) is not { } contact
+            || VacantShipMotion.ReadAnchor(world, catalog, vacant)?.Sample(now) is not { } contact
             || departure.Position.DistanceTo(contact.Position) - (catalog.RequireItem(ship.TypeId).Radius ?? 0) - contact.Flight.ShipRadius
                 > SpaceBoardingRules.MaximumDistance
         )
@@ -368,43 +364,7 @@ internal sealed class PilotSpaceBoardingStore(
                 VelocityZ = departure.Velocity.Z,
             }
         );
-        return Contact(catalog, ship, departure.Position, departure.Velocity, TimeSpan.Zero);
-    }
-
-    private static VacantShipContact? ReadContact(WorldAction world, CatalogDbContext catalog, SavedVacantShip vacant, long now) =>
-        world.Ships.Find(vacant.ShipId) is { Position: { } position, StoredInId: null } ship
-        && position.SystemId == vacant.SystemId
-        && !world.Filter<Pilot>(pilot => pilot.ActiveShipId == vacant.ShipId).Any()
-            ? Contact(
-                catalog,
-                ship,
-                new(position.X, position.Y, position.Z),
-                new(vacant.VelocityX, vacant.VelocityY, vacant.VelocityZ),
-                TimeSpan.FromTicks(Math.Max(0, now - vacant.DepartedAt))
-            )
-            : null;
-
-    private static VacantShipContact Contact(
-        CatalogDbContext catalog,
-        Ship ship,
-        SpacePosition position,
-        SpacePosition velocity,
-        TimeSpan elapsed
-    )
-    {
-        var type = catalog.RequireItem(ship.TypeId);
-        var attributes = catalog.FittingAttributes(ship.TypeId);
-        FlightProperties flight = new(
-            0,
-            (float)(type.Radius ?? 0),
-            type.Mass ?? 0,
-            (float)attributes.GetValueOrDefault(DogmaAttributeId.Agility),
-            (float)attributes.GetValueOrDefault(DogmaAttributeId.MaxVelocity),
-            attributes.GetValueOrDefault(DogmaAttributeId.BaseWarpSpeed)
-                * attributes.GetValueOrDefault(DogmaAttributeId.WarpSpeedMultiplier)
-        );
-        var movement = SpaceBoardingRules.Drift(position, velocity, flight, elapsed);
-        return new(ship.Id, ship.TypeId, type.GroupId, type.CategoryId, ship.Name, movement.Position, movement.Velocity, flight);
+        return VacantShipMotion.CreateContact(catalog, ship, departure.Position, departure.Velocity);
     }
 
     private SpaceBoardingResult Complete(

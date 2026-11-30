@@ -14,6 +14,64 @@ public sealed class ShipCollisionTests
 {
     private static readonly FlightProperties Ibis = new(0, 47, 1_163_000, 4.5f, 295, 3);
 
+    private sealed class RecordingMotionStore : ISystemMotionStore
+    {
+        internal List<(int Stamp, long Now, long MotionAt)> Calls { get; } = [];
+
+        public IReadOnlyList<ShipMotionResult> Advance(
+            int systemId,
+            int stamp,
+            long now,
+            IReadOnlyList<ShipMotion> ships,
+            IReadOnlyList<StaticSpaceObject> objects
+        ) => throw new NotSupportedException();
+
+        public IReadOnlyList<ShipMotionResult> Advance(
+            int systemId,
+            int stamp,
+            long now,
+            IReadOnlyList<ShipMotion> ships,
+            IReadOnlyList<StaticSpaceObject> objects,
+            long motionAt
+        )
+        {
+            Calls.Add((stamp, now, motionAt));
+            return ships.Select(ship => new ShipMotionResult(ship with { Stamp = stamp }, [])).ToArray();
+        }
+    }
+
+    [Fact]
+    public void SharedMotionUsesOriginalTickTimesDuringCatchUpAndRetainsNpcWallTime()
+    {
+        TestClock clock = new();
+        SharedSpace space = new();
+        RecordingMotionStore store = new();
+        long started = clock.Now;
+        ShipMotion ship = new(1, 30000142, space.Stamp(clock), SpacePosition.Zero, Ibis, new());
+
+        clock.Milliseconds = 3450;
+        long readAt = clock.Now;
+        var steps = space.Advance(ship, space.Stamp(clock), readAt, store, []);
+        Assert.Equal(
+            new[]
+            {
+                (2, readAt, started + TimeSpan.TicksPerSecond),
+                (3, readAt, started + TimeSpan.TicksPerSecond * 2),
+                (4, readAt, started + TimeSpan.TicksPerSecond * 3),
+            },
+            store.Calls
+        );
+
+        clock.Milliseconds = 4210;
+        var next = space.Advance(steps[^1].Ship, space.Stamp(clock), clock.Now, store, []);
+        Assert.Equal((5, clock.Now, started + TimeSpan.TicksPerSecond * 4), store.Calls[^1]);
+
+        clock.Milliseconds = 5575;
+        clock.AdvanceWallTime(TimeSpan.FromSeconds(7));
+        space.Advance(next[^1].Ship, space.Stamp(clock), clock.Now, store, []);
+        Assert.Equal((6, clock.Now, started + TimeSpan.TicksPerSecond * 12), store.Calls[^1]);
+    }
+
     private static CollisionMotion Coast(long id, SpacePosition start, SpacePosition velocity, FlightProperties? hull = null)
     {
         hull ??= Ibis;
@@ -111,6 +169,56 @@ public sealed class ShipCollisionTests
         clock.Seconds += 20;
         mover.Checkpoint();
         Assert.True(mover.Pilot.Position!.Y > contact.Y + 100);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void VacantHullBumpsStayInNativePredictionAndAppearInFreshState(bool observerFirst)
+    {
+        TestClock clock = new();
+        using TestWorld db = new(clock: clock, liveWorld: true, simulationObjects: false);
+        PassiveCatalogFixture.LoadCapitalTravel(new WorldDatabase(db.Path).CatalogPath);
+        var owner = db.Store.FindPilot(1000001)!;
+        var pilot = db.Store.FindPilot(1000002)!;
+        SpacePosition contact = new(100_000_000, -200_000_000, 300_000_000);
+        db.Store.SetPosition(owner.ShipId, contact, owner.SystemId);
+        db.Store.SetPosition(pilot.ShipId, contact - new SpacePosition(150, 0, 0), owner.SystemId);
+        var boarding = db.Services.GetRequiredService<IPilotSpaceBoarding>();
+        var departure = boarding.Eject(owner.PilotId, owner.ShipId, new(owner.SystemId, contact, SpacePosition.Zero));
+        db.Store.SetPosition(departure.Pilot.ShipId, contact + new SpacePosition(1000, 0, 0), owner.SystemId);
+        SharedSpace space = new();
+        using FlightSession mover = new(db.Store, db.Store.FindPilot(1000002)!, clock, space, [], spaceBoarding: boarding);
+        using FlightSession observer = new(db.Store, db.Store.FindPilot(1000001)!, clock, space, [], spaceBoarding: boarding);
+        mover.Snapshot();
+        observer.Snapshot();
+        mover.Execute(new FlightCommand.Heading(1, 0, 0));
+        var sessions = observerFirst ? new[] { observer, mover } : new[] { mover, observer };
+        foreach (int tick in Enumerable.Range(1, 4))
+        {
+            clock.Seconds = tick;
+            foreach (var session in sessions)
+            {
+                session.Updates.Clear();
+                session.RefreshPeers();
+                Assert.DoesNotContain(
+                    session.Updates,
+                    update => update.Command is DestinyCommand.Stop or DestinyCommand.SetBallPosition or DestinyCommand.SetBallVelocity
+                );
+            }
+        }
+
+        var hull = Assert.Single(boarding.List(owner.SystemId, contact));
+        Assert.True(hull.Position.X > contact.X);
+        Assert.True(hull.Velocity.X > 0);
+        Assert.True(mover.Moving);
+        Assert.Equal(hull.Position, Assert.Single(observer.VisiblePeers, peer => peer.Vacant).Pilot.Position);
+        observer.Updates.Clear();
+        observer.Snapshot();
+        var state = Assert.IsType<DestinyCommand.SetState>(Assert.Single(observer.Updates).Command).Snapshot;
+        var slim = Assert.Single(state.Slims.OfType<ShipSlimItem>(), item => item.Ship.Vacant);
+        Assert.Equal(hull.Position, slim.Ship.Pilot.Position);
+        Assert.Equal(hull.Velocity, slim.Ship.Velocity);
     }
 
     [Fact]

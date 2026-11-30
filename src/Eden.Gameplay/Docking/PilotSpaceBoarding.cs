@@ -52,7 +52,33 @@ public static class SpaceBoardingRules
             return (position, velocity);
         }
         double tau = hull.InertiaTime;
-        double remainder = Math.Exp(-elapsed.TotalSeconds / tau);
-        return (position + velocity * (tau * (1 - remainder)), velocity * remainder);
+        double seconds = elapsed.TotalSeconds;
+        double remainder = Math.Exp(-seconds / tau);
+        var travelled = velocity * (tau * (1 - remainder));
+        var current = velocity * remainder;
+        if (velocity.Y == 0)
+        {
+            return (position + travelled, current);
+        }
+
+        // Y follows a geometric series of STOP ticks. Interpolate the endpoints of a fractional tick so that
+        // a one-second sweep between any two sampled times follows the same STOP step.
+        double tickDecay = Math.Exp(-1 / tau);
+        double verticalDecay = StopMotion.VerticalDamping * tickDecay;
+        double ticks = Math.Floor(seconds);
+        double fraction = seconds - ticks;
+        double remainingY = Math.Pow(verticalDecay, ticks);
+        double verticalStep = velocity.Y * StopMotion.VerticalDamping * (tau * (1 - tickDecay));
+        travelled = travelled with { Y = verticalStep * ((1 - remainingY) / (1 - verticalDecay) + fraction * remainingY) };
+        current = current with { Y = velocity.Y * remainingY * (1 + fraction * (verticalDecay - 1)) };
+        return (position + travelled, current);
+    }
+
+    public static CollisionMotion Coast(long id, FlightProperties hull, SpacePosition position, SpacePosition velocityBeforeDamping)
+    {
+        var initial = StopMotion.InitialVelocity(velocityBeforeDamping);
+        double tau = hull.InertiaTime;
+        double decay = Math.Exp(-1 / tau);
+        return new(id, hull, position, initial, position + initial * (tau * (1 - decay)), initial * decay);
     }
 }

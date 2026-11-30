@@ -546,9 +546,11 @@ internal sealed partial class EconomySet<TRow, TState>(EconomyTable<TRow, TState
                     _ => null,
                 };
                 var miningSite = (afterRow as SavedMiningSite) ?? (beforeRow as SavedMiningSite);
+                var vacancy =
+                    (afterRow as Eden.Data.World.Docking.SavedVacantShip) ?? (beforeRow as Eden.Data.World.Docking.SavedVacantShip);
                 int? changedSystem = miningSite is { Family: MiningFamily.Ice }
                     ? miningSite.SystemId
-                    : retirementSystem ?? missionSiteSystem;
+                    : retirementSystem ?? missionSiteSystem ?? vacancy?.SystemId;
                 changes.Add(
                     new(table.Name, key.Id, Resident: true, System: changedSystem, KeepNpcPopulationDeadline: keepPopulationDeadline)
                 );

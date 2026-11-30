@@ -20,6 +20,29 @@ namespace Eden.Protocol.Tests.Flight;
 
 public sealed class FlightBoundaryTests
 {
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(5.375)]
+    public void VacantDriftAndCollisionSweepUseTheNativeStopStep(double elapsedSeconds)
+    {
+        FlightProperties hull = new(0, 45, 1_200_000, 3.5f, 300, 3);
+        SpacePosition origin = new(200, -100, 50);
+        SpacePosition velocity = new(60, 180, -40);
+        var before = SpaceBoardingRules.Drift(origin, velocity, hull, TimeSpan.FromSeconds(elapsedSeconds));
+        var after = SpaceBoardingRules.Drift(origin, velocity, hull, TimeSpan.FromSeconds(elapsedSeconds + 1));
+
+        var collision = SpaceBoardingRules.Coast(1, hull, before.Position, before.Velocity);
+        Assert.InRange(after.Position.DistanceTo(collision.Position), 0, 1e-9);
+        Assert.InRange(after.Velocity.DistanceTo(collision.Velocity), 0, 1e-9);
+
+        NavigationState navigation = new();
+        navigation.SetVelocity(before.Velocity);
+        var tick = navigation.Advance(1, 1, hull, before.Position, _ => null, []);
+        Assert.Equal(tick.InitialVelocity, collision.InitialVelocity);
+        Assert.Equal(tick.Position, collision.Position);
+        Assert.Equal(navigation.Velocity, collision.Velocity);
+    }
+
     private sealed class SimulatedPositions : IShipPositionStore
     {
         public void SetPosition(long shipId, SpacePosition? position, int? systemId = null) { }

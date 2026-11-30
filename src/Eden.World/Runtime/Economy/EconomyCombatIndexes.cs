@@ -37,6 +37,7 @@ internal sealed partial class ResidentEconomy
     {
         _pilotIdentities.Clear();
         _shipIdentities.Clear();
+        _vacantShipIdentities.Clear();
         _pilotMissileSystems.Clear();
         _structureMissileSystems.Clear();
         _npcMissilePilots.Clear();

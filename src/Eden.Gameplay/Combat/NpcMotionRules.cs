@@ -11,7 +11,7 @@ public static class NpcMotionRules
         groupId is NpcEncounterDefinitions.SentryGroup or NpcEncounterDefinitions.OverseerSentryGroup
         || role is NpcRole.MissionStructure or NpcRole.MilitiaHub or NpcRole.MilitiaObjective or NpcRole.Sentry;
 
-    public static SpacePosition CoastVelocity(SpacePosition velocity) => velocity with { Y = velocity.Y * (0.93 / 1.07) };
+    public static SpacePosition CoastVelocity(SpacePosition velocity) => StopMotion.InitialVelocity(velocity);
 
     public static NpcMotionState Coast(NpcMotionState npc, double inertia)
     {

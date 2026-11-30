@@ -501,13 +501,21 @@ internal sealed class SharedSpace(
         IReadOnlyList<StaticSpaceObject> objects
     )
     {
-        return RunMotion(own.SystemId, () => AdvanceOwned(own, now, wallTime, store, objects), nameof(Advance));
+        var stampClock = Volatile.Read(ref _stampClock);
+        long epoch = Volatile.Read(ref _epoch);
+        long tickOffset = (now - 1) * TimeSpan.TicksPerSecond;
+        long tickTime =
+            stampClock is null || epoch == long.MinValue
+                ? wallTime
+                : wallTime - Math.Max(0, stampClock.GetElapsedTime(epoch).Ticks - tickOffset);
+        return RunMotion(own.SystemId, () => AdvanceOwned(own, now, wallTime, tickTime, store, objects), nameof(Advance));
     }
 
     private IReadOnlyList<ShipMotionResult> AdvanceOwned(
         ShipMotion own,
         int now,
         long wallTime,
+        long tickTime,
         ISystemMotionStore store,
         IReadOnlyList<StaticSpaceObject> objects
     )
@@ -523,8 +531,9 @@ internal sealed class SharedSpace(
                 {
                     continue;
                 }
-                // NPCs retain their one-second offline catch-up limit through MotionAt.
-                var results = store.Advance(own.SystemId, stamp, wallTime, ships, objects);
+                // Keep wall time for NPC catch-up limits. Vacant hulls sample each motion tick separately.
+                long motionAt = tickTime - (now - stamp) * TimeSpan.TicksPerSecond;
+                var results = store.Advance(own.SystemId, stamp, wallTime, ships, objects, motionAt);
                 foreach (var result in results)
                 {
                     var ship = result.Ship;

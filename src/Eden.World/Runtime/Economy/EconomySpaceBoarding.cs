@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using Eden.Data.World.Docking;
 using Eden.World.Storage;
@@ -11,6 +12,22 @@ internal sealed record EconomyPilotSpaceBoarding(long PilotId, long ReadyAt);
 
 internal sealed partial class ResidentEconomy
 {
+    private readonly ConcurrentDictionary<long, byte> _vacantShipIdentities = new();
+
+    internal bool IsVacantShip(long ship) => _vacantShipIdentities.ContainsKey(ship);
+
+    private void VacancyChanged(EconomyVacantShip? before, EconomyVacantShip? after)
+    {
+        if (before is null && after is not null)
+        {
+            _vacantShipIdentities.TryAdd(after.ShipId, 0);
+        }
+        else if (before is not null && after is null)
+        {
+            _vacantShipIdentities.TryRemove(before.ShipId, out _);
+        }
+    }
+
     private void RegisterSpaceBoarding()
     {
         Register(
@@ -40,6 +57,7 @@ internal sealed partial class ResidentEconomy
                     ),
                 state => new(state.ShipId),
                 indexes: [new(nameof(SavedVacantShip.SystemId), row => row.SystemId)],
+                changed: VacancyChanged,
                 primaryColumn: "ShipId",
                 rowIdIsKey: true
             )

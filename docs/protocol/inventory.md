@@ -76,8 +76,8 @@ EVE.js **261108.1** `shipService.js` (`c34c3573c11c`) and `transitions.js` (`89a
 and swap. Its `presentation.js:377–399` (`b65530e20944`) records the observer update order from a live capture.
 The pinned English localization at ID 561451 identifies the skill check for a loaded escape bay.
 
-Vacant hulls can be selected and locked. Offensive damage and server-side collision response for these hulls
-remain deferred.
+Vacant hulls can be selected, locked and bumped. Offensive damage to vacant hulls remains deferred.
+[Vacant hull collisions](navigation.md#vacant-hull-collisions)
 
 **Automated validation.** The exact `FullyQualifiedName=` filter passed five cases in 18.14 seconds after a
 12.57-second feature build. It selected `EjectAndReboardKeepTheSameFittedHullAcrossCheckpointReopen`,

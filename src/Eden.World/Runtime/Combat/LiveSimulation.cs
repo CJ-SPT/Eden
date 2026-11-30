@@ -9,10 +9,12 @@ using Eden.Gameplay.Configuration;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Flight;
+using Eden.Gameplay.Mining;
 using Eden.Gameplay.Propulsion;
 using Eden.World.Catalog;
 using Eden.World.Characters;
 using Eden.World.Combat.Npcs;
+using Eden.World.Docking;
 using Eden.World.Exploration;
 using Eden.World.Propulsion;
 using Eden.World.Runtime.Economy;
@@ -25,6 +27,7 @@ internal sealed partial class LiveCombatRuntime
 {
     private readonly NpcProfileCatalog _simulationProfiles = new();
     private readonly ResidentMap<int, long[]> _systemNpcs = [];
+    private readonly ResidentMap<int, VacantShipAnchor[]> _vacantShips = [];
     private readonly ResidentMap<int, IReadOnlyList<NpcSimulationContact>> _simulationContacts = [];
 
     private readonly record struct PopulationDeadline(long Due, long? IncursionTale);
@@ -256,10 +259,11 @@ internal sealed partial class LiveCombatRuntime
         int stamp,
         long now,
         IReadOnlyList<ShipMotion> ships,
-        IReadOnlyList<StaticSpaceObject> objects
+        IReadOnlyList<StaticSpaceObject> objects,
+        long motionAt
     )
     {
-        return Execute(() => AdvanceOwned(system, stamp, now, ships, objects), nameof(Advance));
+        return Execute(() => AdvanceOwned(system, stamp, now, ships, objects, motionAt), nameof(Advance));
     }
 
     private IReadOnlyList<ShipMotionResult>? AdvanceOwned(
@@ -267,7 +271,8 @@ internal sealed partial class LiveCombatRuntime
         int stamp,
         long now,
         IReadOnlyList<ShipMotion> ships,
-        IReadOnlyList<StaticSpaceObject> objects
+        IReadOnlyList<StaticSpaceObject> objects,
+        long motionAt
     )
     {
         using var ownership = owner.Enter();
@@ -277,6 +282,10 @@ internal sealed partial class LiveCombatRuntime
         }
         Trim();
         var npcs = SystemNpcs(system, now);
+        var anchors = VacantShips(system);
+        ships = VacantShipMotion.WithoutVacantShips(ships, anchors);
+        var obstacles = anchors.Length == 0 ? [] : objects.Where(item => item.GroupId != AsteroidDefinitions.BeltGroup).ToArray();
+        var vacant = VacantShipMotion.Prepare(anchors, motionAt, stamp, database.CollisionStamps, obstacles, out var staticBumps);
         HashSet<long> interdicted = [];
         if (ships.Any(ship => ship.Navigation.Warp is null && ship.Navigation.WarpDestination is not null))
         {
@@ -300,7 +309,7 @@ internal sealed partial class LiveCombatRuntime
                 })
                 .ToArray();
         }
-        var result = LiveSystemMotionRules.Advance(stamp, now, ships, objects, npcs, Aggression(), Effective(npcs));
+        var result = LiveSystemMotionRules.Advance(stamp, now, ships, objects, npcs, Aggression(), Effective(npcs), vacant);
         if (interdicted.Count > 0)
         {
             result = result with
@@ -317,6 +326,35 @@ internal sealed partial class LiveCombatRuntime
                     .ToArray(),
             };
         }
+        var warping = result
+            .Ships.Where(r => r.Ship.Navigation.Warp is not null && ships.Single(s => s.Id == r.Ship.Id).Navigation.Warp is null)
+            .ToArray();
+        var vacantBumps = VacantShipMotion.Bumps(result.Collisions, vacant, staticBumps);
+        if (warping.Length != 0 || vacantBumps.Length != 0)
+        {
+            using CatalogDbContext? catalog = warping.Length == 0 ? null : new(database.CatalogPath);
+            owner.Economy.Read(
+                world =>
+                {
+                    VacantShipMotion.Reanchor(world, system, motionAt, vacantBumps);
+                    foreach (var ship in warping)
+                    {
+                        var pilot = world.Pilots.SingleOrDefault(p => p.ActiveShipId == ship.Ship.Id);
+                        if (pilot is not null)
+                        {
+                            PilotTaskTrackingStore.Record(world, catalog!, pilot.Id, now, TaskEvents.Warped);
+                        }
+                    }
+                    world.SaveChanges();
+                    return true;
+                },
+                new(systems: [system], ships: warping.Select(ship => ship.Ship.Id).Concat(vacantBumps.Select(body => body.Id)))
+            );
+            if (vacantBumps.Length != 0)
+            {
+                _vacantShips[system] = VacantShipMotion.UpdateAnchors(anchors, motionAt, vacantBumps);
+            }
+        }
         // Load saved position identity before publishing the staged simulation.
         var missing = ships.Where(s => !_positions.ContainsKey(s.Id)).Select(s => s.Id).ToArray();
         if (missing.Length != 0)
@@ -326,29 +364,6 @@ internal sealed partial class LiveCombatRuntime
                 var row = owner.Economy.Peek<Eden.Data.World.Docking.FlightPosition>(id);
                 _savedPositions[id] = row is null ? null : new(row.SystemId, new(row.X, row.Y, row.Z));
             }
-        }
-        var warping = result
-            .Ships.Where(r => r.Ship.Navigation.Warp is not null && ships.Single(s => s.Id == r.Ship.Id).Navigation.Warp is null)
-            .ToArray();
-        if (warping.Length != 0)
-        {
-            using CatalogDbContext catalog = new(database.CatalogPath);
-            owner.Economy.Read(
-                world =>
-                {
-                    foreach (var ship in warping)
-                    {
-                        var pilot = world.Pilots.SingleOrDefault(p => p.ActiveShipId == ship.Ship.Id);
-                        if (pilot is not null)
-                        {
-                            PilotTaskTrackingStore.Record(world, catalog, pilot.Id, now, TaskEvents.Warped);
-                        }
-                    }
-                    world.SaveChanges();
-                    return true;
-                },
-                new(ships: warping.Select(ship => ship.Ship.Id))
-            );
         }
         if (
             result.Npcs.Any(n => n.Position != _npcs[n.Id].Position || n.Navigation != _npcs[n.Id].Navigation)
@@ -369,11 +384,46 @@ internal sealed partial class LiveCombatRuntime
             owner.Economy.MissileHistory(id)?.Observe(now, player.Ship.Position, player.Ship.Navigation.Velocity);
         }
         database.MotionStamps[system] = stamp;
-        foreach (var collision in result.Collisions.Where(c => c.Bumped))
+        foreach (var collision in result.Collisions.Where(c => c.Bumped || staticBumps?.Contains(c.Id) == true))
         {
             database.CollisionStamps[collision.Id] = stamp;
         }
         return result.Ships;
+    }
+
+    private VacantShipAnchor[] VacantShips(int system)
+    {
+        if (!_vacantShips.TryGetValue(system, out var anchors))
+        {
+            anchors = Loading(() =>
+            {
+                using CatalogDbContext catalog = new(database.CatalogPath);
+                return owner.Economy.Inspect(world => VacantShipMotion.ReadSystem(world, catalog, system));
+            });
+            _vacantShips[system] = anchors;
+        }
+        return anchors;
+    }
+
+    private void InvalidateVacantShip(long id)
+    {
+        if (systemId is int system)
+        {
+            if (_vacantShips.TryGetValue(system, out var anchors) && anchors.Any(body => body.Contact.Id == id))
+            {
+                _vacantShips.Remove(system);
+            }
+            return;
+        }
+        foreach (
+            int changedSystem in _vacantShips
+                .Where(pair => pair.Value.Any(body => body.Contact.Id == id))
+                .Select(pair => pair.Key)
+                .ToArray()
+        )
+        {
+            _vacantShips.Remove(changedSystem);
+        }
     }
 
     // Both connected and autonomous pilots publish motion under the resident owner after undocking.
@@ -392,6 +442,12 @@ internal sealed partial class LiveCombatRuntime
             _positions.Remove(id);
             _savedPositions.Remove(id);
             _dirtyPositions.Remove(id);
+            return;
+        }
+        if (owner.Economy.IsVacantShip(id))
+        {
+            // A queued frame may still carry the pilot's former hull after ejection.
+            ForgetVacantPilotMotion(id);
             return;
         }
         owner.TrackShip(id, system);
@@ -931,6 +987,7 @@ internal sealed partial class LiveCombatRuntime
     {
         _acquisitionShips.Clear();
         _systemNpcs.Clear();
+        _vacantShips.Clear();
         _simulationContacts.Clear();
         _beltClearances.Clear();
         InvalidatePopulationDeadlines("runtime reset");

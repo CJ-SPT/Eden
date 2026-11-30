@@ -414,7 +414,9 @@ Buy a **Venture** for **1 ISK** at the testing market. Assemble it in Ship Hanga
 
 In space, pilots can eject into a capsule or an eligible frigate in the escape bay. The fitted hull remains on grid
 and can be boarded from another ship. Boarding a vacant hull checks range, skills and recent combat restrictions.
-[In-space ejection and boarding](protocol/inventory.md#in-space-ejection-and-boarding)
+Vacant hulls can be bumped, and boarding uses their resulting position and velocity.
+[In-space ejection and boarding](protocol/inventory.md#in-space-ejection-and-boarding) ·
+[Vacant hull collisions](protocol/navigation.md#vacant-hull-collisions)
 
 The station's **Board my Corvette** button boards a free recovery ship for the pilot's race, fitted with an online Civilian Miner and Civilian Gatling Railgun. Eden reuses an undamaged corvette with that equipment at the current station, or creates a new kit. The previous ship, cargo and wallet stay intact. This is Eden's recovery policy; the same civilian gun currently serves every race.
 

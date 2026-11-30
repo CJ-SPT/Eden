@@ -766,12 +766,29 @@ internal sealed partial class LiveCombatRuntime(
                         }
                     }
                     break;
-                case "WorldPilot":
+                case "WorldVacantShip":
+                    if (owner.Economy.IsVacantShip(change.Id))
+                    {
+                        ForgetVacantPilotMotion(change.Id);
+                    }
+                    if (change.System is int vacancySystem)
+                    {
+                        _vacantShips.Remove(vacancySystem);
+                    }
+                    else
+                    {
+                        _vacantShips.Clear();
+                    }
+                    break;
                 case "WorldShip":
+                    InvalidateVacantShip(change.Id);
+                    goto case "WorldPilot";
+                case "WorldPilot":
                     _acquisitionShips.Clear();
                     _acquisitions.Clear();
                     break;
                 case "WorldPosition":
+                    InvalidateVacantShip(change.Id);
                     if (change.Resident || owner.Economy.IsLoaded)
                     {
                         ObserveEconomicPosition(change.Id);

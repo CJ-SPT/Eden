@@ -24,6 +24,23 @@ public interface ISystemMotionStore
         IReadOnlyList<ShipMotion> ships,
         IReadOnlyList<StaticSpaceObject> objects
     );
+
+    IReadOnlyList<ShipMotionResult> Advance(
+        int systemId,
+        int stamp,
+        long now,
+        IReadOnlyList<ShipMotion> ships,
+        IReadOnlyList<StaticSpaceObject> objects,
+        long motionAt
+    ) => Advance(systemId, stamp, now, ships, objects);
+}
+
+internal static class StopMotion
+{
+    // Carbon Ballpark::EvolveStop damps Y first when dynamic orientation is disabled.
+    internal const double VerticalDamping = 0.93 / 1.07;
+
+    internal static SpacePosition InitialVelocity(SpacePosition velocity) => velocity with { Y = velocity.Y * VerticalDamping };
 }
 
 public sealed record CollisionMotion(

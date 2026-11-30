@@ -31,9 +31,23 @@ public sealed partial class SqliteWorld
         long now,
         IReadOnlyList<ShipMotion> ships,
         IReadOnlyList<StaticSpaceObject> objects
+    ) => Advance(systemId, stamp, now, ships, objects, now);
+
+    public IReadOnlyList<ShipMotionResult> Advance(
+        int systemId,
+        int stamp,
+        long now,
+        IReadOnlyList<ShipMotion> ships,
+        IReadOnlyList<StaticSpaceObject> objects,
+        long motionAt
     )
     {
-        return LiveWorld.Execute(_database.Path, systemId, () => AdvanceOwned(systemId, stamp, now, ships, objects), nameof(Advance));
+        return LiveWorld.Execute(
+            _database.Path,
+            systemId,
+            () => AdvanceOwned(systemId, stamp, now, ships, objects, motionAt),
+            nameof(Advance)
+        );
     }
 
     private IReadOnlyList<ShipMotionResult> AdvanceOwned(
@@ -41,7 +55,8 @@ public sealed partial class SqliteWorld
         int stamp,
         long now,
         IReadOnlyList<ShipMotion> ships,
-        IReadOnlyList<StaticSpaceObject> objects
+        IReadOnlyList<StaticSpaceObject> objects,
+        long motionAt
     )
     {
         // Take the resident owner before the shared movement gate. Bot execution
@@ -49,11 +64,11 @@ public sealed partial class SqliteWorld
         using var ownership = LiveWorld.Find(_database.Path)?.Enter();
         using (_database.EnterMovement(systemId: systemId))
         {
-            if (LiveCombatRuntime.Find(_database.Path)?.Advance(systemId, stamp, now, ships, objects) is { } resident)
+            if (LiveCombatRuntime.Find(_database.Path)?.Advance(systemId, stamp, now, ships, objects, motionAt) is { } resident)
             {
                 return resident;
             }
-            return AdvanceSystem(systemId, stamp, now, ships, objects);
+            return AdvanceSystem(systemId, stamp, now, ships, objects, motionAt);
         }
     }
 
@@ -62,12 +77,15 @@ public sealed partial class SqliteWorld
         int stamp,
         long now,
         IReadOnlyList<ShipMotion> ships,
-        IReadOnlyList<StaticSpaceObject> objects
+        IReadOnlyList<StaticSpaceObject> objects,
+        long motionAt
     )
     {
         using WorldActionScope transaction = new(_database, new(systems: [systemId], ships: ships.Select(ship => ship.Id)));
         var world = transaction.World;
         using CatalogDbContext catalog = new(_database.CatalogPath);
+        var anchors = VacantShipMotion.ReadSystem(world, catalog, systemId);
+        ships = VacantShipMotion.WithoutVacantShips(ships, anchors);
         var npcs = world
             .Set<WorldNpc>()
             .Where(n => n.SystemId == systemId && n.DestroyedAt == null && n.RetiredAt == null)
@@ -103,8 +121,13 @@ public sealed partial class SqliteWorld
             targets.Add(npc.Id, new(npc.Id, npc.TypeId, 0, 0, 0, starts[npc.Id], hulls[npc.Id].ShipRadius));
         }
         var obstacles = objects.Where(o => o.GroupId != AsteroidDefinitions.BeltGroup).ToArray();
+        var vacant = VacantShipMotion.Prepare(anchors, motionAt, stamp, _database.CollisionStamps, obstacles, out var staticBumps);
+        var vacantTargets = vacant.ToDictionary(
+            body => body.Id,
+            body => new StaticSpaceObject(body.Id, 0, 0, 0, 0, body.Start, body.Hull.ShipRadius)
+        );
         List<ShipMotionResult> players = [];
-        List<CollisionMotion> bodies = [];
+        List<CollisionMotion> bodies = [.. vacant];
         foreach (var ship in ships)
         {
             var navigation = ship.Navigation.Copy();
@@ -115,6 +138,7 @@ public sealed partial class SqliteWorld
                 ship.Position,
                 id =>
                     targets.GetValueOrDefault(id)
+                    ?? vacantTargets.GetValueOrDefault(id)
                     ?? (ship.Target?.Id == id && ships.All(s => s.Id != id) ? ship.Target : null)
                     ?? objects.FirstOrDefault(o => o.Id == id),
                 obstacles
@@ -224,10 +248,12 @@ public sealed partial class SqliteWorld
             (npc.X, npc.Y, npc.Z) = (collision.Position.X, collision.Position.Y, collision.Position.Z);
             (npc.VelocityX, npc.VelocityY, npc.VelocityZ) = (collision.Velocity.X, collision.Velocity.Y, collision.Velocity.Z);
         }
+        var vacantBumps = VacantShipMotion.Bumps(resolved.Values, vacant, staticBumps);
+        VacantShipMotion.Reanchor(world, systemId, motionAt, vacantBumps);
         world.SaveChanges();
         transaction.Commit();
         _database.MotionStamps[systemId] = stamp;
-        foreach (var collision in resolved.Values.Where(c => c.Bumped))
+        foreach (var collision in resolved.Values.Where(c => c.Bumped || staticBumps?.Contains(c.Id) == true))
         {
             _database.CollisionStamps[collision.Id] = stamp;
         }
