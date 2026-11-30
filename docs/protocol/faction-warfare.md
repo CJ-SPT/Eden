@@ -47,11 +47,11 @@ columns where missing. The solution built without warnings and both Python polic
 
 ## Dynamic faction warfare patrols
 
-The opt-in patrol planner reads current Frontline occupation and shared complexes from the resident warzone. Eligible
+New established worlds enable faction warfare patrols. The planner reads current Frontline occupation and shared complexes from the resident warzone. Eligible
 pilots travel to a reachable staging station and enlist through ordinary militia rules. The patrol uses its own
 qualified fit, public gates, shared site and existing rewards. Its assignment remains with the pilot across checkpoints.
 The world and pilot seeds vary comparable options, with preference for reachable complexes that already have opposing
-patrols. The concurrent limit is two active patrols per faction across the warzone. A corporation's direct enlistment
+patrols. Each Frontline can host two active patrol assignments per faction. A corporation's direct enlistment
 permissions and cooldown apply to its members. The planner checks the site, faction, ship and docking access as
 the patrol advances, and checks standing and corporation permissions again before enlisting. Human LP rules and
 ordinary combat and capture accounting also apply to bot-involved encounters.
@@ -63,6 +63,9 @@ The client and catalog are pinned to build 3662168. EVE.js 261108.1 provides the
 [EVE University faction warfare](https://wiki.eveuniversity.org/Faction_Warfare)
 
 **Automated validation**
+
+In `OneMilitiaCanStaffTwoReachableFrontlinesAtTheSameTime`, four enlisted pilots from the same faction filled two
+assignments on each of two separate Frontlines. [Border patrol replays](capsuleers.md#lowsec-and-nullsec-border-patrols)
 
 The resident replay `SeededPatrolChoicesVaryOnTheSameFrontAndFollowAChangedOccupation` reached different objectives
 on the same topology across world seeds, then returned and redeployed after the original objective lost Frontline

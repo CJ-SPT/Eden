@@ -1,7 +1,8 @@
 using Eden.Gameplay.Capsuleers;
-using Eden.Gameplay.Combat;
+using Eden.Gameplay.Configuration;
 using Eden.Infrastructure.Operations;
 using Eden.Infrastructure.Registration;
+using Eden.World.Catalog;
 using Eden.World.Runtime;
 using Eden.World.Storage;
 
@@ -23,7 +24,7 @@ internal sealed class CapsuleerBackgroundPreparation(
     private readonly Dictionary<int, CapsuleerRetry> _systemRetries = [];
     private readonly Dictionary<CapsuleerScheduler.InboundPreparation, CapsuleerRetry> _inboundRetries = [];
     private readonly long _started = clock.GetTimestamp();
-    private Queue<int>? _unvisitedSystems;
+    private Queue<Queue<int>>? _unvisitedSystems;
     private int _lastSystem;
 
     private long NowTicks => clock.GetElapsedTime(_started).Ticks;
@@ -49,17 +50,7 @@ internal sealed class CapsuleerBackgroundPreparation(
             }
             if (_unvisitedSystems is null && policy.Enabled && policy.PrepareUnvisitedSystems && LiveWorld.Find(database.Path) is not null)
             {
-                var catalog = database.Catalog;
-                _unvisitedSystems = new(
-                    catalog
-                        .SystemPolitics.Where(entry =>
-                            entry.Value.Security >= CrimewatchRules.HighSecurity
-                            && !catalog.StationsInSystem(entry.Key).IsEmpty
-                            && policy.CanWork(catalog, entry.Key)
-                        )
-                        .Select(entry => entry.Key)
-                        .Order()
-                );
+                _unvisitedSystems = UnvisitedStations(policy);
             }
             var inboundRequests = scheduler.InboundPreparations();
             foreach (int system in _systemRetries.Keys.Where(system => _unvisitedSystems is null && !occupied.Contains(system)).ToArray())
@@ -101,6 +92,7 @@ internal sealed class CapsuleerBackgroundPreparation(
                 .FirstOrDefault();
             bool foreground = target != 0;
             bool atCapacity = false;
+            Queue<int>? band = null;
             if (!foreground && _unvisitedSystems is { Count: > 0 })
             {
                 int cap = policy.ActivePilotCap;
@@ -116,7 +108,8 @@ internal sealed class CapsuleerBackgroundPreparation(
                         // Let existing jobs catch up before founding more background pilots.
                         return new(progress, null, false) { RetryLater = true, RetryAfter = ExpansionBacklogLimit };
                     }
-                    target = NextUnvisitedSystem(now);
+                    band = NextUnvisitedBand(now);
+                    target = band?.Peek() ?? 0;
                 }
             }
             if (target == 0)
@@ -146,6 +139,10 @@ internal sealed class CapsuleerBackgroundPreparation(
                 );
                 if (turn is null)
                 {
+                    if (band is not null)
+                    {
+                        band.Enqueue(band.Dequeue());
+                    }
                     return new(progress, target, false) { RetryLater = true };
                 }
                 if (turn.CreatedPilotId is long pilot)
@@ -180,24 +177,66 @@ internal sealed class CapsuleerBackgroundPreparation(
         }
     }
 
-    private int NextUnvisitedSystem(long now)
+    private Queue<Queue<int>> UnvisitedStations(CapsuleerPopulationPolicy policy)
     {
-        var candidates = _unvisitedSystems!;
-        int remaining = candidates.Count;
-        while (remaining-- > 0)
+        var definitions = database.Catalog;
+        var stations = definitions
+            .SystemPolitics.Where(entry =>
+                entry.Value.Security is >= -1 and <= 1
+                && !definitions.StationsInSystem(entry.Key).IsEmpty
+                && policy.CanWork(definitions, entry.Key)
+            )
+            .ToDictionary(entry => entry.Key, entry => TrafficRules.SecurityBand(entry.Value.Security!.Value));
+        using CatalogDbContext catalog = new(database.CatalogPath);
+        // Give the two ends of a low/null border the same priority so the first crews can reach one another.
+        int BorderPriority(int system) =>
+            stations[system] == TrafficSecurityBand.High
+                ? int.MaxValue
+                : CapsuleerTrafficRoutes
+                    .Neighbours(catalog, system)
+                    .Where(next => stations.TryGetValue(next, out var band) && band != TrafficSecurityBand.High && band != stations[system])
+                    .Select(next => Math.Min(system, next))
+                    .DefaultIfEmpty(int.MaxValue)
+                    .Min();
+
+        return new(
+            stations
+                .Keys.GroupBy(system => stations[system])
+                .OrderBy(group => group.Key)
+                .Select(group => new Queue<int>(group.OrderBy(BorderPriority).ThenBy(system => system)))
+        );
+    }
+
+    private Queue<int>? NextUnvisitedBand(long now)
+    {
+        // Rotate security bands per founder, but build a local roster before moving deeper into the same band.
+        var bands = _unvisitedSystems!;
+        for (int remaining = bands.Count; remaining > 0; remaining--)
         {
-            int candidate = candidates.Dequeue();
-            if (_completed.ContainsKey(candidate))
+            var band = bands.Dequeue();
+            for (int attempts = band.Count; attempts > 0; attempts--)
             {
-                continue;
+                int system = band.Peek();
+                if (_completed.ContainsKey(system))
+                {
+                    band.Dequeue();
+                }
+                else if (Ready(_systemRetries, system, now))
+                {
+                    bands.Enqueue(band);
+                    return band;
+                }
+                else
+                {
+                    band.Enqueue(band.Dequeue());
+                }
             }
-            candidates.Enqueue(candidate);
-            if (Ready(_systemRetries, candidate, now))
+            if (band.Count > 0)
             {
-                return candidate;
+                bands.Enqueue(band);
             }
         }
-        return 0;
+        return null;
     }
 
     private CapsuleerPreparationProgress ReadProgress(IReadOnlyList<int> occupied) =>

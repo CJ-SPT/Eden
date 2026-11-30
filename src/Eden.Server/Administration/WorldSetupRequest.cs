@@ -67,7 +67,7 @@ internal sealed class WorldSetupRequest(WorldDatabase database, WorldSetupState 
                     StandardMarket = true,
                 },
                 DevelopmentSupply = settings.DevelopmentSupply with { TestingMarket = false, TestingGrants = Previous is null },
-                Capsuleers = settings.Capsuleers with { EarnedPvpShips = true },
+                Capsuleers = settings.Capsuleers with { EarnedPvpShips = true, MilitiaPatrols = true },
             },
             AdjustedPrices = prices
                 .OrderBy(price => price.Key)

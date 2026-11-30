@@ -5,7 +5,8 @@ namespace Eden.World.Capsuleers;
 
 internal sealed partial class CapsuleerHauler
 {
-    private bool CanStartLocalPvp => !_background || Live is not null && CapsuleerTrafficRoutes.IsNullsec(database.Catalog, Pilot.SystemId);
+    private bool CanStartLocalPvp =>
+        !_background || Live is not null && CapsuleerTrafficRoutes.IsRoamingSpace(database.Catalog, Pilot.SystemId);
 
     private bool TryLaunchPatrol(long sequence, bool intentional = false)
     {

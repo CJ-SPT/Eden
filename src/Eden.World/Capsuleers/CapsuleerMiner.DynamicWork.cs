@@ -105,5 +105,5 @@ internal sealed partial class CapsuleerMiner
     }
 
     private bool CanStartHuntingHere(bool background) =>
-        Live is not null && (!background || CapsuleerTrafficRoutes.IsNullsec(database.Catalog, Pilot.SystemId));
+        Live is not null && (!background || CapsuleerTrafficRoutes.IsRoamingSpace(database.Catalog, Pilot.SystemId));
 }

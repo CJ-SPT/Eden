@@ -15,8 +15,8 @@
 - **Fleets and territory.** Form fleets, manage corporations and alliances, deploy Upwell structures, and contest sovereignty.
   [Fleets](#cooperative-fleets) · [Corporations](corporations.md) · [Structures](protocol/structures.md) · [Sovereignty](protocol/sovereignty.md)
 - **Faction Warfare.** Enlist a pilot, corporation or alliance. Run militia missions, earn ranks and LP, capture complexes and
-  battlefields, and contest infrastructure hubs in both warzones. Optional militia bots select reachable Frontlines and
-  contest shared complexes. The map shows recent militia ship losses.
+  battlefields, and contest infrastructure hubs in both warzones. Militia bots can contest several reachable Frontlines at
+  once, with up to two pilots from each faction per front. New established worlds enable these patrols. The map shows recent militia ship losses.
   [Faction Warfare](protocol/faction-warfare.md#dynamic-faction-warfare-patrols) ·
   [Faction Warfare map kills](protocol/navigation.md#faction-warfare-map-kills)
 - **Simulated capsuleers.** Encounter pilots that mine, haul, fight, explore and salvage. On established worlds, eligible
@@ -26,15 +26,17 @@
   Stranded pilots can travel to a stocked trade hub for a replacement fit. Haulers can detour around remembered threats
   on the way to a stocked hub.
   Recent PvP losses raise local replacement targets and can delay offensive launches. Bot work continues with nobody
-  logged in by default. With background preparation enabled, eligible high-security systems gain bots ahead of player
-  visits. The default departure policy favors PvP roams for eligible independent pilots heading into nullsec. Hunters
+  logged in by default. Background preparation rotates available slots between nullsec, lowsec and highsec, starting
+  frontier crews near each other. Lowsec and nullsec gangs can cross a regional border to raid or defend. Pilots from
+  highsec can buy a combat fit and fly to lowsec when a nullsec hunt is out of reach. Hunters
   use regional reports and directional scanning. Loaded freight can turn back after a fresh warning about the next gate.
   [Trade hub refits](protocol/capsuleers.md#trade-hub-replacement-trips) ·
   [Replacement after pod loss](protocol/capsuleers.md#replacement-after-pod-loss-and-market-affordability) ·
   [Earned replacements on the Standard market](protocol/capsuleers.md#earned-replacements-on-the-standard-market) ·
   [Bot work selection and purchase costs](protocol/capsuleers.md#bot-work-selection-and-purchase-costs) ·
   [Nullsec scouting](protocol/capsuleers.md#nullsec-scouting-and-freight-warnings) · [Activity-funded PvP](protocol/capsuleers.md#activity-funded-pvp-ships) ·
-  [Independent nullsec expeditions](capsuleer-population.md#independent-nullsec-expeditions) ·
+  [Border patrols and regional combat](protocol/capsuleers.md#lowsec-and-nullsec-border-patrols) ·
+  [Independent expeditions](capsuleer-population.md#independent-lowsec-and-nullsec-expeditions) ·
   [Capsuleer encounters](capsuleer-population.md) · [Population settings](world-configuration.md#autonomous-population) ·
   [First claims](protocol/sovereignty.md#autonomous-first-claims) · [Rival sovereignty](protocol/sovereignty.md#bot-attacks-on-rival-sovereignty) ·
   [Raid combat support](protocol/sovereignty.md#combat-support-for-blocked-sovereignty-raids) ·

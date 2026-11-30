@@ -34,7 +34,14 @@ public sealed partial class PilotSpaceActivitiesTests
     [InlineData(false, true)]
     [InlineData(true, false)]
     [InlineData(true, true)]
-    public async Task IndependentTravelerResumesSeededStationlessNullsecExpeditionOffscreen(bool roaming, bool rattingDraw)
+    public Task IndependentTravelerResumesSeededStationlessNullsecExpeditionOffscreen(bool roaming, bool rattingDraw) =>
+        StationlessExpedition(roaming, rattingDraw, lowsec: false);
+
+    [Fact]
+    public Task HighsecHunterPatrolsStationlessLowsecAndReturnsAfterRestart() =>
+        StationlessExpedition(roaming: true, rattingDraw: false, lowsec: true);
+
+    private static async Task StationlessExpedition(bool roaming, bool rattingDraw, bool lowsec)
     {
         const int corridor = 30001970;
         const int first = corridor + 1;
@@ -47,9 +54,7 @@ public sealed partial class PilotSpaceActivitiesTests
 
         async Task<(int System, long Seed)> Launch((int System, long Seed)? previous, bool reopen)
         {
-            using CapsuleerHaulerTests.Fixture fixture = new(additionalCatalogData: path =>
-                AddNullsecBranches(path, addBelts: rattingDraw)
-            );
+            using CapsuleerHaulerTests.Fixture fixture = new(additionalCatalogData: path => AddBranches(path, addBelts: rattingDraw));
             long pilot = PrepareDockedRatter(fixture);
             var policy = fixture.Database.Settings.Capsuleers with
             {
@@ -173,7 +178,7 @@ public sealed partial class PilotSpaceActivitiesTests
             }
         }
 
-        static void AddNullsecBranches(string path, bool addBelts)
+        void AddBranches(string path, bool addBelts)
         {
             using CatalogDbContext catalog = new(path, writable: true);
             for (int system = corridor; system <= second; system++)
@@ -184,9 +189,7 @@ public sealed partial class PilotSpaceActivitiesTests
                     SELECT {system}, {system.ToString()}, ConstellationId FROM SolarSystem WHERE Id={SystemId}
                     """
                 );
-                catalog.Database.ExecuteSql(
-                    $"INSERT INTO SourceRecord VALUES ('client/solarsystemcontent',{system.ToString()},{"""{"security":-0.3}"""})"
-                );
+                TestCatalog.SetSystemSecurity(catalog, system, lowsec ? 0.2 : -0.3);
             }
             Connect(SystemId, corridor, 50009800);
             Connect(corridor, first, 50009802);

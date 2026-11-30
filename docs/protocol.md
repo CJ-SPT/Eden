@@ -203,6 +203,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Autonomous capsuleers
 
+- [Lowsec and nullsec border patrols](protocol/capsuleers.md#lowsec-and-nullsec-border-patrols)
 - [Regional offensive shifts and sovereignty screens](protocol/capsuleers.md#regional-offensive-shifts-and-sovereignty-screens)
 - [Fleet attrition, replacement stock, and escorts](protocol/capsuleers.md#fleet-attrition-replacement-stock-and-escorts)
 - [Roaming gang rallies, scout commitment, and logistics](protocol/capsuleers.md#roaming-gang-rallies-scout-commitment-and-logistics)

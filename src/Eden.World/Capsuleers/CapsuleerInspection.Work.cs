@@ -48,8 +48,8 @@ internal sealed partial class CapsuleerInspection
                 patrol.SystemId
             ),
             (_, { Journey: { Kind: TrafficJourneyKind.NullsecExpedition } expedition } traveler, _) => new(
-                traveler.RouteDirection < 0 ? "Returning from nullsec" : activity,
-                expedition.NullsecWork == NullsecExpeditionWork.Ratting ? "Rat in nullsec" : "Roam in nullsec",
+                traveler.RouteDirection < 0 ? "Returning from expedition" : activity,
+                expedition.NullsecWork == NullsecExpeditionWork.Ratting ? "Rat in nullsec" : "Patrol expedition",
                 expedition.DestinationStationId,
                 traveler.RouteDirection > 0 && expedition.Systems.Length > 0 ? expedition.Systems[^1] : null
             ),
