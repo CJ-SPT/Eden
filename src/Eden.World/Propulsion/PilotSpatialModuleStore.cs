@@ -43,7 +43,7 @@ internal sealed partial class PilotSpatialModuleStore(WorldDatabase database, IP
         return WorldActionScope.Inspect(database, world => ReadStatus(world, catalog, shipId));
     }
 
-    private static SpatialStatus ReadStatus(WorldAction world, CatalogDbContext catalog, long shipId)
+    internal static SpatialStatus ReadStatus(WorldAction world, CatalogDbContext catalog, long shipId)
     {
         var state = world.Set<SpatialNavigationState>().Find(shipId);
         var module = world

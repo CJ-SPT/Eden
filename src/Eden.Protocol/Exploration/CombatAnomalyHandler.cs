@@ -243,7 +243,7 @@ internal sealed class CombatAnomalyHandler(
             var publicRemoved = removed.Where(site => !site.CareerTraining).ToArray();
             if (publicAdded.Length != 0 || publicRemoved.Length != 0)
             {
-                context.Notifications.Add(new AutomaticSignatureResults(publicAdded, publicRemoved));
+                context.Notifications.Add(new AutomaticSignatureResults(publicAdded, publicRemoved, context.CombatProbeResults()));
             }
         }
     }

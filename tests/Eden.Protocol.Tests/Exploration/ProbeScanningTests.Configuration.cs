@@ -3,6 +3,7 @@ using Eden.Data.World.Combat.Npcs;
 using Eden.Data.World.Exploration;
 using Eden.Gameplay.Bookmarks;
 using Eden.Gameplay.Exploration;
+using Eden.Gameplay.Flight;
 using Eden.Protocol.Exploration;
 using Eden.Protocol.Flight;
 using Eden.Protocol.PilotSessions;
@@ -109,6 +110,51 @@ public sealed partial class ProbeScanningTests
         var (restoredScanning, restoredSites) = Stores(f);
         Assert.False(restoredScanning.Resolved(f.PilotId, site.Id, site.SystemId, f.Clock.Now));
         Assert.Contains(restoredSites.Signatures(site.SystemId, f.Clock.Now), current => current.Id == site.Id);
+    }
+
+    [Fact]
+    public void AutomaticSignatureRefreshRetainsLatestCombatProbeRows()
+    {
+        using var f = Prepare();
+        _ = Load(f);
+        WorldDatabase database = new(f.Db.Path);
+        WorldConfigurationStore config = new(database, f.Clock);
+        var state = config.Read();
+        config.Save(state.Generation, state.Active.Draft with { Settings = new() { Exploration = new(true) } }, "admin");
+        WorldInitialization.Initialize(database, f.Clock);
+        using LiveWorld live = new(database, f.Clock, _ => { });
+        using var scope = f.Db.Services.CreateScope();
+        using var context = BookmarkContext(f, scope.ServiceProvider);
+        var tracker = scope.ServiceProvider.GetRequiredService<CombatAnomalyHandler>();
+        var ship = new CombatProbeContact(9_000_012_345, 601, 237, CombatProbeGroup.Ship, new(20, 40, 60), 52, 6);
+        var partialShip = ship with { ItemId = ship.ItemId + 1 };
+        var center = partialShip.Position + new SpacePosition(200, 0, 0);
+        context.RecordCombatProbeContacts(context.Pilot.SystemId, [new(ship, 1, ship.Position, 0), new(partialShip, 0.5, center, 200)]);
+
+        var rows = Refresh();
+        Assert.Equal(3, rows.Length);
+        var perfect = Assert.Single(rows, row => Equals(row["id"], ship.ItemId));
+        Assert.Equal(ProbeScanningWire.Position(ship.Position), Assert.IsType<object[]>(perfect["data"]));
+        var partial = Assert.Single(rows, row => Equals(row["id"], partialShip.ItemId));
+        Assert.Equal(200d, partial["data"]);
+        Assert.Equal(ProbeScanningWire.Position(center), Assert.IsType<object[]>(partial["pos"]));
+        Assert.Equal(ship.Position, context.CombatProbePosition(ship.ItemId));
+        Assert.Null(context.CombatProbePosition(partialShip.ItemId));
+        context.ReleaseLocationReferences();
+        context.Notifications.Clear();
+        Assert.Single(Refresh());
+        Assert.Null(context.CombatProbePosition(ship.ItemId));
+
+        Dictionary<string, object?>[] Refresh()
+        {
+            Assert.IsType<PilotCallResult.Success>(tracker.Call(context, "@systemScan", "GetFullState", []));
+            var update = Assert.Single(context.Notifications.OfType<AutomaticSignatureResults>());
+            var arguments = BlueRead.Tuple(BlueMarshal.Decode(BlueMarshal.Encode(update.Arguments)), 3);
+            return Assert
+                .IsType<List<object?>>(arguments[1])
+                .Select(row => Assert.IsType<Dictionary<string, object?>>(Assert.IsType<BlueInstance>(row).State))
+                .ToArray();
+        }
     }
 
     [Fact]

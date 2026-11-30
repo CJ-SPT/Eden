@@ -147,6 +147,7 @@ internal sealed class ProbeScanningHandler(IPilotProbeScanning scanning, TimePro
             var results = scanning.Complete(_pilot, scan, Now);
             if (scan.SystemId == _system && scan.ShipId == context.Pilot.ShipId)
             {
+                context.RecordCombatProbeContacts(scan.SystemId, results.Contacts);
                 context.Notifications.Add(new SystemScanStopped(scan, results));
             }
             _scan = null;

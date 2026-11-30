@@ -28,7 +28,8 @@ public sealed partial class ProbeScanningTests
         var probes = scanning.Launch(f.PilotId, launcher, 8, f.Clock.Now).Probes;
         var scan = scanning.Begin(f.PilotId, Formation(probes, site.Position), f.Clock.Now);
         f.Clock.Milliseconds += (scan.ReadyAt - f.Clock.Now) / TimeSpan.TicksPerMillisecond;
-        Assert.Equal(1, Assert.Single(scanning.Complete(f.PilotId, scan, f.Clock.Now), result => result.Site.Id == site.Id).Certainty);
+        var completion = scanning.Complete(f.PilotId, scan, f.Clock.Now);
+        Assert.Equal(1, Assert.Single(completion.Signatures, result => result.Site.Id == site.Id).Certainty);
         using var scope = f.Db.Services.CreateScope();
         using var context = BookmarkContext(f, scope.ServiceProvider);
         var bookmarks = scope.ServiceProvider.GetRequiredService<IPilotBookmarks>();

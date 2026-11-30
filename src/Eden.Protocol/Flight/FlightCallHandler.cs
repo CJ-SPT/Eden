@@ -83,6 +83,15 @@ internal sealed class FlightCallHandler(
                 : NavigationDefinitions.AutopilotLandingMeters;
             command = new FlightCommand.WarpTo(target.Id, range);
         }
+        if (command is FlightCommand.WarpToCombatProbeContact contactWarp)
+        {
+            if (context.CombatProbePosition(contactWarp.ItemId) is not { } point)
+            {
+                return new PilotCallResult.Failure("Resolve this combat probe contact to 100% before warping to it.");
+            }
+            // A combat scan records a point. Keep its warp order distinct from an item warp with the same identifier.
+            command = new FlightCommand.WarpToPoint(-contactWarp.ItemId, point, contactWarp.Range);
+        }
         if (command is FlightCommand.WarpToMoonMiningPoint moonWarp)
         {
             if (!double.IsFinite(moonWarp.Range) || moonWarp.Range is < 0 or > NavigationState.MaximumWarpRange)

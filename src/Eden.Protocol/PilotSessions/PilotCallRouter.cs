@@ -1,5 +1,6 @@
 using Eden.Gameplay.Alliances;
 using Eden.Gameplay.Docking;
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Insurance;
 using Eden.Gameplay.Inventory;
@@ -47,6 +48,7 @@ internal sealed class PilotCallContext(
     public IReadOnlyList<DockedPilot> Roster { get; set; } = roster;
     public FlightSession? ActiveFlight { get; private set; }
     private SafeLogoffCountdown? _safeLogoff;
+    private (long PilotId, int SystemId, IReadOnlyDictionary<long, CombatProbeScanResult> Contacts)? _combatProbeContacts;
     internal SafeLogoffCountdown? SafeLogoff
     {
         get => _safeLogoff;
@@ -85,6 +87,7 @@ internal sealed class PilotCallContext(
     public void Select(DockedPilot pilot)
     {
         ReleaseStructureControl();
+        _combatProbeContacts = null;
         ReportedSkillTypes.Clear();
         ObserveExpertSystems(null);
         DestroyedShip = null;
@@ -145,6 +148,7 @@ internal sealed class PilotCallContext(
         SafeLogoff = null;
         DestroyedShip = null;
         NextSkillCompletion = null;
+        _combatProbeContacts = null;
         ReportedSkillTypes.Clear();
         ObserveExpertSystems(null);
         _bindings.ReleasePilotReferences();
@@ -197,8 +201,25 @@ internal sealed class PilotCallContext(
     public void ReleaseLocationReferences()
     {
         DestroyedShip = null;
+        _combatProbeContacts = null;
         _bindings.ReleaseLocationReferences();
     }
+
+    internal void RecordCombatProbeContacts(int systemId, IReadOnlyList<CombatProbeScanResult> contacts) =>
+        _combatProbeContacts = (Pilot.PilotId, systemId, contacts.ToDictionary(result => result.Contact.ItemId));
+
+    internal IReadOnlyList<CombatProbeScanResult> CombatProbeResults() => CurrentCombatProbeContacts?.Values.ToArray() ?? [];
+
+    internal SpacePosition? CombatProbePosition(long itemId) =>
+        CurrentCombatProbeContacts?.GetValueOrDefault(itemId) is { Certainty: >= 1 } result ? result.Position : null;
+
+    private IReadOnlyDictionary<long, CombatProbeScanResult>? CurrentCombatProbeContacts =>
+        _combatProbeContacts is { } scan
+        && ActiveFlight?.Pilot is { Position: not null } pilot
+        && pilot.PilotId == scan.PilotId
+        && pilot.SystemId == scan.SystemId
+            ? scan.Contacts
+            : null;
 
     public string? ResolveReference(object? objectId) => _bindings.ResolveReference(objectId);
 

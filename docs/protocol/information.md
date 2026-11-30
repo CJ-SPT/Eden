@@ -2,6 +2,49 @@
 
 [Documentation index](../README.md) / [Protocol index](../protocol.md)
 
+## Combat probes resolve contacts in space
+
+Combat probes can locate piloted and vacant ships, deployed drones and fighters, Upwell structures, and supported
+public NPC and deployable contacts. Core probes continue to contribute to cosmic signatures. Only the combat probes
+in a mixed formation contribute to contact results. Results sample the contacts in the current solar system at the
+paid scan deadline. Your own ship and cloaked ships are excluded, and vacant hulls are sampled at their current drift
+position. The scan uses the target's sensor strength and signature radius along with probe coverage and geometry.
+
+Partial results reveal the inventory group at **25%** and type at **75%**. A **100%** contact stores the exact scan
+point for warp and Save Location. Moving ships can leave that point after the scan. The next completed scan replaces
+the available contact results, and changing your selected pilot or location clears them. Automatic signature updates
+retain the current contact results. Coordinate warps use the existing deadspace destination rules. Saved locations are
+ordinary coordinate bookmarks. The client can also use its ordinary item warp when a structure is in its positional tracker.
+
+Build **3662168** marks combat probes with dogma attribute **1413**, `probeCanScanShips`.
+`probescanning/const.py:15–43` (`d6299e35cc81`) defines the thresholds and scan groups.
+`probescanning/util.py:22–34` (`b2907702ba41`) recognizes a full result from its tuple `data`.
+`probescanning/results.py:38–110` (`660d41665447`) uses scalar deviation around `pos` for other results.
+`menusvc.py:1405–1431` (`8cfb42a501b7`) calls `CmdWarpToStuff("scan", resultID)` with the numeric contact ID.
+`bookmarkSvc.py:624–632` (`820964a0c60f`) passes that same ID to `BookmarkScanResult`.
+EVE.js **261108.1** `probeScanRuntime.js:408–456,518–635,781–836` (`4973d4afe1c4`) supplies a comparative model
+for target eligibility, strength, and numeric result identity. `probeScanWarpAuthority.js:77–125` (`6772e8390a7d`)
+uses the last completed same-system scan and its sampled point. Eden applies its deterministic formation solver and
+uses the existing Blue tuple and Destiny point warp formats. [EVE University probe scanning](https://wiki.eveuniversity.org/Probe_scanning) ·
+[Carbon Blue tuple encoding](https://github.com/carbonengine/blue/blob/fcbf0c2e7f092568adb82edb7b8fb97df75ad4ae/src/Marshal.cpp) ·
+[Carbon Destiny warp movement](https://github.com/carbonengine/destiny/blob/27ee40b38a563d29054b32f64c3ebc87fabaec1f/src/Ball.cpp)
+
+**Automated validation.** The exact method filter passed six cases in 20.71 seconds after a 16.93-second build.
+`NativeCombatProbeScanWarpsToTheLatestPerfectContactOnly` covers the exact deadline, native warp and bookmark routes,
+session isolation and later target movement. `OnlyCombatProbesBuildContactCertaintyInAMixedFormation` verifies mixed
+probe eligibility. `CombatProbeSourcesSampleVacantMotionAndOnlyIncludeDeployedObjects` exercises current vacancy
+motion, drones, fighters, structure unanchoring and gate cloak expiry. `ContactCertaintyUsesSignatureRadiusAndSensorStrength`
+checks partial and exact results. `AutomaticSignatureRefreshRetainsLatestCombatProbeRows` checks the contact rows
+survive an automatic signature refresh and clear on location release.
+
+The solution built in 1.00 second with zero warnings or errors. The affected filter passed all 126 cases in 143.75
+seconds. It covered `ProbeScanning`, `HackingWorldTests`, `WormholeTravelTests`, `CareerExplorerTests`,
+`BookmarkServiceTests`, `FlightBoundaryTests`, and `ExplorerBuysFitsScansHacksAndSellsSiteLoot`. Both Python suites,
+the catalog access policy, scoped formatting, line widths, and local documentation links passed. The repository-wide
+`Format.ps1 -Check` flagged six ignored NuGet XML files under `.artifacts`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
 ## Targeted scans of vacant hulls
 
 Cargo and ship scanners accept a completed lock on a visible, unpiloted hull in the same system.
@@ -547,7 +590,7 @@ Optional maintainer checks:
 
 ## Probe scanning and combat signatures, November 9, 2026
 
-The native probe scanner now supports fitted probe launchers, real owned scanner-probe ammunition, up to eight deployed probes per pilot/system, formation destinations and range steps, timed scans, progressive results, recovery, destruction, expiry and reconnecting to saved probes. Core launchers reject combat-sized probes. Expanded launchers accept core and combat scanner probes; both scan **signatures only** in this milestone. Ship/drone hunting, cloaking, hacking, wormholes, DED complexes and expeditions remain separate work.
+The initial native probe scanner milestone supplied fitted launchers, real owned scanner-probe ammunition, up to eight deployed probes per pilot/system, formation destinations and range steps, timed scans, progressive results, recovery, destruction, expiry and reconnecting to saved probes. Core launchers reject combat-sized probes. Expanded launchers accept core and combat scanner probes. Both scan signatures, and [combat probes now resolve contacts in space](#combat-probes-resolve-contacts-in-space).
 
 Seven published static launcher profiles and six scanner-probe profiles are admitted from build 3662168, along with the ten published rangefinding, pinpointing and acquisition arrays. The four ordinary exploration frigates consume their existing probe bonuses. Astrometrics, Astrometric Rangefinding, Astrometric Pinpointing and Astrometric Acquisition feed the fitting graph; scan strength, deviation, duration, supported rigs and equipment update on the next scan after skills or fittings change. The native launched-probe bonus fallback receives actual ship/equipment contributions.
 
@@ -559,7 +602,7 @@ The pinned client exports probe ranges, strength, deviation, lifetime and result
 
 Unresolved error follows a stable site-specific direction with magnitude `minimum covered maximum deviation * (1 - certainty)`. The initial overlay exposes only a position rounded to whole AU and a one-AU uncertainty. The combat group appears at **25%**, the name at **75%**, and exact coordinates/direct warp at **100%**. Partial results carry an uncertain sphere rather than a warpable point. A reported-position/range-reduction test proves the initial coarse result can be refined to a perfect fix.
 
-Probe repositioning and recovery are currently immediate authoritative transitions; the paid scan itself observes its fitted duration. Physical probe balls, probe travel/return animation timing and reconnect throttling are not simulated. Combat probes do not disclose other ships in this release.
+Probe repositioning and recovery are currently immediate authoritative transitions. The paid scan observes its fitted duration. Physical probe balls, probe travel and return animation timing, and reconnect throttling remain outside the simulation.
 
 ### Protocol, persistence and equipment supply
 

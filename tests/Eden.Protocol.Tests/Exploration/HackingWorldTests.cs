@@ -654,7 +654,7 @@ public sealed class HackingWorldTests
                 .ToArray();
             var scan = scanner.Begin(f.PilotId, placements, f.Clock.Now);
             f.Clock.Milliseconds += (scan.ReadyAt - f.Clock.Now) / TimeSpan.TicksPerMillisecond;
-            var result = Assert.Single(scanner.Complete(f.PilotId, scan, f.Clock.Now), r => r.Site.Id == target.Id);
+            var result = Assert.Single(scanner.Complete(f.PilotId, scan, f.Clock.Now).Signatures, r => r.Site.Id == target.Id);
             Assert.Equal(1, result.Certainty);
             Assert.True(scanner.Resolved(f.PilotId, target.Id, site.SystemId, f.Clock.Now));
             var wire = ProbeScanningWire.Result(result);

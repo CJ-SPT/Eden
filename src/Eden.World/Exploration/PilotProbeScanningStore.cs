@@ -414,11 +414,8 @@ internal sealed class PilotProbeScanningStore(WorldDatabase database, ICombatAno
                 throw new InvalidDataException("A selected probe expires before this scan can complete.");
             }
         }
-        var results = signatures
-            .Where(site => site.SystemId == system)
-            .Select(site => ProbeScanRules.Scan(site, pairs))
-            .OfType<ProbeScanResult>()
-            .ToArray();
+        var formation = new ProbeScanFormation(pairs);
+        var results = signatures.Where(site => site.SystemId == system).Select(formation.Scan).OfType<ProbeScanResult>().ToArray();
         foreach (var probe in probes)
         {
             var destination = placements.Single(p => p.Id == probe.Id).Destination;
@@ -426,7 +423,11 @@ internal sealed class PilotProbeScanningStore(WorldDatabase database, ICombatAno
             probe.Y = destination.Y;
             probe.Z = destination.Z;
         }
-        ProbeScan scan = new(pilot.ActiveShipId, system, now, ready, probes.Select(Read).ToArray(), results);
+        var combatPlacements = pairs
+            .Where(pair => catalog.FittingAttributes(pair.Probe.TypeId).GetValueOrDefault(DogmaAttributeId.ProbeCanScanShips) > 0)
+            .Select(pair => pair.Placement)
+            .ToArray();
+        ProbeScan scan = new(pilot.ActiveShipId, system, now, ready, probes.Select(Read).ToArray(), results, combatPlacements);
         var saved = world.Set<SavedProbeScan>().Find(pilotId) ?? world.Add(new SavedProbeScan { PilotId = pilotId }).Entity;
         saved.StartedAt = now;
         saved.ReadyAt = ready;
@@ -434,21 +435,15 @@ internal sealed class PilotProbeScanningStore(WorldDatabase database, ICombatAno
         return scan;
     }
 
-    public IReadOnlyList<ProbeScanResult> Complete(long pilotId, ProbeScan scan, long now) =>
+    public ProbeScanCompletion Complete(long pilotId, ProbeScan scan, long now) =>
         Write(pilotId, (world, catalog) => Complete(world, catalog, pilotId, scan, now));
 
-    internal static IReadOnlyList<ProbeScanResult> Complete(
-        WorldAction world,
-        CatalogDbContext catalog,
-        long pilotId,
-        ProbeScan scan,
-        long now
-    )
+    internal static ProbeScanCompletion Complete(WorldAction world, CatalogDbContext catalog, long pilotId, ProbeScan scan, long now)
     {
         var saved = world.Set<SavedProbeScan>().Find(pilotId);
         if (saved is null || saved.StartedAt != scan.StartedAt || saved.ReadyAt > now)
         {
-            return (IReadOnlyList<ProbeScanResult>)Array.Empty<ProbeScanResult>();
+            return ProbeScanCompletion.Empty;
         }
         var authoritative = JsonSerializer.Deserialize<ProbeScan>(saved.ScanJson)!;
         world.Remove(saved);
@@ -459,7 +454,7 @@ internal sealed class PilotProbeScanningStore(WorldDatabase database, ICombatAno
             || SystemId(pilot, catalog) != authoritative.SystemId
         )
         {
-            return Array.Empty<ProbeScanResult>();
+            return ProbeScanCompletion.Empty;
         }
         var ids = authoritative.Probes.Select(p => p.Id).ToArray();
         if (
@@ -467,7 +462,7 @@ internal sealed class PilotProbeScanningStore(WorldDatabase database, ICombatAno
             != ids.Length
         )
         {
-            return Array.Empty<ProbeScanResult>();
+            return ProbeScanCompletion.Empty;
         }
         var results = authoritative
             .Results.Where(r => Available(world, catalog, pilotId, r.Site.Id, authoritative.SystemId, now))
@@ -486,7 +481,23 @@ internal sealed class PilotProbeScanningStore(WorldDatabase database, ICombatAno
                 );
             }
         }
-        return results;
+        return new(results, ScanContacts(world, catalog, authoritative, now));
+    }
+
+    private static IReadOnlyList<CombatProbeScanResult> ScanContacts(WorldAction world, CatalogDbContext catalog, ProbeScan scan, long now)
+    {
+        if (scan.CombatPlacements is not { Count: > 0 } placements)
+        {
+            return [];
+        }
+        var probes = scan.Probes.ToDictionary(probe => probe.Id);
+        var formation = new ProbeScanFormation(placements.Select(placement => (probes[placement.Id], placement)).ToArray());
+        return CombatProbeContacts
+            .Read(world, catalog, scan.SystemId, scan.ShipId, now, formation.Covers)
+            .OrderBy(contact => contact.ItemId)
+            .Select(formation.Scan)
+            .OfType<CombatProbeScanResult>()
+            .ToArray();
     }
 
     private static bool Available(WorldAction world, CatalogDbContext catalog, long pilotId, long siteId, int systemId, long now) =>
