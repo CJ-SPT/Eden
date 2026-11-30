@@ -77,6 +77,74 @@ public sealed class PilotLoginTests
         }
     }
 
+    [Theory]
+    [InlineData("FR", "FR", null, "FR")]
+    [InlineData(null, "EN", "DE", "DE")]
+    [InlineData("unsupported", "EN", null, "EN")]
+    public async Task NegotiatedLanguageAppearsInEncryptedHandshakeAndInitialAccountNotification(
+        string? loginLanguage,
+        string handshakeLanguage,
+        string? sessionLanguage,
+        string initialLanguage
+    )
+    {
+        using TestWorld world = new();
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(10));
+        using RSA key = RSA.Create(2048);
+        using Aes aes = Aes.Create();
+        using TcpListener listener = new(IPAddress.Loopback, 0);
+        listener.Start();
+        using TcpClient client = new();
+        await client.ConnectAsync((IPEndPoint)listener.LocalEndpoint, timeout.Token);
+        using TcpClient server = await listener.AcceptTcpClientAsync(timeout.Token);
+        using NetworkStream wire = client.GetStream();
+        using var scope = world.Services.CreateScope();
+        PilotLogin login = new(new FixtureIdentity(key), scope.ServiceProvider.GetRequiredService<IPilotSession>());
+        byte[] request = BlueMarshal.Encode(new object?[] { null, "VK", Array.Empty<byte>() });
+        Task exchange = login.RunAsync(server.GetStream(), request, _ => { }, timeout.Token);
+        Dictionary<string, object?> keys = new()
+        {
+            ["crypting_sessionkey"] = key.Encrypt(aes.Key, RSAEncryptionPadding.Pkcs1),
+            ["crypting_sessioniv"] = key.Encrypt(aes.IV, RSAEncryptionPadding.Pkcs1),
+        };
+        await PacketStream.WriteAsync(wire, BlueMarshal.Encode(new object?[] { "test", keys }), timeout.Token);
+        Assert.Equal("OK CC", BlueMarshal.Text(BlueMarshal.Decode(await PacketStream.ReadAsync(wire, timeout.Token))));
+
+        EncryptedPackets encrypted = new(wire, aes, timeout.Token);
+        Dictionary<string, object?> credentials = new() { ["user_sso_token"] = "fixture" };
+        if (loginLanguage is not null)
+        {
+            credentials["user_languageid"] = loginLanguage;
+        }
+        await encrypted.WriteAsync(new object?[] { RandomNumberGenerator.GetBytes(64), credentials });
+        Assert.Equal(2L, await encrypted.ReadAsync());
+        var challenge = BlueRead.Tuple(await encrypted.ReadAsync(), 4);
+        byte[] proof = PilotLoginWire.HashArgument(BlueRead.Bytes(challenge[0]));
+        await encrypted.WriteAsync(new object?[] { proof, "", null });
+
+        var handshake = BlueRead.Fields(await encrypted.ReadAsync());
+        Assert.Equal(handshakeLanguage, BlueRead.Text(BlueRead.Fields(handshake["session_init"])["languageID"]));
+        if (sessionLanguage is not null)
+        {
+            await encrypted.WriteAsync(PilotServicesTests.Request("authentication", "SetLanguageID", [sessionLanguage]));
+            var changed = Assert.IsType<BlueInstance>(await encrypted.ReadAsync());
+            Assert.Equal(PilotSessionWire.PacketNamespace + "CallRsp", changed.Name);
+            var reply = BlueRead.Tuple(BlueRead.Tuple(changed.State, 14)[4], 1);
+            Assert.Null(BlueMarshal.Decode(BlueRead.Bytes(reply[0])));
+        }
+
+        await encrypted.WriteAsync(PilotServicesTests.Request("machoNet", "GetServiceInfo", []));
+        var serviceInfo = Assert.IsType<BlueInstance>(await encrypted.ReadAsync());
+        Assert.Equal(PilotSessionWire.PacketNamespace + "CallRsp", serviceInfo.Name);
+        var initial = Assert.IsType<BlueInstance>(await encrypted.ReadAsync());
+        Assert.Equal(PilotSessionWire.PacketNamespace + "SessionInitialStateNotification", initial.Name);
+        var account = BlueRead.Tuple(BlueRead.Tuple(initial.State, 14)[4], 3);
+        Assert.Equal(handshake["clientID"], account[0]);
+        Assert.Equal(initialLanguage, BlueRead.Text(BlueRead.Fields(account[2])["languageID"]));
+        client.Client.Shutdown(SocketShutdown.Send);
+        await Assert.ThrowsAsync<EndOfStreamException>(() => exchange);
+    }
+
     private sealed record FixtureTrainingTuning(decimal Speed) : IWorldTuning
     {
         public WorldSettings Settings { get; } = new() { Progression = new(TrainingSpeedMultiplier: Speed) };

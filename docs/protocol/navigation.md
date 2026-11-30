@@ -79,7 +79,7 @@ The accepted catalog language IDs match `localization/internalUtil.py` lines 12â
 fixed and epic arc contacts sharing dungeons and includes both rated and unrated sites. The report caches each
 language's projection through the catalog provider. Startup loads the translated name records referenced by public
 agent dungeons. The pinned catalog contributes 1,183 translated rows across the seven populated non-English locales.
-Eden currently initializes the stock client's session language to `EN`.
+The stock client passes its [session language](startup.md#client-session-language) to the report.
 
 The local decompilation report identifies the stock `code.ccp` SHA-256 as
 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368` and the decompiler as uncompyle6 3.9.3.

@@ -1190,6 +1190,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Startup and authentication
 
+- [Client session language](protocol/startup.md#client-session-language)
 - [Launcher credential deadlines](protocol/startup.md#launcher-credential-deadlines)
 - [Login location priming](protocol/startup.md#location-priming-before-character-selection-november-15-2026)
 - [Startup reconciliation and catalog warm-up](protocol/startup.md#startup-reconciliation-and-catalog-warm-up-november-15-2026)

@@ -67,6 +67,9 @@ The separate [Avalonia desktop launcher](https://github.com/CJ-SPT/Eden-Launcher
 
 The native localization QA settings update now accepts its boolean flag before and after character selection and keeps it for the connection. See the [localization compatibility notes](protocol/compatibility.md#localization-qa-wrap-compatibility-november-5-2026).
 
+Eden uses the client's language preference at login and accepts changes from the native Language settings.
+[Client session language](protocol/startup.md#client-session-language)
+
 Insider's QA menu can read and toggle the connection's Asset Holding QA settings. Its jump-clone command clears the selected
 pilot's saved cooldown. Entitlement failure simulation, HyperNet seeding and test-token generation require separate service
 work. See the [Insider QA guide](development-client.md#insider-qa-tab).

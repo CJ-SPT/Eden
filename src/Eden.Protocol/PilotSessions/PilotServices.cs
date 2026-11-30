@@ -48,7 +48,8 @@ internal sealed class PilotServices(
         long accountId,
         long clientId,
         SignedSettings signedSettings,
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken,
+        string languageId = SessionLanguage.DefaultId
     )
     {
         long sessionStartedAt = clock.GetTimestamp();
@@ -67,6 +68,7 @@ internal sealed class PilotServices(
             {
                 Roles = identity.ReadRoles(accountId),
                 StartedTimestamp = sessionStartedAt,
+                LanguageId = languageId,
             };
         }
 
