@@ -52,10 +52,6 @@ internal sealed partial class PilotCapitalTravelStore
         using CatalogDbContext catalog = new(database.CatalogPath);
         var pilot = ActivePilot(world, pilotId, shipId);
         long now = Now;
-        RequireReady(world, catalog, pilot, now);
-        RequireLiving(world, pilot, PilotFittingStore.ShipAttributes(world, catalog, pilot), now);
-        var saved = pilot.ActiveShip.Position!;
-        int system = saved.SystemId ?? catalog.RequireStation(pilot.ActiveShip.StationId).SolarSystemId;
         var items = world.Set<OwnedItem>();
         var requested = itemIds
             .Select(id =>
@@ -65,6 +61,18 @@ internal sealed partial class PilotCapitalTravelStore
             )
             .ToArray();
         bool hasMobile = requested.Any(item => IsMobileDeployable(item.TypeId));
+        if (hasMobile)
+        {
+            RequireReady(world, catalog, pilot, now);
+        }
+        else
+        {
+            world.RequireUncloaked(shipId);
+            RequirePostJumpReady(world, shipId, now);
+        }
+        RequireLiving(world, pilot, PilotFittingStore.ShipAttributes(world, catalog, pilot), now);
+        var saved = pilot.ActiveShip.Position!;
+        int system = saved.SystemId ?? catalog.RequireStation(pilot.ActiveShip.StationId).SolarSystemId;
         var space = hasMobile ? catalog.Read(CatalogData.Client.Systems, system) : null;
         var origin = new SpacePosition(saved.X, saved.Y, saved.Z);
         var direction = heading.Length > 0 ? heading.Unit : new(1, 0, 0);

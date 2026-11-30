@@ -64,7 +64,8 @@ list contains the original IDs sent into a disposable jetcan. The second contain
 as standalone containers. A jetcan cooldown still blocks loose cargo and allows standalone launches in the
 same request. The anchorable container menu sends `ship.Drop([(itemID, 1), ...], charID, false)` and receives
 a map from each source ID to its deployed ID. Both calls stage inventory changes and add the resulting
-container to the current scene.
+container to the current scene. Personal launches can proceed while a ship mode restricts capital travel.
+Drop requests that include mobile cynosural equipment still apply capital readiness to the batch.
 
 Pinned sources include `itemCheckers.py:456–485` (`a64c492cf41d`), `menusvc.py:351–364,3450–3452` (`8cfb42a501b7`),
 `invItemFunctions.py:57–73` (`600516591b4a`) and `eveMisc.py:14–49` (`0ba813aa768e`). EVE.js **261108.1**
@@ -87,6 +88,13 @@ the four mobile launch cases in `Flight.CapitalTravelTests` and
 `MiningTests.AutoMiningJettisonSplitsOnlyHarvestedCargoAndPersistsTheSharedCooldown`. Both Python suites,
 the catalog access policy, scoped formatting, line-width and protocol link checks passed. The root
 `Format.ps1 -Check` flagged six ignored NuGet XML files under `.artifacts`.
+
+The follow-up exact filter `DropLaunchesPersonalContainersWhileEntosisStillBlocksMobileCynos` passed in
+14.38 seconds after a 43.21-second build. It verifies that the active Entosis cycle rejects a mobile
+inhibitor drop, allows personal container launch and remains active afterward. The solution built in
+0.89 seconds with zero warnings or errors. The `Loot.JettisonTests` and `Flight.CapitalTravelTests` filter
+passed 122 cases in 116.84 seconds. The market acquisition case skipped because its captured market fixture
+was unavailable.
 
 **Live acceptance.** Not performed; agent client testing is disabled.
 

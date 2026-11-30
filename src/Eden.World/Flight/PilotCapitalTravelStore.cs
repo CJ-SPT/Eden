@@ -561,10 +561,12 @@ internal sealed partial class PilotCapitalTravelStore(
         RequireMobile(world, catalog, pilot.Id, pilot.ActiveShipId, now);
         world.RequireUncloaked(pilot.ActiveShipId);
         EntosisPersistence.RequireTravel(world, pilot.ActiveShipId, now);
-        if (
-            world.Set<SpatialNavigationState>().Find(pilot.ActiveShipId) is { } state
-            && (state.GateCloakUntil > now || state.JumpEndsAt > now)
-        )
+        RequirePostJumpReady(world, pilot.ActiveShipId, now);
+    }
+
+    private static void RequirePostJumpReady(WorldAction world, long shipId, long now)
+    {
+        if (world.Set<SpatialNavigationState>().Find(shipId) is { } state && (state.GateCloakUntil > now || state.JumpEndsAt > now))
         {
             throw new InvalidDataException("Wait until the ship can activate its jump equipment.");
         }
