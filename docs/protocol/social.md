@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Chat invitation declines](#chat-invitation-declines)
 - [Logout session role-mask clearing, November 29, 2026](#logout-session-role-mask-clearing-november-29-2026)
 - [Calendar invite retention and retired mail participants](#calendar-invite-retention-and-retired-mail-participants)
 - [Corporation calendar events](#corporation-calendar-events)
@@ -39,6 +40,34 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Persistent personal EVE Mail](#persistent-personal-eve-mail)
 - [Station guests, November 4, 2026](#station-guests-november-4-2026)
 
+
+## Chat invitation declines
+
+Build **3662168** sends a mediated XMPP decline to the room, with the inviter in the `decline` element's `to`
+attribute and a `reason` of `rejected`, `blocked`, or `rejected_and_blocked`. The receiving client reads the room
+address, the decliner in the element's `from` attribute, and the reason. It clears the pending invitation, closes
+its pending private chat window, and displays the matching message. See `xmpp/xmppConnection.py` lines 304–308,
+`chatutil/__init__.py` lines 48–55 and 92–113, and `xmppchatclient/xmppchatsvc.py` lines 570–624.
+
+Eden matches the reply to a pending invitation and derives the decliner from the authenticated chat connection.
+The response uses the original room address and goes to the inviter. Joining the room, leaving as the inviter,
+and disconnecting retire the corresponding pending invitations.
+
+The local decompilation report identifies the stock `code.ccp` SHA-256 as
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368` and the decompiler as uncompyle6 3.9.3.
+EVE.js 261108.1 `xmppStubServer.js` lines 2827–2844 (SHA-256 prefix `9058203c0dc4`) corroborates the response envelope.
+[EVE University chat settings](https://wiki.eveuniversity.org/Game_Settings#Chat)
+
+**Automated validation.** `FullyQualifiedName=Eden.Protocol.Tests.Chat.XmppChatTests.PrivateInvitationDeclinesUseNativeAddressesAndReasons`
+passed all three cases in 6.89 seconds over loopback TLS. The combined chat, stream deadline, character logoff, and
+fleet chat revocation filter passed 75 tests in 13 seconds. World tests cover an unmatched or repeated decline,
+re-invitation, and retiring invitations on join, leave, and reconnection.
+The solution build, .NET style, line width, and both Python policy suites passed. The root CSharpier scan encountered
+six unformatted NuGet XML files in an ignored `.artifacts` cache. CSharpier passed when scoped to tracked paths.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Decline a private conversation in the client and have the inviter try again.
 
 ## Calendar invite retention and retired mail participants
 

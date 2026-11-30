@@ -14,6 +14,7 @@ internal static class XmppWire
     internal const string BindNamespace = "urn:ietf:params:xml:ns:xmpp-bind";
     internal const string SessionNamespace = "urn:ietf:params:xml:ns:xmpp-session";
     internal const string MucUserNamespace = "http://jabber.org/protocol/muc#user";
+    internal static readonly XNamespace MucUser = MucUserNamespace;
     internal const string DiscoInfoNamespace = "http://jabber.org/protocol/disco#info";
     internal const string DiscoItemsNamespace = "http://jabber.org/protocol/disco#items";
     internal const string EveDataNamespace = "urn:xmpp:eve_user_data";
@@ -93,6 +94,15 @@ internal static class XmppWire
 
     internal static string Xml(XElement element) => element.ToString(SaveOptions.DisableFormatting);
 
+    internal static ChatInviteDeclineReason ReadDeclineReason(XElement decline) =>
+        decline.Element(MucUser + "reason")?.Value switch
+        {
+            "rejected" => ChatInviteDeclineReason.Rejected,
+            "blocked" => ChatInviteDeclineReason.Blocked,
+            "rejected_and_blocked" => ChatInviteDeclineReason.RejectedAndBlocked,
+            _ => throw new InvalidDataException("Invalid chat invitation decline reason."),
+        };
+
     internal static XElement Availability(string boundJid) =>
         new("presence", new XAttribute("from", boundJid), new XAttribute("to", boundJid));
 
@@ -143,6 +153,28 @@ internal static class XmppWire
                         XName.Get("invite", MucUserNamespace),
                         new XAttribute("from", UserJid(invite.Sender.Id, domain)),
                         new XElement(XName.Get("reason", MucUserNamespace), "Private chat")
+                    )
+                )
+            ),
+            ChatEvent.InvitationDeclined decline => new XElement(
+                "message",
+                new XAttribute("from", RoomJid(decline.Room, domain)),
+                new XAttribute("to", recipient),
+                new XElement(
+                    MucUser + "x",
+                    new XElement(
+                        MucUser + "decline",
+                        new XAttribute("from", UserJid(decline.Sender.Id, domain)),
+                        new XElement(
+                            MucUser + "reason",
+                            decline.Reason switch
+                            {
+                                ChatInviteDeclineReason.Rejected => "rejected",
+                                ChatInviteDeclineReason.Blocked => "blocked",
+                                ChatInviteDeclineReason.RejectedAndBlocked => "rejected_and_blocked",
+                                _ => throw new InvalidDataException("Invalid chat invitation decline reason."),
+                            }
+                        )
                     )
                 )
             ),

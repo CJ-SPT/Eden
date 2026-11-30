@@ -358,6 +358,50 @@ public sealed class XmppChatTests
         await second.UntilAsync(e => (string?)e.Attribute("id") == "private-message");
     }
 
+    [Theory]
+    [InlineData("rejected")]
+    [InlineData("blocked")]
+    [InlineData("rejected_and_blocked")]
+    public async Task PrivateInvitationDeclinesUseNativeAddressesAndReasons(string reason)
+    {
+        using TestWorld world = new();
+        var runtime = world.Services.GetRequiredService<ChatRuntime>();
+        var certificate = world.Services.GetRequiredService<ChatCertificate>();
+        await using var server = world.Services.GetRequiredService<ChatServer>();
+        await server.StartAsync(new(IPAddress.Loopback, 0));
+        Guid a = Guid.NewGuid(),
+            b = Guid.NewGuid();
+        runtime.Update(a, new(90000001, "First", 1000044, 30000142, 0));
+        runtime.Update(b, new(90000002, "Second", 1000044, 30000144, 0));
+        await using var first = await NativeClient.ConnectAsync(server.Endpoint!, certificate.Certificate, 90000001, runtime.IssueToken(a));
+        await using var second = await NativeClient.ConnectAsync(
+            server.Endpoint!,
+            certificate.Certificate,
+            90000002,
+            runtime.IssueToken(b)
+        );
+        var room = runtime.CreatePrivate(a, 90000002);
+        string channel = XmppWire.Channel(room);
+        string roomJid = XmppWire.RoomJid(room, "eden.chat");
+        XNamespace muc = "http://jabber.org/protocol/muc#user";
+        await first.JoinAsync(channel, "private-a");
+        await first.UntilAsync(e => (string?)e.Attribute("id") == "private-a");
+        await first.SendAsync($"<message to='{roomJid}'><x xmlns='{muc}'><invite to='90000002@eden.chat'/></x></message>");
+        await second.UntilAsync(e => e.Element(muc + "x")?.Element(muc + "invite") is not null);
+
+        await second.SendAsync(
+            $"<message from='90000003@eden.chat' to='{roomJid}'><x xmlns='{muc}'>"
+                + $"<decline to='90000001@eden.chat'><reason>{reason}</reason></decline></x></message>"
+        );
+
+        var response = (await first.UntilAsync(e => e.Element(muc + "x")?.Element(muc + "decline") is not null))[^1];
+        Assert.Equal(roomJid, (string?)response.Attribute("from"));
+        Assert.StartsWith("90000001@eden.chat/", (string?)response.Attribute("to"));
+        var decline = response.Element(muc + "x")!.Element(muc + "decline")!;
+        Assert.Equal("90000002@eden.chat", (string?)decline.Attribute("from"));
+        Assert.Equal(reason, decline.Element(muc + "reason")?.Value);
+    }
+
     [Fact]
     public async Task TwoSelectedPilotsExchangeUnicodeLocalMessagesAndSeeConnectionAndLogoffDeparturesOverTls()
     {

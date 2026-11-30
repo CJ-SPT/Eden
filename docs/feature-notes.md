@@ -171,6 +171,9 @@ The **Notes** tab reads and saves private notes about local pilots and catalog N
 
 Native chat now supports multi-pilot Local, corporation and alliance chat, and private conversations over TLS. Local membership follows the selected pilot’s system and cleans up on disconnect/logoff; delayed Local hides silent peers. Chat completes the native availability handshake before joining channels. Initial joins include complete native rosters, and a bounded startup wait preserves the first message racing its system-channel join. The companion launcher provisions certificate trust only in prepared client copies. Server-side archives and persistent custom channel settings remain deferred. See the [chat notes](protocol/social.md#native-chat-and-multi-pilot-local-november-5-2026).
 
+Declined chat invitations clear the inviter's pending request. The client can display whether the invite was rejected or blocked.
+[Chat invitation declines](protocol/social.md#chat-invitation-declines)
+
 Mailing lists support native creation, joining, membership and role management, welcome messages and subscriber broadcasts.
 Managers can set access rules for characters, corporations and alliances. Delivery snapshots preserve each mailbox's state
 and keep subscriber identities private. Paid CSPA remains pending.

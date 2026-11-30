@@ -245,7 +245,15 @@ public sealed class XmppSession(IXmppChat chat, TimeProvider? clock = null)
                             {
                                 chat.Invite(connection.Id, messageRoom, XmppWire.ParseUser((string?)invite.Attribute("to") ?? "", domain));
                             }
-                            else if (!stanza.Descendants().Any(e => e.Name.LocalName == "decline"))
+                            else if (
+                                stanza.Elements(XmppWire.MucUser + "x").Elements(XmppWire.MucUser + "decline").FirstOrDefault() is
+                                { } decline
+                            )
+                            {
+                                long inviter = XmppWire.ParseUser((string?)decline.Attribute("to") ?? "", domain);
+                                chat.Decline(connection.Id, messageRoom, inviter, XmppWire.ReadDeclineReason(decline));
+                            }
+                            else
                             {
                                 throw new InvalidDataException("Unsupported chat message.");
                             }

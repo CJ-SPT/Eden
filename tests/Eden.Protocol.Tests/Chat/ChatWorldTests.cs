@@ -327,6 +327,83 @@ public sealed class ChatWorldTests
         Assert.Throws<InvalidDataException>(() => world.Invite(outsider, room, Second.Id));
     }
 
+    [Theory]
+    [InlineData(ChatInviteDeclineReason.Rejected)]
+    [InlineData(ChatInviteDeclineReason.Blocked)]
+    [InlineData(ChatInviteDeclineReason.RejectedAndBlocked)]
+    public void OnlyAnInvitedConnectionCanDeclineAndTheInviterCanRetry(ChatInviteDeclineReason reason)
+    {
+        ChatWorld world = new();
+        Guid firstSession = Guid.NewGuid(),
+            secondSession = Guid.NewGuid(),
+            mirrorSession = Guid.NewGuid(),
+            outsiderSession = Guid.NewGuid();
+        Guid first = Guid.NewGuid(),
+            second = Guid.NewGuid(),
+            mirror = Guid.NewGuid(),
+            outsider = Guid.NewGuid();
+        var third = Second with { Id = 90000003 };
+        world.Update(firstSession, First);
+        world.Update(secondSession, Second);
+        world.Update(mirrorSession, Second);
+        world.Update(outsiderSession, third);
+        world.Connect(firstSession, first);
+        world.Connect(secondSession, second);
+        world.Connect(mirrorSession, mirror);
+        world.Connect(outsiderSession, outsider);
+        var room = world.CreatePrivate(firstSession, Second.Id);
+        world.Join(first, room, "owner");
+
+        Assert.Throws<InvalidDataException>(() => world.Decline(second, room, First.Id, reason));
+        Assert.Equal(2, world.Invite(first, room, Second.Id).Count);
+        Assert.Throws<InvalidDataException>(() => world.Decline(outsider, room, First.Id, reason));
+        Assert.Throws<InvalidDataException>(() => world.Decline(second, room, third.Id, reason));
+        Assert.Throws<InvalidDataException>(() => world.Decline(second, Local, First.Id, reason));
+
+        var decline = Assert.Single(world.Decline(second, room, First.Id, reason));
+        Assert.Equal(first, decline.Recipient);
+        Assert.Equal(new ChatEvent.InvitationDeclined(room, Second, reason), decline.Event);
+        Assert.Throws<InvalidDataException>(() => world.Decline(second, room, First.Id, reason));
+        Assert.Throws<InvalidDataException>(() => world.Decline(mirror, room, First.Id, reason));
+        Assert.Equal(2, world.Invite(first, room, Second.Id).Count);
+        Assert.Equal(first, Assert.Single(world.Decline(mirror, room, First.Id, reason)).Recipient);
+    }
+
+    [Fact]
+    public void JoiningLeavingAndReplacingConnectionsRetirePendingOffers()
+    {
+        ChatWorld world = new();
+        Guid firstSession = Guid.NewGuid(),
+            secondSession = Guid.NewGuid();
+        Guid first = Guid.NewGuid(),
+            second = Guid.NewGuid();
+        world.Update(firstSession, First);
+        world.Update(secondSession, Second);
+        world.Connect(firstSession, first);
+        world.Connect(secondSession, second);
+        var room = world.CreatePublic(firstSession, "Player room");
+        world.Join(first, room, "owner");
+        Assert.Single(world.Invite(first, room, Second.Id));
+        world.Join(second, room, "accepted");
+        world.Leave(second, room);
+        AssertNoPending(second);
+
+        Assert.Single(world.Invite(first, room, Second.Id));
+        Guid replacement = Guid.NewGuid();
+        world.Connect(secondSession, replacement);
+        AssertNoPending(replacement);
+
+        Assert.Single(world.Invite(first, room, Second.Id));
+        world.Leave(first, room);
+        world.Join(first, room, "owner rejoined");
+        AssertNoPending(replacement);
+        Assert.Single(world.Invite(first, room, Second.Id));
+        Assert.Equal(first, Assert.Single(world.Decline(replacement, room, First.Id, ChatInviteDeclineReason.Rejected)).Recipient);
+
+        void AssertNoPending(Guid connection) =>
+            Assert.Throws<InvalidDataException>(() => world.Decline(connection, room, First.Id, ChatInviteDeclineReason.Rejected));
+    }
+
     [Fact]
     public void InvalidMessagesAndRateLimitsDoNotBroadcastAndRecoverAtExactBoundary()
     {
