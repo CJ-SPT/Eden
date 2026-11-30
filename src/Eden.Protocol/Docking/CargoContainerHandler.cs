@@ -135,7 +135,11 @@ internal sealed class CargoContainerHandler(ICargoContainers containers, IDeploy
                 {
                     throw new InvalidDataException("Invalid container contents flag.");
                 }
-                return Rows(containers.Read(pilot, id, access).Items.Where(item => flag is null || Equals(flag, (long)item.FlagId)));
+                return Rows(
+                    containers
+                        .Read(pilot, id, access, renewAnchoring: inSpace)
+                        .Items.Where(item => flag is null || Equals(flag, (long)item.FlagId))
+                );
             }
             if (keywords is { Count: > 0 })
             {

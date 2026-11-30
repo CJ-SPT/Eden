@@ -7,6 +7,7 @@ using Eden.Protocol.Defenses;
 using Eden.Protocol.Fleets;
 using Eden.Protocol.Flight;
 using Eden.Protocol.Information;
+using Eden.Protocol.Loot;
 using Eden.Protocol.Mining;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Propulsion;
@@ -48,7 +49,8 @@ internal sealed class ModuleActivationHandler(
     AreaWeaponHandler? areaWeapons = null,
     Eden.Protocol.Sovereignty.EntosisHandler? entosis = null,
     Eden.Protocol.Structures.StructureWeaponHandler? structureWeapons = null,
-    CapitalTravelHandler? capital = null
+    CapitalTravelHandler? capital = null,
+    DeployedCargoContainerHandler? deployedContainers = null
 ) : ISelectedPilotCallHandler
 {
     public PilotCallResult Call(
@@ -62,6 +64,12 @@ internal sealed class ModuleActivationHandler(
         if (service != "dogmaIM" || method is not ("Activate" or "Deactivate") || args.Length < 2)
         {
             return PilotCallResult.Unsupported;
+        }
+        if (method == "Activate" && args[1] is (long)DogmaEffect.AnchorDrop or (long)DogmaEffect.AnchorLift)
+        {
+            return args is [long id, long effect] && id > 0 && keywords is not { Count: > 0 }
+                ? deployedContainers?.SetAnchoring(context, id, effect == (long)DogmaEffect.AnchorDrop) ?? PilotCallResult.Unsupported
+                : new PilotCallResult.Failure("Choose a deployed secure container to anchor or unanchor.");
         }
         string effectName = BlueMarshal.Text(args[1]);
         if (effectName == CapitalTravelHandler.ProtectionEffectName)

@@ -20,7 +20,10 @@ public sealed record WreckContact(
     int? PlanetId = null,
     long? LootFleetId = null,
     bool Abandoned = false,
-    double OwnerSecurityStatus = 0
+    double OwnerSecurityStatus = 0,
+    CargoContainerAnchorState? AnchorState = null,
+    long? AnchorStartedAt = null,
+    long? AnchorCompletesAt = null
 );
 
 public sealed record WreckInventory(InventoryItem Container, IReadOnlyList<InventoryItem> Items, double? Capacity = null);

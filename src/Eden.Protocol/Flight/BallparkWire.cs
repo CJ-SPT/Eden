@@ -319,6 +319,10 @@ internal sealed record WreckSlimItem(WreckContact Wreck) : SlimItem
         fields["charID"] = null;
         fields["launcherID"] = Wreck.SourceId;
         fields["isEmpty"] = Wreck.Empty;
+        if (Wreck.AnchorState is { } anchorState)
+        {
+            fields["isAnchored"] = CargoContainerAnchorRules.IsFixed(anchorState) ? 1 : 0;
+        }
         fields["lootRights"] = new object?[] { Wreck.OwnerId, Wreck.CorporationId, Wreck.LootFleetId, Wreck.Abandoned };
         fields["securityStatus"] = Wreck.OwnerSecurityStatus;
         return Wrap(fields);

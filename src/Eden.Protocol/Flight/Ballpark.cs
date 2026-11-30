@@ -3,6 +3,7 @@ using CommunityToolkit.HighPerformance.Buffers;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Drones;
 using Eden.Gameplay.Flight;
+using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Loot;
 using Eden.Gameplay.Mining;
 using Eden.Protocol.Combat;
@@ -274,14 +275,20 @@ internal static partial class Ballpark
 
     private static SlimItem WriteWreck(BinaryWriter writer, WreckContact wreck)
     {
+        bool fixedInSpace = CargoContainerAnchorRules.IsFixed(wreck.AnchorState);
         WriteBallHeader(
             writer,
             wreck.Id,
-            (byte)NavigationMode.Stop,
+            (byte)(fixedInSpace ? NavigationMode.Rigid : NavigationMode.Stop),
             wreck.Radius,
             wreck.Position,
-            (byte)(DestinyBallFlags.Free | DestinyBallFlags.Interactive)
+            (byte)(fixedInSpace ? DestinyBallFlags.Interactive : DestinyBallFlags.Free | DestinyBallFlags.Interactive)
         );
+        if (fixedInSpace)
+        {
+            writer.Write((sbyte)-1);
+            return WreckSlim(wreck);
+        }
         writer.Write(wreck.Mass);
         writer.Write((byte)0);
         writer.Write(-1L);

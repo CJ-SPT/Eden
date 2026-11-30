@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Eden.Data.World.Inventory;
+using Eden.Gameplay.Inventory;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,7 +14,10 @@ internal sealed record EconomyDeployedCargoContainer(
     double Z,
     int CorporationId,
     long? ExpiresAt,
-    bool Abandoned
+    bool Abandoned,
+    CargoContainerAnchorState AnchorState,
+    long? AnchorStartedAt,
+    long? AnchorCompletesAt
 );
 
 internal sealed partial class ResidentEconomy
@@ -23,7 +27,20 @@ internal sealed partial class ResidentEconomy
             new EconomyTable<SavedDeployedCargoContainer, EconomyDeployedCargoContainer>(
                 "WorldDeployedCargoContainer",
                 row => new(row.ItemId),
-                row => new(row.ItemId, row.SystemId, row.X, row.Y, row.Z, row.CorporationId, row.ExpiresAt, row.Abandoned),
+                row =>
+                    new(
+                        row.ItemId,
+                        row.SystemId,
+                        row.X,
+                        row.Y,
+                        row.Z,
+                        row.CorporationId,
+                        row.ExpiresAt,
+                        row.Abandoned,
+                        row.AnchorState,
+                        row.AnchorStartedAt,
+                        row.AnchorCompletesAt
+                    ),
                 state => new SavedDeployedCargoContainer
                 {
                     ItemId = state.ItemId,
@@ -34,9 +51,12 @@ internal sealed partial class ResidentEconomy
                     CorporationId = state.CorporationId,
                     ExpiresAt = state.ExpiresAt,
                     Abandoned = state.Abandoned,
+                    AnchorState = state.AnchorState,
+                    AnchorStartedAt = state.AnchorStartedAt,
+                    AnchorCompletesAt = state.AnchorCompletesAt,
                 },
                 ProjectDeployedCargoContainer,
-                "ItemId,SystemId,X,Y,Z,CorporationId,ExpiresAt,Abandoned",
+                "ItemId,SystemId,X,Y,Z,CorporationId,ExpiresAt,Abandoned,AnchorState,AnchorStartedAt,AnchorCompletesAt",
                 reader =>
                     new(
                         reader.GetInt64(1),
@@ -46,7 +66,10 @@ internal sealed partial class ResidentEconomy
                         reader.GetDouble(5),
                         reader.GetInt32(6),
                         reader.IsDBNull(7) ? null : reader.GetInt64(7),
-                        reader.GetBoolean(8)
+                        reader.GetBoolean(8),
+                        (CargoContainerAnchorState)reader.GetInt32(9),
+                        reader.IsDBNull(10) ? null : reader.GetInt64(10),
+                        reader.IsDBNull(11) ? null : reader.GetInt64(11)
                     ),
                 state => new(state.ItemId),
                 indexes: [new(nameof(SavedDeployedCargoContainer.SystemId), row => row.SystemId)],
@@ -76,12 +99,16 @@ internal sealed partial class ResidentEconomy
                 string values = JsonSerializer.Serialize(rows);
                 world.Database.ExecuteSql(
                     $"""
-                    INSERT INTO WorldDeployedCargoContainer(ItemId,SystemId,X,Y,Z,CorporationId,ExpiresAt,Abandoned)
+                    INSERT INTO WorldDeployedCargoContainer(
+                        ItemId,SystemId,X,Y,Z,CorporationId,ExpiresAt,Abandoned,AnchorState,AnchorStartedAt,AnchorCompletesAt)
                     SELECT json_extract(value,'$.ItemId'),json_extract(value,'$.SystemId'),json_extract(value,'$.X'),
                         json_extract(value,'$.Y'),json_extract(value,'$.Z'),json_extract(value,'$.CorporationId'),
-                        json_extract(value,'$.ExpiresAt'),json_extract(value,'$.Abandoned') FROM json_each({values}) WHERE 1
+                        json_extract(value,'$.ExpiresAt'),json_extract(value,'$.Abandoned'),json_extract(value,'$.AnchorState'),
+                        json_extract(value,'$.AnchorStartedAt'),json_extract(value,'$.AnchorCompletesAt') FROM json_each({values}) WHERE 1
                     ON CONFLICT(ItemId) DO UPDATE SET SystemId=excluded.SystemId,X=excluded.X,Y=excluded.Y,Z=excluded.Z,
-                        CorporationId=excluded.CorporationId,ExpiresAt=excluded.ExpiresAt,Abandoned=excluded.Abandoned
+                        CorporationId=excluded.CorporationId,ExpiresAt=excluded.ExpiresAt,Abandoned=excluded.Abandoned,
+                        AnchorState=excluded.AnchorState,AnchorStartedAt=excluded.AnchorStartedAt,
+                        AnchorCompletesAt=excluded.AnchorCompletesAt
                     """
                 );
             }

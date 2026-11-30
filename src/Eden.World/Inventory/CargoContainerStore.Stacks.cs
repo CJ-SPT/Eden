@@ -17,7 +17,8 @@ internal sealed partial class CargoContainerStore
         }
         using var world = Live.Economy.Begin(new(pilots: [pilotId]));
         using CatalogDbContext catalog = new(database.CatalogPath);
-        var container = RequireAccess(world, catalog, pilotId, itemId);
+        long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+        var container = Require(world, catalog, pilotId, itemId, deployedAt: now);
         RequireOpen(world, catalog, container, access);
         if (container.OwnerId != pilotId)
         {
@@ -44,6 +45,10 @@ internal sealed partial class CargoContainerStore
                 world.Remove(removed);
             }
         }
+        if (changes.Count != 0)
+        {
+            RefreshAnchorLifetime(world.Set<SavedDeployedCargoContainer>().Find(itemId), now);
+        }
         world.Commit();
         return changes;
     }
@@ -58,7 +63,8 @@ internal sealed partial class CargoContainerStore
         InventoryStackRules.CheckMergeSelection(operations);
         using var world = Live.Economy.Begin(new(pilots: [pilotId]));
         using CatalogDbContext catalog = new(database.CatalogPath);
-        var container = RequireAccess(world, catalog, pilotId, itemId);
+        long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+        var container = Require(world, catalog, pilotId, itemId, deployedAt: now);
         RequireOpen(world, catalog, container, access);
         var ids = operations.SelectMany(operation => new[] { operation.SourceItemId, operation.TargetItemId }).Distinct();
         var items = ids.ToDictionary(
@@ -99,6 +105,10 @@ internal sealed partial class CargoContainerStore
             .Values.Select(item => new InventoryChange(PilotInventoryStore.Read(catalog, item), before[item.Id]))
             .Where(change => change.Item != change.Previous)
             .ToArray();
+        if (changes.Length != 0)
+        {
+            RefreshAnchorLifetime(world.Set<SavedDeployedCargoContainer>().Find(itemId), now);
+        }
         world.Commit();
         return changes;
     }

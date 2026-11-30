@@ -423,6 +423,11 @@ internal sealed class FlightScene(
                 else
                 {
                     update(new DestinyCommand.OnSlimItemChange(wreck.Id, Ballpark.WreckSlim(wreck)));
+                    bool fixedInSpace = CargoContainerAnchorRules.IsFixed(wreck.AnchorState);
+                    if (fixedInSpace != CargoContainerAnchorRules.IsFixed(previous.AnchorState))
+                    {
+                        update(new DestinyCommand.SetBallFree(wreck.Id, !fixedInSpace));
+                    }
                     if (previous.Position != wreck.Position)
                     {
                         update(new DestinyCommand.SetBallPosition(wreck.Id, wreck.Position.X, wreck.Position.Y, wreck.Position.Z));

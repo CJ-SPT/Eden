@@ -66,4 +66,20 @@ internal sealed class DeployedCargoContainerHandler(IDeployedCargoContainers dep
             return new PilotCallResult.Failure(error.Message);
         }
     }
+
+    internal PilotCallResult SetAnchoring(PilotCallContext context, long id, bool anchor)
+    {
+        try
+        {
+            CargoContainerHandler.CheckpointDeployedAccess(context);
+            var pilot = context.Pilot;
+            deployed.SetAnchoring(pilot.PilotId, pilot.ShipId, id, anchor, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
+            context.Flight.RefreshWrecks();
+            return 1;
+        }
+        catch (InvalidDataException error)
+        {
+            return new PilotCallResult.Failure(error.Message);
+        }
+    }
 }

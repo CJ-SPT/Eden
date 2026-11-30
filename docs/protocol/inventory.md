@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Anchoring secure cargo containers](#anchoring-secure-cargo-containers)
 - [Launching reusable cargo containers from a ship](#launching-reusable-cargo-containers-from-a-ship)
 - [Releasing reusable cargo containers from space loot](#releasing-reusable-cargo-containers-from-space-loot)
 - [Launching assembled ships from wrecks and loot containers](#launching-assembled-ships-from-wrecks-and-loot-containers)
@@ -50,14 +51,65 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Native recovery corvettes, November 2, 2026](#native-recovery-corvettes-november-2-2026)
 - [Inventory refresh during capsule adoption, November 2, 2026](#inventory-refresh-during-capsule-adoption-november-2-2026)
 
+## Anchoring secure cargo containers
+
+The owner of a deployed secure or audit-log container can use **Anchor** and **Unanchor** with the catalog's
+required Anchoring skill. The active ship must be within 5 km of the container's surface in a system with
+displayed security of 0.7 or lower. Both operations use the type's anchoring delay. Schema 249 preserves the
+transition and its deadline across restart. The container retains its item ID, contents, and access settings.
+Scoop becomes available when unanchoring finishes.
+
+The anchor deadline starts a 30-day lifetime. Opening the container with valid access or changing its contents
+renews that lifetime. Unanchoring restores expiry at the next 11:00 UTC downtime boundary. Eden settles a
+started transition before applying its new expiry, including across downtime, and calculates from the saved
+deadline even if the system is observed later.
+[CCP cargo container cleanup](https://www.eveonline.com/news/view/the-dustmen-take-to-space) ·
+[EVE University Anchoring](https://wiki.eveuniversity.org/Anchoring)
+
+Build **3662168** `menusvc.py:1840–1844,2465–2476` (`8cfb42a501b7`) calls bound
+`dogmaIM.Activate(itemID, effectID)` with numeric `anchorDrop` 649 or `anchorLift` 650
+(`dogma/const.py:1432–1434`, `ba6893eca3a0`). `celestialCheckers.py:488–499,1660–1671,1833–1838,2098–2112`
+(`790de9513e6a`) checks the ball's free flag and the configuration range. The reply is integer `1`.
+The installed catalog has Anchoring I and both effects on the secure and deployable audit-log types.
+Dogma attribute `556` defaults to 60,000 ms and accepts a per-type override.
+The secure container slim has integer `isAnchored`. The server sends `SetBallFree(itemID, 0|1)` when
+the ball changes between fixed and free. During anchoring it remains free on the client, and during
+unanchoring it remains fixed. The server rejects scoop throughout either transition.
+Carbon Destiny clears velocity when a free ball becomes fixed and updates the existing ball in place.
+[Carbon Destiny Ballpark.cpp at 27ee40b](https://github.com/carbonengine/destiny/blob/27ee40b38a563d29054b32f64c3ebc87fabaec1f/src/Ballpark.cpp#L4509)
+
+EVE.js **261108.1** `moduleOperation.js:1751–1770,3045–3050,3287–3306` (`c27f281deb63`) and
+`cargoContainerRuntime.js:1313–1584` (`a12a6c60e5fb`) supply the operation and lifecycle reference.
+The pinned 5 km configuration range takes precedence over the reference's reused 2,500-metre cargo
+range check. `destiny/index.js:792–808` (`ce1c167978fe`) and `scene/presentation.js:182–209`
+(`b65530e20944`) supply the slim field and the freedom update. `invBrokerService.js:6747–6793`
+(`8cec4112de1b`) refreshes the lifetime after inventory changes.
+
+**Automated validation.** The exact `Test-Feature.ps1` filter passed three cases in 14.23 seconds after a
+9.43-second build. It selected `SecureContainerAnchoringSettlesAcrossRestartAndUnanchoringRestoresScoop`,
+`BoundDogmaAnchorEffectsChangeSlimAndBallFreedomInPlace`, and
+`Version248DeployedCargoContainerKeepsItsExpiryWhenAnchoringColumnsAreAdded`. The cases cover the
+native call, the rigid snapshot, a transition across downtime and restart, expiry renewal, scoop, and migration.
+
+The solution built in 1.46 seconds with zero warnings or errors. The affected filter passed 136 cases
+in 87.09 seconds. It selected `Loot.JettisonTests`, `Loot.WreckTests`, `Inventory.CargoContainerAssemblyTests`,
+`Industry.IndustryContainerTests`, `Persistence.WorldMigrationTests`, `Flight.MissileBallparkTests`, and the
+native Bastion activation case. Both Python suites, the catalog access policy, scoped formatting, line-width
+and protocol link checks passed. `Format.ps1 -Check` flagged six ignored NuGet XML files under `.artifacts`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Anchor a personal secure container in a 0.7 or lower system. Check that the
+anchor icon and scoop menu change at the end of each transition. Unanchor and scoop the original container.
+
 ## Launching reusable cargo containers from a ship
 
 **Launch for Self** deploys a standard, freight, secure or audit-log cargo container from the active ship in
 ordinary space. Assembled containers keep their item ID, settings and contents. A packaged stack assembles one
 unit in space and leaves the remainder in the hold. A single packaged unit keeps its item ID. The container
 starts at rest 275 metres beyond the ship's radius in the direction it faces. It uses Eden's existing deployed
-container access, scoop and 11:00 UTC downtime expiry rules. Anchoring and Abyssal room deployment are outside
-this implementation.
+container access, scoop and 11:00 UTC downtime expiry rules. [Anchoring secure cargo containers](#anchoring-secure-cargo-containers)
+covers the operations available after deploying an eligible container.
 
 The build **3662168** standard and freight menu routes to bound `ship.Jettison([itemID, ...])`. The first reply
 list contains the original IDs sent into a disposable jetcan. The second contains the original IDs launched

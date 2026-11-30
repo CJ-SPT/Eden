@@ -429,6 +429,8 @@ Launching an eligible packaged ship from a wreck or an Upwell Hangar Container a
 Pilots can launch reusable cargo containers directly from an active ship. Eden assembles one unit from a packaged
 stack and preserves the contents and settings of assembled containers.
 [Launching reusable cargo containers](protocol/inventory.md#launching-reusable-cargo-containers-from-a-ship)
+Owners can anchor and unanchor deployed secure and audit-log containers. The operation and renewable lifetime
+survive a restart. [Anchoring secure cargo containers](protocol/inventory.md#anchoring-secure-cargo-containers)
 Released reusable cargo containers can be opened and scooped from space with their contents and settings intact.
 [Releasing reusable cargo containers](protocol/inventory.md#releasing-reusable-cargo-containers-from-space-loot)
 

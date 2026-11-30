@@ -29,6 +29,7 @@ public sealed record CargoContainerContents(InventoryItem Item, IReadOnlyList<In
 public interface IDeployedCargoContainers
 {
     bool HandlesDeployed(long id);
+    void SetAnchoring(long pilotId, long shipId, long id, bool anchor, long now);
     IReadOnlyList<InventoryChange> Scoop(long pilotId, long shipId, long id, InventoryFlag destination, string? password, long now);
 }
 
@@ -36,7 +37,13 @@ public interface ICargoContainers
 {
     bool Handles(long itemId);
     IReadOnlyList<PersonalAssetName> Names(long pilotId, IReadOnlySet<long> itemIds);
-    CargoContainerContents Read(long pilotId, long itemId, CargoContainerAccess access, bool includeContents = true);
+    CargoContainerContents Read(
+        long pilotId,
+        long itemId,
+        CargoContainerAccess access,
+        bool includeContents = true,
+        bool renewAnchoring = false
+    );
     CargoContainerContents Preview(long pilotId, long itemId, long stationId, CargoContainerAccess access);
     string Rename(long pilotId, long itemId, string name);
     bool HasPassword(long pilotId, long itemId, CargoContainerPasswordType type);

@@ -10,6 +10,7 @@ using Eden.Gameplay.Loot;
 using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
 using Eden.World.Combat;
+using Eden.World.Inventory;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
@@ -118,7 +119,8 @@ internal sealed class SpaceLootRights(WorldDatabase database) : ISpaceLootRights
             {
                 if (
                     world.Set<OwnedItem>().Find(id) is { } item
-                    && Eligible(item.OwnerId, deployed.SystemId, deployed.ExpiresAt, new(deployed.X, deployed.Y, deployed.Z))
+                    && !CargoContainerDeployment.IsExpired(deployed, now)
+                    && Eligible(item.OwnerId, deployed.SystemId, null, new(deployed.X, deployed.Y, deployed.Z))
                 )
                 {
                     deployed.Abandoned = true;

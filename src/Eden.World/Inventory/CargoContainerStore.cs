@@ -28,23 +28,41 @@ internal sealed partial class CargoContainerStore(WorldDatabase database, TimePr
                 && CargoContainerAssemblyRules.IsContainer(PilotInventoryStore.Read(catalog, item));
         });
 
-    public CargoContainerContents Read(long pilotId, long itemId, CargoContainerAccess access, bool includeContents = true) =>
-        Inspect(
-            pilotId,
-            itemId,
-            (world, catalog, item) =>
+    public CargoContainerContents Read(
+        long pilotId,
+        long itemId,
+        CargoContainerAccess access,
+        bool includeContents = true,
+        bool renewAnchoring = false
+    )
+    {
+        if (!includeContents || !renewAnchoring || !HandlesDeployed(itemId))
+        {
+            return Inspect(pilotId, itemId, ReadInventory);
+        }
+
+        using var action = Live.Economy.Begin(new(pilots: [pilotId], resources: [new(SharedSimulationResource.Wreck, itemId)]));
+        using CatalogDbContext definitions = new(database.CatalogPath);
+        long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+        var container = Require(action, definitions, pilotId, itemId, deployedAt: now);
+        var contents = ReadInventory(action, definitions, container);
+        RefreshAnchorLifetime(action.Set<SavedDeployedCargoContainer>().Find(itemId), now);
+        action.Commit();
+        return contents;
+
+        CargoContainerContents ReadInventory(WorldAction world, CatalogDbContext catalog, OwnedItem item)
+        {
+            if (includeContents)
             {
-                if (includeContents)
-                {
-                    RequireOpen(world, catalog, item, access);
-                }
-                return new CargoContainerContents(
-                    PilotInventoryStore.Read(catalog, item),
-                    includeContents ? ReadContents(world, catalog, item) : [],
-                    catalog.RequireItem(item.TypeId).Capacity ?? 0
-                );
+                RequireOpen(world, catalog, item, access);
             }
-        );
+            return new(
+                PilotInventoryStore.Read(catalog, item),
+                includeContents ? ReadContents(world, catalog, item) : [],
+                catalog.RequireItem(item.TypeId).Capacity ?? 0
+            );
+        }
+    }
 
     public CargoContainerContents Preview(long pilotId, long itemId, long stationId, CargoContainerAccess access) =>
         Inspect(

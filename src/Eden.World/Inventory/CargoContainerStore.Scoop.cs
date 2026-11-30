@@ -40,6 +40,11 @@ internal sealed partial class CargoContainerStore
             throw new InvalidDataException("Choose a deployed container near your active ship.");
         }
         CargoContainerDeployment.RequireNear(world, catalog, pilot, item, deployed, now);
+        CargoContainerDeployment.ReconcileAnchor(deployed, now);
+        if (deployed.AnchorState != CargoContainerAnchorState.Unanchored)
+        {
+            throw new InvalidDataException("Scoop the container after it is fully unanchored.");
+        }
         if (presence?.IsTravelProtected(deployed.SystemId, shipId) == true)
         {
             throw new InvalidDataException("Scoop cargo after completing travel.");

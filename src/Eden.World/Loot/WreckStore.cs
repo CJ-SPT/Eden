@@ -270,7 +270,7 @@ internal sealed partial class WreckStore(WorldDatabase database, IPilotCombatPre
         using CatalogDbContext catalog = new(database.CatalogPath);
         var world = scope.World;
         Eden.World.Structures.StructureLootStore.Expire(world, systemId, now);
-        CargoContainerDeployment.Expire(world, systemId, now);
+        CargoContainerDeployment.Advance(world, systemId, now);
         var expired = world.Filter<WorldWreck>(w => w.SystemId == systemId && w.ExpiresAt <= now).Select(w => w.Id).ToHashSet();
         if (expired.Count != 0)
         {
