@@ -57,6 +57,32 @@ internal sealed class PilotShipSkinLicenseStore(WorldDatabase database, TimeProv
             new(pilots: [pilotId])
         );
 
+    public bool GivePermanent(long pilotId, int skinId)
+    {
+        using var world = Resident.Economy.Begin(new(pilots: [pilotId]));
+        if (world.Pilots.Find(pilotId) is null || world.Set<SavedCharacterDeletion>().Find(pilotId)?.DeletedAt is not null)
+        {
+            throw new InvalidDataException("Select an active pilot to grant a SKIN.");
+        }
+        using CatalogDbContext catalog = new(database.CatalogPath);
+        if (!IsPublishedSkin(catalog, skinId))
+        {
+            throw new InvalidDataException("That SKIN is not available.");
+        }
+
+        var saved = world.Set<SavedShipSkinLicense>().Find(pilotId, skinId);
+        if (saved is { Expires: null, IsSingleUse: false })
+        {
+            world.Commit();
+            return false;
+        }
+        var license = saved ?? world.Add(new SavedShipSkinLicense { PilotId = pilotId, SkinId = skinId }).Entity;
+        license.Expires = null;
+        license.IsSingleUse = false;
+        world.Commit();
+        return true;
+    }
+
     public IReadOnlyList<ShipSkinActivation> Activate(long pilotId, IReadOnlyList<long> itemIds)
     {
         if (itemIds.Count == 0)
@@ -126,6 +152,9 @@ internal sealed class PilotShipSkinLicenseStore(WorldDatabase database, TimeProv
 
     internal static bool SupportsHull(CatalogDbContext catalog, int skinId, int hullTypeId) =>
         catalog.Definition(s_skin, skinId)?.Types?.Contains(hullTypeId) == true;
+
+    internal static bool IsPublishedSkin(CatalogDbContext catalog, int skinId) =>
+        catalog.Definition(s_skin, skinId) is { Types: { IsEmpty: false } };
 
     internal static bool IsPublishedShipLicense(CatalogDbContext catalog, int typeId) =>
         catalog.Read(CatalogData.Client.Types, (long)typeId) is { Published: 1, Volume: double volume }

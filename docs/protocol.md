@@ -344,6 +344,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 - [Docked progression items and skill queue refresh](protocol/characters.md#docked-progression-items-and-skill-queue-refresh)
 - [Clone jump station cache updates](protocol/characters.md#clone-jump-station-cache-updates)
+- [Owned ship-logo entitlements, November 29, 2026](protocol/characters.md#owned-ship-logo-entitlements-november-29-2026)
+- [Character equipped-title gateway read, November 29, 2026](protocol/characters.md#character-equipped-title-gateway-read-november-29-2026)
 - [Resident neural remaps](protocol/characters.md#resident-neural-remaps)
 - [Player-created portrait settings](protocol/characters.md#player-created-portrait-settings-november-12-2026)
 - [Universal native search](protocol/characters.md#universal-native-search-november-9-2026)
@@ -376,7 +378,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - <a id="persistent-unallocated-skill-points"></a>[Persistent unallocated skill points](protocol/characters.md#persistent-unallocated-skill-points)
 - [Skill-point queue call latency, November 13, 2026](protocol/characters.md#skill-point-queue-call-latency-november-13-2026)
 - [Free-point time estimates and silent activity rewards](protocol/characters.md#free-point-preview-and-silent-activity-refresh--november-11-2026)
-- <a id="persistent-learning-implants"></a>[Persistent learning implants](protocol/characters.md#persistent-learning-implants)
+- <a id="persistent-learning-implants"></a>[Persistent implants](protocol/characters.md#persistent-learning-implants)
 - <a id="persistent-cerebral-accelerators"></a>[Persistent cerebral accelerators](protocol/characters.md#persistent-cerebral-accelerators)
 - <a id="persistent-skill-extraction"></a>[Persistent skill extraction](protocol/characters.md#persistent-skill-extraction)
 - <a id="persistent-skill-injectors"></a>[Persistent skill injectors](protocol/characters.md#persistent-skill-injectors)

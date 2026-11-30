@@ -7,6 +7,7 @@ using Eden.Data.World.Fittings;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Propulsion;
 using Eden.Data.World.Skills;
+using Eden.Gameplay.Characters;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Defenses;
 using Eden.Gameplay.Dogma;
@@ -140,6 +141,29 @@ internal sealed partial record FittingCalculation(
             ))
             .ToArray();
         var locations = modules.Concat(charges).ToArray();
+        var implants = PilotImplantStore
+            .ActiveImplants(world, pilot.Id)
+            .Where(i => catalog.FittingType(i.TypeId)?.GroupId == ImplantRules.CyberimplantGroup)
+            .ToArray();
+        var implantAttributes = implants
+            .Select(i => i.TypeId)
+            .Distinct()
+            .ToDictionary(id => id, id => PilotFittingStore.ReadAttributes(catalog, id));
+        var implantLocations = implants
+            .Select(i =>
+            {
+                var attributes = implantAttributes[i.TypeId];
+                return new FittingLocation(
+                    new OwnedItem { Id = i.ItemId, TypeId = i.TypeId },
+                    catalog.FittingType(i.TypeId)!.GroupId,
+                    InventoryDefinitions
+                        .RequiredSkills.Select(p => attributes.GetValueOrDefault(p.Skill))
+                        .Where(v => v > 0)
+                        .Select(v => checked((int)v))
+                        .ToHashSet()
+                );
+            })
+            .ToArray();
         List<DogmaNode> nodes =
         [
             new(ship.Id, hullAttributes),
@@ -155,6 +179,7 @@ internal sealed partial record FittingCalculation(
         ];
         nodes.AddRange(loaded.Select(i => new DogmaNode(i.Id, chargeAttributes[i.TypeId])));
         nodes.AddRange(items.Select(i => new DogmaNode(i.Id, moduleAttributes[i.TypeId])));
+        nodes.AddRange(implants.Select(i => new DogmaNode(i.ItemId, implantAttributes[i.TypeId])));
         // Pinned IsOwnerModifiable excludes fitted modules. Pilot-owner modifiers
         // select loaded ammunition and explicit deployed-drone/fighter profiles.
         // Including modules lets mixed weapon/drone upgrades modify their own source bonuses.
@@ -550,6 +575,13 @@ internal sealed partial record FittingCalculation(
         {
             Add(ship.Id, modifier, true);
         }
+        foreach (var implant in implants)
+        {
+            foreach (var modifier in ImplantCatalog.Modifiers(catalog, implant.TypeId))
+            {
+                Add(implant.ItemId, modifier, false);
+            }
+        }
         List<(int Skill, PassiveModifier Modifier)> skillModifiers = [];
         // MiningRules owns work-skill yield. Astrogeology is also a direct barge
         // prerequisite and must not enter the hull graph as a second multiplier.
@@ -716,9 +748,11 @@ internal sealed partial record FittingCalculation(
         {
             IEnumerable<long> targets = modifier.Selector switch
             {
-                ModifierSelector.Group => locations.Where(m => m.GroupId == modifier.SelectionId).Select(m => m.Item.Id),
+                ModifierSelector.Group => (modifier.Domain == ModifierDomain.Character ? implantLocations : locations)
+                    .Where(m => m.GroupId == modifier.SelectionId)
+                    .Select(m => m.Item.Id),
                 ModifierSelector.RequiredSkill => locations
-                    .Where(m => m.RequiredSkills.Contains(modifier.SelectionId!.Value))
+                    .Where(m => modifier.SelectionId is int skill && m.RequiredSkills.Contains(skill))
                     .Select(m => m.Item.Id),
                 ModifierSelector.OwnerRequiredSkill => ownerTargets
                     .Where(m => m.RequiredSkills.Contains(modifier.SelectionId!.Value))

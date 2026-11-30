@@ -6,6 +6,7 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Characters/portrait_client.py" />
+    <EmbeddedResource Include="Characters/medal_rowset_client.py" />
     <EmbeddedResource Include="Flight/concord_overview_client.py" />
     <EmbeddedResource Include="Flight/npc_bounty_client.py" />
     <EmbeddedResource Include="Docking/presence_lists_client.py" />
@@ -35,6 +36,9 @@
     <Protobuf Include="Gateway/mercenary_den_activity.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/militia_faction.proto;Gateway/faction_activity.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/public_character.proto;Gateway/faction_activity.proto" ProtoRoot="Gateway" GrpcServices="None" />
+    <Protobuf Include="Gateway/character_title.proto;Gateway/character_title_requests.proto" ProtoRoot="Gateway" GrpcServices="None" />
+    <Protobuf Include="Gateway/shiptype_identifier.proto;Gateway/ship_logo_entitlements.proto" ProtoRoot="Gateway" GrpcServices="None" />
+    <Protobuf Include="Gateway/ship_*logo_entitlement.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/corporation_palette.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/ship_skin_*.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/semanticversion.proto;Gateway/celestial_resource_values.proto" ProtoRoot="Gateway" GrpcServices="None" />

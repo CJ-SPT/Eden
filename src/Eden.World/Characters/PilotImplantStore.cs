@@ -19,27 +19,20 @@ namespace Eden.World.Characters;
 [Injectable]
 internal sealed class PilotImplantStore(WorldDatabase database, PilotTrainingStore training) : IPilotImplants
 {
-    // Pinned typedogma: these five passive effects add the corresponding bonus
-    // attributes. Require the complete pure-learning profile; set/hardwiring
-    // effects must never be silently consumed without implementing their bonus.
-    private enum LearningEffect
-    {
-        Charisma = 302,
-        Memory = 304,
-        Intelligence = 306,
-        Willpower = 308,
-        Perception = 310,
-    }
-
-    internal static bool IsLearningEffects(IEnumerable<ClientTypedogmaDogmaEffectsItem> effects) =>
-        effects.Select(e => e.EffectID).ToHashSet().SetEquals(Enum.GetValues<LearningEffect>().Select(e => (long?)e));
-
     internal static SavedPilotImplant[] ActiveImplants(WorldAction world, long pilotId)
     {
         var body = world.Filter<SavedJumpClone>(clone => clone.PilotId == pilotId && clone.Active).SingleOrDefault();
         return body is null
             ? []
             : world.Filter<SavedPilotImplant>(implant => implant.CloneId == body.Id).OrderBy(implant => implant.Slot).ToArray();
+    }
+
+    internal static SavedPilotImplant[] ActiveImplants(WorldDbContext world, long pilotId)
+    {
+        var body = world.Set<SavedJumpClone>().SingleOrDefault(clone => clone.PilotId == pilotId && clone.Active);
+        return body is null
+            ? []
+            : world.Set<SavedPilotImplant>().Where(implant => implant.CloneId == body.Id).OrderBy(implant => implant.Slot).ToArray();
     }
 
     internal static ImplantSnapshot Read(WorldAction world, long pilotId)
@@ -62,25 +55,24 @@ internal sealed class PilotImplantStore(WorldDatabase database, PilotTrainingSto
         return WorldActionScope.Inspect(database, world => Read(world, pilotId), consistentFileRead: true);
     }
 
-    private static LearningImplant Profile(CatalogDbContext catalog, InventoryItem item)
+    private static ImplantProfile Profile(CatalogDbContext catalog, InventoryItem item)
     {
         var type = catalog.Read(CatalogData.Client.Types, (long)item.TypeId);
         var effects = catalog.Read(CatalogData.Client.Typedogma, (long)item.TypeId)?.DogmaEffects;
         if (
             item.CategoryId != (int)InventoryCategory.Implant
-            || item.GroupId != ImplantRules.LearningGroup
+            || item.GroupId is not (ImplantRules.LearningGroup or ImplantRules.CyberimplantGroup)
             || type?.Published != 1
             || effects is null
-            || !IsLearningEffects(effects.Value)
         )
         {
-            throw new InvalidDataException("Only published learning implants are supported. Hardwiring and set effects are unavailable.");
+            throw new InvalidDataException("Only published implants with a supported effect profile can be installed.");
         }
         var attributes = catalog.FittingAttributes(item.TypeId);
         double slot = attributes.GetValueOrDefault(DogmaAttributeId.ImplantSlot);
-        if (slot is < 1 or > 5 || slot != Math.Truncate(slot))
+        if (slot is < 1 or > ImplantRules.MaximumSlot || slot != Math.Truncate(slot))
         {
-            throw new InvalidDataException("Invalid learning implant slot.");
+            throw new InvalidDataException("Invalid implant slot.");
         }
         (DogmaAttributeId BonusAttribute, DogmaAttributeId CharacterAttribute)[] bonuses =
         [
@@ -91,16 +83,31 @@ internal sealed class PilotImplantStore(WorldDatabase database, PilotTrainingSto
             (DogmaAttributeId.WillpowerBonus, DogmaAttributeId.Willpower),
         ];
         var nonzero = bonuses.Where(a => attributes.GetValueOrDefault(a.BonusAttribute) != 0).ToArray();
-        if (nonzero.Length != 1)
+        if (nonzero.Length > 1 || (nonzero.Length == 1 && slot > 5))
         {
-            throw new InvalidDataException("Invalid learning implant bonuses.");
+            throw new InvalidDataException("Invalid implant attribute bonus.");
         }
-        double bonus = attributes[nonzero[0].BonusAttribute];
-        if (!double.IsFinite(bonus) || bonus != Math.Truncate(bonus) || bonus is < 1 or > ImplantRules.MaximumLearningBonus)
+        int bonus = 0;
+        DogmaAttributeId? characterAttribute = null;
+        if (nonzero.Length == 1)
         {
-            throw new InvalidDataException("Invalid learning implant bonus.");
+            double value = attributes[nonzero[0].BonusAttribute];
+            if (!double.IsFinite(value) || value != Math.Truncate(value) || value is < 1 or > ImplantRules.MaximumLearningBonus)
+            {
+                throw new InvalidDataException("Invalid implant attribute bonus.");
+            }
+            bonus = checked((int)value);
+            characterAttribute = nonzero[0].CharacterAttribute;
         }
-        return new(item.TypeId, checked((int)slot), nonzero[0].CharacterAttribute, checked((int)bonus));
+        if (item.GroupId == ImplantRules.LearningGroup && (nonzero.Length != 1 || !ImplantCatalog.IsLearningEffects(effects.Value)))
+        {
+            throw new InvalidDataException("Invalid learning implant profile.");
+        }
+        if (item.GroupId == ImplantRules.CyberimplantGroup && !ImplantCatalog.Supported(catalog, item.TypeId, attributes))
+        {
+            throw new InvalidDataException("This implant has unsupported dogma effects.");
+        }
+        return new(item.TypeId, checked((int)slot), characterAttribute, bonus);
     }
 
     internal static void Requirements(WorldAction world, CatalogDbContext catalog, Pilot pilot, int typeId)
@@ -185,7 +192,7 @@ internal sealed class PilotImplantStore(WorldDatabase database, PilotTrainingSto
                         CloneId = body.Id,
                         TypeId = profile.TypeId,
                         Slot = profile.Slot,
-                        Attribute = profile.Attribute,
+                        Attribute = profile.Attribute ?? ImplantRules.NoCharacterAttribute,
                         Bonus = profile.Bonus,
                     }
                 );

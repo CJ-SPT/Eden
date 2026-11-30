@@ -1,17 +1,22 @@
 using Eden.Gameplay.Corporations;
 using Eden.Protocol.Gateway;
+using Eden.Protocol.Gateway.CharacterTitles.Api;
 using Eden.Protocol.Gateway.Plans;
 using Eden.Protocol.Tests.PilotSessions;
 using Google.Protobuf;
 using Google.Protobuf.WellKnownTypes;
 using Microsoft.Extensions.DependencyInjection;
+using ShipLogoEntitlementRequest = Eden.Protocol.Gateway.ShipLogoEntitlements.GetAllRequest;
+using ShipLogoEntitlementResponse = Eden.Protocol.Gateway.ShipLogoEntitlements.GetAllResponse;
 
 namespace Eden.Protocol.Tests.Gateway;
 
 public sealed class GatewayRequestsTests
 {
     private const string PaletteApi = "type.googleapis.com/eve_public.cosmetic.corporation.palette.api.";
+    private const string CharacterTitleApi = "type.googleapis.com/eve_public.cosmetic.character.title.api.";
     private const string MercenaryDenActivityApi = "type.googleapis.com/eve_public.sovereignty.mercenaryden.activity.api.";
+    private const string ShipEntitlementApi = "type.googleapis.com/eve_public.entitlement.character.";
     private const string FreelanceApi = "type.googleapis.com/eve_public.freelance.project.api.";
 
     [Theory]
@@ -71,6 +76,75 @@ public sealed class GatewayRequestsTests
         var unsupported = gateway.Handle(request);
         Assert.Equal(501u, unsupported.StatusCode);
         Assert.Null(unsupported.Payload);
+    }
+
+    [Fact]
+    public void EquippedCharacterTitleReadReturnsAnExplicitEmptyState()
+    {
+        using TestWorld world = new();
+        var request = new Request
+        {
+            ApplicationInstanceUuid = ByteString.CopyFrom(Guid.NewGuid().ToByteArray()),
+            CorrelationUuid = ByteString.CopyFrom(Guid.NewGuid().ToByteArray()),
+            Payload = Any.Pack(new GetEquippedForCharacterRequest { Character = new() { Sequential = 90000004 } }),
+        };
+
+        var response = Response.Parser.ParseFrom(world.Services.GetRequiredService<GatewayRequests>().Handle(request).ToByteArray());
+        Assert.Equal(200u, response.StatusCode);
+        Assert.Equal(request.ApplicationInstanceUuid, response.ApplicationInstanceUuid);
+        Assert.Equal(request.CorrelationUuid, response.CorrelationUuid);
+        Assert.Equal(CharacterTitleApi + "GetEquippedForCharacterResponse", response.Payload.TypeUrl);
+        var equipped = response.Payload.Unpack<GetEquippedForCharacterResponse>();
+        Assert.True(equipped.NoTitle);
+        Assert.Null(equipped.Title);
+
+        request.Payload = new Any
+        {
+            TypeUrl = CharacterTitleApi + "GetEquippedForCharacterRequest",
+            Value = ByteString.CopyFrom(0x0a, 0xff),
+        };
+        Assert.Equal(400u, world.Services.GetRequiredService<GatewayRequests>().Handle(request).StatusCode);
+        request.Payload = Any.Pack(new GetEquippedForCharacterRequest());
+        Assert.Equal(400u, world.Services.GetRequiredService<GatewayRequests>().Handle(request).StatusCode);
+        request.AuthoritativeContext = new AuthoritativeContext
+        {
+            Identity = new ActiveIdentity { Character = new CharacterIdentifier { Sequential = 90000001 } },
+        };
+        var active = world.Services.GetRequiredService<GatewayRequests>().Handle(request);
+        Assert.Equal(200u, active.StatusCode);
+        Assert.True(active.Payload.Unpack<GetEquippedForCharacterResponse>().NoTitle);
+    }
+
+    [Fact]
+    public void OwnedShipLogoEntitlementReadReturnsAnEmptyAuthenticatedCollection()
+    {
+        using TestWorld world = new();
+        var gateway = world.Services.GetRequiredService<GatewayRequests>();
+        var request = new Request
+        {
+            ApplicationInstanceUuid = ByteString.CopyFrom(Guid.NewGuid().ToByteArray()),
+            CorrelationUuid = ByteString.CopyFrom(Guid.NewGuid().ToByteArray()),
+            AuthoritativeContext = new AuthoritativeContext
+            {
+                Identity = new ActiveIdentity { Character = new CharacterIdentifier { Sequential = 90000001 } },
+            },
+            Payload = Any.Pack(new ShipLogoEntitlementRequest()),
+        };
+
+        Assert.Equal(401u, gateway.Handle(request).StatusCode);
+        var response = Response.Parser.ParseFrom(gateway.Handle(request, 1000001).ToByteArray());
+        Assert.Equal(200u, response.StatusCode);
+        Assert.Equal(request.ApplicationInstanceUuid, response.ApplicationInstanceUuid);
+        Assert.Equal(request.CorrelationUuid, response.CorrelationUuid);
+        Assert.Equal(ShipEntitlementApi + "GetAllResponse", response.Payload.TypeUrl);
+        Assert.Empty(response.Payload.Unpack<ShipLogoEntitlementResponse>().Entitlements);
+        Assert.Empty(response.Payload.Value);
+
+        request.Payload = new Any { TypeUrl = ShipEntitlementApi + "GetAllRequest", Value = ByteString.CopyFrom(0x0a, 0xff) };
+        Assert.Equal(400u, gateway.Handle(request, 1000001).StatusCode);
+        request.Payload = Any.Pack(new ShipLogoEntitlementRequest());
+        request.AuthoritativeContext = null;
+        Assert.Equal(401u, gateway.Handle(request, 1000001).StatusCode);
     }
 
     [Theory]

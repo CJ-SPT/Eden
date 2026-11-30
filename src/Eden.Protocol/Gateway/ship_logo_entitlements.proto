@@ -1,0 +1,19 @@
+syntax = "proto3";
+package eve_public.entitlement.character;
+option csharp_namespace = "Eden.Protocol.Gateway.ShipLogoEntitlements";
+
+import "ship_alliancelogo_entitlement.proto";
+import "ship_corplogo_entitlement.proto";
+
+message GetAllRequest {}
+
+message GetAllResponse {
+  message Entitlement {
+    oneof logo {
+      .eve_public.entitlement.character.ship.corplogo.Identifier corporation_logo = 1;
+      .eve_public.entitlement.character.ship.alliancelogo.Identifier alliance_logo = 2;
+    }
+  }
+
+  repeated Entitlement entitlements = 1;
+}

@@ -68,6 +68,8 @@ public sealed class GatewayRequests(
                     : PersonalSkillPlanRequests.Read(type, payload, request.AuthoritativeContext, authenticatedAccount, personalSkillPlans)
             )
             ?? shipSkins?.Read(type, payload, request.AuthoritativeContext, authenticatedAccount)
+            ?? ShipLogoEntitlementRequests.Read(type, payload, request.AuthoritativeContext, authenticatedAccount)
+            ?? CharacterTitleRequests.Read(type, payload, request.AuthoritativeContext)
             ?? (plexVault is null ? null : PlexVaultLogRequests.Read(type, payload, authenticatedAccount, plexVault))
             ?? CorporationPaletteRequests.Read(type, payload, request.AuthoritativeContext, characters, corporations)
             ?? CelestialResourceRequests.Read(type, payload, celestialResources);

@@ -1,5 +1,6 @@
 using Eden.Gameplay.Docking;
 using Eden.Infrastructure.Registration;
+using Eden.Protocol.Development;
 using Eden.Protocol.Gateway;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
@@ -26,6 +27,7 @@ internal sealed class ShipCosmeticsHandler(IPilotShipSkinLicenses licenses, IPil
                     "GetLicencedSkins"
                     or "GetLicencedSkinsForShipType"
                     or "GetFirstPartySkinData"
+                    or "GiveSkin"
                     or "ActivateSkinLicense"
                     or "ApplySkinToShip"
                 )
@@ -51,6 +53,12 @@ internal sealed class ShipCosmeticsHandler(IPilotShipSkinLicenses licenses, IPil
                     licenseeId,
                     (int)skinId
                 ),
+                ("GiveSkin", [long skinId])
+                    when (context.Roles & (long)DeveloperCommands.WorldTools) != 0 && skinId is > 0 and <= int.MaxValue => GiveSkin(
+                    context,
+                    (int)skinId
+                ),
+                ("GiveSkin", _) => new PilotCallResult.Failure("GiveSkin requires development permissions and a valid skin ID."),
                 ("ActivateSkinLicense", [List<object?> items]) => Activate(context, items),
                 ("ApplySkinToShip", [long shipId, null]) when shipId > 0 => Apply(context, shipId, null),
                 ("ApplySkinToShip", [long shipId, long skinId]) when shipId > 0 && skinId is > 0 and <= int.MaxValue => Apply(
@@ -72,6 +80,16 @@ internal sealed class ShipCosmeticsHandler(IPilotShipSkinLicenses licenses, IPil
 
     private PilotCallResult Read(long licenseeId, int skinId) =>
         licenses.Read(licenseeId, skinId) is { } license ? new ShipSkinLicenseReply(license) : PilotCallResult.None;
+
+    private PilotCallResult GiveSkin(PilotCallContext context, int skinId)
+    {
+        long pilotId = context.Pilot.PilotId;
+        if (licenses.GivePermanent(pilotId, skinId))
+        {
+            context.Notifications.Add(new ShipSkinLicenseActivated(skinId, pilotId));
+        }
+        return PilotCallResult.None;
+    }
 
     private PilotCallResult Apply(PilotCallContext context, long shipId, int? skinId)
     {

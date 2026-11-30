@@ -1,6 +1,11 @@
+using System.Text.Json;
+using Eden.Data.Catalog;
+using Eden.Gameplay.Docking;
 using Eden.Gameplay.Flight;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
+using Eden.World.Catalog;
+using Eden.World.Storage;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Eden.Protocol.Tests.PilotSessions;
@@ -136,6 +141,78 @@ public sealed class ShipCosmeticsServiceTests
             var body = BlueRead.Tuple(BlueRead.Tuple(replies[index + 1].State, 14)[4], 1);
             AssertReply(reads[index].Method, BlueMarshal.Decode(BlueRead.Bytes(body[0])));
         }
+    }
+
+    [Fact]
+    public void GiveSkinRequiresDevelopmentRoleAndGrantsAnIdempotentPermanentLicense()
+    {
+        using TestWorld world = new(liveWorld: true);
+        var pilot = world.Store.FindPilot(1000001)!;
+        const int skinId = 9719;
+        using (CatalogDbContext catalog = new(new WorldDatabase(world.Path).CatalogPath, writable: true))
+        {
+            catalog.Add(
+                new SourceRecord
+                {
+                    Dataset = CatalogData.Client.Skins.Name,
+                    Key = JsonSerializer.Serialize(skinId.ToString()),
+                    Data = JsonSerializer.Serialize(
+                        new
+                        {
+                            skinID = skinId,
+                            types = new[] { pilot.ShipTypeId },
+                            isStructureSkin = false,
+                        }
+                    ),
+                }
+            );
+            catalog.SaveChanges();
+        }
+
+        using var scope = world.Services.CreateScope();
+        var router = scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
+        var licenses = scope.ServiceProvider.GetRequiredService<IPilotShipSkinLicenses>();
+        using PilotCallContext player = new(
+            1000001,
+            pilot.Account,
+            [pilot],
+            p => new(world.Store, p, TimeProvider.System, new(), world.Objects),
+            42,
+            SignedSettings.Empty
+        );
+        player.Select(pilot);
+        Assert.IsType<PilotCallResult.Failure>(Give(player, skinId));
+        Assert.Null(licenses.Read(pilot.PilotId, skinId));
+        Assert.Empty(player.Notifications);
+
+        using PilotCallContext developer = new(
+            1000001,
+            pilot.Account,
+            [pilot],
+            p => new(world.Store, p, TimeProvider.System, new(), world.Objects),
+            43,
+            SignedSettings.Empty
+        )
+        {
+            Roles = (long)PilotRole.Developer,
+        };
+        developer.Select(pilot);
+        var grant = Give(developer, skinId);
+        Assert.True(grant is PilotCallResult.Success, grant.ToString());
+        Assert.Equal(new ShipSkinLicense(skinId, null, false), licenses.Read(pilot.PilotId, skinId));
+        Assert.Single(developer.Notifications);
+        Assert.IsType<PilotCallResult.Failure>(Give(developer, skinId + 1));
+        Assert.IsType<PilotCallResult.Success>(Give(developer, skinId));
+        Assert.Single(developer.Notifications);
+
+        PilotCallResult Give(PilotCallContext context, int id) =>
+            router.Call(
+                context,
+                "shipCosmeticsMgr",
+                "GiveSkin",
+                BlueMarshal.Decode(BlueMarshal.Encode(new object?[] { (long)id })),
+                _ => { }
+            );
     }
 
     private static void AssertReply(string method, object? reply)

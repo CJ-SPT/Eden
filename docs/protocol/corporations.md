@@ -285,6 +285,11 @@ preserves medal art, award reasons, visibility and corporation attribution. The 
 the issuing corporation. The issuing connection receives the catalogue refresh event. Recipients get
 [medal award notifications](#medal-award-notifications).
 
+The reported Character Sheet crash occurs when `GetMedalScrollEntries` calls `FilterRowset.get(medalID)` without
+the default argument required by the client rowset method. The signed login adapter makes that default optional and
+returns `None` for a missing medal, preserving existing explicit-default behavior. The adapter is idempotent and
+installs on login; restart the host and fully reopen the client to receive it.
+
 Inert inspection of build **3662168**, archive SHA-256
 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`, confirmed the operations and quote flow in
 `medals.pyj`, the layered ribbon and medal triples in `medalribbonranks.pyj` and the statuses and journal references in
@@ -292,6 +297,12 @@ Inert inspection of build **3662168**, archive SHA-256
 `a9ef788e32125b80e5725d00c919bf837365cb5187954c93068f765cb8212d6a`) for client row shapes.
 [CCP Quantum Rise patch notes](https://www.eveonline.com/news/view/patch-notes-for-quantum-rise-1) ·
 [UniWiki Managing corporation members](https://wiki.eveuniversity.org/Managing_corporation_members#Decorations)
+
+### Character Sheet rowset compatibility correction
+
+`FullyQualifiedName=Eden.Protocol.Tests.PilotSessions.MedalRowsetClientTests.SignedLoginInstallsOptionalFilterRowsetDefaultWithoutChangingExplicitDefaults`
+passed. It exercises missing and explicit defaults and verifies that repeated login-expression evaluation does not stack wrappers.
+Live client acceptance was not performed.
 
 ### Automated validation
 

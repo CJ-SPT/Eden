@@ -254,7 +254,7 @@ public sealed class SavedPilotImplant
     public DogmaAttributeId Attribute { get; set; }
     public int Bonus { get; set; }
 
-    public InstalledImplant Snapshot() => new(ItemId, CloneId, new(TypeId, Slot, Attribute, Bonus));
+    public InstalledImplant Snapshot() => new(ItemId, CloneId, new(TypeId, Slot, Bonus == 0 ? null : Attribute, Bonus));
 }
 
 public sealed class SavedPilotNote

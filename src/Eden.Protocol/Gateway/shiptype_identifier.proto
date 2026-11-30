@@ -1,0 +1,7 @@
+syntax = "proto3";
+package eve_public.shiptype;
+option csharp_namespace = "Eden.Protocol.Gateway.ShipTypes";
+
+message Identifier {
+  uint32 sequential = 1;
+}

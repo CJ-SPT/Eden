@@ -26,6 +26,9 @@ public sealed class CharacterPortraitTests
             new()
             {
                 ["appearance"] = new PaperDollRow(Row("AppearanceRow"), [0.375d]),
+                ["muscularshape"] = null,
+                ["shapeWeights"] = new Dictionary<string, object?> { ["muscularshape"] = null },
+                ["sculpts"] = new List<object?> { new PaperDollRow(Row("SculptingRow"), [1L, null, 0.2d, null]) },
                 ["modifiers"] = new List<object?>
                 {
                     new PaperDollRow(Row("ModifierRow"), [10L, 60L, null]),
@@ -37,6 +40,9 @@ public sealed class CharacterPortraitTests
             new()
             {
                 ["appearance"] = new PaperDollRow(Row("AppearanceRow"), [0.375d]),
+                ["muscularshape"] = 0d,
+                ["shapeWeights"] = new Dictionary<string, object?> { ["muscularshape"] = 0d },
+                ["sculpts"] = new List<object?> { new PaperDollRow(Row("SculptingRow"), [1L, 0d, 0.2d, 0d]) },
                 ["modifiers"] = new List<object?>
                 {
                     new PaperDollRow(Row("ModifierRow"), [10L, 60L, 0L]),

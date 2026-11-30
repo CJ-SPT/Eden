@@ -10,6 +10,8 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 - [Docked progression items and skill queue refresh](#docked-progression-items-and-skill-queue-refresh)
 - [Clone jump station cache updates](#clone-jump-station-cache-updates)
+- [Owned ship-logo entitlements, November 29, 2026](#owned-ship-logo-entitlements-november-29-2026)
+- [Character equipped-title gateway read, November 29, 2026](#character-equipped-title-gateway-read-november-29-2026)
 - [World skill training speed, November 21, 2026](#world-skill-training-speed-november-21-2026)
 - [Ship Tree recent-skill lookup, November 15, 2026](#ship-tree-recent-skill-lookup-november-15-2026)
 
@@ -47,7 +49,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Persistent account redemption](#persistent-account-redemption)
 - [Direct Expert System redemption](#direct-expert-system-redemption)
 - [Persistent unallocated skill points](#persistent-unallocated-skill-points)
-- [Persistent learning implants](#persistent-learning-implants)
+- [Persistent implants](#persistent-learning-implants)
 - [Persistent cerebral accelerators](#persistent-cerebral-accelerators)
 - [Persistent skill extraction](#persistent-skill-extraction)
 - [Persistent skill injectors](#persistent-skill-injectors)
@@ -77,6 +79,41 @@ EVE.js 261108.1 returns the same queue and balance tuple in `skillMgrService.js`
 (SHA-256 `68f27ea25720dbace4bbd9787afb0d0a5d52ef7c3859c986eb98dedef49d27f9`) includes the matching
 `InjectImplant` and `UseBooster` calls. The resident regressions check hangar ownership and item consumption,
 and the selected-session regression checks the removal notification and subsequent poll.
+
+## Character equipped-title gateway read, November 29, 2026
+
+The client requests `eve_public.cosmetic.character.title.api.GetEquippedForCharacterRequest` while caching a
+character's equipped title. Eden does not persist character titles, so this read now returns
+`GetEquippedForCharacterResponse` with `no_title = true`; it does not invent an equipped title or make title
+ownership, equip, or revoke operations appear supported. A request may name a character directly or use the
+active character from its authoritative context. Malformed requests and requests without either target are
+rejected as bad requests.
+
+**Automated validation.** `Eden.Protocol.Tests.Gateway.GatewayRequestsTests.EquippedCharacterTitleReadReturnsAnExplicitEmptyState`
+passed. It verifies the native response type, explicit empty state, request identity, malformed protobuf and missing target.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.
+
+## Owned ship-logo entitlements, November 29, 2026
+
+The Character Sheet emblems panel requests `eve_public.entitlement.character.GetAllRequest` through the public
+gateway. Eden does not currently store corporation/alliance ship-logo entitlements, so this authenticated
+character-scoped read returns a typed `GetAllResponse` with an empty `entitlements` list instead of HTTP 501.
+It does not infer logo entitlements from ship SKIN licenses or add grant/revoke behavior. Missing account or
+active-character context is unauthorized; malformed protobuf is rejected.
+
+EVE.js `evermarksGatewayService.js` and `evermarksGatewayProto.js` at commit
+`a57aa32437710af8e2eb2e1360fbc88b8b65c42f` confirm the request and response type, repeated entitlement field,
+and corporation/alliance logo variants.
+
+**Automated validation.** `Eden.Protocol.Tests.Gateway.GatewayRequestsTests.OwnedShipLogoEntitlementReadReturnsAnEmptyAuthenticatedCollection`
+checks the exact response type and payload, empty list, authentication/context requirements and malformed input.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.
 
 ## World skill training speed, November 21, 2026
 
@@ -362,7 +399,7 @@ New regression cases cover docked and in-space reads, selection gating, the list
 
 ## Personalization SKIN license reads, November 8, 2026
 
-The maintainer's Personalization screenshot reports the missing `shipCosmeticsMgr.GetLicencedSkins` call. The pinned remote API uses **Licenced** while the local `cosmeticsSvc` wrapper uses **Licensed**. A selected-pilot `ShipCosmeticsHandler` now owns the collection read and related per-hull/license-detail reads. Eden currently has no saved activated SKIN entitlements, so the replies expose an empty owned collection without granting licenses or suppressing the client's static catalog.
+The maintainer's Personalization screenshot reports the missing `shipCosmeticsMgr.GetLicencedSkins` call. The pinned remote API uses **Licenced** while the local `cosmeticsSvc` wrapper uses **Licensed**. A selected-pilot `ShipCosmeticsHandler` owns the collection, per-hull and license-detail reads. For pilots without saved entitlements, these reads return an empty owned collection without suppressing the client's static catalog. `shipCosmeticsMgr.GiveSkin(skinID)` is also supported for WorldMod/GameMasterLow roles: it grants an idempotent permanent entitlement for a catalogued non-structure ship skin and sends `OnSkinLicenseActivated`; ordinary players are rejected.
 
 | Native call | Arguments | Reply |
 | --- | --- | --- |
@@ -634,7 +671,7 @@ regression checks both station IDs alongside the existing ship replacement and l
 
 ## Persistent personal jump clones
 
-Replaced the permanent empty `jumpCloneSvc.GetCloneState()` with per-pilot installed bodies and the last cross-station jump time. `clones` remains a native rowset with `jumpCloneID`, `locationID` and Unicode `cloneName`; `implants` retains its empty `jumpCloneID`/`typeID` rowset because implant installation is not implemented. No clone receives fabricated implants. This was the original empty-body milestone; [learning implants are now implemented](#persistent-learning-implants). Names up to **100 characters** and body identities persist when jumping into and later leaving a body. Several bodies may share one NPC station, following [CCP's March 2021 change](https://www.eveonline.com/news/view/quality-of-life-updates).
+Replaced the permanent empty `jumpCloneSvc.GetCloneState()` with per-pilot installed bodies and the last cross-station jump time. `clones` remains a native rowset with `jumpCloneID`, `locationID` and Unicode `cloneName`; `implants` returns the body's installed `jumpCloneID`/`typeID` rows. No clone receives fabricated implants. Names up to **100 characters** and body identities persist when jumping into and later leaving a body. Several bodies may share one NPC station, following [CCP's March 2021 change](https://www.eveonline.com/news/view/quality-of-life-updates).
 
 Inert inspection of the pinned `clonejumpsvc.pyj`, `jumpClonesPanel.pyj` and station `base.pyj` establishes these RPCs: `GetPriceForClone()`, `ValidateInstallJumpClone()`, `InstallCloneInStation()`, `SetJumpCloneName(cloneID, name)`, `DestroyInstalledClone(cloneID)` and `CloneJump(destinationLocationID, cloneID, quotedCost, confirmed)`. Preflight returns the pinned localization label or label/arguments tuple for missing skill/capacity; station availability is independently checked, and installation revalidates everything. Both installation and activation charge **900,000 ISK**, from `appConst.costJumpClone`. Native wallet journal types are installation **55** and activation **128**. Charges, balance, body changes, cooldown and capsule replacement commit together. Destroying an installed body never refunds its fee. Malformed arguments, foreign/active/deleted bodies, stale capsules, forged destinations or fees, inadequate funds and jumps in space fail without changing saved state.
 
@@ -828,11 +865,13 @@ world-owner and session-tick latency.
 The [November 13 follow-up replay](performance.md#skill-point-and-market-call-latency-november-13-2026) covers queue
 saves and fitted weapon notifications on a copied world.
 
-## Persistent learning implants
+<a id="persistent-learning-implants"></a>
+
+## Persistent implants
 
 Inert inspection of build **3662168** `skillsvc.pyj`, `godma.pyj`, `menuSvcExtras/invItemFunctions.pyj`, `menucheckers/itemCheckers.pyj`, `charsheet/implantsBoostersPanel.pyj` and `entries/implant.pyj` establishes the native path. Plug In calls `godma.GetDogmaLM().InjectImplant(itemID)`; Unplug calls `DestroyImplant(itemID)` after the client's destructive-action confirmation. Both operations are owned by `dogmaIM`. Bound `@skills.GetImplants()` returns an item-ID dictionary whose values expose `itemID` and `typeID`. `OnServerImplantsChanged` accepts no arguments; it forces `GetCharacterAttributes(True)`, which in turn refreshes both implant and booster caches, then scatters local implant/queue events. Eden sends that notification together with effective character-attribute changes and rebased queue timestamps.
 
-The pinned catalog has **25 published Cyber Learning types** in group **745**, covering slots **1–5** and bonuses **+1 through +5**. Nine additional group members are unpublished and remain rejected. The installation adapter requires the pure learning effects **302/304/306/308/310**, mapped by pinned effect modifier records to charisma/memory/intelligence/willpower/perception bonus attributes **175/177/176/179/178**. Implantness **331** determines the slot. Gameplay rules enforce the slot/attribute pairing, a single occupant per slot, and effective skill requirements. Native character attributes and initial pilot dogma include the active body's bonuses; neural remaps retain only the base 99-point allocation. [CCP's implant description](https://support.eveonline.com/hc/en-us/articles/211314069-Implants) confirms learning slots, set/hardwiring distinctions and permanent destruction on unplugging. Hardwiring and set profiles explicitly fail before consuming an item; their additional effects are not implemented.
+The pinned catalog has **25 published Cyber Learning types** in group **745**, covering slots **1–5** and bonuses **+1 through +5**. Nine additional group members are unpublished and remain rejected. The installation adapter requires the pure learning effects **302/304/306/308/310**, mapped by pinned effect modifier records to charisma/memory/intelligence/willpower/perception bonus attributes **175/177/176/179/178**. Implantness **331** determines the slot. Group **300** profiles support slots **1–10**, optional character-attribute bonuses in slots **1–5**, and catalog passive dogma modifiers when every effect is represented by the supported modifier operations and selectors. Gameplay rules enforce slot/attribute pairing, one occupant per slot, and effective skill requirements. Native character attributes and initial pilot dogma include active-body learning bonuses; remaps retain only the base 99-point allocation. Active-clone implants are dogma sources in both cold and resident fit calculations: ship-domain required-skill modifiers target fitted location items, and character-domain group modifiers target active implants. Set effects therefore follow their catalog modifier definitions; unsupported profiles fail before consuming an item. [CCP's implant description](https://support.eveonline.com/hc/en-us/articles/211314069-Implants) and the [EVE University implant guide](https://wiki.eveuniversity.org/Implants) describe slots, hardwirings, sets and destruction on unplugging. The ESI [Dogma reference](https://docs.esi.evetech.net/docs/dogma.html) documents catalog modifier structure.
 
 Installation consumes one owned implant from the current ship's ordinary cargo, including in space, or the current docked NPC-station hangar. Foreign, remote, inaccessible, singleton, missing, unpublished and unsupported items fail without changing inventory, skills, queues or clone state. A one-unit stack retains its identity as the installed implant; splitting a larger stack allocates a new identity. Installed IDs participate in the inventory/ship allocator's retained high-water mark, including after unplugging. Skill eligibility uses catalog requirements and the account's effective Alpha caps. Previously installed Omega implants keep their bonuses after lapse, matching [CCP's Alpha/Omega implant rules](https://support.eveonline.com/hc/en-us/articles/213811425-Alpha-Clones-and-Omega-Clone-lapsing-Quick-Facts).
 
@@ -1185,6 +1224,13 @@ The native queue uses five requests per batch, deduplicates character/size work,
 `CharacterPortraitHandler` owns authenticated public single/batch appearance and portrait-settings reads, including before selection. Batches reject malformed IDs, extra arguments/keywords and more than 100 entries before loading saved data; duplicate IDs produce one dictionary entry. Unknown/deleted characters are omitted from batch replies and yield None/empty settings for single reads. The only pre-selection public-profile exception is `charMgr.GetPublicInfo` for the authenticated account's roster, which the portrait queue requires. Other public services retain selection gating, and biography writes still require a selected pilot.
 
 Saved creator appearances and settings retain their exact Blue forms across reopen. Pilots without creator data receive a stable native catalog doll of the same bloodline and gender, selected by ascending NPC identity. This is an Eden fallback policy, not a reconstruction of a missing player-authored portrait. Default dolls are shared for one immutable catalog generation and reads never rewrite saved appearance data. NPC portraits use the client's own static appearance and settings. No image server, network portrait download, world migration or separately installed client package is required. Restart the server and fully close/reopen the client to receive the adapter. A silhouette can remain visible during the first asynchronous render; native performance and visual presentation remain live-unverified.
+
+The client preview crashes in `ConvertWeightKeyValue` when a saved `SculptingRow` has a null weight such as
+`weightUpDown`; the client calls `abs()` on each sculpt weight. `CharacterPortraitHandler` converts null sculpt
+weights and null shape-named weights to neutral `0.0` in renderer replies. Saved appearance bytes and unrelated null
+fields remain unchanged.
+
+**Automated validation.** `FullyQualifiedName~CharacterPortraitTests` passed **4 tests**; the pinned-Python adapter test was skipped because `EDEN_TEST_CLIENT_ROOT` was unset. The portrait batch regression verifies null `SculptingRow` weights become zero in the reply while saved appearance bytes remain unchanged. Live rendering was not performed.
 
 References: [EVE University Character Creator](https://wiki.eveuniversity.org/Character_Creator) describes selected portrait poses, backgrounds and lighting; [EVE image service](https://developers.eveonline.com/docs/services/image-server/) documents externally hosted character images. Consulted [Carbon Blue Marshal.cpp at fcbf0c2e7f092568adb82edb7b8fb97df75ad4ae](https://github.com/carbonengine/blue/blob/fcbf0c2e7f092568adb82edb7b8fb97df75ad4ae/src/Marshal.cpp) against the existing KeyVal, NEWOBJ named-row, list, dictionary and None adapters; no Blue codec or rendering-engine change was required.
 
