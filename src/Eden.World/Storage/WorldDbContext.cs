@@ -359,6 +359,8 @@ public sealed partial class WorldDbContext(string path) : DbContext
         model.Entity<SavedAgentContact>().HasOne<Pilot>().WithMany().HasForeignKey(contact => contact.PilotId);
         model.Entity<SavedHomeStation>().ToTable("WorldHomeStation").HasKey(home => home.PilotId);
         model.Entity<SavedHomeStation>().HasOne<Pilot>().WithMany().HasForeignKey(home => home.PilotId);
+        model.Entity<SavedHomeStation>().HasIndex(home => home.StationId);
+        model.Entity<SavedHomeStation>().Property(home => home.IsFallback).HasDefaultValue(false);
         model.Entity<SavedHomeStationPayment>().ToTable("WorldHomeStationPayment").HasKey(payment => payment.Id);
         model.Entity<SavedHomeStationPayment>().HasOne<Pilot>().WithMany().HasForeignKey(payment => payment.PilotId);
         model.Entity<SavedHomeCloneTransfer>().ToTable("WorldHomeCloneTransfer").HasKey(transfer => transfer.Id);

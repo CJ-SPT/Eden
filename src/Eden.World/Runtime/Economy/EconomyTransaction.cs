@@ -144,6 +144,14 @@ internal sealed partial class EconomyTransaction(
     internal Eden.Gameplay.Characters.IJumpCloneLossEvents? JumpCloneLossEvents => owner?.JumpCloneLossEvents;
     internal IReadOnlyList<Eden.Gameplay.Capsuleers.SelectedHumanPilot> SelectedHumanPilots => owner?.CapsuleerActivity.Read().Pilots ?? [];
 
+    internal void HomeStationMovedFromStructure(long pilotId)
+    {
+        if (owner?.HomeStationMoveEvents is { } events)
+        {
+            AfterCommit(() => events.Publish(pilotId));
+        }
+    }
+
     internal override bool TetherProtected(long ship, long now)
     {
         if (Set<Eden.Data.World.Structures.SavedPilotTether>().Find(ship) is null)

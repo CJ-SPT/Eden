@@ -117,11 +117,23 @@ internal sealed class AccountRedemptionStore(WorldDatabase database, TimeProvide
     public RedeemResult Claim(long accountId, long pilotId, IReadOnlyList<RedeemSelection> tokens, bool useHomeStation)
     {
         RedemptionRules.CheckBatch(tokens.Select(t => t.TokenId).ToArray());
-        using WorldActionScope transaction = new(database, new(pilots: [pilotId]));
+        using WorldActionScope transaction = new(
+            database,
+            new(pilots: [pilotId]),
+            useHomeStation
+                ? world =>
+                    new(
+                        pilots: [pilotId],
+                        systems: world.Set<SavedHomeStation>().Find(pilotId) is { } home && world.Structure(home.StationId) is { } structure
+                            ? [structure.SystemId]
+                            : []
+                    )
+                : null
+        );
         var world = transaction.World;
         var pilot = Pilot(world, accountId, pilotId);
         using CatalogDbContext catalog = new(database.CatalogPath);
-        int? destination = null;
+        long? destination = null;
         bool destinationResolved = false;
         long now = Now;
         List<RedeemedItem> items = [];
@@ -204,7 +216,7 @@ internal sealed class AccountRedemptionStore(WorldDatabase database, TimeProvide
             if (!destinationResolved)
             {
                 destination =
-                    useHomeStation ? PilotHomeStationStore.Read(world, catalog, pilot).Id
+                    useHomeStation ? PilotHomeStationStore.Read(world, catalog, pilot, now).Id
                     : pilot.ActiveShip is { Position: null, StructureId: null } ship ? ship.StationId
                     : null;
                 destinationResolved = true;
@@ -214,7 +226,7 @@ internal sealed class AccountRedemptionStore(WorldDatabase database, TimeProvide
                 errors.Add(new(token.Id, token.TypeId, "Dock the destination pilot or choose its home station."));
                 continue;
             }
-            int station = token.StationId ?? destination.Value;
+            long station = token.StationId is int fixedStation ? fixedStation : destination.Value;
             InventoryItem snapshot;
             OwnedItem item = new()
             {
@@ -228,7 +240,10 @@ internal sealed class AccountRedemptionStore(WorldDatabase database, TimeProvide
             try
             {
                 CheckType(catalog, token.TypeId);
-                CheckStation(catalog, station);
+                if (!useHomeStation || token.StationId.HasValue)
+                {
+                    CheckStation(catalog, checked((int)station));
+                }
                 snapshot = PilotInventoryStore.Read(catalog, item);
             }
             catch (InvalidDataException error)

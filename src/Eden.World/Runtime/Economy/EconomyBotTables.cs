@@ -707,16 +707,17 @@ internal sealed partial class ResidentEconomy
             new EconomyTable<Eden.Data.World.Characters.SavedHomeStation, EconomySavedHomeStation>(
                 "WorldHomeStation",
                 row => new(row.PilotId),
-                row => new(row.PilotId, row.StationId, row.NextRemoteChange),
+                row => new(row.PilotId, row.StationId, row.NextRemoteChange, row.IsFallback),
                 state => new Eden.Data.World.Characters.SavedHomeStation
                 {
                     PilotId = state.PilotId,
                     StationId = state.StationId,
                     NextRemoteChange = state.NextRemoteChange,
+                    IsFallback = state.IsFallback,
                 },
                 ProjectSavedHomeStation,
-                "PilotId,StationId,NextRemoteChange",
-                reader => new(reader.GetInt64(1), reader.GetInt32(2), reader.IsDBNull(3) ? null : reader.GetInt64(3)),
+                "PilotId,StationId,NextRemoteChange,IsFallback",
+                reader => new(reader.GetInt64(1), reader.GetInt64(2), reader.IsDBNull(3) ? null : reader.GetInt64(3), reader.GetBoolean(4)),
                 state => new(state.PilotId),
                 indexes: [new("PilotId", row => row.PilotId), new("StationId", row => row.StationId)],
                 primaryColumn: "PilotId"

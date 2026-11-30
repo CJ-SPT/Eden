@@ -24,7 +24,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = StructureCloneFeeSchema.Version;
+    internal const int CurrentVersion = HomeStationSchema.StructureVersion;
 
     public static void Open(
         WorldDbContext world,
@@ -76,6 +76,10 @@ internal static class WorldMigration
         if (version < HomeStationSchema.RemoteOfficeVersion)
         {
             HomeStationSchema.UpgradeRemoteOffice(world);
+        }
+        if (version < HomeStationSchema.StructureVersion)
+        {
+            HomeStationSchema.UpgradeStructureHomes(world);
         }
         if (version < PlexVaultSchema.BalanceVersion)
         {

@@ -48,31 +48,15 @@ internal sealed class PilotLossSettlement(PilotTrainingStore training, IShipLoot
                 []
             );
         }
-        var home = PilotHomeStationStore.Read(world, catalog, pilot);
+        var home = PilotHomeStationStore.Read(world, catalog, pilot, now);
         var previous = PilotFleetStore.Read(catalog, old);
-        var type = catalog.RequireItem(FleetDefinitions.CapsuleType);
-        if (type.GroupId != FleetDefinitions.CapsuleGroup)
-        {
-            throw new InvalidDataException("The catalog has no supported replacement capsule.");
-        }
         var items = ShipStoragePersistence.Contents(world, pilot.Id, shipId);
         var implants = PilotImplantStore.ActiveImplants(world, pilot.Id);
         var lostItems = PilotInteractionHistoryStore
             .LostItems(shipId, items, new HashSet<long>())
             .Concat(implants.Select(i => new CombatLostItem(i.TypeId, (int)InventoryFlag.Implant, true, 0, 1, [])))
             .ToArray();
-        var replacement = world
-            .Ships.Add(
-                new Ship
-                {
-                    Id = InventoryPersistence.NextId(world),
-                    OwnerId = pilot.Id,
-                    TypeId = type.Id,
-                    StationId = home.Id,
-                    Name = type.Name,
-                }
-            )
-            .Entity;
+        var replacement = PilotHomeStationStore.ReplacementCapsule(world, catalog, pilot, home);
         world.Add(
             new ShipLoss
             {

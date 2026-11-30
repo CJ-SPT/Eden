@@ -1,10 +1,9 @@
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Inventory;
-using Eden.Gameplay.Market;
 
 namespace Eden.Gameplay.Characters;
 
-public sealed record HomeStation(int Id, int TypeId, int SystemId, bool IsFallback = false);
+public sealed record HomeStation(long Id, int TypeId, int SystemId, bool IsFallback = false);
 
 public enum HomeStationError
 {
@@ -28,8 +27,6 @@ public sealed class HomeStationRemoteValidationException(IReadOnlyList<HomeStati
     public IReadOnlyList<HomeStationError> Errors { get; } = errors;
 }
 
-public sealed record HomeStationChange(HomeStation Station, long BalanceCents);
-
 public sealed record HomeStationPayment(
     long Id,
     long PilotId,
@@ -47,14 +44,18 @@ public interface IPilotHomeStation
     HomeStation Read(long pilotId);
     IReadOnlyList<HomeStationCandidate> Candidates(long pilotId);
     long? NextRemoteChange(long pilotId);
-    HomeStationChange Set(long pilotId, int stationId, bool allowRemote);
+    HomeStation Set(long pilotId, long stationId, bool allowRemote);
     HomeCloneTransfer SelfDestruct(long pilotId, long expectedShipId);
+}
+
+public interface IHomeStationMoveEvents
+{
+    void Publish(long pilotId);
 }
 
 public static class HomeStationRules
 {
-    // CCP's Rhea clone change established a 100,000 ISK home relocation fee.
-    public const long RelocationFeeCents = 100_000 * MarketDefinitions.CentsPerIsk;
+    // Retained for existing Clone Transfer journal entries. CCP removed the relocation fee in 19.01.
     public const long FirstJournalId = 10_000_000_000_000;
     public const int PochvenRegion = 10000070;
     public const int FirstWormholeSystem = 31000000;
@@ -63,7 +64,13 @@ public static class HomeStationRules
     // Build 3662168 homestation.const uses timedelta(days=365).
     public const long RemoteChangeCooldownTicks = 365 * TimeSpan.TicksPerDay;
 
-    public static IReadOnlyList<HomeStationError> Errors(int stationId, int homeId, int systemId, int regionId, bool remoteCooldown = false)
+    public static IReadOnlyList<HomeStationError> Errors(
+        long stationId,
+        long homeId,
+        int systemId,
+        int regionId,
+        bool remoteCooldown = false
+    )
     {
         List<HomeStationError> errors = [];
         if (stationId == homeId)
@@ -83,15 +90,6 @@ public static class HomeStationRules
             errors.Add(HomeStationError.RemoteCooldown);
         }
         return errors;
-    }
-
-    public static long Pay(long balance)
-    {
-        if (balance < RelocationFeeCents)
-        {
-            throw new InvalidDataException("You need 100,000 ISK to change your home station.");
-        }
-        return balance - RelocationFeeCents;
     }
 
     public static void CheckSelfDestruct(bool docked, bool capsule, bool atHome)

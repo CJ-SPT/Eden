@@ -11,6 +11,7 @@ using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Structures;
 using Eden.World.Calendar;
 using Eden.World.Catalog;
+using Eden.World.Characters;
 using Eden.World.Combat;
 using Eden.World.Inventory;
 using Eden.World.Runtime.Economy;
@@ -29,7 +30,7 @@ internal static class StructureDeparture
         List<CombatLostItem>? warReportItems = null
     )
     {
-        if (world is not EconomyTransaction)
+        if (world is not EconomyTransaction transaction)
         {
             throw new InvalidOperationException("Structure departures require the resident world.");
         }
@@ -51,6 +52,7 @@ internal static class StructureDeparture
             || destroyed && StructureRules.AbandonmentDeadline(structure.TypeId, structure.LowPowerAt, structure.AbandonAt) <= now;
         AssetSafetyStore.RelocateDelivered(world, catalog, structure, now, eject);
         StructureCloneFees.RemoveClones(world, structure.Id);
+        PilotHomeStationStore.MoveFromStructure(transaction, catalog, structure.Id);
         foreach (var squadron in world.Filter<WorldDrone>(row => row.ControllerShipId == structure.Id && row.SystemId != null).ToArray())
         {
             if (world.Set<OwnedItem>().Find(squadron.ItemId) is { } item)

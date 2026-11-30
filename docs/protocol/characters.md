@@ -49,6 +49,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Persistent task tracking](#persistent-task-tracking)
 - [Persistent home stations and docked clone transfer](#persistent-home-stations-and-docked-clone-transfer)
 - [Remote home station selection at corporation offices](#remote-home-station-selection-at-corporation-offices)
+- [Upwell home stations](#upwell-home-stations)
 - [Catalog agent directory and saved agents](#catalog-agent-directory-and-saved-agents)
 - [Persistent personal jump clones](#persistent-personal-jump-clones)
 - [Upwell jump clone bays](#upwell-jump-clone-bays)
@@ -701,6 +702,8 @@ Final filter `FullyQualifiedName~TaskTracking|FullyQualifiedName~Eden.Protocol.T
 
 ## Persistent home stations and docked clone transfer
 
+The following record describes the original NPC rollout and its historical fees. [Current home station rules](#upwell-home-stations)
+
 The old `home_station.get_home_station()` compatibility reply used `DockedPilot.StationId`, which describes the ship's current/last docked station. Travelling therefore changed the reported medical home without an explicit selection. Eden now keeps the medical home separately from the active ship's docking reference. New characters save their initial school spawn as home. Version-44 saves have no historical medical-home record, so the upgrade captures each pilot's active ship's last station once; later travel/reopen never rewrites it.
 
 Build **3662168** `homestation/client/service.pyj` confirms `get_home_station()` returns KeyVal fields `id`, `type_id`, `solar_system_id` and `is_fallback`. `get_home_station_candidates()` returns a list with `id`, `type_id`, `solar_system_id`, `is_current_station`, `is_school_hq` and numeric `errors`. `set_home_station(stationID, allowRemote)` takes two positional arguments. A successful change sends `OnHomeStationChanged(newID)`, whose native listener clears cached home/candidate data. Eden also sends the wallet balance notification after the committed fee. Same-home requests fail without a second debit. An invalid saved destination falls back to the school HQ with `is_fallback=True`; selecting a valid destination repairs the saved choice.
@@ -720,6 +723,9 @@ World version **45** adds `WorldHomeStation`, `WorldHomeStationPayment` and `Wor
 **Optional maintainer checks.** Change home to a school HQ or current station and reconnect to inspect the home and wallet debit. From a docked capsule elsewhere, confirm the home-panel transfer and destination hangar. Native rendering and interaction remain unverified.
 
 ## Remote home station selection at corporation offices
+
+The following record describes the original corporation office rollout and its historical fees.
+[Current home station rules](#upwell-home-stations)
 
 Members of an active player corporation can select an NPC station where the corporation rents an office. The existing
 candidate list reads current membership and leases from the resident world. Cancelling a lease removes the station from
@@ -755,6 +761,57 @@ build reported zero warnings or errors. Results are in `artifacts/feature-tests/
 
 **Optional maintainer checks.** With a rented NPC office away from your current station, use Character Sheet → Home Station.
 Confirm the remote change and check the countdown and Clone Transfer wallet entry after reconnecting.
+
+## Upwell home stations
+
+The Home Station panel accepts an eligible Upwell structure while the pilot is docked there. The structure needs no Clone
+Bay, and changing home is free at both NPC stations and structures. Wallet history displays earlier Clone Transfer
+debits. The current dock and school HQ bypass the 365-day cooldown for NPC corporation offices. Home Station uses
+the structure's full item ID. CCP added free relocation and home redemption in version 19.01.
+[CCP 19.01 notes](https://www.eveonline.com/news/view/patch-notes-version-19-01) ·
+[EVE University Home Station](https://wiki.eveuniversity.org/Home_Station)
+
+Build **3662168** `homestation/session.py:17–26` (`5570fcb693ee`) bases local eligibility on `stationid` or `structureid`
+and excludes pilots controlling the structure. `homestation/validation.py:30–35` (`97ce3dd23a04`) defines the current-dock
+and school exemptions. `homestation/client/service.py:164–172` (`1b1d9fde421e`) handles `OnHomeStationChanged(id)`
+and zero-argument `OnHomeStationMovedFromStructure()`. The fallback text in `homestation/client/ui/page/home.py:172–173`
+(`f873607c0140`, label **574702**) names the school HQ as the temporary home until another selection. Local EVE.js
+**261108.1** `homeStationService.js:328–380` (`f5f277e87933`) and `homeStationRuntime.js:69–137` (`4bc94293d57f`)
+provide comparisons for free relocation and structure departure. The build 3662168 decompilation report records archive
+SHA-256 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+
+Both capsule loss and docked self-destruction create the replacement capsule in the structure hangar when it is home.
+Self-destruction checks current docking access before retiring the capsule. Ordinary item redemption to home can deliver
+there from space. On destruction or completed unanchoring, schema **253** preserves the relocation to the school HQ and
+returns `is_fallback=True` until the pilot explicitly chooses a home. The departure commits the home and retains its
+remote cooldown before notifying the affected pilot's connected session. Remote choices use existing NPC office leases.
+
+EVE.js `homeStationSelfDestructRuntime.js:39–46` (`1a94a56b7626`) checks the destination ACL before voluntary transfer.
+`shipDestruction.js:1449–1471` (`23aa50f04175`) and `userService.js:465–475,1030–1045` (`ef2e6cded872`) resolve the saved
+location for combat respawn and home redemption. CCP also describes an offline Clone Transfer notification. Its pinned
+formatter `StructureCloneMoved` is empty and the current notification-center type remains unverified.
+[CCP 19.01 notes](https://www.eveonline.com/news/view/patch-notes-version-19-01)
+
+**Automated validation.** The exact `NativeUpwellHomeSurvivesReopenAndRespawnsCapsulesUntilDeparture`,
+`HomeRewardReachesSavedUpwellHangarWhileInSpace`, `LegacyHomeStationUpgradesInitializeAndPreserveRemoteCooldowns`
+and `MissingHomeAndFallbackRollBackTheFatalHitInsteadOfLosingThePilot` methods passed all five cases in 17.85 seconds
+after an 18.93-second build. They cover the full native structure ID, free selection, docking-access rejection, both capsule
+transfer paths, home delivery from space, exact unanchoring, preserved cooldown and rollback when no home can resolve.
+The solution build passed in 0.83 seconds with zero warnings or errors. The final focused run passed **179 cases**
+in **76.68 seconds** across `HomeStationTests`, `HomeStationServiceTests`, `Structures.StructureTests`,
+`UpwellJumpCloneTests`, `AssetSafetyTests`, `CapsuleCombatTests`, `Redemption`, `WorldMigrationTests`,
+`ServerServicesTests`, `GameplayDependenciesTests` and `ResidentAdmissionTests`. The final run excluded three cases
+that also failed on clean commit `0dc09511`, along with the passing case from the same theory. The affected methods
+are `WarmBackgroundBatchCreatesAnotherFounderWithoutSqlOrRebuildingItsFit` and
+`RoutineProjectionPersistsNewResidentFounderBeforeItsDependents`.
+Both Python policy suites, the catalog access policy, scoped CSharpier, the 140-character check, documentation links and
+the Git diff check passed. The repository-wide formatter flagged six ignored Roslyn dependency XML files. The exact
+concurrent home update and rollback test passed again in 11.16 seconds after wrapping its SQL fixture.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Set home while docked at an Upwell structure with no Clone Bay, then transfer from a
+docked capsule at an NPC station. After the structure finishes unanchoring, open Home Station and verify the school fallback.
 
 ## Catalog agent directory and saved agents
 

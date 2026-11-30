@@ -389,6 +389,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - <a id="persistent-task-tracking"></a>[Persistent task tracking](protocol/characters.md#persistent-task-tracking)
 - <a id="persistent-home-stations-and-docked-clone-transfer"></a>[Persistent home stations and docked clone transfer](protocol/characters.md#persistent-home-stations-and-docked-clone-transfer)
 - [Remote home station selection at corporation offices](protocol/characters.md#remote-home-station-selection-at-corporation-offices)
+- [Upwell home stations](protocol/characters.md#upwell-home-stations)
 - <a id="catalog-agent-directory-and-saved-agents"></a>[Catalog agent directory and saved agents](protocol/characters.md#catalog-agent-directory-and-saved-agents)
 - <a id="persistent-personal-jump-clones"></a>[Persistent personal jump clones](protocol/characters.md#persistent-personal-jump-clones)
 - [Upwell jump clone bays](protocol/characters.md#upwell-jump-clone-bays)

@@ -3,30 +3,34 @@ using Eden.Data.Catalog;
 using Eden.Data.World.Characters;
 using Eden.Data.World.Corporations;
 using Eden.Data.World.Inventory;
-using Eden.Data.World.Market;
+using Eden.Data.World.Structures;
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.Docking;
+using Eden.Gameplay.Structures;
 using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
 using Eden.World.Corporations;
 using Eden.World.Docking;
 using Eden.World.Inventory;
-using Eden.World.Market;
 using Eden.World.Runtime.Economy;
 using Eden.World.Skills;
 using Eden.World.Storage;
+using Eden.World.Structures;
 
 namespace Eden.World.Characters;
 
 [Injectable]
-internal sealed class PilotHomeStationStore(WorldDatabase database, SqliteWorld lookup, TimeProvider clock, PilotTrainingStore training)
-    : IPilotHomeStation
+internal sealed class PilotHomeStationStore(
+    WorldDatabase database,
+    SqliteWorld lookup,
+    TimeProvider clock,
+    PilotTrainingStore training,
+    IPilotStructureControl structureControl
+) : IPilotHomeStation
 {
     private long Now => clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
 
     private static Pilot Pilot(WorldAction world, long id) => world.Pilots.Find(id) ?? throw new InvalidDataException("Unknown pilot.");
-
-    private static CatalogStationDefinition? Station(CatalogDbContext catalog, int id) => catalog.FindStation(id);
 
     private static HomeStation Snapshot(CatalogStationDefinition station, bool fallback = false) =>
         new(station.Id, station.TypeId, station.SolarSystemId, fallback);
@@ -38,24 +42,38 @@ internal sealed class PilotHomeStationStore(WorldDatabase database, SqliteWorld 
         return station is > 0 and <= int.MaxValue ? (int)station : null;
     }
 
-    internal static HomeStation Read(WorldDbContext world, CatalogDbContext catalog, Pilot pilot) =>
-        Read(new SqlWorldAction(world), catalog, pilot);
+    internal static int NpcFallback(CatalogDbContext catalog, Pilot pilot) =>
+        SchoolHeadquarters(catalog, pilot) is int school && catalog.FindStation(school) is not null ? school : pilot.ActiveShip.StationId;
 
-    internal static HomeStation Read(WorldAction world, CatalogDbContext catalog, Pilot pilot)
+    private static SavedStructure? AvailableStructure(WorldAction world, CatalogDbContext catalog, long id, long now) =>
+        id >= StructureRules.FirstStructureId
+        && world.Set<SavedStructure>().Find(id) is { } structure
+        && (structure.UnanchorAt is null || structure.UnanchorAt > now)
+        && StructureRules.CanDock(StructureCatalog.Require(catalog, structure.TypeId), structure.State, FleetDefinitions.CapsuleGroup)
+            ? structure
+            : null;
+
+    internal static HomeStation Read(WorldAction world, CatalogDbContext catalog, Pilot pilot, long now)
     {
-        int id = world.Set<SavedHomeStation>().Find(pilot.Id)?.StationId ?? pilot.ActiveShip.StationId;
-        if (Station(catalog, id) is { } saved)
+        var saved = world.Set<SavedHomeStation>().Find(pilot.Id);
+        long id = saved?.StationId ?? pilot.ActiveShip.StationId;
+        if (catalog.FindStation(id) is { } station)
         {
-            return Snapshot(saved);
+            return Snapshot(station, saved?.IsFallback ?? false);
         }
-        int fallback = SchoolHeadquarters(catalog, pilot) ?? pilot.ActiveShip.StationId;
-        return Snapshot(Station(catalog, fallback) ?? throw new InvalidDataException("No valid home station is available."), true);
+        if (AvailableStructure(world, catalog, id, now) is { } structure)
+        {
+            return new(structure.Id, structure.TypeId, structure.SystemId);
+        }
+        var fallback = catalog.FindStation(NpcFallback(catalog, pilot));
+        return Snapshot(fallback ?? throw new InvalidDataException("No valid home station is available."), true);
     }
 
     public HomeStation Read(long pilotId)
     {
         using CatalogDbContext catalog = new(database.CatalogPath);
-        return WorldActionScope.Inspect(database, world => Read(world, catalog, Pilot(world, pilotId)));
+        long now = Now;
+        return WorldActionScope.Inspect(database, world => Read(world, catalog, Pilot(world, pilotId), now));
     }
 
     public IReadOnlyList<HomeStationCandidate> Candidates(long pilotId)
@@ -64,25 +82,32 @@ internal sealed class PilotHomeStationStore(WorldDatabase database, SqliteWorld 
         return WorldActionScope.Inspect(database, world => Candidates(world, catalog, Pilot(world, pilotId), Now));
     }
 
-    private static IReadOnlyList<HomeStationCandidate> Candidates(WorldAction world, CatalogDbContext catalog, Pilot pilot, long now)
+    private long? DockedLocation(Pilot pilot) =>
+        pilot.ActiveShip is { Position: null, StoredInId: null } ship
+        && ship.OwnerId == pilot.Id
+        && (ship.StructureId is not long structure || structureControl.Pilot(structure) != pilot.Id)
+            ? ship.DockedLocationId
+            : null;
+
+    private IReadOnlyList<HomeStationCandidate> Candidates(WorldAction world, CatalogDbContext catalog, Pilot pilot, long now)
     {
-        var home = Read(world, catalog, pilot);
-        int? current = pilot.ActiveShip is { Position: null, StructureId: null } ? pilot.ActiveShip.StationId : null;
+        var home = Read(world, catalog, pilot, now);
+        long? current = DockedLocation(pilot);
         int? school = SchoolHeadquarters(catalog, pilot);
-        var stations = new[] { current, school }.OfType<int>();
+        var stations = new long?[] { current, school }.OfType<long>();
         if (world is EconomyTransaction && world.Set<SavedCorporation>().Find(pilot.CorporationId) is { ClosedAt: null })
         {
             stations = stations.Concat(
                 world
                     .Set<SavedCorporationOffice>()
                     .Where(office => office.CorporationId == pilot.CorporationId)
-                    .Select(office => office.StationId)
+                    .Select(office => (long)office.StationId)
             );
         }
         bool onCooldown = ActiveRemoteChange(world, pilot.Id, now) is not null;
-        return stations
+        var candidates = stations
             .Distinct()
-            .Select(id => Station(catalog, id))
+            .Select(catalog.FindStation)
             .OfType<CatalogStationDefinition>()
             .OrderBy(station => station.Id)
             .Select(station => new HomeStationCandidate(
@@ -91,13 +116,25 @@ internal sealed class PilotHomeStationStore(WorldDatabase database, SqliteWorld 
                 station.Id == school,
                 HomeStationRules.Errors(
                     station.Id,
-                    home.Id,
+                    home.IsFallback ? 0 : home.Id,
                     station.SolarSystemId,
                     station.RegionId,
                     onCooldown && station.Id != current && station.Id != school
                 )
             ))
-            .ToArray();
+            .ToList();
+        if (
+            world is EconomyTransaction
+            && current is long location
+            && AvailableStructure(world, catalog, location, now) is { } structure
+            && PilotStructureStore.Access(world, structure, pilot.Id)
+        )
+        {
+            var system = catalog.RequireSystem(structure.SystemId);
+            var errors = HomeStationRules.Errors(location, home.Id, system.Id, system.RegionId);
+            candidates.Add(new(new(location, structure.TypeId, system.Id), true, false, errors));
+        }
+        return candidates;
     }
 
     private static long? ActiveRemoteChange(WorldAction world, long pilotId, long now) =>
@@ -108,7 +145,7 @@ internal sealed class PilotHomeStationStore(WorldDatabase database, SqliteWorld 
     public long? NextRemoteChange(long pilotId) =>
         WorldActionScope.Inspect(database, world => ActiveRemoteChange(world, Pilot(world, pilotId).Id, Now));
 
-    public HomeStationChange Set(long pilotId, int stationId, bool allowRemote)
+    public HomeStation Set(long pilotId, long stationId, bool allowRemote)
     {
         using WorldActionScope transaction = new(database, new(pilots: [pilotId]));
         var world = transaction.World;
@@ -134,69 +171,81 @@ internal sealed class PilotHomeStationStore(WorldDatabase database, SqliteWorld 
         {
             throw new HomeStationRemoteConfirmationException();
         }
-        var wallet = world.Set<PilotWallet>().Find(pilotId);
-        long balance = HomeStationRules.Pay(wallet?.Cents ?? 0);
-        wallet!.Cents = balance;
         var saved = world.Set<SavedHomeStation>().Find(pilotId) ?? world.Add(new SavedHomeStation { PilotId = pilotId }).Entity;
         saved.StationId = stationId;
+        saved.IsFallback = false;
         if (candidate.Remote)
         {
             saved.NextRemoteChange = checked(now + HomeStationRules.RemoteChangeCooldownTicks);
         }
-        world.Add(
-            new SavedHomeStationPayment
-            {
-                PilotId = pilotId,
-                StationId = stationId,
-                OperatorId = Station(catalog, stationId)!.OwnerId,
-                AmountCents = HomeStationRules.RelocationFeeCents,
-                BalanceCents = balance,
-                Time = now,
-            }
-        );
         world.SaveChanges();
         transaction.Commit();
-        return new(candidate.Station, balance);
+        return candidate.Station;
+    }
+
+    internal static void MoveFromStructure(EconomyTransaction world, CatalogDbContext catalog, long structureId)
+    {
+        foreach (var saved in world.Filter<SavedHomeStation>(home => home.StationId == structureId).ToArray())
+        {
+            var pilot = Pilot(world, saved.PilotId);
+            saved.StationId = NpcFallback(catalog, pilot);
+            saved.IsFallback = true;
+            world.HomeStationMovedFromStructure(pilot.Id);
+        }
+    }
+
+    internal static Ship ReplacementCapsule(WorldAction world, CatalogDbContext catalog, Pilot pilot, HomeStation home)
+    {
+        var type = catalog.RequireItem(FleetDefinitions.CapsuleType);
+        if (type.GroupId != FleetDefinitions.CapsuleGroup)
+        {
+            throw new InvalidDataException("The catalog has no supported replacement capsule.");
+        }
+        bool structure = home.Id >= StructureRules.FirstStructureId;
+        return world
+            .Ships.Add(
+                new Ship
+                {
+                    Id = world.NextItemId(),
+                    OwnerId = pilot.Id,
+                    TypeId = type.Id,
+                    Name = type.Name,
+                    StationId = structure ? pilot.ActiveShip.StationId : checked((int)home.Id),
+                    StructureId = structure ? home.Id : null,
+                }
+            )
+            .Entity;
     }
 
     public HomeCloneTransfer SelfDestruct(long pilotId, long expectedShipId)
     {
-        using WorldActionScope transaction = new(database, new(pilots: [pilotId]));
-        var world = transaction.World;
         using CatalogDbContext catalog = new(database.CatalogPath);
+        long now = Now;
+        using WorldActionScope transaction = new(
+            database,
+            new(pilots: [pilotId]),
+            select: world => new(pilots: [pilotId], systems: [Read(world, catalog, Pilot(world, pilotId), now).SystemId])
+        );
+        var world = transaction.World;
         var pilot = Pilot(world, pilotId);
         var old = pilot.ActiveShip;
-        var home = Read(world, catalog, pilot);
+        var home = Read(world, catalog, pilot, now);
         if (old.Id != expectedShipId || old.OwnerId != pilotId)
         {
             throw new InvalidDataException("Your active capsule changed before the transfer.");
         }
         var type = catalog.FittingType(old.TypeId) ?? throw new InvalidDataException("Unknown active capsule.");
-        HomeStationRules.CheckSelfDestruct(
-            old.Position is null,
-            type.GroupId == FleetDefinitions.CapsuleGroup,
-            old.DockedLocationId == home.Id
-        );
-        var capsuleType =
-            (
-                catalog.FittingType(FleetDefinitions.CapsuleType) is { GroupId: FleetDefinitions.CapsuleGroup } replacement
-                    ? replacement
-                    : null
-            ) ?? throw new InvalidDataException("The catalog has no replacement capsule.");
+        long? docked = DockedLocation(pilot);
+        HomeStationRules.CheckSelfDestruct(docked.HasValue, type.GroupId == FleetDefinitions.CapsuleGroup, docked == home.Id);
+        if (
+            home.Id >= StructureRules.FirstStructureId
+            && !PilotStructureStore.Access(world, PilotStructureStore.Require(world, home.Id), pilotId)
+        )
+        {
+            throw new InvalidDataException("Docking access to your home structure is required for clone self-destruction.");
+        }
         var previous = PilotFleetStore.Read(catalog, old);
-        var capsule = world
-            .Add(
-                new Ship
-                {
-                    Id = world.NextItemId(),
-                    OwnerId = pilotId,
-                    TypeId = capsuleType.Id,
-                    Name = capsuleType.Name,
-                    StationId = home.Id,
-                }
-            )
-            .Entity;
-        long now = Now;
+        var capsule = ReplacementCapsule(world, catalog, pilot, home);
         world.Add(
             new SavedHomeCloneTransfer
             {

@@ -11,6 +11,7 @@ using Eden.Gameplay.Mining;
 using Eden.Gameplay.Skills;
 using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
+using Eden.World.Characters;
 using Eden.World.Docking;
 using Eden.World.Inventory;
 using Eden.World.Mining;
@@ -79,7 +80,13 @@ internal sealed partial class CapsuleerCommunityStore(WorldDatabase database) : 
         {
             return;
         }
-        int home = world.Set<SavedHomeStation>().Find(human.Id)?.StationId ?? human.ActiveShip.StationId;
+        long? savedHome = world.Set<SavedHomeStation>().Find(human.Id)?.StationId;
+        int home = savedHome switch
+        {
+            null => human.ActiveShip.StationId,
+            >= int.MinValue and <= int.MaxValue => (int)savedHome.Value,
+            _ => PilotHomeStationStore.NpcFallback(catalog, human),
+        };
         int? station = Home(world, catalog, home, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
         if (station is null)
         {

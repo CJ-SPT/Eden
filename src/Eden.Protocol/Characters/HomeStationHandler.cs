@@ -1,10 +1,8 @@
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.Corporations;
-using Eden.Gameplay.Market;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Corporations;
 using Eden.Protocol.Docking;
-using Eden.Protocol.Market;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 using Eden.Protocol.Skills;
@@ -60,7 +58,7 @@ internal sealed class HomeStationHandler(IPilotHomeStation homes, DeferredRefitP
                     );
                 case ("get_next_remote_change_time", []):
                     return homes.NextRemoteChange(pilot) is long time ? new HomeStationRemoteDeadline(time) : PilotCallResult.None;
-                case ("set_home_station", [long id, var remote]) when id is > 0 and <= int.MaxValue:
+                case ("set_home_station", [long id, var remote]) when id > 0:
                     bool allow = remote switch
                     {
                         bool flag => flag,
@@ -68,13 +66,14 @@ internal sealed class HomeStationHandler(IPilotHomeStation homes, DeferredRefitP
                         1L => true,
                         _ => throw new InvalidDataException("Choose a valid remote change confirmation."),
                     };
-                    var changed = homes.Set(pilot, (int)id, allow);
-                    context.Notifications.Add(new HomeStationChanged(changed.Station.Id));
-                    context.Notifications.Add(
-                        new AccountBalanceChanged(pilot, (double)changed.BalanceCents / MarketDefinitions.CentsPerIsk)
-                    );
+                    var changed = homes.Set(pilot, id, allow);
+                    context.Notifications.Add(new HomeStationChanged(changed.Id));
                     return PilotCallResult.None;
                 case ("self_destruct_clone", []):
+                    if (context.ControlledStructureId is not null)
+                    {
+                        throw new InvalidDataException("Release structure control before self-destructing your clone.");
+                    }
                     var transfer = homes.SelfDestruct(pilot, context.Pilot.ShipId);
                     refits.Clear();
                     context.ChangeShip(transfer.Pilot);
@@ -174,7 +173,7 @@ internal sealed record HomeStationCandidateReply(HomeStationCandidate Candidate)
         );
 }
 
-internal sealed record HomeStationChanged(int Id) : PilotNotification("OnHomeStationChanged")
+internal sealed record HomeStationChanged(long Id) : PilotNotification("OnHomeStationChanged")
 {
     public override object?[] Arguments => [Id];
 }

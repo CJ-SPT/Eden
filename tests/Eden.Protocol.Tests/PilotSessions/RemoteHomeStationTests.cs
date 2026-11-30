@@ -27,7 +27,7 @@ public sealed class RemoteHomeStationTests
     private const long Budget = 50_000_000;
 
     [Fact]
-    public async Task NativeOfficeSelectionChargesOnceAndUsesAnExactSavedCooldown()
+    public async Task NativeOfficeSelectionIsFreeAndUsesAnExactSavedCooldown()
     {
         TestClock clock = new(new DateTimeOffset(2024, 2, 29, 8, 9, 10, TimeSpan.Zero).AddTicks(1_234_560));
         DateTimeOffset deadline = clock.UtcNow.AddDays(365);
@@ -77,7 +77,7 @@ public sealed class RemoteHomeStationTests
             var blocked = NativeException(Call("set_home_station", (long)SecondOffice, true));
             Assert.Equal("homestation.validation.ChangeHomeStationValidationError", blocked.Name);
             Assert.Equal(3L, Assert.Single(Assert.IsType<List<object?>>(Assert.Single(blocked.Arguments))));
-            Assert.Equal(Budget - HomeStationRules.RelocationFeeCents, wallet.Balance(Pilot));
+            Assert.Equal(Budget, wallet.Balance(Pilot));
 
             using (var action = live.Economy.Begin(TransactionParticipants.None))
             {
@@ -97,30 +97,50 @@ public sealed class RemoteHomeStationTests
         homes = reopened.GetRequiredService<IPilotHomeStation>();
         wallet = reopened.GetRequiredService<IPilotWalletReader>();
         Assert.Equal(Origin, homes.Read(Pilot).Id);
-        Assert.Equal(Budget - 3 * HomeStationRules.RelocationFeeCents, wallet.Balance(Pilot));
-        Assert.Equal(new[] { FirstOffice, School, Origin }, wallet.Journal(Pilot).HomeStationPayments.Select(payment => payment.StationId));
+        Assert.Equal(Budget, wallet.Balance(Pilot));
+        Assert.Empty(wallet.Journal(Pilot).HomeStationPayments);
         clock.UtcNow = deadline.AddTicks(-1);
         Assert.Equal(deadline.UtcDateTime.ToFileTimeUtc(), homes.NextRemoteChange(Pilot));
         clock.UtcNow = deadline;
         Assert.Null(homes.NextRemoteChange(Pilot));
         Assert.Empty(Assert.Single(homes.Candidates(Pilot), option => option.Station.Id == SecondOffice).Errors);
-        Assert.Equal(SecondOffice, homes.Set(Pilot, SecondOffice, true).Station.Id);
+        Assert.Equal(SecondOffice, homes.Set(Pilot, SecondOffice, true).Id);
         Assert.Equal(deadline.AddDays(365).UtcDateTime.ToFileTimeUtc(), homes.NextRemoteChange(Pilot));
     }
 
     [Fact]
-    public void Version234HomeStationMigratesWithNoRemoteCooldown()
+    public void LegacyHomeStationUpgradesInitializeAndPreserveRemoteCooldowns()
     {
-        using TestWorld db = new();
+        TestClock clock = new();
+        using TestWorld db = new(clock: clock);
+        WorldDatabase database = new(db.Path);
         using (WorldDbContext old = new(db.Path))
         {
-            old.Database.ExecuteSqlRaw("ALTER TABLE WorldHomeStation DROP COLUMN NextRemoteChange; PRAGMA user_version=234");
+            old.Database.ExecuteSqlRaw(
+                "ALTER TABLE WorldHomeStation DROP COLUMN NextRemoteChange; "
+                    + "ALTER TABLE WorldHomeStation DROP COLUMN IsFallback; PRAGMA user_version=234;"
+            );
         }
-        WorldInitialization.Open(db.Path);
-        using var reopened = ServerServices.Build(new(db.Path), liveWorld: true);
-        var homes = reopened.GetRequiredService<IPilotHomeStation>();
-        Assert.Equal(Origin, homes.Read(Pilot).Id);
-        Assert.Null(homes.NextRemoteChange(Pilot));
+        WorldInitialization.Initialize(database, clock);
+        using (var upgraded = ServerServices.Build(database, clock, liveWorld: true))
+        {
+            var homes = upgraded.GetRequiredService<IPilotHomeStation>();
+            Assert.Equal(Origin, homes.Read(Pilot).Id);
+            Assert.Null(homes.NextRemoteChange(Pilot));
+        }
+
+        long deadline = clock.Now + TimeSpan.TicksPerDay;
+        using (WorldDbContext old = new(db.Path))
+        {
+            old.Database.ExecuteSql($"UPDATE WorldHomeStation SET NextRemoteChange={deadline} WHERE PilotId={Pilot}");
+            old.Database.ExecuteSqlRaw("ALTER TABLE WorldHomeStation DROP COLUMN IsFallback; PRAGMA user_version=252;");
+        }
+        WorldInitialization.Initialize(database, clock);
+        using var reopened = ServerServices.Build(database, clock, liveWorld: true);
+        var restored = reopened.GetRequiredService<IPilotHomeStation>();
+        Assert.Equal(Origin, restored.Read(Pilot).Id);
+        Assert.False(restored.Read(Pilot).IsFallback);
+        Assert.Equal(deadline, restored.NextRemoteChange(Pilot));
     }
 
     private static BlueModel Reply(PilotCallResult result) => Assert.IsType<PilotCallResult.Success>(result).Reply;

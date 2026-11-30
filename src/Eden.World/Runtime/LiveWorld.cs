@@ -501,6 +501,7 @@ internal sealed partial class LiveWorld : IDisposable
     internal Eden.Gameplay.Flight.ICapitalInventoryEvents? InventoryEvents { get; }
     internal IBountyPayoutEvents? BountyPayoutEvents { get; }
     internal Eden.Gameplay.Characters.IJumpCloneLossEvents? JumpCloneLossEvents { get; }
+    internal Eden.Gameplay.Characters.IHomeStationMoveEvents? HomeStationMoveEvents { get; }
     internal Eden.Gameplay.Targeting.IPilotTargetLocks? TargetLocks { get; }
     internal ConcurrentDictionary<long, Eden.World.Structures.ResidentStructureControl> StructureControllers { get; } = [];
     internal ConcurrentDictionary<long, Eden.World.Structures.StructureFittingCacheEntry> StructureFittings { get; } = [];
@@ -520,7 +521,8 @@ internal sealed partial class LiveWorld : IDisposable
         Eden.Gameplay.Agents.IMissionExpiryEvents? missionExpiryEvents = null,
         Eden.Gameplay.Flight.ICapitalInventoryEvents? inventoryEvents = null,
         IBountyPayoutEvents? bountyPayoutEvents = null,
-        Eden.Gameplay.Characters.IJumpCloneLossEvents? jumpCloneLossEvents = null
+        Eden.Gameplay.Characters.IJumpCloneLossEvents? jumpCloneLossEvents = null,
+        Eden.Gameplay.Characters.IHomeStationMoveEvents? homeStationMoveEvents = null
     )
     {
         Fleets = fleets;
@@ -528,6 +530,7 @@ internal sealed partial class LiveWorld : IDisposable
         InventoryEvents = inventoryEvents;
         BountyPayoutEvents = bountyPayoutEvents;
         JumpCloneLossEvents = jumpCloneLossEvents;
+        HomeStationMoveEvents = homeStationMoveEvents;
         TargetLocks = targetLocks;
         _database = database;
         _ownershipMonitor = new("world", _gate);

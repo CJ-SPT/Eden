@@ -137,11 +137,11 @@ The other five narrative arcs can reoffer a declined entry. A repeat decline wit
 [Repeat entry declines](protocol/agents.md#repeat-epic-arc-entry-declines--november-29-2026)
 [Supported missions](missions.md) · [Agent and research records](protocol/agents.md)
 
-Home stations persist independently of ship travel. Select the current NPC station or your school corporation’s headquarters
-for **100,000 ISK**. Eligible pilots can also select an active corporation office at a remote NPC station every 365 days.
-A docked capsule away from home can use **Self-Destruct** in the home-station panel to return there in a replacement capsule.
-Other ships, wallet and skills stay in place. New pilots retain their starting station as home.
-[Home stations](protocol/characters.md#persistent-home-stations-and-docked-clone-transfer) ·
+Home stations persist independently of ship travel. Set home for free at your current NPC station, at an eligible Upwell
+structure where you are docked, or at your school corporation’s headquarters. A corporation office at an NPC station can
+be selected remotely every 365 days. Capsule loss, docked clone self-destruction, and redemption to home use the saved
+destination. If an Upwell home is destroyed or finishes unanchoring, the school headquarters becomes the fallback.
+[Home stations](protocol/characters.md#upwell-home-stations) ·
 [Remote corporation offices](protocol/characters.md#remote-home-station-selection-at-corporation-offices)
 
 Task tracking now retains per-pilot client counters and catalog task completions across restarts. Supported server gameplay records its own progress, and the first-warp camera query reflects actual warp entry. Build 3662168 disables its legacy achievement UI; the newer achievement-reward API reports no rewards because Eden does not issue or persist them. See the [task tracking notes](protocol/characters.md#persistent-task-tracking) and [reward-read contract](protocol/characters.md#unclaimed-achievement-reward-read-november-29-2026).

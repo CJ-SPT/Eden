@@ -88,10 +88,25 @@ public sealed class HomeStationServiceTests
     }
 
     [Fact]
-    public void NativeHomeCandidatesFeeNotificationsAndJournalUsePersistedStateAndRealSchoolHeadquarters()
+    public void NativeHomeCandidatesAndLegacyJournalUsePersistedStateAndRealSchoolHeadquarters()
     {
         using Fixture fixture = new();
         Assert.Same(PilotCallResult.Unsupported, fixture.Call("get_home_station", []));
+        using (WorldDbContext saved = new(fixture.Db.Path))
+        {
+            saved.Add(
+                new SavedHomeStationPayment
+                {
+                    PilotId = HomeStationTestData.PilotId,
+                    StationId = HomeStationTestData.School,
+                    OperatorId = 1000035,
+                    AmountCents = 10_000_000,
+                    BalanceCents = 40_000_000,
+                    Time = fixture.Clock.Now - TimeSpan.TicksPerDay,
+                }
+            );
+            saved.SaveChanges();
+        }
         fixture.Select();
         var home = Fields(Reply(fixture.Call("get_home_station", [])));
         Assert.Equal((long)HomeStationTestData.Origin, home["id"]);
@@ -102,7 +117,7 @@ public sealed class HomeStationServiceTests
         Assert.Empty(Assert.IsType<List<object?>>(school["errors"]));
         Assert.Null(Reply(fixture.Call("get_next_remote_change_time", [])));
         Assert.Null(Reply(fixture.Call("set_home_station", [(long)HomeStationTestData.School, false])));
-        Assert.Equal(400000d, Assert.Single(fixture.Context.Notifications.OfType<AccountBalanceChanged>()).Balance);
+        Assert.Empty(fixture.Context.Notifications.OfType<AccountBalanceChanged>());
         Assert.Equal(HomeStationTestData.School, Assert.Single(fixture.Context.Notifications.OfType<HomeStationChanged>()).Id);
         Assert.Equal((long)HomeStationTestData.School, Fields(Reply(fixture.Call("get_home_station", [])))["id"]);
         Assert.Equal(HomeStationTestData.Origin, fixture.Context.Pilot.StationId);
@@ -117,6 +132,7 @@ public sealed class HomeStationServiceTests
         Assert.Equal(40_000_000, payment.BalanceCents);
         Assert.Equal(HomeStationTestData.School, payment.ReferenceId);
         Assert.NotEmpty(BlueMarshal.Encode(payment));
+        Assert.Equal(50_000_000, fixture.Db.Services.GetRequiredService<IPilotWalletReader>().Balance(HomeStationTestData.PilotId));
         var corporation = Assert.IsType<BlueConstructor>(
             Assert
                 .IsType<PilotCallResult.Success>(

@@ -10,7 +10,7 @@ internal sealed record EscrowInfo(double Isk = 0, double Items = 0) : BlueModel
         new BlueInstance("utillib.KeyVal", new Dictionary<string, object?> { ["iskEscrow"] = Isk, ["itemsEscrow"] = Items });
 }
 
-internal sealed record HomeStationInfo(int Id, int TypeId, int SystemId, bool IsFallback = false) : BlueModel
+internal sealed record HomeStationInfo(long Id, int TypeId, int SystemId, bool IsFallback = false) : BlueModel
 {
     public override object ToBlue() =>
         new BlueInstance(

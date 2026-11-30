@@ -32,6 +32,45 @@ internal static class HomeStationTestData
 
     internal static void Prepare(TestWorld db, bool fund = true, params int[] additionalStations)
     {
+        PrepareLocations(db, additionalStations);
+        using CatalogDbContext catalog = new(new WorldDatabase(db.Path).CatalogPath, writable: true);
+        catalog.Add(
+            new ItemGroup
+            {
+                Id = FleetDefinitions.CapsuleGroup,
+                Name = "Capsule",
+                CategoryId = 6,
+            }
+        );
+        catalog.Add(
+            new ItemType
+            {
+                Id = FleetDefinitions.CapsuleType,
+                Name = "Capsule",
+                GroupId = FleetDefinitions.CapsuleGroup,
+                Capacity = 0,
+                Mass = 32000,
+                Radius = 2,
+            }
+        );
+        catalog.Add(
+            new SourceRecord
+            {
+                Dataset = "client/types",
+                Key = FleetDefinitions.CapsuleType.ToString(),
+                Data = JsonSerializer.Serialize(new { volume = 1000, published = 1 }),
+            }
+        );
+        catalog.SaveChanges();
+        catalog.Database.ExecuteSqlRaw("INSERT INTO TypeAttribute SELECT 670,AttributeId,Value FROM TypeAttribute WHERE ItemTypeId=601");
+        if (fund)
+        {
+            InsuranceTestData.Fund(db, 50_000_000);
+        }
+    }
+
+    internal static void PrepareLocations(TestWorld db, params int[] additionalStations)
+    {
         using CatalogDbContext catalog = new(new WorldDatabase(db.Path).CatalogPath, writable: true);
         var origin = catalog.Set<Station>().Find(Origin)!;
         catalog.Add(
@@ -75,32 +114,7 @@ internal static class HomeStationTestData
                 memberLimit = -1,
             }
         );
-        catalog.Add(
-            new ItemGroup
-            {
-                Id = FleetDefinitions.CapsuleGroup,
-                Name = "Capsule",
-                CategoryId = 6,
-            }
-        );
-        catalog.Add(
-            new ItemType
-            {
-                Id = FleetDefinitions.CapsuleType,
-                Name = "Capsule",
-                GroupId = FleetDefinitions.CapsuleGroup,
-                Capacity = 0,
-                Mass = 32000,
-                Radius = 2,
-            }
-        );
-        Add("client/types", FleetDefinitions.CapsuleType, new { volume = 1000, published = 1 });
         catalog.SaveChanges();
-        catalog.Database.ExecuteSqlRaw("INSERT INTO TypeAttribute SELECT 670,AttributeId,Value FROM TypeAttribute WHERE ItemTypeId=601");
-        if (fund)
-        {
-            InsuranceTestData.Fund(db, 50_000_000);
-        }
         return;
 
         void Add(string dataset, int key, object value) =>
@@ -148,7 +162,7 @@ internal static class HomeStationTestData
 public sealed class HomeStationTests
 {
     [Fact]
-    public void TravelNeverChangesSavedHomeAndPaidSelectionsPersistIndependentlyOfTheActiveShip()
+    public void TravelNeverChangesSavedHomeAndSelectionsPersistIndependentlyOfTheActiveShip()
     {
         TestClock clock = new();
         using TestWorld db = new(clock: clock);
@@ -161,41 +175,38 @@ public sealed class HomeStationTests
         Assert.Equal(HomeStationError.AlreadyHome, Assert.Single(candidates.Single(c => c.Current).Errors));
         HomeStationTestData.Travel(db, HomeStationTestData.Other);
         Assert.Equal(HomeStationTestData.Origin, homes.Read(HomeStationTestData.PilotId).Id);
-        Assert.Equal(40_000_000, homes.Set(HomeStationTestData.PilotId, HomeStationTestData.Other, false).BalanceCents);
+        Assert.Equal(HomeStationTestData.Other, homes.Set(HomeStationTestData.PilotId, HomeStationTestData.Other, false).Id);
         Assert.Throws<InvalidDataException>(() => homes.Set(HomeStationTestData.PilotId, HomeStationTestData.Other, true));
-        Assert.Equal(40_000_000, db.Services.GetRequiredService<IPilotWalletReader>().Balance(HomeStationTestData.PilotId));
+        Assert.Equal(50_000_000, db.Services.GetRequiredService<IPilotWalletReader>().Balance(HomeStationTestData.PilotId));
         var pilot = db.Store.FindPilot(1000001)!;
         db.Store.SetPosition(pilot.ShipId, new(1, 2, 3));
         Assert.DoesNotContain(homes.Candidates(pilot.PilotId), candidate => candidate.Current);
-        Assert.Equal(30_000_000, homes.Set(pilot.PilotId, HomeStationTestData.School, false).BalanceCents);
+        Assert.Equal(HomeStationTestData.School, homes.Set(pilot.PilotId, HomeStationTestData.School, false).Id);
         Assert.Null(homes.NextRemoteChange(pilot.PilotId));
         WorldInitialization.Open(db.Path);
         using var reopened = ServerServices.Build(new(db.Path), clock);
         Assert.Equal(HomeStationTestData.School, reopened.GetRequiredService<IPilotHomeStation>().Read(pilot.PilotId).Id);
         Assert.Equal(HomeStationTestData.Origin, homes.Read(90000002).Id);
-        var payments = reopened.GetRequiredService<IPilotWalletReader>().Journal(pilot.PilotId).HomeStationPayments;
-        Assert.Equal(2, payments.Count);
-        Assert.All(payments, payment => Assert.Equal(10_000_000, payment.AmountCents));
+        var wallet = reopened.GetRequiredService<IPilotWalletReader>();
+        Assert.Equal(50_000_000, wallet.Balance(pilot.PilotId));
+        Assert.Empty(wallet.Journal(pilot.PilotId).HomeStationPayments);
     }
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void ConfirmationNeverAuthorizesArbitraryRemoteStationsAndInsufficientFundsDoNotMutateState(bool confirmation)
+    public void ConfirmationNeverAuthorizesArbitraryRemoteStationsAndValidChangesWorkWithoutFunds(bool confirmation)
     {
         using TestWorld db = new();
-        HomeStationTestData.Prepare(db);
+        HomeStationTestData.Prepare(db, fund: false);
         var homes = db.Services.GetRequiredService<IPilotHomeStation>();
         Assert.Throws<InvalidDataException>(() => homes.Set(HomeStationTestData.PilotId, HomeStationTestData.Other, confirmation));
         Assert.Throws<InvalidDataException>(() => homes.Set(HomeStationTestData.PilotId, int.MaxValue, confirmation));
-        InsuranceTestData.Fund(db, HomeStationRules.RelocationFeeCents - 1);
-        Assert.Throws<InvalidDataException>(() => homes.Set(HomeStationTestData.PilotId, HomeStationTestData.School, confirmation));
-        Assert.Equal(
-            HomeStationRules.RelocationFeeCents - 1,
-            db.Services.GetRequiredService<IPilotWalletReader>().Balance(HomeStationTestData.PilotId)
-        );
         Assert.Equal(HomeStationTestData.Origin, homes.Read(HomeStationTestData.PilotId).Id);
-        Assert.Empty(db.Services.GetRequiredService<IPilotWalletReader>().Journal(HomeStationTestData.PilotId).HomeStationPayments);
+        Assert.Equal(HomeStationTestData.School, homes.Set(HomeStationTestData.PilotId, HomeStationTestData.School, confirmation).Id);
+        var wallet = db.Services.GetRequiredService<IPilotWalletReader>();
+        Assert.Equal(0, wallet.Balance(HomeStationTestData.PilotId));
+        Assert.Empty(wallet.Journal(HomeStationTestData.PilotId).HomeStationPayments);
     }
 
     [Fact]
@@ -327,7 +338,7 @@ public sealed class HomeStationTests
     }
 
     [Fact]
-    public async Task ConcurrentHomeChangesChargeOnceAndPaymentFailureRollsBackHomeAndWalletTogether()
+    public async Task ConcurrentHomeChangesCommitOnceAndFailedWritesPreserveThePriorHome()
     {
         using TestWorld db = new();
         HomeStationTestData.Prepare(db);
@@ -335,7 +346,10 @@ public sealed class HomeStationTests
         using (WorldDbContext world = new(db.Path))
         {
             world.Database.ExecuteSqlRaw(
-                "CREATE TRIGGER RejectHomeFee BEFORE INSERT ON WorldHomeStationPayment BEGIN SELECT RAISE(ABORT, 'forced failure'); END"
+                """
+                CREATE TRIGGER RejectHomeUpdate BEFORE UPDATE OF StationId ON WorldHomeStation
+                BEGIN SELECT RAISE(ABORT, 'forced failure'); END
+                """
             );
         }
         Assert.Throws<DbUpdateException>(() => homes.Set(HomeStationTestData.PilotId, HomeStationTestData.School, false));
@@ -344,7 +358,7 @@ public sealed class HomeStationTests
         Assert.Empty(db.Services.GetRequiredService<IPilotWalletReader>().Journal(HomeStationTestData.PilotId).HomeStationPayments);
         using (WorldDbContext world = new(db.Path))
         {
-            world.Database.ExecuteSqlRaw("DROP TRIGGER RejectHomeFee");
+            world.Database.ExecuteSqlRaw("DROP TRIGGER RejectHomeUpdate");
         }
         var results = await Task.WhenAll(
             Enumerable
@@ -364,7 +378,8 @@ public sealed class HomeStationTests
                 )
         );
         Assert.Single(results, result => result is not null);
-        Assert.Equal(40_000_000, db.Services.GetRequiredService<IPilotWalletReader>().Balance(HomeStationTestData.PilotId));
-        Assert.Single(db.Services.GetRequiredService<IPilotWalletReader>().Journal(HomeStationTestData.PilotId).HomeStationPayments);
+        Assert.Equal(HomeStationTestData.School, homes.Read(HomeStationTestData.PilotId).Id);
+        Assert.Equal(50_000_000, db.Services.GetRequiredService<IPilotWalletReader>().Balance(HomeStationTestData.PilotId));
+        Assert.Empty(db.Services.GetRequiredService<IPilotWalletReader>().Journal(HomeStationTestData.PilotId).HomeStationPayments);
     }
 }

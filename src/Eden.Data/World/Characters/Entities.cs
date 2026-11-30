@@ -172,15 +172,16 @@ public sealed class SavedHomeCloneTransfer
     public long OldShipId { get; set; }
     public long NewShipId { get; set; }
     public long SourceStationId { get; set; }
-    public int DestinationStationId { get; set; }
+    public long DestinationStationId { get; set; }
     public long Time { get; set; }
 }
 
 public sealed class SavedHomeStation
 {
     public long PilotId { get; set; }
-    public int StationId { get; set; }
+    public long StationId { get; set; }
     public long? NextRemoteChange { get; set; }
+    public bool IsFallback { get; set; }
 }
 
 public sealed class SavedHomeStationPayment
