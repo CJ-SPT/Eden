@@ -2,6 +2,39 @@
 
 [Documentation index](../README.md) / [Protocol index](../protocol.md)
 
+## Ship scans identify loaded charges
+
+Ship scanners include ammunition, scripts, and other charges loaded in fitted modules on piloted ships, vacant hulls,
+and Upwell structures. A successful scan reads the magazines at the paid deadline. Reserve stacks in holds or bays
+stay in the respective cargo or inventory view. Results group the revealed stacks by type and sum their actual quantities.
+
+Within a ship scanner's optimal, it reports every fitted module and loaded stack. In falloff, each fitted module and
+each magazine stack is sampled independently. Upwell scans return the complete fit and its loaded charges through
+their permitted falloff range.
+
+Build **3662168** `shipUI.py:1060–1069` (`e3e6aa0a13bc`) receives `OnShipScanCompleted` with a hardware list.
+`shipscan.py:73–88,109–116` (`27358550b63e`) reads each `(typeID, quantity)` pair and displays charge types in the
+**Charges** section. EVE.js **261108.1** `scannerModuleRuntime.js:269–296` (`1f5ddd4448f6`) includes loaded charges in
+its fitted-item sampling. `moduleRuntimeCallbacks.js:810–843` (`60ed639a267d`) reads that inventory by target identity.
+Eden reads the positive charge stacks attached to the fitted modules and returns the existing hardware format.
+[CCP Retribution patch notes](https://www.eveonline.com/news/view/patch-notes-for-retribution-1) ·
+[EVE University ship scanning](https://wiki.eveuniversity.org/Ship_scanning)
+
+**Automated validation.** The exact method filter passed four cases in 17.46 seconds after a 12.99-second build.
+`PaidShipScanReadsCurrentMagazineQuantitiesAndSamplesEachStackInFalloff` checks a real partial unload during
+a paid scan, the current magazine totals, and independent results for ammunition, scripts, and their modules.
+`NativeScannerReportsTheLockedEjectedHullOnlyToTheOperator` checks loaded quantities and reserve cargo in their
+respective native replies. `NativeShipScannerReturnsCompleteUpwellFitThroughFalloffAndCancelsAfterDestruction`
+checks an Upwell magazine quantity change, complete falloff results, and exclusion of the structure's reserve supply.
+
+The solution built in 11.86 seconds with zero warnings or errors. The `Information`, `Ammunition.AmmunitionTests`,
+`Structures.StructureAmmunitionTests`, `Persistence.SpaceBoardingTests`, and `Persistence.SupportModuleTests` filter
+passed all 198 cases in 158.78 seconds. Both Python suites, the catalog access policy, scoped formatting, line-width
+checks, and local documentation links passed. The repository-wide `Format.ps1 -Check` flagged six ignored NuGet XML
+files under `.artifacts`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
 ## Directional scans detect deployed probes
 
 Directional scan shows deployed core and combat scanner probes within the current cone and range. This gives pilots
@@ -695,7 +728,7 @@ Cargo and ship scanners use `dogmaIM.Activate(moduleID, effectName, targetID, re
 | `OnCargoScanComplete` | target ID, Python list of `(typeID, quantity)` tuples |
 | `OnShipScanCompleted` | ship ID, capacitor charge, capacitor capacity, Python list of hardware tuples |
 
-Results belong only to the scanning session. Cargo reads expose supported ship holds, wreck/container contents and saved NPC mining cargo without transferring ownership. Ship reads expose fitted player hardware and current capacitor. NPCs use their existing nominal capacitor profile and have no synthetic inventory modules. See [ship scanner falloff](#ship-scanner-falloff) for partial hardware results and [Upwell structure scans](#ship-scanning-upwell-structures) for their complete fitting reports.
+Results belong only to the scanning session. Cargo reads expose supported ship holds, wreck/container contents and saved NPC mining cargo without transferring ownership. Ship reads expose fitted player hardware, [loaded charges](#ship-scans-identify-loaded-charges), and current capacitor. NPCs use their existing nominal capacitor profile and have no synthetic inventory modules. See [ship scanner falloff](#ship-scanner-falloff) for partial hardware results and [Upwell structure scans](#ship-scanning-upwell-structures) for their complete fitting reports.
 
 `Survey` is skill **3551**, distinct from CPU Management **3426**. Its pinned modifiers enter the existing fitting graph once. Duration, native skill brain and paid deadlines share that calculation. Five online survey chipsets apply their mining critical/residue modifiers and `miningScannerUpgrade`, with real group limits. On an eligible hull with `integratedMiningScanner`, `miningScanMgr.perform_scan()` returns Python-list triples `(asteroidID, typeID, remainingQuantity)` for live deposits within the pinned **250 km** radius. Unupgraded tier-one presentation remains client-local.
 

@@ -168,8 +168,12 @@ public sealed partial class InformationTests
     public void NativeShipScannerReturnsCompleteUpwellFitThroughFalloffAndCancelsAfterDestruction()
     {
         const long structure = StructureRules.FirstStructureId + 51;
+        const long firstLauncher = 7000000000001;
+        const long secondLauncher = 7000000000002;
+        const long firstMagazine = 7000000000005;
         const int astrahus = 35832;
         const int launcher = 35922;
+        const int missile = 37846;
         const int reprocessing = 35899;
         const int tritanium = 34;
         using Fixture f = Prepare();
@@ -210,10 +214,13 @@ public sealed partial class InformationTests
                     StateStartedAt = f.Clock.Now,
                 }
             );
-            SetItem(7000000000001, launcher, (int)InventoryFlag.HighSlot0);
-            SetItem(7000000000002, launcher, (int)InventoryFlag.HighSlot1);
+            SetItem(firstLauncher, launcher, (int)InventoryFlag.HighSlot0);
+            SetItem(secondLauncher, launcher, (int)InventoryFlag.HighSlot1);
             SetItem(7000000000003, reprocessing, StructureRules.FirstServiceSlot);
             SetItem(7000000000004, tritanium, (int)InventoryFlag.Hangar);
+            SetItem(firstMagazine, missile, (int)InventoryFlag.Cargo, firstLauncher, quantity: 7, singleton: false);
+            SetItem(7000000000006, missile, (int)InventoryFlag.Cargo, secondLauncher, quantity: 11, singleton: false);
+            SetItem(7000000000007, missile, (int)InventoryFlag.Cargo, quantity: 1000, singleton: false);
             setup.World.Add(
                 new SavedStructureService
                 {
@@ -225,17 +232,17 @@ public sealed partial class InformationTests
             StructureEnergy.Write(setup.World, structure, 12345, f.Clock.Now);
             setup.Commit();
 
-            void SetItem(long id, int type, int flag) =>
+            void SetItem(long id, int type, int flag, long location = structure, int quantity = 1, bool singleton = true) =>
                 setup.World.Add(
                     new OwnedItem
                     {
                         Id = id,
                         OwnerId = corporation,
-                        LocationId = structure,
+                        LocationId = location,
                         TypeId = type,
                         FlagId = flag,
-                        Quantity = 1,
-                        Singleton = true,
+                        Quantity = quantity,
+                        Singleton = singleton,
                     }
                 );
         }
@@ -254,12 +261,20 @@ public sealed partial class InformationTests
         StartScan();
         handler.Advance(source);
         Assert.DoesNotContain(source.Notifications, item => item.Name == "OnShipScanCompleted");
+        using (WorldActionScope fired = new(database, new(systems: [pilot.SystemId])))
+        {
+            fired.World.Set<OwnedItem>().Find(firstMagazine)!.Quantity--;
+            fired.Commit();
+        }
         AdvanceToDeadline();
         var result = Assert.Single(source.Notifications.OfType<ShipScanCompleted>());
         Assert.Equal(structure, result.Scan.ShipId);
         Assert.Equal(200000, result.Scan.CapacitorCapacity);
         Assert.InRange(result.Scan.CapacitorCharge, 12345, 50000);
-        Assert.Equal(new ScanItem[] { new(launcher, 2), new(reprocessing, 1) }, result.Scan.Hardware);
+        Assert.Equal(
+            new ScanItem[] { new(reprocessing, 1), new(launcher, 2), new(missile, 17) },
+            result.Scan.Hardware.OrderBy(item => item.TypeId)
+        );
         Assert.DoesNotContain(recipient.Notifications, item => item.Name == "OnShipScanCompleted");
 
         StartScan();

@@ -411,12 +411,12 @@ internal sealed partial class PilotInformationStore(
             else if (target is not null)
             {
                 var attributes = PilotFittingStore.ShipAttributes(world, catalog, target);
-                result = new(Ship: ReadShipScan(world, saved.TargetId, target.Id, attributes, accuracy, now));
+                result = new(Ship: ReadShipScan(world, catalog, saved.TargetId, target.Id, attributes, accuracy, now));
             }
             else if (vacant is not null)
             {
                 var attributes = catalog.FittingAttributes(vacant.TypeId);
-                result = new(Ship: ReadShipScan(world, vacant.Id, vacant.OwnerId, attributes, accuracy, now));
+                result = new(Ship: ReadShipScan(world, catalog, vacant.Id, vacant.OwnerId, attributes, accuracy, now));
             }
             else
             {
@@ -490,6 +490,7 @@ internal sealed partial class PilotInformationStore(
 
     private ShipScan ReadShipScan(
         WorldAction world,
+        CatalogDbContext catalog,
         long shipId,
         long ownerId,
         IReadOnlyDictionary<DogmaAttributeId, double> attributes,
@@ -497,13 +498,15 @@ internal sealed partial class PilotInformationStore(
         long now
     )
     {
-        var hardware = world
-            .FittedItems(ownerId, shipId)
-            .OrderBy(i => i.FlagId)
-            .Where(i => accuracy >= 1 || (shipScanRandom ?? Random.Shared).NextDouble() < accuracy)
-            .GroupBy(i => i.TypeId)
-            .Select(group => new ScanItem(group.Key, group.Sum(item => item.Quantity)))
-            .ToArray();
+        var fitted = world.FittedItems(ownerId, shipId);
+        var charges = LoadedScanCharges(world, catalog, ownerId, fitted.Select(item => item.Id).ToArray());
+        var hardware = GroupScanHardware(
+            fitted
+                .OrderBy(item => item.FlagId)
+                .Select(item => new ScanItem(item.TypeId, item.Quantity))
+                .Concat(charges)
+                .Where(_ => accuracy >= 1 || (shipScanRandom ?? Random.Shared).NextDouble() < accuracy)
+        );
         return new(
             shipId,
             ShipResources.Capacitor(world, shipId, attributes, now),
@@ -517,13 +520,29 @@ internal sealed partial class PilotInformationStore(
         var equipment = StructureEquipmentPersistence.Equipment(world, catalog, structure);
         var fitting = StructureEquipmentPersistence.Read(world, catalog, structure, equipment);
         var energy = StructureEnergy.Read(world, structure.Id, fitting.Attributes, now);
-        var hardware = equipment
-            .OrderBy(item => item.FlagId)
-            .GroupBy(item => item.Profile.TypeId)
-            .Select(group => new ScanItem(group.Key, group.Count()))
-            .ToArray();
+        var charges = LoadedScanCharges(world, catalog, structure.CorporationId, fitting.Charges.Keys.ToArray());
+        var hardware = GroupScanHardware(
+            equipment.OrderBy(item => item.FlagId).Select(item => new ScanItem(item.Profile.TypeId, 1)).Concat(charges)
+        );
         return new(structure.Id, energy.Charge, energy.Capacity, hardware);
     }
+
+    private static IEnumerable<ScanItem> LoadedScanCharges(WorldAction world, CatalogDbContext catalog, long ownerId, long[] moduleIds) =>
+        moduleIds.Length == 0
+            ? []
+            : world
+                .LoadedFittingItems(ownerId, moduleIds)
+                .Where(item =>
+                    item.Quantity > 0
+                    && item.FlagId == (int)InventoryFlag.Cargo
+                    && catalog.FittingType(item.TypeId)?.CategoryId == (int)InventoryCategory.Charge
+                )
+                .OrderBy(item => item.LocationId)
+                .ThenBy(item => item.Id)
+                .Select(item => new ScanItem(item.TypeId, item.Quantity));
+
+    private static ScanItem[] GroupScanHardware(IEnumerable<ScanItem> items) =>
+        items.GroupBy(item => item.TypeId).Select(group => new ScanItem(group.Key, group.Sum(item => item.Quantity))).ToArray();
 
     public void Stop(long pilotId, long moduleId, long expectedReadyAt)
     {

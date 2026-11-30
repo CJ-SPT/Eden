@@ -28,11 +28,19 @@ public sealed partial class InformationTests
     public void NativeScannerReportsTheLockedEjectedHullOnlyToTheOperator(int type, string effect, string notification, int arity)
     {
         const int tritanium = 34;
+        const int railgun = 561;
+        const int iron = 215;
+        const int antimatter = 222;
         const int damageControl = 2046;
         const int cargoQuantity = 19;
+        const int firstMagazine = 7;
+        const int secondMagazine = 11;
+        const int ironReserve = 23;
+        const int antimatterReserve = 31;
         const double targetCharge = 20;
         using Fixture f = Prepare();
         PassiveCatalogFixture.LoadCapitalTravel(f.CatalogPath);
+        PassiveCatalogFixture.LoadWeaponTiers(f.CatalogPath, new HashSet<int> { railgun, iron, antimatter });
         long module = f.Fit(type);
         Space(f);
         var owner = f.Db.Store.FindPilot(1000002)!;
@@ -43,8 +51,14 @@ public sealed partial class InformationTests
         using (var world = live.Economy.Begin(new(pilots: [owner.PilotId], ships: [owner.ShipId])))
         {
             world.RemoveRange(world.FittedItems(owner.PilotId, owner.ShipId));
-            Add(tritanium, InventoryFlag.Cargo, cargoQuantity, false);
-            Add(damageControl, InventoryFlag.LowSlot0, 1, true);
+            Add(tritanium, owner.ShipId, InventoryFlag.Cargo, cargoQuantity);
+            Add(iron, owner.ShipId, InventoryFlag.Cargo, ironReserve);
+            Add(antimatter, owner.ShipId, InventoryFlag.Cargo, antimatterReserve);
+            Add(damageControl, owner.ShipId, InventoryFlag.LowSlot0, 1, singleton: true);
+            long firstRail = Add(railgun, owner.ShipId, InventoryFlag.HighSlot0, 1, singleton: true);
+            long secondRail = Add(railgun, owner.ShipId, InventoryFlag.HighSlot1, 1, singleton: true);
+            Add(iron, firstRail, InventoryFlag.Cargo, firstMagazine);
+            Add(iron, secondRail, InventoryFlag.Cargo, secondMagazine);
             world.Add(
                 new ShipEnergy
                 {
@@ -55,19 +69,21 @@ public sealed partial class InformationTests
             );
             world.Commit();
 
-            void Add(int itemType, InventoryFlag flag, int quantity, bool singleton) =>
-                world.Add(
-                    new OwnedItem
-                    {
-                        Id = world.NextItemId(),
-                        TypeId = itemType,
-                        OwnerId = owner.PilotId,
-                        LocationId = owner.ShipId,
-                        FlagId = (int)flag,
-                        Quantity = quantity,
-                        Singleton = singleton,
-                    }
-                );
+            long Add(int itemType, long location, InventoryFlag flag, int quantity, bool singleton = false) =>
+                world
+                    .Add(
+                        new OwnedItem
+                        {
+                            Id = world.NextItemId(),
+                            TypeId = itemType,
+                            OwnerId = owner.PilotId,
+                            LocationId = location,
+                            FlagId = (int)flag,
+                            Quantity = quantity,
+                            Singleton = singleton,
+                        }
+                    )
+                    .Entity.Id;
         }
 
         var boarding = f.Db.Services.GetRequiredService<IPilotSpaceBoarding>();
@@ -112,11 +128,16 @@ public sealed partial class InformationTests
         if (effect == "cargoScan")
         {
             Assert.Contains(rows, row => row.SequenceEqual(new object?[] { (long)tritanium, (long)cargoQuantity }));
-            Assert.DoesNotContain(rows, row => Equals(row[0], (long)damageControl));
+            Assert.Equal(new object?[] { (long)iron, (long)ironReserve }, Assert.Single(rows, row => Equals(row[0], (long)iron)));
+            Assert.Contains(rows, row => row.SequenceEqual(new object?[] { (long)antimatter, (long)antimatterReserve }));
+            Assert.DoesNotContain(rows, row => Equals(row[0], (long)damageControl) || Equals(row[0], (long)railgun));
         }
         else
         {
-            Assert.Equal(new object?[] { (long)damageControl, 1L }, Assert.Single(rows));
+            Assert.Equal(3, rows.Length);
+            Assert.Contains(rows, row => row.SequenceEqual(new object?[] { (long)damageControl, 1L }));
+            Assert.Contains(rows, row => row.SequenceEqual(new object?[] { (long)railgun, 2L }));
+            Assert.Contains(rows, row => row.SequenceEqual(new object?[] { (long)iron, (long)(firstMagazine + secondMagazine) }));
             using CatalogDbContext catalog = new(f.CatalogPath);
             var attributes = catalog.FittingAttributes(owner.ShipTypeId);
             double capacity = attributes[DogmaAttributeId.CapacitorCapacity];
