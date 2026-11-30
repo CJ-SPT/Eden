@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using Eden.Gameplay.Planetary;
 using Eden.Infrastructure.Registration;
@@ -86,6 +87,19 @@ internal sealed class PlanetaryIndustryHandler(IPilotPlanetaryIndustry industry)
                         throw new InvalidDataException("Invalid planetary scan cache marker.");
                     }
                     return new PlanetaryResourceReply(industry.ResourceField(pilot, boundPlanet, resource, bands));
+                }
+                case "GMGetSynchedServerState" when (context.Roles & (long)PilotRole.QualityAssurance) != 0:
+                {
+                    if (args is not [long ownerId] || ownerId != pilot)
+                    {
+                        return new PilotCallResult.Failure("Choose the selected pilot's colony.");
+                    }
+                    // The native verifier compares elapsed 100 ns ticks and simulates up to currentSimTime.
+                    long started = Stopwatch.GetTimestamp();
+                    var colony =
+                        industry.Read(pilot, boundPlanet).Colony
+                        ?? throw new InvalidDataException("You do not have a colony on this planet.");
+                    return new PlanetarySimulationVerificationReply(Stopwatch.GetElapsedTime(started).Ticks, colony);
                 }
                 case "UserUpdateNetwork" when args.Length == 1:
                 {

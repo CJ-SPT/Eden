@@ -12,7 +12,8 @@ internal sealed record FlightPropulsionChange(PropulsionContact? Previous, Propu
 
 internal sealed class FlightModuleEffects(FlightProperties flight, FittedSpaceModule[]? modules, FlightEffects effects)
 {
-    internal FittedSpaceModule[]? Modules { get; private set; } = modules;
+    internal FittedSpaceModule[]? Modules { get; private set; } = modules?.Where(m => InventoryDefinitions.IsHighSlot(m.FlagId)).ToArray();
+    internal long[] FittedModuleIds { get; private set; } = modules?.Select(m => m.ItemId).ToArray() ?? [];
     internal MiningContact[] Mining { get; private set; } = [];
     internal WeaponContact[] Weapons { get; private set; } = [];
     internal ShieldBoostContact[] ShieldBoosts { get; private set; } = [];
@@ -59,6 +60,7 @@ internal sealed class FlightModuleEffects(FlightProperties flight, FittedSpaceMo
     {
         BaseFlight = flight;
         Modules = [];
+        FittedModuleIds = [];
         ClearEffects();
     }
 
@@ -206,11 +208,14 @@ internal sealed class FlightModuleEffects(FlightProperties flight, FittedSpaceMo
         effects.ShieldBoostEffect(shipId, effect, active);
     }
 
-    internal void RefreshModules(IReadOnlyList<InventoryItem> items) =>
+    internal void RefreshModules(IReadOnlyList<InventoryItem> items)
+    {
         Modules = items
             .Where(i => InventoryDefinitions.IsHighSlot(i.FlagId))
             .Select(i => new FittedSpaceModule(i.Id, i.TypeId, i.FlagId))
             .ToArray();
+        FittedModuleIds = items.Where(i => InventoryDefinitions.IsFittedSlot(i.FlagId)).Select(i => i.Id).ToArray();
+    }
 
     internal DockedPilot RefreshFitting(DockedPilot pilot, IReadOnlyDictionary<DogmaAttributeId, double> attributes)
     {

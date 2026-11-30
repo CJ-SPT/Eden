@@ -27,6 +27,12 @@ public interface IPilotCombatPresence
     void Displace(int systemId, long shipId, SpacePosition position) { }
 }
 
+public enum PilotDamageCause
+{
+    Combat,
+    SelfDestruct,
+}
+
 public sealed record PilotDamage(
     long PilotId,
     long AttackerId,
@@ -42,6 +48,7 @@ public sealed record PilotDamage(
 )
 {
     public IReadOnlyList<InventoryChange> InventoryChanges { get; init; } = [];
+    public PilotDamageCause Cause { get; init; }
 }
 
 public sealed record PilotLossResult(InsurancePayout? Insurance, IReadOnlyList<InventoryChange> Changes);

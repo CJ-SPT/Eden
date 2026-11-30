@@ -112,7 +112,7 @@ internal static class PilotSessionWire
             }
         );
 
-    internal static BlueInstance InitialState(long accountId, long clientId, long roles = (long)PilotRole.Player)
+    internal static BlueInstance InitialState(long accountId, long clientId, long roles, string languageId)
     {
         return new BlueInstance(
             PacketNamespace + "SessionInitialStateNotification",
@@ -122,7 +122,7 @@ internal static class PilotSessionWire
                 new MachoAddress.Node(PilotLogin.NodeId).ToBlue(),
                 new MachoAddress.Client(clientId).ToBlue(),
                 accountId,
-                new object?[] { clientId, 5, new AccountSessionState(accountId, roles) },
+                new object?[] { clientId, 5, new AccountSessionState(accountId, roles, languageId) },
                 new Dictionary<string, object?>(),
                 null,
                 null,

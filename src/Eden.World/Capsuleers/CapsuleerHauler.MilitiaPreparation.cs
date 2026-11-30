@@ -18,7 +18,7 @@ internal sealed partial class CapsuleerHauler
     private const int MilitiaSortieJumps = 4;
     private const int MilitiaStageLimit = 8;
     private const int MilitiaCandidateLimit = 6;
-    private const int MaximumMilitiaPatrolsPerFaction = 2;
+    private const int PilotsPerFactionPerFrontline = 2;
     private static readonly long s_militiaReviewInterval = TimeSpan.FromMinutes(3).Ticks;
 
     private sealed record MilitiaDispatch(
@@ -60,10 +60,16 @@ internal sealed partial class CapsuleerHauler
             .MilitiaPatrolPilots.Where(other => other != pilotId && world.Set<SavedCapsuleerSuspension>().Find(other) is null)
             .Select(other => live.HaulerCheckpoints.GetValueOrDefault(other)?.Work.MilitiaPatrol)
             .OfType<MilitiaPatrolProgress>()
-            .Where(patrol => patrol.Phase != MilitiaPatrolPhase.Returning)
-            .ToArray();
-        factions = factions.Where(faction => active.Count(patrol => patrol.Faction == faction) < MaximumMilitiaPatrolsPerFaction).ToArray();
-        if (factions.Length == 0)
+            .Where(patrol => patrol.Phase != MilitiaPatrolPhase.Returning && patrol.ExpiresAt > Work.ActiveTicks)
+            .ToLookup(patrol => patrol.SystemId);
+        var openings = (
+            from front in fronts
+            from faction in factions
+            where front.Warzone.FirstFaction == faction || front.Warzone.SecondFaction == faction
+            where active[front.SystemId].Count(patrol => patrol.Faction == faction) < PilotsPerFactionPerFrontline
+            select (faction, front.SystemId)
+        ).ToLookup(opening => opening.faction, opening => opening.SystemId);
+        if (openings.Count == 0)
         {
             return MilitiaBlocked("The eligible militia patrols are fully staffed.");
         }
@@ -83,7 +89,7 @@ internal sealed partial class CapsuleerHauler
             )
             .Where(entry =>
                 entry.Faction is { } faction
-                && factions.Contains(faction)
+                && openings.Contains(faction)
                 && MilitiaRules.CanUseDocking(FactionWarzoneStore.System(world, entry.Station.SolarSystemId), faction, capsule: false)
             )
             .OrderBy(entry => entry.Station.Id != Pilot.StationId)
@@ -104,9 +110,9 @@ internal sealed partial class CapsuleerHauler
             var faction = stage.Faction!.Value;
             var stagingPath = origin.PathTo(stage.Station.SolarSystemId, draw)!;
             var staging = CapsuleerTrafficRoutes.Nearby(catalog, stage.Station.SolarSystemId, hull, MilitiaSortieJumps, avoided);
-            foreach (var front in fronts.Where(front => front.Warzone.FirstFaction == faction || front.Warzone.SecondFaction == faction))
+            foreach (int system in openings[faction])
             {
-                if (staging.PathTo(front.SystemId, draw) is { } sortie)
+                if (staging.PathTo(system, draw) is { } sortie)
                 {
                     dispatches.Add(
                         new(
@@ -114,8 +120,8 @@ internal sealed partial class CapsuleerHauler
                             stage.Station.Id,
                             stagingPath,
                             sortie,
-                            TravelerRoutineRules.Mix(draw ^ (uint)front.SystemId),
-                            active.Any(patrol => patrol.SystemId == front.SystemId && MilitiaRules.AreEnemies(faction, patrol.Faction))
+                            TravelerRoutineRules.Mix(draw ^ (uint)system),
+                            active[system].Any(patrol => MilitiaRules.AreEnemies(faction, patrol.Faction))
                         )
                     );
                 }
@@ -173,7 +179,7 @@ internal sealed partial class CapsuleerHauler
                 );
             var site = sites
                 .OrderByDescending(site =>
-                    active.Any(patrol => patrol.SiteId == site.Id && MilitiaRules.AreEnemies(dispatch.Faction, patrol.Faction))
+                    active[target].Any(patrol => patrol.SiteId == site.Id && MilitiaRules.AreEnemies(dispatch.Faction, patrol.Faction))
                 )
                 .ThenBy(site => TravelerRoutineRules.Mix(dispatch.Draw ^ (ulong)site.Id))
                 .FirstOrDefault();

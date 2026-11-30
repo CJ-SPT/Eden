@@ -2,6 +2,23 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## QA mission picker
+
+Build 3662168's `evemissions/client/qa_tools.pyj` calls `agentMgr.GetPlausibleMissionIDs(agentID)` at offset 12 in
+`_select_mission`. The picker iterates the integer IDs at offsets 94–107, looks up each mission in its client catalog,
+and opens the selection window. Choosing a mission invokes the separate `/agent … offer …` command at offsets 196–219.
+The pinned archive hash is recorded in the [client RPC inventory](../client-routes/README.md).
+
+Eden exposes the picker to selected pilots on accounts with the QA role. The reply is a Python list of distinct,
+ordered catalog mission IDs. It shares the offer pool for ordinary, fixed-location event, militia, and storyline agents
+at the agent's catalog level. Division, faction, eligibility, chain-entry and resident-world filters apply as they do to
+ordinary offers. Unknown NPC agents and agents outside these pools have an empty list. The query reads the catalog and
+leaves the journal untouched. Special career, epic arc, research, and Paragon flows retain their own selectors. The
+separate client slash command remains outside this route.
+
+EVE.js **261108.1** uses an agent-scoped candidate list in `agentMgrService.js` and `missionAuthority.js`
+(SHA-256 prefixes `34544351a7ad` and `969438da8440`). [EVE University agent categories](https://wiki.eveuniversity.org/Agents)
+
 ## Cargo drops on NPC destruction — November 29, 2026
 
 An authored spawn group can set `lootInContainer` alongside a positive `lootTypeId` and `lootQuantity`. Groups in the

@@ -288,7 +288,8 @@ internal sealed partial class CapsuleerIndustry
         TrafficSnapshot snapshot,
         DockedPilot pilot,
         IReadOnlySet<int> avoided,
-        long now
+        long now,
+        int? expeditionSystem = null
     )
     {
         long id = pilot.PilotId;
@@ -364,7 +365,7 @@ internal sealed partial class CapsuleerIndustry
                     pilot,
                     route.DestinationStationId,
                     owned,
-                    pilot.SystemId,
+                    expeditionSystem ?? pilot.SystemId,
                     highSecurity
                 );
                 if (goal is null)
@@ -399,7 +400,7 @@ internal sealed partial class CapsuleerIndustry
                     pilot,
                     route.DestinationStationId,
                     current: null,
-                    pilot.SystemId,
+                    expeditionSystem ?? pilot.SystemId,
                     highSecurity,
                     affordableReadyBudget: budget
                 )

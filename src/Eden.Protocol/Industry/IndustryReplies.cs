@@ -10,6 +10,24 @@ internal sealed record IndustryFacilityReply(IndustryFacility Facility, IReadOnl
     public override object ToBlue() => IndustryWire.Facility(Facility, Products, ScienceCategories);
 }
 
+internal sealed record IndustryFacilityTaxReply(double CorporationRate) : BlueModel
+{
+    public override object ToBlue() =>
+        new BlueInstance(
+            "utillib.KeyVal",
+            new Dictionary<string, object?>
+            {
+                ["taxCorporation"] = CorporationRate,
+                ["taxAlliance"] = null,
+                ["taxStandingsHorrible"] = null,
+                ["taxStandingsBad"] = null,
+                ["taxStandingsNeutral"] = null,
+                ["taxStandingsGood"] = null,
+                ["taxStandingsHigh"] = null,
+            }
+        );
+}
+
 internal sealed record BlueprintReply(OwnedBlueprint Blueprint) : BlueModel
 {
     public override object ToBlue() => IndustryWire.Blueprint(Blueprint);

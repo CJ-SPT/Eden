@@ -33,6 +33,7 @@ public sealed record SearchGroup(SearchCategory Category, IReadOnlyList<long> Id
 public interface IUniversalSearch
 {
     IReadOnlyList<SearchGroup> Search(SearchRequest request);
+    IReadOnlyList<SearchEntry> SearchEntries(SearchRequest request);
     IReadOnlyList<SearchEntry> Owners(IReadOnlyList<long> ids);
     IReadOnlyList<SearchEntry> PlayerOrganizations(CharacterSearchQuery query);
 }

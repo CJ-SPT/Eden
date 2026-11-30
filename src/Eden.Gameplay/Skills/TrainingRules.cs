@@ -27,6 +27,8 @@ public static class TrainingRules
     public const int MaximumEntries = 150;
     private const int MaximumQueueDays = 3650;
     public const long MaximumAlphaPoints = 5_000_000;
+    public const string OmegaRequiredError = "SkillInQueueRequiresOmegaCloneState";
+    public const string AlphaTrainingLimitError = "SkillInQueueOverAlphaSpTrainingSize";
 
     public static List<TrainingEntry> Plan(
         IReadOnlyList<TrainingTarget> targets,
@@ -79,7 +81,7 @@ public static class TrainingRules
             {
                 if (!clampAlphaBudget)
                 {
-                    throw new InvalidTrainingQueue("SkillInQueueRequiresOmegaCloneState");
+                    throw new InvalidTrainingQueue(OmegaRequiredError);
                 }
                 active = false;
                 budgetExhausted = true;
@@ -104,7 +106,7 @@ public static class TrainingRules
             {
                 if (!clampAlphaBudget)
                 {
-                    throw new InvalidTrainingQueue("SkillInQueueOverAlphaSpTrainingSize");
+                    throw new InvalidTrainingQueue(AlphaTrainingLimitError);
                 }
                 budgetExhausted = true;
                 active = available > 0;

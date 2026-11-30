@@ -38,7 +38,7 @@ internal static class RegionalConflictStore
         var agent = live.Economy.Peek<SavedCapsuleerAgent>(pilot);
         if (
             agent is null
-            || catalog.SystemSecurity.GetValueOrDefault(agent.CommunitySystemId, 1) > 0
+            || !CapsuleerTrafficRoutes.IsRoamingSpace(catalog, agent.CommunitySystemId)
             || !catalog.Systems.TryGetValue(agent.CommunitySystemId, out var system)
             || live.Economy.Peek<SavedCapsuleerPopulation>(system.Id) is not { } community
         )
@@ -80,7 +80,7 @@ internal static class RegionalConflictStore
         );
         if (NeedsReport(database, home.SystemId, report))
         {
-            Report(action.World, action.Catalog, home.StationId, report);
+            Report(action.World, action.Catalog, home, report);
         }
     }
 
@@ -89,7 +89,7 @@ internal static class RegionalConflictStore
         var agent = live.Economy.Peek<SavedCapsuleerAgent>(pilot);
         if (
             agent is null
-            || catalog.SystemSecurity.GetValueOrDefault(agent.CommunitySystemId, 1) > 0
+            || !CapsuleerTrafficRoutes.IsRoamingSpace(catalog, agent.CommunitySystemId)
             || !catalog.Systems.TryGetValue(agent.CommunitySystemId, out var system)
         )
         {
@@ -103,12 +103,6 @@ internal static class RegionalConflictStore
             .Find(database.Path)
             ?.Economy.Peek<SavedRegionalConflict>(key.RegionId)
             ?.State.Operations.FirstOrDefault(operation => operation.Key == key);
-
-    internal static RegionalConflictRegion Ensure(WorldAction world, CatalogDbContext catalog, int station, long elapsed)
-    {
-        var system = catalog.RequireSystem(catalog.RequireStation(station).SolarSystemId);
-        return Ensure(world, catalog, new Home(system.ConstellationId, system.Id, station), elapsed);
-    }
 
     private static RegionalConflictRegion Ensure(WorldAction world, CatalogDbContext catalog, Home home, long elapsed)
     {
@@ -150,7 +144,7 @@ internal static class RegionalConflictStore
         {
             return null;
         }
-        var region = Ensure(world, catalog, station, elapsed);
+        var region = Ensure(world, catalog, new(source.ConstellationId, source.Id, station), elapsed);
         if (screensOnly)
         {
             return RegionalConflictRules.Plan(
@@ -171,7 +165,7 @@ internal static class RegionalConflictStore
             var targetSystem = catalog.RequireSystem(target);
             var claim = alliance is not null ? world.Set<SavedSovereigntyClaim>().Find(target) : null;
             bool allied = claim is not null && claim.AllianceId == alliance;
-            if (targetSystem.RegionId != source.RegionId || world.Set<SavedCapsuleerPopulation>().Find(target) is null)
+            if (world.Set<SavedCapsuleerPopulation>().Find(target) is null)
             {
                 continue;
             }
@@ -238,7 +232,7 @@ internal static class RegionalConflictStore
                 && checkpoint.Work.Journey is { } trip
                 && trip.SourceStationId == station
                 && trip.Systems.Length is > 1 and <= RoamingGangRules.MaximumJumps + 1
-                && trip.Systems.All(system => catalog.Definitions.SystemSecurity.GetValueOrDefault(system, 1) <= 0)
+                && trip.Systems.All(system => CapsuleerTrafficRoutes.IsRoamingSpace(catalog.Definitions, system))
             )
             .Where(checkpoint =>
                 (
@@ -268,7 +262,7 @@ internal static class RegionalConflictStore
         {
             bool localHeadquarters =
                 catalog.Definitions.Stations.TryGetValue(corporation.StationId, out var headquarters)
-                && catalog.Definitions.SystemContentSecurity(headquarters.SolarSystemId) is <= 0;
+                && CapsuleerTrafficRoutes.IsRoamingSpace(catalog.Definitions, headquarters.SolarSystemId);
             int staging = localHeadquarters ? catalog.RequireSystem(headquarters!.SolarSystemId).ConstellationId : source.ConstellationId;
             offensiveShift = staging == source.ConstellationId && RegionalConflictRules.OffensiveShiftOpen(staging, corporation.Id, now);
         }
@@ -480,7 +474,13 @@ internal static class RegionalConflictStore
 
     internal static void Report(WorldAction world, CatalogDbContext catalog, int homeStation, RegionalReport report)
     {
-        var region = Ensure(world, catalog, homeStation, report.SeenAt);
+        var system = catalog.RequireSystem(catalog.RequireStation(homeStation).SolarSystemId);
+        Report(world, catalog, new Home(system.ConstellationId, system.Id, homeStation), report);
+    }
+
+    internal static void Report(WorldAction world, CatalogDbContext catalog, Home home, RegionalReport report)
+    {
+        var region = Ensure(world, catalog, home, report.SeenAt);
         if (
             report.OtherGroupId is { } other
             && report.Kind is RegionalReportKind.Attack or RegionalReportKind.Loss
@@ -554,7 +554,7 @@ internal static class RegionalConflictStore
             }
             if (victimGroup is { } group && attacker is { } aggressor)
             {
-                if (attackerGroup is { } rival)
+                if (attackerHome?.GroupId is { } rival)
                 {
                     region = RegionalConflictRules.Compete(region, group, rival);
                 }
@@ -562,7 +562,7 @@ internal static class RegionalConflictStore
                     region,
                     new(
                         group,
-                        attackerGroup,
+                        attackerHome?.GroupId,
                         aggressor,
                         ship,
                         system,

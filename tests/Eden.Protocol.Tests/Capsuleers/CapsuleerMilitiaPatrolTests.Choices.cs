@@ -1,3 +1,4 @@
+using Eden.Data.World.Capsuleers;
 using Eden.Data.World.FactionWarfare;
 using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.FactionWarfare;
@@ -13,6 +14,47 @@ namespace Eden.Protocol.Tests.Capsuleers;
 
 public sealed partial class CapsuleerMilitiaPatrolTests
 {
+    [Fact]
+    public void OneMilitiaCanStaffTwoReachableFrontlinesAtTheSameTime()
+    {
+        var scenario = PatrolScenario.WithTwoFrontlines(48);
+        var directory = TestDirectory.Create("militia-frontline-staffing-");
+        try
+        {
+            WorldDatabase database = new(Path.Combine(directory.FullName, "world.sqlite"));
+            TestClock clock = new(new DateTimeOffset(2026, 11, 20, 12, 0, 0, TimeSpan.Zero));
+            PrepareCatalog(database.CatalogPath, scenario);
+            Configure(database, clock, activePilotCap: 4);
+            using var host = ServerServices.Build(database, clock, liveWorld: true);
+            var live = host.GetRequiredService<LiveWorld>();
+            StagePilots(live, database, clock, scenario, includeDefender: false, attackerCount: 4);
+            var enlistment = host.GetRequiredService<IMilitiaEnlistment>();
+            foreach (long pilot in live.Economy.Inspect(world => world.Set<SavedCapsuleerAgent>().Select(agent => agent.PilotId).ToArray()))
+            {
+                enlistment.JoinNpcMilitia(pilot, scenario.AttackerFaction);
+            }
+            host.GetRequiredService<CapsuleerActivitySource>().StartUnattended();
+            var scheduler = host.GetRequiredService<CapsuleerScheduler>();
+            scheduler.PopulationPrepared(scenario.AttackerSystem);
+            var maintenance = host.GetRequiredService<CapsuleerMaintenance>();
+            for (int turn = 0; turn < MaximumSeconds && live.MilitiaPatrolPilots.Count < 4; turn++)
+            {
+                clock.Seconds++;
+                maintenance.Tick();
+            }
+            var patrols = live.MilitiaPatrolPilots.Select(pilot => live.HaulerCheckpoints[pilot].Work.MilitiaPatrol!).ToArray();
+            Assert.Equal(4, patrols.Length);
+            Assert.All(patrols, patrol => Assert.Equal(scenario.AttackerFaction, patrol.Faction));
+            Assert.Equal(2, patrols.Count(patrol => patrol.SystemId == scenario.Frontline));
+            Assert.Equal(2, patrols.Count(patrol => patrol.SystemId == scenario.AlternativeFrontline));
+            Assert.Equal(0, scheduler.Read().Failures);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     [Fact]
     public void SeededPatrolChoicesVaryOnTheSameFrontAndFollowAChangedOccupation()
     {

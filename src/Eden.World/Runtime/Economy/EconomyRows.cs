@@ -491,7 +491,8 @@ internal sealed record EconomySavedPersonalOrder(
     PersonalOrderStatus Status,
     int? CorporationId,
     int MinimumVolume,
-    int Range
+    int Range,
+    long? ClosedAt
 );
 
 internal sealed partial class ResidentEconomy
@@ -518,21 +519,22 @@ internal sealed partial class ResidentEconomy
                 world.Database.ExecuteSql(
                     $"""
                     INSERT INTO WorldPersonalOrder(Id,PilotId,StationId,SystemId,RegionId,TypeId,Bid,PriceCents,Remaining,
-                        Entered,Issued,Expires,Modified,DurationDays,EscrowCents,Status,CorporationId,MinimumVolume,Range)
+                        Entered,Issued,Expires,Modified,DurationDays,EscrowCents,Status,CorporationId,MinimumVolume,Range,ClosedAt)
                     SELECT json_extract(value,'$.Id'),json_extract(value,'$.PilotId'),json_extract(value,'$.StationId'),
                         json_extract(value,'$.SystemId'),json_extract(value,'$.RegionId'),json_extract(value,'$.TypeId'),
                         json_extract(value,'$.Bid'),json_extract(value,'$.PriceCents'),json_extract(value,'$.Remaining'),
                         json_extract(value,'$.Entered'),json_extract(value,'$.Issued'),json_extract(value,'$.Expires'),
                         json_extract(value,'$.Modified'),json_extract(value,'$.DurationDays'),json_extract(value,
                         '$.EscrowCents'),json_extract(value,'$.Status'),json_extract(value,'$.CorporationId'),
-                        json_extract(value,'$.MinimumVolume'),json_extract(value,'$.Range')
+                        json_extract(value,'$.MinimumVolume'),json_extract(value,'$.Range'),json_extract(value,'$.ClosedAt')
                     FROM json_each({values}) WHERE 1
                     ON CONFLICT(Id) DO UPDATE SET PilotId=excluded.PilotId,StationId=excluded.StationId,
                         SystemId=excluded.SystemId,RegionId=excluded.RegionId,TypeId=excluded.TypeId,Bid=excluded.Bid,
                         PriceCents=excluded.PriceCents,Remaining=excluded.Remaining,Entered=excluded.Entered,
                         Issued=excluded.Issued,Expires=excluded.Expires,Modified=excluded.Modified,
                         DurationDays=excluded.DurationDays,EscrowCents=excluded.EscrowCents,Status=excluded.Status,
-                        CorporationId=excluded.CorporationId,MinimumVolume=excluded.MinimumVolume,Range=excluded.Range
+                        CorporationId=excluded.CorporationId,MinimumVolume=excluded.MinimumVolume,Range=excluded.Range,
+                        ClosedAt=excluded.ClosedAt
                     """
                 );
             }
@@ -977,6 +979,7 @@ internal sealed partial class ResidentEconomy
         RegisterCorporationRemovals();
         RegisterAlliances();
         RegisterSovereigntyClaim();
+        RegisterSovereigntyOwnershipChange();
         RegisterWarzoneOccupation();
         RegisterMilitiaEnlistment();
         RegisterMilitiaOrganizations();
@@ -1431,7 +1434,8 @@ internal sealed partial class ResidentEconomy
                         row.Status,
                         row.CorporationId,
                         row.MinimumVolume,
-                        row.Range
+                        row.Range,
+                        row.ClosedAt
                     ),
                 state => new SavedPersonalOrder
                 {
@@ -1454,10 +1458,11 @@ internal sealed partial class ResidentEconomy
                     CorporationId = state.CorporationId,
                     MinimumVolume = state.MinimumVolume,
                     Range = state.Range,
+                    ClosedAt = state.ClosedAt,
                 },
                 ProjectSavedPersonalOrder,
                 "Id,PilotId,StationId,SystemId,RegionId,TypeId,Bid,PriceCents,Remaining,Entered,Issued,Expires,Modified,DurationDays,"
-                    + "EscrowCents,Status,CorporationId,MinimumVolume,Range",
+                    + "EscrowCents,Status,CorporationId,MinimumVolume,Range,ClosedAt",
                 reader =>
                     new(
                         reader.GetInt64(1),
@@ -1478,7 +1483,8 @@ internal sealed partial class ResidentEconomy
                         (PersonalOrderStatus)reader.GetInt32(16),
                         reader.IsDBNull(17) ? null : reader.GetInt32(17),
                         reader.GetInt32(18),
-                        reader.GetInt32(19)
+                        reader.GetInt32(19),
+                        reader.IsDBNull(20) ? null : reader.GetInt64(20)
                     ),
                 state => new(state.Id),
                 readOnly: false,

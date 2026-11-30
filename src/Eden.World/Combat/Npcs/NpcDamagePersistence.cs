@@ -134,8 +134,10 @@ internal static partial class NpcDamagePersistence
                 loot
             );
             PilotInteractionHistoryStore.FactionLoss(world, catalog, pilot, npc, attributes, now);
-            long originalCents = NpcBountyRules.BaseCents(npc.Role, attributes);
-            long cents = WorldTuningRules.Reward(originalCents, world.Settings.Rewards.BountyMultiplier);
+            long originalCents = NpcBountyCatalog.BaseCents(catalog, npc.TypeId, npc.CorporationId, npc.Role, attributes, npc.AnchorKind);
+            long cents = world.Set<SavedCharacterDeletion>().Find(pilot.Id)?.DeletedAt is null
+                ? WorldTuningRules.Reward(originalCents, world.Settings.Rewards.BountyMultiplier)
+                : 0;
             long skillPoints = NpcSkillPointRewards.FromBounty(
                 cents,
                 world.Settings.Progression.KillSkillPointMultiplier,
@@ -179,6 +181,7 @@ internal static partial class NpcDamagePersistence
                             AmountCents = cents,
                             BalanceCents = wallet.Cents,
                             TaxCents = tax,
+                            Breakdown = ActivityRewardTickStore.SingleVictim(npc.TypeId),
                         }
                     )
                     .Entity;
@@ -208,6 +211,7 @@ internal static partial class NpcDamagePersistence
             bounty.Time,
             bounty.AmountCents,
             bounty.BalanceCents,
-            bounty.TaxCents
+            bounty.TaxCents,
+            bounty.Breakdown is { } breakdown ? new(breakdown.Counts, breakdown.IsIncomplete) : null
         );
 }

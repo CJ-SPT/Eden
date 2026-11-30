@@ -15,8 +15,8 @@
 - **Fleets and territory.** Form fleets, manage corporations and alliances, deploy Upwell structures, and contest sovereignty.
   [Fleets](#cooperative-fleets) · [Corporations](corporations.md) · [Structures](protocol/structures.md) · [Sovereignty](protocol/sovereignty.md)
 - **Faction Warfare.** Enlist a pilot, corporation or alliance. Run militia missions, earn ranks and LP, capture complexes and
-  battlefields, and contest infrastructure hubs in both warzones. Optional militia bots select reachable Frontlines and
-  contest shared complexes. The map shows recent militia ship losses.
+  battlefields, and contest infrastructure hubs in both warzones. Militia bots can contest several reachable Frontlines at
+  once, with up to two pilots from each faction per front. New established worlds enable these patrols. The map shows recent militia ship losses.
   [Faction Warfare](protocol/faction-warfare.md#dynamic-faction-warfare-patrols) ·
   [Faction Warfare map kills](protocol/navigation.md#faction-warfare-map-kills)
 - **Simulated capsuleers.** Encounter pilots that mine, haul, fight, explore and salvage. On established worlds, eligible
@@ -26,15 +26,17 @@
   Stranded pilots can travel to a stocked trade hub for a replacement fit. Haulers can detour around remembered threats
   on the way to a stocked hub.
   Recent PvP losses raise local replacement targets and can delay offensive launches. Bot work continues with nobody
-  logged in by default. With background preparation enabled, eligible high-security systems gain bots ahead of player
-  visits. The default departure policy favors PvP roams for eligible independent pilots heading into nullsec. Hunters
+  logged in by default. Background preparation rotates available slots between nullsec, lowsec and highsec, starting
+  frontier crews near each other. Lowsec and nullsec gangs can cross a regional border to raid or defend. Pilots from
+  highsec can buy a combat fit and fly to lowsec when a nullsec hunt is out of reach. Hunters
   use regional reports and directional scanning. Loaded freight can turn back after a fresh warning about the next gate.
   [Trade hub refits](protocol/capsuleers.md#trade-hub-replacement-trips) ·
   [Replacement after pod loss](protocol/capsuleers.md#replacement-after-pod-loss-and-market-affordability) ·
   [Earned replacements on the Standard market](protocol/capsuleers.md#earned-replacements-on-the-standard-market) ·
   [Bot work selection and purchase costs](protocol/capsuleers.md#bot-work-selection-and-purchase-costs) ·
   [Nullsec scouting](protocol/capsuleers.md#nullsec-scouting-and-freight-warnings) · [Activity-funded PvP](protocol/capsuleers.md#activity-funded-pvp-ships) ·
-  [Independent nullsec expeditions](capsuleer-population.md#independent-nullsec-expeditions) ·
+  [Border patrols and regional combat](protocol/capsuleers.md#lowsec-and-nullsec-border-patrols) ·
+  [Independent expeditions](capsuleer-population.md#independent-lowsec-and-nullsec-expeditions) ·
   [Capsuleer encounters](capsuleer-population.md) · [Population settings](world-configuration.md#autonomous-population) ·
   [First claims](protocol/sovereignty.md#autonomous-first-claims) · [Rival sovereignty](protocol/sovereignty.md#bot-attacks-on-rival-sovereignty) ·
   [Raid combat support](protocol/sovereignty.md#combat-support-for-blocked-sovereignty-raids) ·
@@ -64,6 +66,9 @@ The linked protocol records contain scope, source revisions and validation for i
 The separate [Avalonia desktop launcher](https://github.com/CJ-SPT/Eden-Launcher) supports account registration and local/remote launching through API v1. New standard and developer accounts receive Omega clone status by default. See [launcher hosting](launcher.md) for server configuration, existing account passwords and developer invitations. The default launcher API address is `http://127.0.0.1:26002`.
 
 The native localization QA settings update now accepts its boolean flag before and after character selection and keeps it for the connection. See the [localization compatibility notes](protocol/compatibility.md#localization-qa-wrap-compatibility-november-5-2026).
+
+Eden uses the client's language preference at login and accepts changes from the native Language settings.
+[Client session language](protocol/startup.md#client-session-language)
 
 Insider's QA menu can read and toggle the connection's Asset Holding QA settings. Its jump-clone command clears the selected
 pilot's saved cooldown. Entitlement failure simulation, HyperNet seeding and test-token generation require separate service
@@ -154,6 +159,9 @@ Skill Catalogue shows virtual levels alongside permanent skill training. [Reside
 
 The admin site's **Progression → Skill training speed** sets the server rate for newly scheduled training after restart. The client uses that rate for new estimates and the saved timeline for scheduled levels. Pilots can pause and resume to apply the active rate to an existing queue while keeping earned progress. See the [skill training speed notes](protocol/characters.md#world-skill-training-speed-november-21-2026).
 
+At the Alpha training cap, the skill queue can show its limit message and save the edited queue paused.
+[Alpha skill queue activation errors](protocol/characters.md#alpha-skill-queue-activation-errors)
+
 The Character Sheet's **Attributes** tab now has saved neural attributes and remapping: 99 base points, 17–27 per attribute, one timed remap every 365 days, and two initial bonus remaps. Remapping preserves earned SP and recalculates the remaining training queue. The **Biography** tab supports Unicode text and formatting, saves through the client's autosave call, and retains each pilot's biography across restarts. These additions have automated coverage; native presentation and editing remain unverified. Implants, boosters and clone management remain separate work. See [attributes and biography](protocol/characters.md#character-sheet-attributes-and-biography-november-4-2026).
 
 Pilot **Show Info** has public-profile and corporation replies for another saved pilot, including a pilot on another account who is offline. The response includes saved identity, birth date and Unicode biography. The header supplies the militia field required before tab construction. Decorations includes medals the pilot chose to publish. Automated coverage checks native reply shapes, startup requests and saved-data reads. See [pilot Show Info startup](protocol/characters.md#pilot-show-info-header-and-tab-startup-follow-up-november-4-2026) and [corporation medals](protocol/corporations.md#corporation-medals).
@@ -162,15 +170,28 @@ The **Notes** tab reads and saves private notes about local pilots and catalog N
 
 **Log Off** now resets the selected character while retaining the authenticated connection, allowing another owned pilot to be selected. It checkpoints the ship, clears outgoing module/target state and old bindings, and keeps skill training running offline. In-space ships retain timed presence and incoming player tackle; see [persistent aggression](protocol/combat.md#enforced-safety-and-persistent-aggression-november-6-2026). Automated session coverage passes; the native return to character selection remains unverified. See [character logoff](protocol/startup.md#character-logoff-to-selection-november-4-2026).
 
+**Log Off Safely** uses the native 30-second countdown in space. Combat, active ship commands, and targeting can
+prevent or interrupt the countdown. Completion removes the ship from space and saves its position for the next login.
+[Safe logoff in space](protocol/startup.md#safe-logoff-in-space)
+
 ## Chat, mail and social features
 
 Native chat now supports multi-pilot Local, corporation and alliance chat, and private conversations over TLS. Local membership follows the selected pilot’s system and cleans up on disconnect/logoff; delayed Local hides silent peers. Chat completes the native availability handshake before joining channels. Initial joins include complete native rosters, and a bounded startup wait preserves the first message racing its system-channel join. The companion launcher provisions certificate trust only in prepared client copies. Server-side archives and persistent custom channel settings remain deferred. See the [chat notes](protocol/social.md#native-chat-and-multi-pilot-local-november-5-2026).
+
+Declined chat invitations clear the inviter's pending request. The client can display whether the invite was rejected or blocked.
+[Chat invitation declines](protocol/social.md#chat-invitation-declines)
+
+Open **Help** to join the channel for the session language, or choose **Rookie Help** in the chat channel browser.
+[Help and Rookie Help chat](protocol/social.md#help-and-rookie-help-chat)
 
 Mailing lists support native creation, joining, membership and role management, welcome messages and subscriber broadcasts.
 Managers can set access rules for characters, corporations and alliances. Delivery snapshots preserve each mailbox's state
 and keep subscriber identities private. Paid CSPA remains pending.
 [Mailing-list notes](protocol/social.md#persistent-mailing-lists) ·
 [Organization access](protocol/social.md#mailing-list-organization-access)
+
+Synchronized mailing-list messages populate their folders and unread counts.
+[Mailing-list synchronization](protocol/social.md#mailing-list-folders-after-mail-synchronization)
 
 Mail-arrival events now match the stock client's eight-argument callback. An extra label-mask argument previously caused the recipient callback to be rejected before its native unread/popup handling. See the [arrival-event correction](protocol/social.md#mail-arrival-notification-arity); live popup/blink confirmation remains pending.
 
@@ -226,6 +247,7 @@ applications. Fleet bosses can cap the roster and choose a default squad for ope
 last for the running server session. Reconnect grace, saved setups and geometric formations remain open.
 [Fleet recruitment controls](protocol/fleets.md#fleet-recruitment-limits-and-default-squads) ·
 [Fleet Finder](protocol/fleets.md#fleet-finder-advert-creation-november-15-2026) ·
+[Standing refresh](protocol/fleets.md#fleet-finder-standing-refresh) ·
 [Alliance adverts](protocol/alliances.md#shared-tools-and-affiliation-consumers--november-16-2026) ·
 [Militia fleet adverts](protocol/faction-warfare.md#organization-enlistment-and-militia-communications--november-20-2026)
 
@@ -247,6 +269,9 @@ persistent Corporation inbox notices. [Recruitment filters and notices](protocol
 Accountants and Junior Accountants can search corporation office assets by category, group, type, and minimum stack
 quantity, then open the matching station's inventory. [Corporation office asset search](protocol/corporations.md#corporation-office-asset-search)
 
+The corporation **Assets → Search → Asset Safety** filter locates pending and delivered wraps and shows their names.
+The type and quantity filters apply to the wraps themselves. [Corporation Asset Safety search](protocol/corporations.md#corporation-asset-safety-search)
+
 Player corporations and alliances can declare wars from the native Corporation window. Standard wars require structure
 ownership on both sides, an eligible high-security War HQ, and 500 million ISK per week. Mutual wars use invitations and
 have no fee or HQ requirement. Combat becomes legal after 24 hours and remains legal through the 24-hour cooldown.
@@ -267,6 +292,9 @@ Award notices reach the recipient's inbox even when the pilot is offline.
 
 ## Travel and navigation
 
+Pilots can use the **Q** movement picker to fly sublight toward a point in space.
+[Positional flight controls](protocol/navigation.md#positional-flight-controls)
+
 Focused Heavy Interdiction Cruiser scripts prevent combat capitals and Capital Industrial Ships from jumping through
 NPC stargates while the effect is active. Freighters, Jump Freighters and subcapitals can still jump under focused tackle.
 [Focused interdiction at NPC stargates](protocol/navigation.md#focused-interdiction-at-npc-stargates)
@@ -274,6 +302,15 @@ NPC stargates while the effect is active. Freighters, Jump Freighters and subcap
 The star map's **Personal → Systems Visited** filter shows each pilot's visit counts and latest timestamps. History starts
 when the pilot first selects a character after upgrading and persists across world restarts.
 [Personal map visit history](protocol/navigation.md#personal-map-visit-history)
+
+The Star Map's **DED Agents Report** shows Eden's public agent sites with their catalog names and difficulty.
+[DED Agents Report](protocol/navigation.md#ded-agents-report)
+
+The **DED Deadspace Report** opens with an empty public directory. Eden's DED encounters use probes and escalations.
+[DED Deadspace Report](protocol/navigation.md#ded-deadspace-report)
+
+The corporation **Asset Safety** map filter shows pending and delivered wrap locations for authorized members.
+[Corporation Asset Safety map](protocol/navigation.md#corporation-asset-safety-map)
 
 The agent map filter uses the selected pilot's saved NPC standings. The corporation map filter shows online members of the
 pilot's player corporation in known space. [Personal map filters](protocol/navigation.md#personal-agent-and-corporation-map-filters)
@@ -284,6 +321,9 @@ Map startup answers the native jump-bridge access, faction ownership and home-st
 saved medical home, and the bridge reply preserves the client's three-part tuple. The map and Alliance Systems window
 read the world's sovereignty claims. [Map startup](protocol/navigation.md#native-map-startup) ·
 [Home-station marker](protocol/navigation.md#map-home-station-row) · [Alliance Systems window](protocol/sovereignty.md#alliance-systems-window)
+
+The Star Map's sovereignty change filters show recorded claims and losses, including hub losses during alliance dissolution.
+[Recent sovereignty changes](protocol/sovereignty.md#recent-sovereignty-changes)
 
 Alliance dissolution clears sovereignty claims and destroys their hubs at downtime. The cleared territory persists
 through checkpoints and restart. [Alliance dissolution](protocol/sovereignty.md#sovereignty-cleanup-on-alliance-dissolution)
@@ -296,6 +336,9 @@ brings the ship toward a saved point or a visible object within 10,000 km. Pilot
 expiry. [Personal bookmarks](protocol/navigation.md#personal-bookmarks-and-saved-location-warp) ·
 [Shared folders and access lists](protocol/navigation.md#shared-bookmark-folders-and-access-lists--november-11-2026) ·
 [Bookmark approach](protocol/navigation.md#bookmark-approach)
+
+Personal Locations updates both shared folders when a subscribed bookmark moves between them.
+[Shared bookmark move notifications](protocol/navigation.md#shared-bookmark-move-notifications)
 
 The station directory returns every catalog station for remote station lookup and map consumers, with catalog names, locations, owners and service masks. The pinned client assigns mask bits by sorted service IDs. Native map/window presentation remains unverified; see the [station directory notes](protocol/navigation.md#catalog-station-directory).
 
@@ -430,7 +473,7 @@ materials or blueprints follow their own eligibility rules.
 
 Originals support ME/TE research and copying at laboratory stations. Copies inherit research and retain limited manufacturing runs; invention consumes copy runs, datacores and optional generic decryptors. Ancient relic stacks now support their catalog Tech III invention choices and consume one relic per attempt. Outcomes are saved at installation, and delivery/cancellation cannot reroll them. Separate manufacturing/laboratory slots, fees, ownership checks, installation reservations, restart persistence and exactly-once delivery remain authoritative. Missing price references reject priced jobs rather than silently waiving component costs. See [catalog-wide production](protocol/industry.md#catalog-wide-station-production-november-9-2026), its reproducible [recipe audit](production-catalog.json), and the earlier [science implementation](protocol/industry.md#science-jobs-november-8-2026).
 
-Eden's default testing market sells all **19,727 published market types** in the pinned client catalog for **1 ISK per unit**. Each station with a market service is populated when a docked pilot accesses it, with **1,000,000 units per type** and replenishing supply. Existing and new pilots receive **1,000,000 ISK once**, recorded as a GM Cash Transfer in their wallet journal; restarting never repeats the grant. Ships, modules, ammunition, skillbooks, blueprint originals and other published market items can be purchased into Item Hangar. Purchasing an item does not implement its missing gameplay: the assembly, fitting, activation and industry limits described below still apply. NPC buyback orders for Veldspar, Scordite, Tritanium and Pyerite retain their finite demand, original prices and sales tax. The native Regional Market browser displays stock and history from actual regional trades. Personal immediate trades require docking at the selling station. Personal station-local buy/sell listings now reserve goods and fully funded ISK escrow, match partial fills across orders, charge broker/relist fees and sales tax, and support modification, cancellation and expiry while the owner is offline. Orders, payments, delivery and notifications survive save/reopen. Personal station-buy listings can set a minimum quantity. A seller can fill the entire remainder once the order drops below the original minimum. [Buy order minimum volume](protocol/industry.md#personal-buy-order-minimum-volume). New worlds can explicitly disable testing supply and grants; see [personal market orders](protocol/industry.md#persistent-personal-market-orders-november-6-2026).
+Eden's default testing market sells all **19,727 published market types** in the pinned client catalog for **1 ISK per unit**. Each station with a market service is populated when a docked pilot accesses it, with **1,000,000 units per type** and replenishing supply. Existing and new pilots receive **1,000,000 ISK once**, recorded as a GM Cash Transfer in their wallet journal; restarting never repeats the grant. Ships, modules, ammunition, skillbooks, blueprint originals and other published market items can be purchased into Item Hangar. Purchasing an item does not implement its missing gameplay: the assembly, fitting, activation and industry limits described below still apply. NPC buyback orders for Veldspar, Scordite, Tritanium and Pyerite retain their finite demand, original prices and sales tax. The native Regional Market browser displays stock and history from actual regional trades. Immediate buys deliver to the selling station. Personal market sales use local docking or the applicable Marketing skill. Personal station-local buy/sell listings now reserve goods and fully funded ISK escrow, match partial fills across orders, charge broker/relist fees and sales tax, and support modification, cancellation and expiry while the owner is offline. Orders, payments, delivery and notifications survive save/reopen. Personal station-buy listings can set a minimum quantity. A seller can fill the entire remainder once the order drops below the original minimum. [Buy order minimum volume](protocol/industry.md#personal-buy-order-minimum-volume). New worlds can explicitly disable testing supply and grants; see [personal market orders](protocol/industry.md#persistent-personal-market-orders-november-6-2026).
 
 Daytrading extends the range for repricing personal orders within your current region. You can cancel your own order
 from another region. Remaining sell inventory returns to the original station, and buy escrow returns to your wallet.
@@ -439,6 +482,15 @@ Buy orders can accept fulfillment within a selected range. Visibility governs th
 [Remote personal order management](protocol/industry.md#remote-personal-order-management) ·
 [Procurement and Marketing](protocol/industry.md#procurement-and-marketing-at-remote-stations) ·
 [Ranged buy orders](protocol/industry.md#ranged-personal-buy-orders)
+
+Advanced **Immediate** buys can match asks across the selected range within the current region. Goods arrive at each
+selling station. [Ranged immediate market purchases](protocol/industry.md#ranged-immediate-market-purchases)
+
+The Regional Market's Station and System views can display local best asks.
+[Station and System market ask tuples](protocol/industry.md#station-and-system-market-ask-tuples)
+
+Market Order History shows completed, expired and cancelled personal orders with their recorded close dates.
+[Market Order History status and dates](protocol/industry.md#market-order-history-status-and-dates)
 
 Immediate NPC-station purchases and Multibuy can use a corporation wallet. Traders with withdrawal access pay from the
 selected division, with goods collected from the seller station's Market Deliveries and each fill recorded in the
@@ -495,12 +547,18 @@ insurance. The hull must be undamaged and free of cargo and rigs.
 - Criminal player attacks award lasting kill rights. Owners can activate a right for free or list it for public or
   restricted access. Activation makes the target suspect for 15 minutes. [Character kill rights](protocol/combat.md#character-kill-rights)
 - NPC bounties and mining and ratting SP settle on a configurable per-pilot tick. Fleetmates can share eligible bounties and loot.
+  Eligible pilots see their bounty share in the combat log as soon as it is queued. [Bounty combat-log notices](protocol/combat.md#native-bounty-combat-log-notices)
+  The wallet journal lists the NPC types and kill counts for each settled payout. [Bounty wallet kill breakdown](protocol/combat.md#bounty-wallet-kill-breakdown)
+  NPC bounty displays and payouts use the owning corporation's catalog eligibility. [NPC bounty eligibility by owner](protocol/combat.md#npc-bounty-eligibility-by-owner)
+  Final character biomass clears unpaid bounty and activity SP awards for that character. [Activity rewards and character biomass](protocol/characters.md#activity-rewards-and-character-biomass)
   Ordinary NPC wrecks belong to the pilot who dealt the most damage, and mission wrecks go to the mission owner.
   Eligible security gains, ship losses and wrecks persist. Pilot
   capsule loss destroys active-body implants and returns the pilot to their saved home station.
   [Bounty ticks](protocol/combat.md#bounty-and-activity-sp-ticks) · [Security gain](protocol/combat.md#persistent-security-status-from-pirate-kills) ·
   [Capsule loss](protocol/combat.md#capsule-destruction-and-home-station-respawn-november-7-2026) ·
   [NPC wreck ownership](protocol/inventory.md#npc-wreck-ownership-from-damage)
+- Ships and capsules can start or abort the native two-minute self-destruct in space. Hull loss creates a capsule,
+  and capsule loss respawns the pilot at home. [In-space ship and capsule self-destruct](protocol/combat.md#in-space-ship-and-capsule-self-destruct)
 - Docked pilots can insure eligible ships and repair at NPC station facilities or the native Upwell repair shop where
   available. Eligible Upwell structures also provide tether repair and asset safety.
   [NPC station repair](protocol/combat.md#native-station-repair-november-2-2026) · [Upwell repair](protocol/structures.md#native-upwell-repair-shop)
@@ -576,6 +634,14 @@ dotnet run --no-build --artifacts-path artifacts/feature-tests --project src/Ede
 ```
 
 ## Protocol coverage
+
+Legacy owner, corporation, faction and solar-system lookups now use the existing search indexes. The sovereignty map
+reads current claims, and the client can read its own appearance, account PLEX balance and elapsed connection time.
+[Route coverage](protocol/compatibility.md#legacy-directory-sovereignty-and-account-reads)
+
+The client can initialize its visible fleet target tags and read the effective tax of an accessible industry facility.
+QA clients can verify their synchronized planetary colony and list the mission templates Eden can offer through an agent.
+[Route coverage](protocol/compatibility.md#fleet-facility-and-qa-state-reads)
 
 The pinned client can now use existing Eden operations through keyboard steering, bulk target unlocks, fitting reads,
 item location and asset safety quotes, solar-system lookup, corporation settings and recipient searches. The native

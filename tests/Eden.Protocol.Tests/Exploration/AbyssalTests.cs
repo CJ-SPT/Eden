@@ -4,12 +4,15 @@ using Eden.Data.World.Combat.Npcs;
 using Eden.Data.World.Exploration;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Loot;
+using Eden.Gameplay.Characters;
 using Eden.Gameplay.Combat;
+using Eden.Gameplay.Docking;
 using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Information;
 using Eden.Gameplay.Loot;
 using Eden.Infrastructure.Diagnostics;
+using Eden.Protocol.Combat;
 using Eden.Protocol.Exploration;
 using Eden.Protocol.Flight;
 using Eden.Protocol.Information;
@@ -339,6 +342,55 @@ public sealed class AbyssalTests
         f.Clock.AdvanceWallTime(TimeSpan.FromMinutes(2));
         Assert.Equal(run.ExpiresAt, Assert.Single(crimewatch.LoggedOff(run.SystemId)).ExpiresAt);
         Assert.Equal(run.ExpiresAt, abyss.Read(f.PilotId)!.ExpiresAt);
+    }
+
+    [Fact]
+    public async Task SelfDestructSettlesTheAbyssalHullAndCapsuleInOneCompletion()
+    {
+        using Fixture f = new();
+        Prepare(f);
+        long ship = f.ShipId;
+        long filament = f.Grant(AbyssalRules.TranquilDarkFilament, 2, cargo: true);
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        var home = f.Db.Services.GetRequiredService<IPilotHomeStation>().Read(f.PilotId);
+        var abyss = f.Db.Services.GetRequiredService<IAbyssalDeadspace>();
+        var run = abyss.Deploy(f.PilotId, ship, filament, AbyssalMode.Cruiser).Run;
+        var destruct = f.Db.Services.GetRequiredService<IPilotSelfDestruct>();
+        List<PilotDamage> events = [];
+        f.Db.Services.GetRequiredService<PilotDamageSignal>().Applied += events.Add;
+
+        f.Clock.AdvanceWallTime(TimeSpan.FromMinutes(2));
+        Assert.True(f.Clock.Now < run.ExpiresAt);
+        Assert.True(destruct.Complete(f.PilotId, ship, run.SystemId));
+        Assert.False(destruct.Complete(f.PilotId, ship, run.SystemId));
+        abyss.Advance();
+
+        var damage = Assert.Single(events);
+        Assert.Equal(PilotDamageCause.SelfDestruct, damage.Cause);
+        Assert.Equal(ship, damage.Health.ShipId);
+        Assert.True(damage.Health.Remaining.Destroyed);
+        Assert.Equal(0, damage.AttackerId);
+        var replacement = Assert.IsType<DockedPilot>(damage.Capsule);
+        Assert.Null(replacement.Position);
+        Assert.Equal(home.Id, replacement.StationId);
+        Assert.Equal(replacement.ShipId, f.Db.Store.FindPilot(1000001)!.ShipId);
+        Assert.Null(abyss.Read(f.PilotId));
+
+        await live.FlushAsync();
+        using var disk = WorldConnections.FileConnection(f.Db.Path);
+        using WorldDbContext saved = new(disk);
+        var losses = saved.Set<ShipLoss>().Where(loss => loss.PilotId == f.PilotId).ToArray();
+        Assert.Equal(2, losses.Length);
+        var hull = Assert.Single(losses, loss => loss.ShipId == ship);
+        var capsule = Assert.Single(losses, loss => loss.ShipId == hull.CapsuleId);
+        Assert.Equal(FleetDefinitions.CapsuleType, capsule.TypeId);
+        Assert.Equal(replacement.ShipId, capsule.CapsuleId);
+        Assert.Equal("[]", hull.DroppedItemIdsJson);
+        Assert.Null(saved.Set<OwnedItem>().Find(filament));
+        Assert.Empty(saved.Set<WorldWreck>().Where(wreck => wreck.SystemId == run.SystemId));
+        Assert.True(saved.Set<SavedAbyssalParticipant>().Find(f.PilotId)!.Finished);
+        Assert.Equal((int)AbyssalStatus.Failed, saved.Set<SavedAbyssalRun>().Find(run.Id)!.Status);
+        Assert.DoesNotContain(saved.Set<WorldNpc>(), npc => npc.EncounterId == run.Id && npc.RetiredAt == null);
     }
 
     [Fact]

@@ -59,7 +59,7 @@ internal sealed partial class CapsuleerHauler
             || Work.Retreating
             || Work.Freight?.Stacks.Length is not > 0
             || gate.DestinationSystemId is not { } destination
-            || !CapsuleerTrafficRoutes.IsNullsec(database.Catalog, destination)
+            || !CapsuleerTrafficRoutes.IsRoamingSpace(database.Catalog, destination)
             || LocalReports(out var group) is not { } region
         )
         {

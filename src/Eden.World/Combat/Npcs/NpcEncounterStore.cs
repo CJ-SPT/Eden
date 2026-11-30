@@ -330,7 +330,10 @@ internal sealed class NpcEncounterStore(
                         AnchorKind = n.AnchorKind,
                         AnchorId = n.BeltId,
                         StandingThresholds = profiles[n.TypeId].StandingThresholds,
-                        BountyCents = WorldTuningRules.Reward(NpcBountyRules.BaseCents(n.Role, attributes, n.AnchorKind), bountyMultiplier),
+                        BountyCents = WorldTuningRules.Reward(
+                            NpcBountyCatalog.BaseCents(catalog, n.TypeId, n.CorporationId, n.Role, attributes, n.AnchorKind),
+                            bountyMultiplier
+                        ),
                     };
                 })
                 .ToArray()

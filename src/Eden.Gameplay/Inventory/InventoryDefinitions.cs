@@ -55,6 +55,7 @@ public enum InventoryFlag
     HighSlot0 = 27,
     HighSlot1 = 28,
     HighSlot7 = 34,
+    AssetSafety = 36,
     Locked = 63,
     Unlocked = 64,
     DroneBay = 87,

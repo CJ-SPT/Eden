@@ -8,6 +8,9 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [DED Agents Report](#ded-agents-report)
+- [DED Deadspace Report](#ded-deadspace-report)
+- [Corporation Asset Safety map](#corporation-asset-safety-map)
 - [Keyboard steering](#keyboard-steering)
 - [Native solar-system faction read](#native-solar-system-faction-read)
 - [Personal agent and corporation map filters](#personal-agent-and-corporation-map-filters)
@@ -27,6 +30,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Travel configuration, November 15, 2026](#travel-configuration-november-15-2026)
 - [Stargate handoff timing, November 14, 2026](#stargate-handoff-timing-november-14-2026)
 - [Shared bookmark folders and access lists, November 11, 2026](#shared-bookmark-folders-and-access-lists--november-11-2026)
+- [Shared bookmark move notifications](#shared-bookmark-move-notifications)
 
 - [Dynamic and scan-result bookmarks, November 11, 2026](#dynamic-and-scan-result-bookmarks--november-11-2026)
 
@@ -61,6 +65,104 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Stargate travel, November 2, 2026](#stargate-travel-november-2-2026)
 - [Native player Orbit and moving navigation targets](#native-player-orbit-and-moving-navigation-targets)
 - [Shared ship motion and collision correction](#shared-ship-motion-and-collision-correction)
+
+## DED Agents Report
+
+The Star Map's DED Agents Report calls `map.GetDeadspaceAgentsMap(languageID)`. Build **3662168**
+`eve/client/script/ui/shared/mapView/filters/mapFilterDungeons.py` lines 27–48 and 59–65 expects
+`(solarSystemID, dungeonID, difficulty, dungeonName)` tuples. The legacy handlers in `maps/starModeHandler.py`
+lines 444–474 and `mapView/mapViewColorHandler.py` lines 577–607 read the same fields. Eden returns Python None
+when no public agent sites are present, matching the empty-data path in both map views.
+
+The report includes the public agent beacons Eden already places in space for supported fixed agents and epic arcs.
+Each system and dungeon pair appears once, even when several agents share its beacon. The report uses the catalog's
+localized dungeon name and nullable difficulty. Missing translations and unknown language IDs use the English name.
+The accepted catalog language IDs match `localization/internalUtil.py` lines 12–23. The build 3662168 catalog contains
+fixed and epic arc contacts sharing dungeons and includes both rated and unrated sites. The report caches each
+language's projection through the catalog provider. Startup loads the translated name records referenced by public
+agent dungeons. The pinned catalog contributes 1,183 translated rows across the seven populated non-English locales.
+The stock client passes its [session language](startup.md#client-session-language) to the report.
+
+The local decompilation report identifies the stock `code.ccp` SHA-256 as
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368` and the decompiler as uncompyle6 3.9.3.
+EVE.js 261108.1 `mapService.js` lines 626–630 (SHA-256 prefix `6c06a8e47c57`) corroborates the language argument
+and empty reply. [EVE University COSMOS sites](https://wiki.eveuniversity.org/Cosmos#COSMOS_sites)
+
+**Automated validation.**
+`FullyQualifiedName=Eden.Protocol.Tests.Agents.EpicArcProgressionTests.DedAgentsReportReturnsLocalizedUniquePublicSitesOrNone`
+passed three cases in 11.47 seconds with the prepared runtime catalog. Coverage includes selecting a pilot, rejecting
+malformed requests, serializing localized public sites, collapsing shared beacons, preserving rated and unrated
+values, and returning None with no sites. Two warmed language reads opened zero connections and ran zero SQL commands.
+The combined Maps, EpicArcProgressionTests, CatalogProviderTests, AgentDirectoryTests, AgentShowInfoTests, and
+native space-agent settlement filter passed 93 cases in 52.60 seconds. The first combined run exposed a rollback
+assertion that expected a raw SQLite error. The test now checks EF Core's wrapper, the underlying SQLite error,
+and that the earlier contact deletion rolled back.
+The solution build, catalog and formatting policy suites, catalog runtime policy, .NET style, scoped CSharpier,
+and line-width checks passed.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Open the Star Map's DED Agents Report and inspect a public agent beacon's system tooltip.
+
+## DED Deadspace Report
+
+Build **3662168** `mapView/filters/mapFilterDungeons.py` lines 22–34 calls
+`map.GetDeadspaceComplexMap(languageID)`. The modern filter handles Python None before calculating a maximum
+from the system groups. The legacy renderers in `mapViewColorHandler.py` and `starModeHandler.py` use the same
+empty result. Eden returns None for a valid request because it has no public static DED complex placements.
+Its 52 DED encounter bindings comprise 48 probe signatures and four escalation-only dungeons. These continue
+through their existing discovery routes. The separately sourced [DED Agents Report](#ded-agents-report) lists public agent beacons.
+
+EVE.js 261108.1 `mapService.js` lines 632–636 (SHA-256 prefix `6c06a8e47c57`) also returns None. The client archive
+SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+[CCP DED Complexes](https://support.eveonline.com/hc/en-us/articles/203269661-DED-Complexes) ·
+[EVE University static complexes](https://wiki.eveuniversity.org/Combat_site#COSMOS_sites)
+
+The selected-pilot regression checks the empty reply with both Unicode and byte-string language codes, malformed calls,
+and selection gating. [Combined validation](#star-map-report-validation)
+
+## Corporation Asset Safety map
+
+Build **3662168** `mapView/filters/mapFilterCorpAssets.py` lines 16–35 and 67–72 call
+`corpmgr.GetAssetInventory(session.corpid, 'assetwraps')`. The modern filter and legacy `maps/starModeHandler.py`
+lines 660–680 resolve `locationID` through station static data or use it directly as a solar-system ID.
+`uisvc.py` lines 251–260 resolves NPC stations through that lookup.
+
+Eden's native CRowset has `locationID`, `solarsystemID`, and `typeID`. A pending wrap marks its origin system.
+A wrap delivered to an NPC station marks that station, and an Upwell delivery marks the destination solar system
+so the map can place it. Multiple wraps at the same reported location share a row. Full recovery removes the marker
+when the final wrap at that location is gone. The report uses the current corporation and the existing Director,
+Accountant, and Junior Accountant report permissions. Due auto-delivery uses the existing Asset Safety settlement.
+
+EVE.js 261108.1 `corpmgrService.js` lines 580–598 (SHA-256 prefix `0ceac2c9c098`) and `corpAssetState.js`
+lines 53–57, 323–334, and 388–413 (prefix `787dda9c937e`) establish the selector, destination-or-origin selection,
+and three-column descriptor. The client archive SHA-256 is
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+[EVE University corporation asset safety](https://wiki.eveuniversity.org/Asset_safety)
+
+The selected-pilot regression checks the native rowset, personal wrap isolation, current corporation scope, report roles,
+duplicate locations, both types of delivery destination, full recovery, and the exact auto-delivery deadline.
+[Combined validation](#star-map-report-validation)
+
+### Star Map report validation
+
+**Automated validation.** The exact `NativeDeadspaceComplexReportUsesNoneForTheEmptyPublicDirectory` and
+`CorporationAssetSafetyMapTracksPendingDeliveredAndRecoveredWraps` filters passed both cases in 37.53 seconds.
+A warmed corporation map read opened zero connections and issued zero SQL commands. The deadline test fixture
+needed to move its pilot into space before creating the last wrap, as manual collection requires leaving the structure.
+Tool and solution restore, the solution build (1.36 seconds, zero warnings or errors), the catalog runtime policy,
+both Python policy suites (8 catalog and 9 formatting tests), .NET style, scoped CSharpier, line width, and the eight
+changed documentation links passed.
+
+The affected filter passed **88 cases** in **136.52 seconds**, with zero failures or skips. It selected the Maps namespace,
+`AssetSafetyTests`, `CorporationStorageTests`, `CorporationDeliveriesTests`, `StructureDeliveryTests`, `DedAndGhostSiteTests`,
+`DedAgentsReportReturnsLocalizedUniquePublicSitesOrNone`, and
+`DeliveredWrapReentersSafetyWhenItsDestinationUnanchorsWithoutWrappingItself`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Open the empty DED Deadspace Report. With an authorized corporation pilot, compare the
+Asset Safety map markers before and after a wrap is delivered and recovered.
 
 ## Native solar-system faction read
 
@@ -634,6 +736,25 @@ $filter = @(
 **Optional maintainer checks:** connect a shared folder from a second pilot and compare Use/Manage behavior; revoke
 access while its window is open; bookmark an asteroid into the shared folder and compare availability before and
 after two minutes.
+
+## Shared bookmark move notifications
+
+Build **3662168** applies shared-folder updates to a client cache keyed by bookmark ID. When a bookmark moved to a
+folder listed before its source, Eden sent an addition followed by a removal for the same ID. The second update
+removed the visible destination row. An observer subscribed to both folders now gets one `bookmarksMoved` update
+with the destination rows and the source and destination folder IDs. Observers subscribed to just one of the two
+folders receive the appropriate addition or removal. This keeps the move visible to eligible pilots in Locations
+and on the map. [EVE University bookmark folders](https://wiki.eveuniversity.org/Bookmarks#Copy_and_move)
+
+The decompiled `eve/client/script/ui/shared/bookmarks/bookmarkSvc.py`, lines 233–267, shows the move handler
+and ordinary add/remove handlers. In the original archive, the move branch starts at bytecode offset 22 and
+unpacks three arguments at offset 40. The original archive SHA-256 is
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+EVE.js **261108.1** uses the same move tuple in `services/bookmark/bookmarkNotifications.js` (SHA-256 prefix
+`4979b7e7f8d7`).
+
+`SharedBookmarkMovePreservesTheClientCacheAcrossFolderSubscriptions` covers the selected-pilot move RPC and the
+serialized notification for three resident observers' subscription configurations.
 
 ## Dynamic and scan-result bookmarks — November 11, 2026
 
@@ -1908,6 +2029,27 @@ restrictions and visibility rules apply. The [route inventory](../client-routes/
 EVE.js 261108.1 `services/ship/beyonceService.js` (SHA-256 prefix `5c13b78749bd`) also calls the shared heading operation.
 Its steering caller marks the owner's heading as locally predicted. Eden sends its usual authoritative heading update to
 the owner and observers. [EVE University manual piloting](https://wiki.eveuniversity.org/Manual_piloting)
+
+## Positional flight controls
+
+The selected pilot can use the client's positional movement picker (**Q** by default) to fly toward a point in space.
+The pinned client sends `beyonce.CmdGotoPoint(x, y, z)` after adding the current ego origin to the picked position.
+Eden now handles the three positional coordinates through the same sublight course used to approach a point bookmark.
+The ship slows as it approaches the destination. The server rejects nonfinite coordinates and keeps its existing flight
+and module restrictions. [EVE University manual piloting](https://wiki.eveuniversity.org/Manual_piloting)
+
+Evidence comes from the decompiled build **3662168** archive (SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`). In
+`eve/client/script/ui/inflight/positionalControl.py`, `_ConvertPositionToGlobalSpace` and `_MoveSelected`
+(lines 201–216, SHA-256 prefix `e4f4b1f6d55b`) construct the system coordinates. In
+`eve/client/script/ui/services/menuSvcExtras/movementFunctions.py`, `_Ship_GoToPoint` (lines 321–326,
+prefix `3f4d5b5d1ed3`) passes the three components to the bound ballpark. EVE.js **261108.1**
+`services/ship/beyonceService.js` (prefix `5c13b78749bd`) routes those components to its point navigation.
+Carbon uses the stored destination in `EvolveGoto` to compute homing thrust.
+[Carbon Destiny Ballpark.cpp, revision 27ee40b](https://github.com/carbonengine/destiny/blob/27ee40b38a563d29054b32f64c3ebc87fabaec1f/src/Ballpark.cpp)
+
+`PositionalNavigationHomesToTheAbsolutePoint` covers the bound request, the Destiny point, invalid coordinates and
+sublight arrival in a simulated flight session.
 
 ## Personal agent and corporation map filters
 

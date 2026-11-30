@@ -9,6 +9,19 @@ internal static class TestCatalog
 {
     private static readonly Lazy<byte[]> Template = new(CreateTemplate);
 
+    public static void SetSystemSecurity(CatalogDbContext catalog, int system, double security)
+    {
+        string key = system.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        catalog.Database.ExecuteSql(
+            $"""
+            INSERT INTO SourceRecord(Dataset,Key,Data) VALUES
+                ('client/systems',{key},json_object('securityStatus',{security})),
+                ('client/solarsystemcontent',{key},json_object('security',{security}))
+            ON CONFLICT(Dataset,Key) DO UPDATE SET Data=json_patch(SourceRecord.Data,excluded.Data)
+            """
+        );
+    }
+
     private static byte[] CreateTemplate()
     {
         string directory = TestDirectory.Create("eden-catalog-template-").FullName;

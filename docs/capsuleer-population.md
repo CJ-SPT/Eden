@@ -32,9 +32,11 @@ Suspended jobs retain their remaining timing and cannot produce offline rewards 
 See [configuration details](world-configuration.md#autonomous-population).
 
 The station-traffic multiplier scales each established system's geography-based traveler roster. With **Prepare bots in
-unvisited systems** enabled, Eden prepares eligible high-security systems with stations while the bot simulation runs.
-Occupied systems get priority. Existing travelers can continue through empty systems and dedicated miners can work
-the belts in their home systems.
+unvisited systems** enabled, occupied systems get first call on available slots. Eden then rotates new pilots between
+nullsec, lowsec and highsec stations. It starts with lowsec and nullsec communities on opposite ends of a usable gate
+so rival crews can form within reach of one another. A world with a full cap needs an open slot for a new founder.
+Pilots already admitted can still travel. The regional work permissions apply to all three bands.
+Existing travelers can continue through empty systems and dedicated miners can work the belts in their home systems.
 
 Watching either end of a stargate can bring additional visitors through it. Those pilots use the same ships, station
 waits and gate transfers throughout their trips. An established visitor can continue when players move away from the
@@ -43,7 +45,7 @@ cross empty systems.
 
 **Run bots without players** is on by default. Background travel and work continue while the server runs. Turning it off pauses
 the bot clock whenever no player has selected a character. Server restarts resume from saved time without replaying downtime.
-[Eligible nullsec patrols, gate camps and roaming gangs](protocol/capsuleers.md#unattended-nullsec-pvp-and-map-population--november-23-2026)
+[Eligible lowsec and nullsec patrols and gangs](protocol/capsuleers.md#lowsec-and-nullsec-border-patrols)
 can start in unobserved systems. Active bots also contribute to the star map's sampled in-space and docked populations.
 [Unattended capsuleer traffic](protocol/capsuleers.md#unattended-capsuleer-simulation--november-23-2026)
 
@@ -212,36 +214,41 @@ a scrambler and three real disruption probes. Simulated travelers obey bubble dr
 
 ## Faction warfare patrols
 
-Enable **Faction warfare patrols** under **Player bots → PvP roams & regional conflicts** and save for restart.
+New established worlds enable **Faction warfare patrols**. On an existing world, check **Player bots → PvP roams & regional
+conflicts → Faction warfare patrols** and save for restart to enable it.
 Eligible pilots look for reachable current Frontlines in either empire warzone. They select a staging station and
 an eligible complex based on their faction, standing, fit, and access, and use normal stargates and acceleration
-gates. They can travel and fight while a player is selected elsewhere. Changes in the front, access, or site
+gates. Each faction can send up to two pilots to each reachable Frontline. Changes in the front, access, or site
 availability can end a sortie and send the pilot back to an accessible dock.
 [Patrol operations and rewards](protocol/faction-warfare.md#dynamic-faction-warfare-patrols)
 
-## Independent nullsec expeditions
+<a id="independent-nullsec-expeditions"></a>
 
-Armed pilots can set out for nullsec using gates from a reachable station. A sortie uses the pilot's owned ship,
-available ammunition, and remembered threats to choose among viable routes. With earned PvP enabled, pilots can
-use activity income to buy a suitable fit from actual local offers. A stationless system can be the
-destination when the pilot has a reachable return dock. The pilot can advance while a player is selected elsewhere.
+## Independent lowsec and nullsec expeditions
+
+Armed pilots can leave a highsec home by stargate. Hunters prefer reachable nullsec and can patrol lowsec when no
+permitted nullsec destination is in reach. Independent belt-ratting trips require nullsec. Route selection accounts
+for ammunition and remembered threats. A pilot who needs a dedicated combat fit can visit a stocked trade hub, buy the
+ship and fittings, and bring them home for a sortie. Refit funding or the pilot's own earnings cover the purchase.
+A stationless system can be the destination when the pilot has a reachable return dock.
 The Population inspector shows the recorded journey while it is active.
 [Expedition selection and persistence](protocol/capsuleers.md#independent-nullsec-expeditions)
 
 ## PvP roams
 
-Nullsec PvP roams default on. The default roam chance is 75% per eligible departure, and 80% of new nullsec traffic
+Lowsec and nullsec PvP roams default on. The default roam chance is 75% per eligible departure, and 80% of new eligible traffic
 pilots are selected for combat fits. The roam chance applies to local patrols, gang formation and independent
 roaming expeditions. Independent belt-ratting expeditions use a separate 10% draw and yield to a selected roam when
 the pilot can do both. Both configurable percentages accept 0 to 100.
 
-Existing worlds retain their saved values. Set **Roam chance per departure (%)** to 75 and **Combat fits among
-generated nullsec pilots (%)** to 80 in **Player bots** to adopt the new defaults on restart. The combat-fit share
+Existing worlds retain their saved values. Set **Roam chance per departure (%)** to 75 and **Combat fits for new
+lowsec and nullsec pilots (%)** to 80 in **Player bots** to adopt those defaults on restart. The combat-fit share
 applies to new pilots. Existing pilots use the combat ships they already own or can acquire through their work.
 Local patrols visit up to four belts and gates, hold briefly on each grid and return to their station.
-Armed travelers also use the roam chance at outbound nullsec gates, including in stationless systems. A pilot selected
+Armed travelers also use the roam chance at outbound lowsec and nullsec gates, including in stationless systems. A pilot selected
 to hunt waits 18–40 seconds for a visible target, can stay longer in a fight, then continues the original trip.
-Pilots delivering freight, shopping for supplies or retreating continue through the gate.
+Pilots delivering freight, shopping for supplies or retreating continue through the gate. In lowsec a hunter
+needs a legal target under Crimewatch, such as an opposing militia pilot while enlisted.
 
 Solo patrols and roaming gangs draw from the same combat fits. The Catalyst carries blasters, the Thrasher
 autocannons, the Cormorant railguns and the Corax light missiles. Catalysts and Thrashers use scramblers.
@@ -274,11 +281,11 @@ escorts and defensive objectives retain their narrower targeting policy. Friends
 
 ### Persistent roaming gangs
 
-With **Persistent roaming gangs** enabled (default on), eligible nullsec pilots can assemble existing ships into a
+With **Persistent roaming gangs** enabled (default on), eligible lowsec and nullsec pilots can assemble existing ships into a
 three-to-six-ship hunting gang. **Roaming gang size** defaults to four. The ordinary roam chance also controls formation.
-A gang needs at least three available combat ships, including separate scout and tackle pilots, and a connected nullsec
+A gang needs at least three available combat ships, including separate scout and tackle pilots, and a connected lowsec or nullsec
 station route within three jumps or a witnessed local defensive objective. Wingmates can rally from docks up to two
-nullsec jumps away. The gang returns if its members miss the rally deadline. Sparse communities continue using solo roams.
+lowsec or nullsec jumps away. The gang returns if its members miss the rally deadline. Sparse communities continue using solo roams.
 
 Gangs retain their home, roster, leader, roles and route across checkpoints and restarts. The scout departs first;
 the main body regroups at gates and shares short-lived target reports. A fitted scout can hold a player or rival bot
@@ -296,16 +303,16 @@ disabling all player bots pauses the entire population. New settings follow the 
 
 ### Regional conflicts
 
-**Regional conflicts** defaults on. Existing nullsec communities share a constellation patrol affiliation and discover
-nearby rival communities in their region. Gangs use existing ships for raids at rival extraction sites, interception of
-transport corridors, escorts for real loaded freight, and responses to witnessed attacks or rival incursions. Reports
+**Regional conflicts** defaults on. Lowsec and nullsec communities share a patrol affiliation with others in their
+constellation. They can discover a rival across a regional border. Gangs use existing ships for raids at rival extraction
+sites, interception of transport corridors, escorts for real loaded freight, and responses to witnessed attacks or rival incursions. Reports
 expire; pilots still need visible, legal targets. Regional groups do not confer sovereignty or faction-warfare membership.
 
 Defenders watch the reported grid for up to two minutes while both fleets arrive. When a scout reports a rival at the
 far end of a gate, its wing can cross after regrouping. A bot that moves or starts a target lock after jumping drops
 its gate cloak. [Fleet interception and visibility checks](protocol/capsuleers.md#rival-gang-interception-at-gates).
 
-An operation needs available crew and a public objective within three nullsec jumps. **Regional operations per group**
+An operation needs available crew and a public objective within three jumps through lowsec or nullsec. **Regional operations per group**
 accepts 1–3, default 1, with a two-minute launch interval. Losses delay further offensive launches for five active minutes;
 defense and escort work remain available. Pressure, rivalries, losses, kills, objectives and deadlines survive restart.
 Corporations stage offensive deployments during staggered UTC shifts. Escorts and defenses can launch at any hour,

@@ -439,7 +439,7 @@ public sealed class PlanetaryProtocolTests
         Assert.NotEmpty(BlueMarshal.Encode(Ballpark.WreckSlim(contact)));
     }
 
-    private static PilotCallContext Context(Fixture f, IWrecks? wrecks = null)
+    private static PilotCallContext Context(Fixture f, IWrecks? wrecks = null, PilotRole roles = PilotRole.Player)
     {
         var pilot = f.Db.Store.FindPilot(1000001)!;
         PilotCallContext context = new(
@@ -449,9 +449,62 @@ public sealed class PlanetaryProtocolTests
             p => new(f.Db.Store, p, f.Clock, new SharedSpace(), [], wrecks: wrecks),
             42,
             SignedSettings.Empty
-        );
+        )
+        {
+            Roles = (long)roles,
+        };
         context.Select(pilot);
         return context;
+    }
+
+    [Fact]
+    public void SimulationVerificationRequiresQaBoundPlanetAndOwnColony()
+    {
+        using var f = PlanetaryIndustryTests.Prepare();
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        var deployed = PlanetaryIndustryTests.Deploy(f);
+        var industry = PlanetaryIndustryTests.Industry(f);
+        using var scope = f.Db.Services.CreateScope();
+        var router = scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
+        using var player = Context(f);
+        using var qa = Context(f, roles: PilotRole.Player | PilotRole.QualityAssurance);
+        f.Clock.Seconds += 3600;
+
+        Assert.Same(PilotCallResult.Unsupported, Verify(player, f.PilotId));
+        Assert.Same(
+            PilotCallResult.Unsupported,
+            router.Call(qa, "planetMgr", "GMGetSynchedServerState", new object?[] { f.PilotId }, _ => { })
+        );
+        Assert.IsType<PilotCallResult.Failure>(Verify(qa, f.PilotId + 1));
+        Assert.IsType<PilotCallResult.Failure>(Verify(qa, f.PilotId.ToString()));
+        Assert.Equal(deployed.SimulatedAt, Assert.Single(industry.Networks(PlanetaryIndustryTests.PlanetId)).SimulatedAt);
+
+        var result = Assert.IsType<PilotCallResult.Success>(Verify(qa, f.PilotId));
+        var bound = Assert.IsType<BoundPilotReply>(result.Reply);
+        Assert.Equal($"@planet:{PlanetaryIndustryTests.PlanetId}", qa.ResolveReference(bound.Reference.Id));
+        var tuple = Assert.IsType<object?[]>(BlueMarshal.Decode(BlueMarshal.Encode(bound.Reply)));
+        Assert.Equal(2, tuple.Length);
+        Assert.True(Assert.IsType<long>(tuple[0]) >= 0);
+        var colony = Assert.IsType<BlueInstance>(tuple[1]);
+        Assert.Equal("utillib.KeyVal", colony.Name);
+        var fields = Assert.IsType<Dictionary<string, object?>>(colony.State);
+        Assert.Equal(f.PilotId, fields["ownerID"]);
+        Assert.Equal(f.Clock.Now, fields["currentSimTime"]);
+        Assert.Equal(deployed.Pins.Count, Assert.IsType<List<object?>>(fields["pins"]).Count);
+        Assert.Equal(f.Clock.Now, Assert.Single(industry.Networks(PlanetaryIndustryTests.PlanetId)).SimulatedAt);
+
+        PilotCallResult Verify(PilotCallContext context, object owner) =>
+            router.Call(
+                context,
+                "planetMgr",
+                "MachoBindObject",
+                new object?[]
+                {
+                    (long)PlanetaryIndustryTests.PlanetId,
+                    new object?[] { "GMGetSynchedServerState", new object?[] { owner }, null },
+                },
+                _ => { }
+            );
     }
 
     [Fact]

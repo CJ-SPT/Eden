@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Client session language](#client-session-language)
 - [Location priming before character selection (November 15, 2026)](#location-priming-before-character-selection-november-15-2026)
 - [Startup reconciliation and catalog warm-up (November 15, 2026)](#startup-reconciliation-and-catalog-warm-up-november-15-2026)
 - [Launcher CA certificate downloads](#launcher-ca-certificate-downloads)
@@ -28,7 +29,38 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Two pilots in Jita, November 2, 2026](#two-pilots-in-jita-november-2-2026)
 - [Character logoff to selection, November 4, 2026](#character-logoff-to-selection-november-4-2026)
 - [Character logoff reset sequencing follow-up, November 29, 2026](#character-logoff-reset-sequencing-follow-up-november-29-2026)
+- [Safe logoff in space](#safe-logoff-in-space)
 - [Client-requested exit logging, November 4, 2026](#client-requested-exit-logging-november-4-2026)
+
+## Client session language
+
+Build **3662168** sends `user_languageid` from client preferences in the encrypted login request.
+`carbon/common/script/net/GPS.py` lines 558–572 supplies the field with an `EN` default. Eden carries the chosen
+language into both the handshake acknowledgement and the account state sent after `machoNet.GetServiceInfo`.
+An absent or unrecognized login language uses English.
+
+`GameUI.SetLanguage` in `eve/client/script/parklife/gameui.py` lines 766–786 calls `authentication.SetLanguageID`
+with one uppercase MLS language code while logged in. Eden accepts the call before and after character selection and
+returns Python None. The client updates its session and preferences after the acknowledgement. The server's value
+belongs to the connection and survives character logoff and reselection. The same account can use different languages
+on different connections. The DED Agents Report receives the session language from the client.
+
+The pinned archive SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+`langutils/comfylang.py` lines 56–57 define the uppercase MLS form and `langutils/langconst.py` lines 17–49 list the codes.
+EVE.js 261108.1 `network/tcp/handshake.js` lines 608–614 and 819–825 (SHA-256 prefix `204fb9808bbf`) confirms
+the login field and acknowledgement. Its `authenticationService.js` lines 252–266 (SHA-256 prefix `14a2076d1f73`)
+confirms the connection update and None reply. [EVE University language settings](https://wiki.eveuniversity.org/Game_Settings#Language)
+
+**Automated validation.** `NegotiatedLanguageAppearsInEncryptedHandshakeAndInitialAccountNotification` and
+`AccountLanguageRemainsConnectionLocalAcrossPilotSelectionAndLogoff` passed four cases in 15.38 seconds. They cover the
+encrypted login and account snapshots, missing and unknown login languages, changes before and after selection,
+malformed calls, independent connections on one account, and language retention across character logoff.
+The combined login, localization, typed wire models, pilot sessions, developer accounts, host registration, map
+startup, and DED Agents Report filter passed 75 cases in 55.69 seconds.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Choose a non-English language in the client, reconnect, and open the DED Agents Report.
 
 ## Location priming before character selection (November 15, 2026)
 
@@ -541,6 +573,49 @@ rejection.
 
 **Optional maintainer checks.** Restart the server and check Neocom rewards, daily goals, payment schedules and
 campaigns. Career goals require real definitions and progress before client acceptance.
+
+## Safe logoff in space
+
+The `ship` moniker accepts `SafeLogoff()` and `AbortSafeLogoff()` with no arguments. Start returns a Python list of
+localized condition paths. An empty list admits the request and is sent before `OnSafeLogoffTimerStarted`, which
+carries a 64-bit FILETIME 30 seconds ahead. The manual abort returns Python None and the native button closes the
+timer. Changes during the countdown send `OnSafeLogoffAborted` with one localized cause or `OnSafeLogoffFailed`
+with a list of conditions. Duplicate requests report the existing countdown without restarting it.
+
+Eden checks the active ship's combat timers, warp, movement, cloak, arrival protection, Abyssal space, fleet, modules,
+probes, controlled drones and fighters, and incoming and outgoing targeting. A target lock attempt can cancel the
+countdown even if the lock clears between session updates. Accepted jettison, cargo scooping, structure recovery, and
+deployable launches also cancel the countdown. Directional scanning remains available. The countdown belongs to the
+selected connection and ship. A transport loss before activation follows the ordinary timed logoff rules.
+
+At the deadline, Eden rechecks the selected ship, eligibility, and resident Crimewatch state before withdrawing the ship.
+Completion keeps the ship withdrawn across a clock rewind. The active ship, saved position, and skill training remain
+available on reselection. `OnSafeLogoffActivated()` invokes the client's own character reset or quit action. The
+authenticated session can select a character again.
+
+Build **3662168** evidence comes from `eveMoniker.py` lines 43–50 (`8176db461f99`), `menuFunctions.py` lines 223–229
+(`a9c1c4c49984`), `safeLogoffTimer.py` lines 47–75 and 137–175 (`8bbf6d236798`), `gameui.py` lines 945–987
+(`fda542c00fd5`), and `eveSessions.py` lines 287–291. Carbon's pinned `moniker.py` lines 138–153 (`b1dc7e49c533`)
+shows the nested binding call. Localization paths were checked in the stock
+`localization_fsd_main.pickle` (`61f854588cc2`). EVE.js **261108.1** `shipService.js` and `safeLogoffRuntime.js`
+(`c34c3573c11c`, `d1d6b2071400`) corroborate the bound-call result and countdown behavior.
+[CCP Safe Logoff](https://support.eveonline.com/hc/en-us/articles/115001018305-Safe-Logoff) · [EVE University timers](https://wiki.eveuniversity.org/Timers#Log_Off_Safely)
+
+**Automated validation.** Six exact `SafeLogoffTests` cases passed in 15.68 seconds. They cover the native bound reply,
+duplicate and docked requests, the exact deadline and clock rewind, observer removal, reselection, manual abort, movement,
+a peer lock that clears between frames, NPC aggression at the deadline, and ordinary disconnect before activation.
+
+The affected filter passed 221 cases in 114.28 seconds with zero failures or skips. It covered Safe Logoff and ordinary
+character logoff, pilot sessions, Crimewatch, targeting and lock replies, gate cloaks, flight sessions, tethering,
+propulsion, jettison, wrecks, and exact structure and capital deployable cases. The solution built in 0.68 seconds
+without warnings or errors. The Python catalog and formatting policy suites (8 and 9 cases), catalog runtime policy,
+.NET style, scoped CSharpier, line width, and documentation links passed. The repository-wide formatter flagged six
+ignored NuGet XML files under `.artifacts`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** With a second pilot observing, complete **Log Off Safely** and reselect your character.
+Start it again and use the native Abort button to confirm the ship stays in space.
 
 ## Client-requested exit logging, November 4, 2026
 

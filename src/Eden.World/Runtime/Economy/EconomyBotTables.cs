@@ -2,6 +2,7 @@ using System.Text.Json;
 using Eden.Data.World.Capsuleers;
 using Eden.Data.World.Corporations;
 using Eden.Gameplay.Capsuleers;
+using Eden.World.Combat.Npcs;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
 
@@ -846,7 +847,8 @@ internal sealed partial class ResidentEconomy
                         row.SystemId,
                         row.TaxCents,
                         row.Time,
-                        row.TypeId
+                        row.TypeId,
+                        row.Breakdown
                     ),
                 state => new Eden.Data.World.Combat.NpcBounty
                 {
@@ -859,9 +861,10 @@ internal sealed partial class ResidentEconomy
                     TaxCents = state.TaxCents,
                     Time = state.Time,
                     TypeId = state.TypeId,
+                    Breakdown = state.Breakdown,
                 },
                 ProjectNpcBounty,
-                "Id,AmountCents,BalanceCents,NpcId,PilotId,SystemId,TaxCents,Time,TypeId",
+                "Id,AmountCents,BalanceCents,NpcId,PilotId,SystemId,TaxCents,Time,TypeId,Breakdown",
                 reader =>
                     new(
                         reader.GetInt64(1),
@@ -872,7 +875,8 @@ internal sealed partial class ResidentEconomy
                         reader.GetInt32(6),
                         reader.GetInt64(7),
                         reader.GetInt64(8),
-                        reader.GetInt32(9)
+                        reader.GetInt32(9),
+                        reader.IsDBNull(10) ? null : NpcBountyJournalSchema.ReadBreakdown(reader.GetString(10))
                     ),
                 state => new(state.Id),
                 indexes:
@@ -3852,7 +3856,7 @@ internal sealed partial class EconomyTransaction
         }
         foreach (var row in Retained<Eden.Data.World.Combat.NpcBounty>())
         {
-            if (!(row.AmountCents > 0 && row.BalanceCents >= 0))
+            if (!(row.AmountCents > 0 && row.BalanceCents >= 0) || !NpcBountyJournalSchema.ValidBreakdown(row.Breakdown))
             {
                 throw new InvalidDataException("Invalid resident NpcBounty values.");
             }

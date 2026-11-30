@@ -401,7 +401,7 @@ public sealed class MarketTests
     }
 
     [Fact]
-    public void OverflowRollsBackMoneyStockAndItems()
+    public void PurchasesUseNewStacksWhenFullAndWalletOverflowRollsBackASale()
     {
         using Fixture f = new();
         f.Sell();
@@ -413,10 +413,20 @@ public sealed class MarketTests
                 .Quantity = int.MaxValue;
             world.SaveChanges();
         }
-        Assert.Throws<OverflowException>(() => f.Buy());
-        Assert.Equal(61512, f.Store.Balance(f.Pilot.PilotId));
+        var delivery = Assert.Single(f.Buy().Changes);
+        Assert.Null(delivery.Previous);
+        Assert.Equal(1, delivery.Item.Quantity);
+        Assert.Equal(
+            [1, int.MaxValue],
+            f.Inventory.List(f.Pilot.PilotId, f.Pilot.StationId)
+                .Where(item => item.TypeId == InventoryDefinitions.CivilianMinerType)
+                .Select(item => item.Quantity)
+                .Order()
+        );
+        Assert.Equal(61412, f.Store.Balance(f.Pilot.PilotId));
         Assert.Equal(1000000, f.Store.Orders(f.Pilot.PilotId).Single(o => o.TypeId == InventoryDefinitions.CivilianMinerType).Remaining);
-        Assert.Single(f.Store.Transactions(f.Pilot.PilotId));
+        var trades = f.Store.Transactions(f.Pilot.PilotId);
+        Assert.Equal(2, trades.Count);
         using (WorldDbContext world = new(f.Db.Path))
         {
             world.Set<PilotWallet>().Find(f.Pilot.PilotId)!.Cents = long.MaxValue;
@@ -437,7 +447,7 @@ public sealed class MarketTests
         Assert.Equal(long.MaxValue, f.Store.Balance(f.Pilot.PilotId));
         Assert.Equal(999867, f.Store.Orders(f.Pilot.PilotId).Single(o => o.TypeId == Scordite && o.Bid).Remaining);
         Assert.Equal(1, f.Inventory.List(f.Pilot.PilotId, f.Pilot.StationId).Single(i => i.Id == OreId).Quantity);
-        Assert.Single(f.Store.Transactions(f.Pilot.PilotId));
+        Assert.Equal(trades, f.Store.Transactions(f.Pilot.PilotId));
     }
 
     [Fact]

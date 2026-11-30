@@ -78,7 +78,7 @@ internal sealed partial class FlightSession(
         var next = tethering.Advance(
             Pilot.PilotId,
             new(
-                InBallpark && Pilot.Position is not null && !_destroying && _travel.Gate is null && !Translocating,
+                CanUseSelfModules && SelfDestructTime is null,
                 InWarp || PreparingWarp,
                 Cloaked,
                 ModuleEffects.WarpBlocked,
@@ -106,6 +106,7 @@ internal sealed partial class FlightSession(
     private NavigationState _navigation = new();
     private ShipDirtState? _dirt;
     private bool _disconnecting;
+    private bool _safeLogoffCompleted;
     private bool _destroying;
     private bool _accelerationGateWarp;
     private readonly List<InventoryChange> _gateInventoryChanges = [];
@@ -135,7 +136,8 @@ internal sealed partial class FlightSession(
             missiles,
             drones,
             commandBursts,
-            fleets
+            fleets,
+            NotificationsBeforeFlight.Add
         );
     private FlightSceneContext SceneContext => new(Pilot, InBallpark || Pilot.InStructure, CanTarget, _simulatedStamp, _structureObserver);
     private long? _controlledStructureId;
@@ -396,6 +398,7 @@ internal sealed partial class FlightSession(
 
     public void BeginShipLoss()
     {
+        ClearSelfDestruct();
         missiles?.Cancel(Pilot.PilotId, Pilot.ShipId);
         drones?.Release(Pilot.PilotId, Pilot.ShipId);
         tackle?.Cancel(Pilot.PilotId, Pilot.ShipId);
@@ -474,6 +477,10 @@ internal sealed partial class FlightSession(
 
     public void Checkpoint()
     {
+        if (_safeLogoffCompleted)
+        {
+            return;
+        }
         using (space.UseSystem(Pilot.SystemId))
         {
             if (space.HasConduitArrival(Pilot.ShipId))
@@ -696,7 +703,8 @@ internal sealed partial class FlightSession(
             ConnectionId: _connectionId,
             Tether: _tether,
             Compression: _compressionFacilities,
-            DestinationPoint: _navigation.DestinationPoint
+            DestinationPoint: _navigation.DestinationPoint,
+            SelfDestructTime: SelfDestructTime
         );
 
     public void RefreshFitting(IReadOnlyDictionary<DogmaAttributeId, double> attributes)
@@ -880,6 +888,7 @@ internal sealed partial class FlightSession(
 
     private void LeaveSpace(bool keepBallpark = false)
     {
+        CancelSelfDestruct(publish: false);
         ReleaseTether();
         missiles?.Cancel(Pilot.PilotId, Pilot.ShipId);
         _accelerationGateWarp = false;
@@ -903,7 +912,10 @@ internal sealed partial class FlightSession(
         }
         ModuleEffects.ClearEffects();
         Pilot = Pilot with { Flight = ModuleEffects.BaseFlight };
-        space.Leave(Pilot.ShipId);
+        if (!_safeLogoffCompleted)
+        {
+            space.Leave(Pilot.ShipId);
+        }
     }
 
     public void Dispose()
@@ -936,6 +948,7 @@ internal sealed partial class FlightSession(
 
     internal void RetireStoredShip()
     {
+        ClearSelfDestruct();
         space.Leave(Pilot.ShipId);
         Pilot = Pilot with { Position = null };
     }
@@ -947,6 +960,18 @@ internal sealed partial class FlightSession(
             crimewatch.Disconnect(Pilot.PilotId, Pilot.ShipId);
             _disconnecting = true;
         }
+    }
+
+    internal bool TryCompleteSafeLogoff(SharedTargetLocks.ActivityWatch targeting, Func<bool> eligible)
+    {
+        if (!space.TryCompleteSafeLogoff(Pilot, _connectionId, targeting, eligible))
+        {
+            return false;
+        }
+        _safeLogoffCompleted = true;
+        _disconnecting = true;
+        InBallpark = false;
+        return true;
     }
 
     public void Relocate(DockedPilot destination, IReadOnlyList<StaticSpaceObject> destinationObjects)
@@ -1051,6 +1076,7 @@ internal sealed partial class FlightSession(
         using (space.UseSystem(Pilot.SystemId))
         {
             bool wasWarping = _navigation.Warp is not null || _navigation.WarpDestination is not null;
+            CancelSelfDestruct();
             _navigation = new();
             _simulatedStamp = Stamp;
             _travel.BeginTranslocation(transit, Stamp);
@@ -1283,6 +1309,7 @@ internal sealed partial class FlightSession(
             }
         }
         // Keep the source scene alive for the camera handoff before transferring the pilot.
+        CancelSelfDestruct();
         CancelGateCloak();
         if (!automatic)
         {
@@ -1318,8 +1345,9 @@ internal sealed partial class FlightSession(
             throw new InvalidDataException("Wait until your ship is ready to enter the wormhole.");
         }
         var destination = travel.Prepare(Pilot.PilotId, Pilot.ShipId, entrance);
-        CancelGateCloak();
         var objects = systems.Load(destination.System.Id);
+        CancelSelfDestruct();
+        CancelGateCloak();
         PilotNavigationRevision++;
         _travel.BeginGate(
             new(entrance, destination.Exit, destination.System, objects, travel),
@@ -1555,6 +1583,7 @@ internal sealed partial class FlightSession(
                 return new PilotCallResult.Failure(error.Message);
             }
         }
+        CancelSelfDestruct(SelfDestructNotice.WarpCancelled);
         _navigation = navigation;
         ReleaseTether();
         missiles?.Cancel(Pilot.PilotId, Pilot.ShipId);
@@ -1725,6 +1754,8 @@ internal sealed partial class FlightSession(
                 return AlignTo(align.Position);
             case FlightCommand.ApproachBookmark bookmark:
                 return ApproachBookmark(bookmark);
+            case FlightCommand.GoToPoint point when InBallpark && Pilot.Position is { } origin:
+                return GoToPoint(origin, point.Position);
             case FlightCommand.Heading(var x, var y, var z):
                 if (!_navigation.SetHeading(x, y, z))
                 {
@@ -1817,8 +1848,15 @@ internal sealed partial class FlightSession(
         {
             return Follow(target, 0, orbit: false);
         }
-        var point = bookmark.Position;
-        _navigation.GoToPoint(position, point);
+        return GoToPoint(position, bookmark.Position);
+    }
+
+    private PilotCallResult GoToPoint(SpacePosition origin, SpacePosition point)
+    {
+        if (!_navigation.GoToPoint(origin, point))
+        {
+            return PilotCallResult.Unsupported;
+        }
         Update(new DestinyCommand.GotoPoint(Pilot.ShipId, point.X, point.Y, point.Z));
         Update(new DestinyCommand.SetSpeedFraction(Pilot.ShipId, _navigation.SpeedFraction));
         return PilotCallResult.None;

@@ -61,7 +61,7 @@ internal sealed class FlightSessionFactory(
                 objects.Load(pilot.SystemId),
                 inventory
                     .List(pilot.PilotId, pilot.ShipId)
-                    .Where(i => InventoryDefinitions.IsHighSlot(i.FlagId))
+                    .Where(i => InventoryDefinitions.IsFittedSlot(i.FlagId))
                     .Select(i => new FittedSpaceModule(i.Id, i.TypeId, i.FlagId))
                     .ToArray(),
                 docking,

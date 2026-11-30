@@ -5,6 +5,7 @@ using Eden.Gameplay.Market;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 using Eden.World.Catalog;
+using Eden.World.Runtime;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,6 +14,62 @@ namespace Eden.Protocol.Tests.Market;
 
 public sealed class MarketReadCompatibilityTests
 {
+    [Fact]
+    public void StationAndSystemMarketSummariesReturnNativeAskTuples()
+    {
+        const int typeId = 100_000;
+        TestClock clock = new();
+        using TestWorld world = new(clock: clock, liveWorld: true);
+        var pilot = world.Store.FindPilot(1000001)!;
+        var live = world.Services.GetRequiredService<LiveWorld>();
+        using (var setup = live.Economy.Begin())
+        {
+            foreach (var (station, price, quantity) in new[] { (pilot.StationId, 125, 5), (pilot.StationId + 1, 75, 8) })
+            {
+                setup.Add(
+                    new NpcMarketOrder
+                    {
+                        StationId = station,
+                        SystemId = pilot.SystemId,
+                        RegionId = pilot.RegionId,
+                        OwnerId = pilot.StationOwnerId,
+                        TypeId = typeId,
+                        PriceCents = price,
+                        Entered = quantity,
+                        Remaining = quantity,
+                        Issued = clock.Now,
+                    }
+                );
+            }
+            setup.Commit();
+        }
+        using var scope = world.Services.CreateScope();
+        var router = scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
+        using PilotCallContext context = new(
+            1000001,
+            pilot.Account,
+            [pilot],
+            p => new(world.Store, p, clock, new(), world.Objects),
+            1,
+            SignedSettings.Empty
+        );
+        context.Select(pilot);
+
+        foreach (
+            var (method, price, quantity, station) in new[]
+            {
+                ("GetStationAsks", 1.25, 5L, (long)pilot.StationId),
+                ("GetSystemAsks", 0.75, 8L, pilot.StationId + 1L),
+            }
+        )
+        {
+            var reply = router.CallWire(context, "marketProxy", method, Array.Empty<object?>(), _ => { });
+            var asks = Assert.IsType<Dictionary<long, object?>>(BlueMarshal.Decode(BlueMarshal.Encode(reply)));
+            var ask = Assert.IsType<object?[]>(asks[typeId]);
+            Assert.Equal(new object?[] { price, quantity, (long)typeId, station }, ask);
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

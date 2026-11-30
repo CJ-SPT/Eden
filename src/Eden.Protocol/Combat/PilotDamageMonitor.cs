@@ -4,6 +4,7 @@ using Eden.Gameplay.Market;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Characters;
 using Eden.Protocol.Docking;
+using Eden.Protocol.Flight;
 using Eden.Protocol.Market;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Skills;
@@ -36,7 +37,7 @@ internal sealed class PilotDamageMonitor(
     {
         lock (_pending)
         {
-            if (damage.PilotId != _pilotId)
+            if (_pilotId == 0 || damage.PilotId != _pilotId && damage.Cause != PilotDamageCause.SelfDestruct)
             {
                 return;
             }
@@ -60,11 +61,30 @@ internal sealed class PilotDamageMonitor(
         foreach (var damage in pending)
         {
             var health = damage.Health;
-            if (!context.Selected || health.ShipId != context.Pilot.ShipId)
+            if (!context.Selected)
             {
                 continue;
             }
-            context.NotificationsBeforeFlight.Add(new DamageMessageNotification(new PilotIncomingCombatMessage(damage)));
+            if (damage.PilotId != context.Pilot.PilotId)
+            {
+                if (damage.Cause == PilotDamageCause.SelfDestruct)
+                {
+                    context.Flight.NotifyPeerSelfDestructLoss(health.ShipId);
+                }
+                continue;
+            }
+            if (health.ShipId != context.Pilot.ShipId)
+            {
+                continue;
+            }
+            if (damage.Cause == PilotDamageCause.SelfDestruct)
+            {
+                context.NotificationsBeforeFlight.Add(new SelfDestructMessage(SelfDestructNotice.Completed, context.Pilot.ShipTypeId));
+            }
+            else
+            {
+                context.NotificationsBeforeFlight.Add(new DamageMessageNotification(new PilotIncomingCombatMessage(damage)));
+            }
             context.Flight.NotifyHealth(health);
             context.Notifications.Add(
                 new ModuleAttributesChanged([
@@ -84,7 +104,10 @@ internal sealed class PilotDamageMonitor(
                 {
                     InventoryChangesWire.NotifyItemChange(context, change);
                 }
-                history.NotifyDestruction(context);
+                if (damage.Cause != PilotDamageCause.SelfDestruct || damage.AttackerId != 0)
+                {
+                    history.NotifyDestruction(context);
+                }
                 if (damage.Insurance is { } payout)
                 {
                     context.Notifications.Add(

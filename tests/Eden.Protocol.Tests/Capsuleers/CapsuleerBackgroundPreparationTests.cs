@@ -386,6 +386,45 @@ public sealed class CapsuleerBackgroundPreparationTests
     }
 
     [Fact]
+    public void UnattendedPreparationBuildsNeighboringBorderCrewsAndHighsecTrafficUnderOneCap()
+    {
+        const int highsec = 30000142;
+        using CapsuleerHaulerTests.Fixture f = new(legacyFounders: false, isolateRoute: true);
+        CapsuleerProvisioningTests.AddSystem(f.Database, Third);
+        CapsuleerProvisioningTests.AddSystem(f.Database, Fourth);
+        using (CatalogDbContext catalog = new(f.Database.CatalogPath, writable: true))
+        {
+            foreach (var (system, security) in new[] { (Source, 0.2), (highsec, 0.9), (Third, -0.5), (Fourth, -0.2) })
+            {
+                TestCatalog.SetSystemSecurity(catalog, system, security);
+            }
+        }
+        CapsuleerPopulationPolicy policy = new(Miners: false, TrafficMultiplier: 4, GateVisitors: 0) { ActivePilotCap = 6 };
+        PrepareStartup(f, policy with { SystemAccess = policy.SystemAccess.Add(Third, CapsuleerRegionAccess.TransitOnly) });
+        using (WorldDbContext saved = new(f.Database.Path))
+        {
+            saved.Set<SavedCapsuleerProvisioning>().Single().WorldSeed = 2;
+            saved.SaveChanges();
+        }
+        using var host = ServerServices.Build(f.Database, f.Clock, liveWorld: true);
+        host.GetRequiredService<CapsuleerActivitySource>().StartUnattended();
+        var preparation = host.GetRequiredService<ICapsuleerBackgroundPreparation>();
+        foreach (int system in new[] { Fourth, Source, highsec, Fourth, Source, highsec })
+        {
+            var turn = preparation.PrepareNext();
+            Assert.Null(turn.Failure);
+            Assert.Equal(system, turn.SystemId);
+        }
+        Assert.True(preparation.PrepareNext().Complete);
+        var live = host.GetRequiredService<LiveWorld>();
+        var communities = live.Economy.Inspect(world =>
+            world.Set<SavedCapsuleerAgent>().Select(agent => agent.CommunitySystemId).Order().ToArray()
+        );
+        Assert.Equal(new[] { Source, Source, highsec, highsec, Fourth, Fourth }, communities);
+        Assert.Empty(host.GetRequiredService<IHumanPresence>().Read().ActiveSystems);
+    }
+
+    [Fact]
     public void SavedPilotsAdvanceInUnvisitedRegionsWithoutReprovisioning()
     {
         using CapsuleerHaulerTests.Fixture f = new(legacyFounders: false, isolateRoute: true);

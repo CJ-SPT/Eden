@@ -36,6 +36,9 @@ public sealed record TrafficJourney(
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CapsuleerPvpFitGoal? PvpShoppingFit { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? PvpExpeditionSystemId { get; init; }
 }
 
 public static class NullsecExpeditionRules

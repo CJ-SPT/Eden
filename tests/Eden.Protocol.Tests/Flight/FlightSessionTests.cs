@@ -620,6 +620,47 @@ public sealed class FlightSessionTests
     }
 
     [Fact]
+    public void PositionalNavigationHomesToTheAbsolutePoint()
+    {
+        Clock clock = new();
+        using TestWorld db = new(clock: clock, liveWorld: true);
+        using var scope = db.Services.CreateScope();
+        var factory = scope.ServiceProvider.GetRequiredService<FlightSessionFactory>();
+        var pilot = db.Store.FindPilot(1000001)!;
+        var start = pilot.Home.Position + new SpacePosition(1_000_000, 2_000_000, 3_000_000);
+        db.Store.SetPosition(pilot.ShipId, start);
+        pilot = db.Store.FindPilot(1000001)!;
+        using PilotCallContext context = new(1000001, pilot.Account, [pilot], factory.Create, 42, SignedSettings.Empty);
+        context.Select(pilot);
+        var router = scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
+        var flight = context.Flight;
+        flight.Snapshot();
+        flight.Updates.Clear();
+
+        var point = start + new SpacePosition(250, 1250, 500);
+        Assert.Same(PilotCallResult.None, Move([point.X, point.Y, (long)point.Z]));
+        var order = Assert.Single(flight.Updates.Select(update => update.Command).OfType<DestinyCommand.GotoPoint>());
+        Assert.Equal(new DestinyCommand.GotoPoint(pilot.ShipId, point.X, point.Y, (long)point.Z), order);
+
+        flight.Updates.Clear();
+        Assert.Same(PilotCallResult.Unsupported, Move([5d, 10d]));
+        Assert.Same(PilotCallResult.Unsupported, Move([double.NaN, 10d, 20d]));
+        Assert.Same(PilotCallResult.Unsupported, Move([double.MaxValue, 10d, 20d]));
+        Assert.Empty(flight.Updates);
+
+        for (int tick = 0; tick < 90; tick++)
+        {
+            clock.Seconds++;
+            flight.Checkpoint();
+            Assert.False(flight.InWarp);
+        }
+        Assert.InRange(context.Pilot.Position!.DistanceTo(point), 0, 70);
+        Assert.InRange(flight.Velocity.Length, 0, 1);
+
+        PilotCallResult Move(object?[] args) => router.Call(context, "beyonce", "CmdGotoPoint", args, _ => { });
+    }
+
+    [Fact]
     public void UndockFlyStopAndDockSurviveWorldReopens()
     {
         using TestWorld db = new();

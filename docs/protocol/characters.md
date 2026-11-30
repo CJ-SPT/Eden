@@ -8,6 +8,8 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Legacy owner and solar-system lookups](#legacy-owner-and-solar-system-lookups)
+- [Own appearance and QA account name](#own-appearance-and-qa-account-name)
 - [Fitting skill requirements](#fitting-skill-requirements)
 - [Pinned achievement rewards and account license gateway reads](#pinned-achievement-rewards-and-account-license-gateway-reads)
 - [Unclaimed achievement-reward read, November 29, 2026](#unclaimed-achievement-reward-read-november-29-2026)
@@ -15,6 +17,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Character equipped-title gateway read, November 29, 2026](#character-equipped-title-gateway-read-november-29-2026)
 - [Corporation palette writes, November 29, 2026](#corporation-palette-writes-november-29-2026)
 - [Docked progression items and skill queue refresh](#docked-progression-items-and-skill-queue-refresh)
+- [Alpha skill queue activation errors](#alpha-skill-queue-activation-errors)
 - [Clone jump station cache updates](#clone-jump-station-cache-updates)
 - [World skill training speed, November 21, 2026](#world-skill-training-speed-november-21-2026)
 - [Ship Tree recent-skill lookup, November 15, 2026](#ship-tree-recent-skill-lookup-november-15-2026)
@@ -39,6 +42,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Personalization SKIN license reads, November 8, 2026](#personalization-skin-license-reads-november-8-2026)
 - [Pilot services subscription and checkout, November 8, 2026](#pilot-services-subscription-and-checkout-november-8-2026)
 - [Character biomass (November 6, 2026)](#character-biomass-november-6-2026)
+- [Activity rewards and character biomass](#activity-rewards-and-character-biomass)
 - [Character interaction history (November 5, 2026)](#character-interaction-history-november-5-2026)
 - [Private pilot Show Info notes (November 4, 2026)](#private-pilot-show-info-notes-november-4-2026)
 - [Pilot Show Info header and tab startup follow-up (November 4, 2026)](#pilot-show-info-header-and-tab-startup-follow-up-november-4-2026)
@@ -63,6 +67,22 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Local skill-plan gateway, November 2, 2026](#local-skill-plan-gateway-november-2-2026)
 - [Character creation and first spawn, November 2, 2026](#character-creation-and-first-spawn-november-2-2026)
 - [Initial corvette fitting](#initial-corvette-fitting)
+
+## Own appearance and QA account name
+
+Three calls expose the existing character appearance, recustomization state and authenticated account name.
+
+| Route | Build 3662168 behavior | Eden reply |
+| --- | --- | --- |
+| `paperDollServer.GetMyPaperDollData(characterID)` | `paperdoll/client/service.pyj` sends one character ID at offsets 98–104. Both character creation containers call the wrapper when restoring a character's customization. | The same native doll data used for portrait rendering. Before selection the ID must appear on the authenticated roster. After selection it must match the selected pilot. |
+| `charMgr.GetPaperdollState()` | `StationSvc.GetPaperdollStateCache` reads and caches the scalar at offsets 27–36. `paperdoll/common/state.pyj` defines `no_recustomization` as 0. | The selected pilot's existing selection-card value of 0. |
+| `userSvc.GetUserName(userID)` | `ConnectionLoopTest.Current` passes `session.userid` at offsets 24–33 and prefills the connection test's username field. | The QA caller's authenticated account name, available in both account and pilot phases when the supplied ID matches that account. |
+
+The [client RPC inventory](../client-routes/README.md) records the pinned archive hash. EVE.js **261108.1** uses the same
+appearance data for its own-character and public portrait reads in `paperDollServerService.js` (SHA-256 prefix
+`f56fbca51bcc`). Its `charMgrService.js` confirms the recustomization status values (SHA-256 prefix `82731fcebb67`),
+and its `userService.js` confirms the account-name reply shape (SHA-256 prefix `ef2e6cded872`).
+[EVE University character creator](https://wiki.eveuniversity.org/Character_Creator)
 
 ## Fitting skill requirements
 
@@ -164,6 +184,26 @@ covers the successful empty reply and malformed input.
 **Live acceptance.** Not performed; agent client testing is disabled.
 
 **Optional maintainer checks.** None.
+
+## Alpha skill queue activation errors
+
+Build **3662168** sends `SaveNewQueue(queueInfo, activate=activate)` from
+`eve/client/script/ui/services/skillQueueSvc.py` at lines 143–163. The client keeps the edit transaction open for
+`SkillInQueueRequiresOmegaCloneState` and `SkillInQueueOverAlphaSpTrainingSize`. In
+`eve/client/script/ui/skillPlan/skillQueuePanel/skillQueuePanelNew.py` at lines 319–341, the latter opens the Alpha
+training-limit message and retries the save with `activate=False`. The original archive bytecode confirms the call and
+both error names. The reconstructed `clonegrade/const.py` defines the limit as 5,000,000 skill points.
+
+Eden now returns these two named `UserError` replies from `@skills.SaveNewQueue`. The cap error carries a numeric
+`limit`; the Omega requirement carries an empty dictionary. The EVE.js **261108.1** comparison uses the same error
+names and payloads in `skills/training/skillQueueRuntime.js` (SHA-256 prefix `a78228e3ea5f`). The server applies
+its existing queue and clone-grade rules, so a dismissed activation can be saved as a paused queue.
+[EVE University skill training reference](https://wiki.eveuniversity.org/Skills_and_learning)
+
+The decompilation report and original archive match SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+`AlphaQueueActivationReturnsTheNativeErrorAndAllowsAPausedSave` covers both errors, the Blue payload, unchanged queue
+and history after a rejection, and a paused retry in the resident world.
 
 ## Docked progression items and skill queue refresh
 
@@ -568,6 +608,36 @@ World schema **94** shortens every pending schema-93 deadline by nine hours and 
 **Live acceptance:** Not performed; agent client testing is disabled.
 
 **Optional maintainer checks:** Rebuild/restart the server and check the shortened countdown on a pending request.
+
+### Activity rewards and character biomass
+
+Final biomass discards the character's unpaid bounty and activity SP windows in the same transaction that releases
+the character slot. Payouts that committed before final deletion remain in the character's history. Preparation and
+cancellation leave pending rewards eligible for settlement, and other fleet recipients keep their own payout windows.
+If an older save contains a pending window for an already deleted character, payout maintenance removes it when due.
+Late award attempts for a deleted recipient also skip reward accrual. The existing world schema supports all of these
+operations.
+
+Build **3662168** `characterSelection.py` lines 836–872 separates final `DeleteCharacter` from preparation and cancel.
+EVE.js **261108.1** `characterDeletionRuntime.js` lines 716–774 uses a final tombstone and private-state cleanup after
+its readiness check (SHA-256 prefix `bf244d132534`). Eden uses the committed tombstone as the cutoff for its own
+[bounty and activity SP ticks](combat.md#bounty-and-activity-sp-ticks). [CCP character deletion](https://support.eveonline.com/hc/en-us/articles/203465591-Deleting-a-character)
+
+**Automated validation.** `BiomassCancelsOnlyUnpaidRewardsAndPreservesSettledHistoryAcrossCheckpoint`,
+`OlderPendingRewardsForBiomassedPilotAreDiscardedAndNewAwardsAreIgnored`, and
+`BiomassPreparationCancellationAndFinalDeletionUseNativeRepliesAcrossSessions` passed in 12.41 seconds.
+The cases cover cancellation, rejection before readiness, finalization at the deadline, an older pending row, late awards,
+retained paid history, and settlement for the surviving fleet recipient after reopen.
+
+The affected filter passed **170 cases** in **91.76 seconds**, with zero failures or skips. It selected the character
+creation, deletion, and pilot service tests, the NPC skill-point reward, bounty journal, mailing list lifecycle, and
+mining reward tests, and the exact fleet bounty and corporation tax cases. The solution built in 0.74 seconds without
+warnings or errors. Both Python policy suites (8 catalog and 9 formatting tests), catalog runtime policy, .NET style,
+scoped CSharpier, line width, and documentation links passed.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.
 
 ## Character interaction history (November 5, 2026)
 
@@ -1323,6 +1393,23 @@ References: [EVE University Character Creator](https://wiki.eveuniversity.org/Ch
 
 **Optional maintainer checks.** After restarting host and client, compare the same pilot across the selection card, character sheet, Neocom, chat and station guest list; compare a newly created pilot against its submitted appearance and reopen windows to check cached rendering. See [portrait checks](../live-checks.md#check-character-portraits).
 
+
+## Legacy owner and solar-system lookups
+
+The selected-pilot `lookupSvc` calls `LookupOwners`, `LookupCorporations`, `LookupFactions` and
+`LookupLocationsByGroup` share Eden's existing search indexes, matching modes and result cap. Owner
+lookups include catalog NPC owners and public player identities. Corporation results include the catalog
+or committed ticker, and faction results identify the catalog faction. The observed solar-system group
+returns its own `itemID`, name, constellation and region. The separate known-location lookup for named
+celestials needs its own index.
+
+Build 3662168 `searchOld.pyj:SearchOwners` calls `LookupOwners(searchStr, exact)` at offset 602 and reads
+`groupID`, `ownerID`, `ownerName` and `typeID`. `svc_slash.pyj:cmd_massstanding` calls
+`LookupCorporations` at offset 247 and `LookupFactions` at offset 299 with a single name, then consumes
+the matching corporation or faction ID. `insider.pyj:RegionGateTest` sends `(groupSolarSystem, sysdest)`
+at offset 522 and reads `itemID`. EVE.js 261108.1 `lookupSvcService.js` (SHA-256 prefix
+`5ab15e89a91a`) confirms the optional lookup mode and the category-specific KeyVal fields.
+[Pinned route inventory](../client-routes/README.md) · [EVE University star-map search](https://wiki.eveuniversity.org/Star_Map#Search_tab)
 
 ## Universal native search, November 9, 2026
 

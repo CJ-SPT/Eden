@@ -1,5 +1,7 @@
 using Eden.Data.World.Characters;
 using Eden.Data.World.Combat;
+using Eden.Data.World.Exploration;
+using Eden.Data.World.Flight;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Docking;
 using Eden.Infrastructure.Registration;
@@ -203,6 +205,57 @@ internal sealed class PilotCrimewatchStore(WorldDatabase database, TimeProvider 
             row.ExpiresAt = Math.Max(row.ExpiresAt, run.ExpiresAt);
         }
         action.Commit();
+    }
+
+    public bool TryCompleteSafeLogoff(long pilotId, long shipId, int systemId)
+    {
+        using WorldActionScope action = new(database, new(pilots: [pilotId], systems: [systemId]));
+        var world = action.World;
+        using CatalogDbContext catalog = new(database.CatalogPath);
+        if (
+            world.Pilots.Find(pilotId) is not { ActiveShipId: var activeShip, ActiveShip.Position: not null } pilot
+            || activeShip != shipId
+            || CrimewatchPersistence.System(catalog, pilot.ActiveShip) != systemId
+            || world.Set<ShipLoss>().Find(shipId) is not null
+            || world.Set<SavedLogoff>().Find(pilotId) is not null
+        )
+        {
+            return false;
+        }
+
+        long now = Now;
+        var combat = LiveWorld.Find(database.Path)?.CombatForSystem(systemId);
+        if (
+            combat?.NpcTimer(pilotId)?.Running(now) == true
+            || combat?.DroneLogoffDeadline(pilotId, now) > now
+            || world.Set<SavedCynosuralField>().Find(pilotId) is { } cyno && cyno.ShipId == shipId && cyno.EndsAt > now
+            || world.Set<SavedAbyssalParticipant>().Find(pilotId) is { Finished: false } participant
+                && world.Set<SavedAbyssalRun>().Find(participant.RunId)?.ExpiresAt > now
+        )
+        {
+            return false;
+        }
+        try
+        {
+            CrimewatchPersistence.CheckTravel(world, catalog, pilot, CrimewatchTravel.SafeLogoff, now);
+        }
+        catch (InvalidDataException)
+        {
+            return false;
+        }
+
+        // The FILETIME epoch stays expired even if the wall clock moves back after completion.
+        world.Add(
+            new SavedLogoff
+            {
+                PilotId = pilotId,
+                ShipId = shipId,
+                SystemId = systemId,
+                ExpiresAt = 0,
+            }
+        );
+        action.Commit();
+        return true;
     }
 
     public IReadOnlyList<LoggedOffPilot> LoggedOff(int systemId)

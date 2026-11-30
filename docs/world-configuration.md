@@ -637,11 +637,12 @@ settings, occupied slots, saved/paused totals, individual system access and wait
   stops a pending cycle when the pilot next runs. Ordinary wreck looting can still occur.
 - **Exploration** (`settings.capsuleers.exploration`) lets eligible bots acquire exploration equipment and scan and hack
   high-security pirate data and relic sites. Disabling it sends active explorers back to their departure stations.
-- **Independent nullsec expeditions** (`settings.capsuleers.nullsecExpeditions`, default on) gives eligible pilots
-  routes to nullsec and back through ordinary stargates. The belt ratting and nullsec PvP settings govern what
-  they can do on arrival. [Independent expeditions](capsuleer-population.md#independent-nullsec-expeditions)
-- **Faction warfare patrols** (`settings.capsuleers.militiaPatrols`, default off) enables sorties to reachable
-  current Frontlines in either empire warzone. [Faction warfare bot patrols](protocol/faction-warfare.md#dynamic-faction-warfare-patrols)
+- **Independent lowsec and nullsec expeditions** (`settings.capsuleers.nullsecExpeditions`, default on) lets eligible
+  pilots leave home through ordinary stargates. Roaming pilots prefer nullsec and can hunt in lowsec when nullsec is
+  out of reach. Belt-ratting expeditions require nullsec. [Independent expeditions](capsuleer-population.md#independent-lowsec-and-nullsec-expeditions)
+- **Faction warfare patrols** (`settings.capsuleers.militiaPatrols`) enables sorties to reachable Frontlines in either
+  empire warzone, with up to two active pilots per faction per Frontline. New established worlds enable the setting.
+  Existing worlds use their saved value. [Faction warfare bot patrols](protocol/faction-warfare.md#dynamic-faction-warfare-patrols)
 - **Fund bot refits** (`settings.capsuleers.fundRefits`, default on) pays for actual ship, fitting, replacement and
   resupply purchases without taking ISK from the bot's wallet. Existing saves pick up the default on restart.
 - **Buy dedicated PvP fits from the market** (`settings.capsuleers.earnedPvpShips`) gives bots a separate PvP ship
@@ -649,11 +650,12 @@ settings, occupied slots, saved/paused totals, individual system access and wait
   Setup enables this for new saves. To enable it on an existing established save, select it under **PvP roams & regional conflicts**
   and save for restart. With the Progressive market and **Beginner market supply** enabled, eligible lowsec and nullsec NPC traffic
   stations seed a small supply of the entry PvP hull, fittings and ammunition.
-- **Persistent roaming gangs** (`settings.capsuleers.roamingGangs`, default on) permits coordinated nullsec hunting with
+- **Persistent roaming gangs** (`settings.capsuleers.roamingGangs`, default on) permits coordinated lowsec and nullsec hunting with
   existing ships. **Roaming gang size** (`settings.capsuleers.roamingGangSize`) accepts 3–6, default 4. The existing roam
   chance controls formation. [Gang behavior and requirements](capsuleer-population.md#persistent-roaming-gangs).
-- **Regional conflicts** (`settings.capsuleers.regionalConflicts`, default on) assigns existing gangs to regional raids,
-  interception, owned freight escorts and witnessed defensive responses. **Regional operations per group**
+- **Regional conflicts** (`settings.capsuleers.regionalConflicts`, default on) assigns existing gangs to raids, interception,
+  freight escorts and witnessed defensive responses within three lowsec or nullsec jumps, including across regional borders.
+  **Regional operations per group**
   (`settings.capsuleers.regionalOperationsPerGroup`) accepts 1-3, default 1. Losses delay offensive launches; no replacement
   ships are granted. Population reports groups and outcomes. [Regional behavior](capsuleer-population.md#regional-conflicts).
 - **Corporations, alliances & sovereignty** contains three switches.
@@ -678,9 +680,10 @@ Activity deadlines shift by the paused interval; suspended pilots earn no catch-
 Repeated restarts preserve the original pause and never replay a supply or wallet grant.
 Normal startup retains saved pilots and starts eligible background jobs before the first character selection.
 Turn off **Run bots without players** to pause bot work and preparation whenever nobody has selected a character.
-With **Prepare bots in unvisited systems** enabled, Eden also prepares eligible unvisited high-security systems with
-stations in bounded batches while bot simulation runs. Occupied systems get priority. The active bot cap and work access rules still
-apply. Turning off unvisited preparation limits new communities to occupied systems.
+With **Prepare bots in unvisited systems** enabled, occupied systems get priority. Available slots then rotate between
+nullsec, lowsec and highsec station communities while bot simulation runs. Lowsec and nullsec stations on opposite ends
+of a usable gate have priority within their bands. The active cap and work access rules apply.
+Turning off unvisited preparation limits new communities to occupied systems.
 Saved identities and possessions are reused, and dormant time produces no catch-up rewards. Completed catalog/settings/snapshot
 fingerprints are reused; interrupted preparation retries missing communities
 without replacing completed pilots. Unsupported or temporarily depleted communities are recorded

@@ -7,6 +7,65 @@ Asteroids, mining, reprocessing, manufacturing, markets, loyalty balances and LP
 [Planetary industry](planetary.md) now covers surface colonies, extraction, all 68 processing schematics,
 command launches and NPC customs import/export. Earlier milestone scope statements below remain historical.
 
+## Facility tax reads
+
+Build 3662168's `eve/client/script/industry/facilitySvc.pyj` calls
+`facilityManager.GetFacilityTaxes(facilityID, session.corpid)` in `FacilityService.GetFacilityTaxes` at offset 6.
+`FacilityTaxWindow.ApplyAttributes` reads `taxCorporation` at offset 82 as a fractional rate and presents it as a
+percentage. Eden validates the selected pilot's corporation and uses the resident facility ID lookup, which applies
+structure access and excludes destroyed facilities. The returned rate comes from existing industry facility pricing.
+The `KeyVal` carries `taxCorporation` and Python None for `taxAlliance` and the five standings-specific rate fields.
+See the [pinned archive hash and route inventory](../client-routes/README.md).
+
+EVE.js 261108.1 reads the same pair in `facilityManagerService.js` (SHA-256 prefix `0bc9e82c2384`) and projects the
+seven fields from `industryPayloads.js` (SHA-256 prefix `8b150a61632f`). See
+[EVE University facility tax and manufacturing costs](https://wiki.eveuniversity.org/Manufacturing#Total_job_cost).
+
+Validation covers the fractional rate under the committed policy, the native reply shape and rejection of malformed
+requests, another corporation's ID and unavailable structures. See the
+[route implementation validation](compatibility.md#fleet-facility-and-qa-state-reads).
+
+## Market Order History status and dates
+
+In build **3662168**, `eve/client/script/ui/shared/market/marketHistory.py` lines 226–256 read
+`orderState` and `lastStateChange` for the Status and Updated columns. Bytecode in
+`GetEntryDataForOrder` confirms that state **2** with zero remaining volume displays Completed,
+state **2** with remaining volume displays Expired, and state **3** displays Cancelled. For an expired
+row with no timestamp, the client derives the deadline from the issue date and duration.
+
+Eden now returns these fields on `marketProxy.GetMarketOrderHistory`. It records the fill or cancellation
+time at settlement and uses the saved expiration deadline for expired orders. Schema version **244**
+preserves existing rows with an unknown closure time. The tested resident checkpoint writes the timestamp
+alongside the order state. The active order book retains its existing row format.
+
+The original script archive SHA-256 is
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+EVE.js **261108.1** `marketProxyService.js`, SHA-256 prefix `f457cb1b181c`, supplies both fields but
+uses state 1 for Filled. Eden uses the build 3662168 bytecode's state mapping.
+[EVE University trading reference](https://wiki.eveuniversity.org/Trading)
+
+`NativeOrderHistoryShowsCompletedCancelledAndExpiredOrdersWithTheirClosureTimes` checks the wire
+descriptor, status codes, exact expiry and persisted timestamps. `OrderHistoryMigrationPreservesLegacyRowsWithUnknownClosureTimes`
+checks the schema 243 upgrade and resident load.
+
+## Station and system market ask tuples
+
+Build 3662168 routes the Station and System market ranges through `marketProxy.GetStationAsks` and `GetSystemAsks`.
+`marketbase.py` lines 649–668 (in `eve/client/script/ui/shared/market`) passes each map value to
+`marketutil/__init__.py` lines 10–13, where `BestByOrder(*order)` expects four positional values. Eden now sends
+`(price, volRemaining, typeID, stationID)` for these two routes. The Region market reads named attributes, as the
+group page shows at `marketbase.py` lines 2071–2077. Both reply representations use the resident summary snapshot.
+
+The local decompilation report identifies the stock `code.ccp` SHA-256 as
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368` and the decompiler as uncompyle6 3.9.3.
+EVE.js 261108.1 confirms the local tuple field order in `marketProxyService.js` lines 342–349 and 6349–6428
+(SHA-256 `f457cb1b181ceb570a5fa346c718d71a7ce7b84b8734c88cee7f2546a8ce175b`). The tuple uses the existing
+Carbon Blue representation. [EVE University trading](https://wiki.eveuniversity.org/Trading) ·
+[Carbon Blue Marshal.cpp](https://github.com/carbonengine/blue/blob/af0d65b29f951260ea09140ca11adf5d40566997/src/Marshal.cpp#L1255-L1270)
+
+`StationAndSystemMarketSummariesReturnNativeAskTuples` exercises selected-pilot routing and round-trips populated
+station and system replies through Blue. The two scopes use different station and price values for the same type.
+
 ## Market delivery and industry job corrections
 
 - Station ask summaries now use the current NPC station while docked. Undocking clears the station summary while
@@ -241,7 +300,11 @@ The inventory mutation and account balance commit together in the resident world
 accounts at zero and uses the account and inventory checkpoint projections to retain both sides of each transfer.
 
 The public gateway serves `BalanceRequest` from the authenticated account in hundredths of a PLEX and publishes balance
-changes to that account's notice stream. Build **3662168** `invControllers.pyj`, `inventory/plexVault.pyj` and
+changes to that account's notice stream. Build **3662168** `vgs/client/vgsClient.pyj`, `VgsClient.get_plex_account_balance`
+at offset 12, passes the single currency code `PLX` to `vaultManager.get_account_balance` and returns the numeric result.
+Eden serves this MachoNet read in whole PLEX from the authenticated account, including during character selection.
+EVE.js 261108.1 `account/vaultManagerService.js` (SHA-256 prefix `36b1ee401322`) confirms the scalar reply.
+Build **3662168** `invControllers.pyj`, `inventory/plexVault.pyj` and
 `market/sellMulti.pyj` use `InventoryToVault`, `VaultToInventory` and `VaultToMarket`. The stock listeners in
 `vgs/common/listeners.pyj` register after the broker replies, so the session queues the matching reference in a later
 `OnPlexDeposited`, `OnPlexItemAddedToInventory`, `OnPlexDepositFailed` or `OnPlexWithdrawFailed` notification.
@@ -273,7 +336,7 @@ The affected market, gateway, home station, contacts, combat, and persistence se
 Personal buy listings at NPC stations support station, solar-system, 1–5, 10, 20, 30 and 40 jumps, and region fulfillment
 ranges. A pilot docked at the order's station can select any range. Procurement governs remote placement, and Visibility
 limits the fulfillment range of an order placed remotely. Matching stays within the origin region and uses the pinned
-stargate graph for finite distances. Immediate purchases use the selected selling station.
+stargate graph for finite distances. See [Ranged immediate market purchases](#ranged-immediate-market-purchases).
 
 An incoming ranged bid can fill from existing asks within reach. A later sale can fill a bid from another station within
 its range. Both paths deliver goods to the seller's station and record that location in the wallet history. Buy orders
@@ -295,6 +358,49 @@ and persistence selection passed 275 cases in 121.84 seconds. `PersonalMarketRul
 
 **Optional maintainer checks.** Place a one-jump buy order and sell to it from a neighboring system. Confirm delivery
 at the seller's station and check the order's remaining escrow.
+
+## Ranged immediate market purchases
+
+Advanced buy requests with duration **Immediate** can match asks at NPC market stations within the selected station,
+solar-system, jump, or regional range. The selected NPC station anchors the range and must be in the pilot's current
+region. Immediate buys use the existing regional purchase authorization. Procurement and Visibility apply to placing
+remote listings. Both personal and corporation-funded buys match eligible asks in price and time order. Each fill
+delivers at its selling station, into the pilot's Item Hangar or the corporation's Market Deliveries, and uses that
+station and system in the completion notification. The buyer pays only for fills, with no escrow or broker fee.
+
+Build **3662168** `buyThisTypeWindow.py` lines 111–143, 243–264, and 648–703 sends the chosen range and minimum with
+duration zero. `marketsvc.py` lines 257–269 forwards all nine arguments. The minimum must be between one and the
+entered quantity. The client uses it in its best-ask preview. Settlement uses the existing rule that applies the
+submitted minimum to a resting bid, so an immediate purchase may cross smaller eligible asks. EVE.js **261108.1**
+`marketProxyService.js` lines 5486–5566, 5620–5630, and 7000–7048 follows the same distinction (SHA-256 prefix
+`f457cb1b181c`). `marketTopology.js` lines 215–258 (`9323d4c4cbe1`) checks the range from the selected station.
+The pinned `code.ccp` archive SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+[CCP brokerage rules](https://support.eveonline.com/hc/en-us/articles/203218932-Buy-and-Sell-Orders) ·
+[EVE University Procurement](https://wiki.eveuniversity.org/Skills:Trade#Procurement)
+
+**Automated validation.** `NativeImmediateRangedPurchasesFillInPriceOrderAndDeliverAtEachStation` and
+`NativeImmediateRangedCorporationPurchaseUsesTheSelectedDivisionAndSellerStation` passed all five cases in
+21.62 seconds. Coverage includes range boundaries, price ordering, per-fill system IDs, personal and corporation
+deliveries, invalid ranges and minimums, a partial buy with no resting bid, and rollback when funds run short partway
+through matching. The first build exposed existing consumers of the market result's anchor location. The result now
+retains the anchor and carries each fill's geography alongside it. Both Python policy suites (8 catalog and 9 formatting
+tests), catalog runtime policy, .NET style, scoped CSharpier, line width, and documentation link checks passed. The final
+solution build took 15.17 seconds with zero warnings or errors.
+
+The broader Market namespace, PersonalAssetServiceTests, and CorporationDeliveriesTests filter passed 380 of 382 cases in
+239.04 seconds. Inventory merging has used a new stack for a purchase into a full stack since `7efbc04d`. The corrected
+test passed and checks both stacks, the successful purchase, and sale rollback on wallet overflow. At the starting
+revision, `cb512dc5`, the resident schema audit found that `SavedActivityRewardTick` lacked a `WorldDbContext` mapping.
+The [bounty notice follow-up](combat.md#native-bounty-combat-log-notices) added the missing mapping.
+
+The final selection passed **117 cases** in **95.30 seconds**, with zero failures or skips. It covered `MarketTests`,
+`PersonalMarketTests`, `RemoteMarketTests`, `RangedMarketTests`, `RegionalMarketTests`, `CorporationMarketPurchaseTests`,
+and `CorporationMarketSaleTests`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Submit a one-jump **Immediate** buy with asks in two systems. Check the wallet entries
+and the delivered stacks at their selling stations.
 
 ## Procurement and Marketing at remote stations
 

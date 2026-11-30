@@ -193,23 +193,6 @@ internal sealed partial class PilotMarketStore
         );
     }
 
-    private IReadOnlyList<MarketOrder> ResidentPersonalOrders(Eden.World.Runtime.LiveWorld live, long pilotId, bool history = false)
-    {
-        using var world = live.Economy.Begin();
-        return world
-            .Set<SavedPersonalOrder>()
-            .AsNoTracking()
-            .Where(o =>
-                o.PilotId == pilotId
-                && o.CorporationId == null
-                && (history ? o.Status != PersonalOrderStatus.Open : o.Status == PersonalOrderStatus.Open)
-            )
-            .OrderByDescending(o => o.Id)
-            .AsEnumerable()
-            .Select(o => o.Snapshot())
-            .ToArray();
-    }
-
     private MarketEscrow ResidentEscrow(Eden.World.Runtime.LiveWorld live, long pilotId)
     {
         using var world = live.Economy.Begin();

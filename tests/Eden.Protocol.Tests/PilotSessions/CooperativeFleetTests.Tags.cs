@@ -33,6 +33,9 @@ public sealed partial class CooperativeFleetTests
         member.Context.Notifications.Clear();
         Assert.Null(leader.ServiceReply("beyonce", "CmdFleetTagTarget", [target.ShipId, "A"]));
         Assert.Equal("A", Tags(leader)[target.ShipId]);
+        Assert.Equal("A", DecodeTags(leader.ServiceReply("beyonce", "GetFleetState", []))[target.ShipId]);
+        Assert.Empty(DecodeTags(member.ServiceReply("beyonce", "GetFleetState", [])));
+        Assert.IsType<PilotCallResult.Failure>(member.CallService("beyonce", "GetFleetState", [fleet]));
         member.Advance();
         Assert.Empty(member.Context.Notifications.OfType<FleetStateNotification>());
         fleets.Invite(leader.PilotId, fleet, member.PilotId, placement);
@@ -80,8 +83,10 @@ public sealed partial class CooperativeFleetTests
         Assert.Null(leader.ServiceReply("beyonce", "CmdFleetTagTarget", [target.ShipId, "2"]));
         member.Advance();
         Assert.Equal("2", Tags(member)[target.ShipId]);
+        Assert.Equal("2", DecodeTags(member.ServiceReply("beyonce", "GetFleetState", []))[target.ShipId]);
         member.Reply("LeaveFleet", []);
         Assert.Empty(Tags(member));
+        Assert.Empty(DecodeTags(member.ServiceReply("beyonce", "GetFleetState", [])));
         fleets.Invite(leader.PilotId, fleet, member.PilotId, placement);
         member.Advance();
         member.Bind(fleet);
@@ -90,18 +95,26 @@ public sealed partial class CooperativeFleetTests
         member.Context.Flight.Relocate(member.Context.Pilot with { Position = null }, []);
         member.Advance();
         Assert.Empty(Tags(member));
+        Assert.Empty(DecodeTags(member.ServiceReply("beyonce", "GetFleetState", [])));
         Assert.IsType<PilotCallResult.Failure>(member.CallService("beyonce", "CmdFleetTagTarget", [source.ShipId, "B"]));
         world.Services.GetRequiredService<SharedSpace>().Leave(target.ShipId);
         leader.Context.Flight.RefreshPeers();
         leader.Advance();
         Assert.Empty(Tags(leader));
+        Assert.Empty(DecodeTags(leader.ServiceReply("beyonce", "GetFleetState", [])));
     }
 
     private static Dictionary<long, string> Tags(FleetClient client)
     {
         var notification = client.Context.Notifications.OfType<FleetStateNotification>().Last();
         var args = Assert.IsType<object?[]>(BlueMarshal.Decode(BlueMarshal.Encode(notification.Arguments)));
-        var state = Assert.IsType<BlueInstance>(args[0]);
+        return DecodeTags(args[0]);
+    }
+
+    private static Dictionary<long, string> DecodeTags(object? reply)
+    {
+        var state = Assert.IsType<BlueInstance>(reply);
+        Assert.Equal("util.KeyVal", state.Name);
         var tags = BlueRead.Fields(state.State)["targetTags"];
         if (tags is Dictionary<string, object?> empty)
         {

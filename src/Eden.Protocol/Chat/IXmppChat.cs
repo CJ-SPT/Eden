@@ -14,6 +14,7 @@ public interface IXmppChat
     void Leave(Guid connection, ChatRoom room);
     void Send(Guid connection, ChatRoom room, string text, string id);
     void Invite(Guid connection, ChatRoom room, long target);
+    void Decline(Guid connection, ChatRoom room, long inviter, ChatInviteDeclineReason reason);
     IReadOnlyList<ChatPilot> Members(Guid connection, ChatRoom room);
     IReadOnlyList<long> AllianceMotdEditors(int allianceId, IReadOnlyList<long> occupants);
     ChatRoomInfo RoomInfo(Guid connection, ChatRoom room);

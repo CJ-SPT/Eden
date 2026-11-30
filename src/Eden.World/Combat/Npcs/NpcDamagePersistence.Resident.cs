@@ -234,7 +234,9 @@ internal static partial class NpcDamagePersistence
             {
                 PilotInteractionHistoryStore.FactionLoss(world, catalog, pilot, npc, attributes, now);
             }
-            long originalCents = militiaMission ? 0 : NpcBountyRules.BaseCents(npc.Role, attributes);
+            long originalCents = militiaMission
+                ? 0
+                : NpcBountyCatalog.BaseCents(catalog, npc.TypeId, npc.CorporationId, npc.Role, attributes, npc.AnchorKind);
             decimal multiplier =
                 world.Settings.Rewards.BountyMultiplier
                 * IncursionSystemEffectStore.Bounties(LiveWorld.Find(world.WorldPath), npc.SystemId, now);
@@ -255,12 +257,23 @@ internal static partial class NpcDamagePersistence
                         .ToArray()
                     ?? [];
                 long share = cents / (others.Length + 1);
-                reward = ActivityRewardTickStore.RecordBounty(world, pilot, npc, cents - share * others.Length, skillPoints, now);
+                bool isModified = multiplier != 1m || cents != originalCents;
+                var events = live?.BountyPayoutEvents;
+                reward = ActivityRewardTickStore.RecordBounty(
+                    world,
+                    pilot,
+                    npc,
+                    cents - share * others.Length,
+                    skillPoints,
+                    now,
+                    isModified,
+                    events
+                );
                 if (share > 0)
                 {
                     foreach (long recipient in others)
                     {
-                        ActivityRewardTickStore.RecordBounty(world, world.Pilots.Find(recipient)!, npc, share, 0, now);
+                        ActivityRewardTickStore.RecordBounty(world, world.Pilots.Find(recipient)!, npc, share, 0, now, isModified, events);
                     }
                 }
             }
@@ -274,6 +287,10 @@ internal static partial class NpcDamagePersistence
     private static bool EligibleForBounty(FleetPilot member, int system, SpacePosition kill, WorldAction world)
     {
         if (member.SystemId != system || member.InTransit || member.Position is null || !world.PilotExists(member.Id))
+        {
+            return false;
+        }
+        if (ActivityRewardTickStore.IsBiomassed(world, member.Id))
         {
             return false;
         }

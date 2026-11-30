@@ -232,7 +232,7 @@ internal sealed partial class CapsuleerHauler
         }
         bool roamingWindow =
             CanStartLocalPvp
-            && database.Catalog.Definition(CapsuleerProvisioningCatalog.Security, Pilot.SystemId) <= 0
+            && CapsuleerTrafficRoutes.IsRoamingSpace(database.Catalog, Pilot.SystemId)
             && PatrolRules.Choose(pilotId, Work.ActivitySequence + 1, policy.RoamPercent);
         bool canScreen = policy.RegionalConflicts && Pilot.Identity.AllianceId.HasValue;
         if ((!roamingWindow && !canScreen) || !HasPvpShip)
@@ -382,7 +382,7 @@ internal sealed partial class CapsuleerHauler
         )
         {
             Regional = regional,
-            Reason = regional?.Reason ?? "Hunting along a connected nullsec route.",
+            Reason = regional?.Reason ?? "Hunting along a lowsec or nullsec route.",
             RallyUntil = members.Any(member => member.Rally is not null) ? checked(Work.ActiveTicks + RoamingGangRules.RallyTicks) : 0,
         };
         LaunchRegional(gang);

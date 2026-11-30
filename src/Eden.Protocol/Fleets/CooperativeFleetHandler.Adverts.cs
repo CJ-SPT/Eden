@@ -6,6 +6,13 @@ namespace Eden.Protocol.Fleets;
 
 internal sealed partial class CooperativeFleetHandler
 {
+    private enum AdvertUpdate
+    {
+        Delta,
+        Standings,
+        NewLeader,
+    }
+
     private PilotCallResult AdvertCall(PilotCallContext context, string method, object?[] args)
     {
         long actor = context.Pilot.PilotId;
@@ -26,9 +33,11 @@ internal sealed partial class CooperativeFleetHandler
             case ("ApplyToJoinFleet", [long id, bool]):
                 return fleets.ApplyToFleet(actor, id, security.Read(actor).Value);
             case ("UpdateAdvertInfo", [long, var diff]):
-                return UpdateAdvert(actor, diff, true);
-            case ("UpdateAdvertAllowedEntities" or "UpdateFleetAdvertWithNewLeader", [var entities]):
-                return UpdateAdvert(actor, entities, false);
+                return UpdateAdvert(actor, diff, AdvertUpdate.Delta);
+            case ("UpdateAdvertAllowedEntities", [var standings]):
+                return UpdateAdvert(actor, standings, AdvertUpdate.Standings);
+            case ("UpdateFleetAdvertWithNewLeader", [var entities]):
+                return UpdateAdvert(actor, entities, AdvertUpdate.NewLeader);
             default:
                 throw new InvalidDataException("Invalid or unsupported fleet advert request.");
         }
@@ -39,19 +48,27 @@ internal sealed partial class CooperativeFleetHandler
     private FleetAdvertReply AdvertReply(FleetAdvert advert, bool listed = false) =>
         new(advert, listed, security.Read(advert.Leader.Pilot.Id).Value);
 
-    private PilotCallResult UpdateAdvert(long actor, object? data, bool diff)
+    private PilotCallResult UpdateAdvert(long actor, object? data, AdvertUpdate update)
     {
         var ad = fleets.MyAdvert(actor) ?? throw new InvalidDataException("Create a fleet advert before updating it.");
         var fields = AdvertFields(data);
         FleetAdvertAccess Update(FleetAdvertAccess access, string prefix)
         {
-            IReadOnlyList<long> Entities(IReadOnlyList<long> current, string kind) =>
-                diff
-                    ? current
+            IReadOnlyList<long> Entities(IReadOnlyList<long> current, string kind)
+            {
+                if (update == AdvertUpdate.Delta)
+                {
+                    return current
                         .Concat(AdvertEntities(fields.GetValueOrDefault(prefix + "ToAddTo" + kind)))
                         .Except(AdvertEntities(fields.GetValueOrDefault(prefix + "ToRemoveFrom" + kind)))
-                        .ToArray()
-                    : AdvertEntities(fields.GetValueOrDefault(prefix + "_" + kind.ToLowerInvariant() + "Entities"));
+                        .ToArray();
+                }
+                if (update == AdvertUpdate.Standings && fields.TryGetValue(prefix + kind + "Entities", out var standingEntities))
+                {
+                    return AdvertEntities(standingEntities);
+                }
+                return AdvertEntities(fields.GetValueOrDefault(prefix + "_" + kind.ToLowerInvariant() + "Entities"));
+            }
             return access with { Allowed = Entities(access.Allowed, "Allowed"), Disallowed = Entities(access.Disallowed, "Disallowed") };
         }
         return AdvertReply(

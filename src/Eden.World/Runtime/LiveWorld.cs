@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using Eden.Gameplay.Capsuleers;
+using Eden.Gameplay.Combat;
 using Eden.Gameplay.Exploration;
 using Eden.Infrastructure.Diagnostics;
 using Eden.World.Capsuleers;
@@ -498,6 +499,7 @@ internal sealed partial class LiveWorld : IDisposable
     internal Eden.Gameplay.Fleets.ICooperativeFleets? Fleets { get; }
     internal Eden.Gameplay.Agents.IMissionExpiryEvents? MissionExpiryEvents { get; }
     internal Eden.Gameplay.Flight.ICapitalInventoryEvents? InventoryEvents { get; }
+    internal IBountyPayoutEvents? BountyPayoutEvents { get; }
     internal Eden.Gameplay.Targeting.IPilotTargetLocks? TargetLocks { get; }
     internal ConcurrentDictionary<long, Eden.World.Structures.ResidentStructureControl> StructureControllers { get; } = [];
     internal ConcurrentDictionary<long, Eden.World.Structures.StructureFittingCacheEntry> StructureFittings { get; } = [];
@@ -515,12 +517,14 @@ internal sealed partial class LiveWorld : IDisposable
         Eden.Gameplay.Targeting.IPilotTargetLocks? targetLocks = null,
         bool diskCheckpointCapture = false,
         Eden.Gameplay.Agents.IMissionExpiryEvents? missionExpiryEvents = null,
-        Eden.Gameplay.Flight.ICapitalInventoryEvents? inventoryEvents = null
+        Eden.Gameplay.Flight.ICapitalInventoryEvents? inventoryEvents = null,
+        IBountyPayoutEvents? bountyPayoutEvents = null
     )
     {
         Fleets = fleets;
         MissionExpiryEvents = missionExpiryEvents;
         InventoryEvents = inventoryEvents;
+        BountyPayoutEvents = bountyPayoutEvents;
         TargetLocks = targetLocks;
         _database = database;
         _ownershipMonitor = new("world", _gate);

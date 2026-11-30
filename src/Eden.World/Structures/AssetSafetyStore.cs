@@ -224,20 +224,31 @@ internal sealed partial class AssetSafetyStore(WorldDatabase database, TimeProvi
         && world.Set<SavedCorporation>().Find(owner) is { } corp
         && CorporationRoleStore.Effective(world, pilot, corp).Roles.Has(CorporationRole.Director);
 
-    public IReadOnlyDictionary<long, string?> Names(long pilotId, IReadOnlyList<long> ids) =>
-        Execute(
-            pilotId,
-            (world, _, _) =>
-                ids.Distinct()
+    public IReadOnlyDictionary<long, string?> Names(long pilotId, IReadOnlyList<long> ids)
+    {
+        var live = LiveWorld.Find(database.Path) ?? throw new InvalidOperationException("Asset safety requires the resident world.");
+        return live.Economy.Inspect(
+            world =>
+            {
+                var pilot = world.Pilots.Find(pilotId);
+                int? corporationId =
+                    pilot is not null
+                    && world.Set<SavedCorporation>().Find(pilot.CorporationId) is { } corporation
+                    && CorporationStorageRules.CanReadOfficeAssetReport(CorporationRoleStore.Effective(world, pilotId, corporation))
+                        ? corporation.Id
+                        : null;
+                return ids.Distinct()
                     .ToDictionary(
                         id => id,
                         id =>
-                            world.Set<SavedAssetSafety>().Find(id) is { } wrap
-                            && (wrap.OwnerId == pilotId || CanManageCorporation(world, pilotId, wrap.OwnerId))
+                            world.Set<SavedAssetSafety>().Find(id) is { } wrap && (wrap.OwnerId == pilotId || wrap.OwnerId == corporationId)
                                 ? wrap.Name
                                 : null
-                    )
+                    );
+            },
+            new(pilots: [pilotId])
         );
+    }
 
     private static AssetSafetyWrap Snapshot(CatalogDbContext catalog, SavedAssetSafety wrap) =>
         new(

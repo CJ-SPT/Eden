@@ -144,7 +144,7 @@ agentMgr,GetDisabledMissions,handler-candidate,1,src/Eden.Protocol/Agents/Missio
 agentMgr,GetMessagesForEpicArcMissions,handler-candidate,1,src/Eden.Protocol/Agents/AgentDirectoryHandler.cs,eve/client/script/ui/shared/epicArcs/epicArcController.pyj:<module>.EpicArcController._GetMissionMessageID@12
 agentMgr,GetMyEpicArcStatus,handler-candidate,1,src/Eden.Protocol/Agents/AgentDirectoryHandler.cs,eve/client/script/ui/shared/epicArcSvc.pyj:<module>.EpicArcSvc.ReconstructController@12
 agentMgr,GetMyJournalDetails,handler-candidate,2,src/Eden.Protocol/Agents/MissionHandler.cs,eve/client/script/ui/shared/neocom/journal.pyj:<module>.JournalSvc._UpdateMissionDataFull@12
-agentMgr,GetPlausibleMissionIDs,no-handler-found,1,,evemissions/client/qa_tools.pyj:<module>._select_mission@12
+agentMgr,GetPlausibleMissionIDs,handler-candidate,1,src/Eden.Protocol/Agents/AgentDirectoryHandler.cs,evemissions/client/qa_tools.pyj:<module>._select_mission@12
 agentMgr,GetSolarSystemOfAgent,handler-candidate,1,src/Eden.Protocol/Agents/AgentDirectoryHandler.cs,eve/client/script/ui/station/agents/agents.pyj:<module>.Agents.GetSolarSystemOfAgent@27
 agentMgr,MachoBindObject,handler-candidate,1,src/Eden.Protocol/PilotSessions/PilotCallRouter.cs,eve/common/script/net/eveMoniker.pyj:<module>.GetAgent@91
 agentMgr,MachoResolveObject,handler-candidate,1,src/Eden.Protocol/PilotSessions/PilotCallRouter.cs,eve/common/script/net/eveMoniker.pyj:<module>.GetAgent@91
@@ -236,7 +236,7 @@ beyonce,GetCapacityOfSiphon,no-handler-found,1,,eve/client/script/ui/inflight/br
 beyonce,GetContainerExpiryDate,no-handler-found,1,,eve/client/script/ui/shared/info/infosvc.pyj:<module>.Info.UpdateDataSecureContainer@118
 beyonce,GetCynoJammerState,handler-candidate,1,src/Eden.Protocol/Flight/FlightCallHandler.cs,sovDashboard/cynoJammerIcon.pyj:<module>.CynoJammerIcon._UpdateFromServer@18
 beyonce,GetFleetLocationAndInfo,handler-candidate,1,src/Eden.Protocol/Flight/FlightCallHandler.cs,eve/client/script/parklife/fleetSvc.pyj:<module>.FleetSvc.GetFleetLocationAndInfo@18
-beyonce,GetFleetState,no-handler-found,1,,eve/client/script/remote/michelle.pyj:<module>.Michelle.GetFleetState@65
+beyonce,GetFleetState,handler-candidate,1,src/Eden.Protocol/Flight/FlightCallHandler.cs,eve/client/script/remote/michelle.pyj:<module>.Michelle.GetFleetState@65
 beyonce,GetFormations,compatibility-review,1,src/Eden.Protocol/Docking/DockedCompatibilityHandler.cs,eve/client/script/remote/michelle.pyj:<module>.Michelle.AddBallpark@202
 beyonce,GetOperationSpawnpointPosition,no-handler-found,1,,eve/client/script/remote/michelle.pyj:<module>.Michelle.CanWarpToOperationSite@24
 beyonce,GetRelativity,no-handler-found,1,,eve/client/script/remote/michelle.pyj:<module>.Michelle.GetRelativity@105
@@ -306,7 +306,7 @@ charMgr,GetNote,handler-candidate,2,src/Eden.Protocol/Characters/PilotNotesHandl
 charMgr,GetOrganizationInfoForCharacters,handler-candidate,1,src/Eden.Protocol/Characters/CharacterSheetHandler.cs,chat/client/local_chat/channel_controller.pyj:<module>.LocalChatChannelController._update_member_list@116
 charMgr,GetOwnerNote,handler-candidate,3,src/Eden.Protocol/Characters/NotepadHandler.cs,eve/client/script/ui/shared/neocom/notepad.pyj:<module>.NotepadWindow.GetNoteText@75
 charMgr,GetOwnerNoteLabels,handler-candidate,1,src/Eden.Protocol/Characters/NotepadHandler.cs,eve/client/script/ui/shared/neocom/notepad.pyj:<module>.NotepadWindow.LoadNotesData@12
-charMgr,GetPaperdollState,no-handler-found,1,,eve/client/script/ui/station/base.pyj:<module>.StationSvc.GetPaperdollStateCache@27
+charMgr,GetPaperdollState,handler-candidate,1,src/Eden.Protocol/Characters/CharacterSheetHandler.cs,eve/client/script/ui/station/base.pyj:<module>.StationSvc.GetPaperdollStateCache@27
 charMgr,GetPrivateInfo,handler-candidate,1,src/Eden.Protocol/Characters/CharacterSheetHandler.cs,eve/client/script/ui/shared/neocom/corporation/corp_dlg_edit_member.pyj:<module>.EditMemberDialog.LoadChar@57
 charMgr,GetPrivateInfoOnCorpChange,handler-candidate,1,src/Eden.Protocol/Market/LoyaltyWalletHandler.cs,eve/client/script/ui/shared/neocom/wallet/panels/personal/personalDonateEMPanel.pyj:<module>.PersonalDonateEMPanel._is_corp_membership_valid@12
 charMgr,GetPublicInfo,handler-candidate,16,src/Eden.Protocol/Characters/CharacterPortraitHandler.cs; src/Eden.Protocol/Characters/CharacterSheetHandler.cs,avatardisplay/avatardisplay.pyj:<module>.AvatarCharacterSceneContext.LoadScene@88
@@ -584,7 +584,7 @@ facilityManager,GetFacilities,handler-candidate,1,src/Eden.Protocol/Industry/Ind
 facilityManager,GetFacilitiesByID,handler-candidate,1,src/Eden.Protocol/Industry/IndustryHandler.cs,eve/client/script/industry/facilitySvc.pyj:<module>.FacilityService.GetFacilities@92
 facilityManager,GetFacility,handler-candidate,3,src/Eden.Protocol/Industry/IndustryHandler.cs,eve/client/script/industry/facilitySvc.pyj:<module>.FacilityService.GetFacility@67
 facilityManager,GetFacilityLocations,handler-candidate,1,src/Eden.Protocol/Industry/IndustryHandler.cs,eve/client/script/industry/facilitySvc.pyj:<module>.FacilityService.GetFacilityLocations@22
-facilityManager,GetFacilityTaxes,no-handler-found,1,,eve/client/script/industry/facilitySvc.pyj:<module>.FacilityService.GetFacilityTaxes@6
+facilityManager,GetFacilityTaxes,handler-candidate,1,src/Eden.Protocol/Industry/IndustryHandler.cs,eve/client/script/industry/facilitySvc.pyj:<module>.FacilityService.GetFacilityTaxes@6
 facilityManager,GetMaxActivityModifiers,handler-candidate,1,src/Eden.Protocol/Industry/IndustryHandler.cs,eve/client/script/industry/facilitySvc.pyj:<module>.FacilityService.InitMaxActivityModifiers@21
 facilityManager,SetFacilityTaxes,no-handler-found,1,,eve/client/script/industry/facilitySvc.pyj:<module>.FacilityService.SetFacilityTaxes@6
 fighterMgr,CmdAbandonFighter,no-handler-found,1,,eve/client/script/parklife/fightersSvc.pyj:<module>.FightersSvc.AbandonFighter@40
@@ -761,13 +761,13 @@ loginCampaignManager,claim_reward,no-handler-found,1,,loginrewards/client/loginC
 loginCampaignManager,get_client_campaign_state,compatibility-review,1,src/Eden.Protocol/PilotSessions/AccountCompatibilityHandler.cs,loginrewards/client/loginCampaignService.pyj:<module>.LoginCampaignService._get_campaign_state@49
 loginRewardFacilities,get_my_clone_grade,handler-candidate,1,src/Eden.Protocol/PilotSessions/SubscriptionHandler.cs,loginrewards/client/seasonalLoginCampaignService.pyj:<module>.SeasonalLoginCampaignService._get_my_clone_grade_from_sever@6
 lookupSvc,LookupCharacters,handler-candidate,2,src/Eden.Protocol/Characters/PlayerOwnerLookupHandler.cs,eve/devtools/script/svc_slash.pyj:<module>.GetCharacter@12
-lookupSvc,LookupCorporations,no-handler-found,1,,eve/devtools/script/svc_slash.pyj:<module>.SlashService.cmd_massstanding@247
+lookupSvc,LookupCorporations,handler-candidate,1,src/Eden.Protocol/Characters/LegacyLookupHandler.cs,eve/devtools/script/svc_slash.pyj:<module>.SlashService.cmd_massstanding@247
 lookupSvc,LookupEvePlayerCharacters,handler-candidate,1,src/Eden.Protocol/Characters/PlayerOwnerLookupHandler.cs,eve/client/script/ui/shared/neocom/corporation/corp_ui_applications.pyj:<module>.InviteToCorpWnd.Search@116
-lookupSvc,LookupFactions,no-handler-found,1,,eve/devtools/script/svc_slash.pyj:<module>.SlashService.cmd_massstanding@299
+lookupSvc,LookupFactions,handler-candidate,1,src/Eden.Protocol/Characters/LegacyLookupHandler.cs,eve/devtools/script/svc_slash.pyj:<module>.SlashService.cmd_massstanding@299
 lookupSvc,LookupKnownLocationsByGroup,no-handler-found,1,,eve/client/script/ui/util/searchOld.pyj:<module>.__Search@490
-lookupSvc,LookupLocationsByGroup,no-handler-found,1,,eve/devtools/script/insider.pyj:<module>.InsiderService.RegionGateTest@522
+lookupSvc,LookupLocationsByGroup,handler-candidate,1,src/Eden.Protocol/Characters/LegacyLookupHandler.cs,eve/devtools/script/insider.pyj:<module>.InsiderService.RegionGateTest@522
 lookupSvc,LookupNoneNPCAccountOwners,handler-candidate,1,src/Eden.Protocol/Characters/PlayerOwnerLookupHandler.cs,eve/client/script/ui/shared/neocom/wallet/noneNPCAccountOwnerDialog.pyj:<module>.NoneNPCAccountOwnerDialog.Search@103
-lookupSvc,LookupOwners,no-handler-found,2,,eve/client/script/ui/util/searchOld.pyj:<module>.SearchOwners@602
+lookupSvc,LookupOwners,handler-candidate,2,src/Eden.Protocol/Characters/LegacyLookupHandler.cs,eve/client/script/ui/util/searchOld.pyj:<module>.SearchOwners@602
 lookupSvc,LookupPCOwners,handler-candidate,1,src/Eden.Protocol/Characters/PlayerOwnerLookupHandler.cs,eve/client/script/ui/util/searchOld.pyj:<module>.SearchOwners@572
 lookupSvc,LookupWarableCorporationsOrAlliances,handler-candidate,1,src/Eden.Protocol/Corporations/CorporationWarsHandler.cs,eve/client/script/ui/services/wars/war_cso.pyj:<module>.Wars.SearchForWarableEntity@42
 machoNet,CheckACL,no-handler-found,1,,carbon/common/script/net/httpService.pyj:<module>.GetSession@570
@@ -833,8 +833,8 @@ mailingListsMgr,SetMembersMuted,handler-candidate,1,src/Eden.Protocol/Mail/Maili
 mailingListsMgr,SetMembersOperator,handler-candidate,1,src/Eden.Protocol/Mail/MailingListHandler.cs,eve/client/script/ui/services/mail/mailingListsSvc.pyj:<module>.MailingLists.SetMembersOperator@6
 map,GetAllRoamingWeatherSystems,handler-candidate,1,src/Eden.Protocol/Maps/MapNavigationHandler.cs,eve/client/script/ui/shared/maps/mapSvc.pyj:<module>.MapSvc.GetAllRoamingWeatherSystems@12
 map,GetBeaconCount,handler-candidate,3,src/Eden.Protocol/Flight/CapitalTravelHandler.cs,eve/client/script/ui/shared/mapView/filters/mapFilterCynosuralFields.pyj:<module>.MapFilterCynosuralFields._ConstructDataBySolarSystemID@42
-map,GetConstellationLPData,no-handler-found,2,,eve/client/script/ui/services/sovSvc.pyj:<module>.SovService.GetCurrentData@106
-map,GetCurrentSovData,no-handler-found,2,,eve/client/script/ui/services/sovSvc.pyj:<module>.SovService.GetCurrentData@54
+map,GetConstellationLPData,handler-candidate,2,src/Eden.Protocol/Maps/SovereigntyHandler.cs,eve/client/script/ui/services/sovSvc.pyj:<module>.SovService.GetCurrentData@106
+map,GetCurrentSovData,handler-candidate,2,src/Eden.Protocol/Maps/SovereigntyHandler.cs,eve/client/script/ui/services/sovSvc.pyj:<module>.SovService.GetCurrentData@54
 map,GetDeadspaceAgentsMap,no-handler-found,3,,eve/client/script/ui/shared/mapView/filters/mapFilterDungeons.pyj:<module>.MapFilterDungeonAgents._get_dungeons@12
 map,GetDeadspaceComplexMap,no-handler-found,3,,eve/client/script/ui/shared/mapView/filters/mapFilterDungeons.pyj:<module>.MapFilterDungeons._get_dungeons@12
 map,GetEdencomFortressSystems,compatibility-review,1,src/Eden.Protocol/Docking/DockedCompatibilityHandler.cs,eve/client/script/ui/shared/maps/mapSvc.pyj:<module>.MapSvc.GetEdencomFortressSystems@12
@@ -963,7 +963,7 @@ ownerGroupManager,GetMyGroups,handler-candidate,1,src/Eden.Protocol/AccessGroups
 ownerGroupManager,UpdateDescription,handler-candidate,1,src/Eden.Protocol/AccessGroups/AccessGroupsHandler.cs,eve/client/script/ui/structure/accessGroups/accessGroupsController.pyj:<module>.AccessGroupsController.EditGroupNameAndDescription@25
 ownerGroupManager,UpdateMembershipTypes,handler-candidate,1,src/Eden.Protocol/AccessGroups/AccessGroupsHandler.cs,eve/client/script/ui/structure/accessGroups/accessGroupsController.pyj:<module>.AccessGroupsController.UpdateMembershipTypes@182
 ownerGroupManager,UpdateName,handler-candidate,1,src/Eden.Protocol/AccessGroups/AccessGroupsHandler.cs,eve/client/script/ui/structure/accessGroups/accessGroupsController.pyj:<module>.AccessGroupsController.EditGroupNameAndDescription@6
-paperDollServer,GetMyPaperDollData,no-handler-found,1,,paperdoll/client/service.pyj:<module>.PaperdollSvc.GetMyPaperDollData@98
+paperDollServer,GetMyPaperDollData,handler-candidate,1,src/Eden.Protocol/Characters/CharacterPortraitHandler.cs,paperdoll/client/service.pyj:<module>.PaperdollSvc.GetMyPaperDollData@98
 paperDollServer,GetPaperDollData,handler-candidate,9,src/Eden.Protocol/Characters/CharacterPortraitHandler.cs,avatardisplay/avatardisplay.pyj:<module>.AvatarCharacterSceneContext.__init__@18
 paperDollServer,GetPaperDollDataBatch,handler-candidate,1,src/Eden.Protocol/Characters/CharacterPortraitHandler.cs,evephotosvc/scenePortraitQueue.pyj:<module>.ScenePortraitQueue._FetchBatchData@182
 paperDollServer,GetPaperDollPortraitDataFor,handler-candidate,2,src/Eden.Protocol/Characters/CharacterPortraitHandler.cs,eve/client/script/ui/services/ccSvc.pyj:<module>.CCSvc.GetPortraitData@12
@@ -1010,7 +1010,7 @@ planetMgr,GMAddCommodity,no-handler-found,1,,eve/client/script/environment/plane
 planetMgr,GMConvertCommandCenter,no-handler-found,1,,eve/client/script/environment/planet/clientPlanet.pyj:<module>.ClientPlanet.GMConvertCommandCenter@6
 planetMgr,GMForceInstallProgram,no-handler-found,1,,eve/client/script/environment/planet/clientPlanet.pyj:<module>.ClientPlanet.GMInstallProgram@626
 planetMgr,GMGetLocalDistributionReport,no-handler-found,1,,eve/client/script/environment/planet/clientPlanet.pyj:<module>.ClientPlanet.GetLocalDistributionReport@6
-planetMgr,GMGetSynchedServerState,no-handler-found,1,,eve/client/script/environment/planet/clientPlanet.pyj:<module>.ClientPlanet.GMVerifySimulation@19
+planetMgr,GMGetSynchedServerState,handler-candidate,1,src/Eden.Protocol/Planetary/PlanetaryIndustryHandler.cs,eve/client/script/environment/planet/clientPlanet.pyj:<module>.ClientPlanet.GMVerifySimulation@19
 planetMgr,GMRunDepletionSim,no-handler-found,1,,eve/client/script/environment/planet/clientPlanet.pyj:<module>.ClientPlanet.GMRunDepletionSim@6
 planetMgr,GetCommandPinsForPlanet,handler-candidate,1,src/Eden.Protocol/Planetary/PlanetaryIndustryHandler.cs,eve/client/script/environment/planetSvc.pyj:<module>.PlanetService.GetPlanetCommandPins@125
 planetMgr,GetExtractorsForPlanet,handler-candidate,1,src/Eden.Protocol/Planetary/PlanetaryIndustryHandler.cs,eve/client/script/environment/planetSvc.pyj:<module>.PlanetService.GetExtractorsForPlanet@125
@@ -1302,9 +1302,9 @@ userSvc,CreateRedeemTokenQA,no-handler-found,1,,redeem/client/insider.pyj:<modul
 userSvc,GetCreateDate,compatibility-review,1,src/Eden.Protocol/PilotSessions/AccountCompatibilityHandler.cs,newFeatures/newFeatureNotify.pyj:<module>.UserIsTooNew@12
 userSvc,GetMultiCharactersTrainingSlots,compatibility-review,1,src/Eden.Protocol/Docking/DockedCompatibilityHandler.cs,eve/client/script/ui/services/skillQueueSvc.pyj:<module>.SkillQueueService.GetMultipleCharacterTraining@43
 userSvc,GetRedeemTokens,handler-candidate,1,src/Eden.Protocol/Redemption/RedemptionHandler.cs,eve/client/script/ui/services/redeemsvc.pyj:<module>.RedeemService.FetchRedeemTokens@12
-userSvc,GetSessionPlaytimeMinutes,no-handler-found,1,,regionalui/utils.pyj:<module>.get_session_playtime@15
+userSvc,GetSessionPlaytimeMinutes,handler-candidate,1,src/Eden.Protocol/PilotSessions/SessionPlaytimeHandler.cs,regionalui/utils.pyj:<module>.get_session_playtime@15
 userSvc,GetUpdatedMultiCharacterTraining,no-handler-found,1,,eve/client/script/ui/shared/activateMultiTraining.pyj:<module>.ActivateMultiTrainingWindow.Reload@56
-userSvc,GetUserName,no-handler-found,1,,eve/devtools/script/connectiontest.pyj:<module>.ConnectionLoopTest.Current@24
+userSvc,GetUserName,compatibility-review,1,src/Eden.Protocol/PilotSessions/AccountCompatibilityHandler.cs,eve/devtools/script/connectiontest.pyj:<module>.ConnectionLoopTest.Current@24
 userSvc,GetUserToken,no-handler-found,1,,eve/common/script/util/urlUtil.pyj:<module>.get_url_with_token_and_parameters@15
 userSvc,InvalidateMultiCharacterTrainingCache,no-handler-found,1,,eve/client/script/ui/services/skillQueueSvc.pyj:<module>.SkillQueueService.GetMultipleCharacterTraining@24
 userSvc,ProcessEVESessionCreated,no-handler-found,1,,carbon/common/script/net/machoNet.pyj:<module>.MachoNetService.HandleAccept@545
@@ -1313,7 +1313,7 @@ userSvc,ReportISKSpammer,no-handler-found,2,,chat/client/chat_service.pyj:<modul
 userSvc,ReverseRedeem,handler-candidate,1,src/Eden.Protocol/Redemption/RedemptionHandler.cs,eve/client/script/ui/services/redeemsvc.pyj:<module>.RedeemService.ReverseRedeem@78
 userSvc,TrashRedeemTokens,handler-candidate,1,src/Eden.Protocol/Redemption/RedemptionHandler.cs,eve/client/script/ui/services/redeemsvc.pyj:<module>.RedeemService.TrashRedeemTokens@12
 userSvc,UserLogOffCharacter,handler-candidate,1,src/Eden.Protocol/PilotSessions/CharacterLogoffHandler.cs,eve/client/script/parklife/gameui.pyj:<module>.GameUI.LogOffCharacter@133
-vaultManager,get_account_balance,no-handler-found,1,,vgs/client/vgsClient.pyj:<module>.VgsClient.get_plex_account_balance@12
+vaultManager,get_account_balance,handler-candidate,1,src/Eden.Protocol/PilotSessions/StoreHandler.cs,vgs/client/vgsClient.pyj:<module>.VgsClient.get_plex_account_balance@12
 voidSpaceMgr,ClientIsReady,no-handler-found,1,,voidspace/client/void_space_service.pyj:<module>.VoidSpaceService.OnSessionChanged@68
 voidSpaceMgr,VoidSpaceEndGateActivation,no-handler-found,1,,eve/client/script/ui/services/menuSvcExtras/movementFunctions.pyj:<module>.RealActivateVoidSpaceExitGate@30
 voidSpaceMgr,VoidSpacePlayerJump,no-handler-found,1,,voidspace/client/void_space_service.pyj:<module>.VoidSpaceService.VoidSpaceJump@12

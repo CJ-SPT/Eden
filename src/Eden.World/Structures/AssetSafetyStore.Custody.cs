@@ -202,13 +202,16 @@ internal sealed partial class AssetSafetyStore
             var wrap in world
                 .Filter<SavedAssetSafety>(w => w.OwnerId == owner && w.DeliveredAt == null)
                 .AsEnumerable()
-                .Where(w => now - w.CreatedAt >= AssetSafetyRules.AutomaticDelay)
+                .Where(w => AutomaticDeliveryDue(w, now))
         )
         {
             _ = catalog.RequireStation(wrap.NearestStationId);
             Deliver(world, wrap, wrap.NearestStationId, checked(wrap.CreatedAt + AssetSafetyRules.AutomaticDelay));
         }
     }
+
+    private static bool AutomaticDeliveryDue(SavedAssetSafety wrap, long now) =>
+        wrap.DeliveredAt is null && now - wrap.CreatedAt >= AssetSafetyRules.AutomaticDelay;
 
     private static void Deliver(WorldAction world, SavedAssetSafety wrap, long destination, long now)
     {

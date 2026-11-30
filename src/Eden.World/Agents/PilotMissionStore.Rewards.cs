@@ -15,6 +15,7 @@ using Eden.Gameplay.Notifications;
 using Eden.World.Catalog;
 using Eden.World.FactionWarfare;
 using Eden.World.Mail;
+using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
@@ -72,10 +73,7 @@ internal sealed partial class PilotMissionStore
         }
         var profiles = special
             ? []
-            : ProfilesForAgent(catalog, agent, level, storyline)
-                .Where(p => p.Definition.Chain is null || world is EconomyTransaction)
-                .Where(p => !p.MiningCombatRequired || world is EconomyTransaction)
-                .Where(p => p.Kind != MissionKind.Trade && p.Definition.ItemReward is null || world is EconomyTransaction)
+            : OfferProfiles(catalog, agent, level, storyline, world is EconomyTransaction)
                 .OrderBy(p => p.Definition.OfferOrder)
                 .ThenBy(p => p.Definition.Gates.IsEmpty ? 0 : 1)
                 .ThenBy(p => p.Definition.PirateVariantOf ?? p.Definition.MissionId)
@@ -237,6 +235,42 @@ internal sealed partial class PilotMissionStore
             ? new(station.X, station.Y, station.Z)
             : SpacePosition.Zero;
     }
+
+    public IReadOnlyList<int> PlausibleMissionIds(long agentId)
+    {
+        if (
+            directory.Agent(agentId)
+            is not {
+                Type: AgentType.Basic or AgentType.Event or AgentType.FactionalWarfare or AgentType.Storyline or AgentType.GenericStoryline,
+            } agent
+        )
+        {
+            return [];
+        }
+        using CatalogDbContext catalog = new(database.CatalogPath);
+        bool storyline = agent.Type is AgentType.Storyline or AgentType.GenericStoryline;
+        return OfferProfiles(catalog, agent, agent.Level, storyline, LiveWorld.Find(database.Path) is not null)
+            .Select(profile => profile.Definition.MissionId)
+            .Distinct()
+            .Order()
+            .ToArray();
+    }
+
+    private static IEnumerable<MissionProfile> OfferProfiles(
+        CatalogDbContext catalog,
+        CatalogAgent agent,
+        int level,
+        bool storyline,
+        bool resident
+    ) =>
+        ProfilesForAgent(catalog, agent, level, storyline)
+            .Where(profile =>
+                resident
+                || profile.Definition.Chain is null
+                    && !profile.MiningCombatRequired
+                    && profile.Kind != MissionKind.Trade
+                    && profile.Definition.ItemReward is null
+            );
 
     private static IEnumerable<MissionProfile> ProfilesForAgent(CatalogDbContext catalog, CatalogAgent agent, int level, bool storyline)
     {

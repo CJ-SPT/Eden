@@ -170,7 +170,7 @@ public sealed partial class CapsuleerMilitiaPatrolTests(ITestOutputHelper output
         }
     }
 
-    private static void Configure(WorldDatabase database, TestClock clock)
+    private static void Configure(WorldDatabase database, TestClock clock, int activePilotCap = 2)
     {
         WorldInitialization.Initialize(database, clock, economy: new(false, false));
         WorldConfigurationStore configurations = new(database, clock);
@@ -190,7 +190,7 @@ public sealed partial class CapsuleerMilitiaPatrolTests(ITestOutputHelper output
                         GateVisitors = 0,
                         RoamingPvp = false,
                         RegionalConflicts = false,
-                        ActivePilotCap = 2,
+                        ActivePilotCap = activePilotCap,
                     },
                 },
             },
@@ -207,7 +207,8 @@ public sealed partial class CapsuleerMilitiaPatrolTests(ITestOutputHelper output
         bool includeAttacker = true,
         bool includeDefender = true,
         int? worldSeed = null,
-        bool fromTradeHub = false
+        bool fromTradeHub = false,
+        int attackerCount = 1
     )
     {
         int origin = fromTradeHub ? Jita : scenario.AttackerSystem;
@@ -232,7 +233,20 @@ public sealed partial class CapsuleerMilitiaPatrolTests(ITestOutputHelper output
         int[] route = fromTradeHub ? [Jita, .. scenario.Route] : scenario.Route;
         if (includeAttacker)
         {
-            Stage(AttackerPilot, AttackerShip, origin, station, scenario.DefenderStation, route, "Attacker Patrol Test");
+            for (int slot = 0; slot < attackerCount; slot++)
+            {
+                // Leave the adjoining pilot and ship IDs available to the defender.
+                Stage(
+                    AttackerPilot + 2 * slot,
+                    AttackerShip + 2 * slot,
+                    origin,
+                    station,
+                    scenario.DefenderStation,
+                    route,
+                    $"Attacker Patrol {slot}",
+                    slot
+                );
+            }
         }
         if (includeDefender)
         {
@@ -249,7 +263,7 @@ public sealed partial class CapsuleerMilitiaPatrolTests(ITestOutputHelper output
         CapsuleerPopulationStore.ScheduleFounders(world);
         world.Commit();
 
-        void Stage(long pilot, long ship, int system, int station, int destination, int[] systems, string name)
+        void Stage(long pilot, long ship, int system, int station, int destination, int[] systems, string name, int slot = 0)
         {
             world.Add(new InventoryOwner { Id = pilot });
             world.Add(
@@ -279,19 +293,22 @@ public sealed partial class CapsuleerMilitiaPatrolTests(ITestOutputHelper output
             );
             world.Add(new SavedHomeStation { PilotId = pilot, StationId = station });
             world.Add(new PilotWallet { PilotId = pilot, Cents = 0 });
-            world.Add(
-                new SavedCapsuleerPopulation
-                {
-                    SystemId = system,
-                    HomeStationId = station,
-                    Seed = scenario.Seed,
-                    Version = CapsuleerPopulationStore.PopulationVersion,
-                }
-            );
+            if (slot == 0)
+            {
+                world.Add(
+                    new SavedCapsuleerPopulation
+                    {
+                        SystemId = system,
+                        HomeStationId = station,
+                        Seed = scenario.Seed,
+                        Version = CapsuleerPopulationStore.PopulationVersion,
+                    }
+                );
+            }
             world.Add(
                 new SavedCapsuleerHauler
                 {
-                    Id = system,
+                    Id = slot == 0 ? system : -slot,
                     PilotId = pilot,
                     FounderShipId = ship,
                     SourceStationId = station,
@@ -299,7 +316,7 @@ public sealed partial class CapsuleerMilitiaPatrolTests(ITestOutputHelper output
                     RouteSystems = systems,
                 }
             );
-            CapsuleerPopulationStore.AddAgent(world, new(pilot, system, CapsuleerCareer.Hauling, ship, 0, 0));
+            CapsuleerPopulationStore.AddAgent(world, new(pilot, system, CapsuleerCareer.Hauling, ship, 0, 0, slot));
             world.SaveChanges();
             TrafficFitting.Apply(
                 world,

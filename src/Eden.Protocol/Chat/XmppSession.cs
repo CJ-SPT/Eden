@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 using System.Xml.Linq;
 using Eden.Gameplay.Chat;
@@ -245,7 +246,15 @@ public sealed class XmppSession(IXmppChat chat, TimeProvider? clock = null)
                             {
                                 chat.Invite(connection.Id, messageRoom, XmppWire.ParseUser((string?)invite.Attribute("to") ?? "", domain));
                             }
-                            else if (!stanza.Descendants().Any(e => e.Name.LocalName == "decline"))
+                            else if (
+                                stanza.Elements(XmppWire.MucUser + "x").Elements(XmppWire.MucUser + "decline").FirstOrDefault() is
+                                { } decline
+                            )
+                            {
+                                long inviter = XmppWire.ParseUser((string?)decline.Attribute("to") ?? "", domain);
+                                chat.Decline(connection.Id, messageRoom, inviter, XmppWire.ReadDeclineReason(decline));
+                            }
+                            else
                             {
                                 throw new InvalidDataException("Unsupported chat message.");
                             }
@@ -306,16 +315,29 @@ public sealed class XmppSession(IXmppChat chat, TimeProvider? clock = null)
         }
         if (ns == XmppWire.DiscoItemsNamespace && to == "conference." + chat.Endpoint.Domain)
         {
+            const string nameSearchPrefix = "byname/";
+            var discoveryNode = payload.Attribute("node");
+            IEnumerable<ChatRoomInfo> rooms = chat.PublicRooms();
+            if (discoveryNode is not null && discoveryNode.Value.StartsWith(nameSearchPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                // Build 3662168 escapes the search text before quoting the XML attribute.
+                string name = WebUtility.HtmlDecode(discoveryNode.Value[nameSearchPrefix.Length..]).Trim();
+                rooms = rooms.Where(room =>
+                    room.Name.Equals(name, StringComparison.OrdinalIgnoreCase)
+                    || XmppWire.Channel(room.Room).Equals(name, StringComparison.OrdinalIgnoreCase)
+                );
+            }
             return XmppWire.Result(
                 request,
                 new XElement(
                     payload.Name,
-                    chat.PublicRooms()
-                        .Select(room => new XElement(
-                            XName.Get("item", ns),
-                            new XAttribute("jid", XmppWire.RoomJid(room.Room, chat.Endpoint.Domain)),
-                            new XAttribute("name", room.Name)
-                        ))
+                    discoveryNode,
+                    rooms.Select(room => new XElement(
+                        XName.Get("item", ns),
+                        new XAttribute("jid", XmppWire.RoomJid(room.Room, chat.Endpoint.Domain)),
+                        // The native browser localizes system names from their numeric channel ID.
+                        new XAttribute("name", room.Room.Kind == ChatRoomKind.Help ? "" : room.Name)
+                    ))
                 )
             );
         }
@@ -327,14 +349,14 @@ public sealed class XmppSession(IXmppChat chat, TimeProvider? clock = null)
         if (ns == XmppWire.DiscoInfoNamespace)
         {
             XNamespace data = "jabber:x:data";
-            int occupants;
-            try
+            int occupants = info.PublicOccupantCount ?? 0;
+            if (info.PublicOccupantCount is null)
             {
-                occupants = chat.Members(connection.Id, target).Count;
-            }
-            catch (InvalidDataException)
-            {
-                occupants = 0;
+                try
+                {
+                    occupants = chat.Members(connection.Id, target).Count;
+                }
+                catch (InvalidDataException) { }
             }
             return XmppWire.Result(
                 request,

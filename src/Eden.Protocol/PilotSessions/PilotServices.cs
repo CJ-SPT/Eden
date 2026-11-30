@@ -38,7 +38,9 @@ internal sealed class PilotServices(
     SessionFrameMonitor? frames = null,
     Eden.Gameplay.FactionWarfare.IFactionWarzones? warzones = null,
     ExpertSystemHandler? expertSystems = null,
-    Eden.Protocol.Exploration.IncursionAgencyMonitor? incursionAgency = null
+    Eden.Protocol.Exploration.IncursionAgencyMonitor? incursionAgency = null,
+    SafeLogoffHandler? safeLogoff = null,
+    ShipSelfDestructHandler? selfDestruct = null
 ) : IPilotSession
 {
     public async Task RunAsync(
@@ -48,9 +50,11 @@ internal sealed class PilotServices(
         long accountId,
         long clientId,
         SignedSettings signedSettings,
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken,
+        string languageId = SessionLanguage.DefaultId
     )
     {
+        long sessionStartedAt = clock.GetTimestamp();
         // Release station presence even when a read, write or cancellation ends
         // the session before the connection's dependency scope is disposed.
         using var stationPresence = guests;
@@ -65,6 +69,8 @@ internal sealed class PilotServices(
             return new(accountId, pilots.ReadAccount(accountId), pilots.ListPilots(accountId), flights.Create, clientId, signedSettings)
             {
                 Roles = identity.ReadRoles(accountId),
+                StartedTimestamp = sessionStartedAt,
+                LanguageId = languageId,
             };
         }
 
@@ -83,7 +89,9 @@ internal sealed class PilotServices(
             diagnostics,
             handoff,
             presentation,
-            expertSystems
+            expertSystems,
+            safeLogoff,
+            selfDestruct
         );
         PilotSessionTick tick = new(
             clock,
@@ -100,12 +108,19 @@ internal sealed class PilotServices(
             environments: environments,
             warzoneUpdates: warzones is null ? null : new Eden.Protocol.FactionWarfare.FactionWarzoneUpdates(warzones),
             expertSystems: expertSystems,
-            incursionAgency: incursionAgency
+            incursionAgency: incursionAgency,
+            safeLogoff: safeLogoff,
+            pilots: pilots,
+            selfDestruct: selfDestruct
         );
-        async Task<(object? Packet, long Received)> ReadArrivalAsync()
+        long? CountdownDeadline() => context.SafeLogoff?.Deadline ?? context.ActiveFlight?.SelfDestructTime;
+
+        async Task<(object? Packet, long Received, long? CountdownReceivedAt)> ReadArrivalAsync()
         {
             var packet = await read();
-            return (packet, Stopwatch.GetTimestamp());
+            long received = Stopwatch.GetTimestamp();
+            long? countdownReceivedAt = CountdownDeadline() is null ? null : clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+            return (packet, received, countdownReceivedAt);
         }
         // A rental keeps an otherwise idle pilot's session asleep until its deadline.
         async Task WaitForExpertSystemExpiryAsync(Task incoming)
@@ -138,11 +153,27 @@ internal sealed class PilotServices(
 
         Task? checkpoint = null;
         SessionTickSchedule? schedule = null;
+        async Task AdvanceFrameAsync(SessionTickSchedule frameSchedule)
+        {
+            bool measure = frames is not null && context.Selected;
+            long started = measure ? clock.GetTimestamp() : 0;
+            var startDelay = measure ? frameSchedule.StartDelay(started) : TimeSpan.Zero;
+            await tick.AdvanceAsync(context, output, report, accountId, clientId);
+            modSession.Observe();
+            var elapsed = measure ? clock.GetElapsedTime(started) : TimeSpan.Zero;
+            frameSchedule.Complete();
+            if (measure)
+            {
+                frames!.Record(elapsed, startDelay);
+            }
+            checkpoint = null;
+        }
         try
         {
             while (true)
             {
                 var incoming = ReadArrivalAsync();
+                bool advanceAfterCall = false;
                 // Account rewards can change while the native character selector is open.
                 bool ticking;
                 while (
@@ -150,7 +181,14 @@ internal sealed class PilotServices(
                         updates.IsAccountMonitoring
                         || (
                             context.ActiveFlight is { } flight
-                            && (flight.Moving || flight.InBallpark || context.NextSkillCompletion.HasValue || updates.IsMonitoring)
+                            && (
+                                flight.Moving
+                                || flight.InBallpark
+                                || flight.SelfDestructTime is not null
+                                || context.SafeLogoff is not null
+                                || context.NextSkillCompletion.HasValue
+                                || updates.IsMonitoring
+                            )
                         )
                 )
                 {
@@ -158,21 +196,28 @@ internal sealed class PilotServices(
                     schedule.ResumeMeasurement();
                     checkpoint ??= Task.Delay(schedule.Remaining, clock, cancellationToken);
                     await Task.WhenAny(incoming, checkpoint);
+                    if (CountdownDeadline() is not null && (incoming.IsFaulted || incoming.IsCanceled))
+                    {
+                        break;
+                    }
                     if (checkpoint.IsCompleted)
                     {
                         await checkpoint;
-                        bool measure = frames is not null && context.Selected;
-                        long started = measure ? clock.GetTimestamp() : 0;
-                        var startDelay = measure ? schedule.StartDelay(started) : TimeSpan.Zero;
-                        await tick.AdvanceAsync(context, output, report, accountId, clientId);
-                        modSession.Observe();
-                        var elapsed = measure ? clock.GetElapsedTime(started) : TimeSpan.Zero;
-                        schedule.Complete();
-                        if (measure)
+                        if (CountdownDeadline() is long deadline)
                         {
-                            frames!.Record(elapsed, startDelay);
+                            cancellationToken.ThrowIfCancellationRequested();
+                            if (
+                                clock.GetUtcNow().UtcDateTime.ToFileTimeUtc() >= deadline
+                                && incoming.IsCompletedSuccessfully
+                                && (await incoming).CountdownReceivedAt < deadline
+                            )
+                            {
+                                // Process one buffered call before the deadline frame, then advance even if more calls are ready.
+                                advanceAfterCall = true;
+                                break;
+                            }
                         }
-                        checkpoint = null;
+                        await AdvanceFrameAsync(schedule);
                     }
                     if (incoming.IsCompleted)
                     {
@@ -186,8 +231,13 @@ internal sealed class PilotServices(
                 }
                 var arrived = await incoming;
                 SessionPerformance.ReportQueue(arrived.Received, diagnostics?.Trace ?? report);
-                await calls.ProcessAsync(arrived.Packet, arrived.Received);
+                await calls.ProcessAsync(arrived.Packet, arrived.Received, arrived.CountdownReceivedAt);
                 modSession.Observe();
+                if (advanceAfterCall)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    await AdvanceFrameAsync(schedule!);
+                }
             }
         }
         finally

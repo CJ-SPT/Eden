@@ -3,6 +3,7 @@ using Eden.Gameplay.Flight;
 using Eden.Gameplay.Structures;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Docking;
+using Eden.Protocol.Flight;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 
@@ -76,6 +77,7 @@ internal sealed class StructureHandler(
             try
             {
                 Notify(context, structures.Recover(context.Pilot.PilotId, recovered));
+                SafeLogoffHandler.Cancel(context, SafeLogoffBlocker.CargoScooped);
                 return PilotCallResult.None;
             }
             catch (InvalidDataException error)
@@ -168,6 +170,10 @@ internal sealed class StructureHandler(
                     _ => throw new InvalidDataException("Invalid structure deployment request."),
                 };
                 Notify(context, result);
+                if (method == "Anchor")
+                {
+                    SafeLogoffHandler.Cancel(context, SafeLogoffBlocker.Launching);
+                }
                 if (context.Pilot.Position is not null)
                 {
                     context.Flight.RefreshStructures(contacts.Contacts(context.Pilot.SystemId));

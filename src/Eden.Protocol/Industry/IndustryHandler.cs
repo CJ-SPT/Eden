@@ -317,6 +317,20 @@ internal sealed class IndustryHandler(IPilotIndustry industry, CargoContainerHan
                     );
                 case ("facilityManager", "GetFacility") when args is [long station]:
                     return Facility(industry.Facility(pilotId, station));
+                case ("facilityManager", "GetFacilityTaxes"):
+                    // Build 3662168's FacilityService passes the selected character's corporation.
+                    if (args is not [long and > 0 and var facilityId, long corporation] || corporation != context.Pilot.CorpId)
+                    {
+                        throw new InvalidDataException("Choose a facility and the selected pilot's corporation.");
+                    }
+                    if (keywords is { Count: > 0 })
+                    {
+                        throw new InvalidDataException("Facility taxes do not accept keyword arguments.");
+                    }
+                    var priced =
+                        industry.FacilitiesById(pilotId, [facilityId]).SingleOrDefault()
+                        ?? throw new InvalidDataException("This industry facility is unavailable.");
+                    return new IndustryFacilityTaxReply(priced.Tax);
                 case ("facilityManager", "GetFacilitiesByID"):
                     var selectedFacilities = industry.FacilitiesById(pilotId, FacilityIds(args, keywords));
                     var selectedCategories = industry.ScienceProductCategories();

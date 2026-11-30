@@ -228,7 +228,10 @@ internal static partial class CapsuleerPatrolFit
             return imported?.Invoke();
         }
         double security = catalog.Definition(CapsuleerProvisioningCatalog.Security, system);
-        if (security > 0 && !(policy.GateCamps && policy.LowsecGateCamps && TrafficRules.SecurityBand(security) == TrafficSecurityBand.Low))
+        if (
+            !PatrolRules.Allowed(new(PatrolKind.Roam, system), security, policy)
+            && !PatrolRules.Allowed(new(PatrolKind.GateCamp, system), security, policy)
+        )
         {
             return imported?.Invoke();
         }

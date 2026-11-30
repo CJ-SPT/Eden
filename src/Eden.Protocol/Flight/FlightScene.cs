@@ -8,6 +8,7 @@ using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Loot;
 using Eden.Gameplay.Mining;
+using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Targeting;
 using ZLinq;
 
@@ -38,11 +39,15 @@ internal sealed class FlightScene(
     IPilotMissiles? missiles,
     IPilotDrones? drones,
     IPilotCommandBursts? commandBursts = null,
-    ICooperativeFleets? fleets = null
+    ICooperativeFleets? fleets = null,
+    Action<PilotNotification>? notify = null
 )
 {
     private const long GateArrivalWindow = FlightTravel.ArrivalDurationTicks * TimeSpan.TicksPerSecond;
     private const long GateDepartureWindow = FlightTravel.JumpDurationTicks * TimeSpan.TicksPerSecond;
+
+    // Use the maxSelfDestruct distance from build 3662168 appConst for nearby notices.
+    private const double SelfDestructNoticeRange = 15_000;
     private FlightNpcScene? _npcScene;
     private FlightDroneScene? _droneScene;
     private ShipContact[] _peers = [];
@@ -794,6 +799,17 @@ internal sealed class FlightScene(
 
     private ShipContact[] Peers(FlightSceneContext context) => space.Peers(context.Pilot.SystemId, context.EntityId, context.Position);
 
+    internal void NotifyPeerSelfDestructLoss(FlightSceneContext context, long shipId)
+    {
+        if (Array.Find(_peers, peer => peer.Pilot.ShipId == shipId) is { } peer && IsNearSelfDestruct(context, peer))
+        {
+            notify?.Invoke(new PeerSelfDestructMessage(PeerSelfDestructNotice.Completed, peer.Pilot.PilotId, peer.Pilot.ShipTypeId));
+        }
+    }
+
+    private static bool IsNearSelfDestruct(FlightSceneContext context, ShipContact ship) =>
+        context.Position is { } viewer && ship.Pilot.Position is { } source && viewer.DistanceTo(source) <= SelfDestructNoticeRange;
+
     internal void RefreshPeers(FlightSceneContext context)
     {
         long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
@@ -847,8 +863,16 @@ internal sealed class FlightScene(
             ObserveGateArrival(ship, now);
             ObserveGateDeparture(ship, now);
             effects.Replay(ship, previous);
+            bool selfDestructChanged = ship.SelfDestructTime != previous.SelfDestructTime;
+            if (selfDestructChanged && IsNearSelfDestruct(context, ship))
+            {
+                long deadline = (ship.SelfDestructTime ?? previous.SelfDestructTime).GetValueOrDefault();
+                var change = ship.SelfDestructTime is not null ? PeerSelfDestructNotice.Started : PeerSelfDestructNotice.Aborted;
+                notify?.Invoke(new PeerSelfDestructMessage(change, ship.Pilot.PilotId, ship.Pilot.ShipTypeId, Math.Max(0, deadline - now)));
+            }
             if (
                 ship.DirtTime != previous.DirtTime
+                || selfDestructChanged
                 || ship.Pilot.CorpId != previous.Pilot.CorpId
                 || ship.Pilot.AllianceId != previous.Pilot.AllianceId
                 || ship.Pilot.WarFaction != previous.Pilot.WarFaction

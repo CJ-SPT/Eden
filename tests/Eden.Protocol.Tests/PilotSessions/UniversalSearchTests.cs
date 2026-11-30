@@ -15,6 +15,67 @@ namespace Eden.Protocol.Tests.PilotSessions;
 
 public sealed class UniversalSearchTests
 {
+    [Fact]
+    public void NativeLegacyDirectoryLookupsUseCommittedNamesAndPinnedRowShapes()
+    {
+        using TestWorld db = new(liveWorld: true);
+        Prepare(db);
+        PlayerCorporationTests.Prepare(db);
+        using (CatalogDbContext catalog = new(new WorldDatabase(db.Path).CatalogPath, writable: true))
+        {
+            catalog.Database.ExecuteSqlRaw(
+                """
+                INSERT OR REPLACE INTO SourceRecord(Dataset,Key,Data) VALUES
+                ('client/npccorporations','1000035','{{"tickerName":"CN","factionID":500001}}');
+                """
+            );
+        }
+        var details = PlayerCorporationTests.Details();
+        int corporation = db.Services.GetRequiredService<IPlayerCorporations>().Create(90000001, details).Corporation.Id;
+        using CourierServiceTests.Client client = new(db, CalendarTestData.Clock(), 1000001);
+        Assert.Same(PilotCallResult.Unsupported, Call("LookupCorporations", "Caldari Navy"));
+        client.Refresh();
+
+        var npc = Row("LookupCorporations", "Caldari Navy");
+        Assert.Equal(1000035L, npc["corporationID"]);
+        Assert.Equal("Caldari Navy", npc["corporationName"]);
+        Assert.Equal("CN", BlueRead.Text(Assert.IsType<byte[]>(npc["tickerName"])));
+        Assert.Equal(500001L, npc["factionID"]);
+        Assert.Equal(true, npc["isNPC"]);
+
+        var player = Row("LookupCorporations", new BlueUnicode(details.Name), 3L);
+        Assert.Equal((long)corporation, player["corporationID"]);
+        Assert.Equal(details.Ticker, BlueRead.Text(Assert.IsType<byte[]>(player["tickerName"])));
+        Assert.Equal(false, player["isNPC"]);
+        Assert.Equal(500001L, Row("LookupFactions", "Caldari State")["factionID"]);
+        Assert.Equal(AgentTestData.NonAgent, Row("LookupOwners", "Public CEO", 3L)["ownerID"]);
+        var faction = Row("LookupOwners", "Caldari State", 3L);
+        Assert.Equal(500001L, faction["ownerID"]);
+        Assert.Equal(19L, faction["groupID"]);
+        Assert.Equal(30L, faction["typeID"]);
+
+        var system = Row("LookupLocationsByGroup", 5L, "Jita");
+        Assert.Equal(30000142L, system["itemID"]);
+        Assert.Equal(30000142L, system["solarSystemID"]);
+        Assert.Equal(20000020L, system["constellationID"]);
+        Assert.Equal(10000002L, system["regionID"]);
+        Assert.Equal("Jita", system["itemName"]);
+        Assert.Empty(Assert.IsType<List<object?>>(Reply(Call("LookupFactions", "does not exist"))));
+        Assert.Same(PilotCallResult.Unsupported, Call("LookupLocationsByGroup", 9L, "Jita"));
+        Assert.IsType<PilotCallResult.Failure>(Call("LookupLocationsByGroup", 5L, "Jita", 4L));
+        Assert.IsType<PilotCallResult.Failure>(Call("LookupOwners", " "));
+        Assert.Empty(client.Context.Notifications);
+
+        PilotCallResult Call(string method, params object?[] args) => client.Call(method, args, "lookupSvc");
+        Dictionary<string, object?> Row(string method, params object?[] args)
+        {
+            object? value = Assert.Single(Assert.IsType<List<object?>>(Reply(Call(method, args))));
+            var row = Assert.IsType<BlueInstance>(value);
+            Assert.Equal("utillib.KeyVal", row.Name);
+            return BlueRead.Fields(row.State);
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

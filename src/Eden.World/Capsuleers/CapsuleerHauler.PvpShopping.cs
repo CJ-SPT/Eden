@@ -6,18 +6,29 @@ namespace Eden.World.Capsuleers;
 
 internal sealed partial class CapsuleerHauler
 {
-    private bool TryShopForPvpShip(EconomyTransaction world)
+    private bool TryShopForPvpShip(EconomyTransaction world, int? expeditionSystem = null)
     {
         // Review once on an ordinary stop. Returning empty goes back to work before trying another supplier.
         if (Work.Journey?.Kind == TrafficJourneyKind.PvpShopping)
         {
             return false;
         }
-        if (ammunitionSupply.FindPvpSupplier(world, _operation.Catalog, database.Traffic, Pilot, PvpShoppingThreats(), Now) is not { } plan)
+        if (
+            ammunitionSupply.FindPvpSupplier(
+                world,
+                _operation.Catalog,
+                database.Traffic,
+                Pilot,
+                PvpShoppingThreats(),
+                Now,
+                expeditionSystem
+            )
+            is not { } plan
+        )
         {
             return false;
         }
-        BeginPvpShoppingLeg(Pilot.StationId, plan.Route, plan.Fit);
+        BeginPvpShoppingLeg(Pilot.StationId, plan.Route, plan.Fit, expeditionSystem);
         return true;
     }
 
@@ -59,18 +70,23 @@ internal sealed partial class CapsuleerHauler
                 fitRoute = ReturnRoute((HullClass)fit.GroupId);
             }
         }
-        var purchase = fitRoute is null
-            ? default
-            : ammunitionSupply.TryBuyEarnedPvpShip(
-                world,
-                catalog,
-                database.Traffic,
-                Pilot,
-                Now,
-                staging.SolarSystemId,
-                CapsuleerIndustry.PvpRouteVisitsHighSecurity(catalog, fitRoute),
-                stagedShoppingFit: selected
-            );
+        var policy = world.Settings.Capsuleers;
+        bool expeditionAllowed =
+            shopping.PvpExpeditionSystemId is not int objective
+            || policy.NullsecExpeditions && policy.RoamingPvp && policy.RoamPercent > 0 && policy.CanWork(catalog.Definitions, objective);
+        var purchase =
+            fitRoute is null || !expeditionAllowed
+                ? default
+                : ammunitionSupply.TryBuyEarnedPvpShip(
+                    world,
+                    catalog,
+                    database.Traffic,
+                    Pilot,
+                    Now,
+                    shopping.PvpExpeditionSystemId ?? staging.SolarSystemId,
+                    CapsuleerIndustry.PvpRouteVisitsHighSecurity(catalog, fitRoute),
+                    stagedShoppingFit: selected
+                );
         _operation.MarketChanged |= purchase.MarketChanged;
         if (purchase.Boarded)
         {
@@ -92,7 +108,12 @@ internal sealed partial class CapsuleerHauler
     private HashSet<int> PvpShoppingThreats() =>
         (Work.Routine?.Threats ?? []).Where(threat => threat.ExpiresAt > Work.ActiveTicks).Select(threat => threat.SystemId).ToHashSet();
 
-    private void BeginPvpShoppingLeg(int staging, CapsuleerTrafficRoute route, CapsuleerPvpFitGoal? fit = null)
+    private void BeginPvpShoppingLeg(
+        int staging,
+        CapsuleerTrafficRoute route,
+        CapsuleerPvpFitGoal? fit = null,
+        int? expeditionSystem = null
+    )
     {
         _route = route;
         _work = Work with
@@ -107,6 +128,7 @@ internal sealed partial class CapsuleerHauler
             )
             {
                 PvpShoppingFit = fit,
+                PvpExpeditionSystemId = expeditionSystem,
             },
             RouteIndex = 0,
             RouteDirection = 1,

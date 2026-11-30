@@ -14,9 +14,12 @@ public sealed class ChatWorld(long roomSeed = 0)
     private readonly Dictionary<ChatRoom, HashSet<long>> _privateAccess = [];
     private readonly Dictionary<Guid, Queue<long>> _sentAt = [];
     private readonly Dictionary<Guid, PendingMessage> _pendingMessages = [];
+    private readonly Dictionary<ChatRoom, HashSet<PendingInvitation>> _pendingInvitations = [];
     private long _nextRoom = roomSeed;
 
     private sealed record PendingMessage(ChatRoom Room, string Text, string Id, long QueuedAt);
+
+    private readonly record struct PendingInvitation(Guid Inviter, Guid Invitee);
 
     public ChatPilot? Pilot(Guid session) => _sessions.GetValueOrDefault(session);
 
@@ -256,6 +259,7 @@ public sealed class ChatWorld(long roomSeed = 0)
             ChatRoomKind.Fleet => room.Id == pilot.FleetId,
             ChatRoomKind.Private => _privateAccess.TryGetValue(room, out var allowed) && allowed.Contains(pilot.Id),
             ChatRoomKind.Player => _rooms.ContainsKey(room),
+            ChatRoomKind.Help => HelpChatChannels.Info(room) is not null,
             _ => false,
         };
 
@@ -290,6 +294,10 @@ public sealed class ChatWorld(long roomSeed = 0)
         // Deliver the roster afterwards, including on retries that repair a cleared UI.
         List<ChatDelivery> events = [new(connection, new ChatEvent.Presence(room, pilot, true), correlationId)];
         members.Add(connection);
+        if (!joined)
+        {
+            RemoveInvitations(room, pending => ConnectedPilot(pending.Invitee)?.Id == pilot.Id);
+        }
         var visible = members
             .Where(member => !ChatRules.Delayed(room) || _speakers.GetValueOrDefault(room)?.Contains(member) == true)
             .Select(member => ConnectedPilot(member)!)
@@ -347,6 +355,7 @@ public sealed class ChatWorld(long roomSeed = 0)
             .ToArray();
         members.Remove(connection);
         _speakers.GetValueOrDefault(room)?.Remove(connection);
+        RemoveInvitations(room, pending => pending.Inviter == connection);
         if (members.Count == 0)
         {
             _members.Remove(room);
@@ -366,6 +375,10 @@ public sealed class ChatWorld(long roomSeed = 0)
         foreach (var room in _members.Where(m => m.Value.Contains(connection)).Select(m => m.Key).ToArray())
         {
             events.AddRange(Leave(connection, room, disconnecting: true));
+        }
+        foreach (var room in _pendingInvitations.Keys.ToArray())
+        {
+            RemoveInvitations(room, pending => pending.Invitee == connection);
         }
         _connections.Remove(connection);
         _sentAt.Remove(connection);
@@ -460,10 +473,58 @@ public sealed class ChatWorld(long roomSeed = 0)
         {
             throw new InvalidDataException("This pilot cannot be invited to that channel.");
         }
-        return _connections
-            .Keys.Where(c => ConnectedPilot(c)?.Id == target)
-            .Select(c => new ChatDelivery(c, new ChatEvent.Invitation(room, pilot)))
+        List<ChatDelivery> deliveries = [];
+        var invitation = new ChatEvent.Invitation(room, pilot);
+        foreach (var recipient in _connections.Keys.Where(c => ConnectedPilot(c)?.Id == target))
+        {
+            if (!_members[room].Contains(recipient))
+            {
+                if (!_pendingInvitations.TryGetValue(room, out var pending))
+                {
+                    pending = [];
+                    _pendingInvitations.Add(room, pending);
+                }
+                pending.Add(new(connection, recipient));
+            }
+            deliveries.Add(new(recipient, invitation));
+        }
+        return deliveries;
+    }
+
+    public IReadOnlyList<ChatDelivery> Decline(Guid connection, ChatRoom room, long inviter, ChatInviteDeclineReason reason)
+    {
+        var pilot = ConnectedPilot(connection) ?? throw new InvalidDataException("Chat is not authenticated.");
+        if (
+            !_pendingInvitations.TryGetValue(room, out var invitations)
+            || !invitations.Any(pending => pending.Invitee == connection && ConnectedPilot(pending.Inviter)?.Id == inviter)
+        )
+        {
+            throw new InvalidDataException("No pending invitation from this pilot for that channel.");
+        }
+        var declined = new ChatEvent.InvitationDeclined(room, pilot, reason);
+        var deliveries = invitations
+            .Where(Matches)
+            .Select(pending => pending.Inviter)
+            .Distinct()
+            .Select(recipient => new ChatDelivery(recipient, declined))
             .ToArray();
+        RemoveInvitations(room, Matches);
+        return deliveries;
+
+        bool Matches(PendingInvitation pending) =>
+            ConnectedPilot(pending.Inviter)?.Id == inviter && ConnectedPilot(pending.Invitee)?.Id == pilot.Id;
+    }
+
+    private void RemoveInvitations(ChatRoom room, Predicate<PendingInvitation> match)
+    {
+        if (_pendingInvitations.TryGetValue(room, out var invitations))
+        {
+            invitations.RemoveWhere(match);
+            if (invitations.Count == 0)
+            {
+                _pendingInvitations.Remove(room);
+            }
+        }
     }
 
     public IReadOnlyList<ChatPilot> Members(Guid connection, ChatRoom room)
@@ -486,6 +547,10 @@ public sealed class ChatWorld(long roomSeed = 0)
         {
             throw new InvalidDataException("This channel is unavailable.");
         }
+        if (HelpChatChannels.Info(room) is { } help)
+        {
+            return help with { PublicOccupantCount = _members.GetValueOrDefault(room)?.Count ?? 0 };
+        }
         return _rooms.GetValueOrDefault(room)
             ?? new(
                 room,
@@ -497,5 +562,6 @@ public sealed class ChatWorld(long roomSeed = 0)
             );
     }
 
-    public IReadOnlyList<ChatRoomInfo> PublicRooms() => _rooms.Values.Where(r => r.Room.Kind == ChatRoomKind.Player).ToArray();
+    public IReadOnlyList<ChatRoomInfo> PublicRooms() =>
+        HelpChatChannels.Rooms.Concat(_rooms.Values.Where(r => r.Room.Kind == ChatRoomKind.Player)).ToArray();
 }

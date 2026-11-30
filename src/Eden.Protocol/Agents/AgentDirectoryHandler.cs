@@ -22,6 +22,7 @@ internal sealed class AgentDirectoryHandler(INpcDirectory directory, IPilotMissi
         bool supported = (service, method) switch
         {
             ("epicArcStatus", "AgentHasEpicMissionsForCharacter") => true,
+            ("agentMgr", "GetPlausibleMissionIDs") => (context.Roles & (long)PilotRole.QualityAssurance) != 0,
             (
                 "agentMgr",
                 "GetAgents"
@@ -53,6 +54,9 @@ internal sealed class AgentDirectoryHandler(INpcDirectory directory, IPilotMissi
         {
             case ("GetAgents", []):
                 return new AgentDirectoryReply(directory.Agents());
+            // Build 3662168 evemissions.client.qa_tools._select_mission resolves each returned ID in the client catalog.
+            case ("GetPlausibleMissionIDs", [long id]) when NpcCharacterIds.Contains(id):
+                return new BlueList<int>(missions.PlausibleMissionIds(id));
             case ("GetMyEpicArcStatus", []):
                 return new EpicArcStatusReply(missions.ArcStatus(context.Pilot.PilotId));
             case ("GetMessagesForEpicArcMissions", []):

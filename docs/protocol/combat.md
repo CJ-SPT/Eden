@@ -137,6 +137,109 @@ Not performed; agent client testing is disabled.
 
 None.
 
+### Native bounty combat-log notices
+
+Each eligible pilot receives an `OnBountyAddedToPayout` combat-log notice when the kill or fleet share commits.
+The notice carries that recipient's share and their saved payout deadline. Immediate payouts use the award time.
+Selected sessions drain their own notices. The wallet updates when the award pays, and earned activity SP credits
+the unallocated pool silently.
+
+Build **3662168** `notifications/client/bountyNotificationAdapter.py` lines 9–22 reads `amount`, `payoutTime`,
+`enemyTypeID` and `isModified`. `eve/client/script/ui/shared/uilog.py` lines 265–276 honors the combat bounty display
+setting and uses the modified-bounty text when a rate changes the gross award. The character-addressed native notice
+uses a `util.KeyVal` with whole ISK, a 64-bit FILETIME, NPC type and modification flag. EVE.js **261108.1**
+`bountyRuntime.js` lines 545–564 and 1137–1143 corroborates that form and queues each fleet member's share separately
+(SHA-256 prefix `978bb72212f5`). The stock `code.ccp` SHA-256 is
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. [EVE University bounty payouts](https://wiki.eveuniversity.org/Ratting#Bounties)
+
+The resident schema audit now covers the existing activity reward tick table, its pilot and deadline key, and the
+system-keyed bounty JSON. The same audit covers the existing corporation medal and medal award tables. These
+mappings use the current schema version.
+
+**Automated validation.** `NativeBountyNoticeUsesEachFleetShareAndSavedDeadlineBeforeSettlement`,
+`MiningOpensTheSharedTickAndLateSettlementKeepsPilotDeadlinesSeparate`, and
+`RegisteredResidentRowsCoverEveryScalarColumnOfTheirSavedModels` passed in 17.97 seconds. The build retained
+the default arguments for existing direct callers. The native-session fixture needed empty asteroid-count records
+for its belt metadata. The final native case checks distinct fleet shares and deadlines, no early wallet or SP
+credit, and exactly-once settlement. The checkpoint case reads both saved tick shapes through EF before reopening.
+
+The affected filter passed **213 cases** in **222.12 seconds**, with zero failures or skips. It selected
+`NpcSkillPointRewardTests`, `MiningSkillPointRewardTests`, `PilotCombatTests`, `MissileCombatTests`, `SmartbombTests`,
+`PilotDroneTests`, `IncursionSystemEffectsTests`, `CorporationMedalTests`, `WorldMigrationTests`, and the exact resident
+schema audit. The solution built in 0.99 seconds without warnings or errors. Both Python policy suites (8 catalog and
+9 formatting tests), catalog runtime policy, .NET style, scoped CSharpier, line width, and documentation links passed.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** With combat bounty messages enabled, defeat a bounty NPC while a fleetmate is
+on grid. Compare the two combat-log shares and confirm that each wallet updates at its payout time.
+
+### Bounty wallet kill breakdown
+
+The wallet journal for an NPC bounty payout now shows the number of kills of each NPC type. Counts accrue in the
+recipient's payout window, separately for each solar system. Each eligible fleet recipient gets one count per kill
+that contributes to their own payout. An immediate payout records the single victim. The journal retains its existing
+CONCORD payer, system reference, gross bounty, and separate corporation tax entry.
+
+Schema **246** adds the nullable `WorldNpcBounty.Breakdown` column. Pending ticks and settled payouts carry the same
+type counts through checkpoints. Existing rows without counts remain readable. If an older pending bucket receives
+new kills, the journal shows the known counts with the native incomplete-list marker.
+
+Build **3662168** `transactionsUtil.py` lines 113–154 loads the wallet description as YAML and resolves integer keys
+in `NBL` as NPC type IDs. The presence of `NBLT` displays the incomplete-list hint. `appConst.py` lines 961–962 names
+both fields. EVE.js **261108.1** `bountyRuntime.js` lines 688–695, 826–837, and 1188–1206 records counts per type,
+persists them, and emits numeric YAML keys (SHA-256 prefix `978bb72212f5`). The stock `code.ccp` SHA-256 is
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. [EVE University bounty payouts](https://wiki.eveuniversity.org/Ratting#Bounties)
+
+**Automated validation.** `NativeBountyJournalPreservesVictimCountsAcrossBothCheckpoints`,
+`Version245BountyJournalKeepsUnknownAndPartialBreakdownsDistinct`, `KillAddsToTheSavedPoolWithoutSkillPointNotifications`,
+and `RegisteredResidentRowsCoverEveryScalarColumnOfTheirSavedModels` passed all six cases in 41.70 seconds.
+They cover NPC type ordering, multiple kills, separate system and fleet payouts, native journal replies, old and
+partially known entries, immediate settlement, and duplicate-payment prevention across checkpoints.
+
+The affected filter passed **97 cases** in **55.46 seconds**, with zero failures or skips. It selected the bounty
+journal and reward tests, pilot combat, corporation wallets, typed service models, and world migrations, along with
+the exact fleet bounty, autonomous ratting, and resident column-audit cases. The solution built in 0.72 seconds without
+warnings or errors. Both Python policy suites (8 catalog and 9 formatting tests), catalog runtime policy, .NET style,
+scoped CSharpier, line width, and documentation links passed.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Kill two different bounty NPC types in one system and inspect the wallet journal
+tooltip for the resulting payout.
+
+### NPC bounty eligibility by owner
+
+NPC display and settlement read the same owner-specific base bounty. On a type with an `entityBounty` component,
+the base attribute 481 is multiplied by the NPC's listed owner rate. An owner absent from that component yields zero.
+Types without the component keep their usual role-based bounty. The configured world and Incursion rates continue
+to apply to the resolved base before payout, fleet splitting, and activity SP calculations.
+
+The pinned catalog lists a 50,000 ISK type bounty for the mining Venture (type 42533). Its bounty owner map
+omits the empire mining corporations Eden seeds. Their mining hulls have no bounty and yield their usual wreck and
+standing consequences. The owner-multiplier lookup adds no saved world fields.
+
+Build **3662168** `npcs/client/components/entity_bounty.py` lines 26–35 reads the actual slim-item `ownerID`
+and the typed catalog component (SHA-256 prefix `9e7a380e4c42`). Eden's slim row uses the NPC's corporation ID.
+EVE.js **261108.1** `npcPresentation.js` lines 199–224 reads the authored amount or dogma fallback (prefix
+`2330911cf930`). The pinned component supplies the owner rule. [EVE University NPC mining operations](https://wiki.eveuniversity.org/NPC_Mining_Operations)
+
+**Automated validation.** The exact filter for `NativeNpcBountyUsesItsActualOwnerForDisplayAndSettlement`,
+`KillsTransferHarvestedOreToWreckAndLoseOnlyCorporationStanding`, and `KillRewardsUseRoleAndActualCorporation`
+passed all 13 cases in 15.81 seconds. They cover component absence, a fractional owner rate, an unlisted owner,
+AddBalls and SetState slim rows, deferred and immediate ISK and skill points, and empire mining wreck cargo and standing.
+
+The affected filter passed 192 cases in 113.15 seconds with zero failures or skips. It covered NPC population, mining,
+bounty and skill-point rewards, encounters, scene reads, catalog sharing, Incursion effects, world tuning, and the
+exact warmed contact and fleet bounty cases. The solution built without warnings or errors in 0.70 seconds.
+The Python catalog and formatting suites (8 and 9 cases), catalog runtime policy, .NET style, scoped CSharpier,
+line width, and documentation links passed. The repository-wide formatter reported six ignored NuGet XML files under
+`.artifacts`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Compare the Selected Item bounty for an empire mining NPC and an eligible pirate.
+
 ## Aggression box indicators — November 15, 2026
 
 The maintainer reported intermittent aggression boxes while mission NPCs were firing. Two outbound paths omitted the offensive
@@ -542,6 +645,7 @@ dotnet test tests/Eden.Protocol.Tests/Eden.Protocol.Tests.csproj --no-build --ar
 - [NPC bounty skill point rewards, November 9, 2026](#npc-bounty-skill-point-rewards-november-9-2026)
 
 - [Capsule destruction and home-station respawn, November 7, 2026](#capsule-destruction-and-home-station-respawn-november-7-2026)
+- [In-space ship and capsule self-destruct](#in-space-ship-and-capsule-self-destruct)
 - [Offline missile contact reads, November 7, 2026](#offline-missile-contact-reads-november-7-2026)
 - [Pilot missile combat and automatic retaliation (November 6, 2026)](#pilot-missile-combat-and-automatic-retaliation-november-6-2026)
 - [Pilot turret combat and loss settlement (November 6, 2026)](#pilot-turret-combat-and-loss-settlement-november-6-2026)
@@ -592,6 +696,53 @@ The separate profile filter was `FullyQualifiedName=Eden.Protocol.Tests.Persiste
 **Live acceptance:** Not performed; agent client testing is disabled.
 
 **Optional maintainer checks:** With two pilots in a legal combat setting, inspect pod death, home-station loading and subsequent boarding/undock; compare implant and training displays before and after the loss.
+
+## In-space ship and capsule self-destruct
+
+The native `ship` moniker accepts `SelfDestruct(shipID)` and `AbortSelfDestruct(shipID)` for the current ship in space.
+Both successful calls return Python None. The two-minute deadline is a FILETIME in the ship's `selfDestructTime` slim
+field. It appears in the pilot's and observers' existing Destiny updates and snapshots. Abort replaces the slim without
+the timer, and a duplicate start preserves the original deadline. The pilot receives the native localized start, abort,
+warp cancellation, and completion messages. Eden uses the pinned `maxSelfDestruct` constant of 15,000 meters for
+the distinct nearby observer messages.
+
+Starting the countdown clears cloak and tether protection. Ordinary movement can continue, and an admitted warp or
+leaving the scene cancels the timer. Safe Logoff reports the dedicated self-destruct condition. The countdown is tied
+to the active flight and clears on disconnect. A request received before the deadline can abort the pending loss.
+The cold private escalation lookup now enters the resident retry boundary before the warp command changes flight state.
+
+Settlement uses the existing resident ship-loss transaction. A ship creates its ordinary wreck, eligible insurance,
+and an in-space capsule. A destroyed capsule removes the active clone body and its implants and respawns at home.
+Abyssal self-destruct settles the ship and capsule together and suppresses the wreck. A regular kill report credits
+the highest recorded damage among recent player aggressors still in space in the same system. Eden records solo
+self-destructs in the saved loss history. The terminal notification follows the committed loss and precedes the existing
+ballpark and session transition.
+
+Build **3662168** `menuFunctions.py` lines 548–576 (`a9c1c4c49984`) and `eveMoniker.py` lines 43–50 (`8176db461f99`)
+identify the calls. `celestialCheckers.py` lines 1320–1329 and 1962–1963 (`790de9513e6a`) reads the countdown marker.
+`michelle.py` lines 1484–1488 (`7c12610fce53`) replaces the old slim. `gameui.py` lines 349–358 and 462–463
+(`fda542c00fd5`) handles observer messages and the terminal ship change. Pinned localization resources
+`61f854588cc2` and `3dc0ccb96870` verify the owner and observer message payloads and the two-minute confirmation.
+EVE.js **261108.1** `shipService.js` (`c34c3573c11c`) and `selfDestructRuntime.js` (`5f2328ad73e4`) corroborate
+the replies and scene-bound countdown. [CCP Inferno 1.2 notes](https://www.eveonline.com/news/view/patch-notes-for-inferno-1.2) · [CCP Masterplan on solo losses](https://forums-archive.eveonline.com/message/1707289/) · [EVE University home station](https://wiki.eveuniversity.org/Home_Station#Self-destruction)
+
+**Automated validation.** Eight exact cases passed in 21.56 seconds. The filter selected the four native
+`ShipSelfDestructTests` methods, the three cases of `OnlyRecentAggressorsStillInSpaceReceiveTheFinalBlow`, and
+`SelfDestructSettlesTheAbyssalHullAndCapsuleInOneCompletion`. The cases cover bound replies, the native slim and
+messages, manual and warp cancellation, Safe Logoff, the exact deadline and old-hull request rejection, ordinary
+wreck and capsule settlement, active implant loss, combat attribution, and Abyssal cleanup.
+
+The affected filter passed 291 cases in 195.84 seconds with zero failures or skips. It covered self-destruct and
+Safe Logoff, character logoff and pilot sessions, capsule, NPC, turret and missile combat, Abyssal solo,
+environment and cooperative runs, DED and ghost sites, wrecks, insurance, tethering, and gate activity. The solution
+built in 0.86 seconds without warnings or errors. Both Python policy suites (8 catalog and 9 formatting cases),
+catalog runtime policy, .NET style, scoped CSharpier, line width, and documentation checks passed. The
+repository-wide formatter flagged six ignored NuGet XML files under `.artifacts`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** With a nearby observer, start and abort the countdown. Complete it on an expendable
+ship, then check the wreck and respawn from the replacement capsule.
 
 ## Offline missile contact reads, November 7, 2026
 
@@ -657,7 +808,7 @@ Existing player tackle now checks typed aggression rules before spending capacit
 
 World schema **90** saves weapons, PvP, NPC, suspect and criminal timer deadlines, bilateral limited engagements and offline ship-presence deadlines. Paid activity remains active through its cycle, followed by 60 seconds for weapons, 15 minutes for PvP and suspect/criminal flags, five minutes for NPC aggression and five minutes for engagements. The victim receives PvP aggression without an attacker weapons flag. Criminal precedence survives subsequent suspect actions. NPC guns, missiles, drones, tackle and applied electronic warfare record NPC aggression; resident gunfire updates its in-memory timer and projects it with the paid shot at checkpoint. Rejected actions leave capacitor, cooldowns, effects and timers unchanged.
 
-Weapons timers prevent docking and gate jumps. Criminal timers prevent the admitted travel actions in highsec and gate entry into highsec. Ordinary lowsec/nullsec warp remains available subject to tackle. Typed rules also expose ship-change and safe-logoff checks; native in-space boarding and a safe-logoff countdown are not implemented by this milestone. Existing ship changes remain station-only.
+Weapons timers prevent docking and gate jumps. Criminal timers prevent the admitted travel actions in highsec and gate entry into highsec. Ordinary lowsec/nullsec warp remains available subject to tackle. Typed rules also expose ship-change and safe-logoff checks. The later [safe logoff countdown](startup.md#safe-logoff-in-space) uses the same combat rules. Existing ship changes remain station-only.
 
 Disconnect and character Log Off keep an in-space ship visible at its saved position for 60 seconds, five minutes with an NPC timer, or 15 minutes with a PvP timer. Outgoing effects stop; incoming player tackle remains and another paid hostile cycle extends the offline victim's saved deadline. Expired bodies disappear and reject further tackle. Reconnect removes the offline record without duplicating the ship or clearing aggression. Startup reconciles saved combat deadlines after a crash without renewing them on repeated restarts. This retained body is stationary; emergency warp and world-owned offline NPC combat remain future work. Downtime never replays damage.
 
@@ -693,7 +844,7 @@ A paid offensive action alerts the operation in the same transaction as the atta
 
 Response weapons use the existing turret/missile combat paths. New behavior effects **6743–6745, 6746, 6754, 6755 and 6757** admit catalog webs, disruption/scrambling, guidance disruption, painting, dampening and ECM. Guidance disruption changes loaded missile velocity, lifetime, explosion radius and explosion velocity without modifying turrets. The Crucifier's declared tracking effect has no exported static tracking strength, so no replacement strength is invented. Logistics uses effects **6741/6742** and attributes **2491–2498** for range, falloff, duration and capacitor, together with catalog repair amount. It repairs missing fleet health, respects falloff and capacitor, and cannot pay/heal the same cycle twice.
 
-Destroyed civilian miners/haulers pay their catalog bounty without pirate security rewards. Harvested cargo moves to the catalog wreck exactly once. Mining-fleet kills apply the guide's **0.0667% corporation standing loss**, without applying the type's legacy faction-loss attribute. Haulers may also drop their owning corporation's catalog strong box: Eden uses a stable **50% identity roll**, since neither a probability nor a strong-box contents table is available in the supplied reference/export. Opening the sealed boxes, combat probing of escaped fleets, remote-assister aggression and friendly-player logistics remain future work. This implements the mining/haul/escape/response loop rather than the complete retail behavior graph or player support/probe systems.
+Destroyed civilian miners and haulers use catalog bounty eligibility for their owner. They grant no pirate security rewards. Harvested cargo moves to the catalog wreck exactly once. Mining-fleet kills apply the guide's **0.0667% corporation standing loss**, without applying the type's legacy faction-loss attribute. Haulers may also drop their owning corporation's catalog strong box: Eden uses a stable **50% identity roll**, since neither a probability nor a strong-box contents table is available in the supplied reference/export. Opening the sealed boxes, combat probing of escaped fleets, remote-assister aggression and friendly-player logistics remain future work. This implements the mining/haul/escape/response loop rather than the complete retail behavior graph or player support/probe systems.
 
 Persistence adds `WorldNpcMiningOperation`, `WorldNpcMiningMember` and `WorldNpcMiningCargo`. Schema **84** retains the concurrently published saved-fitting schema. Mining table creation is idempotent on every open, including saves already upgraded to 84 by that feature before mining was installed. Per-member cycle, capacitor, transit, support and cargo state survive reopen; existing worlds need no reset. Mining alerts use the transactional combat fallback so resident and SQL combat preserve the same payment/alert ordering.
 

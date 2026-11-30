@@ -40,7 +40,8 @@ internal static partial class ShipLossPersistence
         FlightPosition position,
         long now,
         IShipLootRoll lootRoll,
-        CombatParty? playerAttacker = null
+        CombatParty? playerAttacker = null,
+        bool suppressWreck = false
     )
     {
         long pilotId = pilot.Id;
@@ -73,18 +74,23 @@ internal static partial class ShipLossPersistence
                 }
             }
         }
-        var survivors = items
-            .Where(i =>
-                !InventoryDefinitions.IsRigSlot(i.FlagId)
-                && (freight?.Contains(i.Id) == true ? lootRoll.Survives(chance) : lootRoll.Survives())
-            )
-            .Select(i => i.Id)
-            .ToHashSet();
-        foreach (var stored in storedShips)
+        HashSet<long> survivors = [];
+        if (!suppressWreck)
         {
-            if (lootRoll.Survives())
+            survivors.UnionWith(
+                items
+                    .Where(i =>
+                        !InventoryDefinitions.IsRigSlot(i.FlagId)
+                        && (freight?.Contains(i.Id) == true ? lootRoll.Survives(chance) : lootRoll.Survives())
+                    )
+                    .Select(i => i.Id)
+            );
+            foreach (var stored in storedShips)
             {
-                survivors.Add(stored.Id);
+                if (lootRoll.Survives())
+                {
+                    survivors.Add(stored.Id);
+                }
             }
         }
         Eden.World.Agents.PilotMissionStore.EpicArcCargoDestroyed(world, catalog, pilotId, items, survivors, now);
@@ -135,27 +141,48 @@ internal static partial class ShipLossPersistence
                     Z = position.Z,
                 }
             );
-        // Snapshot original locations and fitted flags before wreck creation
-        // moves surviving inventory into loose cargo.
-        var reportItems = PilotInteractionHistoryStore.LostShipItems(shipId, items, storedManifests, survivors);
         CapsuleerIndustry.RecordFleetLoss(world, catalog, pilot, shipId, now, playerAttacker is not null);
-        if (playerAttacker is { } final)
+        var attacker = playerAttacker ?? (npcId is long npc ? PilotInteractionHistoryStore.Npc(world.Set<WorldNpc>().Find(npc)!) : null);
+        if (attacker is not null)
         {
-            MilitiaPlayerKills.Settle(world, catalog, pilot, old, final, system, new(position.X, position.Y, position.Z), reportItems, now);
+            // Snapshot locations and fitted flags before survivors move to loose cargo.
+            var reportItems = PilotInteractionHistoryStore.LostShipItems(shipId, items, storedManifests, survivors);
+            if (playerAttacker is not null)
+            {
+                MilitiaPlayerKills.Settle(
+                    world,
+                    catalog,
+                    pilot,
+                    old,
+                    playerAttacker,
+                    system,
+                    new(position.X, position.Y, position.Z),
+                    reportItems,
+                    now
+                );
+            }
+            PilotInteractionHistoryStore.Destroyed(
+                world,
+                pilotId,
+                $"ship:{shipId}",
+                now,
+                system,
+                PilotInteractionHistoryStore.Player(world, pilot, shipId),
+                attacker,
+                reportItems,
+                shareWithAttackers: true,
+                catalog: catalog
+            );
         }
-        PilotInteractionHistoryStore.Destroyed(
-            world,
-            pilotId,
-            $"ship:{shipId}",
-            now,
-            system,
-            PilotInteractionHistoryStore.Player(world, pilot, shipId),
-            playerAttacker ?? PilotInteractionHistoryStore.Npc(world.Set<WorldNpc>().Find(npcId!.Value)!),
-            reportItems,
-            shareWithAttackers: true,
-            catalog: catalog
-        );
-        var wreck = WreckStore.CreatePlayer(world, catalog, old, pilot, system, now, items, survivors);
+        else
+        {
+            PilotInteractionHistoryStore.ForgetDamage(world, shipId);
+        }
+        if (suppressWreck)
+        {
+            WreckStore.DestroyPlayerLoadout(world, catalog, old.Id, now, items);
+        }
+        var wreck = suppressWreck ? null : WreckStore.CreatePlayer(world, catalog, old, pilot, system, now, items, survivors);
         RegionalConflictStore.Loss(
             world,
             catalog,
@@ -167,7 +194,7 @@ internal static partial class ShipLossPersistence
         );
         foreach (var stored in storedShips)
         {
-            if (survivors.Contains(stored.Id))
+            if (wreck is not null && survivors.Contains(stored.Id))
             {
                 if (stored.OwnerId != pilotId)
                 {

@@ -60,13 +60,43 @@ internal sealed partial class AbyssalStore
                     Fail(transaction, catalog, run, participant, pilot, now);
                 }
             }
-            if (transaction.Filter<SavedAbyssalParticipant>(p => p.RunId == id && p.Entered && !p.Finished).Any() == false)
-            {
-                run.Status = (int)AbyssalStatus.Failed;
-                Retire(transaction, run, now);
-                CloseInvitations(transaction, run);
-            }
+            FailRunIfEmpty(transaction, run, now);
             transaction.Commit();
+        }
+    }
+
+    internal bool TrySelfDestruct(
+        WorldAction world,
+        CatalogDbContext catalog,
+        Pilot pilot,
+        long shipId,
+        int systemId,
+        long now,
+        CombatParty? attacker
+    )
+    {
+        if (
+            world.Set<SavedAbyssalParticipant>().Find(pilot.Id) is not { Entered: true, Finished: false } participant
+            || participant.ShipId != shipId
+            || world.Set<SavedAbyssalRun>().Find(participant.RunId) is not { Status: (int)AbyssalStatus.Active } run
+            || run.SystemId != systemId
+            || run.ExpiresAt <= now
+        )
+        {
+            return false;
+        }
+        Fail(world, catalog, run, participant, pilot, now, PilotDamageCause.SelfDestruct, attacker);
+        FailRunIfEmpty(world, run, now);
+        return true;
+    }
+
+    private static void FailRunIfEmpty(WorldAction world, SavedAbyssalRun run, long now)
+    {
+        if (!world.Filter<SavedAbyssalParticipant>(p => p.RunId == run.Id && p.Entered && !p.Finished).Any())
+        {
+            run.Status = (int)AbyssalStatus.Failed;
+            Retire(world, run, now);
+            CloseInvitations(world, run);
         }
     }
 
@@ -130,7 +160,9 @@ internal sealed partial class AbyssalStore
         SavedAbyssalRun run,
         SavedAbyssalParticipant participant,
         Pilot pilot,
-        long now
+        long now,
+        PilotDamageCause cause = PilotDamageCause.Combat,
+        CombatParty? selfDestructAttacker = null
     )
     {
         // Settlement is one resident transaction, including capsule/implant loss and home-clone replacement.
@@ -146,29 +178,48 @@ internal sealed partial class AbyssalStore
         }
         long originalShip = pilot.ActiveShipId;
         var defense = ShipHealth.DefenseFrom(PilotFittingStore.ShipAttributes(world, catalog, pilot));
-        var attacker = new CombatParty(run.Id, null, 0, 0, AbyssalRules.TraceType, AbyssalRules.TraceType, null, 0);
+        bool selfDestruct = cause == PilotDamageCause.SelfDestruct;
+        var environment = new CombatParty(run.Id, null, 0, 0, AbyssalRules.TraceType, AbyssalRules.TraceType, null, 0);
+        Eden.Gameplay.Insurance.InsurancePayout? insurance = null;
         List<InventoryChange> changes = [];
         // The first loss creates the capsule; the second invokes existing home-clone/implant settlement.
         for (int body = 0; body < 2 && pilot.ActiveShip.Position is { } position; body++)
         {
-            var loss = losses.Apply(world, catalog, pilot, pilot.ActiveShipId, run.SystemId, position, now, attacker);
+            var attacker = selfDestruct
+                ? body == 0
+                    ? selfDestructAttacker
+                    : null
+                : environment;
+            var loss = losses.Apply(
+                world,
+                catalog,
+                pilot,
+                pilot.ActiveShipId,
+                run.SystemId,
+                position,
+                now,
+                attacker,
+                suppressWreck: selfDestruct
+            );
             changes.AddRange(loss.Changes);
+            insurance ??= loss.Insurance;
         }
         var replacement = lookup.FindPilot(world, pilot.AccountId, pilot.Id)!;
         var damage = new PilotDamage(
             pilot.Id,
-            0,
-            run.Id,
+            selfDestructAttacker?.CharacterId ?? 0,
+            selfDestruct ? selfDestructAttacker?.EntityId ?? 0 : run.Id,
             new(originalShip, defense, new(0, 0, 0)),
             new DamageVector(0, 0, 0, 0),
-            defense.Shield + defense.Armor + defense.Structure,
-            1,
-            AbyssalRules.TraceType,
+            selfDestruct ? 0 : defense.Shield + defense.Armor + defense.Structure,
+            selfDestruct ? 0 : 1,
+            selfDestruct ? 0 : AbyssalRules.TraceType,
             false,
             replacement,
-            null
+            selfDestruct ? insurance : null
         )
         {
+            Cause = cause,
             InventoryChanges = changes,
         };
         world.AfterCommit(() => damageEvents.Publish(damage));

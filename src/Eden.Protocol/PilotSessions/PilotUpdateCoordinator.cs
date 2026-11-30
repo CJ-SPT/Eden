@@ -88,6 +88,7 @@ internal sealed class PilotUpdateCoordinator(
     BookmarkMonitor bookmarks,
     AccessGroupMonitor accessGroups,
     PlayerTradeHandler trades,
+    BountyPayoutMonitor bountyPayouts,
     Eden.Protocol.Exploration.HackingHandler? hacking = null,
     SpatialModuleHandler? spatial = null,
     SmartbombHandler? smartbombs = null,
@@ -137,6 +138,7 @@ internal sealed class PilotUpdateCoordinator(
         || loyalty.IsMonitoring
         || implants.IsMonitoring
         || boosters.IsMonitoring
+        || bountyPayouts.IsMonitoring
         || crimewatch.IsMonitoring
         || naniteRepairs.IsMonitoring
         || assetSafety?.IsMonitoring == true;
@@ -155,6 +157,7 @@ internal sealed class PilotUpdateCoordinator(
     {
         // Warm the same resident views that subsequent RPCs and ticks will use.
         using var system = context.Flight.UseSystem();
+        bountyPayouts.Enter(context);
         missionTracker.Enter(context);
         naniteRepairs.Enter(context);
         playerDamage.Enter(context);
@@ -193,6 +196,7 @@ internal sealed class PilotUpdateCoordinator(
     public void Leave(PilotCallContext context)
     {
         sovereigntyGateway?.Forget(context.AccountId);
+        bountyPayouts.Reset();
         ApplyPlayerDamage(context);
         context.ActiveFlight?.Checkpoint();
         context.ActiveFlight?.PrepareDisconnect();
@@ -335,6 +339,7 @@ internal sealed class PilotUpdateCoordinator(
         {
             npcCombat.Advance(context);
         }
+        bountyPayouts.Advance(context);
         missionTracker.Advance(context);
         autoMining?.Advance(context);
         using (SessionPerformance.Phase("update.targeting"))

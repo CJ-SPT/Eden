@@ -2,6 +2,7 @@ using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.Docking;
 using Eden.Infrastructure.Diagnostics;
 using Eden.Infrastructure.Operations;
+using Eden.Protocol.Flight;
 using Eden.Protocol.Serialization;
 using Eden.Protocol.Skills;
 using Eden.Protocol.Targeting;
@@ -23,13 +24,15 @@ internal sealed class PilotSessionCalls(
     SessionDiagnostics? diagnostics = null,
     ICapsuleerHandoff? handoff = null,
     ICapsuleerPresentation? presentation = null,
-    ExpertSystemHandler? expertSystems = null
+    ExpertSystemHandler? expertSystems = null,
+    SafeLogoffHandler? safeLogoff = null,
+    ShipSelfDestructHandler? selfDestruct = null
 )
 {
     private bool _initialStateSent;
     private readonly PilotClientCalls _clientCalls = new();
 
-    public async Task ProcessAsync(object? incoming, long? received = null)
+    public async Task ProcessAsync(object? incoming, long? received = null, long? countdownReceivedAt = null)
     {
         var packet = IncomingMachoPacket.Read(incoming);
         PilotClientCalls.Pending? resumed = null;
@@ -90,17 +93,24 @@ internal sealed class PilotSessionCalls(
             {
                 presentation?.Refresh();
             }
+            bool selfDestructed;
             using (SessionLatency.Measure(SessionLatencyPhase.PendingDamage))
             {
                 updates.ApplyPlayerDamage(context);
+                selfDestructed = selfDestruct?.Advance(context, countdownReceivedAt) == true;
+                if (selfDestructed)
+                {
+                    updates.ApplyPlayerDamage(context);
+                }
             }
             using (SessionLatency.Measure(SessionLatencyPhase.Handler))
             using (SessionPerformance.Begin("dispatch", diagnostics?.Trace ?? report))
             {
-                result = resumed is not null
-                    ? context.Selected && context.Pilot.PilotId == resumed.PilotId
-                        ? resumed.Dialog.Complete(answer)
-                        : new PilotCallResult.Failure("The agent dialog belongs to a previous pilot session.")
+                result =
+                    selfDestructed ? new PilotCallResult.Failure("The ship completed self-destruct before this request could run.")
+                    : resumed is not null
+                        ? context.Selected && context.Pilot.PilotId == resumed.PilotId ? resumed.Dialog.Complete(answer)
+                            : new PilotCallResult.Failure("The agent dialog belongs to a previous pilot session.")
                     : modResult ?? router.Call(context, service, method, call.Arguments, report, call.Keywords);
             }
             if (!selected && context.Selected)
@@ -116,6 +126,7 @@ internal sealed class PilotSessionCalls(
             {
                 updates.Advance(context);
             }
+            safeLogoff?.Observe(context);
             using (SessionLatency.Measure(SessionLatencyPhase.TrafficRefresh))
             {
                 presentation?.Refresh();
@@ -221,6 +232,7 @@ internal sealed class PilotSessionCalls(
         {
             await output.WriteCallReplyAsync(packet, reply);
             latency.ReplyWritten();
+            safeLogoff?.AdvanceAfterCall(context);
         }
         if (
             service == "beyonce"
@@ -253,7 +265,7 @@ internal sealed class PilotSessionCalls(
         if (!_initialStateSent && service == "machoNet" && method == "GetServiceInfo")
         {
             _initialStateSent = true;
-            await output.WriteAsync(InitialState(accountId, clientId, context.Roles));
+            await output.WriteAsync(InitialState(accountId, clientId, context.Roles, context.LanguageId));
         }
     }
 

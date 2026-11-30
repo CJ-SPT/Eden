@@ -66,6 +66,9 @@ internal sealed partial class PilotInteractionHistoryStore
     internal static IEnumerable<CombatParty> DamageContributions(WorldAction world, long victimId) =>
         world.Filter<SavedCombatDamage>(row => row.VictimId == victimId).AsEnumerable().Select(RecordedAttacker);
 
+    internal static void ForgetDamage(WorldAction world, long victimId) =>
+        world.RemoveRange(world.Filter<SavedCombatDamage>(row => row.VictimId == victimId).ToArray());
+
     private static CombatParty RecordedAttacker(SavedCombatDamage row) =>
         (JsonSerializer.Deserialize<CombatParty>(row.PartyJson) ?? throw new InvalidDataException("Invalid combat damage record.")) with
         {

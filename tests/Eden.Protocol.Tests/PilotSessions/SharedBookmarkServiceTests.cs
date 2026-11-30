@@ -174,6 +174,63 @@ public sealed class SharedBookmarkServiceTests
         );
     }
 
+    [Theory]
+    [InlineData(true, true, "bookmarksMoved")]
+    [InlineData(true, false, "bookmarksRemoved")]
+    [InlineData(false, true, "bookmarksAdded")]
+    public void SharedBookmarkMovePreservesTheClientCacheAcrossFolderSubscriptions(bool seesSource, bool seesDestination, string updateKind)
+    {
+        using TestWorld db = new(liveWorld: true);
+        using CorporationTestClient actor = new(db, 1000001);
+        using CorporationTestClient reader = new(db, 1000002);
+        var groups = db.Services.GetRequiredService<IPilotAccessGroups>();
+        var store = db.Services.GetRequiredService<IPilotBookmarks>();
+        var admin = groups.Create(Pilot, "Admins", "");
+        var viewers = groups.Create(Pilot, "Viewers", "");
+        groups.ChangeMembers(Pilot, viewers.Id, [new(Wing, AccessGroupRole.Member)]);
+        BookmarkFolderAccess access = new(admin.Id, null, null, viewers.Id);
+        // Destination sorts first. The old add-then-remove sequence dropped the row from the client cache.
+        var destination = store.AddSharedFolder(Pilot, "Destination", "", access);
+        var source = store.AddSharedFolder(Pilot, "Source", "", access);
+        store.SetFolderState(Wing, destination.Id, seesDestination);
+        store.SetFolderState(Wing, source.Id, seesSource);
+        var subfolder = store.AddSubfolder(Pilot, destination.Id, "Travel");
+        var bookmark = store.CreateStatic(Pilot, 60003760, source.Id, null, new("Home", ""), BookmarkExpiry.Never);
+        Reply(reader, "accessGroupBookmarkMgr", "GetMyActiveBookmarks", []);
+        reader.Context.Notifications.Clear();
+
+        Reply(
+            actor,
+            "accessGroupBookmarkMgr",
+            "MoveBookmarksToFolderAndSubfolder",
+            [source.Id, destination.Id, subfolder.Id, new BlueConstructor("__builtin__.set", [new List<object?> { bookmark.Id }])]
+        );
+        var monitor = reader.Services.GetRequiredService<BookmarkMonitor>();
+        monitor.Advance(reader.Context);
+        var notification = Assert.IsType<BookmarkUpdatesNotification>(Assert.Single(reader.Context.Notifications));
+        var arguments = BlueRead.Tuple(BlueMarshal.Decode(BlueMarshal.Encode(notification.Arguments)), 1);
+        var update = BlueRead.Tuple(Assert.Single(Assert.IsType<List<object?>>(arguments[0])), 3);
+        Assert.Equal(updateKind, BlueMarshal.Text(update[1]));
+        Assert.Equal(seesSource ? source.Id : destination.Id, BlueRead.Tuple(update[0], 1)[0]);
+        if (!seesDestination)
+        {
+            Assert.Equal(bookmark.Id, Assert.Single(Assert.IsType<List<object?>>(update[2])));
+            return;
+        }
+        object? rows = update[2];
+        if (seesSource)
+        {
+            var move = BlueRead.Tuple(rows, 3);
+            Assert.Equal(source.Id, move[1]);
+            Assert.Equal(destination.Id, move[2]);
+            rows = move[0];
+        }
+        var moved = Fields(Assert.Single(Assert.IsType<List<object?>>(rows)));
+        Assert.Equal(bookmark.Id, moved["bookmarkID"]);
+        Assert.Equal(destination.Id, moved["folderID"]);
+        Assert.Equal(subfolder.Id, moved["subfolderID"]);
+    }
+
     [Fact]
     public void CorporationGrantsUseSavedMembershipAndLeavingRevokesPrimedFoldersBeforeTheSessionRefreshes()
     {

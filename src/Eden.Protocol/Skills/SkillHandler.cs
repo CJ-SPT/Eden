@@ -65,6 +65,16 @@ internal sealed class SkillHandler(
         {
             return new PilotCallResult.NamedFailure(error.Message, new RemapErrorValues(error.NextTime));
         }
+        catch (InvalidTrainingQueue error) when (service == "@skills" && method == "SaveNewQueue")
+        {
+            // The pinned skill queue panel branches on these UserError names.
+            return error.Message switch
+            {
+                TrainingRules.OmegaRequiredError => new PilotCallResult.NamedFailure(error.Message, BlueEmpty.Dictionary),
+                TrainingRules.AlphaTrainingLimitError => new PilotCallResult.NamedFailure(error.Message, new AlphaTrainingLimitValues()),
+                _ => new PilotCallResult.Failure(error.Message),
+            };
+        }
         catch (InvalidTrainingQueue error)
         {
             return new PilotCallResult.Failure(error.Message);

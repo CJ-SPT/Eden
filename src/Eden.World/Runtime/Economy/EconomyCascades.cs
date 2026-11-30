@@ -171,6 +171,7 @@ internal sealed partial class EconomyTransaction
                 RemoveRange(Set<Eden.Data.World.Characters.SavedNpcStanding>().Where(child => child.PilotId == removed.Id));
                 RemoveRange(Set<Eden.Data.World.Characters.SavedStandingTransaction>().Where(child => child.PilotId == removed.Id));
                 RemoveRange(Set<Eden.Data.World.Characters.SavedTaskCounter>().Where(child => child.PilotId == removed.Id));
+                RemoveRange(Filter<Eden.Data.World.Combat.SavedActivityRewardTick>(child => child.PilotId == removed.Id));
                 RemoveRange(Set<Eden.Data.World.Combat.NpcBounty>().Where(child => child.PilotId == removed.Id));
                 RemoveRange(Set<Eden.Data.World.Combat.PendingSecurityReward>().Where(child => child.PilotId == removed.Id));
                 RemoveRange(Set<Eden.Data.World.Combat.SavedSecurityStatus>().Where(child => child.PilotId == removed.Id));

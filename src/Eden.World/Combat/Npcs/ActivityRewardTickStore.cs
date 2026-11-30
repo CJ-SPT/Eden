@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Eden.Data.World.Characters;
 using Eden.Data.World.Combat;
 using Eden.Data.World.Combat.Npcs;
@@ -31,7 +32,7 @@ internal sealed class ActivityRewardTickStore(WorldDatabase database, TimeProvid
                 {
                     continue;
                 }
-                if (world.Pilots.Find(pilotId) is { } pilot)
+                if (world.Pilots.Find(pilotId) is { } pilot && !IsBiomassed(world, pilotId))
                 {
                     CreditSkillPoints(world, pilotId, tick.SkillPoints);
                     foreach (var (system, bounty) in tick.Bounties)
@@ -55,28 +56,51 @@ internal sealed class ActivityRewardTickStore(WorldDatabase database, TimeProvid
 
     internal static void RecordMining(WorldAction world, long pilotId, long points, long now)
     {
-        if (points > 0 && !TryAccrue(world, pilotId, points, now))
+        if (points > 0 && !IsBiomassed(world, pilotId) && Accrue(world, pilotId, points, now) is null)
         {
             CreditSkillPoints(world, pilotId, points);
         }
     }
 
-    internal static NpcBounty? RecordBounty(WorldAction world, Pilot pilot, WorldNpc npc, long cents, long points, long now)
+    internal static NpcBounty? RecordBounty(
+        WorldAction world,
+        Pilot pilot,
+        WorldNpc npc,
+        long cents,
+        long points,
+        long now,
+        bool isModified = false,
+        IBountyPayoutEvents? events = null
+    )
     {
-        if (TryAccrue(world, pilot.Id, points, now, npc, cents))
+        if (IsBiomassed(world, pilot.Id))
         {
             return null;
         }
-        CreditSkillPoints(world, pilot.Id, points);
-        return PayBounty(world, pilot, npc.SystemId, new(npc.Id, npc.TypeId, cents), now);
+        long? dueAt = Accrue(world, pilot.Id, points, now, npc, cents);
+        NpcBounty? paid = null;
+        if (dueAt is null)
+        {
+            CreditSkillPoints(world, pilot.Id, points);
+            paid = PayBounty(world, pilot, npc.SystemId, new(npc.Id, npc.TypeId, cents, SingleVictim(npc.TypeId)), now);
+        }
+        if (events is not null)
+        {
+            BountyPayoutNotice notice = new(pilot.Id, cents, dueAt ?? now, npc.TypeId, isModified);
+            world.AfterCommit(() => events.Publish(notice));
+        }
+        return paid;
     }
 
-    private static bool TryAccrue(WorldAction world, long pilotId, long points, long now, WorldNpc? npc = null, long cents = 0)
+    internal static bool IsBiomassed(WorldAction world, long pilotId) =>
+        world.Set<SavedCharacterDeletion>().Find(pilotId)?.DeletedAt is not null;
+
+    private static long? Accrue(WorldAction world, long pilotId, long points, long now, WorldNpc? npc = null, long cents = 0)
     {
         int interval = world.Settings.Rewards.BountyTickSeconds;
         if (interval == 0 || world is not EconomyTransaction)
         {
-            return false;
+            return null;
         }
 
         // A late maintenance pass cannot pull an award at or after the deadline into an older tick.
@@ -97,10 +121,23 @@ internal sealed class ActivityRewardTickStore(WorldDatabase database, TimeProvid
             var bounty = tick.Bounties.GetValueOrDefault(npc.SystemId);
             tick.Bounties = tick.Bounties.SetItem(
                 npc.SystemId,
-                bounty is null ? new(npc.Id, npc.TypeId, cents) : bounty with { AmountCents = checked(bounty.AmountCents + cents) }
+                bounty is null ? new(npc.Id, npc.TypeId, cents, SingleVictim(npc.TypeId)) : AccrueVictim(bounty, npc.TypeId, cents)
             );
         }
-        return true;
+        return tick.DueAt;
+    }
+
+    internal static SavedNpcBountyBreakdown SingleVictim(int typeId) => new(ImmutableSortedDictionary<int, long>.Empty.Add(typeId, 1));
+
+    private static SavedActivityBounty AccrueVictim(SavedActivityBounty bounty, int typeId, long cents)
+    {
+        var breakdown = bounty.Breakdown;
+        var counts = breakdown?.Counts ?? ImmutableSortedDictionary<int, long>.Empty;
+        return bounty with
+        {
+            AmountCents = checked(bounty.AmountCents + cents),
+            Breakdown = new(counts.SetItem(typeId, checked(counts.GetValueOrDefault(typeId) + 1)), breakdown?.IsIncomplete ?? true),
+        };
     }
 
     private static void CreditSkillPoints(WorldAction world, long pilotId, long points)
@@ -144,6 +181,7 @@ internal sealed class ActivityRewardTickStore(WorldDatabase database, TimeProvid
                     AmountCents = bounty.AmountCents,
                     BalanceCents = wallet.Cents,
                     TaxCents = tax,
+                    Breakdown = bounty.Breakdown,
                 }
             )
             .Entity;

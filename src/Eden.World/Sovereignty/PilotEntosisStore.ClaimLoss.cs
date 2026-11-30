@@ -87,6 +87,7 @@ internal sealed partial class PilotEntosisStore
         }
         if (world.Set<SavedSovereigntyClaim>().Find(system) is { } claim && claim.HubId == hubId)
         {
+            SovereigntyStore.RecordOwnershipChange(world, system, null, claim.AllianceId, at);
             world.Remove(claim);
         }
         if (world.Set<SavedSovereigntyHub>().Find(system) is { } hub && hub.HubId == hubId)

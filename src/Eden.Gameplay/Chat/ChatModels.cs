@@ -13,6 +13,7 @@ public enum ChatRoomKind
     Fleet,
     Alliance,
     Militia,
+    Help,
 }
 
 public sealed record ChatRoom(ChatRoomKind Kind, long Id);
@@ -30,7 +31,17 @@ public sealed record ChatPilot(
     MilitiaFaction? WarFaction = null
 );
 
-public sealed record ChatRoomInfo(ChatRoom Room, string Name, long? OwnerId = null);
+public sealed record ChatRoomInfo(ChatRoom Room, string Name, long? OwnerId = null)
+{
+    public int? PublicOccupantCount { get; init; }
+}
+
+public enum ChatInviteDeclineReason
+{
+    Rejected,
+    Blocked,
+    RejectedAndBlocked,
+}
 
 public abstract record ChatEvent
 {
@@ -43,6 +54,8 @@ public abstract record ChatEvent
     public sealed record Subject(ChatRoom Room, string Text) : ChatEvent;
 
     public sealed record Invitation(ChatRoom Room, ChatPilot Sender) : ChatEvent;
+
+    public sealed record InvitationDeclined(ChatRoom Room, ChatPilot Sender, ChatInviteDeclineReason Reason) : ChatEvent;
 
     public sealed record Closed : ChatEvent;
 }

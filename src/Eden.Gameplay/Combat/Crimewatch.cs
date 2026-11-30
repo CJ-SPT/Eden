@@ -68,6 +68,7 @@ public interface IPilotCrimewatch
     void CheckTravel(long pilotId, CrimewatchTravel action, int? destinationSystemId = null);
     void Connect(long pilotId);
     void Disconnect(long pilotId, long shipId);
+    bool TryCompleteSafeLogoff(long pilotId, long shipId, int systemId);
     IReadOnlyList<LoggedOffPilot> LoggedOff(int systemId);
 }
 

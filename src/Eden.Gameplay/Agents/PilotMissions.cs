@@ -224,6 +224,7 @@ public sealed record MissionGate(long Id, SpacePosition Position, float Radius, 
 
 public interface IPilotMissions
 {
+    IReadOnlyList<int> PlausibleMissionIds(long agentId);
     IReadOnlySet<long> CompletedCareerAgents(long pilotId, IReadOnlySet<long> agentIds);
     IReadOnlyList<long> AvailableEventAgents(long pilotId, IReadOnlySet<long> agentIds);
     IReadOnlyList<EpicArcProgress> ArcStatus(long pilotId) => [];

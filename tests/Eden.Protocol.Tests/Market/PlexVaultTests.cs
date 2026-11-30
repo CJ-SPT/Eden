@@ -59,6 +59,14 @@ public sealed partial class PlexVaultTests
         Assert.Equal(800, Balance(gateway, AccountId));
         Assert.Equal(0, Balance(gateway, OtherAccount));
         Assert.Equal(0, Balance(gateway, null));
+        Assert.Equal(8L, Reply(client.Call("get_account_balance", ["PLX"], "vaultManager")));
+        Assert.Equal(0L, Reply(other.Call("get_account_balance", ["PLX"], "vaultManager")));
+        using (CourierServiceTests.Client beforeSelection = new(db, clock, AccountId))
+        {
+            Assert.Equal(8L, Reply(beforeSelection.Call("get_account_balance", ["PLX"], "vaultManager")));
+            Assert.IsType<PilotCallResult.Failure>(beforeSelection.Call("get_account_balance", ["PLX", OtherAccount], "vaultManager"));
+            Assert.IsType<PilotCallResult.Failure>(beforeSelection.Call("get_account_balance", ["ISK"], "vaultManager"));
+        }
         Assert.Equal(
             800,
             gateway.PlexBalanceNotice(AccountId, cursor)!.Payload.Unpack<BalanceChangedNotice>().Attributes.AmountTransferred.TotalInCents
@@ -84,6 +92,7 @@ public sealed partial class PlexVaultTests
         var notice = gateway.PlexBalanceNotice(AccountId, cursor)!.Payload.Unpack<BalanceChangedNotice>();
         Assert.Equal(-600, notice.Attributes.AmountTransferred.TotalInCents);
         Assert.Equal(200, notice.Attributes.ResultingBalance.TotalInCents);
+        Assert.Equal(2L, Reply(client.Call("get_account_balance", ["PLX"], "vaultManager")));
         await live.FlushAsync();
         db.Services.Dispose();
 

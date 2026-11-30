@@ -64,8 +64,12 @@ public sealed partial class AdministrationTests
         var draft = await client.GetFromJsonAsync<WorldConfigurationDraft>("/api/admin/world/setup-draft");
         Assert.NotNull(draft);
         Assert.True(draft.Settings.Capsuleers.EarnedPvpShips);
+        Assert.True(draft.Settings.Capsuleers.MilitiaPatrols);
         Assert.Equal(2m, Assert.Single(draft.AdjustedPrices, price => price.TypeId == 34).PriceIsk);
-        var custom = draft with { Settings = draft.Settings with { Capsuleers = draft.Settings.Capsuleers with { ActivePilotCap = 5 } } };
+        var custom = draft with
+        {
+            Settings = draft.Settings with { Capsuleers = draft.Settings.Capsuleers with { ActivePilotCap = 5, MilitiaPatrols = false } },
+        };
         using var noToken = await client.PostAsync("/api/admin/world/setup", SetupForm());
         Assert.Equal(HttpStatusCode.BadRequest, noToken.StatusCode);
         string token = AntiforgeryTokenFrom(page);
@@ -106,6 +110,7 @@ public sealed partial class AdministrationTests
         Assert.Equal("Corey", active.Author);
         Assert.Equal(5, active.Draft.Settings.Capsuleers.ActivePilotCap);
         Assert.True(database.Settings.Capsuleers.EarnedPvpShips);
+        Assert.False(database.Settings.Capsuleers.MilitiaPatrols);
         Assert.True(database.Settings.DevelopmentSupply.TestingGrants);
         Assert.False(database.Settings.DevelopmentSupply.TestingMarket);
         Assert.True(

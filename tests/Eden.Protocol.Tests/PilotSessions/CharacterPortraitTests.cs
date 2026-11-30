@@ -7,6 +7,8 @@ using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 using Eden.World.Catalog;
 using Eden.World.Characters;
+using Eden.World.Runtime;
+using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,6 +19,36 @@ public sealed class CharacterPortraitTests
 {
     private const long Pilot = 90000001;
     private const long Other = 90000002;
+
+    [Fact]
+    public void OwnPaperdollReadUsesCommittedAppearanceAndChecksCharacterOwnership()
+    {
+        using TestWorld db = new(liveWorld: true);
+        var appearance = Avatar(new() { ["appearance"] = new PaperDollRow(Row("AppearanceRow"), [0.375d]) });
+        using (var action = db.Services.GetRequiredService<LiveWorld>().Economy.Begin(TransactionParticipants.None))
+        {
+            action.Pilots.Find(Pilot)!.Appearance = AvatarWire.Encode(appearance);
+            action.Pilots.Find(Other)!.Appearance = AvatarWire.Encode(
+                Avatar(new() { ["appearance"] = new PaperDollRow(Row("AppearanceRow"), [0.75d]) })
+            );
+            action.Commit();
+        }
+        using var scope = db.Services.CreateScope();
+        using var context = Context(db);
+        var router = scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
+        Assert.False(context.Selected);
+        Assert.Equal(BlueMarshal.Encode(appearance), BlueMarshal.Encode(Reply(Read([Pilot]))));
+        Assert.IsType<PilotCallResult.Failure>(Read([Other]));
+        Assert.IsType<PilotCallResult.Failure>(Read([]));
+
+        context.Select(Assert.Single(context.Roster));
+        Assert.Equal(BlueMarshal.Encode(appearance), BlueMarshal.Encode(Reply(Read([Pilot]))));
+        Assert.IsType<PilotCallResult.Failure>(Read([Other]));
+        Assert.IsType<PilotCallResult.Failure>(Read([Pilot], new() { ["unexpected"] = true }));
+
+        PilotCallResult Read(object?[] args, Dictionary<string, object?>? keywords = null) =>
+            router.Call(context, "paperDollServer", "GetMyPaperDollData", BlueMarshal.Decode(BlueMarshal.Encode(args)), _ => { }, keywords);
+    }
 
     [Fact]
     public void PortraitBatchAndPublicProfileWorkBeforeSelectionAndAcrossAccountsAfterReopen()

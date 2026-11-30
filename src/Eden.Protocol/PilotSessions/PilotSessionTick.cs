@@ -1,10 +1,12 @@
 using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
+using Eden.Gameplay.Flight;
 using Eden.Gameplay.Mining;
 using Eden.Infrastructure.Diagnostics;
 using Eden.Infrastructure.Operations;
 using Eden.Protocol.Docking;
+using Eden.Protocol.Flight;
 using Eden.Protocol.Skills;
 
 namespace Eden.Protocol.PilotSessions;
@@ -26,7 +28,10 @@ internal sealed class PilotSessionTick(
     Eden.Gameplay.Sovereignty.IPilotEntosis? entosis = null,
     Eden.Protocol.FactionWarfare.FactionWarzoneUpdates? warzoneUpdates = null,
     ExpertSystemHandler? expertSystems = null,
-    Eden.Protocol.Exploration.IncursionAgencyMonitor? incursionAgency = null
+    Eden.Protocol.Exploration.IncursionAgencyMonitor? incursionAgency = null,
+    SafeLogoffHandler? safeLogoff = null,
+    IPilotLookup? pilots = null,
+    ShipSelfDestructHandler? selfDestruct = null
 )
 {
     public async Task AdvanceAsync(
@@ -130,6 +135,7 @@ internal sealed class PilotSessionTick(
             context.Notifications.Add(new Eden.Protocol.Exploration.WormholeJumpCancelled());
         }
         DockedPilot? beforeAttack = null;
+        long? safelyLoggedOff = null;
         using var destinationContext = context.Flight.UseSystem();
         void PrepareUpdates()
         {
@@ -175,6 +181,37 @@ internal sealed class PilotSessionTick(
                 beforeAttack = updates.Advance(context);
                 autoMining?.Advance(context, sessionTick: true);
             }
+            if (selfDestruct?.Advance(context) == true)
+            {
+                updates.ApplyPlayerDamage(context);
+            }
+            if (context.SafeLogoff is { } countdown && safeLogoff?.DeadlineReached(context) == true)
+            {
+                if (flight.TryCompleteSafeLogoff(countdown.TargetingWatch, StillEligibleForSafeLogoff))
+                {
+                    safelyLoggedOff = context.Pilot.PilotId;
+                    updates.Leave(context);
+                    context.LogOff();
+                    if (pilots is not null)
+                    {
+                        context.Roster = pilots.ListPilots(context.AccountId);
+                    }
+                }
+                else
+                {
+                    safeLogoff.Observe(context);
+                    SafeLogoffHandler.Cancel(context, SafeLogoffBlocker.Activity);
+                }
+            }
+            else
+            {
+                safeLogoff?.Observe(context);
+            }
+        }
+        bool StillEligibleForSafeLogoff()
+        {
+            safeLogoff!.Observe(context);
+            return context.SafeLogoff is not null;
         }
         if (handoff is not null)
         {
@@ -185,6 +222,13 @@ internal sealed class PilotSessionTick(
         else
         {
             PrepareUpdates();
+        }
+        if (safelyLoggedOff is long loggedOffPilot)
+        {
+            // Native activation owns the client-side session reset or process exit.
+            await output.WriteAsync(PilotSessionWire.Notification(accountId, clientId, new SafeLogoffActivated()));
+            (diagnostics?.Information ?? report)($"Safely logged off pilot {loggedOffPilot}.");
+            return;
         }
         if (previousControl != context.ControlledStructureId)
         {

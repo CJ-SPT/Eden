@@ -50,14 +50,18 @@ internal sealed record PilotSessionChange(
         PilotSessionWire.SessionChange(AccountId, ClientId, Pilot, Previous, ControlledStructureId, PreviousControlledStructureId);
 }
 
-internal sealed record AccountSessionState(long AccountId, long Roles = (long)PilotRole.Player) : BlueModel
+internal sealed record AccountSessionState(
+    long AccountId,
+    long Roles = (long)PilotRole.Player,
+    string LanguageId = SessionLanguage.DefaultId
+) : BlueModel
 {
     public override object ToBlue() =>
         new Dictionary<string, object?>
         {
             ["userid"] = AccountId,
             ["role"] = Roles,
-            ["languageID"] = "EN",
+            ["languageID"] = LanguageId,
             ["userType"] = 1,
         };
 }

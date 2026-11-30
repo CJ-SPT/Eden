@@ -53,7 +53,21 @@ internal sealed class BookmarkMonitor(IPilotBookmarks bookmarks, TimeProvider cl
         {
             context.Notifications.Add(new BookmarkAccessChangedNotification(levels));
         }
-        List<BookmarkFolderUpdate> updates = [];
+        var previousBookmarks = before.Bookmarks.ToDictionary(bookmark => bookmark.Id);
+        var currentIds = after.Bookmarks.Select(bookmark => bookmark.Id).ToHashSet();
+        // The client caches one row per bookmark ID. A cross-folder move must
+        // reach viewers of both folders as a single update.
+        List<BookmarkFolderUpdate> updates = after
+            .Bookmarks.Where(bookmark =>
+                previousBookmarks.TryGetValue(bookmark.Id, out var previous) && previous.FolderId != bookmark.FolderId
+            )
+            .GroupBy(bookmark => (Source: previousBookmarks[bookmark.Id].FolderId, Destination: bookmark.FolderId))
+            .Select(move => new BookmarkFolderUpdate(
+                move.Key.Source,
+                "bookmarksMoved",
+                new BookmarkMoveUpdate(move.Key.Source, move.Key.Destination, move.ToArray())
+            ))
+            .ToList();
         foreach (var folder in after.Folders.Where(f => f.IsActive))
         {
             if (before.Folders.SingleOrDefault(f => f.Id == folder.Id) is not { IsActive: true } oldFolder)
@@ -65,20 +79,19 @@ internal sealed class BookmarkMonitor(IPilotBookmarks bookmarks, TimeProvider cl
             {
                 updates.Add(new(id, "folderUpdated", new object?[] { new BlueUnicode(folder.Name), new BlueUnicode(folder.Description) }));
             }
-            var oldBookmarks = before.Bookmarks.Where(b => b.FolderId == id).ToDictionary(b => b.Id);
             var current = after.Bookmarks.Where(b => b.FolderId == id).ToArray();
-            var removed = oldBookmarks.Keys.Except(current.Select(b => b.Id)).ToArray();
+            var removed = before.Bookmarks.Where(b => b.FolderId == id && !currentIds.Contains(b.Id)).Select(b => b.Id).ToArray();
             if (removed.Length > 0)
             {
                 updates.Add(new(id, "bookmarksRemoved", new BlueList<long>(removed)));
             }
-            var added = current.Where(b => !oldBookmarks.ContainsKey(b.Id)).Select(b => new BookmarkReply(b)).ToArray();
+            var added = current.Where(b => !previousBookmarks.ContainsKey(b.Id)).Select(b => new BookmarkReply(b)).ToArray();
             if (added.Length > 0)
             {
                 updates.Add(new(id, "bookmarksAdded", new BlueList<BookmarkReply>(added)));
             }
             var changed = current
-                .Where(b => oldBookmarks.TryGetValue(b.Id, out var old) && old != b)
+                .Where(b => previousBookmarks.TryGetValue(b.Id, out var old) && old.FolderId == id && old != b)
                 .Select(b => new BookmarkReply(b))
                 .ToArray();
             if (changed.Length > 0)
@@ -114,6 +127,18 @@ internal sealed class BookmarkMonitor(IPilotBookmarks bookmarks, TimeProvider cl
 internal sealed record BookmarkFolderUpdate(long FolderId, string Kind, object? Value) : BlueModel
 {
     public override object ToBlue() => new object?[] { new object?[] { FolderId }, Kind, Value };
+}
+
+internal sealed record BookmarkMoveUpdate(long SourceFolderId, long DestinationFolderId, IReadOnlyList<PersonalBookmark> Bookmarks)
+    : BlueModel
+{
+    public override object ToBlue() =>
+        new object?[]
+        {
+            new BlueList<BookmarkReply>(Bookmarks.Select(bookmark => new BookmarkReply(bookmark)).ToArray()),
+            SourceFolderId,
+            DestinationFolderId,
+        };
 }
 
 internal sealed record BookmarkUpdatesNotification(IReadOnlyList<BookmarkFolderUpdate> Updates)

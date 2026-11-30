@@ -1,7 +1,9 @@
 using System.Globalization;
+using Eden.Gameplay.Flight;
 using Eden.Gameplay.Loot;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Docking;
+using Eden.Protocol.Flight;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 
@@ -53,6 +55,7 @@ internal sealed class JettisonHandler(ICargoJettison cargo, TimeProvider clock) 
             }
             if (result.Changes.Count > 0)
             {
+                SafeLogoffHandler.Cancel(context, SafeLogoffBlocker.Jettison);
                 foreach (var change in result.Changes)
                 {
                     InventoryChangesWire.NotifyItemChange(context, change);

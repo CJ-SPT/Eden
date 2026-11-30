@@ -336,7 +336,7 @@ internal sealed partial class WreckStore
             throw new InvalidDataException("The lost ship has no supported catalog wreck.");
         }
         var position = ship.Position ?? throw new InvalidDataException("A destroyed ship must be in space.");
-        NaniteRepairPersistence.BeforeShipLoss(world, catalog, ship.Id, now);
+        PreparePlayerLoadoutLoss(world, catalog, ship.Id, now, items);
         var wreck = world
             .Set<WorldWreck>()
             .Add(
@@ -361,8 +361,6 @@ internal sealed partial class WreckStore
         // Surviving modules retain their singleton identity but are loose,
         // offline cargo. The old hull's cooldowns must not follow them.
         Eden.World.Information.SalvagePersistence.Seed(catalog, wreck);
-        var ids = items.Select(i => i.Id).ToArray();
-        world.RemoveRange(world.Set<ModuleCooldown>().Where(c => Enumerable.Contains(ids, c.ModuleId)));
         foreach (var item in items)
         {
             if (survivors.Contains(item.Id))
@@ -377,5 +375,30 @@ internal sealed partial class WreckStore
             }
         }
         return wreck;
+    }
+
+    internal static void DestroyPlayerLoadout(
+        WorldAction world,
+        CatalogDbContext catalog,
+        long shipId,
+        long now,
+        IReadOnlyList<OwnedItem> items
+    )
+    {
+        PreparePlayerLoadoutLoss(world, catalog, shipId, now, items);
+        world.RemoveRange(items);
+    }
+
+    private static void PreparePlayerLoadoutLoss(
+        WorldAction world,
+        CatalogDbContext catalog,
+        long shipId,
+        long now,
+        IReadOnlyList<OwnedItem> items
+    )
+    {
+        NaniteRepairPersistence.BeforeShipLoss(world, catalog, shipId, now);
+        var ids = items.Select(i => i.Id).ToArray();
+        world.RemoveRange(world.Set<ModuleCooldown>().Where(c => Enumerable.Contains(ids, c.ModuleId)));
     }
 }

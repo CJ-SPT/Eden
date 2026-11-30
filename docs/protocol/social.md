@@ -8,6 +8,8 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Help and Rookie Help chat](#help-and-rookie-help-chat)
+- [Chat invitation declines](#chat-invitation-declines)
 - [Logout session role-mask clearing, November 29, 2026](#logout-session-role-mask-clearing-november-29-2026)
 - [Calendar invite retention and retired mail participants](#calendar-invite-retention-and-retired-mail-participants)
 - [Corporation calendar events](#corporation-calendar-events)
@@ -30,6 +32,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Contact notification CSPA](#contact-notification-cspa)
 - [Persistent notification inbox and contact messages](#persistent-notification-inbox-and-contact-messages)
 - [Persistent mailing lists](#persistent-mailing-lists)
+- [Mailing-list folders after mail synchronization](#mailing-list-folders-after-mail-synchronization)
 - [Mailing-list organization access](#mailing-list-organization-access)
 - [Live organization mail and mailbox selection](#live-organization-mail-and-mailbox-selection)
 - [Mail arrival notification arity](#mail-arrival-notification-arity)
@@ -38,6 +41,67 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Persistent personal EVE Mail](#persistent-personal-eve-mail)
 - [Station guests, November 4, 2026](#station-guests-november-4-2026)
 
+
+## Help and Rookie Help chat
+
+Build **3662168** `xmppchatclient/xmppchatsvc.py` lines 997–1011 sends `XmppChatMgr.GetHelpChannel()` or
+`GetHelpChannel(languageID)` and `GetRookieChannel()`. The client uses each returned string as a bare channel name.
+The Help window uses the default lookup at `eve/client/script/ui/shared/neocom/help.py` lines 125–132.
+Eden uses the connection's language for the default lookup and accepts the explicit language override. The IDs in
+`langutils/langconst.py` lines 55–72 give distinct English, German, French, Japanese, Korean, and Russian Help rooms.
+Spanish, Chinese, and languages without a dedicated room use English Help. Rookie Help is available for manual join
+to any selected pilot in Eden. The client uses its own `ROLE_NEWBIE` check for automatic Rookie Help join at login.
+
+All seven fixed rooms accept native XMPP joins and use the ordinary chat membership and message flow.
+The `forme` conference discovery query lists their `system_263238_<messageID>` addresses, and `byname/` can find
+their display names or room IDs. Help items carry an empty `name` so the client uses its own translated labels.
+Room information exposes occupancy before joining. `xmppchatsvc.py` lines 910–975 and 1322–1324 and
+`xmppchatclient/xmppchatchannels.py` lines 110–126 show the discovery requests and numeric label handling.
+
+The pinned archive SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+EVE.js 261108.1 `xmppChatMgrService.js` lines 174–193 (SHA-256 prefix `9d976fd0b8ae`) and
+`staticChannelContracts.js` (SHA-256 prefix `c56748ecdc72`) corroborate the fixed addresses and scalar replies.
+The build 3662168 catalog confirms the English group and room labels for those message IDs.
+[EVE University Help channel overview](https://wiki.eveuniversity.org/Getting_Started_In_EVE_Online#Chat_channels)
+
+**Automated validation.** `NativeHelpRoutesUseConnectionLocaleAndOptionalOverride`,
+`PublicHelpRoomsReuseDiscoveryMembershipAndMessageIsolation`, and `NativeHelpDirectoryAndRoomsSupportCrossSystemChatOverTls`
+passed in 15.88 seconds. They cover locale changes, discovery, name lookup, the nonmember occupant count, rejection
+of unknown room IDs, and cross-system messages in French Help and Rookie Help over loopback TLS.
+The combined chat, localization, stream deadline, character logoff, host registration, and fleet chat revocation
+filter passed 84 cases in 38.71 seconds.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Open Help with French selected. Join Rookie Help from the channel browser with a second pilot.
+
+## Chat invitation declines
+
+Build **3662168** sends a mediated XMPP decline to the room, with the inviter in the `decline` element's `to`
+attribute and a `reason` of `rejected`, `blocked`, or `rejected_and_blocked`. The receiving client reads the room
+address, the decliner in the element's `from` attribute, and the reason. It clears the pending invitation, closes
+its pending private chat window, and displays the matching message. See `xmpp/xmppConnection.py` lines 304–308,
+`chatutil/__init__.py` lines 48–55 and 92–113, and `xmppchatclient/xmppchatsvc.py` lines 570–624.
+
+Eden matches the reply to a pending invitation and derives the decliner from the authenticated chat connection.
+The response uses the original room address and goes to the inviter. Joining the room, leaving as the inviter,
+and disconnecting retire the corresponding pending invitations.
+
+The local decompilation report identifies the stock `code.ccp` SHA-256 as
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368` and the decompiler as uncompyle6 3.9.3.
+EVE.js 261108.1 `xmppStubServer.js` lines 2827–2844 (SHA-256 prefix `9058203c0dc4`) corroborates the response envelope.
+[EVE University chat settings](https://wiki.eveuniversity.org/Game_Settings#Chat)
+
+**Automated validation.** `FullyQualifiedName=Eden.Protocol.Tests.Chat.XmppChatTests.PrivateInvitationDeclinesUseNativeAddressesAndReasons`
+passed all three cases in 6.89 seconds over loopback TLS. The combined chat, stream deadline, character logoff, and
+fleet chat revocation filter passed 75 tests in 13 seconds. World tests cover an unmatched or repeated decline,
+re-invitation, and retiring invitations on join, leave, and reconnection.
+The solution build, .NET style, line width, and both Python policy suites passed. The root CSharpier scan encountered
+six unformatted NuGet XML files in an ignored `.artifacts` cache. CSharpier passed when scoped to tracked paths.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Decline a private conversation in the client and have the inviter try again.
 
 ## Calendar invite retention and retired mail participants
 
@@ -721,6 +785,20 @@ Reference: unchanged `code.ccp` SHA-256 **37FB2AF4FA0EC5C8FA320F34CD28C8B7DBF491
 **Live acceptance.** Not performed; agent client testing is disabled.
 
 **Optional maintainer checks.** Create/join a list and exchange a broadcast between disposable pilots; use roles and allow/block/welcome controls; reconnect and inspect historic list mail, labels and alerts. Native rendering, input and list-cache presentation remain unverified.
+
+### Mailing-list folders after mail synchronization
+
+Build **3662168** `eve/client/script/ui/services/mail/mailSvc.py` copies `toListID` from synchronized and refetched mail
+headers at lines 165 and 196–203. The mailing-list folder compares that value to its numeric list ID at line 543, and
+unread counters use the same value as a lookup key. The client also compares the value to the automated sender ID to
+display the list name for welcome mail. The original archive bytecode confirms the header reads and the comparisons.
+The archive SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+
+`mailMgr.SyncMail` and `GetMailHeaders` now return the saved list ID as a Python integer, matching live mail notifications
+and EVE.js **261108.1** `server/src/services/mail/mailMgrService.js`, SHA-256 prefix `cf0491958c10`.
+`NativeCreateJoinWelcomeAndBroadcastUseTheActualListAndMailWireShapes` round-trips both reads and the live notification.
+For headers the client cached before this fix, its built-in **Clear Mail Cache** action fetches the corrected headers
+on the next synchronization. [EVE University EVE Mail and cache reference](https://wiki.eveuniversity.org/EVE_Mail)
 
 ### Mailing list organization access
 

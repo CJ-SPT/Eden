@@ -3,11 +3,13 @@ using Eden.Gameplay.Ammunition;
 using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Exploration;
+using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Loot;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Ammunition;
 using Eden.Protocol.Corporations;
+using Eden.Protocol.Flight;
 using Eden.Protocol.PilotSessions;
 
 namespace Eden.Protocol.Docking;
@@ -174,6 +176,10 @@ internal sealed class InventoryTransfers(
                 }
             }
             var changes = TransferItems(context, request, destination, looting);
+            if (looting && changes.Count > 0)
+            {
+                SafeLogoffHandler.Cancel(context, SafeLogoffBlocker.CargoScooped);
+            }
             var currentMagazines = ammunition.Read(context.Pilot.PilotId, context.Pilot.ShipId).ToDictionary(m => m.ModuleId);
             var changedMagazines = previousMagazines
                 .Where(m => !currentMagazines.TryGetValue(m.ModuleId, out var current) || m != current)
