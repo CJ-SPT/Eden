@@ -255,6 +255,25 @@ public sealed class PassiveFittingTests
     }
 
     [Fact]
+    public void SpecializedImplantGroupAppliesCatalogDogmaInColdAndResidentFits()
+    {
+        using Fixture f = new();
+        AddImplantProfiles(f.CatalogPath);
+        long miner = f.Fit(482);
+        var fitted = f.Inventory.List(f.PilotId, f.ShipId).Single(i => i.Id == miner);
+        double basis = f.Fitting.ModuleAttributes(f.PilotId, fitted)[DogmaAttributeId.MiningAmount];
+        long item = f.Grant(900004);
+        var implants = f.Db.Services.GetRequiredService<IPilotImplants>();
+
+        var installed = Assert.Single(implants.Install(f.PilotId, item).Snapshot.Implants);
+
+        Assert.Equal(900004, installed.Profile.TypeId);
+        Assert.Equal(basis * 1.1, f.Fitting.ModuleAttributes(f.PilotId, fitted)[DogmaAttributeId.MiningAmount], 8);
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        Assert.Equal(basis * 1.1, f.Fitting.ModuleAttributes(f.PilotId, fitted)[DogmaAttributeId.MiningAmount], 8);
+    }
+
+    [Fact]
     public void UnsupportedImplantEffectIsRejectedWithoutConsumingInventory()
     {
         using Fixture f = new();
@@ -285,6 +304,17 @@ public sealed class PassiveFittingTests
                 }
             );
         }
+        if (catalog.Set<ItemGroup>().Find(738) is null)
+        {
+            catalog.Add(
+                new ItemGroup
+                {
+                    Id = 738,
+                    CategoryId = (int)InventoryCategory.Implant,
+                    Name = "Cyber Armor",
+                }
+            );
+        }
         foreach (int id in new[] { 331, 434, 838 }.Where(id => catalog.Set<DogmaAttribute>().Find(id) is null))
         {
             catalog.Add(new DogmaAttribute { Id = id, Name = $"implant-{id}" });
@@ -293,6 +323,7 @@ public sealed class PassiveFittingTests
         AddType(900001, "Mining hardwiring", 6, 434, 10, 910001);
         AddType(900002, "Set implant", 7, 838, 1.5, 910002);
         AddType(900003, "Unsupported implant", 8, 434, 10, 910003);
+        AddType(900004, "Specialized mining implant", 8, 434, 10, 910004, 738);
         AddEffect(
             910001,
             new
@@ -337,15 +368,35 @@ public sealed class PassiveFittingTests
                 operation = (int)DogmaOperation.PostPercent,
             }
         );
+        AddEffect(
+            910004,
+            new
+            {
+                domain = "shipID",
+                func = "LocationRequiredSkillModifier",
+                modifiedAttributeID = (int)DogmaAttributeId.MiningAmount,
+                modifyingAttributeID = 434,
+                operation = (int)DogmaOperation.PostPercent,
+                skillTypeID = 3386,
+            }
+        );
         catalog.SaveChanges();
 
-        void AddType(int typeId, string name, int slot, int sourceAttribute, double sourceValue, int effectId)
+        void AddType(
+            int typeId,
+            string name,
+            int slot,
+            int sourceAttribute,
+            double sourceValue,
+            int effectId,
+            int groupId = ImplantRules.CyberimplantGroup
+        )
         {
             catalog.Add(
                 new ItemType
                 {
                     Id = typeId,
-                    GroupId = ImplantRules.CyberimplantGroup,
+                    GroupId = groupId,
                     Name = name,
                 }
             );

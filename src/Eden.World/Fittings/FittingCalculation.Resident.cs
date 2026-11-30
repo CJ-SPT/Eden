@@ -106,7 +106,7 @@ internal sealed partial record FittingCalculation
         var locations = modules.Concat(charges).ToArray();
         var implants = PilotImplantStore
             .ActiveImplants(world, pilot.Id)
-            .Where(i => catalog.FittingType(i.TypeId)?.GroupId == ImplantRules.CyberimplantGroup)
+            .Where(i => catalog.FittingType(i.TypeId) is { } type && type.GroupId != ImplantRules.LearningGroup)
             .ToArray();
         var implantAttributes = implants
             .Select(i => i.TypeId)

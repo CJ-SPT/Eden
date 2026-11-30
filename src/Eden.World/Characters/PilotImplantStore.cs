@@ -59,12 +59,7 @@ internal sealed class PilotImplantStore(WorldDatabase database, PilotTrainingSto
     {
         var type = catalog.Read(CatalogData.Client.Types, (long)item.TypeId);
         var effects = catalog.Read(CatalogData.Client.Typedogma, (long)item.TypeId)?.DogmaEffects;
-        if (
-            item.CategoryId != (int)InventoryCategory.Implant
-            || item.GroupId is not (ImplantRules.LearningGroup or ImplantRules.CyberimplantGroup)
-            || type?.Published != 1
-            || effects is null
-        )
+        if (item.CategoryId != (int)InventoryCategory.Implant || type?.Published != 1 || effects is null)
         {
             throw new InvalidDataException("Only published implants with a supported effect profile can be installed.");
         }
@@ -103,7 +98,7 @@ internal sealed class PilotImplantStore(WorldDatabase database, PilotTrainingSto
         {
             throw new InvalidDataException("Invalid learning implant profile.");
         }
-        if (item.GroupId == ImplantRules.CyberimplantGroup && !ImplantCatalog.Supported(catalog, item.TypeId, attributes))
+        if (item.GroupId != ImplantRules.LearningGroup && !ImplantCatalog.Supported(catalog, item.TypeId, attributes))
         {
             throw new InvalidDataException("This implant has unsupported dogma effects.");
         }
