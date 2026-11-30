@@ -304,6 +304,9 @@ saved medical home, and the bridge reply preserves the client's three-part tuple
 read the world's sovereignty claims. [Map startup](protocol/navigation.md#native-map-startup) ·
 [Home-station marker](protocol/navigation.md#map-home-station-row) · [Alliance Systems window](protocol/sovereignty.md#alliance-systems-window)
 
+The Star Map's sovereignty change filters show recorded claims and losses, including hub losses during alliance dissolution.
+[Recent sovereignty changes](protocol/sovereignty.md#recent-sovereignty-changes)
+
 Alliance dissolution clears sovereignty claims and destroys their hubs at downtime. The cleared territory persists
 through checkpoints and restart. [Alliance dissolution](protocol/sovereignty.md#sovereignty-cleanup-on-alliance-dissolution)
 

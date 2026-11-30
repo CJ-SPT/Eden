@@ -347,6 +347,7 @@ internal sealed partial class ResidentEconomy
         _listHeads.Clear();
         _industryMapHistory.Clear();
         _industryMapCosts = null;
+        _sovereigntyOwnershipChanges = null;
         foreach (var table in _tables.Values)
         {
             using var phase = SessionPerformance.Phase($"resident.load.{table.Name}");

@@ -19,6 +19,12 @@ internal sealed class SovereigntyHandler(IPilotEntosis entosis, ISovereignty sov
         Dictionary<string, object?>? keywords = null
     )
     {
+        if ((service, method) is ("map", "GetRecentSovActivity"))
+        {
+            return args.Length == 0 && keywords is not { Count: > 0 }
+                ? new SovereigntyOwnershipChangesReply(sovereignty.RecentOwnershipChanges())
+                : new PilotCallResult.Failure("Sovereignty changes do not accept arguments.");
+        }
         if ((service, method) is ("map", "GetCurrentSovData" or "GetConstellationLPData"))
         {
             if (args is not [long and > 0 and <= int.MaxValue and var locationId] || keywords is { Count: > 0 })
@@ -78,6 +84,21 @@ internal sealed class SovereigntyHandler(IPilotEntosis entosis, ISovereignty sov
             _ => PilotCallResult.None,
         };
     }
+}
+
+internal sealed record SovereigntyOwnershipChangesReply(IReadOnlyList<SovereigntyOwnershipChange> Changes) : BlueModel
+{
+    public override object ToBlue() =>
+        new CompatibilityRowset(
+            ["solarSystemID", "ownerID", "oldOwnerID", "stationID", "changeTime"],
+            Changes.Select(change => new SovereigntyOwnershipChangeRow(change)).ToArray()
+        ).ToBlue();
+}
+
+internal sealed record SovereigntyOwnershipChangeRow(SovereigntyOwnershipChange Change) : BlueModel
+{
+    // The pinned gain/loss filters require Python None in stationID for a system event.
+    public override object ToBlue() => new object?[] { Change.SystemId, Change.OwnerId, Change.OldOwnerId, null, Change.ChangedAt };
 }
 
 internal sealed record SovereigntyMapReply(IReadOnlyList<SovereigntyMapSystem> Systems) : BlueModel

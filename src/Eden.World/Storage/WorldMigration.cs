@@ -12,6 +12,7 @@ using Eden.World.Loot;
 using Eden.World.Market;
 using Eden.World.Mining;
 using Eden.World.Repair;
+using Eden.World.Sovereignty;
 using Eden.World.Storage.Migrations;
 using Eden.World.Structures;
 using Eden.World.Thermal;
@@ -21,7 +22,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = PersonalMarketSchema.OrderHistoryVersion;
+    internal const int CurrentVersion = SovereigntyOwnershipHistorySchema.Version;
 
     public static void Open(
         WorldDbContext world,
@@ -237,6 +238,7 @@ internal static class WorldMigration
         }
         Eden.World.Alliances.AllianceSocialSchema.Upgrade(world);
         Eden.World.Sovereignty.SovereigntySchema.Upgrade(world);
+        SovereigntyOwnershipHistorySchema.Upgrade(world);
         Eden.World.Sovereignty.SovereigntySchema.UpgradeCapture(world, version);
         Eden.World.Sovereignty.SovereigntyWarfareSchema.Upgrade(world);
         Eden.World.Sovereignty.SovereigntyActivitySchema.Upgrade(world, version);

@@ -5,6 +5,7 @@ using Eden.Gameplay.Sovereignty;
 using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
 using Eden.World.Runtime;
+using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
 
 namespace Eden.World.Sovereignty;
@@ -43,6 +44,20 @@ internal sealed class SovereigntyStore(WorldDatabase database) : ISovereignty
         );
 
     public SovereigntySystem? System(int systemId) => System(database.Catalog, systemId);
+
+    public IReadOnlyList<SovereigntyOwnershipChange> RecentOwnershipChanges() => Resident.Economy.RecentSovereigntyOwnershipChanges();
+
+    internal static void RecordOwnershipChange(WorldAction world, int system, int? owner, int? oldOwner, long changedAt) =>
+        world.Add(
+            new SavedSovereigntyOwnershipChange
+            {
+                Id = world.Next(SovereigntyOwnershipHistorySchema.Table),
+                SystemId = system,
+                OwnerId = owner,
+                OldOwnerId = oldOwner,
+                ChangedAt = changedAt,
+            }
+        );
 
     public IReadOnlyList<SovereigntyMapSystem> CurrentMapData(int locationId)
     {

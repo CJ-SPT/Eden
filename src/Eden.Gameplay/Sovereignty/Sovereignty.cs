@@ -6,6 +6,8 @@ public sealed record SovereigntySystem(int SystemId, int RegionId, double Securi
 
 public sealed record SovereigntyMapSystem(int SystemId, int ConstellationId, int RegionId, SovereigntyClaim? Claim);
 
+public sealed record SovereigntyOwnershipChange(int SystemId, int? OwnerId, int? OldOwnerId, long ChangedAt);
+
 public sealed record SovereigntyIndices(int Military, int Industrial, int Strategic);
 
 public interface ISovereignty
@@ -14,6 +16,7 @@ public interface ISovereignty
     IReadOnlyList<SovereigntyClaim> List(int allianceId);
     SovereigntySystem? System(int systemId);
     IReadOnlyList<SovereigntyMapSystem> CurrentMapData(int locationId);
+    IReadOnlyList<SovereigntyOwnershipChange> RecentOwnershipChanges();
 }
 
 public static class SovereigntyRules

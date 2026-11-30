@@ -1163,6 +1163,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Sovereignty
 
+- [Recent sovereignty changes](protocol/sovereignty.md#recent-sovereignty-changes)
 - [Current sovereignty map data](protocol/sovereignty.md#current-sovereignty-map-data)
 - [Local Skyhook and resource system resolution](protocol/sovereignty.md#local-skyhook-and-resource-system-resolution)
 - [Sovereignty hub custody after corporation departure](protocol/sovereignty.md#sovereignty-hub-custody-after-corporation-departure)

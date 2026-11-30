@@ -1,11 +1,15 @@
 using Eden.Data.World.Sovereignty;
+using Eden.Gameplay.Alliances;
 using Eden.Gameplay.Flight;
+using Eden.Gameplay.Sovereignty;
 using Eden.Infrastructure.Diagnostics;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 using Eden.Protocol.Tests.PilotSessions;
 using Eden.Protocol.Tests.Sovereignty;
+using Eden.Server;
 using Eden.World.Storage;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Eden.Protocol.Tests.Maps;
@@ -14,6 +18,97 @@ public sealed class SovereigntyTests
 {
     private const long HomeSystemId = 30000142;
     private const long NullSecuritySystemId = 30003995; // C-7SBM in the build 3662168 catalog.
+
+    [Fact]
+    public async Task NativeRecentSovereigntyMapReportsClaimAndLossAcrossReopen()
+    {
+        using SovereigntyCaptureFixture fixture = new();
+        int alliance = fixture.AllianceId;
+        int system = SovereigntyCaptureFixture.SystemId;
+        SovereigntyOwnershipChange[] expected;
+        using (CorporationTestClient client = new(fixture.World, 1000002))
+        {
+            const string method = "GetRecentSovActivity";
+            Assert.Empty(Rows());
+            Assert.IsType<PilotCallResult.Failure>(client.CallService("map", method, [NullSecuritySystemId]));
+            Assert.IsType<PilotCallResult.Failure>(client.CallService("map", method, [], new() { ["systemID"] = NullSecuritySystemId }));
+
+            _ = SovereigntyUpgradeTests.Claim(fixture);
+            var claim = Assert.IsType<SovereigntyClaim>(fixture.Claims.Read(system));
+            object?[] gain = [(long)system, (long)alliance, null, null, claim.ClaimedAt];
+            Assert.Equal(gain, Assert.Single(Rows()));
+
+            var membership = fixture.World.Services.GetRequiredService<IAllianceMembership>();
+            long closing = AllianceBillingRules.NextDowntime(fixture.Clock.Now);
+            membership.Remove(SovereigntyCaptureFixture.PilotId, fixture.CorporationId);
+            fixture.Clock.AdvanceWallTime(TimeSpan.FromTicks(closing - fixture.Clock.Now - 1));
+            membership.Advance();
+            Assert.Equal(gain, Assert.Single(Rows()));
+
+            fixture.Clock.AdvanceWallTime(TimeSpan.FromTicks(1));
+            membership.Advance();
+            Assert.Null(fixture.Claims.Read(system));
+            using (var metrics = SessionPerformance.Begin("warm sovereignty map ownership history", _ => { }, force: true)!)
+            {
+                Assert.Collection(
+                    Rows(),
+                    loss => Assert.Equal(new object?[] { (long)system, null, (long)alliance, null, closing }, loss),
+                    row => Assert.Equal(gain, row)
+                );
+                Assert.Equal(0, metrics.Commands);
+                Assert.Equal(0, metrics.Connections);
+            }
+            var ownerTable = BlueRead.Tuple(
+                Reply(client.CallService("config", "GetMultiOwnersEx", [new List<object?> { (long)alliance }])),
+                2
+            );
+            var owner = BlueRead.Tuple(Assert.Single(Assert.IsType<List<object?>>(ownerTable[1])), 5);
+            Assert.Equal((long)alliance, owner[0]);
+            Assert.Equal("Sovereignty Alpha", BlueMarshal.Text(owner[1]));
+            Assert.Equal((long)AllianceRules.AllianceTypeId, owner[2]);
+
+            client.Context.LogOff();
+            Assert.Same(PilotCallResult.Unsupported, client.CallService("map", method, []));
+            expected = [new(system, null, alliance, closing), new(system, alliance, null, claim.ClaimedAt)];
+
+            object?[][] Rows()
+            {
+                var rowset = Assert.IsType<BlueInstance>(Reply(client.CallService("map", method, [])));
+                Assert.Equal("eve.common.script.sys.rowset.Rowset", rowset.Name);
+                var fields = BlueRead.Fields(rowset.State);
+                string[] columns = ["solarSystemID", "ownerID", "oldOwnerID", "stationID", "changeTime"];
+                Assert.Equal(columns, Assert.IsType<List<object?>>(fields["header"]).Select(BlueMarshal.Text));
+                return Assert.IsType<List<object?>>(fields["lines"]).Select(row => BlueRead.Tuple(row, columns.Length)).ToArray();
+            }
+        }
+
+        await fixture.Live.FlushAsync();
+        fixture.World.Services.Dispose();
+        using var reopened = ServerServices.Build(new(fixture.World.Path), fixture.Clock, liveWorld: true);
+        Assert.Equal(expected, reopened.GetRequiredService<ISovereignty>().RecentOwnershipChanges());
+
+        static object? Reply(PilotCallResult result) =>
+            BlueMarshal.Decode(BlueMarshal.Encode(Assert.IsType<PilotCallResult.Success>(result).Reply));
+    }
+
+    [Fact]
+    public async Task RecentSovereigntyMapUpgradeKeepsOlderClaimsWithoutBackfillingHistory()
+    {
+        using SovereigntyCaptureFixture fixture = new();
+        _ = SovereigntyUpgradeTests.Claim(fixture);
+        var original = Assert.IsType<SovereigntyClaim>(fixture.Claims.Read(SovereigntyCaptureFixture.SystemId));
+        await fixture.Live.FlushAsync();
+        fixture.World.Services.Dispose();
+        using (WorldDbContext old = new(fixture.World.Path))
+        {
+            old.Database.ExecuteSqlRaw("DROP TABLE WorldSovereigntyOwnershipChange; PRAGMA user_version=244;");
+        }
+        WorldInitialization.Initialize(new(fixture.World.Path));
+        using var reopened = ServerServices.Build(new(fixture.World.Path), fixture.Clock, liveWorld: true);
+        var sovereignty = reopened.GetRequiredService<ISovereignty>();
+        Assert.Equal(original, sovereignty.Read(SovereigntyCaptureFixture.SystemId));
+        Assert.Empty(sovereignty.RecentOwnershipChanges());
+    }
 
     [Fact]
     public void NativeSovereigntyMapReadsIncludeUnclaimedSystemsAndCommittedClaimsAtEveryScope()

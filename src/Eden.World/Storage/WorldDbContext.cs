@@ -140,6 +140,7 @@ public sealed partial class WorldDbContext(string path) : DbContext
         Eden.World.Alliances.AllianceBillingSchema.Configure(model);
         Eden.World.Alliances.AllianceSocialSchema.Configure(model);
         Eden.World.Sovereignty.SovereigntySchema.Configure(model);
+        Eden.World.Sovereignty.SovereigntyOwnershipHistorySchema.Configure(model);
         Eden.World.Sovereignty.SovereigntyWarfareSchema.Configure(model);
         Eden.World.Sovereignty.SovereigntyActivitySchema.Configure(model);
         Eden.World.Sovereignty.SovereigntyResourceSchema.Configure(model);

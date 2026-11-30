@@ -978,6 +978,7 @@ internal sealed partial class ResidentEconomy
         RegisterCorporationRemovals();
         RegisterAlliances();
         RegisterSovereigntyClaim();
+        RegisterSovereigntyOwnershipChange();
         RegisterWarzoneOccupation();
         RegisterMilitiaEnlistment();
         RegisterMilitiaOrganizations();
