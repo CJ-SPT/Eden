@@ -1902,6 +1902,27 @@ EVE.js 261108.1 `services/ship/beyonceService.js` (SHA-256 prefix `5c13b78749bd`
 Its steering caller marks the owner's heading as locally predicted. Eden sends its usual authoritative heading update to
 the owner and observers. [EVE University manual piloting](https://wiki.eveuniversity.org/Manual_piloting)
 
+## Positional flight controls
+
+The selected pilot can use the client's positional movement picker (**Q** by default) to fly toward a point in space.
+The pinned client sends `beyonce.CmdGotoPoint(x, y, z)` after adding the current ego origin to the picked position.
+Eden now handles the three positional coordinates through the same sublight course used to approach a point bookmark.
+The ship slows as it approaches the destination. The server rejects nonfinite coordinates and keeps its existing flight
+and module restrictions. [EVE University manual piloting](https://wiki.eveuniversity.org/Manual_piloting)
+
+Evidence comes from the decompiled build **3662168** archive (SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`). In
+`eve/client/script/ui/inflight/positionalControl.py`, `_ConvertPositionToGlobalSpace` and `_MoveSelected`
+(lines 201–216, SHA-256 prefix `e4f4b1f6d55b`) construct the system coordinates. In
+`eve/client/script/ui/services/menuSvcExtras/movementFunctions.py`, `_Ship_GoToPoint` (lines 321–326,
+prefix `3f4d5b5d1ed3`) passes the three components to the bound ballpark. EVE.js **261108.1**
+`services/ship/beyonceService.js` (prefix `5c13b78749bd`) routes those components to its point navigation.
+Carbon uses the stored destination in `EvolveGoto` to compute homing thrust.
+[Carbon Destiny Ballpark.cpp, revision 27ee40b](https://github.com/carbonengine/destiny/blob/27ee40b38a563d29054b32f64c3ebc87fabaec1f/src/Ballpark.cpp)
+
+`PositionalNavigationHomesToTheAbsolutePoint` covers the bound request, the Destiny point, invalid coordinates and
+sublight arrival in a simulated flight session.
+
 ## Personal agent and corporation map filters
 
 November 29, 2026. Eden baseline `80ff0db5`, client build **3662168**.

@@ -351,6 +351,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Characters and skills
 
+- [Alpha skill queue activation errors](protocol/characters.md#alpha-skill-queue-activation-errors)
+
 - [Legacy owner and solar-system lookups](protocol/characters.md#legacy-owner-and-solar-system-lookups)
 - [Own appearance and QA account name](protocol/characters.md#own-appearance-and-qa-account-name)
 - [Fitting skill requirements](protocol/characters.md#fitting-skill-requirements)
@@ -535,6 +537,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - <a id="gameplay-rejection-dialogs-november-2-2026"></a>[Gameplay rejection dialogs, November 2, 2026](protocol/compatibility.md#gameplay-rejection-dialogs-november-2-2026)
 
 ### Cooperative fleets
+
+- [Fleet Finder standing refresh](protocol/fleets.md#fleet-finder-standing-refresh)
 
 - [Fleet departure and bridge notifications](protocol/fleets.md#fleet-departure-and-bridge-notifications)
 - [Individual fleet invitation CSPA](protocol/fleets.md#individual-fleet-invitation-cspa)
@@ -801,6 +805,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Mining, industry and markets
 
+- [Station and System market ask tuples](protocol/industry.md#station-and-system-market-ask-tuples)
+
 - [Facility tax reads](protocol/industry.md#facility-tax-reads)
 - [CONCORD exchange location](protocol/industry.md#concord-exchange-location)
 - [Market delivery and industry job corrections](protocol/industry.md#market-delivery-and-industry-job-corrections)
@@ -890,6 +896,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Client package retention](protocol/modding.md#client-package-retention--november-15-2026)
 
 ### Navigation and travel
+
+- [Positional flight controls](protocol/navigation.md#positional-flight-controls)
 
 - [Keyboard steering](protocol/navigation.md#keyboard-steering)
 - [Native solar-system faction read](protocol/navigation.md#native-solar-system-faction-read)

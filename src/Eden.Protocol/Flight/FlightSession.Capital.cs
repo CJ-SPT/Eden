@@ -33,6 +33,7 @@ internal sealed partial class FlightSession
                 or FlightCommand.AlignToBookmark
                 or FlightCommand.AlignToPoint
                 or FlightCommand.ApproachBookmark
+                or FlightCommand.GoToPoint
                 or FlightCommand.Follow
                 or FlightCommand.Speed
         && MobileSiege;

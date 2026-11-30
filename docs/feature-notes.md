@@ -156,6 +156,9 @@ Skill Catalogue shows virtual levels alongside permanent skill training. [Reside
 
 The admin site's **Progression → Skill training speed** sets the server rate for newly scheduled training after restart. The client uses that rate for new estimates and the saved timeline for scheduled levels. Pilots can pause and resume to apply the active rate to an existing queue while keeping earned progress. See the [skill training speed notes](protocol/characters.md#world-skill-training-speed-november-21-2026).
 
+At the Alpha training cap, the skill queue can show its limit message and save the edited queue paused.
+[Alpha skill queue activation errors](protocol/characters.md#alpha-skill-queue-activation-errors)
+
 The Character Sheet's **Attributes** tab now has saved neural attributes and remapping: 99 base points, 17–27 per attribute, one timed remap every 365 days, and two initial bonus remaps. Remapping preserves earned SP and recalculates the remaining training queue. The **Biography** tab supports Unicode text and formatting, saves through the client's autosave call, and retains each pilot's biography across restarts. These additions have automated coverage; native presentation and editing remain unverified. Implants, boosters and clone management remain separate work. See [attributes and biography](protocol/characters.md#character-sheet-attributes-and-biography-november-4-2026).
 
 Pilot **Show Info** has public-profile and corporation replies for another saved pilot, including a pilot on another account who is offline. The response includes saved identity, birth date and Unicode biography. The header supplies the militia field required before tab construction. Decorations includes medals the pilot chose to publish. Automated coverage checks native reply shapes, startup requests and saved-data reads. See [pilot Show Info startup](protocol/characters.md#pilot-show-info-header-and-tab-startup-follow-up-november-4-2026) and [corporation medals](protocol/corporations.md#corporation-medals).
@@ -228,6 +231,7 @@ applications. Fleet bosses can cap the roster and choose a default squad for ope
 last for the running server session. Reconnect grace, saved setups and geometric formations remain open.
 [Fleet recruitment controls](protocol/fleets.md#fleet-recruitment-limits-and-default-squads) ·
 [Fleet Finder](protocol/fleets.md#fleet-finder-advert-creation-november-15-2026) ·
+[Standing refresh](protocol/fleets.md#fleet-finder-standing-refresh) ·
 [Alliance adverts](protocol/alliances.md#shared-tools-and-affiliation-consumers--november-16-2026) ·
 [Militia fleet adverts](protocol/faction-warfare.md#organization-enlistment-and-militia-communications--november-20-2026)
 
@@ -263,6 +267,9 @@ Award notices reach the recipient's inbox even when the pilot is offline.
 [Medal award notifications](protocol/corporations.md#medal-award-notifications)
 
 ## Travel and navigation
+
+Pilots can use the **Q** movement picker to fly sublight toward a point in space.
+[Positional flight controls](protocol/navigation.md#positional-flight-controls)
 
 Focused Heavy Interdiction Cruiser scripts prevent combat capitals and Capital Industrial Ships from jumping through
 NPC stargates while the effect is active. Freighters, Jump Freighters and subcapitals can still jump under focused tackle.
@@ -436,6 +443,9 @@ Buy orders can accept fulfillment within a selected range. Visibility governs th
 [Remote personal order management](protocol/industry.md#remote-personal-order-management) ·
 [Procurement and Marketing](protocol/industry.md#procurement-and-marketing-at-remote-stations) ·
 [Ranged buy orders](protocol/industry.md#ranged-personal-buy-orders)
+
+The Regional Market's Station and System views can display local best asks.
+[Station and System market ask tuples](protocol/industry.md#station-and-system-market-ask-tuples)
 
 Immediate NPC-station purchases and Multibuy can use a corporation wallet. Traders with withdrawal access pay from the
 selected division, with goods collected from the seller station's Market Deliveries and each fill recorded in the

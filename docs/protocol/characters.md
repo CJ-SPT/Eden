@@ -15,6 +15,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Unclaimed achievement-reward read, November 29, 2026](#unclaimed-achievement-reward-read-november-29-2026)
 - [Character equipped-title gateway read, November 29, 2026](#character-equipped-title-gateway-read-november-29-2026)
 - [Docked progression items and skill queue refresh](#docked-progression-items-and-skill-queue-refresh)
+- [Alpha skill queue activation errors](#alpha-skill-queue-activation-errors)
 - [Clone jump station cache updates](#clone-jump-station-cache-updates)
 - [World skill training speed, November 21, 2026](#world-skill-training-speed-november-21-2026)
 - [Ship Tree recent-skill lookup, November 15, 2026](#ship-tree-recent-skill-lookup-november-15-2026)
@@ -159,6 +160,26 @@ covers the successful empty reply and malformed input.
 **Live acceptance.** Not performed; agent client testing is disabled.
 
 **Optional maintainer checks.** None.
+
+## Alpha skill queue activation errors
+
+Build **3662168** sends `SaveNewQueue(queueInfo, activate=activate)` from
+`eve/client/script/ui/services/skillQueueSvc.py` at lines 143–163. The client keeps the edit transaction open for
+`SkillInQueueRequiresOmegaCloneState` and `SkillInQueueOverAlphaSpTrainingSize`. In
+`eve/client/script/ui/skillPlan/skillQueuePanel/skillQueuePanelNew.py` at lines 319–341, the latter opens the Alpha
+training-limit message and retries the save with `activate=False`. The original archive bytecode confirms the call and
+both error names. The reconstructed `clonegrade/const.py` defines the limit as 5,000,000 skill points.
+
+Eden now returns these two named `UserError` replies from `@skills.SaveNewQueue`. The cap error carries a numeric
+`limit`; the Omega requirement carries an empty dictionary. The EVE.js **261108.1** comparison uses the same error
+names and payloads in `skills/training/skillQueueRuntime.js` (SHA-256 prefix `a78228e3ea5f`). The server applies
+its existing queue and clone-grade rules, so a dismissed activation can be saved as a paused queue.
+[EVE University skill training reference](https://wiki.eveuniversity.org/Skills_and_learning)
+
+The decompilation report and original archive match SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+`AlphaQueueActivationReturnsTheNativeErrorAndAllowsAPausedSave` covers both errors, the Blue payload, unchanged queue
+and history after a rejection, and a paused retry in the resident world.
 
 ## Docked progression items and skill queue refresh
 

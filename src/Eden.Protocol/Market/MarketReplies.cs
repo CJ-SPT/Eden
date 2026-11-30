@@ -34,19 +34,30 @@ internal sealed record MarketOrderRow(MarketOrder Order, int? Duration = null) :
 
 internal sealed record MarketBestAsks : BlueModel
 {
-    private static readonly ConditionalWeakTable<IReadOnlyList<MarketOrder>, MarketBestAsks> s_replies = new();
+    private static readonly ConditionalWeakTable<IReadOnlyList<MarketOrder>, MarketBestAsks> s_regionReplies = new();
+    private static readonly ConditionalWeakTable<IReadOnlyList<MarketOrder>, MarketBestAsks> s_localReplies = new();
     private readonly IReadOnlyList<MarketOrder> _orders;
+    private readonly bool _useTuples;
     private readonly Lazy<byte[]> _encoded;
 
-    private MarketBestAsks(IReadOnlyList<MarketOrder> orders)
+    private MarketBestAsks(IReadOnlyList<MarketOrder> orders, bool useTuples)
     {
         _orders = orders;
+        _useTuples = useTuples;
         _encoded = new(() => BlueMarshal.Encode(this));
     }
 
-    internal static MarketBestAsks Read(IReadOnlyList<MarketOrder> orders) => s_replies.GetValue(orders, static orders => new(orders));
+    internal static MarketBestAsks Read(IReadOnlyList<MarketOrder> orders, MarketScope scope) =>
+        scope == MarketScope.Region
+            ? s_regionReplies.GetValue(orders, static orders => new(orders, useTuples: false))
+            : s_localReplies.GetValue(orders, static orders => new(orders, useTuples: true));
 
-    public override object ToBlue() => _orders.ToDictionary(order => (long)order.TypeId, order => (object?)new MarketOrderRow(order));
+    // Build 3662168 passes station and system values to BestByOrder(*order).
+    public override object ToBlue() =>
+        _orders.ToDictionary(order => (long)order.TypeId, order => _useTuples ? LocalAsk(order) : (object?)new MarketOrderRow(order));
+
+    private static object?[] LocalAsk(MarketOrder order) =>
+        [(double)order.PriceCents / MarketDefinitions.CentsPerIsk, order.Remaining, order.TypeId, order.StationId];
 
     internal override byte[] EncodeReply() => _encoded.Value;
 }

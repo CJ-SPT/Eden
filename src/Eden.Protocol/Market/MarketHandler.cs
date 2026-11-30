@@ -161,7 +161,7 @@ internal sealed class MarketHandler(
                     var asks = market.BestAsks(context.Pilot.PilotId, scope);
                     using (Eden.Infrastructure.Diagnostics.SessionPerformance.Phase("market.summaryRows"))
                     {
-                        return MarketBestAsks.Read(asks);
+                        return MarketBestAsks.Read(asks, scope);
                     }
                 case "GetCharOrders" when args.Length == 0:
                     return Rows(personal.PersonalOrders(context.Pilot.PilotId));

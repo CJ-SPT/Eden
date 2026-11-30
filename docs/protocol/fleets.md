@@ -299,6 +299,28 @@ coverage additions. No full .NET suite was requested or run.
 **Optional maintainer checks.** Create and edit a corporation advert, inspect it from another pilot's finder,
 and apply once with approval enabled. Native rendering and interaction remain unverified.
 
+## Fleet Finder standing refresh
+
+In build **3662168**, changing a contact causes `fleetSvc.OnContactChange` to refresh the boss's registered
+advert. The decompiled `eve/client/script/parklife/fleetSvc.py` defines this callback at lines 1372–1374
+and builds the replacement dictionary at lines 1757–1789. The request at lines 2410–2414 carries
+`publicAllowedEntities`, `publicDisallowedEntities`, `membergroupsAllowedEntities` and
+`membergroupsDisallowedEntities`. At lines 948–956, the boss-change call builds a KeyVal with underscore field names.
+The timed refresh sends deltas under a third set of names defined by
+`evefleet/client/fleetFinder_allowedEntities.py`, lines 9–18.
+
+Eden previously used the boss-change field names for both replacement calls, clearing entity sets when the
+client refreshed after a contact change. The standing refresh now reads the native dictionary keys and
+continues to accept the older underscore fields. Finder visibility uses the replacement sets as soon as
+the update commits. The native dictionary regression verifies all four returned sets and confirms that an
+observer loses and regains visibility after two replacements.
+
+The decompiled source came from the build's original script archive, SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. Local EVE.js **261108.1**
+`server/src/services/fleets/fleetRuntime.js` also uses underscore names for both replacements
+(SHA-256 `494727d0f0793202bd9195c417fffc63cce499ea157890fc12981919be521b8f`).
+[EVE University reference for minimum-standing recruitment](https://wiki.eveuniversity.org/Fleet_interface#Fleet_advert)
+
 ## Fleet target tags, November 14, 2026
 
 The next evejs comparison found that Eden always published an empty `targetTags` map and did not handle

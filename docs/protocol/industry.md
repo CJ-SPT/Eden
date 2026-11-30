@@ -25,6 +25,24 @@ Validation covers the fractional rate under the committed policy, the native rep
 requests, another corporation's ID and unavailable structures. See the
 [route implementation validation](compatibility.md#fleet-facility-and-qa-state-reads).
 
+## Station and system market ask tuples
+
+Build 3662168 routes the Station and System market ranges through `marketProxy.GetStationAsks` and `GetSystemAsks`.
+`marketbase.py` lines 649–668 (in `eve/client/script/ui/shared/market`) passes each map value to
+`marketutil/__init__.py` lines 10–13, where `BestByOrder(*order)` expects four positional values. Eden now sends
+`(price, volRemaining, typeID, stationID)` for these two routes. The Region market reads named attributes, as the
+group page shows at `marketbase.py` lines 2071–2077. Both reply representations use the resident summary snapshot.
+
+The local decompilation report identifies the stock `code.ccp` SHA-256 as
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368` and the decompiler as uncompyle6 3.9.3.
+EVE.js 261108.1 confirms the local tuple field order in `marketProxyService.js` lines 342–349 and 6349–6428
+(SHA-256 `f457cb1b181ceb570a5fa346c718d71a7ce7b84b8734c88cee7f2546a8ce175b`). The tuple uses the existing
+Carbon Blue representation. [EVE University trading](https://wiki.eveuniversity.org/Trading) ·
+[Carbon Blue Marshal.cpp](https://github.com/carbonengine/blue/blob/af0d65b29f951260ea09140ca11adf5d40566997/src/Marshal.cpp#L1255-L1270)
+
+`StationAndSystemMarketSummariesReturnNativeAskTuples` exercises selected-pilot routing and round-trips populated
+station and system replies through Blue. The two scopes use different station and price values for the same type.
+
 ## Market delivery and industry job corrections
 
 - Station ask summaries now use the current NPC station while docked. Undocking clears the station summary while

@@ -75,6 +75,48 @@ public sealed partial class CooperativeFleetTests
         Assert.Empty(Assert.IsType<Dictionary<string, object?>>(observer.ServiceReply("fleetProxy", "GetAvailableFleetAds", [])));
     }
 
+    [Fact]
+    public void NativeFleetAdvertStandingRefreshReplacesEntitySetsAndUpdatesFinderVisibility()
+    {
+        using TestWorld world = new(liveWorld: true);
+        using FleetClient boss = new(world, 1000001);
+        using FleetClient observer = new(world, 1000002);
+        long fleet = boss.Create();
+        var data = AdvertData();
+        data["inviteScope"] = (long)FleetInviteScope.Public;
+        data["public_minStanding"] = 5.0;
+        data["public_allowedEntities"] = EntitySet(observer.PilotId);
+        boss.ServiceReply("fleetProxy", "AddFleetFinderAdvert", [data]);
+        Assert.Contains(
+            fleet,
+            Assert.IsType<Dictionary<long, object?>>(observer.ServiceReply("fleetProxy", "GetAvailableFleetAds", [])).Keys
+        );
+
+        Dictionary<string, object?> standings = new()
+        {
+            ["publicAllowedEntities"] = EntitySet(boss.PilotId),
+            ["publicDisallowedEntities"] = EntitySet(observer.PilotId),
+            ["membergroupsAllowedEntities"] = EntitySet(observer.PilotId),
+            ["membergroupsDisallowedEntities"] = EntitySet(boss.PilotId),
+        };
+        var updated = BlueRead.Fields(boss.ServiceReply("fleetProxy", "UpdateAdvertAllowedEntities", [standings]));
+        Assert.Equal(boss.PilotId, Assert.Single(Assert.IsType<HashSet<long>>(updated["public_allowedEntities"])));
+        Assert.Equal(observer.PilotId, Assert.Single(Assert.IsType<HashSet<long>>(updated["public_disallowedEntities"])));
+        Assert.Equal(observer.PilotId, Assert.Single(Assert.IsType<HashSet<long>>(updated["membergroups_allowedEntities"])));
+        Assert.Equal(boss.PilotId, Assert.Single(Assert.IsType<HashSet<long>>(updated["membergroups_disallowedEntities"])));
+        Assert.Empty(BlueRead.Fields(observer.ServiceReply("fleetProxy", "GetAvailableFleetAds", [])));
+
+        standings["publicAllowedEntities"] = EntitySet(observer.PilotId);
+        standings["publicDisallowedEntities"] = EntitySet();
+        boss.ServiceReply("fleetProxy", "UpdateAdvertAllowedEntities", [standings]);
+        Assert.Contains(
+            fleet,
+            Assert.IsType<Dictionary<long, object?>>(observer.ServiceReply("fleetProxy", "GetAvailableFleetAds", [])).Keys
+        );
+
+        static BlueConstructor EntitySet(params long[] ids) => new("__builtin__.set", [ids.Cast<object?>().ToList()]);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

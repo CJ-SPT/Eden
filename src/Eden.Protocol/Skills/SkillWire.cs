@@ -6,6 +6,11 @@ using Eden.Protocol.Serialization;
 
 namespace Eden.Protocol.Skills;
 
+internal sealed record AlphaTrainingLimitValues : BlueModel
+{
+    public override object ToBlue() => new Dictionary<string, object?> { ["limit"] = TrainingRules.MaximumAlphaPoints };
+}
+
 internal sealed record TrainedSkillReply(int TypeId, int? TrainedLevel, long? TrainedPoints, double Rank, int? VirtualLevel) : BlueModel
 {
     internal TrainedSkillReply(TrainedSkill skill, int? grantedLevel = null)
