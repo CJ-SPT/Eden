@@ -27,6 +27,7 @@ using Eden.World.Catalog;
 using Eden.World.Combat;
 using Eden.World.Combat.Npcs;
 using Eden.World.Docking;
+using Eden.World.Exploration;
 using Eden.World.Fittings;
 using Eden.World.Inventory;
 using Eden.World.Loot;
@@ -180,7 +181,8 @@ internal sealed partial class PilotInformationStore(
             targetId,
             effect switch
             {
-                DogmaEffect.CargoScan => FindCargoScanContainer(world, targetId)?.SystemId,
+                DogmaEffect.CargoScan => PirateExplorationStore.SiteContainerSystem(world, targetId)
+                    ?? FindCargoScanContainer(world, targetId)?.SystemId,
                 DogmaEffect.ShipScan => world.Structure(targetId)?.SystemId,
                 _ => null,
             }
@@ -199,7 +201,7 @@ internal sealed partial class PilotInformationStore(
     private bool CanTractor(WorldAction world, Pilot pilot, WorldWreck wreck, long now) =>
         SpaceLootRights.CanTake(world, pilot, wreck.SystemId, new(wreck.OwnerId, wreck.CorporationId, wreck.Abandoned), now, fleets);
 
-    private (double Accuracy, Pilot? Pilot, VacantShipContact? Vacant, SavedStructure? Structure, bool FieldContainer) CheckTarget(
+    private (double Accuracy, Pilot? Pilot, VacantShipContact? Vacant, SavedStructure? Structure, CargoScanContainer? Cargo) CheckTarget(
         WorldAction world,
         CatalogDbContext catalog,
         Pilot pilot,
@@ -215,7 +217,7 @@ internal sealed partial class PilotInformationStore(
         VacantShipContact? scannedVacant = null;
         int? scannedNpcType = null;
         SavedStructure? scannedStructure = null;
-        bool fieldContainer = false;
+        CargoScanContainer? scannedCargo = null;
         if (module.Effect is DogmaEffect.TractorBeam or DogmaEffect.Salvaging)
         {
             var wreck = world.Set<WorldWreck>().Find(targetId);
@@ -279,7 +281,7 @@ internal sealed partial class PilotInformationStore(
         }
         else if (
             module.Effect == DogmaEffect.CargoScan
-            && FindCargoScanContainer(world, targetId) is { } container
+            && FindCargoScanTarget(world, catalog, pilot, targetId, now) is { } container
             && container.SystemId == system
             && container.ExpiresAt > now
             && catalog.FittingType(container.TypeId) is { } containerType
@@ -287,7 +289,7 @@ internal sealed partial class PilotInformationStore(
         {
             targetPosition = LiveWorld.Find(database.Path)?.PublishedPosition(system, targetId) ?? container.Position;
             radius = containerType.Radius ?? 0;
-            fieldContainer = true;
+            scannedCargo = container;
         }
         else if (
             world.Set<WorldNpc>().Find(targetId) is { DestroyedAt: null, RetiredAt: null } npc
@@ -339,7 +341,7 @@ internal sealed partial class PilotInformationStore(
                 throw new InvalidDataException("The target ship is immune to cargo scanning.");
             }
         }
-        return (accuracy, scannedPilot, scannedVacant, scannedStructure, fieldContainer);
+        return (accuracy, scannedPilot, scannedVacant, scannedStructure, scannedCargo);
     }
 
     public InformationCompletion Complete(long pilotId, long moduleId, long expectedReadyAt, long now)
@@ -395,10 +397,10 @@ internal sealed partial class PilotInformationStore(
         InformationCompletion result = new();
         if (saved.Effect is DogmaEffect.CargoScan or DogmaEffect.ShipScan)
         {
-            var (accuracy, target, vacant, structure, fieldContainer) = CheckTarget(world, catalog, pilot, saved.TargetId, module, now);
+            var (accuracy, target, vacant, structure, container) = CheckTarget(world, catalog, pilot, saved.TargetId, module, now);
             if (saved.Effect == DogmaEffect.CargoScan)
             {
-                result = new(Cargo: ReadCargoScan(world, catalog, saved.TargetId, fieldContainer));
+                result = new(Cargo: ReadCargoScan(world, catalog, saved.TargetId, container));
             }
             else if (structure is not null)
             {

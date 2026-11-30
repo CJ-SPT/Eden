@@ -446,6 +446,8 @@ Directional scan can find deployed reusable containers, ejected Upwell Hangar Co
 Containers. [Directional scans for deployed cargo](protocol/information.md#directional-scans-for-deployed-cargo)
 Cargo scanners can inspect locked field containers and identify blueprint copies.
 [Cargo scans for field containers and blueprints](protocol/information.md#cargo-scans-for-field-containers-and-blueprints)
+They also preview exploration loot before a successful hack and show the remaining items after it.
+[Cargo scans preview exploration caches](protocol/information.md#cargo-scans-preview-exploration-caches)
 Released reusable cargo containers can be opened and scooped from space with their contents and settings intact.
 [Releasing reusable cargo containers](protocol/inventory.md#releasing-reusable-cargo-containers-from-space-loot)
 

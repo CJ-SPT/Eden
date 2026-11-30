@@ -1,3 +1,4 @@
+using Eden.Data.World.Characters;
 using Eden.Data.World.Contracts;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Loot;
@@ -5,6 +6,7 @@ using Eden.Data.World.Mining;
 using Eden.Data.World.Planetary;
 using Eden.Data.World.Structures;
 using Eden.Gameplay.Contracts;
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Information;
 using Eden.Gameplay.Inventory;
@@ -12,6 +14,7 @@ using Eden.Gameplay.Loot;
 using Eden.Gameplay.Planetary;
 using Eden.Gameplay.Structures;
 using Eden.World.Catalog;
+using Eden.World.Exploration;
 using Eden.World.Inventory;
 using Eden.World.Runtime.Economy;
 
@@ -23,7 +26,33 @@ internal sealed partial class PilotInformationStore
     private const int OriginalBlueprintScanQuantity = -1;
     private const int CopiedBlueprintScanQuantity = -2;
 
-    private sealed record CargoScanContainer(int SystemId, int TypeId, SpacePosition Position, long ExpiresAt);
+    private sealed record CargoScanContainer(
+        int SystemId,
+        int TypeId,
+        SpacePosition Position,
+        long ExpiresAt,
+        PirateExplorationStore.ExplorationContainerAccess? Exploration = null
+    );
+
+    private static CargoScanContainer? FindCargoScanTarget(
+        WorldAction world,
+        CatalogDbContext catalog,
+        Pilot pilot,
+        long targetId,
+        long now
+    )
+    {
+        if (HackingRules.IsContainer(targetId))
+        {
+            var target = PirateExplorationStore.AccessSiteContainer(world, catalog, pilot, targetId, now);
+            if (target.Profile.WormholeClass > 0 && world is not EconomyTransaction)
+            {
+                throw new InvalidDataException("Sleeper cache scans require the resident world.");
+            }
+            return new(target.Site.SystemId, target.Object.TypeId, target.Object.Position, target.Site.ExpiresAt, target);
+        }
+        return FindCargoScanContainer(world, targetId);
+    }
 
     private static CargoScanContainer? FindCargoScanContainer(WorldAction world, long targetId)
     {
@@ -56,14 +85,26 @@ internal sealed partial class PilotInformationStore
         return null;
     }
 
-    private static CargoScan ReadCargoScan(WorldAction world, CatalogDbContext catalog, long targetId, bool fieldContainer)
+    private static CargoScan ReadCargoScan(WorldAction world, CatalogDbContext catalog, long targetId, CargoScanContainer? container)
     {
+        var exploration = container?.Exploration;
+        if (exploration is { Container.Hacked: false })
+        {
+            return new(targetId, PreviewExplorationCargo(world, catalog, exploration));
+        }
         var cargo = world
             .Filter<OwnedItem>(item => item.LocationId == targetId)
             .AsEnumerable()
-            .Where(item => ShipHoldRules.Definition(item.FlagId) is not null || fieldContainer && IsContainerContent(item.FlagId))
+            .Where(item =>
+                (exploration is null || item.OwnerId == exploration.Container.OwnerId)
+                && (ShipHoldRules.Definition(item.FlagId) is not null || container is not null && IsContainerContent(item.FlagId))
+            )
             .OrderBy(item => item.Id)
             .SelectMany(item => CargoScanRows(world, catalog, item));
+        if (exploration is not null)
+        {
+            return new(targetId, cargo.ToArray());
+        }
         var npcCargo = world
             .Filter<WorldNpcMiningCargo>(row => row.NpcId == targetId && row.Quantity > 0)
             .OrderBy(row => row.TypeId)
@@ -75,6 +116,27 @@ internal sealed partial class PilotInformationStore
             .Select(ship => new ScanItem(ship.TypeId, 1))
             .ToArray();
         return new(targetId, cargo.Concat(npcCargo).Concat(storedShips).ToArray());
+    }
+
+    private static ScanItem[] PreviewExplorationCargo(
+        WorldAction world,
+        CatalogDbContext catalog,
+        PirateExplorationStore.ExplorationContainerAccess exploration
+    )
+    {
+        var rewards = PirateExplorationStore
+            .ProjectLoot(catalog, exploration.Container, exploration.Profile, world is EconomyTransaction)
+            .ToArray();
+        var stacks = rewards
+            .Where(reward => reward.BlueprintRuns is null)
+            .GroupBy(reward => reward.TypeId)
+            .Select(group => new ScanItem(group.Key, group.Sum(reward => reward.Quantity)));
+        var copies = rewards
+            .Where(reward => reward.BlueprintRuns is not null)
+            .Select(reward =>
+                CargoScanItem(reward.TypeId, (int)InventoryCategory.Blueprint, reward.Quantity, true, reward.BlueprintRuns!.Value)
+            );
+        return stacks.Concat(copies).ToArray();
     }
 
     private static bool IsContainerContent(int flag) =>

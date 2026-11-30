@@ -2,6 +2,39 @@
 
 [Documentation index](../README.md) / [Protocol index](../protocol.md)
 
+## Cargo scans preview exploration caches
+
+Pilots can use a cargo scanner on a locked data, relic, Ghost Site, or Sleeper cache in scanner range. Eligible
+militia Operations Center containers follow the same scan path and retain their faction and system eligibility rules.
+At the paid deadline, a scan of a sealed cache projects the same rewards that a successful hack would create from
+its saved loot seed. Scanning leaves the cache sealed, creates no inventory, and leaves the Ghost Site timer and
+loot rights intact. Once hacked, the scan reads the remaining inventory, including any partial withdrawals.
+
+The scan rechecks the target lock, system, surface range, and cache availability at completion. Retirement,
+destruction, or expiry can cancel the result. A regular Ghost Site cache stops disclosing at the exact response
+deadline. The bonus cache follows its existing exemption from that blast.
+
+Build **3662168** `shipUI.py:1071–1077` (`e3e6aa0a13bc`) opens the cargo-scan result using the target ID.
+`shipscan.py:156–171,193–216` (`27358550b63e`) resolves the target's visible name and reads the `(typeID, quantity)`
+pairs. A licensed Ghost Site blueprint copy uses the ordinary **−2** quantity marker. EVE.js **261108.1**
+`scannerModuleRuntime.js:427–478,503–551` (`1f5ddd4448f6`) rechecks the lock and range and sends the result to the
+scanning session at completion. [EVE University relic and data sites](https://wiki.eveuniversity.org/Relic_and_data_sites#Tips_and_tricks) ·
+[EVE University Ghost Sites](https://wiki.eveuniversity.org/Ghost_Sites#Getting_loot)
+
+**Automated validation.** The exact method filter passed five cases in 20.06 seconds after a 15.09-second build.
+`NativeCargoScanPreviewsStableExplorationLootAndThenReadsOnlyRemainingItems` compares repeated native data and relic
+scans with the analyzer payout and rescans after a withdrawal. `NativeGhostCargoScanPreviewsLicensedBlueprintWithoutReleasingLoot`
+checks the paid deadline, private result, and one-run copy on payout. `GhostCargoScanRechecksResponseDeadlineAndPreservesBonusCaches`
+checks ordinary and bonus caches at the exact blast deadline.
+
+The solution built in 4.52 seconds with zero warnings or errors. The affected filter passed all 237 cases in
+177.49 seconds across `Information`, `TargetingTests`, `HackingWorldTests`, `HackingRuleTests`, `GhostCargoScanTests`,
+`DedAndGhostSiteTests`, `SleeperGuardedSiteTests`, and `ExplorerBuysFitsScansHacksAndSellsSiteLoot`. Both Python suites,
+the catalog access policy, scoped formatting, line-width checks, and local documentation links passed.
+The repository-wide `Format.ps1 -Check` flagged six ignored NuGet XML files.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
 ## Cargo scans for field containers and blueprints
 
 Cargo scanners can inspect a locked jetcan, deployed reusable container, ejected Upwell Hangar Container, or

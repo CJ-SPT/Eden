@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Eden.Data.Catalog.Exploration;
 using Eden.Data.World.Characters;
 using Eden.Data.World.Combat;
 using Eden.Data.World.Exploration;
@@ -53,6 +54,22 @@ internal sealed partial class PirateExplorationStore
         WorldCombatAnomaly? Incursion = null
     );
 
+    internal sealed record ExplorationContainerAccess(
+        SavedExplorationSite Site,
+        SavedHackingContainer Container,
+        StaticSpaceObject Object,
+        ExplorationDefinition Profile
+    );
+
+    private static (SavedHackingContainer Container, SavedExplorationSite Site)? FindSiteContainer(WorldAction world, long id) =>
+        HackingRules.IsContainer(id)
+        && world.Set<SavedHackingContainer>().Find(id) is { } container
+        && world.Set<SavedExplorationSite>().Find(container.SiteId) is { } site
+            ? (container, site)
+            : null;
+
+    internal static int? SiteContainerSystem(WorldAction world, long id) => FindSiteContainer(world, id)?.Site.SystemId;
+
     private static HackingAccess Access(WorldAction world, CatalogDbContext catalog, Pilot pilot, long id, double range, long now)
     {
         if (IncursionObjectIds.IsArray(id))
@@ -81,20 +98,48 @@ internal sealed partial class PirateExplorationStore
             var mission = PilotMissionStore.CareerHackAccess(world, catalog, pilot.Id, id, range, now);
             return new(null, career, mission.Object, mission.Analyzer, 0, mission.System, Training: true);
         }
-        var container = HackingRules.IsContainer(id) ? world.Set<SavedHackingContainer>().Find(id) : null;
-        var site = container is null ? null : world.Set<SavedExplorationSite>().Find(container.SiteId);
+        var access = AccessSiteContainer(world, catalog, pilot, id, now);
+        var position = pilot.ActiveShip.Position!;
         if (
-            container is null
-            || site is null
-            || site.ReplaceAt is not null
-            || site.ExpiresAt <= now
-            || container.Destroyed
+            new SpacePosition(position.X, position.Y, position.Z).DistanceTo(access.Object.Position)
+                - (catalog.FittingType(pilot.ActiveShip.TypeId)!.Radius ?? 0)
+                - access.Object.Radius
+            > range
+        )
+        {
+            throw new InvalidDataException("Move within the container's activation or transfer range.");
+        }
+        var definition = access.Profile.Containers[access.Container.Index];
+        return new(
+            access.Site,
+            access.Container,
+            access.Object,
+            definition.AnalyzerKind ?? (ExplorationKind)access.Site.Kind,
+            definition.Difficulty,
+            access.Site.SystemId
+        );
+    }
+
+    internal static ExplorationContainerAccess AccessSiteContainer(
+        WorldAction world,
+        CatalogDbContext catalog,
+        Pilot pilot,
+        long id,
+        long now
+    )
+    {
+        if (
+            FindSiteContainer(world, id) is not { } target
+            || target.Site.ReplaceAt is not null
+            || target.Site.ExpiresAt <= now
+            || target.Container.Destroyed
             || pilot.ActiveShip.Position is not { } position
-            || (position.SystemId ?? catalog.RequireStation(pilot.ActiveShip.StationId).SolarSystemId) != site.SystemId
+            || (position.SystemId ?? catalog.RequireStation(pilot.ActiveShip.StationId).SolarSystemId) != target.Site.SystemId
         )
         {
             throw new InvalidDataException("This exploration container is unavailable in your current system.");
         }
+        var (container, site) = target;
         if (
             site.SovereigntySlot == MilitiaOperationSlot
             && (
@@ -119,17 +164,7 @@ internal sealed partial class PirateExplorationStore
         {
             throw new InvalidDataException("This research cache has detonated.");
         }
-        if (
-            new SpacePosition(position.X, position.Y, position.Z).DistanceTo(body.Position)
-                - (catalog.FittingType(pilot.ActiveShip.TypeId)!.Radius ?? 0)
-                - body.Radius
-            > range
-        )
-        {
-            throw new InvalidDataException("Move within the container's activation or transfer range.");
-        }
-        var definition = profile.Containers[container.Index];
-        return new(site, container, body, definition.AnalyzerKind ?? (ExplorationKind)site.Kind, definition.Difficulty, site.SystemId);
+        return new(site, container, body, profile);
     }
 
     public HackingContact Begin(long pilotId, long moduleId, long targetId, IReadOnlySet<long> locks, long now)

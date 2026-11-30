@@ -1,9 +1,6 @@
-using Eden.Data.Catalog.Exploration;
 using Eden.Data.World.Exploration;
 using Eden.Gameplay.Exploration;
-using Eden.Gameplay.Inventory;
 using Eden.World.Catalog;
-using Eden.World.Inventory;
 using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
 
@@ -54,36 +51,6 @@ internal sealed partial class PirateExplorationStore
                 FailHack(world, catalog, site, container, now);
             }
             Invalidate(world, site.SystemId);
-        }
-    }
-
-    private static void GrantSleeperLoot(
-        WorldAction world,
-        CatalogDbContext catalog,
-        SavedHackingContainer container,
-        ExplorationDefinition definition,
-        long pilot
-    )
-    {
-        if (world is not EconomyTransaction)
-        {
-            throw new InvalidOperationException("Sleeper rewards require the resident world.");
-        }
-        var cache = definition.Containers[container.Index];
-        foreach (
-            var stack in SleeperExplorationLoot.Roll(
-                container.LootSeed,
-                definition.WormholeClass,
-                cache.AnalyzerKind ?? definition.Kind,
-                cache.TypeId
-            )
-        )
-        {
-            if (catalog.FittingType(stack.TypeId) is null || catalog.Read(CatalogData.Client.Types, (long)stack.TypeId)?.Published != 1)
-            {
-                throw new InvalidDataException("The pinned Sleeper research reward is unavailable.");
-            }
-            InventoryPersistence.MergeOutput(world, catalog, pilot, container.Id, (int)InventoryFlag.Cargo, stack.TypeId, stack.Quantity);
         }
     }
 }
