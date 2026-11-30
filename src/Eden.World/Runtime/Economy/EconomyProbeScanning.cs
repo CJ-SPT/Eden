@@ -57,7 +57,7 @@ internal sealed partial class ResidentEconomy
                         reader.GetString(9)
                     ),
                 state => new(state.Id),
-                indexes: [new("PilotId", row => row.PilotId)],
+                indexes: [new("PilotId", row => row.PilotId), new("SystemId", row => row.SystemId)],
                 primaryColumn: "Id"
             )
         );

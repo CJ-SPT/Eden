@@ -2,6 +2,7 @@ using Eden.Data.World.Capsuleers;
 using Eden.Data.World.Combat;
 using Eden.Data.World.Combat.Npcs;
 using Eden.Data.World.Drones;
+using Eden.Data.World.Exploration;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Loot;
 using Eden.Data.World.Planetary;
@@ -53,17 +54,18 @@ internal sealed partial class PilotInformationStore
         _ = InformationRules.InCone(SpacePosition.Zero, SpacePosition.Zero, direction, angle, range);
         var live = LiveWorld.Find(database.Path);
         using var ownership = live?.Enter();
-        var observer = live?.Reads?.DirectionalObserver(pilotId, () => LoadObserver(pilotId)) ?? LoadObserver(pilotId);
+        var reads = live?.Reads;
+        var observer = reads?.DirectionalObserver(pilotId, () => LoadObserver(pilotId)) ?? LoadObserver(pilotId);
         range = InformationRules.DirectionalRange(range, observer.MaximumRange);
-        IEnumerable<DirectionalEntry> contacts = live is null
-            ? LoadDirectional(observer.SystemId, includeJetcans: true)
-            : live.Reads?.DirectionalContacts(observer.SystemId, () => LoadDirectional(observer.SystemId))
-                ?? LoadDirectional(observer.SystemId);
+        int system = observer.SystemId;
+        IEnumerable<DirectionalEntry> contacts = reads is null
+            ? LoadDirectional(system, includeJetcans: live is null, includeProbes: true)
+            : reads
+                .DirectionalContacts(system, () => LoadDirectional(system))
+                .Concat(reads.DirectionalProbes(system, () => LoadDirectionalProbes(system)));
         if (live is not null)
         {
-            var cans =
-                live.Reads?.Jetcans(observer.SystemId, now)
-                ?? Eden.World.Loot.JetcanStore.ReadContacts(live, database, observer.SystemId, now).Contacts;
+            var cans = reads?.Jetcans(system, now) ?? Eden.World.Loot.JetcanStore.ReadContacts(live, database, system, now).Contacts;
             contacts = contacts.Concat(
                 cans.Select(can => new DirectionalEntry(new(can.Id, can.TypeId, can.GroupId, can.Name, can.Position)))
             );
@@ -186,15 +188,45 @@ internal sealed partial class PilotInformationStore
         );
     }
 
-    private IReadOnlyList<DirectionalEntry> LoadDirectional(int system, bool includeJetcans = false)
+    private IReadOnlyList<DirectionalEntry> LoadDirectional(int system, bool includeJetcans = false, bool includeProbes = false)
     {
         using CatalogDbContext catalog = new(database.CatalogPath);
-        return WorldActionScope.Inspect(database, world => LoadDirectional(world, catalog, system, includeJetcans));
+        return WorldActionScope.Inspect(database, world => LoadDirectional(world, catalog, system, includeJetcans, includeProbes));
     }
 
-    private static IReadOnlyList<DirectionalEntry> LoadDirectional(WorldAction world, CatalogDbContext catalog, int system, bool jetcans)
+    private IReadOnlyList<DirectionalEntry> LoadDirectionalProbes(int system)
+    {
+        using CatalogDbContext catalog = new(database.CatalogPath);
+        return WorldActionScope.Inspect(database, world => DirectionalProbeEntries(world, catalog, system).ToArray());
+    }
+
+    private static IEnumerable<DirectionalEntry> DirectionalProbeEntries(WorldAction world, CatalogDbContext catalog, int system)
+    {
+        foreach (var probe in world.Filter<SavedScanProbe>(row => row.SystemId == system))
+        {
+            if (
+                catalog.FittingType(probe.TypeId) is { GroupId: ProbeScanRules.ProbeGroup } type
+                && !catalog.Definitions.Definition(s_directionalImmunity, type.Id)
+            )
+            {
+                yield return new(new(probe.Id, type.Id, type.GroupId, type.Name, new(probe.X, probe.Y, probe.Z)), probe.ExpiresAt);
+            }
+        }
+    }
+
+    private static IReadOnlyList<DirectionalEntry> LoadDirectional(
+        WorldAction world,
+        CatalogDbContext catalog,
+        int system,
+        bool jetcans,
+        bool probes
+    )
     {
         var contacts = DirectionalShipEntries(world, catalog, system).ToList();
+        if (probes)
+        {
+            contacts.AddRange(DirectionalProbeEntries(world, catalog, system));
+        }
         foreach (var wreck in world.Filter<WorldWreck>(w => w.SystemId == system))
         {
             contacts.Add(

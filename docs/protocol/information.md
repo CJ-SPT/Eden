@@ -2,6 +2,37 @@
 
 [Documentation index](../README.md) / [Protocol index](../protocol.md)
 
+## Directional scans detect deployed probes
+
+Directional scan shows deployed core and combat scanner probes within the current cone and range. This gives pilots
+warning of nearby combat probing even when the launching ship is cloaked. A probe appears at launch and moves to its
+committed formation position when the owner starts an analysis. Recovery, destruction, and the exact expiry deadline
+remove it from subsequent scans. A saved, unexpired probe appears at its last committed position after restart.
+
+Build **3662168** sends `ConeScan(angle, range, x, y, z)` from `directionalScanSvc.py:33–47` (`cf8e80270268`).
+`directionalScannerPalette.py:593–657` (`3ce8ac052793`) accepts `id`, `typeID`, and `groupID`. It uses the catalog
+name as a fallback and shows a dash for distance when the contact has no ball on grid. `inventorycommon/const.py:883`
+(`1f21e9c7f2aa`) assigns scanner probes to group **479**. Eden's response contains those same three fields.
+
+EVE.js **261108.1** uses each deployed probe's identity and position in `probeSceneRuntime.js:44–88,122–161,191–203`
+(`80545f9b9022`). `scanMgrService.js:513–566,2654–2705` (`a565e0c5064a`) supplies the native directional contact
+shape and filters the current system scene by cone and range. Eden indexes saved probes by system and refreshes the
+probe view on committed position or membership changes. It checks expiry on each scan, including on warmed reads.
+[EVE University directional scanning](https://wiki.eveuniversity.org/Directional_Scanning)
+
+**Automated validation.** The exact method filter passed both cases in 14.39 seconds after a 12.62-second build.
+`DirectionalScanReturnsTheNativeContactForACloakedPilotsProbe` checks the three-field reply, catalog name,
+hidden launcher ship, and zeroed location coordinates. `DirectionalScanTracksDeployedProbeLifecycleThroughWarmResidentReads`
+checks different systems, launch, formation movement, cone and range, recovery, destruction, restart, and exact expiry.
+Repeat scans on the warmed resident view used zero SQL commands, connections, and fitting calculations.
+
+The solution built in 0.87 seconds with zero warnings or errors. The `Information`, `Exploration.ProbeScanning`, and
+`Persistence.WorldMigrationTests` filter passed all 182 cases in 159.51 seconds. Both Python suites, the catalog
+access policy, scoped formatting, line-width checks, and local documentation links passed. The repository-wide
+`Format.ps1 -Check` flagged six ignored NuGet XML files under `.artifacts`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
 ## Combat probes resolve contacts in space
 
 Combat probes can locate piloted and vacant ships, deployed drones and fighters, Upwell structures, and supported
@@ -718,7 +749,7 @@ The pinned client `directionalScanSvc.pyj` sets `THROTTLE_TIME = 1500` milliseco
 
 Results retain the native Python list of `utillib.KeyVal` objects with exactly `id`, `typeID` and `groupID`. Inert inspection of `DirectionalScannerPalette.UpdateScroll` shows that off-grid IDs are primed through `cfg.evelocations.Prime`, and `GetScrollEntry` reads each location name. `config.GetMultiLocationsEx` now resolves names from the scanning session's latest successful result, with zero placeholders for unavailable coordinates. Visible-object rows keep priority. Arbitrary requested IDs gain no access, and releasing the scan binding on location change revokes these supplemental names. No distance, coordinates, cargo, fitting, health or pilot identity is added to scan replies.
 
-Eligible contacts include piloted and unpiloted ships in the same system, deployed drones, unexpired wrecks/containers, supported mining-operation NPCs, catalog celestials including stargates, and stations. Hull `directionalScanImmune`, expired logoff presence, ordinary NPCs and beacons are excluded. Wreck and logoff deadlines are evaluated at every read, including exact expiry and resident PvP logoff extensions. Anomalies and their scenery are not added to the scanner. Probes, cloaks and player structures without an existing world representation remain outside this milestone; future entities must supply their actual visibility state.
+Eligible contacts include piloted and unpiloted ships in the same system, deployed drones and [scanner probes](#directional-scans-detect-deployed-probes), unexpired wrecks and containers, supported mining-operation NPCs, catalog celestials including stargates, and stations. Ship cloak and `directionalScanImmune` affect visibility. Wreck, probe, and logoff deadlines are evaluated on each read, including exact expiry and resident PvP logoff extensions. Ordinary NPCs, beacons, anomalies and their scenery were excluded from the original scan coverage.
 
 World reads share immutable system membership/name baselines and per-pilot range/origin inputs under the existing owner. Dependency changes invalidate those baselines. Current ship, drone, NPC and tractor positions are overlaid from resident state before filtering. This explicit read path does not open a transaction or project mutable combat resources just to discover names and positions. The existing command/checkpoint persistence boundaries remain authoritative.
 

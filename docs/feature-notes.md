@@ -424,6 +424,8 @@ Lock a vacant hull to scan its cargo or fitting. The scan uses the hull's curren
 Combat probes can find piloted and vacant ships, deployed drones and fighters, and Upwell structures. Warp or save the
 scanned position after obtaining a 100% result.
 [Combat probes resolve contacts in space](protocol/information.md#combat-probes-resolve-contacts-in-space)
+Directional scan can spot deployed core and combat probes even when the launching ship is cloaked.
+[Directional scans detect deployed probes](protocol/information.md#directional-scans-detect-deployed-probes)
 Movement commands and cloak proximity checks also use the current position of a drifting hull.
 [Current vacant hull positions](protocol/navigation.md#current-vacant-hull-positions-for-movement-and-cloaking)
 

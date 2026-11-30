@@ -758,6 +758,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Information modules and salvage
 
+- [Directional scans detect deployed probes](protocol/information.md#directional-scans-detect-deployed-probes)
 - [Combat probes resolve contacts in space](protocol/information.md#combat-probes-resolve-contacts-in-space)
 - [Targeted scans of vacant hulls](protocol/information.md#targeted-scans-of-vacant-hulls)
 - [Directional scans follow vacant hull drift](protocol/information.md#directional-scans-follow-vacant-hull-drift)
