@@ -6,6 +6,8 @@ namespace Eden.Gameplay.Structures;
 
 public sealed record AssetSafetyDestination(long Id, int TypeId, int SystemId, string Name);
 
+public sealed record CorporationAssetSafetyLocation(int LocationId, int SystemId, int TypeId);
+
 public sealed record AssetSafetyWrap(
     long Id,
     long OwnerId,
@@ -31,6 +33,7 @@ public interface IPilotAssetSafety
     long Revision(long ownerId);
     bool Handles(long inventoryId);
     IReadOnlyList<AssetSafetyWrap> List(long pilotId, bool corporation);
+    IReadOnlyList<CorporationAssetSafetyLocation> CorporationLocations(long pilotId, int corporationId);
     AssetSafetyWrap? Move(long pilotId, int systemId, long structureId, bool corporation);
     AssetSafetyWrap Deliver(long pilotId, long wrapId, int systemId, long destinationId);
     AssetSafetyTargets Destinations(long pilotId, int systemId);

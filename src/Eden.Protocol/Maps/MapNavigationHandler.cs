@@ -34,7 +34,14 @@ internal sealed class MapNavigationHandler(IMapStatistics statistics, IMapAgentS
         }
         if (
             service != "map"
-            || method is not ("GetHistory" or "GetAllRoamingWeatherSystems" or "GetSolarSystemVisits" or "GetDeadspaceAgentsMap")
+            || method
+                is not (
+                    "GetHistory"
+                    or "GetAllRoamingWeatherSystems"
+                    or "GetSolarSystemVisits"
+                    or "GetDeadspaceAgentsMap"
+                    or "GetDeadspaceComplexMap"
+                )
         )
         {
             return PilotCallResult.Unsupported;
@@ -55,15 +62,24 @@ internal sealed class MapNavigationHandler(IMapStatistics statistics, IMapAgentS
                 ? new MapSystemVisitsReply(statistics.SystemVisits(context.Pilot.PilotId))
                 : new PilotCallResult.Failure("Solar system visits do not accept arguments.");
         }
-        if (method == "GetDeadspaceAgentsMap")
+        if (method is "GetDeadspaceAgentsMap" or "GetDeadspaceComplexMap")
         {
-            if (args is [string or byte[]] && BlueRead.Text(args[0]).Trim() is { Length: > 0 } language)
+            if (args is not [string or byte[]] || BlueRead.Text(args[0]).Trim() is not { Length: > 0 } language)
             {
-                var sites = agentSites.Sites(language);
-                // The pinned map filters handle None and call max() when given an iterable.
-                return sites.Count == 0 ? PilotCallResult.None : new MapAgentSitesReply(sites);
+                return new PilotCallResult.Failure(
+                    method == "GetDeadspaceAgentsMap"
+                        ? "Choose a language for the DED Agents Report."
+                        : "Choose a language for the DED Deadspace Report."
+                );
             }
-            return new PilotCallResult.Failure("Choose a language for the DED Agents Report.");
+            if (method == "GetDeadspaceComplexMap")
+            {
+                // DED probe signatures and personal escalations do not populate the public static-complex report.
+                return PilotCallResult.None;
+            }
+            var sites = agentSites.Sites(language);
+            // The pinned map filters handle None and call max() when given an iterable.
+            return sites.Count == 0 ? PilotCallResult.None : new MapAgentSitesReply(sites);
         }
         if (
             args is not [long statistic, long hours]

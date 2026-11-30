@@ -906,6 +906,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 - [Keyboard steering](protocol/navigation.md#keyboard-steering)
 - [DED Agents Report](protocol/navigation.md#ded-agents-report)
+- [DED Deadspace Report](protocol/navigation.md#ded-deadspace-report)
+- [Corporation Asset Safety map](protocol/navigation.md#corporation-asset-safety-map)
 - [Native solar-system faction read](protocol/navigation.md#native-solar-system-faction-read)
 - [Personal agent and corporation map filters](protocol/navigation.md#personal-agent-and-corporation-map-filters)
 - [Fleet boosts during same-system translocation](protocol/navigation.md#fleet-boosts-during-same-system-translocation)

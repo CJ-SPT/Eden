@@ -1,4 +1,5 @@
 using Eden.Gameplay.Corporations;
+using Eden.Gameplay.Structures;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Docking;
 using Eden.Protocol.PilotSessions;
@@ -7,10 +8,11 @@ using Eden.Protocol.Serialization;
 namespace Eden.Protocol.Corporations;
 
 [Injectable]
-internal sealed class CorporationAssetsHandler(ICorporationStorage storage) : ISelectedPilotCallHandler
+internal sealed class CorporationAssetsHandler(ICorporationStorage storage, IPilotAssetSafety safety) : ISelectedPilotCallHandler
 {
     private const string Offices = "offices";
     private const string Deliveries = "deliveries";
+    private const string AssetWraps = "assetwraps";
 
     public PilotCallResult Call(
         PilotCallContext context,
@@ -75,6 +77,8 @@ internal sealed class CorporationAssetsHandler(ICorporationStorage storage) : IS
                         );
                     case Deliveries:
                         return new CorporationDeliveryAssetLocationsReply(storage.DeliveryAssetLocations(actor, (int)corporation));
+                    case AssetWraps:
+                        return new CorporationAssetSafetyLocationsReply(safety.CorporationLocations(actor, (int)corporation));
                 }
             }
             if (method == "GetAssetInventoryForLocation" && args is [_, long station, var which] && station is > 0 and <= int.MaxValue)
@@ -102,6 +106,32 @@ internal sealed class CorporationAssetsHandler(ICorporationStorage storage) : IS
             long id when id is >= 0 and <= int.MaxValue => (int)id,
             _ => throw new InvalidDataException("Choose a valid asset category, group or type."),
         };
+}
+
+internal sealed record CorporationAssetSafetyLocationsReply(IReadOnlyList<CorporationAssetSafetyLocation> Locations) : BlueModel
+{
+    private static readonly BlueConstructor s_header = BlueRows.Descriptor([
+        ("locationID", BlueColumnType.Int64),
+        ("solarsystemID", BlueColumnType.Int64),
+        ("typeID", BlueColumnType.Int32),
+    ]);
+
+    public override object ToBlue() =>
+        new BlueConstructor(
+            "carbon.common.script.sys.crowset.CRowset",
+            [
+                s_header,
+                Locations
+                    .Select(location =>
+                        (object?)
+                            new BlueConstructor(
+                                "blue.DBRow",
+                                [s_header, new object?[] { (long)location.LocationId, (long)location.SystemId, location.TypeId }]
+                            )
+                    )
+                    .ToList(),
+            ]
+        );
 }
 
 internal sealed record CorporationDeliveryAssetLocationsReply(IReadOnlyList<CorporationDeliveryAssetLocation> Locations) : BlueModel

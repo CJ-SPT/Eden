@@ -9,6 +9,8 @@ These records preserve milestone evidence and historical observations. Dates, sc
 ## Contents
 
 - [DED Agents Report](#ded-agents-report)
+- [DED Deadspace Report](#ded-deadspace-report)
+- [Corporation Asset Safety map](#corporation-asset-safety-map)
 - [Keyboard steering](#keyboard-steering)
 - [Native solar-system faction read](#native-solar-system-faction-read)
 - [Personal agent and corporation map filters](#personal-agent-and-corporation-map-filters)
@@ -101,6 +103,66 @@ and line-width checks passed.
 **Live acceptance.** Not performed; agent client testing is disabled.
 
 **Optional maintainer checks.** Open the Star Map's DED Agents Report and inspect a public agent beacon's system tooltip.
+
+## DED Deadspace Report
+
+Build **3662168** `mapView/filters/mapFilterDungeons.py` lines 22–34 calls
+`map.GetDeadspaceComplexMap(languageID)`. The modern filter handles Python None before calculating a maximum
+from the system groups. The legacy renderers in `mapViewColorHandler.py` and `starModeHandler.py` use the same
+empty result. Eden returns None for a valid request because it has no public static DED complex placements.
+Its 52 DED encounter bindings comprise 48 probe signatures and four escalation-only dungeons. These continue
+through their existing discovery routes. The separately sourced [DED Agents Report](#ded-agents-report) lists public agent beacons.
+
+EVE.js 261108.1 `mapService.js` lines 632–636 (SHA-256 prefix `6c06a8e47c57`) also returns None. The client archive
+SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+[CCP DED Complexes](https://support.eveonline.com/hc/en-us/articles/203269661-DED-Complexes) ·
+[EVE University static complexes](https://wiki.eveuniversity.org/Combat_site#COSMOS_sites)
+
+The selected-pilot regression checks the empty reply with both Unicode and byte-string language codes, malformed calls,
+and selection gating. [Combined validation](#star-map-report-validation)
+
+## Corporation Asset Safety map
+
+Build **3662168** `mapView/filters/mapFilterCorpAssets.py` lines 16–35 and 67–72 call
+`corpmgr.GetAssetInventory(session.corpid, 'assetwraps')`. The modern filter and legacy `maps/starModeHandler.py`
+lines 660–680 resolve `locationID` through station static data or use it directly as a solar-system ID.
+`uisvc.py` lines 251–260 resolves NPC stations through that lookup.
+
+Eden's native CRowset has `locationID`, `solarsystemID`, and `typeID`. A pending wrap marks its origin system.
+A wrap delivered to an NPC station marks that station, and an Upwell delivery marks the destination solar system
+so the map can place it. Multiple wraps at the same reported location share a row. Full recovery removes the marker
+when the final wrap at that location is gone. The report uses the current corporation and the existing Director,
+Accountant, and Junior Accountant report permissions. Due auto-delivery uses the existing Asset Safety settlement.
+
+EVE.js 261108.1 `corpmgrService.js` lines 580–598 (SHA-256 prefix `0ceac2c9c098`) and `corpAssetState.js`
+lines 53–57, 323–334, and 388–413 (prefix `787dda9c937e`) establish the selector, destination-or-origin selection,
+and three-column descriptor. The client archive SHA-256 is
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+[EVE University corporation asset safety](https://wiki.eveuniversity.org/Asset_safety)
+
+The selected-pilot regression checks the native rowset, personal wrap isolation, current corporation scope, report roles,
+duplicate locations, both types of delivery destination, full recovery, and the exact auto-delivery deadline.
+[Combined validation](#star-map-report-validation)
+
+### Star Map report validation
+
+**Automated validation.** The exact `NativeDeadspaceComplexReportUsesNoneForTheEmptyPublicDirectory` and
+`CorporationAssetSafetyMapTracksPendingDeliveredAndRecoveredWraps` filters passed both cases in 37.53 seconds.
+A warmed corporation map read opened zero connections and issued zero SQL commands. The deadline test fixture
+needed to move its pilot into space before creating the last wrap, as manual collection requires leaving the structure.
+Tool and solution restore, the solution build (1.36 seconds, zero warnings or errors), the catalog runtime policy,
+both Python policy suites (8 catalog and 9 formatting tests), .NET style, scoped CSharpier, line width, and the eight
+changed documentation links passed.
+
+The affected filter passed **88 cases** in **136.52 seconds**, with zero failures or skips. It selected the Maps namespace,
+`AssetSafetyTests`, `CorporationStorageTests`, `CorporationDeliveriesTests`, `StructureDeliveryTests`, `DedAndGhostSiteTests`,
+`DedAgentsReportReturnsLocalizedUniquePublicSitesOrNone`, and
+`DeliveredWrapReentersSafetyWhenItsDestinationUnanchorsWithoutWrappingItself`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Open the empty DED Deadspace Report. With an authorized corporation pilot, compare the
+Asset Safety map markers before and after a wrap is delivered and recovered.
 
 ## Native solar-system faction read
 
