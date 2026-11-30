@@ -19,6 +19,13 @@ namespace Eden.World.Inventory;
 
 internal static class CargoContainerDeployment
 {
+    internal static (SavedDeployedCargoContainer Deployment, OwnedItem Item)? Find(WorldAction world, long id) =>
+        world.Set<SavedDeployedCargoContainer>().Find(id) is { } deployment
+        && world.Set<OwnedItem>().Find(id) is { Singleton: true, Quantity: 1, FlagId: (int)InventoryFlag.None } item
+        && item.LocationId == deployment.SystemId
+            ? (deployment, item)
+            : null;
+
     internal static bool IsAnchorable(CatalogDbContext catalog, CatalogItemDefinition type)
     {
         if (!CargoContainerRules.SupportsPassword(type.GroupId) || !CargoContainerAssemblyRules.CanDeploy(type.Id, type.GroupId))

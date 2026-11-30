@@ -2,6 +2,45 @@
 
 [Documentation index](../README.md) / [Protocol index](../protocol.md)
 
+## Cargo scans for field containers and blueprints
+
+Cargo scanners can inspect a locked jetcan, deployed reusable container, ejected Upwell Hangar Container, or
+Planetary Launch Container. The scanner rechecks system, surface range, and container availability at the paid
+deadline. Recovering the last item from a jetcan or reaching a container's effective expiry can cancel disclosure.
+The result belongs to the scanning pilot. Opening and taking items still use their existing range, password, and
+loot-rights checks. Scans reveal one layer of carried container contents relative to the target.
+
+Cargo results distinguish blueprint copies from originals in ship holds, wrecks, field containers, and the first
+layer of carried inventory. Singleton copies use **−2**, singleton originals use **−1**, and packaged originals
+use their positive stack quantity. Courier escrow uses the same quantity rules. Stored blueprint runs, ownership,
+and quantities stay intact.
+
+Build **3662168** `shipscan.py:193–216` (`27358550b63e`) reads signed quantity from `OnCargoScanComplete`.
+`appConst.py:2000–2001` (`b424150a6925`) identifies the original and copy singleton markers. The pinned
+`inventorycommon/const.py:2753–2766` (`1f21e9c7f2aa`) lists environment container groups and distinguishes the
+Cargo Container, Hangar Container, and Planetary Launch Container identities. Small reusable types such as
+Small Audit Log Secure Container **17363** omit dogma signature radius. Eden uses their catalog physical radius
+for targeting if the assembled container is deployed. EVE.js **261108.1** `scannerModuleRuntime.js:103–109,164–237`
+(`1f5ddd4448f6`) uses the target's direct cargo, one-layer container projection, and signed blueprint quantities.
+[EVE University cargo scanning](https://wiki.eveuniversity.org/Cargo_scanning) ·
+[CCP Retribution patch notes](https://www.eveonline.com/news/view/patch-notes-for-retribution-1)
+
+**Automated validation.** The exact method filter passed eight cases in 19.53 seconds after a 14.55-second build.
+`NativeCargoScanPreservesBlueprintQuantitiesInShipAndWreckHolds` verifies ordinary and nested blueprint quantities,
+one-layer disclosure, the paid deadline, and unchanged custody. `NativeCargoScanReadsForeignJetcanAndStopsWhenItsLastStackIsRecovered`
+exercises native locks and completion at scanner range, including removal during a paid cycle.
+`CargoScanReadsLockedAuditCanContentsWithoutOpeningTheCanAndStopsAtEffectiveExpiry` verifies native targeting,
+password-protected contents, and the anchored deadline. `CargoScanReadsUpwellAndOrbitalLootOnlyInSystemAndModuleRange`
+and `NativeCargoScanShowsOnlyImmediateCourierEscrowAssets` verify ejected and sealed cargo paths.
+
+The solution built in 0.94 seconds with zero warnings or errors. The affected filter passed all 216 cases in 137.56 seconds.
+It included `Information`, `Loot.JettisonTests`, `Inventory.CargoContainerAssemblyTests`, `Persistence.CourierContractTests`,
+`PilotSessions.CourierServiceTests`, `Targeting.TargetingTests`, the planetary command-launch collection case, and the
+wormhole structure-loot case. Both Python suites, the catalog access policy, scoped formatting, line-width checks,
+and local documentation links passed. The repository-wide `Format.ps1 -Check` flagged six ignored NuGet XML files.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
 ## Ship scans identify loaded charges
 
 Ship scanners include ammunition, scripts, and other charges loaded in fitted modules on piloted ships, vacant hulls,
@@ -298,9 +337,9 @@ container, privacy of the result and preservation of item locations and access s
 A locked, targetable Upwell structure within ship-scan range now returns its complete fitted hardware and current
 capacitor through `OnShipScanCompleted`. The scan uses the structure's surface distance, including normal scanner falloff
 for range eligibility. Every fitted combat module, rig and service module is reported, including offline fittings.
-Repeated modules are counted by type. The scanner reads the committed structure fit and capacitor at the paid deadline.
-Destruction, lost locks and invalid range cancel the result without refund. The scan belongs to the initiating pilot and
-works without docking or fitting access. Hangar contents, fuel and loaded charges are outside the fitting report.
+Repeated modules are counted by type. The scanner reads the committed structure fit, [loaded charges](#ship-scans-identify-loaded-charges),
+and capacitor at the paid deadline. Destruction, lost locks and invalid range cancel the result without refund. The scan belongs
+to the initiating pilot and works without docking or fitting access.
 
 EVE University documents complete Upwell scan results. The EVE.js 261108.1 scanner admits structures through its standard
 target-inventory callback. Eden uses the same native result arguments as ship scans, verified against the pinned client

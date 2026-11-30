@@ -758,6 +758,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Information modules and salvage
 
+- [Cargo scans for field containers and blueprints](protocol/information.md#cargo-scans-for-field-containers-and-blueprints)
 - [Ship scans identify loaded charges](protocol/information.md#ship-scans-identify-loaded-charges)
 - [Directional scans detect deployed probes](protocol/information.md#directional-scans-detect-deployed-probes)
 - [Combat probes resolve contacts in space](protocol/information.md#combat-probes-resolve-contacts-in-space)

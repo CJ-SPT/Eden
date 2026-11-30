@@ -3,7 +3,6 @@ using Eden.Data.World.Agents;
 using Eden.Data.World.Characters;
 using Eden.Data.World.Combat;
 using Eden.Data.World.Combat.Npcs;
-using Eden.Data.World.Contracts;
 using Eden.Data.World.Docking;
 using Eden.Data.World.Drones;
 using Eden.Data.World.Fittings;
@@ -14,7 +13,6 @@ using Eden.Data.World.Mining;
 using Eden.Data.World.Structures;
 using Eden.Gameplay.Agents;
 using Eden.Gameplay.Combat;
-using Eden.Gameplay.Contracts;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Fleets;
@@ -64,7 +62,9 @@ internal sealed partial class PilotInformationStore(
         using WorldActionScope transaction = new(
             database,
             Participants(pilotId, targetId),
-            select: effect == DogmaEffect.ShipScan ? world => Participants(pilotId, targetId, world.Structure(targetId)?.SystemId) : null
+            select: effect is DogmaEffect.CargoScan or DogmaEffect.ShipScan
+                ? world => ScanParticipants(world, pilotId, targetId, effect)
+                : null
         );
         using CatalogDbContext catalog = new(database.CatalogPath);
         var result = Begin(transaction.World, catalog, pilotId, moduleId, effect, targetId, locks, now);
@@ -174,11 +174,23 @@ internal sealed partial class PilotInformationStore(
         return new(cycle, capacitor);
     }
 
-    private static TransactionParticipants Participants(long pilotId, long targetId, int? structureSystem = null) =>
+    private static TransactionParticipants ScanParticipants(WorldAction world, long pilotId, long targetId, DogmaEffect? effect) =>
+        Participants(
+            pilotId,
+            targetId,
+            effect switch
+            {
+                DogmaEffect.CargoScan => FindCargoScanContainer(world, targetId)?.SystemId,
+                DogmaEffect.ShipScan => world.Structure(targetId)?.SystemId,
+                _ => null,
+            }
+        );
+
+    private static TransactionParticipants Participants(long pilotId, long targetId, int? targetSystem = null) =>
         targetId == 0
             ? new(pilots: [pilotId])
             : new(
-                systems: structureSystem is int system ? [system] : [],
+                systems: targetSystem is int system ? [system] : [],
                 pilots: [pilotId],
                 ships: [targetId],
                 resources: [new(SharedSimulationResource.Npc, targetId), new(SharedSimulationResource.Wreck, targetId)]
@@ -187,7 +199,7 @@ internal sealed partial class PilotInformationStore(
     private bool CanTractor(WorldAction world, Pilot pilot, WorldWreck wreck, long now) =>
         SpaceLootRights.CanTake(world, pilot, wreck.SystemId, new(wreck.OwnerId, wreck.CorporationId, wreck.Abandoned), now, fleets);
 
-    private (double Accuracy, Pilot? Pilot, VacantShipContact? Vacant, SavedStructure? Structure) CheckTarget(
+    private (double Accuracy, Pilot? Pilot, VacantShipContact? Vacant, SavedStructure? Structure, bool FieldContainer) CheckTarget(
         WorldAction world,
         CatalogDbContext catalog,
         Pilot pilot,
@@ -203,6 +215,7 @@ internal sealed partial class PilotInformationStore(
         VacantShipContact? scannedVacant = null;
         int? scannedNpcType = null;
         SavedStructure? scannedStructure = null;
+        bool fieldContainer = false;
         if (module.Effect is DogmaEffect.TractorBeam or DogmaEffect.Salvaging)
         {
             var wreck = world.Set<WorldWreck>().Find(targetId);
@@ -266,13 +279,15 @@ internal sealed partial class PilotInformationStore(
         }
         else if (
             module.Effect == DogmaEffect.CargoScan
-            && world.Set<WorldWreck>().Find(targetId) is { } container
+            && FindCargoScanContainer(world, targetId) is { } container
             && container.SystemId == system
             && container.ExpiresAt > now
+            && catalog.FittingType(container.TypeId) is { } containerType
         )
         {
-            targetPosition = WreckPosition(container);
-            radius = catalog.FittingType(container.TypeId)!.Radius ?? 0;
+            targetPosition = LiveWorld.Find(database.Path)?.PublishedPosition(system, targetId) ?? container.Position;
+            radius = containerType.Radius ?? 0;
+            fieldContainer = true;
         }
         else if (
             world.Set<WorldNpc>().Find(targetId) is { DestroyedAt: null, RetiredAt: null } npc
@@ -324,7 +339,7 @@ internal sealed partial class PilotInformationStore(
                 throw new InvalidDataException("The target ship is immune to cargo scanning.");
             }
         }
-        return (accuracy, scannedPilot, scannedVacant, scannedStructure);
+        return (accuracy, scannedPilot, scannedVacant, scannedStructure, fieldContainer);
     }
 
     public InformationCompletion Complete(long pilotId, long moduleId, long expectedReadyAt, long now)
@@ -334,9 +349,7 @@ internal sealed partial class PilotInformationStore(
             select: world =>
             {
                 var saved = world.Set<SavedInformationCycle>().Find(moduleId);
-                long target = saved?.TargetId ?? 0;
-                int? structureSystem = saved?.Effect == DogmaEffect.ShipScan ? world.Structure(target)?.SystemId : null;
-                return Participants(pilotId, target, structureSystem);
+                return ScanParticipants(world, pilotId, saved?.TargetId ?? 0, saved?.Effect);
             }
         );
         using CatalogDbContext catalog = new(database.CatalogPath);
@@ -382,27 +395,10 @@ internal sealed partial class PilotInformationStore(
         InformationCompletion result = new();
         if (saved.Effect is DogmaEffect.CargoScan or DogmaEffect.ShipScan)
         {
-            var (accuracy, target, vacant, structure) = CheckTarget(world, catalog, pilot, saved.TargetId, module, now);
+            var (accuracy, target, vacant, structure, fieldContainer) = CheckTarget(world, catalog, pilot, saved.TargetId, module, now);
             if (saved.Effect == DogmaEffect.CargoScan)
             {
-                var cargo = world
-                    .Filter<OwnedItem>(i => i.LocationId == saved.TargetId)
-                    .AsEnumerable()
-                    .Where(i => ShipHoldRules.Definition(i.FlagId) is not null)
-                    .OrderBy(i => i.Id)
-                    .ToArray();
-                var npcCargo = world
-                    .Filter<WorldNpcMiningCargo>(c => c.NpcId == saved.TargetId && c.Quantity > 0)
-                    .OrderBy(c => c.TypeId)
-                    .Select(c => new ScanItem(c.TypeId, checked((int)c.Quantity)))
-                    .ToArray();
-                var storedShips = world
-                    .Filter<Ship>(s => s.StoredInId == saved.TargetId)
-                    .OrderBy(s => s.Id)
-                    .Select(s => new ScanItem(s.TypeId, 1))
-                    .ToArray();
-                var rows = cargo.SelectMany(item => CargoScanRows(world, catalog, item));
-                result = new(Cargo: new(saved.TargetId, rows.Concat(npcCargo).Concat(storedShips).ToArray()));
+                result = new(Cargo: ReadCargoScan(world, catalog, saved.TargetId, fieldContainer));
             }
             else if (structure is not null)
             {
@@ -438,54 +434,6 @@ internal sealed partial class PilotInformationStore(
         world.Remove(saved);
         RemoveMarker(world, moduleId, saved.ShipId);
         return result;
-    }
-
-    private static IEnumerable<ScanItem> CargoScanRows(WorldAction world, CatalogDbContext catalog, OwnedItem item)
-    {
-        if (item.TypeId == CourierRules.PackageType && world is EconomyTransaction && CourierCargoScanRows(world, item) is { } contents)
-        {
-            return contents;
-        }
-        if (!CargoContainerAssemblyRules.IsContainer(item.TypeId, catalog.FittingType(item.TypeId)?.GroupId ?? 0))
-        {
-            return [new(item.TypeId, item.Quantity)];
-        }
-        return world
-            .Filter<OwnedItem>(child => child.LocationId == item.Id && child.OwnerId == item.OwnerId)
-            .AsEnumerable()
-            .Where(child => child.FlagId is (int)InventoryFlag.None or (int)InventoryFlag.Locked or (int)InventoryFlag.Unlocked)
-            .OrderBy(child => child.Id)
-            .Select(child => new ScanItem(child.TypeId, child.Quantity));
-    }
-
-    private static ScanItem[]? CourierCargoScanRows(WorldAction world, OwnedItem package)
-    {
-        if (
-            !package.Singleton
-            || package.Quantity != 1
-            || world.Filter<SavedContract>(row => row.PackageId == package.Id).SingleOrDefault()
-                is not { Type: ContractType.Courier, Status: ContractStatus.InProgress or ContractStatus.Failed } courier
-        )
-        {
-            return null;
-        }
-        // An accepted package points to escrow by identity. Its manifest roots are the complete first layer.
-        // Child rows can contain fitted hardware or other contents that the scanner must not disclose.
-        var cargo = world
-            .Filter<SavedContractItem>(row => row.ContractId == courier.Id && row.Offered && row.ParentId == null && row.Quantity > 0)
-            .OrderBy(row => row.Id)
-            .AsEnumerable()
-            .Where(row => world.Set<SavedContractEscrow>().Find(row.ItemId)?.ContractId == courier.Id)
-            .Select(row => new ScanItem(
-                row.TypeId,
-                row.Singleton && row.CategoryId == (int)InventoryCategory.Blueprint
-                    ? row.BlueprintRuns >= 0
-                        ? -2
-                        : -1
-                    : row.Quantity
-            ))
-            .ToArray();
-        return cargo.Length == 0 ? null : cargo;
     }
 
     private ShipScan ReadShipScan(

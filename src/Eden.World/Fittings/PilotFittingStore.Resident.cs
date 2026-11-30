@@ -133,12 +133,18 @@ internal sealed partial class PilotFittingStore
                 // Gas types have no dogma signature. Use their physical catalog radius for locking.
                 return cloud.Radius ?? 0;
             }
-            return npcSignature;
+            return npcSignature <= 0 ? DeployedContainerSignatureRadius(world, catalog, itemId, typeId) ?? npcSignature : npcSignature;
         }
         var pilot = world.Pilots.Single(p => p.Id == ship.OwnerId);
         double signature = ShipAttributes(world, catalog, pilot, ship).GetValueOrDefault(DogmaAttributeId.SignatureRadius);
         return signature;
     }
+
+    // Build 3662168 omits a dogma signature for some deployed cargo container types.
+    private static double? DeployedContainerSignatureRadius(WorldAction world, CatalogDbContext catalog, long itemId, int typeId) =>
+        CargoContainerDeployment.Find(world, itemId) is { Item.TypeId: var deployedType } && deployedType == typeId
+            ? catalog.FittingType(typeId)?.Radius
+            : null;
 
     private void ExpireTimedModules(WorldAction world)
     {

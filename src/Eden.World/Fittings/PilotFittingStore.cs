@@ -169,7 +169,9 @@ internal sealed partial class PilotFittingStore(WorldDatabase database, TimeProv
                 // Gas types have no dogma signature. Use their physical catalog radius for locking.
                 return cloud.Radius ?? 0;
             }
-            return npcSignature;
+            return npcSignature <= 0
+                ? DeployedContainerSignatureRadius(new SqlWorldAction(world), catalog, itemId, typeId) ?? npcSignature
+                : npcSignature;
         }
         var pilot = world.Pilots.Include(p => p.ActiveShip).Single(p => p.Id == ship.OwnerId);
         double signature = ShipAttributes(world, catalog, pilot, ship).GetValueOrDefault(DogmaAttributeId.SignatureRadius);
