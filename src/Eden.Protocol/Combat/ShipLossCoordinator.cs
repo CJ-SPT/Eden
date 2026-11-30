@@ -1,5 +1,6 @@
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Flight;
+using Eden.Gameplay.Inventory;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Ammunition;
 using Eden.Protocol.Docking;
@@ -7,6 +8,7 @@ using Eden.Protocol.Mining;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Propulsion;
 using Eden.Protocol.Repair;
+using Eden.Protocol.Skills;
 
 namespace Eden.Protocol.Combat;
 
@@ -27,10 +29,12 @@ internal sealed class ShipLossCoordinator(
     ISystemObjects? systems = null,
     SmartbombHandler? smartbombs = null,
     Eden.Protocol.Fleets.CommandBurstHandler? commandBursts = null,
-    InterdictionHandler? interdiction = null
+    InterdictionHandler? interdiction = null,
+    IPilotInventory? inventory = null,
+    PilotBrain? brain = null
 )
 {
-    internal void Replace(PilotCallContext context, DockedPilot capsule)
+    internal void Replace(PilotCallContext context, DockedPilot replacement)
     {
         context.Flight.BeginShipLoss();
         mining.Cancel(context);
@@ -50,9 +54,18 @@ internal sealed class ShipLossCoordinator(
         refits.Clear();
         // Wreck.Prepare needs the still-loaded hull for rotation/explosion timing.
         context.Flight.RefreshWrecks();
-        var destination = capsule.Position is null
-            ? (systems ?? throw new InvalidOperationException("Respawning a pilot requires the destination system.")).Load(capsule.SystemId)
+        var destination = replacement.Position is null
+            ? (systems ?? throw new InvalidOperationException("Respawning a pilot requires the destination system.")).Load(
+                replacement.SystemId
+            )
             : null;
-        context.ReplaceDestroyedShip(capsule, destination);
+        bool fittedHull = replacement.ShipGroupId != FleetDefinitions.CapsuleGroup;
+        var items = fittedHull ? inventory?.List(replacement.PilotId, replacement.ShipId) : null;
+        context.ReplaceDestroyedShip(replacement, destination, items);
+        if (fittedHull && brain is not null)
+        {
+            // GetAllInfo primes the new fit, but the existing client dogma location retains its hull-specific brain.
+            context.Notifications.Add(new ServerBrainUpdated(brain.Update(replacement.PilotId, replacement.ShipId)));
+        }
     }
 }

@@ -255,18 +255,23 @@ internal sealed partial class PilotInteractionHistoryStore(WorldDatabase databas
     ) =>
         LostItems(shipId, items, survivors)
             .Concat(
-                storedShips.Select(stored => new CombatLostItem(
-                    stored.TypeId,
-                    stored.FlagId,
-                    true,
-                    survivors.Contains(stored.Id) ? 1 : 0,
-                    survivors.Contains(stored.Id) ? 0 : 1,
-                    LostItems(
-                        stored.Id,
-                        stored.Items,
-                        survivors.Contains(stored.Id) ? stored.Items.Select(i => i.Id).ToHashSet() : new HashSet<long>()
-                    )
-                ))
+                storedShips.Select(stored =>
+                {
+                    if (stored.Escaped)
+                    {
+                        // ESI killmail 140257154 reports an escaped hull as one dropped unit with singleton 0.
+                        return new CombatLostItem(stored.TypeId, stored.FlagId, false, 1, 0, []);
+                    }
+                    bool survived = survivors.Contains(stored.Id);
+                    return new(
+                        stored.TypeId,
+                        stored.FlagId,
+                        true,
+                        survived ? 1 : 0,
+                        survived ? 0 : 1,
+                        LostItems(stored.Id, stored.Items, survived ? stored.Items.Select(i => i.Id).ToHashSet() : new HashSet<long>())
+                    );
+                })
             )
             .ToArray();
 }

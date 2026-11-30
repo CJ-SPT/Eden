@@ -646,6 +646,7 @@ dotnet test tests/Eden.Protocol.Tests/Eden.Protocol.Tests.csproj --no-build --ar
 
 - [Capsule destruction and home-station respawn, November 7, 2026](#capsule-destruction-and-home-station-respawn-november-7-2026)
 - [In-space ship and capsule self-destruct](#in-space-ship-and-capsule-self-destruct)
+- [Frigate Escape Bay recovery on ship loss](#frigate-escape-bay-recovery-on-ship-loss)
 - [Offline missile contact reads, November 7, 2026](#offline-missile-contact-reads-november-7-2026)
 - [Pilot missile combat and automatic retaliation (November 6, 2026)](#pilot-missile-combat-and-automatic-retaliation-november-6-2026)
 - [Pilot turret combat and loss settlement (November 6, 2026)](#pilot-turret-combat-and-loss-settlement-november-6-2026)
@@ -711,8 +712,9 @@ leaving the scene cancels the timer. Safe Logoff reports the dedicated self-dest
 to the active flight and clears on disconnect. A request received before the deadline can abort the pending loss.
 The cold private escalation lookup now enters the resident retry boundary before the warp command changes flight state.
 
-Settlement uses the existing resident ship-loss transaction. A ship creates its ordinary wreck, eligible insurance,
-and an in-space capsule. A destroyed capsule removes the active clone body and its implants and respawns at home.
+Settlement uses the existing resident ship-loss transaction. A ship creates its ordinary wreck and eligible insurance.
+The pilot receives the eligible [escape-bay frigate](#frigate-escape-bay-recovery-on-ship-loss) or an in-space capsule.
+A destroyed capsule removes the active clone body and its implants and respawns at home.
 Abyssal self-destruct settles the ship and capsule together and suppresses the wreck. A regular kill report credits
 the highest recorded damage among recent player aggressors still in space in the same system. Eden records solo
 self-destructs in the saved loss history. The terminal notification follows the committed loss and precedes the existing
@@ -743,6 +745,66 @@ repository-wide formatter flagged six ignored NuGet XML files under `.artifacts`
 
 **Optional maintainer checks.** With a nearby observer, start and abort the countdown. Complete it on an expendable
 ship, then check the wreck and respawn from the replacement capsule.
+
+## Frigate Escape Bay recovery on ship loss
+
+An ordinary ship loss launches the eligible frigate already loaded in the Frigate Escape Bay. The frigate becomes
+the active ship at the carrier's loss coordinates and keeps its item ID, fit, magazines, cargo and saved condition.
+Eden settles the carrier's wreck and insurance in the same transaction. The escaped ship and all of its contents stay
+out of the wreck and the loot rolls. A saved in-space logoff record follows the replacement hull.
+
+The loss report shows the escaped frigate's hull under flag 179 and omits its contents. A public Vargur loss reports
+one dropped unit of hull type 33468, singleton 0, with no child items. Eden sends those quantity and singleton values
+and records the escape separately in the loss manifest. The entry grants no wreck loot or destruction credit.
+[CCP ESI killmail 140257154](https://esi.evetech.net/killmails/140257154/bc1f45620437f1c8394779136e50d2719e2eddc1/)
+
+An empty bay or an ineligible stored frigate leaves the pilot in the usual capsule. Eden preserves the mandatory
+hull-and-capsule settlement in Abyssal Deadspace and the existing capsule outcome on a CONCORD final blow. In-space
+manual ejection and boarding remain outside this implementation. [CCP Abyssal Deadspace](https://support.eveonline.com/hc/en-us/articles/360000852629-Abyssal-Deadspace)
+
+Build **3662168** `inventorycommon/const.py:214` identifies flag 179, `dogma/const.py:1223` identifies capacity
+attribute 3020, and `inventoryFlagsCommon.py:33–38` (`2fd020f1f895`) lists the eligible groups. The stock client adopts
+the new ego through `gameui.py:622–631` (`fda542c00fd5`) on a `shipid` session change. Eden sends the new hull
+and fitted modules before that change. `invCache.py:159–164` (`3ca1cebff577`) discards the old carrier's inventory.
+`clientDogmaIM.py:30–39` (`25f6e68a3d86`) retains the existing dogma location, so Eden sends its established
+`OnServerBrainUpdated` notification with the new hull's modifiers. `killReport.py:329–344` (`656b3ce13207`)
+displays the two existing quantity fields. EVE.js **261108.1**
+`specialShipHoldRegistry.js` (`70afe0938d67`) corroborates the storage rules. Its `shipDestruction.js` (`23aa50f04175`)
+and `transitions.js` (`89ae36918b01`) use the regular capsule transition. [CCP launch notes](https://www.eveonline.com/news/view/loyalty-to-lowsec-coming-24-march) ·
+[CCP escape bay design](https://forums.eveonline.com/t/frigate-escape-bay-feedback-thread/221753/2) ·
+[EVE University battleships](https://wiki.eveuniversity.org/Battleship#Frigate_escape_bay)
+
+**Automated validation.** The exact method filter passed 14 cases in 30.49 seconds after a 20.71-second feature build.
+It selected `BattleshipLossActivatesTheFittedEscapeFrigateAndOnlyReportsItsHull`,
+`BattleshipLossUsesACapsuleForAnEmptyBayOrConcord`, `FittedReplacementIsPublishedInTheFirstOwnerAndObserverAddBalls`,
+and `CohortIncludesEveryMediumAndLargeCombatHullWithExplicitCapabilities`. It also selected the existing
+`FatalDamageAtomicallyRecordsLossCreatesOneCapsuleAndRecoverableWreck`,
+`FatalShotSettlesOneLossCapsuleWreckInsuranceAndBothHistoriesAcrossReopen`,
+`NativeCountdownPublishesSlimDeadlineAndSettlesTheHullOnce`, `SelfDestructSettlesTheAbyssalHullAndCapsuleInOneCompletion`,
+`ShipLossAwardsOnlyDestroyedValueAndPersistsNativeStatistics`, and `AutonomousMilitiaKillsKeepReportsAndStatsWithoutPayingLoyaltyPoints`.
+The initial affected run found missing in-space capsule coordinates. The rerun verifies the fallback coordinate write
+in both the new escape-bay cases and the existing death cases. The solution built in 0.84 seconds without warnings or errors.
+
+The affected filter passed all 331 cases in 189.04 seconds with zero failures or skips. It combined
+`FullyQualifiedName~Eden.Protocol.Tests.<namespace>.<suffix>` selections.
+
+- `Persistence` included `ShipStorageTests`, `ShipContentCoverageTests` and `PilotBrainTests`.
+- `Flight` included `FlightBoundaryTests` and `CapitalTravelTests.SharedMaintenanceBayGuestHullSettlesWithHostLoss`.
+- `Combat` included `NpcCombatTests`, `NpcMissileTests`, `NpcAggressionTests`, `PilotTurretTests`, `PilotMissileTests`,
+  `CapsuleCombatTests`, `CrimewatchTests`, `InsuranceLossTests` and `ShipSelfDestructSettlementTests`.
+- `PilotSessions` included `ShipSelfDestructTests`, `CharacterInteractionHistoryTests`, `CharacterLogoffTests` and `SafeLogoffTests`.
+- `Exploration` included `AbyssalTests`, `AbyssalCooperativeTests` and `AbyssalEnvironmentTests`.
+- `FactionWarfare` included `MilitiaProgressionTests`.
+
+Both Python policy suites passed (8 catalog and 9 formatting cases), along with catalog runtime policy, .NET style,
+scoped CSharpier, line width and documentation checks. Fresh exports verified the role change on 35 Tech I entries
+and 46 consolidated entries. The checked-in snapshots received these role changes. Repository-wide CSharpier reported
+six pre-existing ignored NuGet XML files under `.artifacts`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Load a fitted frigate, lose the carrier in ordinary space, and inspect the new ego,
+its fit, the wreck and the carrier's loss report.
 
 ## Offline missile contact reads, November 7, 2026
 

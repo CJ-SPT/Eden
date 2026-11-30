@@ -2,6 +2,7 @@ using Eden.Gameplay.Alliances;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Insurance;
+using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Repair;
 using Eden.Gameplay.Skills;
 using Eden.Infrastructure.Registration;
@@ -109,11 +110,15 @@ internal sealed class PilotCallContext(
         Roster = Roster.Select(p => p.PilotId == pilot.PilotId ? pilot : p).ToArray();
     }
 
-    public void ReplaceDestroyedShip(DockedPilot pilot, IReadOnlyList<StaticSpaceObject>? destination = null)
+    public void ReplaceDestroyedShip(
+        DockedPilot pilot,
+        IReadOnlyList<StaticSpaceObject>? destination = null,
+        IReadOnlyList<InventoryItem>? items = null
+    )
     {
         ReleaseStructureControl();
         DestroyedShip = Pilot;
-        Flight.ReplaceDestroyedShip(pilot, destination);
+        Flight.ReplaceDestroyedShip(pilot, destination, items);
         Roster = Roster.Select(p => p.PilotId == pilot.PilotId ? pilot : p).ToArray();
     }
 

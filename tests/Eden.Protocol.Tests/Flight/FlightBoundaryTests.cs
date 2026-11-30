@@ -1,11 +1,19 @@
+using Eden.Data.World.Inventory;
+using Eden.Data.World.Skills;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Flight;
+using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Propulsion;
+using Eden.Gameplay.Ships;
+using Eden.Gameplay.Skills;
 using Eden.Protocol.Combat;
 using Eden.Protocol.Flight;
 using Eden.Protocol.PilotSessions;
+using Eden.Protocol.Serialization;
+using Eden.Protocol.Skills;
 using Eden.Protocol.Targeting;
+using Eden.World.Storage;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Eden.Protocol.Tests.Flight;
@@ -59,6 +67,93 @@ public sealed class FlightBoundaryTests
             Assert.Equal(flight.Pilot.ShipId, state.Snapshot.Ego);
             Assert.Equal(original.Flight, flight.Pilot.Flight);
             Assert.False(flight.Moving);
+        }
+    }
+
+    [Fact]
+    public void FittedReplacementIsPublishedInTheFirstOwnerAndObserverAddBalls()
+    {
+        using TestWorld db = new(liveWorld: true);
+        const int skillType = (int)FittingSkill.CpuManagement;
+        PassiveCatalogFixture.LoadStarterMarket(new WorldDatabase(db.Path).CatalogPath, new HashSet<int> { skillType });
+        var pilot = db.Store.FindPilot(1000001)! with { Position = SpacePosition.Zero };
+        var replacement = pilot with
+        {
+            Ship = pilot.Ship with { Id = 1000000000099, TypeId = (int)TechOneHullType.Merlin, GroupId = (int)HullClass.Frigate },
+        };
+        const long weapon = 2000000000099;
+        const int weaponType = (int)CombatWeaponType.CivilianGatlingRailgun;
+        const int highSlot = (int)InventoryFlag.HighSlot0;
+        using (WorldDbContext world = new(db.Path))
+        {
+            var skill =
+                world.Set<PilotSkill>().Find(pilot.PilotId, skillType)
+                ?? world.Add(new PilotSkill { PilotId = pilot.PilotId, TypeId = skillType }).Entity;
+            skill.Points = TrainedSkill.PointsForLevel(1, 1);
+            world.Add(
+                new OwnedItem
+                {
+                    Id = weapon,
+                    TypeId = weaponType,
+                    OwnerId = pilot.PilotId,
+                    LocationId = replacement.ShipId,
+                    FlagId = highSlot,
+                    Quantity = 1,
+                    Singleton = true,
+                }
+            );
+            world.SaveChanges();
+        }
+
+        using var scope = db.Services.CreateScope();
+        TestClock clock = new();
+        SharedSpace space = new();
+        using PilotCallContext context = new(
+            1000001,
+            pilot.Account,
+            [pilot],
+            p => new(db.Store, p, clock, space, [], [new(100, weaponType, highSlot)]),
+            1,
+            SignedSettings.Empty
+        );
+        context.Select(pilot);
+        context.Flight.Snapshot();
+        context.Flight.Updates.Clear();
+        var viewer = db.Store.FindPilot(1000002)! with
+        {
+            Position = new(500, 0, 0),
+            CurrentSystem = pilot.CurrentSystem ?? pilot.Home.System,
+        };
+        using FlightSession observer = new(db.Store, viewer, clock, space, []);
+        observer.Snapshot();
+        Assert.Contains(observer.VisiblePeers, peer => peer.Pilot.ShipId == pilot.ShipId);
+        observer.Updates.Clear();
+
+        scope.ServiceProvider.GetRequiredService<ShipLossCoordinator>().Replace(context, replacement);
+        Assert.Collection(
+            context.Flight.Updates,
+            update => CheckAddition(Assert.IsType<DestinyCommand.AddBalls>(update.Command)),
+            update => Assert.Equal(new DestinyCommand.RemoveBall(pilot.ShipId, true), update.Command)
+        );
+        observer.RefreshPeers();
+        CheckAddition(Assert.Single(observer.Updates.Select(u => u.Command).OfType<DestinyCommand.AddBalls>()));
+        var brain = Assert.Single(context.Notifications.OfType<ServerBrainUpdated>()).Brain;
+        var matter = BlueRead.Tuple(BlueMarshal.Decode(brain.GrayMatter), 3);
+        var shipEffects = Assert.IsType<List<object?>>(matter[1]);
+        Assert.NotEmpty(shipEffects);
+        Assert.All(
+            shipEffects,
+            effect => Assert.Equal(replacement.ShipId, BlueRead.Fields(Assert.IsType<BlueNewObject>(effect).State)["toItemID"])
+        );
+
+        void CheckAddition(DestinyCommand.AddBalls addition)
+        {
+            var slim = Assert.IsType<ShipSlimItem>(Assert.Single(addition.Addition.Slims));
+            var decoded = Assert.IsType<BlueInstance>(BlueMarshal.Decode(BlueMarshal.Encode(slim)));
+            var fields = BlueRead.Fields(decoded.State);
+            Assert.Equal(replacement.ShipId, fields["itemID"]);
+            var module = Assert.Single(Assert.IsType<List<object?>>(fields["modules"]));
+            Assert.Equal(new object?[] { weapon, (long)weaponType, (long)highSlot }, BlueRead.Tuple(module, 3));
         }
     }
 

@@ -407,16 +407,20 @@ internal sealed partial class FlightSession(
         space.Leave(Pilot.ShipId);
     }
 
-    public void ReplaceDestroyedShip(DockedPilot capsule, IReadOnlyList<StaticSpaceObject>? destination = null)
+    public void ReplaceDestroyedShip(
+        DockedPilot replacement,
+        IReadOnlyList<StaticSpaceObject>? destination = null,
+        IReadOnlyList<InventoryItem>? items = null
+    )
     {
         long destroyed = Pilot.ShipId;
         Scene.StopNpcWeapons(destroyed);
-        Pilot = capsule;
-        ModuleEffects.AdoptHull(capsule.Flight);
+        Pilot = replacement;
+        ModuleEffects.AdoptHull(replacement.Flight, items ?? []);
         _navigation.AdoptHull();
         Scene.ForgetMissiles();
         _destroying = false;
-        if (capsule.Position is null)
+        if (replacement.Position is null)
         {
             // A dead pod has no replacement ego in this ballpark. The session
             // delta loads the home station after the old pod's terminal removal.
@@ -428,8 +432,7 @@ internal sealed partial class FlightSession(
             _travel.Reset();
             return;
         }
-        // The client can adopt an already loaded capsule as ego during the ship
-        // session delta. Keep the old hull until the capsule ball has arrived.
+        // Load the new ego before removing the old hull so the client can adopt it during the session change.
         var contact = CreateContact();
         Update(new DestinyCommand.AddBalls(Ballpark.AddShip(contact, Stamp)));
         Update(new DestinyCommand.RemoveBall(destroyed, true));

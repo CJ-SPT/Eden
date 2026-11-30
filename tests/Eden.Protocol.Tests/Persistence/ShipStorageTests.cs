@@ -1,8 +1,10 @@
 using System.Text.Json;
 using Eden.Data.Catalog;
 using Eden.Data.World.Combat;
+using Eden.Data.World.Combat.Npcs;
 using Eden.Data.World.Inventory;
 using Eden.Gameplay.Ammunition;
+using Eden.Gameplay.Characters;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
@@ -20,6 +22,7 @@ using Eden.World.Combat;
 using Eden.World.Combat.Npcs;
 using Eden.World.Fittings;
 using Eden.World.Inventory;
+using Eden.World.Runtime;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,7 +34,13 @@ public sealed class ShipStorageTests
 {
     private sealed class FixedLootRoll(bool survives) : IShipLootRoll
     {
-        public bool Survives() => survives;
+        public int Rolls { get; private set; }
+
+        public bool Survives()
+        {
+            Rolls++;
+            return survives;
+        }
     }
 
     private sealed record StoredFixture(Fixture F, long Carrier, long Child, long? Module, InventoryFlag Flag) : IDisposable
@@ -599,7 +608,7 @@ public sealed class ShipStorageTests
         Assert.Equal(WorldMigration.CurrentVersion, saved.Database.SqlQueryRaw<int>("PRAGMA user_version").AsEnumerable().Single());
     }
 
-    private static WreckContact LoseCarrier(StoredFixture stored, bool survives)
+    private static NpcContact PrepareCarrierLoss(StoredFixture stored, bool concord = false)
     {
         var f = stored.F;
         NpcEncounterTests.Prepare(f.Db);
@@ -619,8 +628,19 @@ public sealed class ShipStorageTests
                 }
             );
             world.Add(NpcAggression.Start(npc.Id, stored.Carrier, 0, f.Clock.Now));
+            if (concord)
+            {
+                world.Set<WorldNpc>().Find(npc.Id)!.Role = NpcRole.Concord;
+            }
             world.SaveChanges();
         }
+        return npc;
+    }
+
+    private static WreckContact LoseCarrier(StoredFixture stored, bool survives)
+    {
+        var f = stored.F;
+        var npc = PrepareCarrierLoss(stored);
         var combat = new NpcCombatStore(new(f.Db.Path), f.Db.Store, new FixedLootRoll(survives));
         var shot = Assert.IsType<NpcShot>(combat.Fire(f.PilotId, stored.Carrier, npc.Id, SpacePosition.Zero, f.Clock.Now, 0, 1));
         Assert.NotNull(shot.Capsule);
@@ -636,12 +656,124 @@ public sealed class ShipStorageTests
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task BattleshipLossActivatesTheFittedEscapeFrigateAndOnlyReportsItsHull(bool resident)
+    {
+        using var stored = Create(638, HullClass.Battleship, InventoryFlag.FrigateEscapeBay);
+        var f = stored.F;
+        long module = stored.Module!.Value;
+        long carrierCargo = f.Grant(34, 8, cargo: true);
+        var contents = f.Inventory.List(f.PilotId, stored.Child);
+        var magazine = f.Inventory.List(f.PilotId, module);
+        Assert.Contains(contents, item => item.Id == module && item.Online);
+        Assert.Contains(contents, item => item.FlagId == (int)InventoryFlag.Cargo && item.TypeId == 215);
+        Assert.Single(magazine);
+        var npc = PrepareCarrierLoss(stored);
+        var fatalPosition = Assert.IsType<SpacePosition>(f.Db.Store.FindPilot(1000001)!.Position);
+        var database = new WorldDatabase(f.Db.Path);
+        var loot = new FixedLootRoll(true);
+        using (var live = resident ? new LiveWorld(database, f.Clock, combatObjects: false) : null)
+        {
+            var crimewatch = f.Db.Services.GetRequiredService<IPilotCrimewatch>();
+            crimewatch.Disconnect(f.PilotId, stored.Carrier);
+            Assert.Contains(crimewatch.LoggedOff(npc.SystemId), pilot => pilot.Pilot.ShipId == stored.Carrier);
+
+            var combat = new NpcCombatStore(database, f.Db.Store, loot);
+            var shot = Assert.IsType<NpcShot>(combat.Fire(f.PilotId, stored.Carrier, npc.Id, SpacePosition.Zero, f.Clock.Now, 0, 1));
+            Assert.NotNull(shot.Capsule);
+            Assert.Equal(stored.Child, shot.Capsule.ShipId);
+            Assert.Equal(587, shot.Capsule.ShipTypeId);
+            Assert.Equal("Stored trial", shot.Capsule.ShipName);
+            Assert.Equal(fatalPosition, shot.Capsule.Position);
+            Assert.Equal(npc.SystemId, shot.Capsule.SystemId);
+            Assert.Equal(1, loot.Rolls);
+            Assert.DoesNotContain(crimewatch.LoggedOff(npc.SystemId), pilot => pilot.Pilot.ShipId == stored.Carrier);
+            Assert.Contains(crimewatch.LoggedOff(npc.SystemId), pilot => pilot.Pilot.ShipId == stored.Child);
+
+            var report = Assert.Single(f.Db.Services.GetRequiredService<IPilotInteractionHistory>().Combat(f.PilotId, 10, null));
+            var reportedFrigate = Assert.Single(report.Items, item => item.Flag == (int)InventoryFlag.FrigateEscapeBay);
+            Assert.Equal(587, reportedFrigate.TypeId);
+            Assert.Equal(1, reportedFrigate.Dropped);
+            Assert.Equal(0, reportedFrigate.Destroyed);
+            Assert.False(reportedFrigate.Singleton);
+            Assert.Empty(reportedFrigate.Contents);
+
+            var wrecks = f.Db.Services.GetRequiredService<IWrecks>();
+            var wreck = Assert.Single(wrecks.List(npc.SystemId, f.Clock.Now), value => value.SourceId == stored.Carrier);
+            Assert.Equal(carrierCargo, Assert.Single(wrecks.Read(f.PilotId, wreck.Id, f.Clock.Now).Items).Id);
+            Assert.Equal(contents, f.Inventory.List(f.PilotId, stored.Child));
+            Assert.Equal(magazine, f.Inventory.List(f.PilotId, module));
+            if (live is not null)
+            {
+                await live.FlushAsync();
+            }
+        }
+
+        using WorldDbContext saved = new(f.Db.Path);
+        Assert.Equal(stored.Child, saved.Pilots.Find(f.PilotId)!.ActiveShipId);
+        Assert.Null(saved.Ships.Find(stored.Carrier));
+        var frigate = saved.Ships.Find(stored.Child)!;
+        Assert.Null(frigate.StoredInId);
+        Assert.Equal((int)InventoryFlag.Hangar, frigate.StorageFlagId);
+        var damage = saved.Set<ShipHealthState>().Find(stored.Child)!;
+        Assert.Equal(10, damage.ShieldCharge);
+        Assert.Equal(2, damage.ArmorDamage);
+        Assert.Equal(3, damage.StructureDamage);
+        var loss = Assert.Single(saved.Set<ShipLoss>());
+        Assert.Equal(stored.Carrier, loss.ShipId);
+        Assert.Equal(stored.Child, loss.CapsuleId);
+        Assert.Equal(new[] { carrierCargo }, JsonSerializer.Deserialize<long[]>(loss.DroppedItemIdsJson));
+        using var manifest = JsonDocument.Parse(loss.StoredShipsJson);
+        var escaped = Assert.Single(manifest.RootElement.EnumerateArray());
+        Assert.Equal(stored.Child, escaped.GetProperty("Id").GetInt64());
+        Assert.True(escaped.GetProperty("Escaped").GetBoolean());
+        Assert.Empty(escaped.GetProperty("Items").EnumerateArray());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void BattleshipLossUsesACapsuleForAnEmptyBayOrConcord(bool concord)
+    {
+        using var stored = Create(638, HullClass.Battleship, InventoryFlag.FrigateEscapeBay);
+        var f = stored.F;
+        long station = f.StationId;
+        if (!concord)
+        {
+            f.Inventory.Move(f.PilotId, [stored.Child], stored.Carrier, station, (int)InventoryFlag.Hangar, null);
+        }
+        var npc = PrepareCarrierLoss(stored, concord);
+        var fatalPosition = Assert.IsType<SpacePosition>(f.Db.Store.FindPilot(1000001)!.Position);
+        var database = new WorldDatabase(f.Db.Path);
+        using var live = new LiveWorld(database, f.Clock, combatObjects: false);
+        var loot = new FixedLootRoll(false);
+        var combat = new NpcCombatStore(database, f.Db.Store, loot);
+        var shot = Assert.IsType<NpcShot>(combat.Fire(f.PilotId, stored.Carrier, npc.Id, SpacePosition.Zero, f.Clock.Now, 0, 1));
+        Assert.NotNull(shot.Capsule);
+        Assert.Equal(FleetDefinitions.CapsuleGroup, shot.Capsule.ShipGroupId);
+        Assert.NotEqual(stored.Child, shot.Capsule.ShipId);
+        Assert.Equal(fatalPosition, shot.Capsule.Position);
+        Assert.Equal(npc.SystemId, shot.Capsule.SystemId);
+        Assert.Equal(concord ? 1 : 0, loot.Rolls);
+        var frigate = f.Db.Services.GetRequiredService<IPilotFleet>().Find(f.PilotId, stored.Child);
+        if (concord)
+        {
+            Assert.Null(frigate);
+        }
+        else
+        {
+            Assert.Equal(station, frigate!.LocationId);
+        }
+    }
+
+    [Theory]
     [InlineData(true, InventoryFlag.ShipMaintenanceBay)]
     [InlineData(false, InventoryFlag.ShipMaintenanceBay)]
     [InlineData(true, InventoryFlag.FleetHangar)]
     public void CarrierLossRollsTheAssembledChildOnceAndPreservesOrRemovesItsWholeContents(bool survives, InventoryFlag destination)
     {
-        using var stored = Create(638, HullClass.Battleship, InventoryFlag.FrigateEscapeBay);
+        using var stored = Create(28606, HullClass.IndustrialCommand, InventoryFlag.ShipMaintenanceBay);
         var f = stored.F;
         var items = f.Inventory.List(f.PilotId, stored.Child);
         var magazine = f.Inventory.List(f.PilotId, stored.Module!.Value);
@@ -718,7 +850,7 @@ public sealed class ShipStorageTests
     [Fact]
     public void ExpiredWreckRemovesStoredHullItsMagazineAndItsDamageWithoutOrphans()
     {
-        using var stored = Create(638, HullClass.Battleship, InventoryFlag.FrigateEscapeBay);
+        using var stored = Create(28606, HullClass.IndustrialCommand, InventoryFlag.ShipMaintenanceBay);
         var f = stored.F;
         var wreck = LoseCarrier(stored, true);
         f.Db.Services.GetRequiredService<IWrecks>()

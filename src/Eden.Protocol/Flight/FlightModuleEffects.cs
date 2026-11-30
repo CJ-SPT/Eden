@@ -56,11 +56,10 @@ internal sealed class FlightModuleEffects(FlightProperties flight, FittedSpaceMo
         }
     }
 
-    internal void AdoptHull(FlightProperties flight)
+    internal void AdoptHull(FlightProperties flight, IReadOnlyList<InventoryItem> items)
     {
         BaseFlight = flight;
-        Modules = [];
-        FittedModuleIds = [];
+        RefreshModules(items);
         ClearEffects();
     }
 

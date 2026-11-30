@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json;
+using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Ships;
 using Eden.World.Catalog;
 using Eden.World.Fittings;
@@ -46,6 +47,11 @@ public sealed class CombatHullTests
             report.Hulls,
             hull => hull.TypeId == (int)TechOneHullType.Nestor && hull.Deferred.Contains(HullCapability.FleetRefitting)
         );
+        var nestor = Assert.Single(report.Hulls, hull => hull.TypeId == (int)TechOneHullType.Nestor);
+        Assert.Contains(nestor.Holds, hold => hold.Flag == InventoryFlag.FrigateEscapeBay);
+        Assert.DoesNotContain(HullCapability.FrigateEscapeRecovery, nestor.Deferred);
+        var coverage = Assert.Single(ShipContentAudit.Read(catalog).Entries, entry => entry.TypeId == nestor.TypeId);
+        Assert.Contains(coverage.Checks, check => check.Role == HullCapability.FrigateEscapeRecovery && check.Implemented);
         Assert.Contains(
             report.Hulls,
             hull => hull.TypeId == (int)TechOneHullType.Cenotaph && hull.Deferred.Contains(HullCapability.BreacherPods)

@@ -7,6 +7,7 @@ using Eden.Data.World.Combat.Npcs;
 using Eden.Data.World.Docking;
 using Eden.Data.World.Inventory;
 using Eden.Gameplay.Characters;
+using Eden.Gameplay.Combat;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Insurance;
 using Eden.Gameplay.Inventory;
@@ -48,6 +49,7 @@ internal static partial class ShipLossPersistence
         Eden.World.Agents.PilotMissionStore.CareerNpcShipLoss(world, catalog, pilot, npcId);
         PilotDroneStore.Release(world, pilotId, shipId);
         var old = pilot.ActiveShip;
+        bool concordLoss = npcId is long sourceNpc && world.Set<WorldNpc>().Find(sourceNpc)?.Role == NpcRole.Concord;
         var moduleIds = world.Set<OwnedItem>().Where(i => i.LocationId == shipId && i.OwnerId == pilotId).Select(i => i.Id).ToArray();
         var items = world
             .Set<OwnedItem>()
@@ -55,7 +57,12 @@ internal static partial class ShipLossPersistence
             .OrderBy(i => i.Id)
             .ToArray();
         var storedShips = world.Ships.Where(s => s.StoredInId == shipId).OrderBy(s => s.Id).ToArray();
-        var storedManifests = storedShips.Select(s => ShipStoragePersistence.Manifest(world, s)).ToArray();
+        var escape = concordLoss ? null : LaunchEscapeFrigate(world, catalog, old, storedShips, system, position, now);
+        if (escape is not null)
+        {
+            storedShips = storedShips.Where(s => s.Id != escape.Id).ToArray();
+        }
+        var storedManifests = IncludeEscapeHull(storedShips.Select(s => ShipStoragePersistence.Manifest(world, s)), escape);
         string storedManifest = JsonSerializer.Serialize(storedManifests);
         string manifest = JsonSerializer.Serialize(items);
         var chance = world.Settings.Capsuleers.Freight.WreckSurvivalPercent;
@@ -94,31 +101,7 @@ internal static partial class ShipLossPersistence
             }
         }
         Eden.World.Agents.PilotMissionStore.EpicArcCargoDestroyed(world, catalog, pilotId, items, survivors, now);
-        var capsuleType =
-            (
-                catalog.FittingType(FleetDefinitions.CapsuleType) is { GroupId: FleetDefinitions.CapsuleGroup } replacement
-                    ? replacement
-                    : null
-            ) ?? throw new InvalidDataException("The catalog has no supported capsule.");
-        var capsule = world
-            .Add(
-                new Ship
-                {
-                    Id = InventoryPersistence.NextId(world),
-                    OwnerId = pilotId,
-                    TypeId = capsuleType.Id,
-                    StationId = old.StationId,
-                    Name = capsuleType.Name,
-                    Position = new()
-                    {
-                        SystemId = system,
-                        X = position.X,
-                        Y = position.Y,
-                        Z = position.Z,
-                    },
-                }
-            )
-            .Entity;
+        var replacement = escape ?? CreateCapsule(world, catalog, old, system, position);
         world
             .Set<ShipLoss>()
             .Add(
@@ -128,7 +111,7 @@ internal static partial class ShipLossPersistence
                     PilotId = pilotId,
                     NpcId = npcId,
                     AttackerPilotId = playerAttacker?.CharacterId,
-                    CapsuleId = capsule.Id,
+                    CapsuleId = replacement.Id,
                     TypeId = old.TypeId,
                     SystemId = system,
                     Time = now,
@@ -214,8 +197,7 @@ internal static partial class ShipLossPersistence
             }
         }
         PilotTaskTrackingStore.Record(world, catalog, pilotId, now, TaskEvents.ShipLost);
-        bool concordLoss = npcId is long sourceNpc && world.Set<WorldNpc>().Find(sourceNpc)?.Role == Eden.Gameplay.Combat.NpcRole.Concord;
-        Eden.Gameplay.Insurance.InsurancePayout? insurance = null;
+        InsurancePayout? insurance = null;
         if (concordLoss)
         {
             PilotInsuranceStore.VoidRemovedHull(world, shipId);
@@ -228,14 +210,14 @@ internal static partial class ShipLossPersistence
         {
             ConcordPersistence.Complete(world, response, now);
         }
-        pilot.ActiveShip = capsule;
-        pilot.ActiveShipId = capsule.Id;
+        pilot.ActiveShip = replacement;
+        pilot.ActiveShipId = replacement.Id;
         if (world.Set<SavedLogoff>().Find(pilotId) is { } logoff)
         {
-            logoff.ShipId = capsule.Id;
+            logoff.ShipId = replacement.Id;
         }
         // Satisfy the active-ship FK before deleting the old hull. Both saves
-        // belong to this transaction: a failed capsule/loss cannot consume it.
+        // belong to this transaction and roll back the replacement together with the loss.
         world.SaveChanges();
         world.Remove(old);
         var kind =
