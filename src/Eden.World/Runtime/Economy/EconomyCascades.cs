@@ -231,6 +231,7 @@ internal sealed partial class EconomyTransaction
             case Eden.Data.World.Corporations.SavedCorporation removed:
                 RemoveRange(Filter<Eden.Data.World.Calendar.SavedCorporationCalendarEvent>(child => child.CorporationId == removed.Id));
                 RemoveRange(Filter<Eden.Data.World.Structures.SavedStructureCloneFee>(child => child.CorporationId == removed.Id));
+                RemoveRange(Filter<Eden.Data.World.Structures.SavedStructureOfficeFee>(child => child.CorporationId == removed.Id));
                 RemoveRange(Filter<Eden.Data.World.Characters.SavedContact>(child => child.ContactId == removed.Id));
                 RemoveRange(Set<Eden.Data.World.Corporations.SavedCorporationVote>().Where(child => child.CorporationId == removed.Id));
                 RemoveRange(Set<Eden.Data.World.Corporations.SavedCorporationTitle>().Where(child => child.CorporationId == removed.Id));

@@ -13,7 +13,7 @@ using Eden.World.Storage;
 namespace Eden.World.Inventory;
 
 [Injectable]
-internal sealed class CargoContainerAssemblyStore(WorldDatabase database) : ICargoContainerAssembly
+internal sealed class CargoContainerAssemblyStore(WorldDatabase database, TimeProvider clock) : ICargoContainerAssembly
 {
     public IReadOnlyList<InventoryChange> Assemble(long pilotId, long itemId)
     {
@@ -42,7 +42,13 @@ internal sealed class CargoContainerAssemblyStore(WorldDatabase database) : ICar
         SavedCorporationOffice? office = null;
         if (item.OwnerId != pilotId)
         {
-            office = CorporationStorageStore.LocalOffice(world, pilotId, item.LocationId);
+            office = CorporationStorageStore.LocalOffice(
+                world,
+                catalog,
+                pilotId,
+                item.LocationId,
+                clock.GetUtcNow().UtcDateTime.ToFileTimeUtc()
+            );
             var corporation = CorporationRoleStore.Current(world, pilotId);
             var access = CorporationRoleStore.Effective(world, pilotId, corporation);
             if (
@@ -89,7 +95,7 @@ internal sealed class CargoContainerAssemblyStore(WorldDatabase database) : ICar
                 : [new(PilotInventoryStore.Read(catalog, item), before), new(PilotInventoryStore.Read(catalog, assembled), null)];
         if (office is not null)
         {
-            CorporationStorageStore.Notify(world, new(pilotId, office.Snapshot(), false, changes));
+            CorporationStorageStore.Notify(world, new(pilotId, CorporationStorageStore.Snapshot(world, catalog, office), false, changes));
         }
         world.Commit();
         return changes;

@@ -86,6 +86,7 @@ internal sealed record StructureInfoReply(StructureSnapshot Structure, bool Acce
 {
     internal IReadOnlyList<long> WarIds { get; init; } = [];
     internal long? CloneFeeCents { get; init; }
+    internal long? OfficeFeeCents { get; init; }
 
     public override object ToBlue()
     {
@@ -99,7 +100,7 @@ internal sealed record StructureInfoReply(StructureSnapshot Structure, bool Acce
             ["itemName"] = new BlueUnicode(s.Name),
             ["inSpace"] = s.State != StructureState.Unanchored,
             ["wars"] = new BlueList<long>(WarIds),
-            ["services"] = new StructureServicesReply(Access ? s.Services : [], CloneFeeCents).ToBlue(),
+            ["services"] = new StructureServicesReply(Access ? s.Services : [], CloneFeeCents, OfficeFeeCents).ToBlue(),
             ["state"] = (int)s.State,
             ["stateTimerStart"] = s.TimerEnd.HasValue ? s.StateStartedAt : null,
             ["stateTimerEnd"] = s.TimerEnd,
@@ -120,17 +121,27 @@ internal sealed record StructureDirectoryReply(IReadOnlyList<StructureInfoReply>
     public override object ToBlue() => Structures.ToDictionary(s => s.Structure.Id, s => s.ToBlue());
 }
 
-internal sealed record StructureServicesReply(IReadOnlyList<StructureService> Services, long? CloneFeeCents = null) : BlueModel
+internal sealed record StructureServicesReply(
+    IReadOnlyList<StructureService> Services,
+    long? CloneFeeCents = null,
+    long? OfficeFeeCents = null
+) : BlueModel
 {
     internal static bool IsCloneBayService(StructureService service) => service is StructureService.Medical or StructureService.JumpClone;
 
     public override object ToBlue()
     {
-        var values = Services.Where(service => !IsCloneBayService(service)).ToDictionary(service => (long)service, _ => (object?)0d);
+        var values = Services
+            .Where(service => !IsCloneBayService(service) && service != StructureService.Offices)
+            .ToDictionary(service => (long)service, _ => (object?)0d);
         // The pinned module-to-service map uses Medical for the priced entry in Show Info and the browser.
         if (CloneFeeCents is long fee && Services.Any(IsCloneBayService))
         {
             values[(long)StructureService.Medical] = (double)fee / MarketDefinitions.CentsPerIsk;
+        }
+        if (OfficeFeeCents is long rent && Services.Contains(StructureService.Offices))
+        {
+            values[(long)StructureService.Offices] = (double)rent / MarketDefinitions.CentsPerIsk;
         }
         return values;
     }

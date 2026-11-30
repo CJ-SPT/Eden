@@ -230,6 +230,8 @@ confirm it appears in the recipient's Deliveries and notification inbox.
 
 The completion program continues the existing foundation with resident authority and checkpoint persistence.
 Historical foundation limitations below describe their original milestones; this program records subsequent work explicitly.
+Later service coverage is documented in [Upwell corporation offices](corporations.md#upwell-corporation-offices),
+[Upwell jump clone bays](characters.md#upwell-jump-clone-bays), and [Upwell home stations](characters.md#upwell-home-stations).
 
 | Milestone | Scope | Status |
 | --- | --- | --- |

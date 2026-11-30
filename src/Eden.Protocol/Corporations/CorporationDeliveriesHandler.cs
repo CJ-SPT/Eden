@@ -34,7 +34,7 @@ internal sealed class CorporationDeliveriesHandler(ICorporationStorage storage) 
                     keywords is { Count: > 0 }
                     || args is not [long recipient, long station, List<object?> items, var quantity, long corporation, long sourceFlag]
                     || recipient <= 0
-                    || station is <= 0 or > int.MaxValue
+                    || station <= 0
                     || corporation is <= 0 or > int.MaxValue
                     || sourceFlag is < 0 or > int.MaxValue
                     || quantity is not (null or long and > 0 and <= int.MaxValue)
@@ -48,7 +48,7 @@ internal sealed class CorporationDeliveriesHandler(ICorporationStorage storage) 
                     actor,
                     new(
                         recipient,
-                        (int)station,
+                        station,
                         (int)corporation,
                         items.Cast<long>().ToArray(),
                         quantity is long count ? (int)count : null,

@@ -21,7 +21,7 @@ internal sealed record EconomyCorporationLoyaltyTransfer(
     long Time
 );
 
-internal sealed record EconomyCorporationOffice(long Id, int CorporationId, int StationId, int SystemId, long RentedAt, long FeeCents);
+internal sealed record EconomyCorporationOffice(long Id, int CorporationId, long StationId, int SystemId, long RentedAt, long FeeCents);
 
 internal sealed record EconomyCorporationOfficeSettings(int Id, long RentalFeeCents, int OfficeSlots);
 
@@ -137,7 +137,7 @@ internal sealed partial class ResidentEconomy
                     new(
                         reader.GetInt64(1),
                         reader.GetInt32(2),
-                        reader.GetInt32(3),
+                        reader.GetInt64(3),
                         reader.GetInt32(4),
                         reader.GetInt64(5),
                         reader.GetInt64(6)

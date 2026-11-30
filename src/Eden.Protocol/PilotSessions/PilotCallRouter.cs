@@ -1,4 +1,5 @@
 using Eden.Gameplay.Alliances;
+using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
@@ -233,7 +234,8 @@ internal sealed class PilotCallContext(
 internal sealed class PilotCallRouter(
     IEnumerable<IPilotCallHandler> accountHandlers,
     IEnumerable<ISelectedPilotCallHandler> selectedHandlers,
-    IAlliances? alliances = null
+    IAlliances? alliances = null,
+    ICorporationStorage? officeStorage = null
 )
 {
     // Build 3662168 eveMoniker.GetLocationBindParams uses inventory group IDs for its moniker tuple.
@@ -434,14 +436,16 @@ internal sealed class PilotCallRouter(
                 service == "officeManager"
                 && method is "MachoResolveObject" or "MachoBindObject"
                 && (
-                    context.Pilot.Position is not null
-                    || args.Length != (method == "MachoResolveObject" ? 1 : 2)
-                    || !Equals(args[0], (long)context.Pilot.StationId)
+                    args.Length != (method == "MachoResolveObject" ? 1 : 2)
+                    || args[0] is not long officeLocation
+                    || officeLocation <= 0
                     || keywords is { Count: > 0 }
+                    || !CorporationStorageHandler.IsLocalOfficeLocation(context, officeLocation)
+                        && officeStorage?.Offices(context.Pilot.PilotId).Any(office => office.StationId == officeLocation) != true
                 )
             )
             {
-                return new PilotCallResult.Failure("Bind the office service at your current station.");
+                return new PilotCallResult.Failure("Bind the office service where you are docked or at an office of your corporation.");
             }
             if (method == "MachoResolveObject")
             {
@@ -482,7 +486,7 @@ internal sealed class PilotCallRouter(
                     return PilotCallResult.Unsupported;
                 }
                 if (
-                    service is "corpStationMgr" or "reprocessingSvc" or "officeManager"
+                    service is "corpStationMgr" or "reprocessingSvc"
                     && (context.Pilot.Position is not null || !Equals(args[0], context.Pilot.DockedLocationId))
                 )
                 {
@@ -515,6 +519,12 @@ internal sealed class PilotCallRouter(
                     : service == "planetMgr" ? $"@planet:{args[0]}"
                     : service == "planetOrbitalRegistryBroker" ? $"@planetorbit:{args[0]}"
                     : service == "warStatisticMgr" ? $"{CorporationWarReportHandler.BoundPrefix}{args[0]}"
+                    : service == "officeManager"
+                    && args[0] is long officeStation
+                    && (
+                        context.Pilot.StationId != officeStation || !CorporationStorageHandler.IsLocalOfficeLocation(context, officeStation)
+                    )
+                        ? FormattableString.Invariant($"{CorporationStorageHandler.ManagerPrefix}{officeStation}")
                     : service;
                 if (args[1] is object?[] { Length: >= 2 } first && first[1] is object?[] innerArgs)
                 {

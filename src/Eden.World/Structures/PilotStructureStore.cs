@@ -209,7 +209,7 @@ internal sealed partial class PilotStructureStore(
         HashSet<StructureService> services = [];
         if (profile.Dockable && StructureRules.CanDock(profile, structure.State, 0))
         {
-            services.UnionWith([StructureService.Docking, StructureService.Insurance]);
+            services.UnionWith([StructureService.Docking, StructureService.Insurance, StructureService.Offices]);
             if (structure.HasCore)
             {
                 services.UnionWith([StructureService.Fitting, StructureService.Repair]);
@@ -335,6 +335,7 @@ internal sealed partial class PilotStructureStore(
                     : service == StructureService.JumpBridge ? PilotJumpBridgeStore.CanUse(world, catalog, structure, pilotId, now)
                     : service == StructureService.JumpClone
                         ? StructureCloneFees.AvailableCost(world, catalog, structure, pilotId) is not null
+                    : service == StructureService.Offices ? UpwellOfficeFees.AvailableCost(world, catalog, structure, pilotId) is not null
                     : ServiceAccess(world, catalog, structure, pilotId) && Snapshot(world, catalog, structure).Services.Contains(service)
                 ),
             pilotId: pilotId,

@@ -138,8 +138,8 @@ The other five narrative arcs can reoffer a declined entry. A repeat decline wit
 [Supported missions](missions.md) · [Agent and research records](protocol/agents.md)
 
 Home stations persist independently of ship travel. Set home for free at your current NPC station, at an eligible Upwell
-structure where you are docked, or at your school corporation’s headquarters. A corporation office at an NPC station can
-be selected remotely every 365 days. Joining a different corporation resets that timer for pilots younger than 30 days.
+structure where you are docked, or at your school corporation’s headquarters. A rented corporation office can be
+selected remotely every 365 days. Joining a different corporation resets that timer for pilots younger than 30 days.
 Thera’s NPC stations allow home selection. Enemy militia occupation, other wormhole space and Pochven can block selection
 with a reason shown in the Home Station panel. Capsule loss, docked clone self-destruction and redemption use the saved
 destination. If an Upwell home is destroyed or finishes unanchoring, the school headquarters becomes the fallback.
@@ -262,6 +262,10 @@ recruitment, shares, dividends, voting and CEO succession. Alliance members can 
 executor, and the executor can transfer EverMarks to member corporations.
 [Corporation features](corporations.md) · [Alliance EverMark eligibility](protocol/alliances.md#alliance-membership-age-and-evermark-donations)
 
+Corporations can rent offices at eligible Upwell structures. Station Managers can set office fees by access list.
+Members use the corporation's shared divisions at the structure, and closing an office moves its contents through
+corporate Asset Safety. [Upwell corporation offices](protocol/corporations.md#upwell-corporation-offices)
+
 Recent application decisions appear in the recruitment status filters, and eligible recruiters and applicants receive
 persistent Corporation inbox notices. [Recruitment filters and notices](protocol/corporations.md#current-recruitment-filters-and-inbox-notices)
 
@@ -374,7 +378,7 @@ radius, remote sensor dampeners reduce lock range and scan resolution, and weapo
 Loading the Standup scrambling script also blocks
 microwarpdrives and micro jump drives. Standup fighters can launch and recall, including after the gunner
 releases control. The structure audit tracks the remaining defensive effects, service-specific access and fees,
-player markets, corporation offices, and specialized hull behavior.
+player markets, and specialized hull behavior.
 [Standup ECM](protocol/structures.md#standup-variable-spectrum-ecm) ·
 [Painters and dampeners](protocol/structures.md#standup-target-painters-and-sensor-dampeners) ·
 [Standup Weapon Disruptors](protocol/structures.md#standup-weapon-disruptors) ·

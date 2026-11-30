@@ -971,6 +971,7 @@ internal sealed partial class ResidentEconomy
         RegisterCorporationRecruitment();
         RegisterStructureReinforcementDefaults();
         RegisterStructureCloneFees();
+        RegisterStructureOfficeFees();
         RegisterCapsuleerOrganizations();
         RegisterCorporationVoting();
         RegisterCorporationWars();

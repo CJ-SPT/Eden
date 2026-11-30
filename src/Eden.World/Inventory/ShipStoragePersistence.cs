@@ -84,7 +84,7 @@ internal static partial class ShipStoragePersistence
                 : structureLoot is not null ? structureLoot.OwnerId == stored.OwnerId && stored.StorageFlagId == (int)InventoryFlag.Cargo
                 : office is not null
                     ? office.CorporationId == stored.OwnerId
-                        && office.StationId == stored.StationId
+                        && office.StationId == stored.DockedLocationId
                         && CorporationStorageRules.IsDivision(stored.StorageFlagId)
                 : parent is not null
                     ? (parent.OwnerId == stored.OwnerId || stored.StorageFlagId == (int)InventoryFlag.ShipMaintenanceBay)

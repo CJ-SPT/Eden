@@ -262,7 +262,7 @@ internal sealed partial class CargoContainerStore(WorldDatabase database, TimePr
         }
         else if (item.OwnerId == pilot.CorporationId)
         {
-            var office = CorporationStorageStore.LocalOffice(world, pilotId, item.LocationId);
+            var office = CorporationStorageStore.LocalOffice(world, catalog, pilotId, item.LocationId, deployedAt);
             var corporation = CorporationRoleStore.Current(world, pilotId);
             var access = CorporationRoleStore.Effective(world, pilotId, corporation);
             if (

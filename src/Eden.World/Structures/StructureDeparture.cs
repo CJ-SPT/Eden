@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Eden.Data.World.Combat;
+using Eden.Data.World.Corporations;
 using Eden.Data.World.Docking;
 using Eden.Data.World.Drones;
 using Eden.Data.World.Industry;
@@ -123,16 +124,25 @@ internal static class StructureDeparture
             };
             world.Add(ship.Position);
         }
+        var offices = world.Filter<SavedCorporationOffice>(o => o.StationId == structure.Id).ToDictionary(o => (long)o.CorporationId);
         var owners = world
             .Filter<OwnedItem>(i => i.LocationId == structure.Id)
             .Select(i => i.OwnerId)
             .Concat(world.Filter<Ship>(s => s.StructureId == structure.Id).Select(s => s.OwnerId))
+            .Concat(offices.Keys)
             .Distinct()
             .Order()
             .ToArray();
         foreach (long owner in owners)
         {
-            AssetSafetyStore.Collect(world, catalog, structure, owner, now, eject, allowEmpty: true);
+            if (offices.TryGetValue(owner, out var office))
+            {
+                AssetSafetyStore.CloseOffice(world, catalog, structure, office, now, eject, includeStructureAssets: true);
+            }
+            else
+            {
+                AssetSafetyStore.Collect(world, catalog, structure, owner, now, eject, allowEmpty: true);
+            }
         }
         if (destroyed)
         {

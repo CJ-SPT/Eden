@@ -144,7 +144,7 @@ public sealed class SavedCorporationOffice
 {
     public long Id { get; set; }
     public int CorporationId { get; set; }
-    public int StationId { get; set; }
+    public long StationId { get; set; }
     public int SystemId { get; set; }
     public long RentedAt { get; set; }
     public long FeeCents { get; set; }

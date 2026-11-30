@@ -2,6 +2,7 @@ using System.Globalization;
 using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Market;
+using Eden.Gameplay.Structures;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Docking;
 using Eden.Protocol.PilotSessions;
@@ -13,6 +14,7 @@ namespace Eden.Protocol.Corporations;
 internal sealed class CorporationStorageHandler(ICorporationStorage storage) : ISelectedPilotCallHandler
 {
     internal const string InventoryPrefix = "@corporationOffice:";
+    internal const string ManagerPrefix = "@officeManager:";
     internal const int OfficeTypeId = 27;
     internal const int OfficeGroupId = 16;
     internal const int OfficeCategoryId = 1;
@@ -27,12 +29,13 @@ internal sealed class CorporationStorageHandler(ICorporationStorage storage) : I
     )
     {
         bool inventory = service.StartsWith(InventoryPrefix, StringComparison.Ordinal);
+        bool boundManager = service.StartsWith(ManagerPrefix, StringComparison.Ordinal);
         bool bindOffice =
             service == "invbroker"
             && method == "GetInventoryFromId"
             && args is [long id, ..]
             && id is >= CorporationStorageRules.FirstOfficeId and <= CorporationStorageRules.LastOfficeId;
-        if (service != "officeManager" && !inventory && !bindOffice)
+        if (service != "officeManager" && !boundManager && !inventory && !bindOffice)
         {
             return PilotCallResult.Unsupported;
         }
@@ -133,6 +136,21 @@ internal sealed class CorporationStorageHandler(ICorporationStorage storage) : I
             {
                 throw new InvalidDataException("Unexpected office arguments.");
             }
+            long? managerLocation = null;
+            if (boundManager)
+            {
+                if (
+                    !long.TryParse(service.AsSpan(ManagerPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out long location)
+                )
+                {
+                    throw new InvalidDataException("Invalid office service reference.");
+                }
+                if (method != "UnrentOffice" && !IsLocalOfficeLocation(context, location))
+                {
+                    throw new InvalidDataException("Only an office cancellation can use a remote location.");
+                }
+                managerLocation = location;
+            }
             switch (method, args)
             {
                 case ("GetMyCorporationsOffices", []):
@@ -142,9 +160,14 @@ internal sealed class CorporationStorageHandler(ICorporationStorage storage) : I
                 case ("GetCorporationsWithOffices", []):
                     return new BlueList<int>(storage.Tenants(actor));
                 case ("GetEmptyOfficeCount", []):
-                    return storage.EmptyOffices(actor);
+                    return storage.EmptyOffices(actor) is int empty ? empty : PilotCallResult.None;
                 case ("GetPriceQuote", [long corporation]) when corporation == context.Pilot.CorpId:
-                    return storage.Quote(actor) / (double)MarketDefinitions.CentsPerIsk;
+                    long quote = storage.Quote(actor);
+                    if (context.Pilot.InStructure)
+                    {
+                        return quote / MarketDefinitions.CentsPerIsk;
+                    }
+                    return quote / (double)MarketDefinitions.CentsPerIsk;
                 case ("RentOffice", [var price]) when price is long or double:
                     double value = Convert.ToDouble(price, CultureInfo.InvariantCulture);
                     if (!double.IsFinite(value) || value < 0)
@@ -155,11 +178,11 @@ internal sealed class CorporationStorageHandler(ICorporationStorage storage) : I
                     context.Notifications.Add(new CorporationOfficeRentalChanged(rented.CorporationId, rented.Id));
                     return PilotCallResult.None;
                 case ("UnrentOffice", []):
-                    var removed = storage.Unrent(actor);
+                    var removed = storage.Unrent(actor, managerLocation);
                     context.Notifications.Add(new CorporationOfficeRentalChanged(removed.CorporationId, removed.Id));
                     return PilotCallResult.None;
                 case ("PrimeOfficeItem", []):
-                    var local = storage.Offices(actor).FirstOrDefault(o => o.StationId == context.Pilot.StationId);
+                    var local = storage.Offices(actor).FirstOrDefault(o => IsLocalOfficeLocation(context, o.StationId));
                     if (local is not null)
                     {
                         storage.Office(actor, local.Id);
@@ -176,6 +199,13 @@ internal sealed class CorporationStorageHandler(ICorporationStorage storage) : I
         {
             return new PilotCallResult.NamedFailure("NotEnoughCargoSpace", new CargoSpaceErrorValues(error.Available, error.Required));
         }
+        catch (StructureOfficeAccessException error)
+        {
+            return new PilotCallResult.NamedFailure(
+                "StructureCorpOfficesDenied",
+                new CorporationOfficeAccessDeniedValues(error.StructureName)
+            );
+        }
         catch (InvalidDataException error)
         {
             return new PilotCallResult.Failure(error.Message);
@@ -185,6 +215,9 @@ internal sealed class CorporationStorageHandler(ICorporationStorage storage) : I
             return new PilotCallResult.Failure("The requested amount exceeds the supported limit.");
         }
     }
+
+    internal static bool IsLocalOfficeLocation(PilotCallContext context, long location) =>
+        context.Pilot.Position is null && context.Pilot.DockedLocationId == location;
 
     private PilotCallResult Move(
         PilotCallContext context,
@@ -239,10 +272,16 @@ internal sealed record CorporationOfficeReply(CorporationOffice Office) : BlueMo
                 ["officeID"] = Office.Id,
                 ["corporationID"] = Office.CorporationId,
                 ["stationID"] = Office.StationId,
+                ["stationTypeID"] = Office.TypeId,
                 ["solarsystemID"] = Office.SystemId,
                 ["officeFolderID"] = Office.Id,
             }
         );
+}
+
+internal sealed record CorporationOfficeAccessDeniedValues(string StructureName) : BlueModel
+{
+    public override object ToBlue() => new Dictionary<string, object?> { ["structureName"] = new BlueUnicode(StructureName) };
 }
 
 internal sealed record CorporationOfficeRentalChanged(int CorporationId, long OfficeId) : PilotNotification("OnOfficeRentalChange")

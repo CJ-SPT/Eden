@@ -176,7 +176,7 @@ internal sealed partial class AssetSafetyStore(WorldDatabase database, TimeProvi
                     throw new InvalidDataException("Choose a dockable structure in the requested system.");
                 }
                 var ship = world.Pilots.Find(pilotId)!.ActiveShip;
-                if (ship.Position is null && ship.StructureId == structureId)
+                if (!corporation && ship.Position is null && ship.StructureId == structureId)
                 {
                     throw new InvalidDataException("Leave this structure before moving its assets to safety.");
                 }

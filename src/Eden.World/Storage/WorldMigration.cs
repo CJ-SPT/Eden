@@ -24,7 +24,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = HomeStationSchema.StructureVersion;
+    internal const int CurrentVersion = StructureOfficeFeeSchema.Version;
 
     public static void Open(
         WorldDbContext world,
@@ -130,6 +130,10 @@ internal static class WorldMigration
         if (version < StructureCloneFeeSchema.Version)
         {
             StructureCloneFeeSchema.Upgrade(world);
+        }
+        if (version < StructureOfficeFeeSchema.Version)
+        {
+            StructureOfficeFeeSchema.Upgrade(world);
         }
         Eden.World.Propulsion.StructureTackleSchema.Upgrade(world);
         SavedWorldValidation.ReconcileAndCheck(world, catalog);

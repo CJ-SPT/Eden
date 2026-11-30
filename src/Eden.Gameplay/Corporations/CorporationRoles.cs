@@ -29,7 +29,7 @@ public sealed record CorporationRoleSet(
 
     public bool Has(CorporationRole role) => (Roles & (long)(CorporationRole.Director | role)) != 0;
 
-    public long At(int? stationId, int headquartersId, int? baseId) =>
+    public long At(long? stationId, int headquartersId, int? baseId) =>
         Roles
         | (
             stationId switch

@@ -7,7 +7,8 @@ using Eden.Protocol.Structures;
 namespace Eden.Protocol.Market;
 
 [Injectable]
-internal sealed class MarketStructureDirectoryHandler(IPilotStructures structures, IUpwellCloneFees cloneFees) : ISelectedPilotCallHandler
+internal sealed class MarketStructureDirectoryHandler(IPilotStructures structures, IUpwellCloneFees cloneFees, IUpwellOfficeFees officeFees)
+    : ISelectedPilotCallHandler
 {
     public PilotCallResult Call(
         PilotCallContext context,
@@ -31,11 +32,16 @@ internal sealed class MarketStructureDirectoryHandler(IPilotStructures structure
             pilot,
             dockable.Where(s => s.Services.Contains(StructureService.JumpClone)).Select(s => s.Id).ToArray()
         );
+        var rents = officeFees.Quotes(
+            pilot,
+            dockable.Where(s => s.Services.Contains(StructureService.Offices)).Select(s => s.Id).ToArray()
+        );
         return new StructureDirectoryReply(
             dockable
                 .Select(s => new StructureInfoReply(s, true, NativeInstance: false)
                 {
                     CloneFeeCents = fees.TryGetValue(s.Id, out long fee) ? fee : null,
+                    OfficeFeeCents = rents.TryGetValue(s.Id, out long rent) ? rent : null,
                 })
                 .ToArray()
         );

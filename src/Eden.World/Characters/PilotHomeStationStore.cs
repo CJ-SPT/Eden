@@ -105,51 +105,57 @@ internal sealed class PilotHomeStationStore(
                 world
                     .Set<SavedCorporationOffice>()
                     .Where(office => office.CorporationId == pilot.CorporationId)
-                    .Select(office => (long)office.StationId)
+                    .Select(office => office.StationId)
             );
         }
         bool onCooldown = ActiveRemoteChange(world, pilot.Id, now) is not null;
         var faction = MilitiaEnlistmentStore.Effective(world, pilot);
         bool EnemyOccupation(int system) =>
             faction is not null && MilitiaRules.AreEnemies(faction, FactionWarzoneStore.System(world, system)?.Occupier);
-        var candidates = stations
-            .Distinct()
-            .Select(catalog.FindStation)
-            .OfType<CatalogStationDefinition>()
-            .OrderBy(station => station.Id)
-            .Select(station => new HomeStationCandidate(
-                Snapshot(station),
-                station.Id == current,
-                station.Id == school,
-                HomeStationRules.Errors(
-                    station.Id,
-                    home.IsFallback ? 0 : home.Id,
-                    station.SolarSystemId,
-                    station.RegionId,
-                    onCooldown && station.Id != current && station.Id != school,
-                    factionWarfareEnemy: EnemyOccupation(station.SolarSystemId)
-                )
-            ))
-            .ToList();
-        if (
-            world is EconomyTransaction
-            && current is long location
-            && AvailableStructure(world, catalog, location, now) is { } structure
-            && PilotStructureStore.Access(world, structure, pilot.Id)
-        )
+        return stations.Distinct().Order().Select(Candidate).OfType<HomeStationCandidate>().ToArray();
+
+        HomeStationCandidate? Candidate(long location)
         {
-            var system = catalog.RequireSystem(structure.SystemId);
-            var errors = HomeStationRules.Errors(
-                location,
-                home.Id,
-                system.Id,
-                system.RegionId,
-                structure: true,
-                factionWarfareEnemy: EnemyOccupation(system.Id)
+            HomeStation place;
+            int region;
+            bool isStructure = false;
+            if (catalog.FindStation(location) is { } station)
+            {
+                place = Snapshot(station);
+                region = station.RegionId;
+            }
+            else if (
+                world is EconomyTransaction
+                && AvailableStructure(world, catalog, location, now) is { } structure
+                && PilotStructureStore.Access(world, structure, pilot.Id)
+            )
+            {
+                var system = catalog.RequireSystem(structure.SystemId);
+                place = new(location, structure.TypeId, system.Id);
+                region = system.RegionId;
+                isStructure = true;
+            }
+            else
+            {
+                return null;
+            }
+            bool here = location == current;
+            bool schoolHeadquarters = location == school;
+            return new(
+                place,
+                here,
+                schoolHeadquarters,
+                HomeStationRules.Errors(
+                    location,
+                    home.IsFallback ? 0 : home.Id,
+                    place.SystemId,
+                    region,
+                    onCooldown && !here && !schoolHeadquarters,
+                    structure: isStructure,
+                    factionWarfareEnemy: EnemyOccupation(place.SystemId)
+                )
             );
-            candidates.Add(new(new(location, structure.TypeId, system.Id), true, false, errors));
         }
-        return candidates;
     }
 
     private static long? ActiveRemoteChange(WorldAction world, long pilotId, long now) =>

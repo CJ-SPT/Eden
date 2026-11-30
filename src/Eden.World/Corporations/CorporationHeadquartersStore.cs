@@ -31,8 +31,8 @@ internal sealed class CorporationHeadquartersStore(WorldDatabase database) : ICo
         {
             return;
         }
-        var change = new CorporationHeadquartersChange(corporation.StationId, corporation.SystemId, office.StationId, office.SystemId);
-        corporation.StationId = office.StationId;
+        var change = new CorporationHeadquartersChange(corporation.StationId, corporation.SystemId, ship.StationId, office.SystemId);
+        corporation.StationId = ship.StationId;
         corporation.SystemId = office.SystemId;
         var details = corporation.Snapshot(0).Details;
         string json = JsonSerializer.Serialize(new CorporationAdministrationChange(corporation.Id, details, details, Headquarters: change));
