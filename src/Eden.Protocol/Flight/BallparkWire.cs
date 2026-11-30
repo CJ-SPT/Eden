@@ -384,7 +384,8 @@ internal sealed record ShipSlimItem(ShipContact Ship) : SlimItem
     public override object ToBlue()
     {
         var pilot = Ship.Pilot;
-        var fields = Fields(pilot.ShipId, pilot.ShipTypeId, pilot.PilotId, pilot.ShipGroupId, pilot.ShipCategoryId);
+        long ownerId = Ship.Vacant ? Ship.VacantOwnerId : pilot.PilotId;
+        var fields = Fields(pilot.ShipId, pilot.ShipTypeId, ownerId, pilot.ShipGroupId, pilot.ShipCategoryId);
         fields["name"] = pilot.ShipName;
         fields["charID"] = Ship.Vacant ? null : pilot.PilotId;
         fields["corpID"] = Ship.Vacant ? null : pilot.CorpId;

@@ -106,6 +106,10 @@ internal sealed class FleetHandler(
         {
             return ScoopToMaintenanceBay(context, args, keywords);
         }
+        if ((service, method) == ("ship", "LaunchFromContainer"))
+        {
+            return LaunchFromMaintenanceBay(context, args, keywords);
+        }
         if (service == "ship" && (method == "Eject" || method == "Board" && context.Pilot.Position is not null))
         {
             return ChangeShipInSpace(context, method, args, keywords);
@@ -310,6 +314,41 @@ internal sealed class FleetHandler(
                     new PilotCallResult.NamedFailure("CantUseTooDistantWithType", new ShipScoopDistanceValues(type, distance)),
                 _ => new PilotCallResult.Failure("The ship cannot be recovered."),
             };
+        }
+        catch (InvalidDataException error)
+        {
+            return new PilotCallResult.Failure(error.Message);
+        }
+    }
+
+    private PilotCallResult LaunchFromMaintenanceBay(PilotCallContext context, object?[] args, Dictionary<string, object?>? keywords)
+    {
+        if (maintenance is null)
+        {
+            return PilotCallResult.Unsupported;
+        }
+        if (args is not [long source, long target] || source <= 0 || target <= 0 || keywords is { Count: > 0 })
+        {
+            return new PilotCallResult.Failure("Choose a ship and its maintenance bay to launch it into space.");
+        }
+        var flight = context.Flight;
+        flight.Checkpoint();
+        if (flight.InWarp || flight.PreparingWarp)
+        {
+            return new PilotCallResult.NamedFailure("ShipInWarp", BlueEmpty.Dictionary);
+        }
+        if (context.ControlledStructureId is not null || !flight.CanTarget)
+        {
+            return new PilotCallResult.Failure("Launch stored ships from your active ship in space while uncloaked.");
+        }
+        try
+        {
+            var pilot = context.Pilot;
+            var change = maintenance.Launch(pilot.PilotId, pilot.ShipId, source, target, flight.HeadingOf(source));
+            flight.RefreshPeers();
+            InventoryChangesWire.NotifyItemChange(context, change);
+            SafeLogoffHandler.Cancel(context, SafeLogoffBlocker.Jettison);
+            return PilotCallResult.None;
         }
         catch (InvalidDataException error)
         {

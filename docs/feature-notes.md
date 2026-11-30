@@ -420,6 +420,8 @@ Vacant hulls can be bumped, and boarding uses their resulting position and veloc
 
 The active carrier can recover an owned vacant hull into its Ship Maintenance Bay, preserving the assembled hull
 and its fit. [Recovering vacant hulls](protocol/inventory.md#recovering-vacant-hulls-into-a-ship-maintenance-bay)
+Pilots can launch an assembled ship from their own or an authorized shared bay, preserving its owner and making
+it boardable in space. [Launching ships from maintenance bays](protocol/capital-logistics.md#launching-ships-from-maintenance-bays)
 
 The station's **Board my Corvette** button boards a free recovery ship for the pilot's race, fitted with an online Civilian Miner and Civilian Gatling Railgun. Eden reuses an undamaged corvette with that equipment at the current station, or creates a new kit. The previous ship, cargo and wallet stay intact. This is Eden's recovery policy; the same civilian gun currently serves every race.
 

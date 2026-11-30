@@ -74,7 +74,8 @@ public sealed class FlightBoundaryTests
             pilot.ShipName,
             pilot.Position!,
             new(25, 0, 0),
-            pilot.Flight
+            pilot.Flight,
+            pilot.PilotId
         );
         var capsule = pilot with
         {
@@ -105,6 +106,7 @@ public sealed class FlightBoundaryTests
         var state = Assert.IsType<DestinyCommand.SetState>(Assert.Single(observer.Updates).Command).Snapshot;
         var vacant = Assert.Single(state.Slims.OfType<ShipSlimItem>(), s => s.Ship.Pilot.ShipId == hull.Id);
         var slim = Assert.IsType<BlueInstance>(BlueMarshal.Decode(BlueMarshal.Encode(vacant)));
+        Assert.Equal(pilot.PilotId, BlueRead.Fields(slim.State)["ownerID"]);
         Assert.Null(BlueRead.Fields(slim.State)["charID"]);
         Assert.Equal(hull.Velocity, vacant.Ship.Velocity);
         using BinaryReader body = new(new MemoryStream(Ballpark.AddShip(vacant.Ship, 1).State));

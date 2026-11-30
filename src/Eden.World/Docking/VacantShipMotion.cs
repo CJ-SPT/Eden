@@ -27,6 +27,29 @@ internal static class VacantShipMotion
 {
     private const long ClockSamplingTolerance = TimeSpan.TicksPerMillisecond * 100;
 
+    internal static VacantShipContact CreateVacancy(
+        WorldAction world,
+        CatalogDbContext catalog,
+        Ship ship,
+        SpaceShipDeparture departure,
+        long now
+    )
+    {
+        SqliteWorld.SetPosition(world, catalog, ship.Id, departure.Position, departure.SystemId, now);
+        world.Add(
+            new SavedVacantShip
+            {
+                ShipId = ship.Id,
+                SystemId = departure.SystemId,
+                DepartedAt = now,
+                VelocityX = departure.Velocity.X,
+                VelocityY = departure.Velocity.Y,
+                VelocityZ = departure.Velocity.Z,
+            }
+        );
+        return CreateContact(catalog, ship, departure.Position, departure.Velocity);
+    }
+
     internal static VacantShipAnchor[] ReadSystem(WorldAction world, CatalogDbContext catalog, int system) =>
         world
             .Filter<SavedVacantShip>(row => row.SystemId == system)
@@ -64,7 +87,7 @@ internal static class VacantShipMotion
             attributes.GetValueOrDefault(DogmaAttributeId.BaseWarpSpeed)
                 * attributes.GetValueOrDefault(DogmaAttributeId.WarpSpeedMultiplier)
         );
-        return new(ship.Id, ship.TypeId, type.GroupId, type.CategoryId, ship.Name, position, velocity, flight);
+        return new(ship.Id, ship.TypeId, type.GroupId, type.CategoryId, ship.Name, position, velocity, flight, ship.OwnerId);
     }
 
     internal static CollisionMotion[] Prepare(

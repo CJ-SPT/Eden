@@ -4,6 +4,7 @@ using Eden.Data.World.Inventory;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Ships;
@@ -194,6 +195,64 @@ internal sealed partial class PilotShipSharingStore
         var changed = MoveHullToBay(world, catalog, target, hostShipId, now, before);
         world.Commit();
         return changed;
+    }
+
+    public InventoryChange Launch(long pilotId, long shipId, long sourceShipId, long targetShipId, SpacePosition heading)
+    {
+        using var world = BeginBayOperation(pilotId, shipId, sourceShipId, targetShipId);
+        using CatalogDbContext catalog = new(database.CatalogPath);
+        long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+        if (
+            world.Pilots.Find(pilotId) is not { ActiveShip.Position: not null } pilot
+            || pilot.ActiveShipId != shipId
+            || pilot.ActiveShip.OwnerId != pilotId
+        )
+        {
+            throw new InvalidDataException("Launch from a maintenance bay while your ship is in space.");
+        }
+        int system = CrimewatchPersistence.System(catalog, pilot.ActiveShip);
+        world.RequireUncloaked(shipId);
+        if (AbyssalRules.IsSystem(system) || presence.IsTravelProtected(system, shipId))
+        {
+            throw new InvalidDataException("A maintenance bay cannot launch ships here.");
+        }
+        var host = sourceShipId == shipId ? pilot : Adjacent(world, catalog, pilot, sourceShipId, ShipSharingRules.FittingRange);
+        if (
+            host?.ActiveShip.Position is not { } anchor
+            || host.Id != pilotId && !Permitted(world, pilot, host, maintenance: true)
+            || Capacity(world, catalog, host, MaintenanceFlag) is not > 0
+        )
+        {
+            throw new InvalidDataException("Approach an available ship maintenance bay.");
+        }
+        if (
+            world.Ships.Find(targetShipId) is not { Position: null, StorageFlagId: MaintenanceFlag } target
+            || target.StoredInId != sourceShipId
+            || world.Set<SavedVacantShip>().Find(targetShipId) is not null
+            || world.Filter<Pilot>(row => row.ActiveShipId == targetShipId).Any()
+        )
+        {
+            throw new InvalidDataException("Choose an assembled ship in this maintenance bay.");
+        }
+        var before = PilotFleetStore.Read(catalog, target);
+        double length = heading.Length;
+        var direction = length > 0 && double.IsFinite(length) ? heading * (1 / length) : new SpacePosition(1, 0, 0);
+        double offset = (catalog.RequireItem(host.ActiveShip.TypeId).Radius ?? 0) + ShipSharingRules.MaintenanceLaunchOffset;
+        var position = new SpacePosition(anchor.X, anchor.Y, anchor.Z) + direction * offset;
+        target.StoredInId = null;
+        target.StorageFlagId = (int)InventoryFlag.Hangar;
+        VacantShipMotion.CreateVacancy(world, catalog, target, new(system, position, SpacePosition.Zero), now);
+        InventoryChange change = new(PilotFleetStore.Read(catalog, target), before);
+        world.Commit();
+        if (host.Id != pilotId)
+        {
+            events.Publish(host.Id, [change]);
+        }
+        if (target.OwnerId != pilotId && target.OwnerId != host.Id)
+        {
+            events.Publish(target.OwnerId, [change]);
+        }
+        return change;
     }
 
     private EconomyTransaction BeginBayOperation(long pilot, params long[] ships) =>

@@ -89,7 +89,7 @@ internal sealed class PilotSpaceBoardingStore(
         var before = stored.Length == 1 ? PilotFleetStore.Read(catalog, stored[0]) : null;
         var escaped = ShipLossPersistence.LaunchEscapeFrigate(world, catalog, ship, stored, departure.SystemId, ship.Position!, now);
         var replacement = escaped ?? ShipLossPersistence.CreateCapsule(world, catalog, ship, departure.SystemId, ship.Position!);
-        var vacant = Vacate(world, catalog, ship, departure, now);
+        var vacant = VacantShipMotion.CreateVacancy(world, catalog, ship, departure, now);
         Adopt(world, pilot, replacement);
         return Complete(scope, pilot, [new(PilotFleetStore.Read(catalog, replacement), escaped is null ? null : before)], vacant, null);
     }
@@ -152,7 +152,7 @@ internal sealed class PilotSpaceBoardingStore(
         }
         else
         {
-            vacated = Vacate(world, catalog, ship, departure, now);
+            vacated = VacantShipMotion.CreateVacancy(world, catalog, ship, departure, now);
         }
         Adopt(world, pilot, target);
         if (retireCapsule)
@@ -348,23 +348,6 @@ internal sealed class PilotSpaceBoardingStore(
         {
             return false;
         }
-    }
-
-    private static VacantShipContact Vacate(WorldAction world, CatalogDbContext catalog, Ship ship, SpaceShipDeparture departure, long now)
-    {
-        SqliteWorld.SetPosition(world, catalog, ship.Id, departure.Position, departure.SystemId, now);
-        world.Add(
-            new SavedVacantShip
-            {
-                ShipId = ship.Id,
-                SystemId = departure.SystemId,
-                DepartedAt = now,
-                VelocityX = departure.Velocity.X,
-                VelocityY = departure.Velocity.Y,
-                VelocityZ = departure.Velocity.Z,
-            }
-        );
-        return VacantShipMotion.CreateContact(catalog, ship, departure.Position, departure.Velocity);
     }
 
     private SpaceBoardingResult Complete(

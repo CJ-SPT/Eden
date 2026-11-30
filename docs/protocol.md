@@ -320,6 +320,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Capital ships and jump logistics
 
+- [Launching ships from maintenance bays](protocol/capital-logistics.md#launching-ships-from-maintenance-bays)
 - [Ship fighter bay menu](protocol/capital-logistics.md#ship-fighter-bay-menu)
 - [Standup fighter tubes across operators](protocol/capital-logistics.md#standup-fighter-tubes-across-operators)
 - [Standard market Rhea acquisition](protocol/capital-logistics.md#standard-market-rhea-acquisition)

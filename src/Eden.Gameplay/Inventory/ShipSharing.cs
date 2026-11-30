@@ -1,4 +1,5 @@
 using Eden.Gameplay.Docking;
+using Eden.Gameplay.Flight;
 
 namespace Eden.Gameplay.Inventory;
 
@@ -34,6 +35,7 @@ public interface IPilotShipMaintenance
     ShipBoarding Store(long pilotId, long shipId, long hostShipId);
     ShipBoarding Board(long pilotId, long shipId, long hostShipId, long storedShipId);
     InventoryChange Scoop(long pilotId, long hostShipId, long targetShipId);
+    InventoryChange Launch(long pilotId, long shipId, long sourceShipId, long targetShipId, SpacePosition heading);
 }
 
 public enum ShipScoopFailure
@@ -64,4 +66,7 @@ public static class ShipSharingRules
 
     // Build 3662168 appConst.maxConfigureDistance.
     public const double FittingRange = 5000;
+
+    // EVE.js 261108.1 ejectRuntime.buildLaunchStateNearSource adds this offset to the source hull radius.
+    public const double MaintenanceLaunchOffset = 275;
 }

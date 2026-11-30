@@ -14,7 +14,8 @@ public sealed record VacantShipContact(
     string Name,
     SpacePosition Position,
     SpacePosition Velocity,
-    FlightProperties Flight
+    FlightProperties Flight,
+    long OwnerId
 );
 
 public sealed record SpaceBoardingResult(

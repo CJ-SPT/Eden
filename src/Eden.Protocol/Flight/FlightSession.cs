@@ -191,6 +191,10 @@ internal sealed partial class FlightSession(
     internal bool GateCloaked => SpatialStatus.GateCloaked(clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
     public bool Cloaked => ModuleCloaked || GateCloaked;
     public SpacePosition Heading => _navigation.Direction ?? _navigation.LastHeading;
+
+    internal SpacePosition HeadingOf(long shipId) =>
+        shipId == Pilot.ShipId ? Heading : space.MotionHeading(Pilot.SystemId, shipId) ?? SpacePosition.Zero;
+
     private SpatialActivation? _microJump;
     public bool MicroJumpSpooling => _microJump is not null;
     public bool CanTarget =>

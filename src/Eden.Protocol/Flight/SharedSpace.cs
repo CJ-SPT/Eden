@@ -155,7 +155,8 @@ internal sealed record ShipContact(
     IReadOnlyList<ShipCompressionFacility>? Compression = null,
     SpacePosition? DestinationPoint = null,
     long? SelfDestructTime = null,
-    bool Vacant = false
+    bool Vacant = false,
+    long VacantOwnerId = 0
 )
 {
     internal static ShipContact FromVacant(VacantShipContact hull, int systemId, int stamp) =>
@@ -183,7 +184,8 @@ internal sealed record ShipContact(
             0,
             null,
             Stamp: stamp,
-            Vacant: true
+            Vacant: true,
+            VacantOwnerId: hull.OwnerId
         );
 
     // A remote client may only enter warp once the simulation has started the course.
@@ -476,6 +478,11 @@ internal sealed class SharedSpace(
     }
 
     private readonly ConcurrentDictionary<long, IReadOnlyList<ShipMotionResult>> _history = new();
+
+    internal SpacePosition? MotionHeading(int systemId, long shipId) =>
+        _motion.TryGetValue(shipId, out var motion) && motion.SystemId == systemId
+            ? motion.Navigation.Direction ?? motion.Navigation.LastHeading
+            : null;
 
     public void PublishMotion(ShipMotion ship)
     {
