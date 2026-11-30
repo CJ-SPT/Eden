@@ -391,8 +391,8 @@ internal sealed partial class FlightSession(
 
     private StaticSpaceObject? NavigationTarget(long id) => Scene.NavigationTarget(SceneContext, id);
 
-    // Global celestials can have a nearby surface even when their center is outside the local tracking range.
-    private StaticSpaceObject? ApproachTarget(long id) => Scene.GlobalNavigationTarget(id) ?? NavigationTarget(id);
+    // Global celestials and fixed agents use the bookmark surface range, which can exceed local target tracking range.
+    private StaticSpaceObject? ApproachTarget(long id) => Scene.FixedApproachTarget(id) ?? NavigationTarget(id);
 
     public void RefreshWrecks() => Scene.RefreshWrecks(SceneContext);
 
@@ -1846,9 +1846,16 @@ internal sealed partial class FlightSession(
             return new PilotCallResult.Failure("Enter space before approaching a bookmark.");
         }
         var target = bookmark.ItemId is long item ? ApproachTarget(item) : null;
-        double distance = target is null
-            ? position.DistanceTo(bookmark.Position)
-            : position.DistanceTo(target.Position) - target.Radius - Pilot.Flight.ShipRadius;
+        var destination = target?.Position ?? bookmark.Position;
+        if (destination is null)
+        {
+            return new PilotCallResult.Failure("This bookmark's target is no longer available.");
+        }
+        double distance = position.DistanceTo(destination);
+        if (target is not null)
+        {
+            distance = distance - target.Radius - Pilot.Flight.ShipRadius;
+        }
         if (distance >= BookmarkRules.MaximumApproachDistance)
         {
             return new PilotCallResult.Failure("This bookmark is too far away to approach.");
@@ -1857,7 +1864,7 @@ internal sealed partial class FlightSession(
         {
             return Follow(target, 0, orbit: false);
         }
-        return GoToPoint(position, bookmark.Position);
+        return GoToPoint(position, destination);
     }
 
     private PilotCallResult GoToPoint(SpacePosition origin, SpacePosition point)

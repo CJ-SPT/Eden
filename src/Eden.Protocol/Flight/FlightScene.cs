@@ -61,7 +61,7 @@ internal sealed class FlightScene(
     private StaticSpaceObject[] _visibleAsteroids = [];
     private IReadOnlyList<StaticSpaceObject>? _asteroidSource;
     private IReadOnlyList<StaticSpaceObject> _objects = objects;
-    private (long Id, StaticSpaceObject? Target) _lastGlobalNavigationTarget;
+    private (long Id, StaticSpaceObject? Target) _lastFixedApproachTarget;
     private IReadOnlyList<StaticSpaceObject> _anomalies = [];
     private IReadOnlyList<StaticSpaceObject> _structures = [];
     private WreckContact[] _wrecks = [];
@@ -80,7 +80,7 @@ internal sealed class FlightScene(
         {
             _objects = value;
             _asteroidSource = null;
-            _lastGlobalNavigationTarget = default;
+            _lastFixedApproachTarget = default;
         }
     }
     internal IReadOnlyList<NpcContact> VisibleNpcs => Npcs.Contacts;
@@ -288,17 +288,17 @@ internal sealed class FlightScene(
         _missiles = current;
     }
 
-    internal StaticSpaceObject? GlobalNavigationTarget(long id)
+    internal StaticSpaceObject? FixedApproachTarget(long id)
     {
         if (id is <= 0 or > int.MaxValue)
         {
             return null;
         }
-        if (_lastGlobalNavigationTarget.Id != id)
+        if (_lastFixedApproachTarget.Id != id)
         {
-            _lastGlobalNavigationTarget = (id, Objects.FirstOrDefault(body => body.Id == id && body.IsGlobal));
+            _lastFixedApproachTarget = (id, Objects.FirstOrDefault(body => body.Id == id && (body.IsGlobal || body.AgentId == id)));
         }
-        return _lastGlobalNavigationTarget.Target;
+        return _lastFixedApproachTarget.Target;
     }
 
     internal StaticSpaceObject? NavigationTarget(FlightSceneContext context, long id)

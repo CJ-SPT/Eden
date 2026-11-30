@@ -397,6 +397,31 @@ internal sealed partial class MissionHandler(
                     ? ConfirmMissionAction(offer, "DeclineMissionTitle", ArcAbandonmentWarning, RemoveOffer, () => PilotCallResult.None)
                     : RemoveOffer();
             }
+            if (method == "GotoLocation")
+            {
+                // Build 3662168 ApproachLocation passes the agent bookmark's role, slot and optional referral.
+                if (
+                    args is not [string or byte[], 0L, var referringAgent]
+                    || referringAgent is not null && !Equals(referringAgent, agentId)
+                    || context.Pilot.Position is null
+                )
+                {
+                    throw new InvalidDataException("Choose a mission approach from space.");
+                }
+                var destination =
+                    BookmarkDestination(offer, args[0], context.Pilot.SystemId)
+                    ?? throw new InvalidDataException("Approach your accepted mission destination in its solar system.");
+                var result = context.Flight.Execute(
+                    new FlightCommand.ApproachBookmark(destination.Point is null ? destination.TargetId : null, destination.Point)
+                );
+                if (result is PilotCallResult.Success)
+                {
+                    fleets.CancelMovementOrders(pilotId);
+                }
+                return result is PilotCallResult.UnsupportedCall
+                    ? new PilotCallResult.Failure("Your ship cannot approach this mission destination right now.")
+                    : result;
+            }
             if (method == "WarpToLocation")
             {
                 if (
@@ -408,37 +433,13 @@ internal sealed partial class MissionHandler(
                 {
                     throw new InvalidDataException("Choose a mission warp from space.");
                 }
-                string location = BlueRead.Text(args[0]);
-                int system = context.Pilot.SystemId;
+                var destination =
+                    BookmarkDestination(offer, args[0], context.Pilot.SystemId)
+                    ?? throw new InvalidDataException("Warp to your accepted mission destination in its solar system.");
                 double range = Convert.ToDouble(distance);
-                FlightCommand warp = offer switch
-                {
-                    { State: MissionState.Accepted, Kind: MissionKind.Combat or MissionKind.Mining, RequiresScanner: false }
-                        when location == "dungeon" && offer.SystemId == system => new FlightCommand.WarpToPoint(
-                        MissionRules.FirstSiteId + offer.Id,
-                        offer.Position,
-                        range
-                    ),
-                    { State: MissionState.Accepted, Kind: MissionKind.AgentHandoff, EpicArcTargetAgentId: long destination }
-                        when location is "objective" or "objective.destination" && offer.EpicArcTargetSystem == system =>
-                        new FlightCommand.WarpTo(offer.EpicArcTargetStation is int station ? station : destination, range),
-                    { State: MissionState.Accepted, Cargo: { } cargo }
-                        when location == "objective.source" && cargo.PickupSystemId == system => new FlightCommand.WarpTo(
-                        cargo.PickupStation,
-                        range
-                    ),
-                    { State: MissionState.Accepted, Cargo: { } cargo }
-                        when location == "objective.destination" && offer.SystemId == system => new FlightCommand.WarpTo(
-                        cargo.DestinationStation,
-                        range
-                    ),
-                    {
-                        State: MissionState.Accepted,
-                        Retrieval: not null,
-                        Agent: { MissionLocationId: int issuerLocation, SystemId: int issuerSystem },
-                    } when location == "objective.destination" && issuerSystem == system => new FlightCommand.WarpTo(issuerLocation, range),
-                    _ => throw new InvalidDataException("Warp to your accepted mission destination in its solar system."),
-                };
+                FlightCommand warp = destination.Point is { } point
+                    ? new FlightCommand.WarpToPoint(destination.TargetId, point, range)
+                    : new FlightCommand.WarpTo(destination.TargetId, range);
                 if (args[3] is true or 1L)
                 {
                     return fleets.Warp(context, warp, formation);
@@ -456,6 +457,19 @@ internal sealed partial class MissionHandler(
         {
             return new PilotCallResult.Failure("Mission reward or action exceeds the supported limit.");
         }
+    }
+
+    private static MissionBookmarkDestination? BookmarkDestination(MissionOffer? offer, object? location, int systemId)
+    {
+        MissionBookmarkRole? role = BlueRead.Text(location) switch
+        {
+            "dungeon" => MissionBookmarkRole.Dungeon,
+            "objective" => MissionBookmarkRole.Objective,
+            "objective.source" => MissionBookmarkRole.Pickup,
+            "objective.destination" => MissionBookmarkRole.Destination,
+            _ => null,
+        };
+        return role is { } recognized ? MissionBookmarkRules.Resolve(offer, recognized, systemId) : null;
     }
 
     private BlueModel StandingGains(long pilotId, MissionOffer offer)

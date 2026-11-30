@@ -36,7 +36,7 @@ public sealed partial class DataCenterMissionTests
             .SelectMany(m => m.FixedAgentIds.Select(agent => new object[] { m.MissionId, agent }));
 
     [Fact]
-    public void SpaceFetchReturnBookmarkWarpsToTheIssuingContact()
+    public void SpaceFetchReturnBookmarkApproachesAndWarpsToTheIssuingContact()
     {
         using MissionFixture f = new(live: true);
         var agent = Directory(f).Agent(FirstAgent)!;
@@ -58,6 +58,19 @@ public sealed partial class DataCenterMissionTests
         Assert.Equal(space.Position.Y, bookmark["y"]);
         Assert.Equal(space.Position.Z, bookmark["z"]);
         Assert.Null(offer.DungeonId);
+
+        f.Relocate(space.SystemId, space.Position + new SpacePosition(9_000_000, 0, 0));
+        var flight = f.Context.Flight;
+        flight.Updates.Clear();
+        Assert.Null(MissionFixture.Reply(f.Call(service, "GotoLocation", [role, 0L, null])));
+        Assert.Equal(
+            new DestinyCommand.Follow(NavigationMode.Follow, flight.Pilot.ShipId, agent.Id, 0),
+            Assert.Single(flight.Updates.Select(update => update.Command).OfType<DestinyCommand.Follow>())
+        );
+        Assert.False(flight.PreparingWarp);
+        f.Clock.Seconds += 3;
+        flight.Checkpoint();
+        Assert.True(flight.Pilot.Position!.DistanceTo(space.Position) < 9_000_000);
 
         f.Relocate(space.SystemId, space.Position + new SpacePosition(1e10, 0, 0));
         Assert.IsType<PilotCallResult.Failure>(f.Call(service, "WarpToLocation", ["dungeon", 0L, 0d, false, null, null]));

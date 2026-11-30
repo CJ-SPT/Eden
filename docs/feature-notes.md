@@ -105,6 +105,8 @@ faction and factions friendly to it.
 [Storyline failure standings](protocol/agents.md#storyline-failure-standings--november-29-2026)
 Agent conversations use authored dialogue for offers, progress, and mission outcomes where the catalog supplies it.
 [Authored mission dialogue](protocol/agents.md#authored-mission-dialogue--november-29-2026)
+Pilots can approach nearby bookmarks for accepted missions, including dungeon entrances and delivery locations.
+[Approaching mission bookmarks](protocol/agents.md#approaching-mission-bookmarks)
 Accepted ordinary and storyline missions ask for confirmation before you quit at the issuing agent.
 [Quit confirmations](protocol/agents.md#quit-confirmation-at-mission-agents--november-29-2026)
 Expired offers and accepted mission timeouts appear in the Agents group of Notification History, including while the pilot is offline.

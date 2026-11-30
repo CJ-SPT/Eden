@@ -70,6 +70,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Agent missions and research
 
+- [Approaching mission bookmarks](protocol/agents.md#approaching-mission-bookmarks)
 - [QA mission picker](protocol/agents.md#qa-mission-picker)
 - [Cargo drops on NPC destruction](protocol/agents.md#cargo-drops-on-npc-destruction--november-29-2026)
 - [Smuggler Interception](protocol/agents.md#smuggler-interception--november-29-2026)

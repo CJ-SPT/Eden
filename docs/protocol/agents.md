@@ -2,6 +2,40 @@
 
 [Protocol index](../protocol.md) / [Documentation index](../README.md)
 
+## Approaching mission bookmarks
+
+The **Approach** action on an agent mission bookmark uses the bound `GotoLocation(locationType, locationNumber,
+referringAgentID)` call. Eden resolves slot **0** against the selected pilot's current accepted mission from that
+agent. The optional referral may be `None` or the bound agent. It supports combat and mining entrances that are
+visible without scanning, courier pickup and delivery points, retrieval return locations, and epic arc handoffs.
+
+The ship must be in space, in the same system as the destination, and closer than **10,000,000 m**. Approach steers to
+the saved entrance coordinates or follows a live object with zero stand-off. The range check measures to the
+point for coordinates and between surfaces for objects, including fixed agents beyond local target tracking range.
+The route shares the accepted-mission destination checks with `WarpToLocation` and retains that command's solo and
+fleet warp behavior.
+
+Build **3662168** `movementFunctions.py:398–407` (`3f4d5b5d1ed3`) sends the native bound call.
+`menucheckers/bookmarkChecker.py:31–46,113–139` (`3b204bcfeafb`) checks range, system, and flight state.
+`appConst.py:1473` (`b424150a6925`) supplies the range limit. EVE.js **261108.1** `agentMgrService.js:1445–1468`
+(`34544351a7ad`) follows item targets and steers to point targets. [EVE University bookmarks](https://wiki.eveuniversity.org/Bookmarks)
+
+**Automated validation.** The exact method filter passed five cases in 25.51 seconds after a 17.22-second build.
+`MissionApproachTests` exercises the bound agent route, the point and follow commands, the exact range limit,
+courier endpoints, and rejection of malformed, remote, stale, and foreign requests without moving the ship.
+`SpaceFetchReturnBookmarkApproachesAndWarpsToTheIssuingContact` verifies that the fixed agent stays a follow target
+from 9,000 km and remains available for warp. The existing mission warp and ordinary bookmark approach filter passed
+six cases in 19.18 seconds.
+
+The solution built in 0.88 seconds with zero warnings or errors. The affected filter passed all 169 cases in
+272.62 seconds across `MissionApproachTests`, `MissionProtocolTests`, `MiningMissionTests`, `MissionTradeTests`,
+`DataCenterMissionTests`, `EpicArcWireTests`, the epic arc handoff, native ordinary bookmark approach, and the
+fleet point warp and pending-warp cases. The Python policy suites, client route audit, catalog access policy,
+scoped formatting, and local documentation checks passed. The repository-wide `Format.ps1 -Check` flagged six
+ignored NuGet XML files.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
 ## QA mission picker
 
 Build 3662168's `evemissions/client/qa_tools.pyj` calls `agentMgr.GetPlausibleMissionIDs(agentID)` at offset 12 in

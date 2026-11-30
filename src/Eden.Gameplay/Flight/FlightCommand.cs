@@ -38,7 +38,7 @@ public abstract record FlightCommand
 
     public sealed record GoToBookmark(long BookmarkId) : FlightCommand;
 
-    public sealed record ApproachBookmark(long? ItemId, SpacePosition Position) : FlightCommand;
+    public sealed record ApproachBookmark(long? ItemId, SpacePosition? Position) : FlightCommand;
 
     public sealed record AutopilotWarp(long TargetId) : FlightCommand;
 
