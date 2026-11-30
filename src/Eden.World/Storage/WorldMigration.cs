@@ -4,6 +4,7 @@ using Eden.World.Combat;
 using Eden.World.Combat.Npcs;
 using Eden.World.Configuration;
 using Eden.World.Corporations;
+using Eden.World.Docking;
 using Eden.World.Drones;
 using Eden.World.Fittings;
 using Eden.World.Industry;
@@ -22,7 +23,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = NpcBountyJournalSchema.Version;
+    internal const int CurrentVersion = SpaceBoardingSchema.Version;
 
     public static void Open(
         WorldDbContext world,
@@ -101,6 +102,10 @@ internal static class WorldMigration
         if (version < NpcBountyJournalSchema.Version)
         {
             NpcBountyJournalSchema.Upgrade(world);
+        }
+        if (version < SpaceBoardingSchema.Version)
+        {
+            SpaceBoardingSchema.Upgrade(world);
         }
         Eden.World.Exploration.CombatAnomalySchema.Upgrade(world);
         InventoryLookupSchema.Upgrade(world);

@@ -43,7 +43,8 @@ internal sealed class FlightSessionFactory(
     Eden.Gameplay.Sovereignty.IPilotEntosis? entosis = null,
     IMilitiaComplexes? complexes = null,
     IPilotCapitalTravel? capital = null,
-    Eden.Gameplay.Structures.IPilotTethering? tethering = null
+    Eden.Gameplay.Structures.IPilotTethering? tethering = null,
+    IPilotSpaceBoarding? spaceBoarding = null
 )
 {
     public FlightSession Create(DockedPilot pilot)
@@ -86,7 +87,8 @@ internal sealed class FlightSessionFactory(
                 entosis: entosis?.Available == true ? entosis : null,
                 complexes: complexes,
                 capital: capital,
-                tethering: tethering?.Available == true ? tethering : null
+                tethering: tethering?.Available == true ? tethering : null,
+                spaceBoarding: spaceBoarding
             );
         }
         catch

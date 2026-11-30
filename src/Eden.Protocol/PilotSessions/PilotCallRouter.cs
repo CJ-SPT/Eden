@@ -122,6 +122,14 @@ internal sealed class PilotCallContext(
         Roster = Roster.Select(p => p.PilotId == pilot.PilotId ? pilot : p).ToArray();
     }
 
+    internal void ApplySpaceBoarding(SpaceBoardingResult result, IReadOnlyList<InventoryItem> replacementItems)
+    {
+        ReleaseStructureControl();
+        DestroyedShip = result.Vacated is null ? Pilot : null;
+        Flight.ApplySpaceBoarding(result, replacementItems);
+        Roster = Roster.Select(p => p.PilotId == Pilot.PilotId ? Pilot : p).ToArray();
+    }
+
     public void Dispose()
     {
         SafeLogoff = null;

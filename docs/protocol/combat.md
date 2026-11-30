@@ -759,8 +759,9 @@ and records the escape separately in the loss manifest. The entry grants no wrec
 [CCP ESI killmail 140257154](https://esi.evetech.net/killmails/140257154/bc1f45620437f1c8394779136e50d2719e2eddc1/)
 
 An empty bay or an ineligible stored frigate leaves the pilot in the usual capsule. Eden preserves the mandatory
-hull-and-capsule settlement in Abyssal Deadspace and the existing capsule outcome on a CONCORD final blow. In-space
-manual ejection and boarding remain outside this implementation. [CCP Abyssal Deadspace](https://support.eveonline.com/hc/en-us/articles/360000852629-Abyssal-Deadspace)
+hull-and-capsule settlement in Abyssal Deadspace and the existing capsule outcome on a CONCORD final blow.
+[CCP Abyssal Deadspace](https://support.eveonline.com/hc/en-us/articles/360000852629-Abyssal-Deadspace) ·
+[Manual ejection and boarding](inventory.md#in-space-ejection-and-boarding)
 
 Build **3662168** `inventorycommon/const.py:214` identifies flag 179, `dogma/const.py:1223` identifies capacity
 attribute 3020, and `inventoryFlagsCommon.py:33–38` (`2fd020f1f895`) lists the eligible groups. The stock client adopts

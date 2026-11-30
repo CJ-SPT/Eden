@@ -655,6 +655,40 @@ public sealed class ShipStorageTests
         );
     }
 
+    [Fact]
+    public async Task ManualEjectLaunchesTheStoredFrigateAndReboardingStoresItInTheEmptyBay()
+    {
+        using var stored = Create(638, HullClass.Battleship, InventoryFlag.FrigateEscapeBay);
+        var f = stored.F;
+        var carrier = f.Db.Store.FindPilot(1000001)!;
+        SpacePosition position = new(800_000_000, -400_000_000, 300_000_000);
+        f.Db.Store.SetPosition(carrier.ShipId, position, carrier.SystemId);
+        using (LiveWorld live = new(new WorldDatabase(f.Db.Path), f.Clock, combatObjects: false))
+        {
+            var boarding = f.Db.Services.GetRequiredService<IPilotSpaceBoarding>();
+            var launched = boarding.Eject(f.PilotId, carrier.ShipId, new(carrier.SystemId, position, SpacePosition.Zero));
+            Assert.Equal(carrier.ShipId, Assert.IsType<VacantShipContact>(launched.Vacated).Id);
+            Assert.Equal(stored.Child, launched.Pilot.ShipId);
+            Assert.Contains(f.Inventory.List(f.PilotId, stored.Child), item => item.Id == stored.Module);
+
+            f.Clock.AdvanceWallTime(SpaceBoardingRules.SessionChangeDelay);
+            var returned = boarding.Board(
+                f.PilotId,
+                stored.Child,
+                carrier.ShipId,
+                new(carrier.SystemId, launched.Pilot.Position!, SpacePosition.Zero)
+            );
+            Assert.Equal(carrier.ShipId, returned.Pilot.ShipId);
+            Assert.Null(returned.Vacated);
+            Assert.Empty(boarding.List(carrier.SystemId, position));
+            await live.FlushAsync();
+        }
+        using WorldDbContext saved = new(f.Db.Path);
+        var frigate = saved.Ships.Find(stored.Child)!;
+        Assert.Equal(carrier.ShipId, frigate.StoredInId);
+        Assert.Equal((int)InventoryFlag.FrigateEscapeBay, frigate.StorageFlagId);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

@@ -15,6 +15,7 @@ internal sealed partial class ResidentEconomy
     private void RegisterBotTables()
     {
         RegisterShipSharing();
+        RegisterSpaceBoarding();
         RegisterRegionalConflicts();
         Register(
             new EconomyTable<Eden.Data.World.Agents.SavedMission, EconomySavedMission>(

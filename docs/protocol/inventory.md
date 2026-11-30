@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [In-space ejection and boarding](#in-space-ejection-and-boarding)
 - [Native dockable item, fitted-module and recovery fee reads](#native-dockable-item-fitted-module-and-recovery-fee-reads)
 - [Ship insurance cancellation deadline](#ship-insurance-cancellation-deadline)
 - [Corporation Market Delivery withdrawal](#corporation-market-delivery-withdrawal)
@@ -43,6 +44,71 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Venture ownership, boarding and mining holds](#venture-ownership-boarding-and-mining-holds)
 - [Native recovery corvettes, November 2, 2026](#native-recovery-corvettes-november-2-2026)
 - [Inventory refresh during capsule adoption, November 2, 2026](#inventory-refresh-during-capsule-adoption-november-2-2026)
+
+## In-space ejection and boarding
+
+The bound `ship` service accepts `Eject()` and `Board(targetShipID, currentShipID)` in ordinary space. Eject replies
+with Python None, while Board returns the existing ship-state reply. Eden sends the replacement ego before the
+`shipid` change and uses the same ball ID for a ship that remains on grid as it gains or loses its pilot.
+
+Eject leaves an assembled hull with its cargo, fittings and damage. It retains a saved position and coasts from its
+departure velocity under hull inertia. The new ego is a capsule or the eligible fitted frigate currently in the
+Frigate Escape Bay. Boarding retires the source capsule. An eligible frigate can return to an empty escape bay
+when its pilot boards the carrier again. The stored contents still have to meet the usual bay rules. World schema
+247 records vacant hulls by solar system and persists both departure motion and the pilot's next allowed change.
+[CCP escape-bay design](https://forums.eveonline.com/t/frigate-escape-bay-feedback-thread/221753/2) ·
+[CCP confirmation for manual eject](https://forums.eveonline.com/t/frigate-escape-bay-feedback-thread/221753/13)
+
+Board can claim a vacant ship within 6,550 metres between hull surfaces. The claim checks skills and changes the
+hull and its contents to the new owner atomically. Boarding a carrier with an occupied escape bay also checks the
+loaded frigate's skills. A third-party lock reserves boarding for the last owner until that lock ends. The shared
+ten-second delay between voluntary ship changes and the existing weapons restrictions apply to both calls. CONCORD
+blocks both operations, and active faction police pursuit blocks boarding.
+[CCP boarding and ejecting](https://support.eveonline.com/hc/en-us/articles/5166514480796-Boarding-and-Ejecting) ·
+[CCP weapons timer](https://support.eveonline.com/hc/en-us/articles/203208932-Weapon-and-Logoff-Timers) ·
+[EVE University battleships](https://wiki.eveuniversity.org/Battleship#Frigate_escape_bay)
+
+Build **3662168** `eveMoniker.py:43–46` (`8176db461f99`) binds `ship` by system. `menuFunctions.py:178–210`
+(`a9c1c4c49984`) supplies the calls. `celestialCheckers.py:559–575` (`790de9513e6a`) offers Board for a
+non-interactive ship ball within `appConst.py:1459` (`b424150a6925`). `tactical.py:172` (`e85ada3d2977`) handles
+`SetBallInteractive`, and `gameui.py:622–631` (`fda542c00fd5`) adopts the resulting ego via `shipid`.
+EVE.js **261108.1** `shipService.js` (`c34c3573c11c`) and `transitions.js` (`89ae36918b01`) corroborate the calls
+and swap. Its `presentation.js:377–399` (`b65530e20944`) records the observer update order from a live capture.
+The pinned English localization at ID 561451 identifies the skill check for a loaded escape bay.
+
+Vacant hulls can be selected and locked. Offensive damage and server-side collision response for these hulls
+remain deferred.
+
+**Automated validation.** The exact `FullyQualifiedName=` filter passed five cases in 18.14 seconds after a
+12.57-second feature build. It selected `EjectAndReboardKeepTheSameFittedHullAcrossCheckpointReopen`,
+`ForeignBoardingRejectsRangeAndThirdPartyLocksThenTransfersAssetsOnce`,
+`ManualEjectLaunchesTheStoredFrigateAndReboardingStoresItInTheEmptyBay`,
+`BoundEjectAndBoardChangeEgoWithoutReplacingTheBallpark`, and
+`SpaceBoardingPreservesTheHullBallAndReplaysVacantDriftToNewObservers`. Restart testing exposed a missing base
+mass in the vacant projection. The corrected restart case verifies the hull's displacement and velocity as well
+as its fit and saved condition. Ten warmed vacancy reads across two observer positions returned the expected
+contacts with zero SQL commands, opened connections or fitting rebuilds. The solution build passed in 4.29 seconds
+with zero warnings or errors.
+
+The affected filter passed all 214 cases in 162.48 seconds with zero failures or skips. It combined
+`FullyQualifiedName~Eden.Protocol.Tests.<namespace>.<suffix>` selections.
+
+- `Persistence` included `SpaceBoardingTests`, `ShipStorageTests` and `PilotFleetTests`.
+- `PilotSessions` included `SpaceBoardingTests`, `ShipSelfDestructTests`, `SafeLogoffTests` and `CharacterLogoffTests`.
+- `Flight` included `FlightBoundaryTests`, `CapitalTravelTests.VentureStoresAndBoardsTheSameHullAtSharedRorqualAfterRestart`
+  and `CapitalTravelTests.SharedMaintenanceBayGuestHullSettlesWithHostLoss`.
+- `Targeting` included `TargetingTests`.
+- `Combat` included `NpcCombatTests`, `PilotTurretTests`, `CapsuleCombatTests`, `CrimewatchTests`, `InsuranceLossTests`
+  and `ShipSelfDestructSettlementTests`.
+
+The two Python policy suites passed (8 catalog and 9 formatting cases), together with catalog runtime policy,
+.NET style, scoped CSharpier, line width and documentation links. Repository-wide CSharpier flagged six pre-existing
+ignored NuGet XML files under `.artifacts`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Have a second pilot watch a fitted hull remain on grid during Eject, then check the
+Board menu, pilot fields and fitting after the new pilot takes it over.
 
 ## Native dockable item, fitted-module and recovery fee reads
 

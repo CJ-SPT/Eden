@@ -780,6 +780,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Inventory and ship ownership
 
+- [In-space ejection and boarding](protocol/inventory.md#in-space-ejection-and-boarding)
 - [Native dockable item, fitted-module and recovery fee reads](protocol/inventory.md#native-dockable-item-fitted-module-and-recovery-fee-reads)
 - [Ship insurance cancellation deadline](protocol/inventory.md#ship-insurance-cancellation-deadline)
 - [Corporation Market Deliveries withdrawal](protocol/inventory.md#corporation-market-delivery-withdrawal)

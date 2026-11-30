@@ -1,6 +1,8 @@
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Market;
 using Eden.Infrastructure.Registration;
+using Eden.Protocol.Market;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 using Eden.Protocol.Skills;
@@ -14,6 +16,8 @@ internal sealed class FleetHandler(
     DeferredRefitPrimes refits,
     PilotBrain brain,
     ICargoContainers containers,
+    IPilotSpaceBoarding spaceBoarding,
+    IPilotInventory inventory,
     IPilotShipSharing? sharing = null,
     IPilotShipMaintenance? maintenance = null
 ) : ISelectedPilotCallHandler
@@ -94,6 +98,10 @@ internal sealed class FleetHandler(
         {
             return UseMaintenanceBay(context, method, args, keywords);
         }
+        if (service == "ship" && (method == "Eject" || method == "Board" && context.Pilot.Position is not null))
+        {
+            return ChangeShipInSpace(context, method, args, keywords);
+        }
         if (
             !(service == "ship" && method is "AssembleShip" or "Board" or "LeaveShip")
             && !(service == "dogmaIM" && method == "CreateNewbieShip")
@@ -159,6 +167,59 @@ internal sealed class FleetHandler(
                 return dogma.ShipState(boarding.Pilot);
             }
             return new PilotCallResult.Failure("Unsupported ship assembly or boarding request.");
+        }
+        catch (InvalidDataException error)
+        {
+            return new PilotCallResult.Failure(error.Message);
+        }
+    }
+
+    private PilotCallResult ChangeShipInSpace(
+        PilotCallContext context,
+        string method,
+        object?[] args,
+        Dictionary<string, object?>? keywords
+    )
+    {
+        try
+        {
+            var flight = context.Flight;
+            var pilot = flight.Pilot;
+            // Build 3662168 menuFunctions.Eject has no arguments. Board also
+            // carries the old ship identity, so a stale request cannot switch a later ship.
+            long? board = (method, args) switch
+            {
+                ("Eject", []) => null,
+                ("Board", [long target, long old]) when target > 0 && old == pilot.ShipId => target,
+                _ => throw new InvalidDataException("Choose the current ship and a valid ship to board."),
+            };
+            if (keywords is { Count: > 0 } || context.ControlledStructureId is not null || !flight.CanChangeShipInSpace)
+            {
+                throw new InvalidDataException("Change ships from your active ship in space outside warp and while uncloaked.");
+            }
+            flight.Checkpoint();
+            if (!flight.CanChangeShipInSpace || flight.Pilot.Position is not { } position)
+            {
+                throw new InvalidDataException("The active ship is no longer available to leave.");
+            }
+            SpaceShipDeparture departure = new(pilot.SystemId, position, flight.Velocity);
+            var result = board is long targetShip
+                ? spaceBoarding.Board(pilot.PilotId, pilot.ShipId, targetShip, departure)
+                : spaceBoarding.Eject(pilot.PilotId, pilot.ShipId, departure);
+            refits.Clear();
+            context.ApplySpaceBoarding(result, inventory.List(result.Pilot.PilotId, result.Pilot.ShipId));
+            RefreshBrain(context);
+            foreach (var change in result.Changes)
+            {
+                InventoryChangesWire.NotifyItemChange(context, change, beforeFlight: true);
+            }
+            if (result.Insurance is { } payout)
+            {
+                context.Notifications.Add(
+                    new AccountBalanceChanged(result.Pilot.PilotId, (double)payout.BalanceCents / MarketDefinitions.CentsPerIsk)
+                );
+            }
+            return board is null ? PilotCallResult.None : dogma.ShipState(result.Pilot);
         }
         catch (InvalidDataException error)
         {

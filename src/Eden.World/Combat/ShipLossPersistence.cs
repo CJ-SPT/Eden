@@ -146,7 +146,7 @@ internal static partial class ShipLossPersistence
         return insurance;
     }
 
-    private static Ship? LaunchEscapeFrigate(
+    internal static Ship? LaunchEscapeFrigate(
         WorldAction world,
         CatalogDbContext catalog,
         Ship carrier,
@@ -199,7 +199,7 @@ internal static partial class ShipLossPersistence
                 .OrderBy(ship => ship.Id)
                 .ToArray();
 
-    private static Ship CreateCapsule(WorldAction world, CatalogDbContext catalog, Ship old, int system, FlightPosition position)
+    internal static Ship CreateCapsule(WorldAction world, CatalogDbContext catalog, Ship old, int system, FlightPosition position)
     {
         var capsuleType = catalog.FittingType(FleetDefinitions.CapsuleType) is { GroupId: FleetDefinitions.CapsuleGroup } replacement
             ? replacement

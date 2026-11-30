@@ -376,7 +376,7 @@ internal static partial class Ballpark
         // Proper warp temporarily clears the massive flag. Aligning ships still collide.
         var flags =
             DestinyBallFlags.Free
-            | DestinyBallFlags.Interactive
+            | (ship.Vacant ? DestinyBallFlags.None : DestinyBallFlags.Interactive)
             | (ship.Warp is null && !ship.Cloaked ? DestinyBallFlags.Massive : DestinyBallFlags.None);
         WriteBallHeader(writer, pilot.ShipId, (byte)mode, pilot.Flight.ShipRadius, pilot.Position!, (byte)flags);
         writer.Write(pilot.Flight.Mass);

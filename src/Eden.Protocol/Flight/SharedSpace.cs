@@ -154,9 +154,38 @@ internal sealed record ShipContact(
     Eden.Gameplay.Structures.PilotTether? Tether = null,
     IReadOnlyList<ShipCompressionFacility>? Compression = null,
     SpacePosition? DestinationPoint = null,
-    long? SelfDestructTime = null
+    long? SelfDestructTime = null,
+    bool Vacant = false
 )
 {
+    internal static ShipContact FromVacant(VacantShipContact hull, int systemId, int stamp) =>
+        new(
+            new(
+                0,
+                "",
+                0,
+                0,
+                "",
+                hull.Id,
+                hull.TypeId,
+                hull.GroupId,
+                hull.CategoryId,
+                hull.Name,
+                hull.Flight,
+                systemId,
+                hull.Position,
+                hull.Position.X,
+                hull.Position.Y,
+                hull.Position.Z
+            ),
+            hull.Velocity,
+            null,
+            0,
+            null,
+            Stamp: stamp,
+            Vacant: true
+        );
+
     // A remote client may only enter warp once the simulation has started the course.
     internal ShipContact ForObserver() =>
         Warp is null && AlignTo is { } destination ? this with { AlignTo = null, Heading = (destination - Pilot.Position!).Unit } : this;

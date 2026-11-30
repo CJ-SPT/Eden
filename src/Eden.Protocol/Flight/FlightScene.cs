@@ -40,7 +40,8 @@ internal sealed class FlightScene(
     IPilotDrones? drones,
     IPilotCommandBursts? commandBursts = null,
     ICooperativeFleets? fleets = null,
-    Action<PilotNotification>? notify = null
+    Action<PilotNotification>? notify = null,
+    IPilotSpaceBoarding? spaceBoarding = null
 )
 {
     private const long GateArrivalWindow = FlightTravel.ArrivalDurationTicks * TimeSpan.TicksPerSecond;
@@ -172,6 +173,14 @@ internal sealed class FlightScene(
         if (space.FindTargetablePeer(context.Pilot.SystemId, context.EntityId, context.Position, id) is { } ship)
         {
             return new(id, ship.Pilot.ShipTypeId, ship.Pilot.Position!, ship.Pilot.Flight.ShipRadius);
+        }
+        if (
+            context.Position is { } origin
+            && _peers.Any(peer => peer.Pilot.ShipId == id)
+            && spaceBoarding?.List(context.Pilot.SystemId, origin).FirstOrDefault(hull => hull.Id == id) is { } vacant
+        )
+        {
+            return new(id, vacant.TypeId, vacant.Position, vacant.Flight.ShipRadius);
         }
         if (Npcs.Contacts.FirstOrDefault(n => n.Id == id && n.Warp is null && n.Role != NpcRole.Sentry) is { } npc)
         {
@@ -312,6 +321,19 @@ internal sealed class FlightScene(
                         checked((int)peer.Pilot.PilotId),
                         peer.Pilot.Position!,
                         peer.Pilot.Flight.ShipRadius
+                    )
+                    : null
+            )
+            ?? (
+                _peers.FirstOrDefault(s => s.Vacant && s.Pilot.ShipId == id) is { } vacant
+                    ? new StaticSpaceObject(
+                        id,
+                        vacant.Pilot.ShipTypeId,
+                        vacant.Pilot.ShipGroupId,
+                        vacant.Pilot.ShipCategoryId,
+                        0,
+                        vacant.Pilot.Position!,
+                        vacant.Pilot.Flight.ShipRadius
                     )
                     : null
             )
@@ -738,6 +760,7 @@ internal sealed class FlightScene(
         bool entering = _observingSince is null;
         _observingSince ??= now;
         PruneGateEvents(context.Pilot.SystemId, now);
+        peers = IncludeVacantShips(context, peers);
         _peers = peers;
         _peerOrderSequences.Clear();
         foreach (var peer in peers)
@@ -799,6 +822,82 @@ internal sealed class FlightScene(
 
     private ShipContact[] Peers(FlightSceneContext context) => space.Peers(context.Pilot.SystemId, context.EntityId, context.Position);
 
+    private ShipContact[] IncludeVacantShips(FlightSceneContext context, ShipContact[] peers)
+    {
+        if (spaceBoarding is null || context.Position is not { } position)
+        {
+            return peers;
+        }
+        int stamp = space.Stamp(clock);
+        var vacant = spaceBoarding.List(context.Pilot.SystemId, position);
+        return vacant.Count == 0
+            ? peers
+            : peers
+                .Concat(
+                    vacant
+                        .Where(hull => hull.Id != context.EntityId)
+                        .Select(hull => ShipContact.FromVacant(hull, context.Pilot.SystemId, stamp))
+                )
+                .DistinctBy(ship => ship.Pilot.ShipId)
+                .ToArray();
+    }
+
+    internal void ApplySpaceBoarding(FlightSceneContext context, SpaceBoardingResult result, long departed, ShipContact arrival)
+    {
+        if (_peers.Any(ship => ship.Pilot.ShipId == arrival.Pilot.ShipId))
+        {
+            PresentOccupancy(context, arrival);
+        }
+        else
+        {
+            update(new DestinyCommand.AddBalls(Ballpark.AddShip(arrival, arrival.Stamp)));
+        }
+        _peerOrderSequences.Remove(arrival.Pilot.ShipId);
+        _peers = _peers.Where(ship => ship.Pilot.ShipId != arrival.Pilot.ShipId).ToArray();
+        if (result.Vacated is { } hull)
+        {
+            var vacancy = ShipContact.FromVacant(hull, arrival.Pilot.SystemId, arrival.Stamp);
+            PresentOccupancy(context, vacancy);
+            _peers = [.. _peers, vacancy];
+            _peerOrderSequences[departed] = 0;
+        }
+        else
+        {
+            update(new DestinyCommand.RemoveBall(departed, result.DestroyedDeparture));
+        }
+    }
+
+    private void PresentOccupancy(FlightSceneContext context, ShipContact ship)
+    {
+        long id = ship.Pilot.ShipId;
+        var flight = ship.Pilot.Flight;
+        void Send(DestinyCommand command) => send(new(ship.Stamp, command));
+        Send(new DestinyCommand.SetBallInteractive(id, !ship.Vacant));
+        if (ship.Warp is null && ship.Heading is null)
+        {
+            Send(new DestinyCommand.Stop(id));
+        }
+        Send(new DestinyCommand.OnSlimItemChange(id, new ShipSlimItem(ship)));
+        if (ship.Warp is not null)
+        {
+            // Use the existing warp resynchronization for a peer that already departed before this refresh.
+            Send(new DestinyCommand.AddBalls(Ballpark.AddShip(ship, ship.Stamp)));
+            return;
+        }
+        Send(new DestinyCommand.SetBallMass(id, flight.Mass));
+        Send(new DestinyCommand.SetBallAgility(id, flight.Agility));
+        Send(new DestinyCommand.SetMaxSpeed(id, flight.MaxSpeed));
+        CorrectPosition(id, ship.Pilot.Position!, ship.Velocity, ship.Stamp);
+        if (ship.Heading is not null || ship.AlignTo is not null)
+        {
+            ApplyCourse(context, ship.ForObserver());
+        }
+        if (ship.Health is { } health)
+        {
+            NotifyHealth(health);
+        }
+    }
+
     internal void NotifyPeerSelfDestructLoss(FlightSceneContext context, long shipId)
     {
         if (Array.Find(_peers, peer => peer.Pilot.ShipId == shipId) is { } peer && IsNearSelfDestruct(context, peer))
@@ -818,7 +917,7 @@ internal sealed class FlightScene(
         {
             ObserveGateArrival(arrival, now);
         }
-        var current = Peers(context);
+        var current = IncludeVacantShips(context, Peers(context));
         var previousById = _peers.ToDictionary(ship => ship.Pilot.ShipId);
         foreach (var departed in _peers.ExceptBy(current.Select(ship => ship.Pilot.ShipId), ship => ship.Pilot.ShipId))
         {
@@ -863,6 +962,12 @@ internal sealed class FlightScene(
             ObserveGateArrival(ship, now);
             ObserveGateDeparture(ship, now);
             effects.Replay(ship, previous);
+            if (ship.Vacant != previous.Vacant || ship.Pilot.PilotId != previous.Pilot.PilotId)
+            {
+                PresentOccupancy(context, ship);
+                _peerOrderSequences[ship.Pilot.ShipId] = space.ReadOrders(ship.Pilot.ShipId).Sequence;
+                continue;
+            }
             bool selfDestructChanged = ship.SelfDestructTime != previous.SelfDestructTime;
             if (selfDestructChanged && IsNearSelfDestruct(context, ship))
             {

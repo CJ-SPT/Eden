@@ -53,7 +53,8 @@ internal sealed partial class FlightSession(
     Eden.Gameplay.Sovereignty.IPilotEntosis? entosis = null,
     IMilitiaComplexes? complexes = null,
     IPilotCapitalTravel? capital = null,
-    Eden.Gameplay.Structures.IPilotTethering? tethering = null
+    Eden.Gameplay.Structures.IPilotTethering? tethering = null,
+    IPilotSpaceBoarding? spaceBoarding = null
 ) : IDisposable
 {
     private readonly IPilotCapitalTravel? capitalTravel = capital;
@@ -137,7 +138,8 @@ internal sealed partial class FlightSession(
             drones,
             commandBursts,
             fleets,
-            NotificationsBeforeFlight.Add
+            NotificationsBeforeFlight.Add,
+            spaceBoarding
         );
     private FlightSceneContext SceneContext => new(Pilot, InBallpark || Pilot.InStructure, CanTarget, _simulatedStamp, _structureObserver);
     private long? _controlledStructureId;
