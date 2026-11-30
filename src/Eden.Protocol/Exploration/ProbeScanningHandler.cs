@@ -19,7 +19,6 @@ internal sealed class ProbeScanningHandler(IPilotProbeScanning scanning, TimePro
     private int _system;
     private ProbeScan? _scan;
     private IReadOnlyList<ScanProbe> _probes = [];
-    private readonly List<MoonSurveyLaunch> _moonSurveys = [];
     private long _nextMoonProbe;
     private long Now => clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
 
@@ -59,16 +58,17 @@ internal sealed class ProbeScanningHandler(IPilotProbeScanning scanning, TimePro
                 }
                 Advance(context);
                 const int maximumSurveyProbes = 16;
-                if (_moonSurveys.Count >= maximumSurveyProbes)
+                if (context.Flight.MoonSurveyCount >= maximumSurveyProbes)
                 {
                     throw new InvalidDataException("Wait for an outstanding moon survey to complete.");
                 }
                 var survey = scanning.LaunchSurvey(context.Pilot.PilotId, module, context.Flight.Heading, Now);
                 const long firstSurveyProbeId = 8_700_000_000_000;
                 survey = survey with { Id = checked(firstSurveyProbeId + ++_nextMoonProbe) };
-                _moonSurveys.Add(survey);
                 MagazineWire.NotifyQuantity(context, survey.Magazine, survey.Magazine.Quantity, Now);
-                context.Notifications.Add(new NewMoonProbe(survey, Now));
+                // Build 3662168 resolves the pending destination in OnBallAdded, after the tracker learns the ID.
+                context.NotificationsBeforeFlight.Add(new NewMoonProbe(survey, Now));
+                context.Flight.AddMoonSurveyProbe(survey);
                 return PilotCallResult.None;
             }
             catch (Exception error) when (error is InvalidDataException or OverflowException)
@@ -93,13 +93,8 @@ internal sealed class ProbeScanningHandler(IPilotProbeScanning scanning, TimePro
     {
         if (_pilot == context.Pilot.PilotId && _system == context.Pilot.SystemId)
         {
-            if (context.Pilot.Position is null)
-            {
-                _moonSurveys.Clear();
-            }
             return;
         }
-        _moonSurveys.Clear();
         _pilot = context.Pilot.PilotId;
         _system = context.Pilot.SystemId;
         _probes = scanning.List(_pilot, _system, Now);
@@ -118,26 +113,15 @@ internal sealed class ProbeScanningHandler(IPilotProbeScanning scanning, TimePro
             return;
         }
         Enter(context);
-        if (_moonSurveys.Count != 0)
+        foreach (var survey in context.Flight.TakeCompletedMoonSurveys(Now))
         {
-            for (int index = _moonSurveys.Count - 1; index >= 0; index--)
+            if (survey.TargetId is long target)
             {
-                var survey = _moonSurveys[index];
-                if (survey.ReadyAt > Now)
-                {
-                    continue;
-                }
-                if (survey.TargetId is long target)
-                {
-                    context.Notifications.Add(
-                        survey.Composition.Count == 0
-                            ? new MoonSurveyNoMaterials(target)
-                            : new MoonSurveyCompleted(target, survey.Composition)
-                    );
-                }
-                context.Notifications.Add(new MoonProbeRemoved(survey.Id));
-                _moonSurveys.RemoveAt(index);
+                context.NotificationsBeforeFlight.Add(
+                    survey.Composition.Count == 0 ? new MoonSurveyNoMaterials(target) : new MoonSurveyCompleted(target, survey.Composition)
+                );
             }
+            context.NotificationsBeforeFlight.Add(new MoonProbeRemoved(survey.Id));
         }
         foreach (var (module, effect) in _launches.ToArray())
         {

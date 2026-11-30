@@ -389,6 +389,13 @@ internal sealed partial class FlightSession(
 
     public void RefreshMissiles() => Scene.RefreshMissiles(SceneContext);
 
+    internal int MoonSurveyCount => Scene.MoonSurveyCount;
+
+    internal void AddMoonSurveyProbe(MoonSurveyLaunch survey) => Scene.AddMoonSurveyProbe(Pilot, survey);
+
+    internal MoonSurveyLaunch[] TakeCompletedMoonSurveys(long now) =>
+        InBallpark && Pilot.Position is not null ? Scene.TakeCompletedMoonSurveys(now) : [];
+
     private StaticSpaceObject? NavigationTarget(long id) => Scene.NavigationTarget(SceneContext, id);
 
     // Global celestials and fixed agents use the bookmark surface range, which can exceed local target tracking range.

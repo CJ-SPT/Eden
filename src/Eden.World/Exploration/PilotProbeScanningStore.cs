@@ -155,7 +155,7 @@ internal sealed class PilotProbeScanningStore(WorldDatabase database, ICombatAno
                     || probe is null
                     || probe.OwnerId != pilotId
                     || probe.Quantity <= 0
-                    || catalog.RequireItem(probe.TypeId).GroupId != (int)HoldCargoGroup.SurveyProbe
+                    || catalog.RequireItem(probe.TypeId) is not { GroupId: (int)HoldCargoGroup.SurveyProbe } probeType
                     || !PilotAmmunitionStore.CompatibleCharge(catalog, module.TypeId, probe.TypeId)
                     || world.Set<ModuleCooldown>().Find(moduleId)?.ReadyAt > now
                 )
@@ -178,9 +178,37 @@ internal sealed class PilotProbeScanningStore(WorldDatabase database, ICombatAno
                 {
                     throw new InvalidDataException("The survey probe has invalid scan attributes.");
                 }
+                double mass = probeType.Mass ?? 0;
+                float radius = (float)(probeType.Radius ?? 0);
+                float maximumSpeed = (float)attributes.GetValueOrDefault(DogmaAttributeId.MaxVelocity);
+                float agility = (float)attributes.GetValueOrDefault(DogmaAttributeId.Agility);
+                if (
+                    !double.IsFinite(mass)
+                    || mass <= 0
+                    || !float.IsFinite(radius)
+                    || radius <= 0
+                    || !float.IsFinite(maximumSpeed)
+                    || maximumSpeed <= 0
+                    || !float.IsFinite(agility)
+                    || agility <= 0
+                )
+                {
+                    throw new InvalidDataException("The survey probe has invalid flight attributes.");
+                }
+                var direction = heading.Unit;
+                if (!ProbeScanRules.Finite(heading) || !ProbeScanRules.Finite(direction) || direction == SpacePosition.Zero)
+                {
+                    throw new InvalidDataException("Aim your ship before launching a survey probe.");
+                }
                 var position = pilot.ActiveShip.Position!;
                 SpacePosition origin = new(position.X, position.Y, position.Z);
-                var target = MoonSurveyRules.NearestTarget(origin, heading, range, SurveyBodies(world, catalog, system));
+                var destination = origin + direction * Math.Max(range, maximumSpeed * (duration / 1000));
+                if (!ProbeScanRules.Finite(destination))
+                {
+                    throw new InvalidDataException("The survey probe has an invalid destination.");
+                }
+                MoonSurveyProbeMotion motion = new(now, destination, direction * maximumSpeed, mass, radius, maximumSpeed, agility);
+                var target = MoonSurveyRules.NearestTarget(origin, direction, range, SurveyBodies(world, catalog, system));
                 var composition = target is { GroupId: MoonGroup }
                     ? MoonMiningCatalog.Composition(catalog, system, checked((int)target.Id))
                     : [];
@@ -196,7 +224,7 @@ internal sealed class PilotProbeScanningStore(WorldDatabase database, ICombatAno
                 {
                     world.Remove(probe);
                 }
-                return new MoonSurveyLaunch(0, probe.TypeId, origin, ready, range, target?.Id, composition, magazine);
+                return new MoonSurveyLaunch(0, probe.TypeId, origin, ready, range, target?.Id, composition, magazine, motion);
             },
             select: (world, catalog) =>
                 new(

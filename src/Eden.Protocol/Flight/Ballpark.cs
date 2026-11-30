@@ -27,8 +27,9 @@ internal static partial class Ballpark
         IReadOnlyList<NpcContact> npcs,
         IReadOnlyList<WreckContact>? wrecks = null,
         IReadOnlyList<MissileContact>? missiles = null,
-        IReadOnlyList<DroneContact>? drones = null
-    ) => SnapshotCore(own.Pilot.ShipId, own.Pilot.SystemId, own, stamp, objects, peers, npcs, wrecks, missiles, drones);
+        IReadOnlyList<DroneContact>? drones = null,
+        IReadOnlyList<MoonSurveyProbeBall>? moonProbes = null
+    ) => SnapshotCore(own.Pilot.ShipId, own.Pilot.SystemId, own, stamp, objects, peers, npcs, wrecks, missiles, drones, moonProbes);
 
     internal static BallparkSnapshot StructureSnapshot(
         long structureId,
@@ -40,7 +41,7 @@ internal static partial class Ballpark
         IReadOnlyList<WreckContact> wrecks,
         IReadOnlyList<MissileContact> missiles,
         IReadOnlyList<DroneContact> drones
-    ) => SnapshotCore(structureId, systemId, null, stamp, objects, peers, npcs, wrecks, missiles, drones);
+    ) => SnapshotCore(structureId, systemId, null, stamp, objects, peers, npcs, wrecks, missiles, drones, null);
 
     private static BallparkSnapshot SnapshotCore(
         long ego,
@@ -52,7 +53,8 @@ internal static partial class Ballpark
         IReadOnlyList<NpcContact> npcs,
         IReadOnlyList<WreckContact>? wrecks,
         IReadOnlyList<MissileContact>? missiles,
-        IReadOnlyList<DroneContact>? drones
+        IReadOnlyList<DroneContact>? drones,
+        IReadOnlyList<MoonSurveyProbeBall>? moonProbes
     )
     {
         using ArrayPoolBufferWriter<byte> buffer = new();
@@ -87,6 +89,10 @@ internal static partial class Ballpark
         foreach (var drone in drones ?? [])
         {
             items.Add(WriteDrone(writer, drone));
+        }
+        foreach (var probe in moonProbes ?? [])
+        {
+            items.Add(WriteMoonSurveyProbe(writer, probe));
         }
         var ships = own is null ? peers.AsEnumerable() : peers.Prepend(own);
         var damage = ships
@@ -226,6 +232,34 @@ internal static partial class Ballpark
         writer.Write(stamp);
         var slims = missiles.Select(missile => WriteMissile(writer, missile)).ToList();
         return new(buffer.WrittenSpan.ToArray(), slims, new Dictionary<long, ShipDamageState>());
+    }
+
+    internal static BallparkAddition AddMoonSurveyProbe(MoonSurveyProbeBall probe, int stamp)
+    {
+        using ArrayPoolBufferWriter<byte> buffer = new();
+        using BinaryWriter writer = new(buffer.AsStream());
+        writer.Write((byte)0);
+        writer.Write(stamp);
+        var slim = WriteMoonSurveyProbe(writer, probe);
+        return new(buffer.WrittenSpan.ToArray(), [slim], new Dictionary<long, ShipDamageState>());
+    }
+
+    private static SlimItem WriteMoonSurveyProbe(BinaryWriter writer, MoonSurveyProbeBall probe)
+    {
+        var motion = probe.Survey.Motion;
+        WriteBallHeader(writer, probe.Survey.Id, (byte)NavigationMode.Goto, motion.Radius, probe.Position, (byte)DestinyBallFlags.Free);
+        writer.Write(motion.Mass);
+        writer.Write((byte)0);
+        writer.Write(-1L); // Force-field harmonic
+        writer.Write(probe.CorporationId);
+        writer.Write(-1);
+        writer.Write(motion.MaximumSpeed);
+        WritePosition(writer, motion.Velocity);
+        writer.Write(motion.Agility);
+        writer.Write(1f);
+        writer.Write((sbyte)-1);
+        WritePosition(writer, motion.Destination);
+        return new MoonSurveyProbeSlimItem(probe);
     }
 
     private static SlimItem WriteMissile(BinaryWriter writer, MissileContact missile)

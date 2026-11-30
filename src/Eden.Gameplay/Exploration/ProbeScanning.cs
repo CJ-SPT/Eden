@@ -74,7 +74,18 @@ public sealed record MoonSurveyLaunch(
     double MaximumRange,
     long? TargetId,
     IReadOnlyList<Structures.MoonOreShare> Composition,
-    Magazine Magazine
+    Magazine Magazine,
+    MoonSurveyProbeMotion Motion
+);
+
+public sealed record MoonSurveyProbeMotion(
+    long StartedAt,
+    SpacePosition Destination,
+    SpacePosition Velocity,
+    double Mass,
+    float Radius,
+    float MaximumSpeed,
+    float Agility
 );
 
 public sealed record ProbeLaunch(IReadOnlyList<ScanProbe> Probes, Magazine Magazine);

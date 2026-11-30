@@ -66,6 +66,7 @@ internal sealed class FlightScene(
     private IReadOnlyList<StaticSpaceObject> _structures = [];
     private WreckContact[] _wrecks = [];
     private MissileContact[] _missiles = [];
+    private readonly Dictionary<long, MoonSurveyProbeBall> _moonSurveyProbes = [];
     private DoomsdayFieldContact[] _doomsdayFields = [];
 
     private FlightNpcScene Npcs => _npcScene ??= new(space, clock, encounters, effects, update, send);
@@ -156,6 +157,7 @@ internal sealed class FlightScene(
         _latestGateObservation = 0;
         _visibleAsteroids = [];
         ForgetMissiles();
+        _moonSurveyProbes.Clear();
         Npcs.Clear();
         _wrecks = [];
     }
@@ -240,6 +242,47 @@ internal sealed class FlightScene(
             : (missiles?.List(context.Pilot.SystemId) ?? [])
                 .Where(m => position.DistanceTo(m.Flight.Position) <= NpcEncounterDefinitions.VisibilityRange)
                 .ToArray();
+
+    internal int MoonSurveyCount => _moonSurveyProbes.Count;
+
+    internal void AddMoonSurveyProbe(DockedPilot pilot, MoonSurveyLaunch survey)
+    {
+        MoonSurveyProbeBall ball = new(survey, pilot.PilotId, pilot.CorpId, survey.Position);
+        int stamp = space.Stamp(clock);
+        var addition = Ballpark.AddMoonSurveyProbe(ball, stamp);
+        _moonSurveyProbes.Add(survey.Id, ball);
+        send(new(stamp, new DestinyCommand.AddBalls(addition)));
+    }
+
+    internal MoonSurveyLaunch[] TakeCompletedMoonSurveys(long now)
+    {
+        if (_moonSurveyProbes.Count == 0)
+        {
+            return [];
+        }
+        var completed = _moonSurveyProbes
+            .Values.Select(ball => ball.Survey)
+            .Where(survey => survey.ReadyAt <= now)
+            .OrderByDescending(survey => survey.Id)
+            .ToArray();
+        foreach (var survey in completed)
+        {
+            _moonSurveyProbes.Remove(survey.Id);
+            send(new(space.Stamp(clock), new DestinyCommand.RemoveBall(survey.Id, false)));
+        }
+        return completed;
+    }
+
+    private MoonSurveyProbeBall[] MoonSurveyProbes(long now) =>
+        _moonSurveyProbes
+            .Values.Where(ball => ball.Survey.ReadyAt > now)
+            .Select(ball =>
+            {
+                var motion = ball.Survey.Motion;
+                double seconds = Math.Max(0L, now - motion.StartedAt) / (double)TimeSpan.TicksPerSecond;
+                return ball with { Position = ball.Position + motion.Velocity * seconds };
+            })
+            .ToArray();
 
     internal void RefreshMissiles(FlightSceneContext context)
     {
@@ -792,7 +835,7 @@ internal sealed class FlightScene(
                 _missiles,
                 Drones.Contacts
             )
-            : Ballpark.Snapshot(own, stamp, visible, peers, Npcs.Contacts, _wrecks, _missiles, Drones.Contacts) with
+            : Ballpark.Snapshot(own, stamp, visible, peers, Npcs.Contacts, _wrecks, _missiles, Drones.Contacts, MoonSurveyProbes(now)) with
             {
                 Boosts = commandBursts?.Incoming(own.Pilot.ShipId, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc()),
             };

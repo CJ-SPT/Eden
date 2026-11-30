@@ -2,6 +2,40 @@
 
 [Documentation index](../README.md) / [Protocol index](../protocol.md)
 
+## Pending moon survey probes
+
+The launching pilot receives `OnNewMoonProbe` before the matching moving ball enters the flight scene. The
+client combines the original launch position and scan range with the ball's heading to show the destination
+in the Moon Probe and Analysis window while the survey is pending.
+
+Build **3662168** `moonscan.py:86–93,132–162` (`fecf9e68003f`) registers the tracker entry and reads the ball's
+velocity when its matching slim item arrives. `michelle.py:970–987,1210–1234` (`7c12610fce53`) routes both a full
+state and incremental additions through the ball-added callback. `moonScanner.py:272–279,309–313`
+(`c8d61a6247ec`) refreshes the destination label from the tracker. The pinned Quest, Discovery, and Gaze probes
+each have a 30 m radius and a maximum speed of 30,000 m/s.
+
+Eden publishes the moving probe to the launching pilot's connection and includes active probes in same-system
+flight refreshes at their current positions. At the paid deadline, any result is published before the tracker
+entry and ball are removed. Docking and system departure clear the pending survey and its flight state.
+EVE.js **261108.1** `surveyProbeRuntime.js:398–434,630–646,679–702` (`0a9ea2c4ca85`) supplies the trajectory and
+publication order. [CCP Moon Scanning](https://support.eveonline.com/hc/en-us/articles/115005405609-Moon-Scanning) ·
+[EVE University Moon Scanning](https://wiki.eveuniversity.org/Moon_mining#Moon_Scanning) ·
+[Carbon Destiny free and GOTO ball fields](https://github.com/carbonengine/destiny/blob/114e89fa/src/Thunkers.cpp#L3042-L3114)
+
+**Automated validation.** The final exact filter passed eight cases in 16.54 seconds after a 20.35-second build.
+`NativeSurveyProbeReportsTheFirstHitAtItsPaidDeadline` decodes the recipient, tracker and Destiny packet order,
+the probe's initial motion, and the active refresh position. It checks ordered removal at the exact deadline and
+clearing across docking and undocking between monitor ticks. The geometry cases in `MoonSurveyRuleTests` retain
+coverage of range and first-hit behavior. The initial two exact free-ball regression cases passed in 9.62 seconds.
+
+The solution built in 1.17 seconds with zero warnings or errors. The affected filter passed all 147 cases in
+98.37 seconds across probe scanning, moon survey geometry, missile ballpark encoding, typed flight, station undocking,
+the scanner full-state binding, and the probed wormhole round trip. Both Python policy suites, catalog access policy,
+scoped formatting, and local documentation checks passed. The repository-wide `Format.ps1 -Check` flagged six ignored
+NuGet XML files.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
 ## Moon survey probe results
 
 A launched survey probe uses the ship's position and heading to test global catalog bodies and resident structures.

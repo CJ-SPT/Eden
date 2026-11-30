@@ -1,4 +1,5 @@
 using Eden.Gameplay.Combat;
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Fleets;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
@@ -67,6 +68,14 @@ internal sealed record SolarSystemSlim(int SystemId) : SlimItem
 {
     // Pinned client: solar-system type/group 5, owner 1, celestial category 2.
     public override object ToBlue() => Wrap(Fields(SystemId, 5, 1, 5, 2));
+}
+
+internal sealed record MoonSurveyProbeBall(MoonSurveyLaunch Survey, long OwnerId, int CorporationId, SpacePosition Position);
+
+internal sealed record MoonSurveyProbeSlimItem(MoonSurveyProbeBall Probe) : SlimItem
+{
+    public override object ToBlue() =>
+        Wrap(Fields(Probe.Survey.Id, Probe.Survey.TypeId, Probe.OwnerId, (int)HoldCargoGroup.SurveyProbe, (int)InventoryCategory.Charge));
 }
 
 internal sealed record MissileSlimItem(MissileContact Missile) : SlimItem

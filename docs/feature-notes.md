@@ -639,6 +639,8 @@ target's ship and combat state intact. [Festival and Display Launchers](protocol
   assist and guard fleetmates. Scanners, probes, salvagers and tractors use their own eligibility and range rules.
   Moon surveys distinguish ore-bearing moons, empty hits, and misses. Celestials and structures can block a probe's path.
   [Moon survey probe results](protocol/information.md#moon-survey-probe-results)
+  The Moon Probe and Analysis window can identify the destination of a probe while its survey is pending.
+  [Pending moon survey probes](protocol/information.md#pending-moon-survey-probes)
   The bound scanner can deactivate deployed probes during setup and restore their state after reconnecting.
   [Scanner probe activity](protocol/information.md#scanner-probe-activity)
   Ship scanners can reveal partial ship fittings in falloff and complete fittings on targetable Upwell structures.
