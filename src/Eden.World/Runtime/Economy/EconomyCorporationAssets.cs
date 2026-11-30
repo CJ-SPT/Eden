@@ -21,7 +21,15 @@ internal sealed record EconomyCorporationLoyaltyTransfer(
     long Time
 );
 
-internal sealed record EconomyCorporationOffice(long Id, int CorporationId, long StationId, int SystemId, long RentedAt, long FeeCents);
+internal sealed record EconomyCorporationOffice(
+    long Id,
+    int CorporationId,
+    long StationId,
+    int SystemId,
+    long RentedAt,
+    long FeeCents,
+    long? ImpoundedAt
+);
 
 internal sealed record EconomyCorporationOfficeSettings(int Id, long RentalFeeCents, int OfficeSlots);
 
@@ -121,7 +129,7 @@ internal sealed partial class ResidentEconomy
             new EconomyTable<SavedCorporationOffice, EconomyCorporationOffice>(
                 "WorldCorporationOffice",
                 row => new(row.Id),
-                row => new(row.Id, row.CorporationId, row.StationId, row.SystemId, row.RentedAt, row.FeeCents),
+                row => new(row.Id, row.CorporationId, row.StationId, row.SystemId, row.RentedAt, row.FeeCents, row.ImpoundedAt),
                 state => new SavedCorporationOffice
                 {
                     Id = state.Id,
@@ -130,9 +138,10 @@ internal sealed partial class ResidentEconomy
                     SystemId = state.SystemId,
                     RentedAt = state.RentedAt,
                     FeeCents = state.FeeCents,
+                    ImpoundedAt = state.ImpoundedAt,
                 },
                 ProjectSavedCorporationOffice,
-                "Id,CorporationId,StationId,SystemId,RentedAt,FeeCents",
+                "Id,CorporationId,StationId,SystemId,RentedAt,FeeCents,ImpoundedAt",
                 reader =>
                     new(
                         reader.GetInt64(1),
@@ -140,7 +149,8 @@ internal sealed partial class ResidentEconomy
                         reader.GetInt64(3),
                         reader.GetInt32(4),
                         reader.GetInt64(5),
-                        reader.GetInt64(6)
+                        reader.GetInt64(6),
+                        reader.IsDBNull(7) ? null : reader.GetInt64(7)
                     ),
                 state => new(state.Id),
                 indexes: [new("CorporationId", row => row.CorporationId), new("StationId", row => row.StationId)],
@@ -348,14 +358,15 @@ internal sealed partial class ResidentEconomy
             string values = JsonSerializer.Serialize(batch);
             world.Database.ExecuteSql(
                 $"""
-                INSERT INTO WorldCorporationOffice(Id,CorporationId,StationId,SystemId,RentedAt,FeeCents)
+                INSERT INTO WorldCorporationOffice(Id,CorporationId,StationId,SystemId,RentedAt,FeeCents,ImpoundedAt)
                 SELECT json_extract(value,'$.Id'), json_extract(value,'$.CorporationId'), json_extract(value,'$.StationId'),
-                    json_extract(value,'$.SystemId'), json_extract(value,'$.RentedAt'), json_extract(value,'$.FeeCents')
+                    json_extract(value,'$.SystemId'), json_extract(value,'$.RentedAt'), json_extract(value,'$.FeeCents'),
+                    json_extract(value,'$.ImpoundedAt')
                 FROM json_each({values}) WHERE 1
                 ON CONFLICT(Id) DO UPDATE SET
                     CorporationId=excluded.CorporationId, StationId=excluded.StationId,
                     SystemId=excluded.SystemId, RentedAt=excluded.RentedAt,
-                    FeeCents=excluded.FeeCents
+                    FeeCents=excluded.FeeCents, ImpoundedAt=excluded.ImpoundedAt
                 """
             );
         }

@@ -185,6 +185,9 @@ public enum WalletEntryType
     // Build 3662168 accountingentrytypes: asset_safety_recovery_tax.
     AssetSafetyRecoveryTax = 123,
     OfficeRentalFee = 13,
+
+    // Build 3662168 appConst.refReleaseOfImpoundedProperty.
+    ReleaseOfImpoundedProperty = 41,
     Insurance = 19,
     Manufacturing = 56,
     PlanetaryImportTax = 96,

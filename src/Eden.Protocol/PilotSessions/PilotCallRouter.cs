@@ -440,12 +440,13 @@ internal sealed class PilotCallRouter(
                     || args[0] is not long officeLocation
                     || officeLocation <= 0
                     || keywords is { Count: > 0 }
-                    || !CorporationStorageHandler.IsLocalOfficeLocation(context, officeLocation)
-                        && officeStorage?.Offices(context.Pilot.PilotId).Any(office => office.StationId == officeLocation) != true
+                    || !CanBindOfficeManager(context, officeLocation)
                 )
             )
             {
-                return new PilotCallResult.Failure("Bind the office service where you are docked or at an office of your corporation.");
+                return new PilotCallResult.Failure(
+                    "Bind the office service at your docked location or where your corporation has an office or impound."
+                );
             }
             if (method == "MachoResolveObject")
             {
@@ -583,6 +584,22 @@ internal sealed class PilotCallRouter(
             }
         }
         return UnhandledClientRoutes.Reject(service, method, args, report);
+    }
+
+    private bool CanBindOfficeManager(PilotCallContext context, long location)
+    {
+        long actor = context.Pilot.PilotId;
+        if (
+            CorporationStorageHandler.IsLocalOfficeLocation(context, location)
+            || officeStorage?.Offices(actor).Any(office => office.StationId == location) == true
+        )
+        {
+            return true;
+        }
+        var identity = context.Pilot.Identity;
+        var roles = identity.CorporationAccess?.Roles ?? new(identity.CorporationRoles);
+        return roles.Has(CorporationRole.Director)
+            && officeStorage?.ImpoundedOffices(actor).Any(office => office.StationId == location) == true;
     }
 
     private static Dictionary<string, object?>? ServiceKeywords(Dictionary<string, object?>? keywords)

@@ -234,7 +234,7 @@ public sealed class UpwellOfficeBillingTests
         WorldInitialization.Initialize(lease.Database, lease.Host.Clock);
         using (WorldDbContext migrated = new(lease.Database.Path))
         {
-            Assert.Equal(255, migrated.Database.SqlQueryRaw<int>("PRAGMA user_version").AsEnumerable().Single());
+            Assert.Equal(WorldMigration.CurrentVersion, migrated.Database.SqlQueryRaw<int>("PRAGMA user_version").AsEnumerable().Single());
         }
         using var reopened = ServerServices.Build(lease.Database, lease.Host.Clock, liveWorld: true);
         var survivor = Assert.Single(reopened.GetRequiredService<ICorporationStorage>().Offices(Tenant));

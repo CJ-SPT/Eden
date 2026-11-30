@@ -145,12 +145,13 @@ internal sealed class CorporationStorageHandler(ICorporationStorage storage) : I
                 {
                     throw new InvalidDataException("Invalid office service reference.");
                 }
-                if (method != "UnrentOffice" && !IsLocalOfficeLocation(context, location))
+                if (method is not ("UnrentOffice" or "TrashImpoundedOffice") && !IsLocalOfficeLocation(context, location))
                 {
-                    throw new InvalidDataException("Only an office cancellation can use a remote location.");
+                    throw new InvalidDataException("Only an office cancellation or impounded asset disposal can use a remote location.");
                 }
                 managerLocation = location;
             }
+            int localNpcStation = context.Pilot.Position is null ? context.Pilot.StationId : 0;
             switch (method, args)
             {
                 case ("GetMyCorporationsOffices", []):
@@ -169,12 +170,7 @@ internal sealed class CorporationStorageHandler(ICorporationStorage storage) : I
                     }
                     return quote / (double)MarketDefinitions.CentsPerIsk;
                 case ("RentOffice", [var price]) when price is long or double:
-                    double value = Convert.ToDouble(price, CultureInfo.InvariantCulture);
-                    if (!double.IsFinite(value) || value < 0)
-                    {
-                        throw new InvalidDataException("Invalid office rental quote.");
-                    }
-                    var rented = storage.Rent(actor, checked((long)decimal.Round((decimal)value * MarketDefinitions.CentsPerIsk)));
+                    var rented = storage.Rent(actor, ReadOfficeQuote(price));
                     context.Notifications.Add(new CorporationOfficeRentalChanged(rented.CorporationId, rented.Id));
                     return PilotCallResult.None;
                 case ("UnrentOffice", []):
@@ -189,8 +185,19 @@ internal sealed class CorporationStorageHandler(ICorporationStorage storage) : I
                     }
                     return PilotCallResult.None;
                 case ("HasCorpImpoundedItems", []):
-                    storage.EmptyOffices(actor);
-                    return false;
+                    return localNpcStation > 0 && storage.HasImpoundedItems(actor, localNpcStation);
+                case ("GetImpoundReleasePrice", []):
+                    return localNpcStation > 0
+                        ? storage.GetImpoundReleasePrice(actor, localNpcStation) / (double)MarketDefinitions.CentsPerIsk
+                        : 0d;
+                case ("GetItemsFromImpound", [var price]) when localNpcStation > 0 && price is long or double:
+                    var released = storage.ReleaseImpoundedItems(actor, localNpcStation, ReadOfficeQuote(price));
+                    context.Notifications.Add(new CorporationOfficeRentalChanged(released.CorporationId, released.Id));
+                    return PilotCallResult.None;
+                case ("TrashImpoundedOffice", []) when managerLocation.HasValue || localNpcStation > 0:
+                    var trashed = storage.TrashImpoundedOffice(actor, managerLocation ?? localNpcStation);
+                    context.Notifications.Add(new CorporationOfficeRentalChanged(trashed.CorporationId, trashed.Id));
+                    return PilotCallResult.None;
                 default:
                     throw new InvalidDataException("Invalid office request.");
             }
@@ -218,6 +225,17 @@ internal sealed class CorporationStorageHandler(ICorporationStorage storage) : I
 
     internal static bool IsLocalOfficeLocation(PilotCallContext context, long location) =>
         context.Pilot.Position is null && context.Pilot.DockedLocationId == location;
+
+    private static long ReadOfficeQuote(object price)
+    {
+        decimal value = price switch
+        {
+            long integer when integer >= 0 => integer,
+            double number when double.IsFinite(number) && number >= 0 => (decimal)number,
+            _ => throw new InvalidDataException("Invalid office quote."),
+        };
+        return checked((long)decimal.Round(value * MarketDefinitions.CentsPerIsk));
+    }
 
     private PilotCallResult Move(
         PilotCallContext context,

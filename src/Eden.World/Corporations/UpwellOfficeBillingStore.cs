@@ -87,10 +87,10 @@ internal sealed class UpwellOfficeBillingStore(WorldDatabase database) : ICorpor
                         bill.CreditorId == corporationId && bill.ProcessedAt == null && bill.DueAt <= now
                     )
                     .Any()
-                || pilot.ActiveShip is { Position: null, StructureId: long structureId }
+                || pilot.ActiveShip is { Position: null, StoredInId: null } ship
                     && world
                         .Filter<SavedUpwellOfficeInvoice>(bill =>
-                            bill.StructureId == structureId && bill.ProcessedAt == null && bill.DueAt <= now
+                            bill.StructureId == ship.DockedLocationId && bill.ProcessedAt == null && bill.DueAt <= now
                         )
                         .Any();
         }
@@ -100,11 +100,13 @@ internal sealed class UpwellOfficeBillingStore(WorldDatabase database) : ICorpor
         world.Filter<SavedUpwellOfficeInvoice>(bill => bill.OfficeId == officeId && bill.ProcessedAt == null).SingleOrDefault();
 
     internal static bool IsActive(WorldAction world, SavedCorporationOffice office, long now) =>
-        office.StationId < StructureRules.FirstStructureId
-        || world is not EconomyTransaction
-        || OpenForOffice(world, office.Id) is not { } bill
-        || now < bill.DueAt
-        || bill.PaidAt.HasValue && now - bill.DueAt < CorporationOfficeBillingRules.PeriodTicks;
+        office.ImpoundedAt is null
+        && (
+            world is not EconomyTransaction
+            || OpenForOffice(world, office.Id) is not { } bill
+            || now < bill.DueAt
+            || bill.PaidAt.HasValue && now - bill.DueAt < CorporationOfficeBillingRules.PeriodTicks
+        );
 
     internal static SavedUpwellOfficeInvoice Issue(
         WorldAction world,
@@ -190,11 +192,10 @@ internal sealed class UpwellOfficeBillingStore(WorldDatabase database) : ICorpor
             world.Set<SavedUpwellOfficeInvoice>().Find(billId) is not { ProcessedAt: null } bill
             || bill.DebtorId != debtor.Id
             || bill.DueAt <= now
-            || world.Set<SavedCorporationOffice>().Find(bill.OfficeId) is not { } office
+            || world.Set<SavedCorporationOffice>().Find(bill.OfficeId) is not { ImpoundedAt: null } office
             || office.CorporationId != debtor.Id
             || office.StationId != bill.StructureId
-            || world.Set<SavedStructure>().Find(bill.StructureId) is not { State: not StructureState.Destroyed } structure
-            || structure.UnanchorAt <= now
+            || bill.StructureId >= StructureRules.FirstStructureId && ActiveStructure(world, bill.StructureId, now) is null
         )
         {
             return false;
@@ -214,21 +215,23 @@ internal sealed class UpwellOfficeBillingStore(WorldDatabase database) : ICorpor
     {
         long due = bill.DueAt;
         var office = world.Set<SavedCorporationOffice>().Find(bill.OfficeId);
-        var structure = world.Set<SavedStructure>().Find(bill.StructureId);
-        if (
-            office is null
-            || office.StationId != bill.StructureId
-            || office.CorporationId != bill.DebtorId
-            || structure is null or { State: StructureState.Destroyed }
-            || structure.UnanchorAt <= due
-        )
+        if (office is null || office.ImpoundedAt.HasValue || office.StationId != bill.StructureId || office.CorporationId != bill.DebtorId)
+        {
+            bill.ProcessedAt = due;
+            return null;
+        }
+        if (office.StationId < StructureRules.FirstStructureId)
+        {
+            return SettleNpcOffice(world, catalog, bill, office);
+        }
+        if (ActiveStructure(world, office.StationId, due) is not { } structure)
         {
             // Structure departure owns the inventory handoff if it is due on or before the bill's deadline.
             bill.ProcessedAt = due;
             return null;
         }
 
-        if (world.Set<SavedCorporation>().Find(bill.DebtorId) is { ClosedAt: null } debtor && Paid(world, bill, debtor))
+        if (Paid(world, bill))
         {
             bill.ProcessedAt = due;
             // EVE.js resolves future office terms without a session, so group 0 supplies the new price.
@@ -254,8 +257,41 @@ internal sealed class UpwellOfficeBillingStore(WorldDatabase database) : ICorpor
         return null;
     }
 
-    private static bool Paid(WorldAction world, SavedUpwellOfficeInvoice bill, SavedCorporation debtor)
+    private static SavedStructure? ActiveStructure(WorldAction world, long locationId, long now) =>
+        world.Set<SavedStructure>().Find(locationId) is { State: not (StructureState.Destroyed or StructureState.Unanchored) } structure
+        && !(structure.UnanchorAt <= now)
+            ? structure
+            : null;
+
+    private static SavedUpwellOfficeInvoice? SettleNpcOffice(
+        WorldAction world,
+        CatalogDbContext catalog,
+        SavedUpwellOfficeInvoice bill,
+        SavedCorporationOffice office
+    )
     {
+        if (catalog.FindStation(office.StationId) is not { OwnerId: > 0 } station)
+        {
+            bill.ProcessedAt = bill.DueAt;
+            return null;
+        }
+        if (Paid(world, bill))
+        {
+            bill.ProcessedAt = bill.DueAt;
+            long amount = world.Set<SavedCorporationOfficeSettings>().Find(1)?.RentalFeeCents ?? office.FeeCents;
+            return Issue(world, office, station.OwnerId, bill.DueAt, amount);
+        }
+
+        CorporationStorageStore.ImpoundNpcOffice(world, catalog, office, bill.DueAt);
+        return null;
+    }
+
+    private static bool Paid(WorldAction world, SavedUpwellOfficeInvoice bill)
+    {
+        if (world.Set<SavedCorporation>().Find(bill.DebtorId) is not { ClosedAt: null } debtor)
+        {
+            return false;
+        }
         if (bill.PaidAt.HasValue)
         {
             return true;
@@ -296,15 +332,18 @@ internal sealed class UpwellOfficeBillingStore(WorldDatabase database) : ICorpor
                 bill.Id,
                 "Office rental bill"
             );
-            CorporationWalletStore.Pay(
-                world,
-                bill.CreditorId,
-                debtor.Id,
-                bill.Id,
-                WalletEntryType.OfficeRentalFee,
-                bill.AmountCents,
-                paidAt
-            );
+            if (bill.StructureId >= StructureRules.FirstStructureId)
+            {
+                CorporationWalletStore.Pay(
+                    world,
+                    bill.CreditorId,
+                    debtor.Id,
+                    bill.Id,
+                    WalletEntryType.OfficeRentalFee,
+                    bill.AmountCents,
+                    paidAt
+                );
+            }
         }
         bill.PaidAt = paidAt;
         bill.PaidByOwnerId = debtor.Id;

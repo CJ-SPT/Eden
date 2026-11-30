@@ -148,6 +148,7 @@ public sealed class SavedCorporationOffice
     public int SystemId { get; set; }
     public long RentedAt { get; set; }
     public long FeeCents { get; set; }
+    public long? ImpoundedAt { get; set; }
 
     public CorporationOffice Snapshot() => new(Id, CorporationId, StationId, SystemId, RentedAt, FeeCents);
 }

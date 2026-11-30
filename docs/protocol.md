@@ -577,6 +577,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Corporation office asset search](protocol/corporations.md#corporation-office-asset-search)
 - [Upwell corporation offices](protocol/corporations.md#upwell-corporation-offices)
 - [Upwell office rental bills](protocol/corporations.md#upwell-office-rental-bills)
+- [NPC office renewal and impound](protocol/corporations.md#npc-office-renewal-and-impound)
 - [Corporation Asset Safety search](protocol/corporations.md#corporation-asset-safety-search)
 - [Corporation mail restrictions](protocol/corporations.md#corporation-mail-restrictions)
 - [Medal award notifications](protocol/corporations.md#medal-award-notifications)

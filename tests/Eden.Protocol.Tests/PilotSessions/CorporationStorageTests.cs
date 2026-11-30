@@ -478,7 +478,7 @@ public sealed partial class CorporationStorageTests
     }
 
     [Fact]
-    public void RentalRequiresAuthorityFundsMatchingQuoteAndCapacityAndNonemptyOfficeCannotBeUnrented()
+    public void RentalRequiresAuthorityFundsMatchingQuoteAndCapacity()
     {
         using TestWorld world = new();
         int corporation = Prepare(world);
@@ -504,7 +504,6 @@ public sealed partial class CorporationStorageTests
         Assert.Equal(corporation, Assert.Single(storage.Tenants(Member)));
         var item = PersonalItem(world);
         storage.Move(Ceo, office.Id, new([item.Id], StationId, FirstDivision, null));
-        Assert.Throws<InvalidDataException>(() => storage.Unrent(Ceo));
         Assert.Throws<InvalidDataException>(() => storage.Unrent(Member));
         storage.Move(Ceo, StationId, new([item.Id], office.Id, 4, null));
         storage.Unrent(Ceo);

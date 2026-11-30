@@ -268,6 +268,11 @@ corporate Asset Safety. Upwell office rent renews every 30 days through manual o
 [Upwell corporation offices](protocol/corporations.md#upwell-corporation-offices) ·
 [Office rental bills](protocol/corporations.md#upwell-office-rental-bills)
 
+NPC station offices also issue 30-day rent bills. Voluntary closure or missed rent impounds the corporation's assets and
+frees the slot. Directors can recover the contents by re-renting, pay half the current quote for local pickup, or trash
+the impounded assets remotely. The corporation's asset panel lists and searches impounded locations.
+[NPC office renewal and impound](protocol/corporations.md#npc-office-renewal-and-impound)
+
 Recent application decisions appear in the recruitment status filters, and eligible recruiters and applicants receive
 persistent Corporation inbox notices. [Recruitment filters and notices](protocol/corporations.md#current-recruitment-filters-and-inbox-notices)
 

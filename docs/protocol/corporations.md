@@ -13,6 +13,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Corporation office asset search](#corporation-office-asset-search)
 - [Upwell corporation offices](#upwell-corporation-offices)
 - [Upwell office rental bills](#upwell-office-rental-bills)
+- [NPC office renewal and impound](#npc-office-renewal-and-impound)
 - [Corporation Asset Safety search](#corporation-asset-safety-search)
 - [Corporation Kill Reports](#corporation-kill-reports)
 - [Corporation medals](#corporation-medals)
@@ -290,8 +291,9 @@ Starting an Upwell office lease charges the first 30-day term and issues the nex
 pay it from an authorized wallet division before the deadline. The owner's master wallet receives the payment. At the
 deadline, Eden tries the tenant's Rental auto-pay preference and its selected division. Paid terms renew from the saved
 deadline, including after an offline interval. A free term renews without a wallet debit. An unpaid lease closes at the
-deadline and its assets enter the same corporate custody process used for voluntary closure. NPC station impounding and
-recurring NPC office invoices remain open. [CCP corporation offices](https://support.eveonline.com/hc/en-us/articles/203209652-Corporation-Offices) ·
+deadline and its assets enter the same corporate custody process used for voluntary closure. See
+[NPC office renewal and impound](#npc-office-renewal-and-impound) for station leases.
+[CCP corporation offices](https://support.eveonline.com/hc/en-us/articles/203209652-Corporation-Offices) ·
 [EVE University corporation logistics](https://wiki.eveuniversity.org/Corporation_logistics)
 
 Invoice amounts stay fixed after issue. A later invoice uses the current default structure rate when the owner has set one.
@@ -335,6 +337,66 @@ check passed. Repository-wide CSharpier flagged six ignored Roslyn dependency XM
 
 **Optional maintainer checks.** Rent an Upwell office and open Corporation Wallet → Bills to verify the next due date
 and the issued notice. Pay from a non-master division with withdrawal rights and inspect the receiver's Receivables tab.
+
+## NPC office renewal and impound
+
+Renting an NPC office pays for the first 30 days from the corporation master wallet and issues the next bill to the tenant.
+The issuer is the catalog station owner. Rental bill type **2** uses object type **26** and puts the NPC station ID in
+`externalID2`. Manual or automatic payment uses the authorized corporation wallet division. The issue price stays fixed
+until settlement. Subsequent invoices use the NPC quote in effect at issue and take their dates from the saved deadline.
+Eden uses the saved station rental policy, which defaults to **10,000 ISK** and **24 slots**. Demand-based pricing remains
+open. [CCP corporation offices](https://support.eveonline.com/hc/en-us/articles/203209652-Corporation-Offices) ·
+[EVE University corporation logistics](https://wiki.eveuniversity.org/Corporation_logistics)
+
+Unpaid rent at the deadline or voluntary CEO and Director cancellation frees the slot, retires the open bill, and puts
+the corporation's contents in impound. The office ID continues to identify custody for stacks, nested items and assembled
+hulls. Impounded offices leave the tenant list, regular office inventory and remote Home Station choices. Directors,
+Accountants and Junior Accountants can list and search their corporation's Impounded reports. Re-renting restores the
+original divisions without a release fee. A docked CEO or Director can pay half the current quote from the corporation's
+master wallet. Eden uses the releasing pilot's personal station hangars for pickup, based on archived client reports.
+Directors may also trash the impounded contents remotely. Character inheritance and job-return impound remain open.
+[CCP impounded corporation assets](https://support.eveonline.com/hc/en-us/articles/203269381-Impounded-Corporation-Assets) ·
+[Archived pilot reports](https://eve-search.com/thread/492277-1/page/1)
+
+Build **3662168** `officeManager.py:139–158` (`2478c9d09bc0`) and `baseController.py:76–85` (`83a9600f446e`) show the
+station-bound `HasCorpImpoundedItems`, `GetImpoundReleasePrice`, `GetItemsFromImpound(quotedPrice)` and remote
+`TrashImpoundedOffice` calls. `offices.py:149–173` (`54c5316e1e93`) confirms the occupied-office cancellation prompt and paid release
+from the lobby. `corp_ui_accounts.py:130,220–255,413,647` (`20633919e0a7`) selects the `impounded` report, expands the
+station's inventory and refreshes the report after trash. `appConst.py:682` (`b424150a6925`) assigns wallet reference
+type **41**, whose station reference is read in `walletEntryFormat.py:98–100` (`52bf857e3380`). Local EVE.js **261108.1**
+`officeManagerService.js:392–400,591–669` (`4ec93d6ba0f0`), `officeImpoundReleaseState.js:237–285` (`1c411c06ae68`)
+and `corpAssetState.js:53–56,388–422` (`787dda9c937e`) corroborate half-price release, the master wallet debit and
+the report shape. `corporationNotifications.js:1440–1456` (`101462c93041`) sends `OnOfficeRentalChange` to the tenant's
+members and pilots docked at the station. Personal inventory changes from paid release go to the recipient.
+
+Schema **256** records the impound date on the existing office root and backfills a fresh 30-day billing window for
+existing active NPC offices without another opening charge. NPC and Upwell invoices share the existing bill ID sequence.
+
+**Automated validation.** The exact `NpcOfficeBillsFreezeIssuedPricesAndSettleManualAndAutomaticTerms`,
+`Version255BackfillsNpcOfficeBillsOnceWithoutChargingAnOpeningFee`,
+`NpcOfficeRenewalBillExpiresAndReRentRestoresImpoundedAssetsAcrossCheckpoint`,
+`NpcOfficePaidReleaseUsesCurrentQuoteAndDirectorPersonalHangars`,
+`NativeImpoundedAssetReportsAndRemoteTrashUseCurrentCorporationAuthority` and
+`NpcOfficeExpirationRemovesTheTenantAndRefreshesOtherDockedPilots` methods passed in **12.23 seconds** after a
+**13.53-second** build. They verify native bills and report rows, exact-tick expiration, persisted item and hull custody,
+authorized settlement and release, station and personal inventory notifications, remote trash, and saved-world migration.
+The solution built in **1.00 second** with zero warnings or errors.
+
+The focused selection passed **350 cases** in **135.85 seconds** with four xUnit threads. It included
+`NpcOfficeBillingTests`, `CorporationStorageTests`, `UpwellOfficeBillingTests`, `UpwellCorporationOfficeTests`,
+`UpwellOfficeProtocolTests`, `UpwellOfficeMigrationTests`, `CorporationHeadquartersTests`, `CorporationHangarStartupTests`,
+`CorporationBlueprintVoteTests`, `CorporationClosureTests`, `CorporationDeliveriesTests`, `CorporationAdministrationTests`,
+`CorporationWalletTests`, `CorporationFinancialPanelTests`, `CorporationWarTests`, `AllianceBillingTests`,
+`HomeStationTests`, `HomeStationServiceTests`, `AssetSafetyTests`, `Structures.StructureTests`, `CorporationMarketSaleTests`,
+`CorporationMarketPurchaseTests`, `MarketReadCompatibilityTests`, `CargoContainerAssemblyTests`, `ShipStorageTests`,
+`InboxServiceTests`, `Persistence.InboxTests`, `WorldMigrationTests`, `GameplayDependenciesTests` and `ServerServicesTests`.
+Both Python policy suites, catalog access policy, .NET style, scoped CSharpier, line width, documentation links and
+Git diff checks passed. Repository-wide CSharpier flagged six ignored Roslyn dependency XML files.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Rent an NPC office and compare its invoice with Corporation Wallet → Bills. Impound a
+stack by unrenting, then verify that the Assets → Impounded panel and the station's Release Items prompt refresh.
 
 ## Corporation office asset search
 
@@ -1845,7 +1907,7 @@ Every operation checks the saved actor's actual corporation, docking/location an
 
 Schema **97** adds `WorldCorporationOffice`, a unique corporation/station rental, `WorldCorporationOfficeSettings`, and `WorldCorporationChange.StorageJson`. Office IDs occupy the pinned 66,000,000–67,999,999 folder range and retain their allocation high-water mark after unrenting. Inactive corporate hulls use the office as their stored container; startup validates owner, station, division and inactive status. The existing active-hull owner constraint remains enforced. Migration and normal repeated startup preserve preexisting items and saved policy.
 
-**Rental policy and limits:** the pinned catalog supplies station owner/location but no current server-side rental quote or slot capacity. Eden explicitly saves a fallback **10,000 ISK initial fee** and **24 offices per station** in the one-row settings table; these are configurable saved policy, not observed Tranquility prices. Rental authority (`CanRentOffice`, CEO/Director) permits the atomic debit from the corporation master wallet, with native journal entry **13** to the station's NPC owner. Quote changes, duplicate rentals, full stations and insufficient funds fail without payment. This milestone provides persistent initial rentals, not recurring leases: monthly invoices, automatic renewal, impound/recovery, remote unrenting, corporation industry/trading and non-office asset selectors remain separate work. Unrenting requires all divisions empty and gives no refund, so assets cannot be stranded pending impound support.
+**Rental policy and limits.** The pinned catalog supplies station owners and locations. Eden saves a default **10,000 ISK** quote and **24 offices per station** in the settings table. Rental authority (`CanRentOffice`, CEO or Director) permits the atomic debit from the corporation master wallet, with native journal entry **13** to the station's NPC owner. Quote changes, duplicate rentals, full stations and insufficient funds fail without payment. [NPC office renewal and impound](#npc-office-renewal-and-impound) tracks the subsequent lease and custody behavior.
 
 Sources: inert inspection of pinned build **3662168** `code.ccp`, SHA-256 `37FB2AF4FA0EC5C8FA320F34CD28C8B7DBF4917418336B38CBA20A7860DB0368`: `officeManager` station/corporation properties, quote/rent/unrent/priming and rental-change paths; `invCache.GetInventoryFromId` defaults and container `List`/`ListByFlags`/`Add`/`MultiAdd`/`StackAll`; `invControllers.StationCorpHangar`/`BaseCorpContainer`; `corp_ui_accounts` and `mapFilterCorpAssets`; `inventorycommon.const` office IDs/type/division flags; and `appConst.refOfficeRentalFee` (**13**). The local catalog confirms Office type **27**, group **16**, category **1**. Consulted the [Carbon repository inventory](https://github.com/orgs/carbonengine/repositories); no corporation gameplay implementation was found in the public repositories reviewed. Existing native DBRow/list/tuple/None serialization reuses [Carbon Blue Marshal.cpp revision fcbf0c2e7f092568adb82edb7b8fb97df75ad4ae](https://github.com/carbonengine/blue/blob/fcbf0c2e7f092568adb82edb7b8fb97df75ad4ae/src/Marshal.cpp). No codec change, client-code execution, game launch or normal runtime save modification occurred. Implementation began at `2eca342` and integrated `31d7bcf` before final validation.
 

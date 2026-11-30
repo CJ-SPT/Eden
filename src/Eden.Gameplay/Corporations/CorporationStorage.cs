@@ -44,10 +44,17 @@ public interface ICorporationStorage
     long Quote(long actorId);
     CorporationOffice Rent(long actorId, long quotedCents);
     CorporationOffice Unrent(long actorId, long? locationId = null);
+    bool HasImpoundedItems(long actorId, long stationId);
+    long GetImpoundReleasePrice(long actorId, long stationId);
+    CorporationOffice ReleaseImpoundedItems(long actorId, long stationId, long quotedPriceCents);
+    CorporationOffice TrashImpoundedOffice(long actorId, long stationId);
     CorporationOffice Office(long actorId, long officeId);
     IReadOnlyList<InventoryItem> List(long actorId, long officeId, int? flag);
     IReadOnlyList<InventoryItem> Assets(long actorId, int corporationId, long stationId);
     IReadOnlyList<long> SearchOfficeAssets(long actorId, CorporationOfficeAssetSearch search);
+    IReadOnlyList<CorporationOffice> ImpoundedOffices(long actorId);
+    IReadOnlyList<InventoryItem> ImpoundedAssets(long actorId, int corporationId, long stationId);
+    IReadOnlyList<long> SearchImpoundedAssets(long actorId, CorporationOfficeAssetSearch search);
     IReadOnlyList<CorporationDeliveryAssetLocation> DeliveryAssetLocations(
         long actorId,
         int corporationId,
@@ -77,7 +84,7 @@ public static class CorporationStorageRules
     public const long LastOfficeId = 67999999;
 
     // Explicit Eden fallback policy: the catalog does not contain the live station rental quote.
-    // Saved once per world; dynamic rent and recurring invoices belong to billing work.
+    // Saved once per world and used to quote NPC office terms.
     public const long DefaultRentalFeeCents = 1000000;
     public const int DefaultOfficeSlots = 24;
 

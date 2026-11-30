@@ -727,7 +727,7 @@ internal sealed partial class PilotMarketStore
                                 && item.LocationId == pilot.ActiveShipId
                                 && item.FlagId is (int)InventoryFlag.Cargo or (int)InventoryFlag.GeneralMiningHold
                         )
-                    || corporationAccount is not null && IsCorporationSaleSource(world, corporationAccount, item, station.Id)
+                    || corporationAccount is not null && IsCorporationSaleSource(world, corporationAccount, item, station.Id, Now)
                 )
             )
             {

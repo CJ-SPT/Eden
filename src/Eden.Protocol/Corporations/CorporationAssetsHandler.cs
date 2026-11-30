@@ -12,6 +12,7 @@ namespace Eden.Protocol.Corporations;
 internal sealed class CorporationAssetsHandler(ICorporationStorage storage, IPilotAssetSafety safety) : ISelectedPilotCallHandler
 {
     private const string Offices = "offices";
+    private const string Impounded = "impounded";
     private const string Deliveries = "deliveries";
     private const string AssetWraps = "assetwraps";
 
@@ -49,6 +50,7 @@ internal sealed class CorporationAssetsHandler(ICorporationStorage storage, IPil
                 return BlueRead.Text(searchSelector) switch
                 {
                     Offices => new CorporationAssetSearchReply(storage.SearchOfficeAssets(actor, search)),
+                    Impounded => new CorporationAssetSearchReply(storage.SearchImpoundedAssets(actor, search)),
                     Deliveries => new CorporationAssetSearchReply(
                         storage
                             .DeliveryAssetLocations(actor, context.Pilot.CorpId, search)
@@ -58,7 +60,7 @@ internal sealed class CorporationAssetsHandler(ICorporationStorage storage, IPil
                     AssetWraps => new CorporationAssetSearchReply(
                         safety.SearchCorporationWrapLocations(actor, context.Pilot.CorpId, search)
                     ),
-                    _ => throw new InvalidDataException("Choose office assets, Market Deliveries, or Asset Safety."),
+                    _ => throw new InvalidDataException("Choose office assets, impounded assets, Market Deliveries, or Asset Safety."),
                 };
             }
             if (
@@ -82,6 +84,8 @@ internal sealed class CorporationAssetsHandler(ICorporationStorage storage, IPil
                                 .Select(o => new CorporationOfficeAssetRow(o, storage.Assets(actor, (int)corporation, o.StationId).Count))
                                 .ToArray()
                         );
+                    case Impounded:
+                        return new CorporationImpoundedAssetLocationsReply(storage.ImpoundedOffices(actor));
                     case Deliveries:
                         return new CorporationDeliveryAssetLocationsReply(storage.DeliveryAssetLocations(actor, (int)corporation));
                     case AssetWraps:
@@ -97,11 +101,13 @@ internal sealed class CorporationAssetsHandler(ICorporationStorage storage, IPil
                         safety.CorporationWraps(actor, (int)corporation, location).Select(AssetWrapRow).ToArray()
                     );
                 }
-                if (bucket == Offices)
+                if (bucket is Offices or Impounded)
                 {
-                    return new CorporationAssetDetailsReply(
-                        storage.Assets(actor, (int)corporation, location).Select(InventoryRow.From).ToArray()
-                    );
+                    var items =
+                        bucket == Impounded
+                            ? storage.ImpoundedAssets(actor, (int)corporation, location)
+                            : storage.Assets(actor, (int)corporation, location);
+                    return new CorporationAssetDetailsReply(items.Select(InventoryRow.From).ToArray());
                 }
                 if (bucket == Deliveries && location <= int.MaxValue)
                 {
@@ -110,7 +116,7 @@ internal sealed class CorporationAssetsHandler(ICorporationStorage storage, IPil
                     );
                 }
             }
-            throw new InvalidDataException("Choose office assets, Market Deliveries, or Asset Safety.");
+            throw new InvalidDataException("Choose office assets, impounded assets, Market Deliveries, or Asset Safety.");
         }
         catch (InvalidDataException error)
         {
@@ -195,6 +201,32 @@ internal sealed record CorporationDeliveryAssetLocationsReply(IReadOnlyList<Corp
                                         location.TypeId,
                                     },
                                 ]
+                            )
+                    )
+                    .ToList(),
+            ]
+        );
+}
+
+internal sealed record CorporationImpoundedAssetLocationsReply(IReadOnlyList<CorporationOffice> Offices) : BlueModel
+{
+    private static readonly BlueConstructor s_header = BlueRows.Descriptor([
+        ("locationID", BlueColumnType.Int64),
+        ("solarsystemID", BlueColumnType.Int64),
+        ("typeID", BlueColumnType.Int32),
+    ]);
+
+    public override object ToBlue() =>
+        new BlueConstructor(
+            "carbon.common.script.sys.crowset.CRowset",
+            [
+                s_header,
+                Offices
+                    .Select(office =>
+                        (object?)
+                            new BlueConstructor(
+                                "blue.DBRow",
+                                [s_header, new object?[] { office.StationId, (long)office.SystemId, office.TypeId }]
                             )
                     )
                     .ToList(),

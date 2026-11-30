@@ -8,12 +8,15 @@ using Eden.World.Storage;
 namespace Eden.World.Corporations;
 
 [Injectable]
-internal sealed class CorporationHeadquartersStore(WorldDatabase database) : ICorporationHeadquarters
+internal sealed class CorporationHeadquartersStore(WorldDatabase database, TimeProvider clock, UpwellOfficeBillingStore officeBilling)
+    : ICorporationHeadquarters
 {
     public void MoveHere(long actorId)
     {
         var resident =
             LiveWorld.Find(database.Path) ?? throw new InvalidDataException("Headquarters changes require an active resident world.");
+        long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+        officeBilling.AdvanceForPilot(actorId, now);
         using var world = resident.Economy.Begin(TransactionParticipants.None);
         var corporation = CorporationRoleStore.Current(world, actorId);
         CorporationRoleStore.RequireDirector(world, actorId, corporation);
@@ -22,11 +25,13 @@ internal sealed class CorporationHeadquartersStore(WorldDatabase database) : ICo
         {
             throw new InvalidDataException("Dock at a station with a corporation office before moving headquarters.");
         }
-        var office =
-            world
-                .Set<SavedCorporationOffice>()
-                .SingleOrDefault(row => row.CorporationId == corporation.Id && row.StationId == ship.StationId)
-            ?? throw new InvalidDataException("Your corporation must rent an office at this station before moving headquarters here.");
+        var office = world
+            .Filter<SavedCorporationOffice>(row => row.CorporationId == corporation.Id && row.StationId == ship.StationId)
+            .SingleOrDefault();
+        if (office is null || !UpwellOfficeBillingStore.IsActive(world, office, now))
+        {
+            throw new InvalidDataException("Your corporation must rent an office at this station before moving headquarters here.");
+        }
         if (corporation.StationId == office.StationId && corporation.SystemId == office.SystemId)
         {
             return;

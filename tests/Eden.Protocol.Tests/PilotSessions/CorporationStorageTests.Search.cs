@@ -144,7 +144,7 @@ public sealed partial class CorporationStorageTests
         );
         Assert.IsType<PilotCallResult.Failure>(member.CallService("corpmgr", "SearchAssets", ["offices", -1L, null, null, null]));
         Assert.IsType<PilotCallResult.Failure>(member.CallService("corpmgr", "SearchAssets", ["offices", null, null, null, -1L]));
-        Assert.IsType<PilotCallResult.Failure>(member.CallService("corpmgr", "SearchAssets", ["impounded", null, null, null, null]));
+        Assert.Empty(Search(member, selector: "impounded"));
 
         SetRoles(new((long)(CorporationRole.JuniorAccountant | CorporationRole.DeliveriesHangarQuery)));
         Assert.Equal(new[] { StationId }, Search(member, type: item.TypeId, minimumQuantity: 9));

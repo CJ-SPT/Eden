@@ -11,7 +11,64 @@ namespace Eden.World.Corporations;
 
 internal sealed partial class CorporationStorageStore
 {
-    public IReadOnlyList<long> SearchOfficeAssets(long actorId, CorporationOfficeAssetSearch search)
+    public IReadOnlyList<long> SearchOfficeAssets(long actorId, CorporationOfficeAssetSearch search) =>
+        SearchOfficeAssets(actorId, search, false);
+
+    public IReadOnlyList<long> SearchImpoundedAssets(long actorId, CorporationOfficeAssetSearch search) =>
+        SearchOfficeAssets(actorId, search, true);
+
+    public IReadOnlyList<CorporationOffice> ImpoundedOffices(long actorId)
+    {
+        _ = AdvanceOfficeTime(actorId);
+        return WorldActionScope.Inspect<IReadOnlyList<CorporationOffice>>(
+            database,
+            world =>
+            {
+                var corporation = CorporationRoleStore.Current(world, actorId);
+                if (!CorporationStorageRules.CanReadOfficeAssetReport(CorporationRoleStore.Effective(world, actorId, corporation)))
+                {
+                    return [];
+                }
+                using CatalogDbContext catalog = new(database.CatalogPath);
+                return world
+                    .Filter<SavedCorporationOffice>(office => office.CorporationId == corporation.Id)
+                    .Where(office => office.ImpoundedAt != null)
+                    .OrderBy(office => office.SystemId)
+                    .ThenBy(office => office.StationId)
+                    .AsEnumerable()
+                    .Select(office => Snapshot(world, catalog, office))
+                    .ToArray();
+            }
+        );
+    }
+
+    public IReadOnlyList<InventoryItem> ImpoundedAssets(long actorId, int corporationId, long stationId)
+    {
+        _ = AdvanceOfficeTime(actorId);
+        return WorldActionScope.Inspect<IReadOnlyList<InventoryItem>>(
+            database,
+            world =>
+            {
+                var corporation = CorporationRoleStore.Current(world, actorId);
+                var access = CorporationRoleStore.Effective(world, actorId, corporation);
+                if (corporation.Id != corporationId || !CorporationStorageRules.CanReadOfficeAssetReport(access))
+                {
+                    throw new InvalidDataException("Only your corporation's directors and accountants can view impounded assets.");
+                }
+                if (ImpoundedOfficeAt(world, corporationId, stationId) is not { } office)
+                {
+                    return [];
+                }
+                using CatalogDbContext catalog = new(database.CatalogPath);
+                return PilotInventoryStore
+                    .List(world, catalog, corporationId, office.Id)
+                    .Where(item => CorporationStorageRules.CanReadOfficeAssetReportFlag(access, item.FlagId))
+                    .ToArray();
+            }
+        );
+    }
+
+    private IReadOnlyList<long> SearchOfficeAssets(long actorId, CorporationOfficeAssetSearch search, bool impounded)
     {
         CheckAssetSearch(search);
         long now = AdvanceOfficeTime(actorId);
@@ -30,7 +87,7 @@ internal sealed partial class CorporationStorageStore
                 .OrderBy(row => row.SystemId)
                 .ThenBy(row => row.StationId)
                 .AsEnumerable()
-                .Where(row => UpwellOfficeBillingStore.IsActive(world, row, now))
+                .Where(row => impounded ? row.ImpoundedAt is not null : UpwellOfficeBillingStore.IsActive(world, row, now))
                 .ToArray();
             if (!search.HasFilters || offices.Length == 0)
             {

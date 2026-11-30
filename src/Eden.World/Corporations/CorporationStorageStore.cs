@@ -71,13 +71,14 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
 
     public int? EmptyOffices(long actorId)
     {
+        long now = AdvanceOfficeTime(actorId);
         return WorldActionScope.Inspect<int?>(
             database,
             world =>
             {
                 var ship = DockedShip(world, actorId);
                 return ship.StructureId is null
-                    ? Math.Max(0, Settings(world).OfficeSlots - ActiveOffices(world, ship.StationId, Now).Count())
+                    ? Math.Max(0, Settings(world).OfficeSlots - ActiveOffices(world, ship.StationId, now).Count())
                     : null;
             }
         );
@@ -116,8 +117,9 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
         {
             throw new InvalidDataException("The office rental quote changed; request a new quote.");
         }
+        var previous = OfficeAt(world, corporation.Id, station);
         if (
-            OfficeAt(world, corporation.Id, station) is not null
+            previous is { ImpoundedAt: null }
             || structure is null && ActiveOffices(world, station, now).Count() >= Settings(world).OfficeSlots
         )
         {
@@ -129,24 +131,10 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
         }
         var npcStation = structure is null ? catalog.RequireStation(ship.StationId) : null;
         int operatorId = structure?.CorporationId ?? npcStation!.OwnerId;
-        long officeId = world.Next("WorldCorporationOffice", CorporationStorageRules.FirstOfficeId - 1);
-        if (officeId > CorporationStorageRules.LastOfficeId)
-        {
-            throw new InvalidDataException("The office identifier range is exhausted.");
-        }
-        var office = world
-            .Add(
-                new SavedCorporationOffice
-                {
-                    Id = officeId,
-                    CorporationId = corporation.Id,
-                    StationId = station,
-                    SystemId = structure?.SystemId ?? npcStation!.SolarSystemId,
-                    RentedAt = now,
-                    FeeCents = quotedCents,
-                }
-            )
-            .Entity;
+        var office = previous ?? CreateOffice(world, corporation.Id, station, structure?.SystemId ?? npcStation!.SolarSystemId);
+        office.ImpoundedAt = null;
+        office.RentedAt = now;
+        office.FeeCents = quotedCents;
         if (structure is null || quotedCents > 0)
         {
             corporation.BalanceCents -= quotedCents;
@@ -159,15 +147,15 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
                 -quotedCents,
                 corporation.BalanceCents,
                 WalletEntryType.OfficeRentalFee,
-                officeId,
+                office.Id,
                 "Office rental"
             );
         }
         if (structure is not null && quotedCents > 0)
         {
-            CorporationWalletStore.Pay(world, operatorId, corporation.Id, officeId, WalletEntryType.OfficeRentalFee, quotedCents, now);
+            CorporationWalletStore.Pay(world, operatorId, corporation.Id, office.Id, WalletEntryType.OfficeRentalFee, quotedCents, now);
         }
-        if (structure is not null)
+        if (world is EconomyTransaction)
         {
             UpwellOfficeBillingStore.Issue(world, office, operatorId, now, quotedCents);
         }
@@ -175,6 +163,26 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
         Notify(world, new(actorId, rented, true, []));
         transaction.Commit();
         return rented;
+    }
+
+    private static SavedCorporationOffice CreateOffice(WorldAction world, int corporation, long station, int system)
+    {
+        long id = world.Next("WorldCorporationOffice", CorporationStorageRules.FirstOfficeId - 1);
+        if (id > CorporationStorageRules.LastOfficeId)
+        {
+            throw new InvalidDataException("The office identifier range is exhausted.");
+        }
+        return world
+            .Add(
+                new SavedCorporationOffice
+                {
+                    Id = id,
+                    CorporationId = corporation,
+                    StationId = station,
+                    SystemId = system,
+                }
+            )
+            .Entity;
     }
 
     public CorporationOffice Unrent(long actorId, long? locationId = null)
@@ -191,8 +199,11 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
         long station = locationId ?? DockedShip(world, actorId).DockedLocationId;
         var corporation = CorporationRoleStore.Current(world, actorId);
         CorporationRoleStore.RequireDirector(world, actorId, corporation);
-        var office =
-            OfficeAt(world, corporation.Id, station) ?? throw new InvalidDataException("Your corporation does not rent an office here.");
+        var office = OfficeAt(world, corporation.Id, station);
+        if (office is null || !UpwellOfficeBillingStore.IsActive(world, office, now))
+        {
+            throw new InvalidDataException("Your corporation does not rent an office here.");
+        }
         using CatalogDbContext catalog = new(database.CatalogPath);
         var removed = Snapshot(world, catalog, office);
         if (station >= StructureRules.FirstStructureId)
@@ -210,12 +221,7 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
         }
         else
         {
-            if (world.Filter<OwnedItem>(i => i.LocationId == office.Id).Any() || world.Filter<Ship>(s => s.StoredInId == office.Id).Any())
-            {
-                throw new InvalidDataException("Empty every hangar division before unrenting the office.");
-            }
-            Notify(world, new(actorId, removed, true, []));
-            world.Remove(office);
+            ImpoundNpcOffice(world, catalog, office, now, actorId);
         }
         transaction.Commit();
         return removed;
@@ -465,28 +471,20 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
                 {
                     throw new InvalidDataException("The ship contains assets that cannot be transferred.");
                 }
-                long? container = toOffice ? office.Id : null;
-                if (sourceOwner != targetOwner && world is SqlWorldAction sql)
-                {
-                    sql.TransferInactiveHull(hull, targetOwner);
-                    hull =
-                        world.Ships.FindUnfiltered(new(hull.Id))
-                        ?? throw new InvalidDataException("The inactive ship could not be transferred.");
-                }
-                hull.OwnerId = targetOwner;
-                hull.StoredInId = container;
-                hull.StorageFlagId = request.FlagId;
-                hull.StationId = npcStation;
-                hull.StructureId = dockedStructure;
+                var moved = MoveInactiveHull(
+                    world,
+                    hull,
+                    targetOwner,
+                    toOffice ? office.Id : null,
+                    request.FlagId,
+                    npcStation,
+                    dockedStructure
+                );
                 foreach (var child in contents)
                 {
                     child.OwnerId = targetOwner;
                 }
-                if (sourceOwner != targetOwner)
-                {
-                    PilotInsuranceStore.VoidRemovedHull(world, hull.Id);
-                }
-                changes.Add(new(PilotFleetStore.Read(catalog, hull), before));
+                changes.Add(new(PilotFleetStore.Read(catalog, moved), before));
             }
             else
             {
@@ -531,6 +529,35 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
         Notify(world, new(actorId, Snapshot(world, catalog, office), false, changes));
         transaction.Commit();
         return changes;
+    }
+
+    private static Ship MoveInactiveHull(
+        WorldAction world,
+        Ship hull,
+        long ownerId,
+        long? container,
+        int flag,
+        int station,
+        long? structure
+    )
+    {
+        bool transfer = hull.OwnerId != ownerId;
+        if (transfer && world is SqlWorldAction sql)
+        {
+            sql.TransferInactiveHull(hull, ownerId);
+            hull =
+                world.Ships.FindUnfiltered(new(hull.Id)) ?? throw new InvalidDataException("The inactive ship could not be transferred.");
+        }
+        hull.OwnerId = ownerId;
+        hull.StoredInId = container;
+        hull.StorageFlagId = flag;
+        hull.StationId = station;
+        hull.StructureId = structure;
+        if (transfer)
+        {
+            PilotInsuranceStore.VoidRemovedHull(world, hull.Id);
+        }
+        return hull;
     }
 
     public IReadOnlyList<InventoryChange> Stack(long actorId, long officeId, int flag)
@@ -652,6 +679,7 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
             world.Set<SavedCorporationOffice>().Find(officeId) is { } office
             && office.CorporationId == corporation.Id
             && office.StationId == station
+            && office.ImpoundedAt is null
             && (now is not long time || UpwellOfficeBillingStore.IsActive(world, office, time))
             ? office
             : throw new InvalidDataException("This corporation office is unavailable at your current station.");
@@ -678,21 +706,32 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
             return;
         }
         IEnumerable<long> recipients = world.Filter<Pilot>(pilot => pilot.CorporationId == office.CorporationId).Select(pilot => pilot.Id);
-        if (world is EconomyTransaction && change.RentalChanged && office.StationId >= StructureRules.FirstStructureId)
+        if (world is EconomyTransaction && change.RentalChanged)
         {
-            var docked = world
-                .Filter<Ship>(ship => ship.StructureId == office.StationId && ship.StoredInId == null)
+            var localShips =
+                office.StationId <= int.MaxValue
+                    ? world.Filter<Ship>(ship => ship.StationId == (int)office.StationId && ship.StructureId == null)
+                    : world.Filter<Ship>(ship => ship.StructureId == office.StationId);
+            var docked = localShips
                 .AsEnumerable()
                 .Where(ship =>
-                    ship.Position is null && world.Pilots.Find(ship.OwnerId) is { AccountId: > 0 } pilot && pilot.ActiveShipId == ship.Id
+                    ship.Position is null
+                    && ship.StoredInId is null
+                    && world.Pilots.Find(ship.OwnerId) is { AccountId: > 0 } pilot
+                    && pilot.ActiveShipId == ship.Id
                 )
                 .Select(ship => ship.OwnerId);
             recipients = recipients.Union(docked);
         }
         string json = JsonSerializer.Serialize(change);
+        string? rentalOnly = null;
         foreach (long recipient in recipients)
         {
-            world.Add(new SavedCorporationChange { PilotId = recipient, StorageJson = json });
+            string payload =
+                change.RentalChanged && change.Items.Count > 0 && recipient != change.ActorId
+                    ? rentalOnly ??= JsonSerializer.Serialize(change with { Items = [] })
+                    : json;
+            world.Add(new SavedCorporationChange { PilotId = recipient, StorageJson = payload });
         }
     }
 }

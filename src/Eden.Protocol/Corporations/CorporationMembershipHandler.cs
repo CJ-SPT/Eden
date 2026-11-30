@@ -47,9 +47,9 @@ internal sealed partial class CorporationHandler
         }
         foreach (var change in membership.Changes(context.Pilot.PilotId, _cursor))
         {
-            if (change.Storage is { MarketDelivery: true } delivery)
+            if (change.Storage is { MarketDelivery: true } or { RentalChanged: true })
             {
-                foreach (var item in delivery.Items.Where(item => item.Item.OwnerId == context.Pilot.PilotId))
+                foreach (var item in change.Storage.Items.Where(item => item.Item.OwnerId == context.Pilot.PilotId))
                 {
                     InventoryChangesWire.NotifyItemChange(context, item);
                 }
@@ -60,7 +60,7 @@ internal sealed partial class CorporationHandler
                 bool local = context.Pilot.Position is null && context.Pilot.DockedLocationId == office.StationId;
                 if (stored.RentalChanged)
                 {
-                    if (ownCorporation || local && context.Pilot.InStructure)
+                    if (ownCorporation || local)
                     {
                         context.Notifications.Add(new CorporationOfficeRentalChanged(office.CorporationId, office.Id));
                     }

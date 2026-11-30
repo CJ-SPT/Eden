@@ -79,12 +79,19 @@ internal sealed partial class PilotMarketStore
         return new(corporation, access, divisionKey);
     }
 
-    private static bool IsCorporationSaleSource(WorldAction world, CorporationMarketAccount account, OwnedItem item, int stationId) =>
+    private static bool IsCorporationSaleSource(
+        WorldAction world,
+        CorporationMarketAccount account,
+        OwnedItem item,
+        int stationId,
+        long now
+    ) =>
         CorporationStorageRules.IsDivision(item.FlagId)
         && item.OwnerId == account.Corporation.Id
         && world.Set<SavedCorporationOffice>().Find(item.LocationId) is { } office
         && office.CorporationId == account.Corporation.Id
         && office.StationId == stationId
+        && UpwellOfficeBillingStore.IsActive(world, office, now)
         && CorporationStorageRules.CanTake(account.Access, stationId, account.Corporation.StationId, item.FlagId);
 
     public IReadOnlyList<MarketTrade> CorporationTransactions(long pilotId, long? fromDate, int? divisionKey)
