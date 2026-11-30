@@ -61,6 +61,8 @@ public sealed class SavedInboxNotification
             CorporationApplication = InboxRules.IsCorporationApplication(Type)
                 ? JsonSerializer.Deserialize<CorporationApplicationNotificationContent>(Message)
                 : null,
+            OfficeRentalBill =
+                Type == InboxNotificationType.OfficeRentalBill ? JsonSerializer.Deserialize<OfficeRentalBillNotice>(Message) : null,
         };
 }
 

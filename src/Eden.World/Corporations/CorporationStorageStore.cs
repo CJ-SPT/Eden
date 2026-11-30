@@ -24,12 +24,21 @@ using Microsoft.EntityFrameworkCore;
 namespace Eden.World.Corporations;
 
 [Injectable]
-internal sealed partial class CorporationStorageStore(WorldDatabase database, TimeProvider clock) : ICorporationStorage
+internal sealed partial class CorporationStorageStore(WorldDatabase database, TimeProvider clock, UpwellOfficeBillingStore officeBilling)
+    : ICorporationStorage
 {
     private long Now => clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
 
+    private long AdvanceOfficeTime(long actorId)
+    {
+        long now = Now;
+        officeBilling.AdvanceForPilot(actorId, now);
+        return now;
+    }
+
     public IReadOnlyList<CorporationOffice> Offices(long actorId)
     {
+        long now = AdvanceOfficeTime(actorId);
         return WorldActionScope.Inspect<IReadOnlyList<CorporationOffice>>(
             database,
             world =>
@@ -40,6 +49,7 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
                     .Filter<SavedCorporationOffice>(o => o.CorporationId == pilot.CorporationId)
                     .OrderBy(o => o.StationId)
                     .AsEnumerable()
+                    .Where(o => UpwellOfficeBillingStore.IsActive(world, o, now))
                     .Select(o => Snapshot(world, catalog, o))
                     .ToArray();
             }
@@ -48,12 +58,13 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
 
     public IReadOnlyList<int> Tenants(long actorId)
     {
+        long now = AdvanceOfficeTime(actorId);
         return WorldActionScope.Inspect<IReadOnlyList<int>>(
             database,
             world =>
             {
                 long station = DockedShip(world, actorId).DockedLocationId;
-                return ActiveOffices(world, station).OrderBy(o => o.CorporationId).Select(o => o.CorporationId).ToArray();
+                return ActiveOffices(world, station, now).OrderBy(o => o.CorporationId).Select(o => o.CorporationId).ToArray();
             }
         );
     }
@@ -66,7 +77,7 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
             {
                 var ship = DockedShip(world, actorId);
                 return ship.StructureId is null
-                    ? Math.Max(0, Settings(world).OfficeSlots - ActiveOffices(world, ship.StationId).Count())
+                    ? Math.Max(0, Settings(world).OfficeSlots - ActiveOffices(world, ship.StationId, Now).Count())
                     : null;
             }
         );
@@ -92,13 +103,13 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
 
     public CorporationOffice Rent(long actorId, long quotedCents)
     {
+        long now = AdvanceOfficeTime(actorId);
         using WorldActionScope transaction = new(database, new(pilots: [actorId]));
         var world = transaction.World;
         var ship = DockedShip(world, actorId);
         long station = ship.DockedLocationId;
         var corporation = RentalAuthority(world, actorId);
         using CatalogDbContext catalog = new(database.CatalogPath);
-        long now = Now;
         var structure = ship.StructureId is long id ? RequireStructure(world, catalog, id, now) : null;
         long currentQuote = structure is null ? Settings(world).RentalFeeCents : StructureQuote(world, catalog, structure, actorId);
         if (quotedCents != currentQuote || quotedCents < 0)
@@ -107,7 +118,7 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
         }
         if (
             OfficeAt(world, corporation.Id, station) is not null
-            || structure is null && ActiveOffices(world, station).Count() >= Settings(world).OfficeSlots
+            || structure is null && ActiveOffices(world, station, now).Count() >= Settings(world).OfficeSlots
         )
         {
             throw new InvalidDataException("Your corporation already rents an office here or no office is available.");
@@ -156,6 +167,10 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
         {
             CorporationWalletStore.Pay(world, operatorId, corporation.Id, officeId, WalletEntryType.OfficeRentalFee, quotedCents, now);
         }
+        if (structure is not null)
+        {
+            UpwellOfficeBillingStore.Issue(world, office, operatorId, now, quotedCents);
+        }
         var rented = office.Snapshot() with { TypeId = structure?.TypeId ?? npcStation!.TypeId };
         Notify(world, new(actorId, rented, true, []));
         transaction.Commit();
@@ -164,6 +179,7 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
 
     public CorporationOffice Unrent(long actorId, long? locationId = null)
     {
+        long now = AdvanceOfficeTime(actorId);
         using WorldActionScope transaction = new(
             database,
             new(pilots: [actorId]),
@@ -181,7 +197,6 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
         var removed = Snapshot(world, catalog, office);
         if (station >= StructureRules.FirstStructureId)
         {
-            long now = Now;
             var structure = RequireStructure(world, catalog, station, now);
             AssetSafetyStore.CloseOffice(
                 world,
@@ -208,24 +223,26 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
 
     public CorporationOffice Office(long actorId, long officeId)
     {
+        long now = AdvanceOfficeTime(actorId);
         return WorldActionScope.Inspect<CorporationOffice>(
             database,
             world =>
             {
                 using CatalogDbContext catalog = new(database.CatalogPath);
-                return Snapshot(world, catalog, LocalOffice(world, catalog, actorId, officeId, Now));
+                return Snapshot(world, catalog, LocalOffice(world, catalog, actorId, officeId, now));
             }
         );
     }
 
     public IReadOnlyList<InventoryItem> List(long actorId, long officeId, int? flag)
     {
+        long now = AdvanceOfficeTime(actorId);
         return WorldActionScope.Inspect<IReadOnlyList<InventoryItem>>(
             database,
             world =>
             {
                 using CatalogDbContext catalog = new(database.CatalogPath);
-                var office = LocalOffice(world, catalog, actorId, officeId, Now);
+                var office = LocalOffice(world, catalog, actorId, officeId, now);
                 var corporation = CorporationRoleStore.Current(world, actorId);
                 var access = CorporationRoleStore.Effective(world, actorId, corporation);
                 if (flag.HasValue && !CorporationStorageRules.CanQuery(access, office.StationId, corporation.StationId, flag.Value))
@@ -256,6 +273,7 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
                     && office is not null
                     && corporation is not null
                     && pilot.CorporationId == corporation.Id
+                    && UpwellOfficeBillingStore.IsActive(world, office, Now)
                     && (
                         office.StationId < StructureRules.FirstStructureId
                         || pilot.ActiveShip is { Position: null, StoredInId: null } ship
@@ -277,6 +295,7 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
 
     public IReadOnlyList<InventoryItem> Assets(long actorId, int corporationId, long stationId)
     {
+        long now = AdvanceOfficeTime(actorId);
         return WorldActionScope.Inspect<IReadOnlyList<InventoryItem>>(
             database,
             world =>
@@ -289,7 +308,7 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
                 var access = CorporationRoleStore.Effective(world, actorId, corporation);
                 bool reportAccess = CorporationStorageRules.CanReadOfficeAssetReport(access);
                 var office = OfficeAt(world, corporationId, stationId);
-                if (office is null)
+                if (office is null || !UpwellOfficeBillingStore.IsActive(world, office, now))
                 {
                     return [];
                 }
@@ -307,10 +326,10 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
 
     public IReadOnlyList<InventoryChange> Move(long actorId, long destinationId, InventoryMoveRequest request)
     {
+        long now = AdvanceOfficeTime(actorId);
         using WorldActionScope transaction = new(database, new(pilots: [actorId]));
         var world = transaction.World;
         using CatalogDbContext catalog = new(database.CatalogPath);
-        long now = Now;
         if (world is EconomyTransaction && AssetSafetyStore.Ancestor(world, request.SourceId) is not null)
         {
             var recovered = AssetSafetyStore.Recover(world, catalog, actorId, destinationId, request, now);
@@ -323,8 +342,11 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
         int npcStation = docked.StationId;
         var corporation = CorporationRoleStore.Current(world, actorId);
         var access = CorporationRoleStore.Effective(world, actorId, corporation);
-        var office =
-            OfficeAt(world, corporation.Id, station) ?? throw new InvalidDataException("Your corporation does not rent an office here.");
+        var office = OfficeAt(world, corporation.Id, station);
+        if (office is null || !UpwellOfficeBillingStore.IsActive(world, office, now))
+        {
+            throw new InvalidDataException("Your corporation does not rent an active office here.");
+        }
         var pilot = world.Pilots.Single(p => p.Id == actorId);
         var sourceShip = PilotInventoryStore.InventoryShip(world, pilot, request.SourceId);
         var destinationShip = PilotInventoryStore.InventoryShip(world, pilot, destinationId);
@@ -513,10 +535,11 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
 
     public IReadOnlyList<InventoryChange> Stack(long actorId, long officeId, int flag)
     {
+        long now = AdvanceOfficeTime(actorId);
         using WorldActionScope transaction = new(database, new(pilots: [actorId]));
         var world = transaction.World;
         using CatalogDbContext catalog = new(database.CatalogPath);
-        var office = LocalOffice(world, catalog, actorId, officeId, Now);
+        var office = LocalOffice(world, catalog, actorId, officeId, now);
         var corporation = CorporationRoleStore.Current(world, actorId);
         var access = CorporationRoleStore.Effective(world, actorId, corporation);
         if (
@@ -629,6 +652,7 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
             world.Set<SavedCorporationOffice>().Find(officeId) is { } office
             && office.CorporationId == corporation.Id
             && office.StationId == station
+            && (now is not long time || UpwellOfficeBillingStore.IsActive(world, office, time))
             ? office
             : throw new InvalidDataException("This corporation office is unavailable at your current station.");
     }
@@ -638,11 +662,14 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
             .Filter<SavedCorporationOffice>(office => office.CorporationId == corporation && office.StationId == location)
             .SingleOrDefault();
 
-    private static IEnumerable<SavedCorporationOffice> ActiveOffices(WorldAction world, long stationId) =>
+    private static IEnumerable<SavedCorporationOffice> ActiveOffices(WorldAction world, long stationId, long now) =>
         world
             .Filter<SavedCorporationOffice>(office => office.StationId == stationId)
             .AsEnumerable()
-            .Where(office => world.Set<SavedCorporation>().Find(office.CorporationId) is { ClosedAt: null });
+            .Where(office =>
+                world.Set<SavedCorporation>().Find(office.CorporationId) is { ClosedAt: null }
+                && UpwellOfficeBillingStore.IsActive(world, office, now)
+            );
 
     internal static void Notify(WorldAction world, CorporationStorageChange change)
     {

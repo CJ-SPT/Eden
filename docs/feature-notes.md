@@ -264,7 +264,9 @@ executor, and the executor can transfer EverMarks to member corporations.
 
 Corporations can rent offices at eligible Upwell structures. Station Managers can set office fees by access list.
 Members use the corporation's shared divisions at the structure, and closing an office moves its contents through
-corporate Asset Safety. [Upwell corporation offices](protocol/corporations.md#upwell-corporation-offices)
+corporate Asset Safety. Upwell office rent renews every 30 days through manual or automatic corporation wallet payments.
+[Upwell corporation offices](protocol/corporations.md#upwell-corporation-offices) ·
+[Office rental bills](protocol/corporations.md#upwell-office-rental-bills)
 
 Recent application decisions appear in the recruitment status filters, and eligible recruiters and applicants receive
 persistent Corporation inbox notices. [Recruitment filters and notices](protocol/corporations.md#current-recruitment-filters-and-inbox-notices)

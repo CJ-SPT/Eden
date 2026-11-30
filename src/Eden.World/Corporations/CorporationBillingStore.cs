@@ -14,8 +14,35 @@ using Eden.World.Storage;
 namespace Eden.World.Corporations;
 
 [Injectable]
-internal sealed class CorporationBillingStore(WorldDatabase database, TimeProvider clock) : ICorporationBilling
+internal sealed class CorporationBillingStore(WorldDatabase database, TimeProvider clock, UpwellOfficeBillingStore officeBilling)
+    : ICorporationBilling
 {
+    public IReadOnlyList<CorporationOfficeInvoice> OfficeInvoices(long actorId, bool receivable = false)
+    {
+        long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+        officeBilling.AdvanceForPilot(actorId, now);
+        return WorldActionScope.Inspect(
+            database,
+            world => UpwellOfficeBillingStore.Invoices(world, Authorize(world, actorId, false).Id, receivable, now)
+        );
+    }
+
+    public bool PayOfficeInvoice(long actorId, long billId, int divisionKey)
+    {
+        CorporationWalletRules.CheckKey(divisionKey);
+        var resident = LiveWorld.Find(database.Path) ?? throw new InvalidDataException("Office bills require an active resident world.");
+        long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+        officeBilling.AdvanceForPilot(actorId, now);
+        using var world = resident.Economy.Begin(TransactionParticipants.None);
+        var corporation = Authorize(world, actorId, true);
+        if (!UpwellOfficeBillingStore.PayInvoice(world, actorId, corporation, billId, divisionKey, now))
+        {
+            return false;
+        }
+        world.Commit();
+        return true;
+    }
+
     public IReadOnlyList<CorporationWarInvoice> WarInvoices(long actorId, bool alliance = false)
     {
         var resident = LiveWorld.Find(database.Path) ?? throw new InvalidDataException("War bills require an active resident world.");
@@ -97,6 +124,7 @@ internal sealed class CorporationBillingStore(WorldDatabase database, TimeProvid
     public void Save(long actorId, CorporationBillPaymentSettings settings, AllianceMaintenancePaymentRule? maintenance = null)
     {
         CorporationWalletRules.CheckKey(settings.DivisionKey);
+        officeBilling.AdvanceForPilot(actorId, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
         using WorldActionScope transaction = new(database, TransactionParticipants.None);
         var world = transaction.World;
         var corporation = Authorize(world, actorId, true);

@@ -16,6 +16,8 @@ public interface ICorporationBilling
     CorporationBillPaymentSettings Read(long actorId);
     CorporationBillPaymentSnapshot ReadAutomaticPayment(long actorId);
     void Save(long actorId, CorporationBillPaymentSettings settings, AllianceMaintenancePaymentRule? maintenance = null);
+    IReadOnlyList<CorporationOfficeInvoice> OfficeInvoices(long actorId, bool receivable = false);
+    bool PayOfficeInvoice(long actorId, long billId, int divisionKey);
     IReadOnlyList<CorporationWarInvoice> WarInvoices(long actorId, bool alliance = false);
     bool PayWarInvoice(long actorId, long billId, int divisionKey, bool alliance = false);
 }

@@ -14,6 +14,7 @@ internal sealed partial class CorporationStorageStore
     public IReadOnlyList<long> SearchOfficeAssets(long actorId, CorporationOfficeAssetSearch search)
     {
         CheckAssetSearch(search);
+        long now = AdvanceOfficeTime(actorId);
         var live =
             LiveWorld.Find(database.Path) ?? throw new InvalidDataException("Corporation office asset search requires the resident world.");
         return live.Economy.Inspect<IReadOnlyList<long>>(world =>
@@ -28,6 +29,8 @@ internal sealed partial class CorporationStorageStore
                 .Filter<SavedCorporationOffice>(row => row.CorporationId == corporation.Id)
                 .OrderBy(row => row.SystemId)
                 .ThenBy(row => row.StationId)
+                .AsEnumerable()
+                .Where(row => UpwellOfficeBillingStore.IsActive(world, row, now))
                 .ToArray();
             if (!search.HasFilters || offices.Length == 0)
             {

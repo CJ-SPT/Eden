@@ -24,7 +24,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = StructureOfficeFeeSchema.Version;
+    internal const int CurrentVersion = UpwellOfficeBillingSchema.Version;
 
     public static void Open(
         WorldDbContext world,
@@ -270,6 +270,10 @@ internal static class WorldMigration
         Eden.World.Alliances.AllianceSchema.Upgrade(world);
         Eden.World.Alliances.AllianceMembershipSchema.Upgrade(world);
         Eden.World.Alliances.AllianceBillingSchema.Upgrade(world);
+        if (version < UpwellOfficeBillingSchema.Version)
+        {
+            UpwellOfficeBillingSchema.Upgrade(world, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
+        }
         if (version < Eden.World.Alliances.AllianceSchema.GovernanceAndBillingVersion)
         {
             Eden.World.Alliances.AllianceSchema.UpgradeGovernanceAndBilling(world);

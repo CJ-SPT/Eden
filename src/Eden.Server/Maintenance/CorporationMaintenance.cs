@@ -17,6 +17,7 @@ internal sealed class CorporationMaintenance(
     ICapsuleerAlliancePlanning capsuleerAlliances,
     IMilitiaOrganizations militia,
     ICorporationWarMaintenance wars,
+    ICorporationOfficeBillingMaintenance officeBilling,
     IPilotOperationScope? operations = null
 ) : IDisposable
 {
@@ -56,7 +57,9 @@ internal sealed class CorporationMaintenance(
         militia.Advance();
         alliances.Advance();
         capsuleerAlliances.Advance();
-        wars.Advance(clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
+        long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+        wars.Advance(now);
+        officeBilling.Advance(now);
     }
 
     public void Dispose()

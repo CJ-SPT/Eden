@@ -44,7 +44,7 @@ public sealed class UpwellOfficeMigrationTests
         WorldInitialization.Initialize(database, fixture.Clock);
         using (WorldDbContext upgraded = new(fixture.Db.Path))
         {
-            Assert.Equal(254, upgraded.Database.SqlQueryRaw<int>("PRAGMA user_version").AsEnumerable().Single());
+            Assert.Equal(WorldMigration.CurrentVersion, upgraded.Database.SqlQueryRaw<int>("PRAGMA user_version").AsEnumerable().Single());
         }
         UpwellOfficeFee officeFee = new(0, 14_250);
         using (var migrated = ServerServices.Build(database, fixture.Clock, liveWorld: true))

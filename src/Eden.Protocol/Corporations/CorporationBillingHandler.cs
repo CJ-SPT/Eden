@@ -44,12 +44,17 @@ internal sealed class CorporationBillingHandler(ICorporationBilling billing) : I
                 case ("GetAutomaticPaySettings", []):
                     return new CorporationBillPaymentSettingsReply(billing.ReadAutomaticPayment(context.Pilot.PilotId));
                 case ("GetCorporationBills", []):
-                    return new BlueList<CorporationWarBillReply>(
-                        billing.WarInvoices(context.Pilot.PilotId).Select(invoice => new CorporationWarBillReply(invoice)).ToArray()
-                    );
+                    return new BlueList<BlueModel>([
+                        .. billing.WarInvoices(context.Pilot.PilotId).Select(invoice => new CorporationWarBillReply(invoice)),
+                        .. billing.OfficeInvoices(context.Pilot.PilotId).Select(invoice => new CorporationOfficeBillReply(invoice)),
+                    ]);
                 case ("GetCorporationBillsReceivable", []):
-                    billing.Read(context.Pilot.PilotId);
-                    return BlueEmpty.List;
+                    return new BlueList<CorporationOfficeBillReply>(
+                        billing
+                            .OfficeInvoices(context.Pilot.PilotId, receivable: true)
+                            .Select(invoice => new CorporationOfficeBillReply(invoice))
+                            .ToArray()
+                    );
                 case ("PayCorporationBill", [long billId, ..]) when args.Length is 1 or 2:
                     object? account =
                         keywords?.GetValueOrDefault("fromAccountKey")
@@ -61,9 +66,13 @@ internal sealed class CorporationBillingHandler(ICorporationBilling billing) : I
                     {
                         throw new InvalidDataException("Choose a corporation wallet division.");
                     }
-                    if (!billing.PayWarInvoice(context.Pilot.PilotId, billId, (int)accountKey))
+                    if (billing.PayOfficeInvoice(context.Pilot.PilotId, billId, (int)accountKey))
                     {
-                        throw new InvalidDataException("Choose an outstanding corporation war bill.");
+                        context.Notifications.Add(new CorporationBillsChanged());
+                    }
+                    else if (!billing.PayWarInvoice(context.Pilot.PilotId, billId, (int)accountKey))
+                    {
+                        throw new InvalidDataException("Choose an outstanding corporation bill.");
                     }
                     return PilotCallResult.None;
                 case ("SendAutomaticPaySettings", [IDictionary owners]) when owners.Count is 1 or 2:
@@ -163,6 +172,35 @@ internal sealed record CorporationWarBillReply(CorporationWarInvoice Invoice) : 
                 ["externalID2"] = Invoice.WarId,
             }
         );
+}
+
+internal sealed record CorporationOfficeBillReply(CorporationOfficeInvoice Invoice) : BlueModel
+{
+    public override object ToBlue() =>
+        new BlueInstance(
+            "utillib.KeyVal",
+            new Dictionary<string, object?>
+            {
+                ["billID"] = Invoice.Id,
+                ["billTypeID"] = CorporationOfficeBillingRules.BillType,
+                ["amount"] = Invoice.AmountCents / (double)MarketDefinitions.CentsPerIsk,
+                ["interest"] = 0d,
+                ["debtorID"] = Invoice.DebtorId,
+                ["creditorID"] = Invoice.CreditorId,
+                ["dueDateTime"] = Invoice.DueAt,
+                ["paid"] = Invoice.PaidAt.HasValue ? 1 : 0,
+                ["paidDateTime"] = Invoice.PaidAt,
+                ["paidByOwnerID"] = Invoice.PaidByOwnerId ?? 0L,
+                ["externalID"] = CorporationOfficeBillingRules.OfficeRentalType,
+                ["externalID2"] = Invoice.StructureId,
+            }
+        );
+}
+
+// Build 3662168 walletSvc.OnBillReceived refreshes the corporation bill panels.
+internal sealed record CorporationBillsChanged() : PilotNotification("OnBillReceived")
+{
+    public override object?[] Arguments => [];
 }
 
 internal sealed record CorporationBillPaymentSettingsReply(CorporationBillPaymentSnapshot Snapshot) : BlueModel

@@ -49,9 +49,10 @@ internal sealed partial class CorporationStorageStore
         }
         var resident =
             LiveWorld.Find(database.Path) ?? throw new InvalidDataException("Corporation deliveries require an active resident world.");
+        long now = market ? Now : AdvanceOfficeTime(actorId);
         using var world = resident.Economy.Begin(new(pilots: [actorId, request.RecipientId]));
         using CatalogDbContext catalog = new(database.CatalogPath);
-        long station = DockedStorageShip(world, catalog, actorId, Now).DockedLocationId;
+        long station = DockedStorageShip(world, catalog, actorId, now).DockedLocationId;
         var corporation = CorporationRoleStore.Current(world, actorId);
         if (request.StationId != station || request.CorporationId != corporation.Id)
         {
@@ -66,7 +67,11 @@ internal sealed partial class CorporationStorageStore
         if (!market)
         {
             office = OfficeAt(world, corporation.Id, station);
-            if (office is null || !CorporationStorageRules.CanTake(access, station, corporation.StationId, request.SourceFlag))
+            if (
+                office is null
+                || !UpwellOfficeBillingStore.IsActive(world, office, now)
+                || !CorporationStorageRules.CanTake(access, station, corporation.StationId, request.SourceFlag)
+            )
             {
                 throw new InvalidDataException("Hangar withdrawal authority is required for the local office division.");
             }

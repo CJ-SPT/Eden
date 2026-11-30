@@ -27,7 +27,8 @@ internal sealed class PilotHomeStationStore(
     SqliteWorld lookup,
     TimeProvider clock,
     PilotTrainingStore training,
-    IPilotStructureControl structureControl
+    IPilotStructureControl structureControl,
+    UpwellOfficeBillingStore officeBilling
 ) : IPilotHomeStation
 {
     private long Now => clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
@@ -82,8 +83,10 @@ internal sealed class PilotHomeStationStore(
 
     public IReadOnlyList<HomeStationCandidate> Candidates(long pilotId)
     {
+        long now = Now;
+        officeBilling.AdvanceForPilot(pilotId, now);
         using CatalogDbContext catalog = new(database.CatalogPath);
-        return WorldActionScope.Inspect(database, world => Candidates(world, catalog, Pilot(world, pilotId), Now));
+        return WorldActionScope.Inspect(database, world => Candidates(world, catalog, Pilot(world, pilotId), now));
     }
 
     private long? DockedLocation(Pilot pilot) =>
@@ -103,8 +106,9 @@ internal sealed class PilotHomeStationStore(
         {
             stations = stations.Concat(
                 world
-                    .Set<SavedCorporationOffice>()
-                    .Where(office => office.CorporationId == pilot.CorporationId)
+                    .Filter<SavedCorporationOffice>(office => office.CorporationId == pilot.CorporationId)
+                    .AsEnumerable()
+                    .Where(office => UpwellOfficeBillingStore.IsActive(world, office, now))
                     .Select(office => office.StationId)
             );
         }
@@ -168,11 +172,12 @@ internal sealed class PilotHomeStationStore(
 
     public HomeStation Set(long pilotId, long stationId, bool allowRemote)
     {
+        long now = Now;
+        officeBilling.AdvanceForPilot(pilotId, now);
         using WorldActionScope transaction = new(database, new(pilots: [pilotId]));
         var world = transaction.World;
         using CatalogDbContext catalog = new(database.CatalogPath);
         var pilot = Pilot(world, pilotId);
-        long now = Now;
         var candidate =
             Candidates(world, catalog, pilot, now).SingleOrDefault(candidate => candidate.Station.Id == stationId)
             ?? throw new HomeStationValidationException([HomeStationError.InvalidCandidate]);

@@ -136,7 +136,9 @@ internal sealed class PilotInboxStore(WorldDatabase database, InboxChangeSignal 
             InboxGroup.Contacts => rows.Where(n =>
                 n.Type == InboxNotificationType.ContactAdded || n.Type == InboxNotificationType.ContactEdited
             ),
-            InboxGroup.Bills => rows.Where(n => n.Type == InboxNotificationType.AllianceMaintenanceBill),
+            InboxGroup.Bills => rows.Where(n =>
+                n.Type == InboxNotificationType.AllianceMaintenanceBill || n.Type == InboxNotificationType.OfficeRentalBill
+            ),
             InboxGroup.Corporation => rows.Where(n =>
                 n.Type == InboxNotificationType.CorporationMedalAwarded
                 || n.Type >= InboxNotificationType.CorporationApplicationReceived

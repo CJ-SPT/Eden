@@ -12,6 +12,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Corporation and alliance UI audit](#corporation-and-alliance-ui-audit)
 - [Corporation office asset search](#corporation-office-asset-search)
 - [Upwell corporation offices](#upwell-corporation-offices)
+- [Upwell office rental bills](#upwell-office-rental-bills)
 - [Corporation Asset Safety search](#corporation-asset-safety-search)
 - [Corporation Kill Reports](#corporation-kill-reports)
 - [Corporation medals](#corporation-medals)
@@ -230,8 +231,8 @@ Docked corporations can rent an office in an eligible Upwell structure through t
 with Rent Office authority accepts the current quote. The corporation's master wallet pays the structure owner in exact
 cents. Upwell offices have unlimited location slots and one lease per tenant corporation. The owner can set whole-ISK
 fees by access list with structure profile setting **20**. A profile with no office fees starts at zero ISK. The current
-charge is shown in Structure Browser and Show Info. The shared Eden office billing model charges when renting. Recurring
-office invoices remain open work. [CCP Upwell quick facts](https://support.eveonline.com/hc/en-us/articles/209985225-Upwell-Structures-Quick-Facts) ·
+charge is shown in Structure Browser and Show Info. The first term is charged at rent time. See the
+[Upwell office rental bills](#upwell-office-rental-bills) record for renewal. [CCP Upwell quick facts](https://support.eveonline.com/hc/en-us/articles/209985225-Upwell-Structures-Quick-Facts) ·
 [CCP corporation offices](https://support.eveonline.com/hc/en-us/articles/203209652-Corporation-Offices) ·
 [EVE University corporation logistics](https://wiki.eveuniversity.org/Corporation_logistics)
 
@@ -282,6 +283,58 @@ check passed. The repository-wide formatter flagged six ignored Roslyn dependenc
 
 **Optional maintainer checks.** Set an Upwell office fee and compare Show Info with the Office Manager quote. Rent from
 a second corporation, store assets in one division, and confirm the corporate Asset Safety wrap after unrenting.
+
+## Upwell office rental bills
+
+Starting an Upwell office lease charges the first 30-day term and issues the next invoice. An Accountant or Director can
+pay it from an authorized wallet division before the deadline. The owner's master wallet receives the payment. At the
+deadline, Eden tries the tenant's Rental auto-pay preference and its selected division. Paid terms renew from the saved
+deadline, including after an offline interval. A free term renews without a wallet debit. An unpaid lease closes at the
+deadline and its assets enter the same corporate custody process used for voluntary closure. NPC station impounding and
+recurring NPC office invoices remain open. [CCP corporation offices](https://support.eveonline.com/hc/en-us/articles/203209652-Corporation-Offices) ·
+[EVE University corporation logistics](https://wiki.eveuniversity.org/Corporation_logistics)
+
+Invoice amounts stay fixed after issue. A later invoice uses the current default structure rate when the owner has set one.
+Without a default, the next invoice uses the prior charge. Manual payment writes the debit, owner credit and paid state in
+one resident transaction. Payables hide paid invoices. Owners can see advance payments in Receivables through the term
+boundary. Office lists, local storage and remote Home Station candidates check the applicable deadline before use.
+
+Build **3662168** `appConst.py:1015,1521` defines rental bill type **2** and a **30-day** term. `corpBillsUtil.py:64–79`
+(`1f20e7c154d7`) uses rental object type **26** in `externalID` and the full location in `externalID2`. `walletSvc.py:131`
+(`0cc9c86e2129`) sends `PayCorporationBill` with `fromAccountKey`. The payable and receivable panels call the zero-argument
+`GetCorporationBills` (`bf083f176e87`) and `GetCorporationBillsReceivable` (`6f72722c4408`). The existing automatic payment
+dictionary includes the rental type and `divisionID` (`corpBillsAutoPaySettingsPanel.py`, `3382c1abdcfe`).
+
+The issued notice uses type **10** and Bills group **2**. Pinned `notificationUtil.py:618–642,1105,1110` (`727dcbb400d4`)
+and localization **236462** establish the bill fields including `currentDate` and `dueDate`. The wallet refresh event
+`OnBillReceived()` carries no arguments. Local EVE.js **261108.1** `officeRentalBilling.js:211–228,431–525`
+(`9eee8e214be0`) provides the renewal quote and deadline comparison. `billRuntimeState.js:283–329` (`21716142f6a8`)
+shows the payable and receivable filters and wallet refresh.
+
+Schema **255** adds durable invoices on the shared corporation bill ID sequence. Existing Upwell leases receive a fresh
+30-day period at upgrade, using their saved rent and without charging a second opening fee. Closing an office through
+unrent or structure departure retires its open invoice in the same transaction.
+
+**Automated validation.** The exact `NativeOfficeBillsUseAuthorizedDivisionAndRenewFromSavedDeadlineAfterRestart`,
+`OverdueUpwellOfficeMovesContentsToCorporateAssetSafetyOnceAtTheSavedTick`,
+`OfflineAutomaticOfficePaymentsCatchUpOncePerPeriodFromTheConfiguredDivision` and
+`Version254GivesExistingUpwellLeaseAFullBillingPeriodWithoutAnotherOpeningDebit` methods passed in **10.80 seconds**
+after a **21.94-second** build. They cover the native invoice and notice shapes, wallet division authorization, fixed
+issued prices, payer and receiver balances, repeat-safe overdue settlement, and preserved leases across migration/reopen.
+The solution build passed in **0.89 seconds** with zero warnings or errors.
+
+The focused run passed **205 cases** in **53.13 seconds** with `UpwellOfficeBillingTests`, `UpwellCorporationOfficeTests`,
+`UpwellOfficeProtocolTests`, `UpwellOfficeMigrationTests`, `CorporationStorageTests`, `CorporationDeliveriesTests`,
+`CorporationWalletTests`, `CorporationFinancialPanelTests`, `CorporationWarTests`, `AllianceBillingTests`,
+`HomeStationTests`, `HomeStationServiceTests`, `CargoContainerAssemblyTests`, `AssetSafetyTests`, `InboxServiceTests`,
+`Persistence.InboxTests`, `WorldMigrationTests`, `GameplayDependenciesTests` and `ServerServicesTests`.
+The Python policy suites, catalog access policy, scoped CSharpier, line-width check, documentation links and Git diff
+check passed. Repository-wide CSharpier flagged six ignored Roslyn dependency XML files.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Rent an Upwell office and open Corporation Wallet → Bills to verify the next due date
+and the issued notice. Pay from a non-master division with withdrawal rights and inspect the receiver's Receivables tab.
 
 ## Corporation office asset search
 

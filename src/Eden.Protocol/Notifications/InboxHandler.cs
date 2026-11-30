@@ -58,6 +58,7 @@ internal sealed class InboxHandler(IPilotInbox inbox, IPilotInventory inventory)
         var pilot = context.Pilot;
         HashSet<long>? deliveredItems = null;
         bool decorationChanged = false;
+        bool billsChanged = false;
         foreach (var notification in batch.Items)
         {
             if (notification.KillRight is { Right: var right })
@@ -81,6 +82,10 @@ internal sealed class InboxHandler(IPilotInbox inbox, IPilotInventory inventory)
             {
                 decorationChanged = true;
             }
+            if (notification.ReceiverId == _pilot && notification.OfficeRentalBill is not null && !notification.Deleted)
+            {
+                billsChanged = true;
+            }
             // Earned and used events also invalidate the target's client cache. The inbox row belongs to the right owner.
             if (notification.ReceiverId == _pilot && !fetched && !notification.Processed && !notification.Deleted)
             {
@@ -100,6 +105,10 @@ internal sealed class InboxHandler(IPilotInbox inbox, IPilotInventory inventory)
         if (decorationChanged)
         {
             context.Notifications.Add(new DecorationIssued());
+        }
+        if (billsChanged)
+        {
+            context.Notifications.Add(new CorporationBillsChanged());
         }
         if (deliveredItems is { Count: > 0 })
         {
@@ -339,6 +348,7 @@ internal sealed record InboxNotificationReply(InboxNotification Notification) : 
         : notification.StructureDelivery is { } delivery ? new InboxStructureDeliveryData(notification.SenderId, delivery)
         : notification.ExpertSystemTypeId is int typeId ? new InboxExpertSystemData(typeId)
         : notification.CorporationWar is { } war ? new InboxCorporationWarData(notification.Type, war, notification.Created)
+        : notification.OfficeRentalBill is { } officeBill ? new InboxOfficeRentalBillData(officeBill)
         : notification.MedalAward is { } medal ? new InboxMedalAwardData(medal)
         : notification.MissionOfferExpiration is { } expiration ? new InboxMissionOfferExpirationData(expiration)
         : notification.Type
@@ -363,6 +373,23 @@ internal sealed record InboxNotificationReply(InboxNotification Notification) : 
                 ["data"] = Data(Notification),
             }
         );
+}
+
+internal sealed record InboxOfficeRentalBillData(OfficeRentalBillNotice Bill) : BlueModel
+{
+    public override object ToBlue() =>
+        new Dictionary<string, object?>
+        {
+            ["billTypeID"] = CorporationOfficeBillingRules.BillType,
+            ["debtorID"] = Bill.DebtorId,
+            ["creditorID"] = Bill.CreditorId,
+            ["amount"] = Bill.AmountCents / (double)MarketDefinitions.CentsPerIsk,
+            ["externalID"] = CorporationOfficeBillingRules.OfficeRentalType,
+            ["externalID2"] = Bill.StructureId,
+            ["currentDate"] = Bill.IssuedAt,
+            ["dueDate"] = Bill.DueAt,
+            ["dueDateTime"] = Bill.DueAt,
+        };
 }
 
 internal sealed record InboxCorporationApplicationData(CorporationApplicationNotificationContent Content) : BlueModel

@@ -8,6 +8,7 @@ public enum InboxNotificationType
     // Build 3662168 notifications.common.notificationconst.notificationTypeCharMedalMsg.
     CorporationMedalAwarded = 3,
     AllianceMaintenanceBill = 4,
+    OfficeRentalBill = 10,
 
     // Build 3662168 eve.common.script.util.notificationconst.
     CorporationApplicationReceived = 16,
@@ -95,6 +96,8 @@ public sealed record KillRightNotificationContent(KillRight Right);
 
 public sealed record MedalAwardNotificationContent(long MedalId, int CorporationId, string Reason);
 
+public sealed record OfficeRentalBillNotice(int DebtorId, int CreditorId, long StructureId, long IssuedAt, long DueAt, long AmountCents);
+
 public sealed record CorporationApplicationNotificationContent(
     long CharacterId,
     int CorporationId,
@@ -159,6 +162,7 @@ public sealed record InboxNotification(
     public MedalAwardNotificationContent? MedalAward { get; init; }
     public MissionOfferExpirationContent? MissionOfferExpiration { get; init; }
     public CorporationApplicationNotificationContent? CorporationApplication { get; init; }
+    public OfficeRentalBillNotice? OfficeRentalBill { get; init; }
 }
 
 public sealed record InboxQuery(long AfterId = 0, InboxGroup? Group = null, bool UnreadOnly = false);

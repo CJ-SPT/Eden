@@ -109,9 +109,16 @@ internal sealed partial class AssetSafetyStore
                 allowEmpty: true
             );
         }
+        UpwellOfficeBillingStore.Cancel(world, office.Id, now);
         CorporationStorageStore.Notify(world, new(actorId, office.Snapshot(), true, []));
         world.Remove(office);
         return wrap;
+    }
+
+    internal static bool HasReservedOfficeBlueprint(WorldAction world, SavedStructure structure, SavedCorporationOffice office)
+    {
+        var reserved = ReservedBlueprints(world, structure.Id);
+        return reserved.Count != 0 && OfficeItems(world, office).Any(item => reserved.Contains(item.Id));
     }
 
     private static HashSet<long> ReservedBlueprints(WorldAction world, long structureId) =>
