@@ -11,15 +11,28 @@ internal sealed class SharedTargetLocks : IPilotTargetLocks, IPilotLockBreaks
     private readonly HashSet<(long Ship, long Target)> _silent = [];
     private readonly HashSet<(long Ship, long Target)> _pending = [];
     private readonly Dictionary<long, int> _outgoing = [];
+    private readonly Dictionary<long, int> _incoming = [];
     private readonly Dictionary<long, long> _breaks = [];
+    private readonly Dictionary<long, HashSet<ActivityWatch>> _activityWatches = [];
+
+    internal sealed class ActivityWatch(SharedTargetLocks owner, long ship) : IDisposable
+    {
+        internal long Ship { get; } = ship;
+        internal bool Incoming { get; set; }
+        internal bool Outgoing { get; set; }
+        internal bool Closed { get; set; }
+
+        internal bool CompleteWhileQuiet(Func<bool> complete) => owner.CompleteWhileQuiet(this, complete);
+
+        public void Dispose() => owner.CloseActivityWatch(this);
+    }
 
     public void BreakOutgoing(long ship)
     {
         lock (_gate)
         {
-            _locks.RemoveWhere(edge => edge.Ship == ship);
-            _pending.RemoveWhere(edge => edge.Ship == ship);
-            _outgoing.Remove(ship);
+            RemoveEdges(_locks, ship, includeIncoming: false);
+            RemoveEdges(_pending, ship, includeIncoming: false);
             _silent.RemoveWhere(edge => edge.Ship == ship);
             _breaks[ship] = checked(_breaks.GetValueOrDefault(ship) + 1);
         }
@@ -58,11 +71,11 @@ internal sealed class SharedTargetLocks : IPilotTargetLocks, IPilotLockBreaks
     {
         if (_locks.Add((ship, target)))
         {
-            _outgoing[ship] = _outgoing.GetValueOrDefault(ship) + 1;
+            AddedEdge(ship, target);
         }
         if (_pending.Remove((ship, target)))
         {
-            RemovedOutgoing(ship);
+            RemovedEdge(ship, target);
         }
         if (silent)
         {
@@ -100,11 +113,11 @@ internal sealed class SharedTargetLocks : IPilotTargetLocks, IPilotLockBreaks
         {
             if (_locks.Remove((ship, target)))
             {
-                RemovedOutgoing(ship);
+                RemovedEdge(ship, target);
             }
             if (_pending.Remove((ship, target)))
             {
-                RemovedOutgoing(ship);
+                RemovedEdge(ship, target);
             }
             _silent.Remove((ship, target));
         }
@@ -114,8 +127,8 @@ internal sealed class SharedTargetLocks : IPilotTargetLocks, IPilotLockBreaks
     {
         lock (_gate)
         {
-            RemoveEdges(_locks, ship);
-            RemoveEdges(_pending, ship);
+            RemoveEdges(_locks, ship, includeIncoming: true);
+            RemoveEdges(_pending, ship, includeIncoming: true);
             _silent.RemoveWhere(edge => edge.Ship == ship || edge.Target == ship);
         }
     }
@@ -136,38 +149,125 @@ internal sealed class SharedTargetLocks : IPilotTargetLocks, IPilotLockBreaks
         }
     }
 
+    internal (bool Incoming, bool Outgoing) Activity(long ship, ActivityWatch? watch)
+    {
+        lock (_gate)
+        {
+            if (watch is { Closed: false } && watch.Ship == ship)
+            {
+                return (_incoming.ContainsKey(ship) || watch.Incoming, _outgoing.ContainsKey(ship) || watch.Outgoing);
+            }
+            return (_incoming.ContainsKey(ship), _outgoing.ContainsKey(ship));
+        }
+    }
+
+    internal ActivityWatch WatchActivity(long ship)
+    {
+        lock (_gate)
+        {
+            var watch = new ActivityWatch(this, ship);
+            if (!_activityWatches.TryGetValue(ship, out var watches))
+            {
+                _activityWatches.Add(ship, watches = []);
+            }
+            watches.Add(watch);
+            return watch;
+        }
+    }
+
+    private bool CompleteWhileQuiet(ActivityWatch watch, Func<bool> complete)
+    {
+        lock (_gate)
+        {
+            return !watch.Closed
+                && !watch.Incoming
+                && !watch.Outgoing
+                && !_incoming.ContainsKey(watch.Ship)
+                && !_outgoing.ContainsKey(watch.Ship)
+                && complete();
+        }
+    }
+
+    private void CloseActivityWatch(ActivityWatch watch)
+    {
+        lock (_gate)
+        {
+            if (watch.Closed)
+            {
+                return;
+            }
+            watch.Closed = true;
+            var watches = _activityWatches[watch.Ship];
+            watches.Remove(watch);
+            if (watches.Count == 0)
+            {
+                _activityWatches.Remove(watch.Ship);
+            }
+        }
+    }
+
     public void Pending(long ship, long target)
     {
         lock (_gate)
         {
             if (_pending.Add((ship, target)))
             {
-                _outgoing[ship] = _outgoing.GetValueOrDefault(ship) + 1;
+                AddedEdge(ship, target);
             }
         }
     }
 
-    private void RemovedOutgoing(long ship)
+    private void AddedEdge(long ship, long target)
     {
-        int count = _outgoing[ship] - 1;
-        if (count == 0)
+        _outgoing[ship] = _outgoing.GetValueOrDefault(ship) + 1;
+        _incoming[target] = _incoming.GetValueOrDefault(target) + 1;
+        if (_activityWatches.Count == 0)
         {
-            _outgoing.Remove(ship);
+            return;
         }
-        else
+        if (_activityWatches.TryGetValue(ship, out var outgoing))
         {
-            _outgoing[ship] = count;
+            foreach (var watch in outgoing)
+            {
+                watch.Outgoing = true;
+            }
+        }
+        if (_activityWatches.TryGetValue(target, out var incoming))
+        {
+            foreach (var watch in incoming)
+            {
+                watch.Incoming = true;
+            }
         }
     }
 
-    private void RemoveEdges(HashSet<(long Ship, long Target)> edges, long ship) =>
+    private void RemovedEdge(long ship, long target)
+    {
+        Remove(_outgoing, ship);
+        Remove(_incoming, target);
+
+        static void Remove(Dictionary<long, int> counts, long id)
+        {
+            int count = counts[id] - 1;
+            if (count == 0)
+            {
+                counts.Remove(id);
+            }
+            else
+            {
+                counts[id] = count;
+            }
+        }
+    }
+
+    private void RemoveEdges(HashSet<(long Ship, long Target)> edges, long ship, bool includeIncoming) =>
         edges.RemoveWhere(edge =>
         {
-            if (edge.Ship != ship && edge.Target != ship)
+            if (edge.Ship != ship && (!includeIncoming || edge.Target != ship))
             {
                 return false;
             }
-            RemovedOutgoing(edge.Ship);
+            RemovedEdge(edge.Ship, edge.Target);
             return true;
         });
 

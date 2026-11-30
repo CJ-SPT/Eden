@@ -38,7 +38,8 @@ internal sealed class PilotServices(
     SessionFrameMonitor? frames = null,
     Eden.Gameplay.FactionWarfare.IFactionWarzones? warzones = null,
     ExpertSystemHandler? expertSystems = null,
-    Eden.Protocol.Exploration.IncursionAgencyMonitor? incursionAgency = null
+    Eden.Protocol.Exploration.IncursionAgencyMonitor? incursionAgency = null,
+    SafeLogoffHandler? safeLogoff = null
 ) : IPilotSession
 {
     public async Task RunAsync(
@@ -87,7 +88,8 @@ internal sealed class PilotServices(
             diagnostics,
             handoff,
             presentation,
-            expertSystems
+            expertSystems,
+            safeLogoff
         );
         PilotSessionTick tick = new(
             clock,
@@ -104,12 +106,17 @@ internal sealed class PilotServices(
             environments: environments,
             warzoneUpdates: warzones is null ? null : new Eden.Protocol.FactionWarfare.FactionWarzoneUpdates(warzones),
             expertSystems: expertSystems,
-            incursionAgency: incursionAgency
+            incursionAgency: incursionAgency,
+            safeLogoff: safeLogoff,
+            pilots: pilots
         );
-        async Task<(object? Packet, long Received)> ReadArrivalAsync()
+        async Task<(object? Packet, long Received, bool BeforeLogoffDeadline)> ReadArrivalAsync()
         {
             var packet = await read();
-            return (packet, Stopwatch.GetTimestamp());
+            long received = Stopwatch.GetTimestamp();
+            bool beforeLogoffDeadline =
+                context.SafeLogoff?.Deadline is long deadline && clock.GetUtcNow().UtcDateTime.ToFileTimeUtc() < deadline;
+            return (packet, received, beforeLogoffDeadline);
         }
         // A rental keeps an otherwise idle pilot's session asleep until its deadline.
         async Task WaitForExpertSystemExpiryAsync(Task incoming)
@@ -142,11 +149,27 @@ internal sealed class PilotServices(
 
         Task? checkpoint = null;
         SessionTickSchedule? schedule = null;
+        async Task AdvanceFrameAsync(SessionTickSchedule frameSchedule)
+        {
+            bool measure = frames is not null && context.Selected;
+            long started = measure ? clock.GetTimestamp() : 0;
+            var startDelay = measure ? frameSchedule.StartDelay(started) : TimeSpan.Zero;
+            await tick.AdvanceAsync(context, output, report, accountId, clientId);
+            modSession.Observe();
+            var elapsed = measure ? clock.GetElapsedTime(started) : TimeSpan.Zero;
+            frameSchedule.Complete();
+            if (measure)
+            {
+                frames!.Record(elapsed, startDelay);
+            }
+            checkpoint = null;
+        }
         try
         {
             while (true)
             {
                 var incoming = ReadArrivalAsync();
+                bool advanceAfterCall = false;
                 // Account rewards can change while the native character selector is open.
                 bool ticking;
                 while (
@@ -154,7 +177,13 @@ internal sealed class PilotServices(
                         updates.IsAccountMonitoring
                         || (
                             context.ActiveFlight is { } flight
-                            && (flight.Moving || flight.InBallpark || context.NextSkillCompletion.HasValue || updates.IsMonitoring)
+                            && (
+                                flight.Moving
+                                || flight.InBallpark
+                                || context.SafeLogoff is not null
+                                || context.NextSkillCompletion.HasValue
+                                || updates.IsMonitoring
+                            )
                         )
                 )
                 {
@@ -162,21 +191,28 @@ internal sealed class PilotServices(
                     schedule.ResumeMeasurement();
                     checkpoint ??= Task.Delay(schedule.Remaining, clock, cancellationToken);
                     await Task.WhenAny(incoming, checkpoint);
+                    if (context.SafeLogoff is not null && (incoming.IsFaulted || incoming.IsCanceled))
+                    {
+                        break;
+                    }
                     if (checkpoint.IsCompleted)
                     {
                         await checkpoint;
-                        bool measure = frames is not null && context.Selected;
-                        long started = measure ? clock.GetTimestamp() : 0;
-                        var startDelay = measure ? schedule.StartDelay(started) : TimeSpan.Zero;
-                        await tick.AdvanceAsync(context, output, report, accountId, clientId);
-                        modSession.Observe();
-                        var elapsed = measure ? clock.GetElapsedTime(started) : TimeSpan.Zero;
-                        schedule.Complete();
-                        if (measure)
+                        if (context.SafeLogoff is not null)
                         {
-                            frames!.Record(elapsed, startDelay);
+                            cancellationToken.ThrowIfCancellationRequested();
+                            if (
+                                safeLogoff?.DeadlineReached(context) == true
+                                && incoming.IsCompletedSuccessfully
+                                && (await incoming).BeforeLogoffDeadline
+                            )
+                            {
+                                // Process one buffered call before the deadline frame, then advance even if more calls are ready.
+                                advanceAfterCall = true;
+                                break;
+                            }
                         }
-                        checkpoint = null;
+                        await AdvanceFrameAsync(schedule);
                     }
                     if (incoming.IsCompleted)
                     {
@@ -192,6 +228,11 @@ internal sealed class PilotServices(
                 SessionPerformance.ReportQueue(arrived.Received, diagnostics?.Trace ?? report);
                 await calls.ProcessAsync(arrived.Packet, arrived.Received);
                 modSession.Observe();
+                if (advanceAfterCall)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    await AdvanceFrameAsync(schedule!);
+                }
             }
         }
         finally

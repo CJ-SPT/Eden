@@ -45,6 +45,19 @@ internal sealed class PilotCallContext(
     public AccountProfile Account { get; } = account;
     public IReadOnlyList<DockedPilot> Roster { get; set; } = roster;
     public FlightSession? ActiveFlight { get; private set; }
+    private SafeLogoffCountdown? _safeLogoff;
+    internal SafeLogoffCountdown? SafeLogoff
+    {
+        get => _safeLogoff;
+        set
+        {
+            if (_safeLogoff is { } previous && previous.TargetingWatch != value?.TargetingWatch)
+            {
+                previous.TargetingWatch.Dispose();
+            }
+            _safeLogoff = value;
+        }
+    }
     internal Eden.Gameplay.Structures.IStructureControlLease? StructureControl { get; private set; }
     internal long? ControlledStructureId => StructureControl?.StructureId;
 
@@ -106,6 +119,7 @@ internal sealed class PilotCallContext(
 
     public void Dispose()
     {
+        SafeLogoff = null;
         ReleaseStructureControl();
         ActiveFlight?.Dispose();
     }
@@ -115,6 +129,7 @@ internal sealed class PilotCallContext(
         ReleaseStructureControl();
         ActiveFlight?.Dispose();
         ActiveFlight = null;
+        SafeLogoff = null;
         DestroyedShip = null;
         NextSkillCompletion = null;
         ReportedSkillTypes.Clear();

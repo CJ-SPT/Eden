@@ -106,6 +106,7 @@ internal sealed partial class FlightSession(
     private NavigationState _navigation = new();
     private ShipDirtState? _dirt;
     private bool _disconnecting;
+    private bool _safeLogoffCompleted;
     private bool _destroying;
     private bool _accelerationGateWarp;
     private readonly List<InventoryChange> _gateInventoryChanges = [];
@@ -474,6 +475,10 @@ internal sealed partial class FlightSession(
 
     public void Checkpoint()
     {
+        if (_safeLogoffCompleted)
+        {
+            return;
+        }
         using (space.UseSystem(Pilot.SystemId))
         {
             if (space.HasConduitArrival(Pilot.ShipId))
@@ -903,7 +908,10 @@ internal sealed partial class FlightSession(
         }
         ModuleEffects.ClearEffects();
         Pilot = Pilot with { Flight = ModuleEffects.BaseFlight };
-        space.Leave(Pilot.ShipId);
+        if (!_safeLogoffCompleted)
+        {
+            space.Leave(Pilot.ShipId);
+        }
     }
 
     public void Dispose()
@@ -947,6 +955,18 @@ internal sealed partial class FlightSession(
             crimewatch.Disconnect(Pilot.PilotId, Pilot.ShipId);
             _disconnecting = true;
         }
+    }
+
+    internal bool TryCompleteSafeLogoff(SharedTargetLocks.ActivityWatch targeting, Func<bool> eligible)
+    {
+        if (!space.TryCompleteSafeLogoff(Pilot, _connectionId, targeting, eligible))
+        {
+            return false;
+        }
+        _safeLogoffCompleted = true;
+        _disconnecting = true;
+        InBallpark = false;
+        return true;
     }
 
     public void Relocate(DockedPilot destination, IReadOnlyList<StaticSpaceObject> destinationObjects)

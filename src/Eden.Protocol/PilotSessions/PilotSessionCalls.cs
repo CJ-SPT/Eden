@@ -2,6 +2,7 @@ using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.Docking;
 using Eden.Infrastructure.Diagnostics;
 using Eden.Infrastructure.Operations;
+using Eden.Protocol.Flight;
 using Eden.Protocol.Serialization;
 using Eden.Protocol.Skills;
 using Eden.Protocol.Targeting;
@@ -23,7 +24,8 @@ internal sealed class PilotSessionCalls(
     SessionDiagnostics? diagnostics = null,
     ICapsuleerHandoff? handoff = null,
     ICapsuleerPresentation? presentation = null,
-    ExpertSystemHandler? expertSystems = null
+    ExpertSystemHandler? expertSystems = null,
+    SafeLogoffHandler? safeLogoff = null
 )
 {
     private bool _initialStateSent;
@@ -116,6 +118,7 @@ internal sealed class PilotSessionCalls(
             {
                 updates.Advance(context);
             }
+            safeLogoff?.Observe(context);
             using (SessionLatency.Measure(SessionLatencyPhase.TrafficRefresh))
             {
                 presentation?.Refresh();
@@ -221,6 +224,7 @@ internal sealed class PilotSessionCalls(
         {
             await output.WriteCallReplyAsync(packet, reply);
             latency.ReplyWritten();
+            safeLogoff?.AdvanceAfterCall(context);
         }
         if (
             service == "beyonce"

@@ -170,6 +170,10 @@ The **Notes** tab reads and saves private notes about local pilots and catalog N
 
 **Log Off** now resets the selected character while retaining the authenticated connection, allowing another owned pilot to be selected. It checkpoints the ship, clears outgoing module/target state and old bindings, and keeps skill training running offline. In-space ships retain timed presence and incoming player tackle; see [persistent aggression](protocol/combat.md#enforced-safety-and-persistent-aggression-november-6-2026). Automated session coverage passes; the native return to character selection remains unverified. See [character logoff](protocol/startup.md#character-logoff-to-selection-november-4-2026).
 
+**Log Off Safely** uses the native 30-second countdown in space. Combat, active ship commands, and targeting can
+prevent or interrupt the countdown. Completion removes the ship from space and saves its position for the next login.
+[Safe logoff in space](protocol/startup.md#safe-logoff-in-space)
+
 ## Chat, mail and social features
 
 Native chat now supports multi-pilot Local, corporation and alliance chat, and private conversations over TLS. Local membership follows the selected pilot’s system and cleans up on disconnect/logoff; delayed Local hides silent peers. Chat completes the native availability handshake before joining channels. Initial joins include complete native rosters, and a bounded startup wait preserves the first message racing its system-channel join. The companion launcher provisions certificate trust only in prepared client copies. Server-side archives and persistent custom channel settings remain deferred. See the [chat notes](protocol/social.md#native-chat-and-multi-pilot-local-november-5-2026).

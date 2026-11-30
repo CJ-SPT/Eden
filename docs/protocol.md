@@ -1231,6 +1231,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - <a id="two-pilots-in-jita-november-2-2026"></a>[Two pilots in Jita, November 2, 2026](protocol/startup.md#two-pilots-in-jita-november-2-2026)
 - <a id="character-logoff-to-selection-november-4-2026"></a>[Character logoff to selection, November 4, 2026](protocol/startup.md#character-logoff-to-selection-november-4-2026)
 - [Character logoff reset sequencing follow-up, November 29, 2026](protocol/startup.md#character-logoff-reset-sequencing-follow-up-november-29-2026)
+- [Safe logoff in space](protocol/startup.md#safe-logoff-in-space)
 - <a id="client-requested-exit-logging-november-4-2026"></a>[Client-requested exit logging, November 4, 2026](protocol/startup.md#client-requested-exit-logging-november-4-2026)
 - [Resident launcher authentication](protocol/startup.md#resident-launcher-authentication-november-14-2026)
 

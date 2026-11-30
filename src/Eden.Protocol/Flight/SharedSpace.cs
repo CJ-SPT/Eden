@@ -15,6 +15,7 @@ using Eden.Infrastructure.Diagnostics;
 using Eden.Infrastructure.Operations;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Combat;
+using Eden.Protocol.Targeting;
 
 namespace Eden.Protocol.Flight;
 
@@ -604,6 +605,38 @@ internal sealed class SharedSpace(
     {
         RunMotion(SystemFor(shipId), () => LeaveOwned(shipId), nameof(Leave));
     }
+
+    internal bool TryCompleteSafeLogoff(
+        DockedPilot pilot,
+        long connectionId,
+        SharedTargetLocks.ActivityWatch targeting,
+        Func<bool> eligible
+    ) =>
+        RunMotion(
+            pilot.SystemId,
+            () =>
+            {
+                if (
+                    !_ships.TryGetValue(pilot.ShipId, out var contact)
+                    || contact.ConnectionId != connectionId
+                    || contact.Pilot.SystemId != pilot.SystemId
+                    || !eligible()
+                )
+                {
+                    return false;
+                }
+                return targeting.CompleteWhileQuiet(() =>
+                {
+                    if (crimewatch?.TryCompleteSafeLogoff(pilot.PilotId, pilot.ShipId, pilot.SystemId) != true)
+                    {
+                        return false;
+                    }
+                    LeaveOwned(pilot.ShipId);
+                    return true;
+                });
+            },
+            nameof(TryCompleteSafeLogoff)
+        );
 
     private void LeaveOwned(long shipId)
     {

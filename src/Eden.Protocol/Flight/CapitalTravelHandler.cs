@@ -210,6 +210,10 @@ internal sealed partial class CapitalTravelHandler(
         {
             flight.Checkpoint();
             var deployment = travel.Deploy(pilot.PilotId, pilot.ShipId, ids, flight.Heading);
+            if (deployment.Launched.Count != 0)
+            {
+                SafeLogoffHandler.Cancel(context, SafeLogoffBlocker.Launching);
+            }
             foreach (var change in deployment.Changes)
             {
                 InventoryChangesWire.NotifyItemChange(context, change, beforeFlight: true);
