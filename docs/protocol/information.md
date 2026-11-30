@@ -2,6 +2,41 @@
 
 [Documentation index](../README.md) / [Protocol index](../protocol.md)
 
+## Scanner probe activity
+
+The bound system scanner accepts `SetActivityState(probeIDs, active)` for owned, unexpired probes in the current
+system. It validates the whole batch before changing any probe and sends `OnProbeStateChanged` to the requesting
+pilot for each changed state. Repeating the same command succeeds without sending another event. A paid analysis
+locks activity changes until its deadline. New analyses accept active probes only.
+
+Inactive probes retain their location, lifetime, deployment slot, and directional-scan presence. Pilots can
+reactivate, recover, or destroy them. World version **250** saves activity with the deployed probe and loads
+older probe rows as active. On entry or reconnect, Eden announces an inactive probe before sending its state.
+Build **3662168** `probeTracker.py:35–43,104–114,257–265` (`b96390790afb`) initially treats each announced probe as
+idle and builds a new analysis from idle probes.
+
+Pinned `scanSvc.py:202–204,424–437` (`d214a9d4a13c`) receives the state notification and contains the activation
+and deactivation callbacks that invoke the bound method with a list and a boolean. `probescanning/const.py:9–13`
+(`d6299e35cc81`) assigns **0** to inactive and **1** to idle. EVE.js **261108.1** `scanMgrService.js:2992–3010`
+(`a565e0c5064a`) also resolves controllable probe IDs and returns `None`. Its `probeRuntimeState.js:496–524`
+(`6fc4f6953995`) records the matching state values. [EVE University probe scanning](https://wiki.eveuniversity.org/Probe_scanning) ·
+[CCP scanning guide](https://support.eveonline.com/hc/en-us/articles/203209902-Scanning)
+
+**Automated validation.** The exact filter passed three cases in 31.35 seconds after an 18.02-second build.
+`NativeProbeActivityIsPrivateAtomicAndReplayedAfterCheckpoint` exercises the native binding and notification envelope,
+batch rejection, the paid scan deadline, checkpoint replay, recovery, and destruction.
+`Version249UpgradePreservesDeployedProbesAsActive` upgrades a saved deployed probe.
+`DirectionalScanTracksDeployedProbeLifecycleThroughWarmResidentReads` verifies that an inactive probe remains visible
+at its saved position through restart and disappears at expiry.
+
+The solution built in 1.19 seconds with zero warnings or errors. The affected filter passed all 70 cases in
+85.05 seconds across `ProbeScanningTests`, `ProbeScanningRuleTests`, directional scanning, native call routing,
+`ProbedWormholeSupportsRoundTripHarvestAndPersistentPolarization`, and `ExplorerBuysFitsScansHacksAndSellsSiteLoot`.
+The Python policy suites, client route audit with its pinned `xdis` dependency, catalog access policy, scoped formatting,
+and documentation checks passed. The repository-wide `Format.ps1 -Check` flagged six ignored NuGet XML files.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
 ## Cargo scans preview exploration caches
 
 Pilots can use a cargo scanner on a locked data, relic, Ghost Site, or Sleeper cache in scanner range. Eligible

@@ -74,6 +74,8 @@ public sealed partial class InformationTests
 
         f.Clock.AdvanceWallTime(TimeSpan.FromTicks(started.ReadyAt - f.Clock.Now));
         scanning.Complete(f.PilotId, started, f.Clock.Now);
+        scanning.SetActivity(f.PilotId, [expiring.Id], false, f.Clock.Now);
+        CheckFormation();
         scanning.Recover(f.PilotId, [recalled.Id], f.Clock.Now);
         Assert.DoesNotContain(Scan(), contact => contact.Id == recalled.Id);
         Assert.Equal(farAhead, Assert.Single(Scan(), contact => contact.Id == destroyed.Id).Position);

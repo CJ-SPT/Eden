@@ -6,6 +6,7 @@ using Eden.World.Configuration;
 using Eden.World.Corporations;
 using Eden.World.Docking;
 using Eden.World.Drones;
+using Eden.World.Exploration;
 using Eden.World.Fittings;
 using Eden.World.Industry;
 using Eden.World.Inventory;
@@ -23,7 +24,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = DeployedCargoContainerSchema.AnchorVersion;
+    internal const int CurrentVersion = ProbeScanningSchema.ActivityVersion;
 
     public static void Open(
         WorldDbContext world,
@@ -199,7 +200,11 @@ internal static class WorldMigration
         }
         Eden.World.Agents.MissionSchema.Upgrade(world);
         ConcordSchema.Upgrade(world);
-        Eden.World.Exploration.ProbeScanningSchema.Upgrade(world);
+        ProbeScanningSchema.Upgrade(world);
+        if (version < ProbeScanningSchema.ActivityVersion)
+        {
+            ProbeScanningSchema.UpgradeActivity(world);
+        }
         if (version < 150)
         {
             Eden.World.Economy.EconomicStore.ReconcileIndustryPrices(world, catalog);

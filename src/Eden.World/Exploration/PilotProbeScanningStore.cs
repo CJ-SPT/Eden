@@ -69,7 +69,15 @@ internal sealed class PilotProbeScanningStore(WorldDatabase database, ICombatAno
     }
 
     private static ScanProbe Read(SavedScanProbe p) =>
-        new(p.Id, p.TypeId, p.SystemId, new(p.X, p.Y, p.Z), p.ExpiresAt, JsonSerializer.Deserialize<ProbeProfile>(p.ProfileJson)!);
+        new(
+            p.Id,
+            p.TypeId,
+            p.SystemId,
+            new(p.X, p.Y, p.Z),
+            p.ExpiresAt,
+            JsonSerializer.Deserialize<ProbeProfile>(p.ProfileJson)!,
+            p.Inactive
+        );
 
     private static int SystemId(Pilot pilot, CatalogDbContext catalog)
     {
@@ -294,6 +302,25 @@ internal sealed class PilotProbeScanningStore(WorldDatabase database, ICombatAno
         }
     }
 
+    public IReadOnlyList<ScanProbe> SetActivity(long pilotId, IReadOnlyList<long> ids, bool active, long now) =>
+        Write(
+            pilotId,
+            (world, catalog) =>
+            {
+                var pilot = Pilot(world, catalog, pilotId, now);
+                Idle(world, pilotId, now);
+                bool inactive = !active;
+                var changed = Owned(world, pilotId, SystemId(pilot, catalog), ids, now)
+                    .Where(probe => probe.Inactive != inactive)
+                    .ToArray();
+                foreach (var probe in changed)
+                {
+                    probe.Inactive = inactive;
+                }
+                return changed.Select(Read).ToArray();
+            }
+        );
+
     public ProbeRecovery Recover(long pilotId, IReadOnlyList<long> ids, long now) =>
         Write(pilotId, (world, catalog) => Recover(world, catalog, pilotId, ids, now));
 
@@ -368,6 +395,10 @@ internal sealed class PilotProbeScanningStore(WorldDatabase database, ICombatAno
         int system = SystemId(pilot, catalog);
         Idle(world, pilotId, now);
         var probes = Owned(world, pilotId, system, placements.Select(p => p.Id).ToArray(), now);
+        if (probes.Any(probe => probe.Inactive))
+        {
+            throw new InvalidDataException("Activate the selected probes before scanning.");
+        }
         var launcher =
             world
                 .Filter<OwnedItem>(i => i.OwnerId == pilotId && i.LocationId == pilot.ActiveShipId && i.Singleton && i.Online)

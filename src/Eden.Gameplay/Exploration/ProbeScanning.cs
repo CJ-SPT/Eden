@@ -15,7 +15,15 @@ public sealed record ProbeProfile(
     ProbeBonuses? Bonuses = null
 );
 
-public sealed record ScanProbe(long Id, int TypeId, int SystemId, SpacePosition Position, long ExpiresAt, ProbeProfile Profile);
+public sealed record ScanProbe(
+    long Id,
+    int TypeId,
+    int SystemId,
+    SpacePosition Position,
+    long ExpiresAt,
+    ProbeProfile Profile,
+    bool Inactive = false
+);
 
 public sealed record ProbePlacement(long Id, SpacePosition Destination, int RangeStep);
 
@@ -81,6 +89,7 @@ public interface IPilotProbeScanning
     ProbeLaunch Launch(long pilotId, long moduleId, int count, long now);
     bool IsSurveyLauncher(long pilotId, long moduleId);
     MoonSurveyLaunch LaunchSurvey(long pilotId, long moduleId, SpacePosition heading, long now);
+    IReadOnlyList<ScanProbe> SetActivity(long pilotId, IReadOnlyList<long> ids, bool active, long now);
     ProbeRecovery Recover(long pilotId, IReadOnlyList<long> ids, long now);
     void Destroy(long pilotId, long id, long now);
     ProbeScan Begin(long pilotId, IReadOnlyList<ProbePlacement> placements, long now);

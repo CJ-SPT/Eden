@@ -635,6 +635,8 @@ target's ship and combat state intact. [Festival and Display Launchers](protocol
   together. [Subcapital Micro Jump Field Generator](protocol/navigation.md#subcapital-micro-jump-field-generator)
 - **Drones and information modules.** Supported hulls can control combat, mining and utility drones. Combat drones can
   assist and guard fleetmates. Scanners, probes, salvagers and tractors use their own eligibility and range rules.
+  The bound scanner can deactivate deployed probes during setup and restore their state after reconnecting.
+  [Scanner probe activity](protocol/information.md#scanner-probe-activity)
   Ship scanners can reveal partial ship fittings in falloff and complete fittings on targetable Upwell structures.
   The Charges section identifies loaded ammunition and scripts. [Ship scans identify loaded charges](protocol/information.md#ship-scans-identify-loaded-charges)
   Cargo scanners respect full cargo-scan immunity when they start and when the paid cycle finishes.

@@ -14,7 +14,8 @@ internal sealed record EconomyScanProbe(
     double Y,
     double Z,
     long ExpiresAt,
-    string ProfileJson
+    string ProfileJson,
+    bool Inactive
 );
 
 internal sealed record EconomyProbeScan(long PilotId, long StartedAt, long ReadyAt, string ScanJson);
@@ -29,7 +30,8 @@ internal sealed partial class ResidentEconomy
             new EconomyTable<SavedScanProbe, EconomyScanProbe>(
                 "WorldScanProbe",
                 row => new(row.Id),
-                row => new(row.Id, row.PilotId, row.SystemId, row.TypeId, row.X, row.Y, row.Z, row.ExpiresAt, row.ProfileJson),
+                row =>
+                    new(row.Id, row.PilotId, row.SystemId, row.TypeId, row.X, row.Y, row.Z, row.ExpiresAt, row.ProfileJson, row.Inactive),
                 state => new SavedScanProbe
                 {
                     Id = state.Id,
@@ -41,9 +43,10 @@ internal sealed partial class ResidentEconomy
                     Z = state.Z,
                     ExpiresAt = state.ExpiresAt,
                     ProfileJson = state.ProfileJson,
+                    Inactive = state.Inactive,
                 },
                 ProjectScanProbe,
-                "Id,PilotId,SystemId,TypeId,X,Y,Z,ExpiresAt,ProfileJson",
+                "Id,PilotId,SystemId,TypeId,X,Y,Z,ExpiresAt,ProfileJson,Inactive",
                 reader =>
                     new(
                         reader.GetInt64(1),
@@ -54,7 +57,8 @@ internal sealed partial class ResidentEconomy
                         reader.GetDouble(6),
                         reader.GetDouble(7),
                         reader.GetInt64(8),
-                        reader.GetString(9)
+                        reader.GetString(9),
+                        reader.GetBoolean(10)
                     ),
                 state => new(state.Id),
                 indexes: [new("PilotId", row => row.PilotId), new("SystemId", row => row.SystemId)],
@@ -113,13 +117,14 @@ internal sealed partial class ResidentEconomy
             string values = JsonSerializer.Serialize(batch);
             world.Database.ExecuteSql(
                 $"""
-                INSERT INTO WorldScanProbe(Id,PilotId,SystemId,TypeId,X,Y,Z,ExpiresAt,ProfileJson)
+                INSERT INTO WorldScanProbe(Id,PilotId,SystemId,TypeId,X,Y,Z,ExpiresAt,ProfileJson,Inactive)
                 SELECT json_extract(value,'$.Id'), json_extract(value,'$.PilotId'), json_extract(value,'$.SystemId'),
                     json_extract(value,'$.TypeId'), json_extract(value,'$.X'), json_extract(value,'$.Y'),
-                    json_extract(value,'$.Z'), json_extract(value,'$.ExpiresAt'), json_extract(value,'$.ProfileJson')
+                    json_extract(value,'$.Z'), json_extract(value,'$.ExpiresAt'), json_extract(value,'$.ProfileJson'),
+                    json_extract(value,'$.Inactive')
                 FROM json_each({values}) WHERE 1
                 ON CONFLICT(Id) DO UPDATE SET X=excluded.X,Y=excluded.Y,Z=excluded.Z,
-                    ProfileJson=excluded.ProfileJson
+                    ProfileJson=excluded.ProfileJson,Inactive=excluded.Inactive
                 """
             );
         }

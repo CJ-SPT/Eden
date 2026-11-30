@@ -173,7 +173,10 @@ internal sealed class ProbeScanningHandler(IPilotProbeScanning scanning, TimePro
         bool launch = service == "dogmaIM" && method == "LaunchProbes";
         if (
             !launch
-            && (service != "@systemScan" || method is not ("RequestScans" or "RecoverProbes" or "DestroyProbe" or "ReconnectToLostProbes"))
+            && (
+                service != "@systemScan"
+                || method is not ("RequestScans" or "SetActivityState" or "RecoverProbes" or "DestroyProbe" or "ReconnectToLostProbes")
+            )
         )
         {
             return PilotCallResult.Unsupported;
@@ -229,6 +232,23 @@ internal sealed class ProbeScanningHandler(IPilotProbeScanning scanning, TimePro
             {
                 throw new InvalidDataException("Launch scanner probes before analyzing cosmic signatures.");
             }
+            if (
+                method == "SetActivityState"
+                && args is [List<object?> selected, bool active]
+                && selected.Count is > 0 and <= ProbeScanRules.MaximumProbes
+            )
+            {
+                var changed = scanning.SetActivity(_pilot, BlueRead.PositiveIds(selected, "probe IDs"), active, Now);
+                if (changed.Count > 0)
+                {
+                    _probes = _probes.ExceptBy(changed.Select(probe => probe.Id), probe => probe.Id).Concat(changed).ToArray();
+                    foreach (var probe in changed)
+                    {
+                        context.Notifications.Add(new ScanProbeStateChanged(probe.Id, !probe.Inactive));
+                    }
+                }
+                return PilotCallResult.None;
+            }
             if (method == "RecoverProbes" && args is [List<object?> ids] && ids.All(i => i is long))
             {
                 var result = scanning.Recover(_pilot, ids.Cast<long>().ToArray(), Now);
@@ -271,6 +291,11 @@ internal sealed class ProbeScanningHandler(IPilotProbeScanning scanning, TimePro
         foreach (var probe in _probes)
         {
             context.Notifications.Add(new NewScanProbe(probe));
+            // Build 3662168's probeTracker.AddProbe always sets a newly announced probe to idle.
+            if (probe.Inactive)
+            {
+                context.Notifications.Add(new ScanProbeStateChanged(probe.Id, Active: false));
+            }
         }
     }
 

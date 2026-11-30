@@ -11,6 +11,7 @@ public sealed class SavedScanProbe
     public double Z { get; set; }
     public long ExpiresAt { get; set; }
     public string ProfileJson { get; set; } = "";
+    public bool Inactive { get; set; }
 }
 
 public sealed class SavedProbeScan

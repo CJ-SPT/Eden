@@ -7,6 +7,7 @@ namespace Eden.Protocol.Exploration;
 
 internal static class ProbeScanningWire
 {
+    internal const int InactiveState = 0;
     internal const int IdleState = 1;
     private const int ScanningState = 4;
 
@@ -184,6 +185,11 @@ internal sealed record SignalTrackerSignatureUpdate(int SystemId, IReadOnlyList<
 internal sealed record NewScanProbe(ScanProbe Probe) : PilotNotification("OnNewProbe")
 {
     public override object?[] Arguments => [ProbeScanningWire.Probe(Probe)];
+}
+
+internal sealed record ScanProbeStateChanged(long Id, bool Active) : PilotNotification("OnProbeStateChanged")
+{
+    public override object?[] Arguments => [Id, (long)(Active ? ProbeScanningWire.IdleState : ProbeScanningWire.InactiveState)];
 }
 
 internal sealed record RemoveScanProbe(long Id) : PilotNotification("OnRemoveProbe")
