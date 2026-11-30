@@ -14,6 +14,7 @@ using Eden.World.Characters;
 using Eden.World.Combat;
 using Eden.World.Combat.Npcs;
 using Eden.World.Corporations;
+using Eden.World.Exploration;
 using Eden.World.Fittings;
 using Eden.World.Repair;
 using Eden.World.Runtime;
@@ -228,7 +229,9 @@ public sealed partial class SqliteWorld
             system,
             catalog.RequireItem(pilot.ActiveShip.TypeId).GroupId
         );
-        PilotTaskTrackingStore.Record(world, catalog, pilotId, _clock.GetUtcNow().UtcDateTime.ToFileTimeUtc(), TaskEvents.Docked);
+        long dockedAt = _clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+        PilotProbeScanningStore.RecoverForTravel(world, catalog, pilotId, shipId, system, dockedAt);
+        PilotTaskTrackingStore.Record(world, catalog, pilotId, dockedAt, TaskEvents.Docked);
         pilot.ActiveShip.StationId = stationId;
         pilot.ActiveShip.StructureId = null;
         world.Positions.Remove(position);

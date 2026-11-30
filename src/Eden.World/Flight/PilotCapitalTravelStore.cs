@@ -232,6 +232,11 @@ internal sealed partial class PilotCapitalTravelStore(
     {
         long ship = pilot.ActiveShipId;
         var before = PilotFleetStore.Read(catalog, pilot.ActiveShip);
+        int sourceSystem = CrimewatchPersistence.System(catalog, pilot.ActiveShip);
+        if (system != sourceSystem)
+        {
+            PilotProbeScanningStore.RecoverForTravel(world, catalog, pilot.Id, ship, sourceSystem, timers.UpdatedAt);
+        }
         SqliteWorld.SetPosition(world, catalog, ship, arrival, system, timers.UpdatedAt);
         MapStatisticsStore.Record(world, system, timers.UpdatedAt, MapActivityKind.Jump);
         var row = world.Set<SavedJumpTimers>().Find(pilot.Id) ?? world.Add(new SavedJumpTimers { PilotId = pilot.Id }).Entity;

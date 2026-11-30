@@ -412,14 +412,67 @@ internal sealed class PilotProbeScanningStore(WorldDatabase database, ICombatAno
         {
             throw new CargoCapacityException(capacity - used, required);
         }
+        return new ProbeRecovery(ids.ToArray(), ReturnToCargo(world, catalog, pilotId, pilot.ActiveShipId, probes));
+    }
+
+    internal static void RecoverForTravel(WorldAction world, CatalogDbContext catalog, long pilotId, long shipId, int systemId, long now)
+    {
+        if (world is not EconomyTransaction resident)
+        {
+            return;
+        }
+        if (world.Set<SavedProbeScan>().Find(pilotId) is { } scan)
+        {
+            world.Remove(scan);
+        }
+        var probes = world
+            .Filter<SavedScanProbe>(p => p.PilotId == pilotId && p.SystemId == systemId && p.ExpiresAt > now)
+            .OrderBy(p => p.Id)
+            .ToArray();
+        if (probes.Length == 0)
+        {
+            return;
+        }
+
+        int flag = (int)InventoryFlag.Cargo;
+        double free =
+            PilotInventoryStore.HoldCapacity(world, catalog, pilotId, shipId, flag)
+            - InventoryPersistence.UsedVolume(world, catalog, pilotId, shipId, flag);
+        List<SavedScanProbe> recovered = [];
+        foreach (var probe in probes)
+        {
+            double volume = PilotInventoryStore.Volume(catalog, probe.TypeId);
+            if (volume <= free + InventoryDefinitions.ResourceTolerance)
+            {
+                recovered.Add(probe);
+                free -= volume;
+            }
+        }
+        if (recovered.Count == 0)
+        {
+            return;
+        }
+        var items = ReturnToCargo(world, catalog, pilotId, shipId, recovered);
+        if (resident.InventoryEvents is { } events)
+        {
+            world.AfterCommit(() => events.Publish(pilotId, items));
+        }
+    }
+
+    private static InventoryChange[] ReturnToCargo(
+        WorldAction world,
+        CatalogDbContext catalog,
+        long pilotId,
+        long shipId,
+        IReadOnlyList<SavedScanProbe> probes
+    )
+    {
         var items = probes
             .GroupBy(p => p.TypeId)
-            .Select(g =>
-                InventoryPersistence.MergeOutput(world, catalog, pilotId, pilot.ActiveShipId, (int)InventoryFlag.Cargo, g.Key, g.Count())
-            )
+            .Select(g => InventoryPersistence.MergeOutput(world, catalog, pilotId, shipId, (int)InventoryFlag.Cargo, g.Key, g.Count()))
             .ToArray();
         world.RemoveRange(probes);
-        return new ProbeRecovery(ids.ToArray(), items);
+        return items;
     }
 
     public void Destroy(long pilotId, long id, long now) =>

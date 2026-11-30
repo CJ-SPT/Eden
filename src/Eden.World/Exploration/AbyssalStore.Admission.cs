@@ -101,6 +101,7 @@ internal sealed partial class AbyssalStore
         participant.ShipId = pilot.ActiveShipId;
         participant.Room = 0;
         participant.OutsideSince = 0;
+        PilotProbeScanningStore.RecoverForTravel(world, catalog, pilot.Id, pilot.ActiveShipId, run.OriginSystemId, Now);
         SqliteWorld.SetPosition(world, catalog, pilot.ActiveShipId, AbyssalRules.Center(0), run.SystemId, Now);
     }
 

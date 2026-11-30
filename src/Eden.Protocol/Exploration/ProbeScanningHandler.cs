@@ -17,6 +17,7 @@ internal sealed class ProbeScanningHandler(IPilotProbeScanning scanning, TimePro
     private readonly Dictionary<long, DogmaActiveEffect> _launches = [];
     private long _pilot;
     private int _system;
+    private bool _inSpace;
     private ProbeScan? _scan;
     private IReadOnlyList<ScanProbe> _probes = [];
     private long _nextMoonProbe;
@@ -91,16 +92,26 @@ internal sealed class ProbeScanningHandler(IPilotProbeScanning scanning, TimePro
 
     internal void Enter(PilotCallContext context)
     {
-        if (_pilot == context.Pilot.PilotId && _system == context.Pilot.SystemId)
+        var pilot = context.Pilot;
+        bool inSpace = pilot.Position is not null;
+        if (_pilot == pilot.PilotId && _system == pilot.SystemId && _inSpace == inSpace)
         {
             return;
         }
-        _pilot = context.Pilot.PilotId;
-        _system = context.Pilot.SystemId;
+        _pilot = pilot.PilotId;
+        _system = pilot.SystemId;
+        _inSpace = inSpace;
+        if (!inSpace)
+        {
+            // Docking clears the client's probe tracker and cancels the pending scan.
+            _probes = [];
+            _scan = null;
+            return;
+        }
         _probes = scanning.List(_pilot, _system, Now);
         _scan = scanning.Pending(_pilot);
         PublishProbes(context);
-        if (_scan is { } scan && scan.SystemId == _system && scan.ShipId == context.Pilot.ShipId)
+        if (_scan is { } scan && scan.SystemId == _system && scan.ShipId == pilot.ShipId)
         {
             context.Notifications.Add(new SystemScanStarted(scan));
         }
@@ -184,7 +195,7 @@ internal sealed class ProbeScanningHandler(IPilotProbeScanning scanning, TimePro
             {
                 throw new InvalidDataException("Wait until your ship is ready to operate probes in space.");
             }
-            bool alreadyEntered = _pilot == context.Pilot.PilotId && _system == context.Pilot.SystemId;
+            bool alreadyEntered = _inSpace && _pilot == context.Pilot.PilotId && _system == context.Pilot.SystemId;
             Advance(context);
             if (launch && args is [long module, long count] && count is > 0 and <= ProbeScanRules.MaximumProbes)
             {

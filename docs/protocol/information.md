@@ -2,6 +2,49 @@
 
 [Documentation index](../README.md) / [Protocol index](../protocol.md)
 
+## Automatic scanner probe recovery on travel
+
+Core and combat scanner probes return to the active ship's cargo when a pilot docks at a station or Upwell structure
+or completes a system jump. The same rule applies to stargates, wormholes, Ansiblex links, capital jumps, conduit
+passengers, and Abyssal transfers between systems. Confirmed departure cancels a pending scan. Disconnects leave
+deployed probes available for reconnection. Moon survey probes keep their own launch and departure rules.
+[CCP Scanning guide](https://support.eveonline.com/hc/en-us/articles/203209902-Scanning) ·
+[EVE University Odyssey notes](https://wiki.eveuniversity.org/Odyssey)
+
+Pinned build **3662168** `scanSvc.py:152–164,356–367` (`d214a9d4a13c`) clears the client tracker on a session change.
+`movementFunctions.py:504–519` (`3f4d5b5d1ed3`), `structureDocking.py:65–82` (`bcb15a43caf7`) and
+`gateJumpSvc.py:99–128` (`b7cc90ea1cad`) send their travel calls directly. The separate manual recovery call appears in
+`scanSvc.py:325–342,418–422`. Local EVE.js **261108.1** `scanMgrService.js:1492ff` (`a565e0c5064a`) supplies the
+manual refund comparison. Eden merges returned charges into the standard cargo stack and publishes the owner's
+`OnItemChange` through the existing committed inventory signal.
+[CCP cargo stack fix](https://www.eveonline.com/news/view/patch-notes-version-18-12)
+
+Eden evaluates whole probes in ascending probe ID when cargo space is limited. Unexpired probes that cannot fit stay
+in the departure system and can be reconnected to there. Recovery uses authoritative cargo capacity, includes inactive
+probes, and settles with the accepted travel transaction. Rejected travel preserves the scan and probes. Same-system
+movement, direct administrative relocation, and ship changes leave probes in space. Existing checkpoints preserve the
+cargo and probe changes without a migration.
+
+**Automated validation.** On `bbce11b0` plus the change, `NativeDockRecoversPendingScannerProbesIntoExistingCargoOnce`
+and `NativeGateJumpRecoversOnlyWholeProbesThatFitAndLeavesTheRestReconnectable` in `ProbeScanningTests` both passed
+in 16.31 seconds of runner time. The cases cover rejection, pending scans, owner inventory notifications, finite
+cargo, probe ownership and expiry, durable state and manual recovery. `DeployingATracePreservesProbesAndEnteringRecallsThem`
+in `AbyssalProbeRecoveryTests` passed in 10.46 seconds and checks the cooperative admission boundary and checkpoint.
+`LoginPrimesCompleteSavedLogoRowsBeforeSelectionAndAfterLogoff` in `CorporationSelectionTests` passed all four
+selection and logoff cases in 11.47 seconds.
+
+The solution built in 3.92 seconds with zero warnings or errors. The broader selection covered probe scanning,
+anomalies, wormholes, Abyssal travel, stargates, docking, capital jumps, conduits, Ansiblex and hosting. It passed
+264 of 265 cases in 178.16 seconds. `MissingCatalogPrintsExpectedPathAndExitsWithRedirectedInput` timed out after
+15 seconds in the wider run and in isolation on both this change and the unchanged `bbce11b0` baseline.
+Both Python policy suites, catalog access policy, scoped formatting and documentation checks passed.
+The repository-wide formatter reported six ignored Roslyn dependency XML files.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Launch core or combat probes, take a stargate and check the returned stack in the
+ship's Cargo Hold.
+
 ## Pending moon survey probes
 
 The launching pilot receives `OnNewMoonProbe` before the matching moving ball enters the flight scene. The

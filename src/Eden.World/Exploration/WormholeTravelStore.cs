@@ -354,6 +354,11 @@ internal sealed class WormholeTravelStore(WorldDatabase database, SqliteWorld sh
         var pilot = world.Filter<Pilot>(p => p.Id == pilotId).Single();
         double shipRadius = catalog.RequireItem(pilot.ActiveShip.TypeId).Radius ?? 0;
         var arrival = GateTravelRules.Arrival(shipId, connection.Exit.Position, connection.Exit.Radius, shipRadius);
+        int sourceSystem = CrimewatchPersistence.System(catalog, pilot.ActiveShip);
+        if (connection.Destination != sourceSystem)
+        {
+            PilotProbeScanningStore.RecoverForTravel(world, catalog, pilotId, shipId, sourceSystem, now);
+        }
         var saved =
             world.Set<SavedWormholeJump>().Find(pilotId, entranceId)
             ?? world.Add(new SavedWormholeJump { PilotId = pilotId, EntranceId = entranceId }).Entity;

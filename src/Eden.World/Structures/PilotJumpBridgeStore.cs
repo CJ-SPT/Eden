@@ -18,6 +18,7 @@ using Eden.World.Catalog;
 using Eden.World.Combat;
 using Eden.World.Combat.Npcs;
 using Eden.World.Docking;
+using Eden.World.Exploration;
 using Eden.World.Flight;
 using Eden.World.Maps;
 using Eden.World.Propulsion;
@@ -161,6 +162,11 @@ internal sealed class PilotJumpBridgeStore(WorldDatabase database, SqliteWorld s
         var exit = plan.Exit.Structure;
         double radius = StructureCatalog.Require(catalog, exit.TypeId).Radius;
         var point = GateTravelRules.Arrival(shipId, Position(exit), radius, plan.ShipRadius);
+        int sourceSystem = plan.Source.Structure.SystemId;
+        if (exit.SystemId != sourceSystem)
+        {
+            PilotProbeScanningStore.RecoverForTravel(world, catalog, pilotId, shipId, sourceSystem, now);
+        }
         plan.Source.State.Capacitor = plan.Remaining;
         plan.Source.State.ChargedAt = now;
         SqliteWorld.SetPosition(world, catalog, shipId, point, exit.SystemId, now);
