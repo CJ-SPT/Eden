@@ -11,7 +11,8 @@ using Eden.Protocol.Serialization;
 namespace Eden.Protocol.Loot;
 
 [Injectable]
-internal sealed class LootHandler(IWrecks wrecks, ICargoJettison jettison, TimeProvider clock) : ISelectedPilotCallHandler
+internal sealed class LootHandler(IWrecks wrecks, ICargoJettison jettison, TimeProvider clock, IDeployedCargoContainers? deployed = null)
+    : ISelectedPilotCallHandler
 {
     public PilotCallResult Call(
         PilotCallContext context,
@@ -23,7 +24,7 @@ internal sealed class LootHandler(IWrecks wrecks, ICargoJettison jettison, TimeP
     {
         if ((service, method) == ("eject", "LaunchShipOrContainerFromWreckOrContainer"))
         {
-            return LaunchShip(context, args, keywords);
+            return LaunchContents(context, args, keywords);
         }
         bool bind = service == "invbroker" && method == "GetInventoryFromId" && args is [long, ..];
         long id;
@@ -43,7 +44,10 @@ internal sealed class LootHandler(IWrecks wrecks, ICargoJettison jettison, TimeP
         {
             return PilotCallResult.Unsupported;
         }
-        if (bind && !JetcanRules.IsJetcan(id) && !context.Flight.VisibleWrecks.Any(w => w.Id == id))
+        if (
+            bind
+            && (!JetcanRules.IsJetcan(id) && !context.Flight.VisibleWrecks.Any(w => w.Id == id) || deployed?.HandlesDeployed(id) == true)
+        )
         {
             return PilotCallResult.Unsupported;
         }
@@ -103,11 +107,11 @@ internal sealed class LootHandler(IWrecks wrecks, ICargoJettison jettison, TimeP
         }
     }
 
-    private PilotCallResult LaunchShip(PilotCallContext context, object?[] args, Dictionary<string, object?>? keywords)
+    private PilotCallResult LaunchContents(PilotCallContext context, object?[] args, Dictionary<string, object?>? keywords)
     {
         if (args is not [long source, long target] || source <= 0 || target <= 0 || keywords is { Count: > 0 })
         {
-            return new PilotCallResult.Failure("Choose a ship and its source container to launch it into space.");
+            return new PilotCallResult.Failure("Choose an item and its source container to launch it into space.");
         }
         var flight = context.Flight;
         flight.Checkpoint();
@@ -123,7 +127,7 @@ internal sealed class LootHandler(IWrecks wrecks, ICargoJettison jettison, TimeP
         try
         {
             var pilot = context.Pilot;
-            changes = wrecks.LaunchShip(pilot.PilotId, pilot.ShipId, source, target, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
+            changes = wrecks.LaunchContents(pilot.PilotId, pilot.ShipId, source, target, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
         }
         catch (InvalidDataException)
         {

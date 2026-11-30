@@ -68,20 +68,20 @@ public sealed partial class ShipStorageTests
             safety.Set(actor.PilotId, ShipSafetyLevel.Full);
             var before = Assert.Single(wrecks.Read(actor.PilotId, wreck.Id, now).Items, item => item.Id == stored.Child);
             Assert.Equal((f.PilotId, wreck.Id, (int)InventoryFlag.Cargo), (before.OwnerId, before.LocationId, before.FlagId));
-            Assert.Throws<InvalidDataException>(() => wrecks.LaunchShip(actor.PilotId, actor.ShipId, wreck.Id, stored.Child, now));
+            Assert.Throws<InvalidDataException>(() => wrecks.LaunchContents(actor.PilotId, actor.ShipId, wreck.Id, stored.Child, now));
             Assert.Empty(boarding.List(system, wreck.Position));
 
             f.Db.Store.SetPosition(actor.ShipId, wreck.Position + new SpacePosition(WreckDefinitions.TransferRange, 0, 0), system);
             if (foreign)
             {
-                Assert.Throws<InvalidDataException>(() => wrecks.LaunchShip(actor.PilotId, actor.ShipId, wreck.Id, stored.Child, now));
+                Assert.Throws<InvalidDataException>(() => wrecks.LaunchContents(actor.PilotId, actor.ShipId, wreck.Id, stored.Child, now));
                 Assert.Contains(before, wrecks.Read(actor.PilotId, wreck.Id, now).Items);
                 Assert.False(crimewatch.Read(actor.PilotId, system).Timers.Suspect.Running(now));
                 Assert.Empty(boarding.List(system, wreck.Position));
                 safety.Set(actor.PilotId, ShipSafetyLevel.Partial);
             }
 
-            var change = Assert.Single(wrecks.LaunchShip(actor.PilotId, actor.ShipId, wreck.Id, stored.Child, now));
+            var change = Assert.Single(wrecks.LaunchContents(actor.PilotId, actor.ShipId, wreck.Id, stored.Child, now));
             Assert.Equal(before, change.Previous);
             Assert.Equal(before with { LocationId = system, FlagId = (int)InventoryFlag.AutoFit }, change.Item);
             Assert.Equal(otherLoot, Assert.Single(wrecks.Read(actor.PilotId, wreck.Id, now).Items).Id);
@@ -92,7 +92,7 @@ public sealed partial class ShipStorageTests
             Assert.Equal(SpacePosition.Zero, vacancy.Velocity);
             Assert.Equal(actor.ShipId, f.Db.Store.FindPilot(account)!.ShipId);
             Assert.Throws<InvalidDataException>(() =>
-                wrecks.LaunchShip(actor.PilotId, actor.ShipId, wreck.Id, stored.Child, now + TimeSpan.TicksPerSecond)
+                wrecks.LaunchContents(actor.PilotId, actor.ShipId, wreck.Id, stored.Child, now + TimeSpan.TicksPerSecond)
             );
             Assert.Equal(vacancy, Assert.Single(boarding.List(system, wreck.Position)));
             var timers = crimewatch.Read(actor.PilotId, system).Timers;
@@ -152,7 +152,7 @@ public sealed partial class ShipStorageTests
             var can = Assert.Single(wrecks.List(system, now), contact => contact.Id == containerId);
             Assert.True(can.Abandoned);
             var before = Assert.Single(wrecks.Read(guest.PilotId, containerId, now).Items);
-            var change = Assert.Single(wrecks.LaunchShip(guest.PilotId, guest.ShipId, containerId, stored.Child, now));
+            var change = Assert.Single(wrecks.LaunchContents(guest.PilotId, guest.ShipId, containerId, stored.Child, now));
             Assert.Equal(stored.Child, before.Id);
             Assert.Equal(before, change.Previous);
             Assert.Equal(before with { LocationId = system, FlagId = (int)InventoryFlag.AutoFit }, change.Item);
@@ -212,7 +212,7 @@ public sealed partial class ShipStorageTests
             );
             Assert.False(before.Singleton);
 
-            var changes = wrecks.LaunchShip(guest.PilotId, guest.ShipId, source, stack, now);
+            var changes = wrecks.LaunchContents(guest.PilotId, guest.ShipId, source, stack, now);
             var launched = Assert.Single(changes, change => change.Item.Singleton);
             Assert.Equal(
                 (rifter, f.PilotId, (long)system, (int)InventoryFlag.AutoFit, 1),
@@ -306,7 +306,7 @@ public sealed partial class ShipStorageTests
             var before = Assert.Single(wrecks.Read(guest.PilotId, wreck.Id, now).Items, row => row.Id == stack);
             Assert.Equal(2, before.Quantity);
             var timers = crimewatch.Read(guest.PilotId, wreck.SystemId).Timers;
-            Assert.Throws<InvalidDataException>(() => wrecks.LaunchShip(guest.PilotId, guest.ShipId, wreck.Id, stack, now));
+            Assert.Throws<InvalidDataException>(() => wrecks.LaunchContents(guest.PilotId, guest.ShipId, wreck.Id, stack, now));
             Assert.Equal(before, Assert.Single(wrecks.Read(guest.PilotId, wreck.Id, now).Items, row => row.Id == stack));
             Assert.Equal(timers, crimewatch.Read(guest.PilotId, wreck.SystemId).Timers);
             Assert.Empty(boarding.List(wreck.SystemId, wreck.Position));

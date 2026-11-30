@@ -393,7 +393,7 @@ internal sealed partial class LiveWorld : IDisposable
     private static bool HasExplicitSystem(CombatRowChange change) =>
         change.System.HasValue
         && (
-            change.Table is "WorldNpc" or "WorldMiningSite" or "WorldMission" or "WorldVacantShip"
+            change.Table is "WorldNpc" or "WorldMiningSite" or "WorldMission" or "WorldVacantShip" or "WorldDeployedCargoContainer"
             || change.Table == "WorldAsteroidGeometry" && IncursionObjectIds.IsOre(change.Id)
         );
 

@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Releasing reusable cargo containers from space loot](#releasing-reusable-cargo-containers-from-space-loot)
 - [Launching assembled ships from wrecks and loot containers](#launching-assembled-ships-from-wrecks-and-loot-containers)
 - [Launching packaged ships from wrecks and Upwell hangar containers](#launching-packaged-ships-from-wrecks-and-upwell-hangar-containers)
 - [Recovering vacant hulls into a Ship Maintenance Bay](#recovering-vacant-hulls-into-a-ship-maintenance-bay)
@@ -47,6 +48,48 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Venture ownership, boarding and mining holds](#venture-ownership-boarding-and-mining-holds)
 - [Native recovery corvettes, November 2, 2026](#native-recovery-corvettes-november-2-2026)
 - [Inventory refresh during capsule adoption, November 2, 2026](#inventory-refresh-during-capsule-adoption-november-2-2026)
+
+## Releasing reusable cargo containers from space loot
+
+**Launch from Container** releases an assembled reusable cargo container from a nearby cargo drop or ejected
+Upwell Hangar Container. The container appears separately on grid with the same item ID, name, owners, contents
+and access settings. It starts at rest 275 metres beyond the source radius. Launch uses the source's loot rights,
+safety and 2,500-metre centre range. Removing the last item from a disposable jetcan also clears that jetcan.
+
+Pilots can open the released container and move cargo within normal interaction range. Taking from ordinary or
+freight containers applies loot rights. Secure and audit-log containers use their configured access and lock rules.
+Scoop moves the assembled container to cargo or an eligible fleet hangar. It uses assembled volume and the normal
+loot checks, and moves the same container and contents to the scooping pilot's ownership. Eden retains configured
+general passwords for secure container access and scoop while deployed. Schema 248 keeps the deployment across a
+checkpoint and restart. Unanchored releases expire at the next 11:00 UTC cluster downtime boundary.
+
+Build **3662168** `itemCheckers.py:420–427,488–493` (`a64c492cf41d`) and `menusvc.py:3477–3478` (`8cfb42a501b7`)
+route the singleton menu to `eject.LaunchShipOrContainerFromWreckOrContainer(sourceID, itemID)` through
+`invItemFunctions.py:43–54` (`600516591b4a`). `menusvc.py:3244–3300` sends bound `ship.Scoop(itemID[, password])`
+or `ScoopToFleetHangar(itemID)`. `invControllers.py:1273–1301` uses ordinary bound container inventory.
+EVE.js **261108.1** `ejectRuntime.js:684–918` (`5805cc0e7764`) resolves release. `cargoContainerRuntime.js:1073–1156,1974–2150`
+(`a12a6c60e5fb`) supplies scoop and custody checks, and `inventorySpaceEntity.js:231–250` (`b55fcd5a1585`) sets the
+unanchored expiry if missing. The pinned cargo-hold menu uses its own jettison or drop route for fresh releases.
+[CCP on cargo ownership and safety](https://support.eveonline.com/hc/en-us/articles/115000597345-Container-and-Wreck-Ownership) ·
+[EVE University on reusable containers](https://wiki.eveuniversity.org/Containers)
+
+**Automated validation.** `Test-Feature.ps1` passed six exact cases in 22.03 seconds after a 31.30-second build.
+`ReusableLootContainerLaunchOpenAndScoopPreserveIdentityAcrossCheckpoint` covers secure access, source and scoop
+safety, identity, ownership and contents through restart. `ReleasedCargoContainerOpensAndScoopsWithItsOriginalIdentity`
+checks the native call, scene addition and removal, inventory binding and item notification. The two deployed
+container tests cover mixed-owner cargo, abandonment, and the exact expiry boundary through durable cleanup.
+
+The solution built in 6.55 seconds with zero warnings or errors. The affected filter passed 189 cases in
+162.21 seconds. It selected `Loot.WreckTests`, `Loot.JettisonTests`, `Inventory.CargoContainerAssemblyTests`,
+`Industry.IndustryContainerTests`, `Combat.DroneRecoveryTests`, `Persistence.ShipStorageTests`,
+`Persistence.WorldMigrationTests` and `Structures.AssetSafetyTests`. Both Python suites, the catalog access
+policy and scoped formatting passed. `Format.ps1 -Check` flagged six ignored NuGet XML files under `.artifacts`.
+The full .NET suite was not run.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Release a named reusable container from space loot, open it on grid and scoop it
+back into cargo. Verify that the name and contents are retained.
 
 ## Launching assembled ships from wrecks and loot containers
 

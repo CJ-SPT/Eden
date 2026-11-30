@@ -354,14 +354,18 @@ internal sealed class JetcanStore(WorldDatabase database) : ICargoJettison
         {
             SpaceLootRights.RecordTheft(world, pilot, can.SystemId, now);
         }
+        RemoveEmpty(world, can);
+        return changes;
+    }
+
+    internal static void RemoveEmpty(WorldAction world, SavedJetcan can)
+    {
         // SQL-backed queries must see the moved items before checking whether the can is empty.
-        // This flush remains inside the caller's transaction, together with the theft consequence.
         world.SaveChanges();
-        if (!world.Filter<OwnedItem>(item => item.LocationId == canId).Any())
+        if (!world.Filter<OwnedItem>(item => item.LocationId == can.Id).Any())
         {
             world.Remove(can);
         }
-        return changes;
     }
 
     internal static void Expire(WorldDbContext world, long now, int? system = null)

@@ -130,7 +130,9 @@ internal sealed partial class LiveReadModels
                     ? inventoryIds.Select(id => owner.Economy.Peek<OwnedItem>(id)?.LocationId).OfType<long>().ToHashSet()
                     : world.Set<OwnedItem>().Where(i => inventoryIds.Contains(i.Id)).Select(i => i.LocationId).ToHashSet()
                 : [];
-        bool Arrived(int system, CombatRowChange change) => locations.TryGetValue(change.Id, out int current) && current == system;
+        bool Arrived(int system, CombatRowChange change) =>
+            change.Table == "WorldDeployedCargoContainer" && change.System == system
+            || locations.TryGetValue(change.Id, out int current) && current == system;
         foreach (long id in launches)
         {
             var row = resident
@@ -148,6 +150,17 @@ internal sealed partial class LiveReadModels
                 if (owner.Economy.Peek<SavedJetcan>(id) is { } can)
                 {
                     locations[id] = can.SystemId;
+                }
+            }
+        }
+        if (!resident)
+        {
+            var deployments = changes.Where(change => change.Table == "WorldDeployedCargoContainer").Select(change => change.Id).ToArray();
+            if (deployments.Length > 0)
+            {
+                foreach (var row in world.Set<SavedDeployedCargoContainer>().Where(row => deployments.Contains(row.ItemId)))
+                {
+                    locations[row.ItemId] = row.SystemId;
                 }
             }
         }

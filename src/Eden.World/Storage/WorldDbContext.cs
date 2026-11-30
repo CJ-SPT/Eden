@@ -162,6 +162,7 @@ public sealed partial class WorldDbContext(string path) : DbContext
         Eden.World.Corporations.WarReportSchema.Configure(model);
         Eden.World.Inventory.MutationSchema.Configure(model);
         Eden.World.Inventory.CargoContainerSchema.Configure(model);
+        Eden.World.Inventory.DeployedCargoContainerSchema.Configure(model);
         Eden.World.Exploration.AbyssalSchema.Configure(model);
         ModuleConditionSchema.Configure(model);
         SpatialNavigationSchema.Configure(model);

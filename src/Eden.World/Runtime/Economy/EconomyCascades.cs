@@ -33,6 +33,10 @@ internal sealed partial class EconomyTransaction
                 RemoveRange(Set<Eden.Data.World.Market.SavedRegionalMarketStock>().Where(child => child.OrderId == removed.Id));
                 break;
             case Eden.Data.World.Inventory.OwnedItem removed:
+                if (Set<Eden.Data.World.Inventory.SavedDeployedCargoContainer>().Find(removed.Id) is { } deployed)
+                {
+                    Remove(deployed);
+                }
                 if (Set<Eden.Data.World.Inventory.SavedCargoContainer>().Find(removed.Id) is { } container)
                 {
                     Remove(container);

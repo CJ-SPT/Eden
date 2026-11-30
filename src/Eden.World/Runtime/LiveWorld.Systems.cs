@@ -743,7 +743,9 @@ internal sealed partial class LiveWorld
         resource.Kind == SharedSimulationResource.Npc
             ? Economy.NpcSystem(resource.Id)
             : Economy.Peek<Eden.Data.World.Loot.WorldWreck>(resource.Id)?.SystemId
-                ?? Economy.Peek<Eden.Data.World.Structures.SavedStructureLoot>(resource.Id)?.SystemId;
+                ?? Economy.Peek<Eden.Data.World.Structures.SavedStructureLoot>(resource.Id)?.SystemId
+                ?? Economy.Peek<Eden.Data.World.Loot.SavedJetcan>(resource.Id)?.SystemId
+                ?? Economy.Peek<Eden.Data.World.Inventory.SavedDeployedCargoContainer>(resource.Id)?.SystemId;
 
     internal void BeforeSystemsSql(string sql, bool readsResidentNpcTimer)
     {

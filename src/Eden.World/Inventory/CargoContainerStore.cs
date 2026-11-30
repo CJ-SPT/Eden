@@ -1,4 +1,5 @@
 using Eden.Data.World.Inventory;
+using Eden.Gameplay.Combat;
 using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Inventory;
 using Eden.Infrastructure.Registration;
@@ -11,7 +12,9 @@ using Eden.World.Storage;
 namespace Eden.World.Inventory;
 
 [Injectable]
-internal sealed partial class CargoContainerStore(WorldDatabase database, TimeProvider clock) : ICargoContainers
+internal sealed partial class CargoContainerStore(WorldDatabase database, TimeProvider clock, IPilotCombatPresence? presence = null)
+    : ICargoContainers,
+        IDeployedCargoContainers
 {
     private LiveWorld Live => LiveWorld.Find(database.Path) ?? throw new InvalidOperationException("Containers require a resident world.");
 
@@ -37,7 +40,7 @@ internal sealed partial class CargoContainerStore(WorldDatabase database, TimePr
                 }
                 return new CargoContainerContents(
                     PilotInventoryStore.Read(catalog, item),
-                    includeContents ? PilotInventoryStore.List(world, catalog, item.OwnerId, item.Id) : [],
+                    includeContents ? ReadContents(world, catalog, item) : [],
                     catalog.RequireItem(item.TypeId).Capacity ?? 0
                 );
             }
@@ -77,7 +80,7 @@ internal sealed partial class CargoContainerStore(WorldDatabase database, TimePr
                 }
                 try
                 {
-                    Require(world, catalog, pilotId, id);
+                    RequireAccess(world, catalog, pilotId, id);
                     names.Add(new(id, name));
                 }
                 catch (InvalidDataException)
@@ -93,7 +96,7 @@ internal sealed partial class CargoContainerStore(WorldDatabase database, TimePr
     {
         using var world = Live.Economy.Begin(new(pilots: [pilotId]));
         using CatalogDbContext catalog = new(database.CatalogPath);
-        var item = Require(world, catalog, pilotId, itemId, administer: true);
+        var item = RequireAccess(world, catalog, pilotId, itemId, administer: true);
         var settings = Settings(world, itemId);
         string result = CargoContainerRules.Name(name, catalog.RequireItem(item.TypeId).Name);
         settings.Name = result;
@@ -117,7 +120,7 @@ internal sealed partial class CargoContainerStore(WorldDatabase database, TimePr
         CargoContainerRules.CheckPassword(newPassword);
         using var world = Live.Economy.Begin(new(pilots: [pilotId]));
         using CatalogDbContext catalog = new(database.CatalogPath);
-        var item = Require(world, catalog, pilotId, itemId, administer: true);
+        var item = RequireAccess(world, catalog, pilotId, itemId, administer: true);
         CheckPasswordTarget(catalog, item, type);
         var settings = Settings(world, itemId);
         if (Password(settings, type) is { } current && current != oldPassword)
@@ -141,7 +144,7 @@ internal sealed partial class CargoContainerStore(WorldDatabase database, TimePr
             itemId,
             (world, catalog, item) =>
             {
-                Require(world, catalog, pilotId, itemId, administer: true);
+                RequireAccess(world, catalog, pilotId, itemId, administer: true);
                 CheckPasswordTarget(catalog, item, type);
                 return Password(world.Set<SavedCargoContainer>().Find(itemId), type);
             }
@@ -169,7 +172,7 @@ internal sealed partial class CargoContainerStore(WorldDatabase database, TimePr
             itemId,
             (world, catalog, item) =>
             {
-                Require(world, catalog, pilotId, itemId, administer: true);
+                RequireAccess(world, catalog, pilotId, itemId, administer: true);
                 CheckAuditContainer(catalog, item);
                 var settings = world.Set<SavedCargoContainer>().Find(itemId);
                 RequirePassword(settings, CargoContainerPasswordType.Configuration, access);
@@ -182,7 +185,7 @@ internal sealed partial class CargoContainerStore(WorldDatabase database, TimePr
         CargoContainerRules.CheckConfiguration(configuration);
         using var world = Live.Economy.Begin(new(pilots: [pilotId]));
         using CatalogDbContext catalog = new(database.CatalogPath);
-        var item = Require(world, catalog, pilotId, itemId, administer: true);
+        var item = RequireAccess(world, catalog, pilotId, itemId, administer: true);
         CheckAuditContainer(catalog, item);
         var settings = Settings(world, itemId);
         RequirePassword(settings, CargoContainerPasswordType.Configuration, access);
@@ -195,7 +198,7 @@ internal sealed partial class CargoContainerStore(WorldDatabase database, TimePr
             world =>
             {
                 using CatalogDbContext catalog = new(database.CatalogPath);
-                return read(world, catalog, Require(world, catalog, pilotId, itemId, previewStation: previewStation));
+                return read(world, catalog, RequireAccess(world, catalog, pilotId, itemId, previewStation: previewStation));
             },
             new(pilots: [pilotId])
         );
@@ -206,7 +209,8 @@ internal sealed partial class CargoContainerStore(WorldDatabase database, TimePr
         long pilotId,
         long itemId,
         bool administer = false,
-        long? previewStation = null
+        long? previewStation = null,
+        long? deployedAt = null
     )
     {
         var pilot = world.Pilots.Find(pilotId) ?? throw new InvalidDataException("Unknown pilot.");
@@ -214,6 +218,15 @@ internal sealed partial class CargoContainerStore(WorldDatabase database, TimePr
         if (item is not { Singleton: true } || !CargoContainerAssemblyRules.IsContainer(PilotInventoryStore.Read(catalog, item)))
         {
             throw new InvalidDataException("Choose an assembled cargo container.");
+        }
+        if (world.Set<SavedDeployedCargoContainer>().Find(itemId) is { } deployed)
+        {
+            if (deployedAt is not long now || previewStation is not null || administer && item.OwnerId != pilotId)
+            {
+                throw new InvalidDataException("Use the deployed cargo container from your ship in space.");
+            }
+            CargoContainerDeployment.RequireNear(world, catalog, pilot, item, deployed, now);
+            return item;
         }
         if (item.OwnerId == pilotId)
         {
@@ -248,6 +261,20 @@ internal sealed partial class CargoContainerStore(WorldDatabase database, TimePr
         }
         return item;
     }
+
+    private OwnedItem RequireAccess(
+        WorldAction world,
+        CatalogDbContext catalog,
+        long pilotId,
+        long itemId,
+        bool administer = false,
+        long? previewStation = null
+    ) => Require(world, catalog, pilotId, itemId, administer, previewStation, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
+
+    private static IReadOnlyList<InventoryItem> ReadContents(WorldAction world, CatalogDbContext catalog, OwnedItem root) =>
+        world.Set<SavedDeployedCargoContainer>().Find(root.Id) is not null
+            ? CargoContainerDeployment.Contents(world, catalog, root.Id)
+            : PilotInventoryStore.List(world, catalog, root.OwnerId, root.Id);
 
     private static SavedCargoContainer Settings(WorldAction world, long itemId) =>
         world.Set<SavedCargoContainer>().Find(itemId) ?? world.Add(new SavedCargoContainer { ItemId = itemId }).Entity;

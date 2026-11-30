@@ -5,6 +5,7 @@ using System.Linq.Expressions;
 using System.Text.Json;
 using Eden.Data.World.Agents;
 using Eden.Data.World.Combat.Npcs;
+using Eden.Data.World.Inventory;
 using Eden.Data.World.Mining;
 using Eden.Gameplay.Agents;
 using Eden.Gameplay.Combat;
@@ -548,9 +549,10 @@ internal sealed partial class EconomySet<TRow, TState>(EconomyTable<TRow, TState
                 var miningSite = (afterRow as SavedMiningSite) ?? (beforeRow as SavedMiningSite);
                 var vacancy =
                     (afterRow as Eden.Data.World.Docking.SavedVacantShip) ?? (beforeRow as Eden.Data.World.Docking.SavedVacantShip);
+                var deployment = (afterRow as SavedDeployedCargoContainer) ?? (beforeRow as SavedDeployedCargoContainer);
                 int? changedSystem = miningSite is { Family: MiningFamily.Ice }
                     ? miningSite.SystemId
-                    : retirementSystem ?? missionSiteSystem ?? vacancy?.SystemId;
+                    : retirementSystem ?? missionSiteSystem ?? vacancy?.SystemId ?? deployment?.SystemId;
                 changes.Add(
                     new(table.Name, key.Id, Resident: true, System: changedSystem, KeepNpcPopulationDeadline: keepPopulationDeadline)
                 );

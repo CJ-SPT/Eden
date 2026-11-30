@@ -270,6 +270,7 @@ internal sealed partial class WreckStore(WorldDatabase database, IPilotCombatPre
         using CatalogDbContext catalog = new(database.CatalogPath);
         var world = scope.World;
         Eden.World.Structures.StructureLootStore.Expire(world, systemId, now);
+        CargoContainerDeployment.Expire(world, systemId, now);
         var expired = world.Filter<WorldWreck>(w => w.SystemId == systemId && w.ExpiresAt <= now).Select(w => w.Id).ToHashSet();
         if (expired.Count != 0)
         {
@@ -354,6 +355,7 @@ internal sealed partial class WreckStore(WorldDatabase database, IPilotCombatPre
             })
             .Concat(Eden.World.Planetary.PlanetaryOrbitStore.Contacts(world, catalog, systemId, now))
             .Concat(world is EconomyTransaction ? Eden.World.Structures.StructureLootStore.Contacts(world, catalog, systemId, now) : [])
+            .Concat(world is EconomyTransaction ? CargoContainerDeployment.Contacts(world, catalog, systemId, now) : [])
             .ToArray();
     }
 

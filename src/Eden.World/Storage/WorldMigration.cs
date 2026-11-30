@@ -23,7 +23,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = SpaceBoardingSchema.Version;
+    internal const int CurrentVersion = DeployedCargoContainerSchema.Version;
 
     public static void Open(
         WorldDbContext world,
@@ -106,6 +106,10 @@ internal static class WorldMigration
         if (version < SpaceBoardingSchema.Version)
         {
             SpaceBoardingSchema.Upgrade(world);
+        }
+        if (version < DeployedCargoContainerSchema.Version)
+        {
+            DeployedCargoContainerSchema.Upgrade(world);
         }
         Eden.World.Exploration.CombatAnomalySchema.Upgrade(world);
         InventoryLookupSchema.Upgrade(world);

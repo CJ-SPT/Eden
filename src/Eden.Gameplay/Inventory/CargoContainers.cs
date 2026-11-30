@@ -26,6 +26,12 @@ public sealed record CargoContainerAccess(string? General = null, string? Config
 
 public sealed record CargoContainerContents(InventoryItem Item, IReadOnlyList<InventoryItem> Items, double Capacity);
 
+public interface IDeployedCargoContainers
+{
+    bool HandlesDeployed(long id);
+    IReadOnlyList<InventoryChange> Scoop(long pilotId, long shipId, long id, InventoryFlag destination, string? password, long now);
+}
+
 public interface ICargoContainers
 {
     bool Handles(long itemId);

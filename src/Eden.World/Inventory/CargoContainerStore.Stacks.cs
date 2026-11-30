@@ -17,7 +17,7 @@ internal sealed partial class CargoContainerStore
         }
         using var world = Live.Economy.Begin(new(pilots: [pilotId]));
         using CatalogDbContext catalog = new(database.CatalogPath);
-        var container = Require(world, catalog, pilotId, itemId);
+        var container = RequireAccess(world, catalog, pilotId, itemId);
         RequireOpen(world, catalog, container, access);
         if (container.OwnerId != pilotId)
         {
@@ -58,7 +58,7 @@ internal sealed partial class CargoContainerStore
         InventoryStackRules.CheckMergeSelection(operations);
         using var world = Live.Economy.Begin(new(pilots: [pilotId]));
         using CatalogDbContext catalog = new(database.CatalogPath);
-        var container = Require(world, catalog, pilotId, itemId);
+        var container = RequireAccess(world, catalog, pilotId, itemId);
         RequireOpen(world, catalog, container, access);
         var ids = operations.SelectMany(operation => new[] { operation.SourceItemId, operation.TargetItemId }).Distinct();
         var items = ids.ToDictionary(

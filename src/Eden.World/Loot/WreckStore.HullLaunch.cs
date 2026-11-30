@@ -15,6 +15,7 @@ using Eden.World.Combat;
 using Eden.World.Corporations;
 using Eden.World.Docking;
 using Eden.World.Fittings;
+using Eden.World.Inventory;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
@@ -23,12 +24,12 @@ namespace Eden.World.Loot;
 
 internal sealed partial class WreckStore
 {
-    public IReadOnlyList<InventoryChange> LaunchShip(long pilotId, long shipId, long sourceId, long targetShipId, long now)
+    public IReadOnlyList<InventoryChange> LaunchContents(long pilotId, long shipId, long sourceId, long targetId, long now)
     {
         var live =
             LiveWorld.Find(database.Path) ?? throw new InvalidOperationException("Launching wreck contents requires the resident world.");
         using var world = live.Economy.Begin(
-            new(pilots: [pilotId], ships: [shipId, targetShipId], resources: [new(SharedSimulationResource.Wreck, sourceId)])
+            new(pilots: [pilotId], ships: [shipId, targetId], resources: [new(SharedSimulationResource.Wreck, sourceId)])
         );
         using CatalogDbContext catalog = new(database.CatalogPath);
         if (
@@ -53,18 +54,39 @@ internal sealed partial class WreckStore
             throw new InvalidDataException("Approach within 2,500 m of the container to launch its contents.");
         }
         bool theft = SpaceLootRights.CheckTake(world, catalog, pilot, system, source.Rights, now);
-        var (target, remainder, before) = ReleaseHull(world, catalog, pilot, source, sourceId, targetShipId);
         var launch = SpaceBoardingRules.LaunchPosition(source.Position, source.Radius, SpacePosition.Zero);
-        target.StoredInId = null;
-        target.StorageFlagId = (int)InventoryFlag.Hangar;
-        VacantShipMotion.CreateVacancy(world, catalog, target, new(system, launch, SpacePosition.Zero), now);
+        IReadOnlyList<InventoryChange> changes;
+        if (
+            source.AllowsContainers
+            && world.Set<OwnedItem>().Find(targetId) is { Singleton: true, Quantity: 1, Online: false } container
+            && container.LocationId == sourceId
+            && container.OwnerId == source.Rights.OwnerId
+            && catalog.RequireItem(container.TypeId) is { } type
+            && CargoContainerAssemblyRules.CanDeploy(type.Id, type.GroupId)
+            && world.Set<SavedDeployedCargoContainer>().Find(targetId) is null
+        )
+        {
+            changes = [CargoContainerDeployment.Launch(world, catalog, container, system, launch, source.Rights.CorporationId, now)];
+            if (world.Set<SavedJetcan>().Find(sourceId) is { } can)
+            {
+                JetcanStore.RemoveEmpty(world, can);
+            }
+        }
+        else
+        {
+            var (target, remainder, before) = ReleaseHull(world, catalog, pilot, source, sourceId, targetId);
+            target.StoredInId = null;
+            target.StorageFlagId = (int)InventoryFlag.Hangar;
+            VacantShipMotion.CreateVacancy(world, catalog, target, new(system, launch, SpacePosition.Zero), now);
+            InventoryChange change = new(PilotFleetStore.Read(catalog, target), before);
+            changes = remainder is null ? [change] : [remainder, change];
+        }
         if (theft)
         {
             SpaceLootRights.RecordTheft(world, pilot, system, now);
         }
-        InventoryChange change = new(PilotFleetStore.Read(catalog, target), before);
         world.Commit();
-        return remainder is null ? [change] : [remainder, change];
+        return changes;
     }
 
     private static (Ship Hull, InventoryChange? Remainder, InventoryItem? Previous) ReleaseHull(
@@ -114,7 +136,13 @@ internal sealed partial class WreckStore
         return PilotFleetStore.AssembleHull(world, catalog, packaged, type, pilot.ActiveShip.StationId);
     }
 
-    private sealed record HullLaunchSource(SpacePosition Position, double Radius, LootRights Rights, bool AllowsPackagedShips);
+    private sealed record HullLaunchSource(
+        SpacePosition Position,
+        double Radius,
+        LootRights Rights,
+        bool AllowsPackagedShips,
+        bool AllowsContainers
+    );
 
     private static HullLaunchSource LaunchSource(WorldAction world, CatalogDbContext catalog, LiveWorld live, long id, int system, long now)
     {
@@ -125,7 +153,8 @@ internal sealed partial class WreckStore
                 live.PublishedPosition(system, id) ?? new(wreck.X, wreck.Y, wreck.Z),
                 type.Radius ?? 0,
                 new(wreck.OwnerId, wreck.CorporationId, wreck.Abandoned),
-                type.GroupId == WreckDefinitions.Group || type.Id == AssetSafetyRules.HangarContainerType
+                type.GroupId == WreckDefinitions.Group || type.Id == AssetSafetyRules.HangarContainerType,
+                type.GroupId == (int)PersonalAssetContainerGroup.Cargo
             );
         }
         if (world.Set<SavedStructureLoot>().Find(id) is { } loot && loot.SystemId == system && loot.ExpiresAt > now)
@@ -134,7 +163,18 @@ internal sealed partial class WreckStore
                 new(loot.X, loot.Y, loot.Z),
                 catalog.RequireItem(AssetSafetyRules.HangarContainerType).Radius ?? 0,
                 new(loot.OwnerId, loot.CorporationId, true),
-                AllowsPackagedShips: true
+                AllowsPackagedShips: true,
+                AllowsContainers: true
+            );
+        }
+        if (world.Set<SavedJetcan>().Find(id) is { } can && can.SystemId == system && can.ExpiresAt > now)
+        {
+            return new(
+                new(can.X, can.Y, can.Z),
+                catalog.RequireItem(JetcanRules.TypeId).Radius ?? 0,
+                new(can.OwnerId, can.CorporationId, can.Abandoned),
+                AllowsPackagedShips: false,
+                AllowsContainers: true
             );
         }
         throw new InvalidDataException("The source container is unavailable.");

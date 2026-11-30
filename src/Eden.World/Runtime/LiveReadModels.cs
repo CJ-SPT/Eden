@@ -122,6 +122,8 @@ internal sealed partial class LiveReadModels(LiveWorld owner, WorldDatabase data
         "WorldPilotSecurity",
         "WorldWreck",
         "WorldStructureLoot",
+        "WorldDeployedCargoContainer",
+        "WorldCargoContainer",
         "WorldPlanetaryLaunch",
         "WorldPlanetaryOffice",
         "WorldItemMembership",
@@ -271,9 +273,15 @@ internal sealed partial class LiveReadModels(LiveWorld owner, WorldDatabase data
                                 .Filter<Eden.Data.World.Structures.SavedStructureLoot>(row => row.SystemId == system && row.ExpiresAt > now)
                                 .Min(row => (long?)row.ExpiresAt)
                             ?? long.MaxValue;
+                        long deployedExpiry =
+                            world
+                                .Filter<SavedDeployedCargoContainer>(row => row.SystemId == system && row.ExpiresAt > now)
+                                .Min(row => row.ExpiresAt)
+                            ?? long.MaxValue;
                         var ids = contacts.Select(c => c.Id).ToHashSet();
                         var items = world.Filter<OwnedItem>(i => ids.Contains(i.LocationId)).Select(i => i.Id).ToFrozenSet();
-                        return new WreckView(contacts, Math.Min(structureExpiry, Math.Min(wreckExpiry, launchExpiry)), items);
+                        long nextExpiry = Math.Min(Math.Min(structureExpiry, deployedExpiry), Math.Min(wreckExpiry, launchExpiry));
+                        return new WreckView(contacts, nextExpiry, items);
                     }
                 );
             },
