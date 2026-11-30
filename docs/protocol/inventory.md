@@ -9,6 +9,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 ## Contents
 
 - [Launching assembled ships from wrecks and loot containers](#launching-assembled-ships-from-wrecks-and-loot-containers)
+- [Launching packaged ships from wrecks and Upwell hangar containers](#launching-packaged-ships-from-wrecks-and-upwell-hangar-containers)
 - [Recovering vacant hulls into a Ship Maintenance Bay](#recovering-vacant-hulls-into-a-ship-maintenance-bay)
 - [In-space ejection and boarding](#in-space-ejection-and-boarding)
 - [Native dockable item, fitted-module and recovery fee reads](#native-dockable-item-fitted-module-and-recovery-fee-reads)
@@ -65,8 +66,7 @@ Build **3662168** `menusvc.py:456–460,3472–3478` (`8cfb42a501b7`) and `invIt
 check `ShipInWarp`. `itemCheckers.py:495–523` (`a64c492cf41d`) selects the ship menu. EVE.js **261108.1**
 `ejectService.js:16–29` (`d4a82e58e71c`) returns None. `ejectRuntime.js:684–918` (`5805cc0e7764`) supplies the
 centre-distance, source access and theft rules, plus the stationary launch at lines 143–167. Eden uses the default
-launch heading for wrecks and loot containers. The pinned menu also offers some packaged hulls and reusable
-containers, which need their own assembly or deployed-container handling.
+launch heading for wrecks and loot containers. See [launching packaged ships](#launching-packaged-ships-from-wrecks-and-upwell-hangar-containers).
 [CCP's container and wreck ownership rules](https://support.eveonline.com/hc/en-us/articles/115000597345-Container-and-Wreck-Ownership) ·
 [EVE University on looting wrecks](https://wiki.eveuniversity.org/Salvage#Looting_wrecks)
 
@@ -89,6 +89,45 @@ suite was not run.
 
 **Optional maintainer checks.** Launch a surviving fitted hull from a wreck and board it from the overview.
 Use another pilot with full safety to verify that an unauthorized release leaves the hull in the wreck.
+
+## Launching packaged ships from wrecks and Upwell hangar containers
+
+**Launch Ship** assembles one eligible packaged hull from a wreck or an ejected Upwell Hangar Container and
+places it in space without a pilot. The wreck's normal loot rights, range and safety checks still apply. The
+owner stays the same. Eden uses the existing assembly identity rules. The final package keeps its item ID, and
+a release from a larger stack creates a new hull ID and decrements the original stack by one. Both item changes
+reach the launcher. Strategic cruisers require their normal modular assembly workflow.
+
+CCP introduced autoassembly for ships launched from Upwell wrecks and ejected hangar containers. Pinned build
+**3662168** `itemCheckers.py:511–523` (`a64c492cf41d`) offers the command for a packaged non-modular ship in a
+wreck or the native Hangar Container. `baseCheckers.py:417–418` (`c0e9bda961f3`) identifies strategic cruisers as
+modular, and `inventorycommon/const.py:1561` defines Hangar Container type 41567. The pinned catalog puts this
+type in group 12 and gives it a 14-metre radius. Eden uses it in space and in the bound inventory for public
+structure loot so the client can offer the command. EVE.js **261108.1** `ejectRuntime.js:654–669` (`5805cc0e7764`)
+only admits assembled ships. Its normal assembly in `itemStore.js:8209–8276` (`87d5030dce9c`) and Eden's existing
+assembly establish the one-unit split and identity convention used here.
+[CCP Lifeblood patch notes](https://www.eveonline.com/news/view/patch-notes-for-eve-online-lifeblood) ·
+[EVE University on repackaging](https://wiki.eveuniversity.org/Assembly_and_Repackaging)
+
+**Automated validation.** `Test-Feature.ps1` passed ten exact cases in 46.61 seconds after a 16.33-second build.
+`PackagedLootLaunchReusesSingleIdentityAndSplitsLargerStacksAcrossCheckpoint` checks both source types and
+both stack sizes through restart. `PackagedLootLaunchRejectsStrategicCruisersAndGenericContainersAtomically`
+checks unchanged assets and suspect timers on refusal. `LaunchFromWreckKeepsForeignHullOwnerAndRefreshesTheGrid`
+covers assembled, one-package and multi-package loot over the wire, including the inventory delta sequence.
+`WormholeSafetyEjectsLawfullyLootableContentsInsteadOfCreatingAProtectedWrap` verifies the native container's
+type in the scene and inventory.
+
+The solution built in 0.95 seconds with zero warnings or errors. The affected filter passed 433 cases in
+128.24 seconds. It included `Loot.WreckTests`, `Loot.LootRightsRulesTests`, `Persistence.PilotFleetTests`,
+`Persistence.ShipStorageTests`, `Persistence.ShipInventoryRulesTests`, `Persistence.SpaceBoardingTests`,
+`Structures.AssetSafetyTests`, the mixed-batch assembly rollback, and the capital bay launch and host-loss
+methods. Both Python suites, the catalog access policy and scoped formatting passed. `Format.ps1 -Check`
+flagged six ignored NuGet XML files under `.artifacts`. The full .NET suite was not run.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Launch one ship from a packaged stack in an ejected Upwell Hangar Container.
+Check that the stack loses one unit and the released hull can be boarded from the overview.
 
 ## Recovering vacant hulls into a Ship Maintenance Bay
 

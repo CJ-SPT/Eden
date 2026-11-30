@@ -119,11 +119,11 @@ internal sealed class LootHandler(IWrecks wrecks, ICargoJettison jettison, TimeP
         {
             return PilotCallResult.None;
         }
-        InventoryChange change;
+        IReadOnlyList<InventoryChange> changes;
         try
         {
             var pilot = context.Pilot;
-            change = wrecks.LaunchShip(pilot.PilotId, pilot.ShipId, source, target, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
+            changes = wrecks.LaunchShip(pilot.PilotId, pilot.ShipId, source, target, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
         }
         catch (InvalidDataException)
         {
@@ -132,7 +132,10 @@ internal sealed class LootHandler(IWrecks wrecks, ICargoJettison jettison, TimeP
         }
         flight.RefreshPeers();
         flight.RefreshWrecks();
-        InventoryChangesWire.NotifyItemChange(context, change);
+        foreach (var change in changes)
+        {
+            InventoryChangesWire.NotifyItemChange(context, change);
+        }
         SafeLogoffHandler.Cancel(context, SafeLogoffBlocker.Jettison);
         return PilotCallResult.None;
     }

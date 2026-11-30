@@ -18,17 +18,19 @@ internal static class StructureLootStore
 {
     internal static IReadOnlyList<WreckContact> Contacts(WorldAction world, CatalogDbContext catalog, int system, long now)
     {
-        var type = catalog.RequireItem(JetcanRules.TypeId);
-        return world
-            .Filter<SavedStructureLoot>(c => c.SystemId == system && c.ExpiresAt > now)
-            .OrderBy(c => c.Id)
-            .AsEnumerable()
+        var containers = world.Filter<SavedStructureLoot>(c => c.SystemId == system && c.ExpiresAt > now).OrderBy(c => c.Id).ToArray();
+        if (containers.Length == 0)
+        {
+            return [];
+        }
+        var type = catalog.RequireItem(AssetSafetyRules.HangarContainerType);
+        return containers
             .Select(c => new WreckContact(
                 c.Id,
                 c.StructureId,
                 c.OwnerId,
                 c.CorporationId,
-                JetcanRules.TypeId,
+                type.Id,
                 c.Name,
                 system,
                 new(c.X, c.Y, c.Z),
@@ -45,7 +47,7 @@ internal static class StructureLootStore
     internal static WreckInventory Read(WorldAction world, CatalogDbContext catalog, long pilotId, long containerId, long now)
     {
         var (_, container) = Access(world, catalog, pilotId, containerId, now);
-        var type = catalog.RequireItem(JetcanRules.TypeId);
+        var type = catalog.RequireItem(AssetSafetyRules.HangarContainerType);
         return new(
             new(
                 container.Id,
@@ -111,7 +113,7 @@ internal static class StructureLootStore
         var pilot = world.Pilots.Find(pilotId) ?? throw new InvalidDataException("Choose your selected pilot.");
         var container = world.Set<SavedStructureLoot>().Find(containerId);
         var ship = pilot.ActiveShip;
-        var type = catalog.RequireItem(JetcanRules.TypeId);
+        var type = catalog.RequireItem(AssetSafetyRules.HangarContainerType);
         if (
             container is null
             || container.ExpiresAt <= now

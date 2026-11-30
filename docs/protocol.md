@@ -781,6 +781,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Inventory and ship ownership
 
+- [Launching packaged ships from wrecks and Upwell hangar containers](protocol/inventory.md#launching-packaged-ships-from-wrecks-and-upwell-hangar-containers)
 - [Launching assembled ships from wrecks and loot containers](protocol/inventory.md#launching-assembled-ships-from-wrecks-and-loot-containers)
 - [Recovering vacant hulls into a Ship Maintenance Bay](protocol/inventory.md#recovering-vacant-hulls-into-a-ship-maintenance-bay)
 - [In-space ejection and boarding](protocol/inventory.md#in-space-ejection-and-boarding)

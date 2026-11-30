@@ -4,6 +4,7 @@ using Eden.Gameplay.Docking;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Loot;
+using Eden.Gameplay.Ships;
 using Eden.Protocol.Docking;
 using Eden.Protocol.Flight;
 using Eden.Protocol.PilotSessions;
@@ -11,18 +12,26 @@ using Eden.Protocol.Serialization;
 using Eden.Protocol.Skills;
 using Eden.Protocol.Tests.PilotSessions;
 using Eden.World.Runtime;
+using Eden.World.Storage;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Eden.Protocol.Tests.Loot;
 
 public sealed partial class WreckTests
 {
-    [Fact]
-    public async Task LaunchFromWreckKeepsForeignHullOwnerAndRefreshesTheGrid()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(3)]
+    public async Task LaunchFromWreckKeepsForeignHullOwnerAndRefreshesTheGrid(int packagedQuantity)
     {
         const long account = 1000002;
         const long client = 42;
+        const int hullType = (int)TechOneHullType.Rifter;
+        const int hullGroup = (int)HullClass.Frigate;
+        const int hullCategory = (int)InventoryCategory.Ship;
         using Fixture f = new();
+        PassiveCatalogFixture.LoadSmallHull(new WorldDatabase(f.Db.Path).CatalogPath, hullType);
         var owner = f.Pilot;
         var looter = f.Db.Store.FindPilot(account)!;
         var source = f.Wreck;
@@ -35,17 +44,34 @@ public sealed partial class WreckTests
         {
             target = world.NextItemId();
             world.Remove(world.Set<OwnedItem>().Find(original)!);
-            world.Add(
-                new Ship
-                {
-                    Id = target,
-                    OwnerId = owner.PilotId,
-                    TypeId = looter.ShipTypeId,
-                    StationId = owner.StationId,
-                    StoredInId = source.Id,
-                    StorageFlagId = (int)InventoryFlag.Cargo,
-                }
-            );
+            if (packagedQuantity > 0)
+            {
+                world.Add(
+                    new OwnedItem
+                    {
+                        Id = target,
+                        OwnerId = owner.PilotId,
+                        TypeId = hullType,
+                        LocationId = source.Id,
+                        FlagId = (int)InventoryFlag.Cargo,
+                        Quantity = packagedQuantity,
+                    }
+                );
+            }
+            else
+            {
+                world.Add(
+                    new Ship
+                    {
+                        Id = target,
+                        OwnerId = owner.PilotId,
+                        TypeId = hullType,
+                        StationId = owner.StationId,
+                        StoredInId = source.Id,
+                        StorageFlagId = (int)InventoryFlag.Cargo,
+                    }
+                );
+            }
             world.Commit();
         }
 
@@ -99,7 +125,9 @@ public sealed partial class WreckTests
             packets,
             packet => packet.Name.EndsWith(".Notification", StringComparison.Ordinal) && NoticeName(packet) == "OnItemChange"
         );
-        Assert.Equal(target, Assert.Single(f.Store.Read(looter.PilotId, source.Id, Now).Items).Id);
+        var before = Assert.Single(f.Store.Read(looter.PilotId, source.Id, Now).Items);
+        Assert.Equal(target, before.Id);
+        Assert.Equal(Math.Max(1, packagedQuantity), before.Quantity);
 
         SetSafety(f, looter.PilotId, ShipSafetyLevel.Partial);
         packets.Clear();
@@ -116,46 +144,82 @@ public sealed partial class WreckTests
         var updates = Assert.IsType<List<object?>>(BlueRead.Tuple(args, 3)[0]);
         var commands = updates.Select(update => BlueRead.Tuple(BlueRead.Tuple(update, 2)[1], 2)).ToArray();
         Assert.DoesNotContain(commands, command => BlueRead.Text(command[0]) == "SetState");
+        long ship = Assert.Single(flight.VisiblePeers, peer => peer.Vacant).Pilot.ShipId;
+        bool split = packagedQuantity > 1;
+        Assert.Equal(!split, ship == target);
         var add = Assert.Single(commands, command => BlueRead.Text(command[0]) == "AddBalls");
         var addition = BlueRead.Tuple(BlueRead.Tuple(add[1], 1)[0], 3);
         var slim = Assert.Single(
             Assert.IsType<List<object?>>(addition[1]).OfType<BlueInstance>().Select(item => BlueRead.Fields(item.State)),
-            item => Equals(item["itemID"], target)
+            item => Equals(item["itemID"], ship)
         );
         Assert.Equal(owner.PilotId, slim["ownerID"]);
         Assert.Null(slim["charID"]);
-        var wreckChange = Assert.Single(
-            commands.Where(command => BlueRead.Text(command[0]) == "OnSlimItemChange").Select(command => BlueRead.Tuple(command[1], 2)),
-            fields => Equals(fields[0], source.Id)
-        );
-        Assert.Equal(true, BlueRead.Fields(Assert.IsType<BlueInstance>(wreckChange[1]).State)["isEmpty"]);
-
-        var itemChange = Assert.Single(notifications, packet => NoticeName(packet) == "OnItemChange");
+        var remaining = f.Store.Read(looter.PilotId, source.Id, Now).Items;
+        Dictionary<InventoryColumn, long> previousLocation;
+        List<BlueInstance> expected = [];
+        if (split)
+        {
+            Assert.Equal(before with { Quantity = packagedQuantity - 1 }, Assert.Single(remaining));
+            Assert.Contains(flight.VisibleWrecks, wreck => wreck.Id == source.Id && !wreck.Empty);
+            expected.Add(
+                ItemChange(
+                    new(
+                        target,
+                        hullType,
+                        owner.PilotId,
+                        source.Id,
+                        (int)InventoryFlag.Cargo,
+                        packagedQuantity - 1,
+                        hullGroup,
+                        hullCategory
+                    ),
+                    new() { [InventoryColumn.Quantity] = packagedQuantity, [InventoryColumn.StackSize] = packagedQuantity }
+                )
+            );
+            previousLocation = new()
+            {
+                [InventoryColumn.Location] = 0,
+                [InventoryColumn.Flag] = 0,
+                [InventoryColumn.StackSize] = 0,
+            };
+        }
+        else
+        {
+            Assert.Empty(remaining);
+            var wreckChange = Assert.Single(
+                commands.Where(command => BlueRead.Text(command[0]) == "OnSlimItemChange").Select(command => BlueRead.Tuple(command[1], 2)),
+                fields => Equals(fields[0], source.Id)
+            );
+            Assert.Equal(true, BlueRead.Fields(Assert.IsType<BlueInstance>(wreckChange[1]).State)["isEmpty"]);
+            previousLocation = new() { [InventoryColumn.Location] = source.Id, [InventoryColumn.Flag] = (long)InventoryFlag.Cargo };
+            if (packagedQuantity == 1)
+            {
+                previousLocation[InventoryColumn.Singleton] = 0;
+            }
+        }
         // The native outgoing inventory DBRow constructor is encoded as a reduction only the client accepts.
-        var expectedItemChange = PilotSessionWire.Notification(
-            account,
-            client,
-            new ItemChanged(
+        expected.Add(
+            ItemChange(
                 new(
-                    target,
-                    looter.ShipTypeId,
+                    ship,
+                    hullType,
                     owner.PilotId,
                     source.SystemId,
                     (int)InventoryFlag.None,
                     InventoryWireDefinitions.AssembledQuantity,
-                    looter.ShipGroupId,
-                    looter.ShipCategoryId
+                    hullGroup,
+                    hullCategory
                 ),
-                new Dictionary<InventoryColumn, long>
-                {
-                    [InventoryColumn.Location] = source.Id,
-                    [InventoryColumn.Flag] = (long)InventoryFlag.Cargo,
-                }
+                previousLocation
             )
         );
-        Assert.Equal(BlueMarshal.Encode(expectedItemChange), BlueMarshal.Encode(itemChange));
+        var actual = notifications.Where(packet => NoticeName(packet) == "OnItemChange");
+        Assert.Equal(expected.Select(packet => BlueMarshal.Encode(packet)), actual.Select(packet => BlueMarshal.Encode(packet)));
         Assert.Equal(looter.ShipId, context.Pilot.ShipId);
-        Assert.Empty(f.Store.Read(looter.PilotId, source.Id, Now).Items);
+
+        BlueInstance ItemChange(InventoryRow item, Dictionary<InventoryColumn, long> previous) =>
+            PilotSessionWire.Notification(account, client, new ItemChanged(item, previous));
 
         void AssertNoneReply()
         {

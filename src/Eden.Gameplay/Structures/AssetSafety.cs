@@ -53,6 +53,9 @@ public static class AssetSafetyRules
     // Build 3662168 invconst.typeAssetSafetyWrap and appConst.refAssetSafetyRecoveryTax.
     public const int WrapTypeId = 60;
     public const int WrapGroupId = 1319;
+
+    // Build 3662168 inventorycommon.const.typeHangarContainer.
+    public const int HangarContainerType = 41567;
     public const int ManualDays = 5;
     public const int AutomaticDays = 20;
     public const int MaximumItemsPerCall = 1000;

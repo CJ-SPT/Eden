@@ -8,10 +8,13 @@ using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Loot;
+using Eden.Gameplay.Ships;
+using Eden.Gameplay.Structures;
 using Eden.World.Catalog;
 using Eden.World.Combat;
 using Eden.World.Corporations;
 using Eden.World.Docking;
+using Eden.World.Fittings;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
@@ -20,7 +23,7 @@ namespace Eden.World.Loot;
 
 internal sealed partial class WreckStore
 {
-    public InventoryChange LaunchShip(long pilotId, long shipId, long sourceId, long targetShipId, long now)
+    public IReadOnlyList<InventoryChange> LaunchShip(long pilotId, long shipId, long sourceId, long targetShipId, long now)
     {
         var live =
             LiveWorld.Find(database.Path) ?? throw new InvalidOperationException("Launching wreck contents requires the resident world.");
@@ -49,18 +52,8 @@ internal sealed partial class WreckStore
         {
             throw new InvalidDataException("Approach within 2,500 m of the container to launch its contents.");
         }
-        if (
-            world.Ships.Find(targetShipId) is not { Position: null, StorageFlagId: (int)InventoryFlag.Cargo } target
-            || target.StoredInId != sourceId
-            || target.OwnerId != source.Rights.OwnerId
-            || world.Set<SavedVacantShip>().Find(targetShipId) is not null
-            || world.Filter<Pilot>(row => row.ActiveShipId == targetShipId).Any()
-        )
-        {
-            throw new InvalidDataException("Choose an assembled ship in this container.");
-        }
         bool theft = SpaceLootRights.CheckTake(world, catalog, pilot, system, source.Rights, now);
-        var before = PilotFleetStore.Read(catalog, target);
+        var (target, remainder, before) = ReleaseHull(world, catalog, pilot, source, sourceId, targetShipId);
         var launch = SpaceBoardingRules.LaunchPosition(source.Position, source.Radius, SpacePosition.Zero);
         target.StoredInId = null;
         target.StorageFlagId = (int)InventoryFlag.Hangar;
@@ -71,27 +64,77 @@ internal sealed partial class WreckStore
         }
         InventoryChange change = new(PilotFleetStore.Read(catalog, target), before);
         world.Commit();
-        return change;
+        return remainder is null ? [change] : [remainder, change];
     }
 
-    private sealed record HullLaunchSource(SpacePosition Position, double Radius, LootRights Rights);
+    private static (Ship Hull, InventoryChange? Remainder, InventoryItem? Previous) ReleaseHull(
+        WorldAction world,
+        CatalogDbContext catalog,
+        Pilot pilot,
+        HullLaunchSource source,
+        long sourceId,
+        long targetShipId
+    )
+    {
+        if (world.Ships.Find(targetShipId) is { } stored)
+        {
+            if (
+                stored.Position is not null
+                || stored.StorageFlagId != (int)InventoryFlag.Cargo
+                || stored.StoredInId != sourceId
+                || stored.OwnerId != source.Rights.OwnerId
+                || world.Set<SavedVacantShip>().Find(targetShipId) is not null
+                || world.Filter<Pilot>(row => row.ActiveShipId == targetShipId).Any()
+            )
+            {
+                throw new InvalidDataException("Choose an assembled ship in this container.");
+            }
+            return (stored, null, PilotFleetStore.Read(catalog, stored));
+        }
+        if (
+            !source.AllowsPackagedShips
+            || world.Set<OwnedItem>().Find(targetShipId)
+                is not { Singleton: false, FlagId: (int)InventoryFlag.Cargo, Quantity: > 0 } packaged
+            || packaged.LocationId != sourceId
+            || packaged.OwnerId != source.Rights.OwnerId
+        )
+        {
+            throw new InvalidDataException("Choose a ship in this container.");
+        }
+        var type = catalog.RequireItem(packaged.TypeId);
+        // Build 3662168 offers autoassembly from a wreck or native Hangar Container, except for modular ships.
+        if (
+            type.GroupId == (int)HullClass.StrategicCruiser
+            || !HullCatalog.CanAssemble(catalog, type, type.CategoryId)
+            || world.ContainedInventoryIds(packaged.Id).Count != 0
+        )
+        {
+            throw new InvalidDataException("This packaged hull cannot be assembled when launched.");
+        }
+        return PilotFleetStore.AssembleHull(world, catalog, packaged, type, pilot.ActiveShip.StationId);
+    }
+
+    private sealed record HullLaunchSource(SpacePosition Position, double Radius, LootRights Rights, bool AllowsPackagedShips);
 
     private static HullLaunchSource LaunchSource(WorldAction world, CatalogDbContext catalog, LiveWorld live, long id, int system, long now)
     {
         if (world.Set<WorldWreck>().Find(id) is { } wreck && wreck.SystemId == system && wreck.ExpiresAt > now)
         {
+            var type = catalog.RequireItem(wreck.TypeId);
             return new(
                 live.PublishedPosition(system, id) ?? new(wreck.X, wreck.Y, wreck.Z),
-                catalog.RequireItem(wreck.TypeId).Radius ?? 0,
-                new(wreck.OwnerId, wreck.CorporationId, wreck.Abandoned)
+                type.Radius ?? 0,
+                new(wreck.OwnerId, wreck.CorporationId, wreck.Abandoned),
+                type.GroupId == WreckDefinitions.Group || type.Id == AssetSafetyRules.HangarContainerType
             );
         }
         if (world.Set<SavedStructureLoot>().Find(id) is { } loot && loot.SystemId == system && loot.ExpiresAt > now)
         {
             return new(
                 new(loot.X, loot.Y, loot.Z),
-                catalog.RequireItem(JetcanRules.TypeId).Radius ?? 0,
-                new(loot.OwnerId, loot.CorporationId, true)
+                catalog.RequireItem(AssetSafetyRules.HangarContainerType).Radius ?? 0,
+                new(loot.OwnerId, loot.CorporationId, true),
+                AllowsPackagedShips: true
             );
         }
         throw new InvalidDataException("The source container is unavailable.");
