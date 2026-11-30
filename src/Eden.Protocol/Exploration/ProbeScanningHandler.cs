@@ -93,6 +93,10 @@ internal sealed class ProbeScanningHandler(IPilotProbeScanning scanning, TimePro
     {
         if (_pilot == context.Pilot.PilotId && _system == context.Pilot.SystemId)
         {
+            if (context.Pilot.Position is null)
+            {
+                _moonSurveys.Clear();
+            }
             return;
         }
         _moonSurveys.Clear();
@@ -123,9 +127,13 @@ internal sealed class ProbeScanningHandler(IPilotProbeScanning scanning, TimePro
                 {
                     continue;
                 }
-                if (survey.MoonId is int moon && survey.Composition.Count > 0)
+                if (survey.TargetId is long target)
                 {
-                    context.Notifications.Add(new MoonSurveyCompleted(moon, survey.Composition));
+                    context.Notifications.Add(
+                        survey.Composition.Count == 0
+                            ? new MoonSurveyNoMaterials(target)
+                            : new MoonSurveyCompleted(target, survey.Composition)
+                    );
                 }
                 context.Notifications.Add(new MoonProbeRemoved(survey.Id));
                 _moonSurveys.RemoveAt(index);
@@ -328,11 +336,16 @@ internal sealed record NewMoonProbe(MoonSurveyLaunch Survey, long Now) : PilotNo
         ];
 }
 
-internal sealed record MoonSurveyCompleted(int Moon, IReadOnlyList<Eden.Gameplay.Structures.MoonOreShare> Composition)
+internal sealed record MoonSurveyCompleted(long Moon, IReadOnlyList<Eden.Gameplay.Structures.MoonOreShare> Composition)
     : PilotNotification("OnMoonScanComplete")
 {
     public override object?[] Arguments =>
-        [(long)Moon, new BlueMap<long, double>(Composition.ToDictionary(share => (long)share.TypeId, share => share.Percentage / 100d))];
+        [Moon, new BlueMap<long, double>(Composition.ToDictionary(share => (long)share.TypeId, share => share.Percentage / 100d))];
+}
+
+internal sealed record MoonSurveyNoMaterials(long Target) : PilotNotification("OnScanNoMaterials")
+{
+    public override object?[] Arguments => [Target];
 }
 
 internal sealed record MoonProbeRemoved(long Id) : PilotNotification("OnRemoveMoonProbe")

@@ -72,7 +72,7 @@ public sealed record MoonSurveyLaunch(
     SpacePosition Position,
     long ReadyAt,
     double MaximumRange,
-    int? MoonId,
+    long? TargetId,
     IReadOnlyList<Structures.MoonOreShare> Composition,
     Magazine Magazine
 );

@@ -758,6 +758,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Information modules and salvage
 
+- [Moon survey probe results](protocol/information.md#moon-survey-probe-results)
 - [Scanner probe activity](protocol/information.md#scanner-probe-activity)
 - [Cargo scans preview exploration caches](protocol/information.md#cargo-scans-preview-exploration-caches)
 - [Cargo scans for field containers and blueprints](protocol/information.md#cargo-scans-for-field-containers-and-blueprints)

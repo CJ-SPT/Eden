@@ -222,11 +222,7 @@ internal sealed partial class PilotStructureStore
         world.Filter<SavedMoonExtraction>(e => e.StructureId == structureId && e.Ended == false).SingleOrDefault();
 
     private static IReadOnlyList<MoonOreShare> Composition(CatalogDbContext catalog, SavedStructure structure) =>
-        structure.MoonId is int moonId
-        && MoonMiningCatalog.Points(catalog, structure.SystemId).Any(p => p.MoonId == moonId)
-        && catalog.Definitions.SystemSecurity.TryGetValue(structure.SystemId, out double security)
-            ? MoonMiningRules.Composition(moonId, security)
-            : [];
+        structure.MoonId is int moonId ? MoonMiningCatalog.Composition(catalog, structure.SystemId, moonId) : [];
 
     private static MoonExtraction ReadExtraction(SavedMoonExtraction e) =>
         new(e.Id, e.StructureId, e.MoonId, e.SystemId, e.CorporationId, e.StartedAt, e.ReadyAt, e.AutoFractureAt);

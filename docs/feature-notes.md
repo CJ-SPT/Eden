@@ -635,6 +635,8 @@ target's ship and combat state intact. [Festival and Display Launchers](protocol
   together. [Subcapital Micro Jump Field Generator](protocol/navigation.md#subcapital-micro-jump-field-generator)
 - **Drones and information modules.** Supported hulls can control combat, mining and utility drones. Combat drones can
   assist and guard fleetmates. Scanners, probes, salvagers and tractors use their own eligibility and range rules.
+  Moon surveys distinguish ore-bearing moons, empty hits, and misses. Celestials and structures can block a probe's path.
+  [Moon survey probe results](protocol/information.md#moon-survey-probe-results)
   The bound scanner can deactivate deployed probes during setup and restore their state after reconnecting.
   [Scanner probe activity](protocol/information.md#scanner-probe-activity)
   Ship scanners can reveal partial ship fittings in falloff and complete fittings on targetable Upwell structures.

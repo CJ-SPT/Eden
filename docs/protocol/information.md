@@ -2,6 +2,43 @@
 
 [Documentation index](../README.md) / [Protocol index](../protocol.md)
 
+## Moon survey probe results
+
+A launched survey probe uses the ship's position and heading to test global catalog bodies and resident structures.
+The body's center must lie within the probe's catalog range. Results use the nearest surface intersection, so a
+planet, station, or structure can block a moon behind it. An eligible moon yields the same ore composition used
+by refineries. A moon without eligible ore and a non-moon hit both return `OnScanNoMaterials` with the
+hit body's ID. The client displays an empty result for a moon and a message for a non-moon hit.
+
+The result goes to the launching session at the paid deadline, before `OnRemoveMoonProbe`. A miss produces just the
+removal event. Every accepted launch consumes one charge. Docking or leaving the system clears pending surveys.
+
+Survey Probe Launchers I and II (**33270** and **33272**) use their normal high-slot fitting and skill checks.
+The pinned type dogma lists `useMissiles` (**101**) as the default effect and survey charges (**492**) in
+`chargeGroup2` (**605**). Core and expanded scanner launchers use `chargeGroup1` for scanner probes.
+Build **3662168** `inventorycommon/const.py:976,1800` (`1f21e9c7f2aa`) identifies the survey launcher group and Tech I type.
+
+Build **3662168** `ballparkCommon/intersection.py:11–53` (`05c60db4aaf1`) gates global balls by center distance and
+ranks them by distance to the nearer geometric root. `moonscan.py:32–49,140–162` (`fecf9e68003f`) interprets the
+two result events and checks the launch direction. Carbon exposes `isGlobal` and `radius` on the ball, with a
+separate flag for solidity. [Carbon Destiny ball attributes](https://github.com/carbonengine/destiny/blob/main/src/Ball_Blue.cpp)
+
+EVE.js **261108.1** `surveyProbeRuntime.js:314–395,933–956,993–1017` (`0a9ea2c4ca85`) uses the same trajectory
+checks, result types, and result-before-removal order. [CCP Moon Scanning](https://support.eveonline.com/hc/en-us/articles/115005405609-Moon-Scanning) ·
+[EVE University Moon Scanning](https://wiki.eveuniversity.org/Moon_mining#Moon_Scanning)
+
+**Automated validation.** The solution built in 1.26 seconds with zero warnings or errors. The affected filter
+passed 121 cases in 104.62 seconds across probe scanning, moon geometry and extraction, ammunition, pilot fitting,
+the probed wormhole round trip, and the automated exploration activity. The final exact filter passed eight cases
+in 25.04 seconds after a 23.83-second build. `NativeSurveyProbeReportsTheFirstHitAtItsPaidDeadline` uses resident
+fitting and loading with shortened fixture timing. It covers ore, empty moons, a planet occluder, a miss, and
+docking before the deadline. The `MoonSurveyRuleTests` cases cover center range, surface order, and geometric ties.
+
+Both Python policy suites, the catalog access policy, scoped formatting, and local documentation checks passed.
+The repository-wide `Format.ps1 -Check` flagged six ignored NuGet XML files.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
 ## Scanner probe activity
 
 The bound system scanner accepts `SetActivityState(probeIDs, active)` for owned, unexpired probes in the current
