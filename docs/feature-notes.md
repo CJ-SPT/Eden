@@ -387,6 +387,10 @@ Standup fighter gunners can activate the squadron's microwarpdrive, afterburner,
 High GMs can force all native Upwell operating states, set operating and deployment timers, start or cancel unanchoring,
 and change an eligible structure's abandonment deadline. [Structure GM commands](protocol/structures.md#structure-gm-commands)
 
+Refinery managers can use **Add to Calendar** to tell their corporation when a moon chunk will be ready to fracture.
+GM changes to the extraction deadline update the event. Stopping the extraction before readiness cancels it.
+[Corporation calendar events for moon extractions](protocol/structures.md#corporation-calendar-events-for-moon-extractions)
+
 ## Inventory, ships and holds
 
 Inventory displays the saved wear of personally owned frequency and mining crystals through the native crystal damage query.

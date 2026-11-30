@@ -98,7 +98,13 @@ internal sealed class CorporationCalendarStore(WorldDatabase database, TimeProvi
     {
         using var world = Resident.Economy.Begin(TransactionParticipants.None);
         int corporationId = EditorCorporation(world, pilotId);
-        long now = Now;
+        long id = Create(world, pilotId, corporationId, draft, Now);
+        world.Commit();
+        return id;
+    }
+
+    internal static long Create(EconomyTransaction world, long pilotId, int corporationId, CalendarEventDraft draft, long now)
+    {
         var value = CalendarRules.Check(draft, now);
         long id = world.Next("WorldCalendarEvent");
         CalendarEvent entry = new(id, corporationId, value.Time, value.DurationMinutes, value.Title, value.Important, false, now);
@@ -106,8 +112,46 @@ internal sealed class CorporationCalendarStore(WorldDatabase database, TimeProvi
         saved.Write(new(entry, pilotId, value.Description, [new(pilotId, CalendarResponse.Accepted)]));
         world.Add(saved);
         Notify(world, corporationId, CalendarChangeKind.Created, entry, entry.Time);
-        world.Commit();
         return id;
+    }
+
+    private static (SavedCorporationCalendarEvent Row, CorporationCalendarEntry Entry)? LinkedEvent(
+        WorldAction world,
+        int corporationId,
+        long? eventId
+    )
+    {
+        if (
+            eventId is not long id
+            || world.Set<SavedCorporationCalendarEvent>().Find(id) is not { } row
+            || row.CorporationId != corporationId
+        )
+        {
+            return null;
+        }
+        var entry = row.Read();
+        return entry.Event.Deleted ? null : (row, entry);
+    }
+
+    internal static long? ActiveEventId(WorldAction world, int corporationId, long? eventId) =>
+        LinkedEvent(world, corporationId, eventId)?.Row.Id;
+
+    internal static void CancelLinked(WorldAction world, int corporationId, long? eventId, long now)
+    {
+        if (LinkedEvent(world, corporationId, eventId) is { } linked)
+        {
+            Cancel(world, linked.Row, linked.Entry, now);
+        }
+    }
+
+    internal static void RescheduleLinked(WorldAction world, int corporationId, long? eventId, long time, long now)
+    {
+        if (LinkedEvent(world, corporationId, eventId) is { } linked && linked.Entry.Event.Time != time)
+        {
+            var before = linked.Entry;
+            var entry = before.Event with { Time = time, Modified = Math.Max(now, before.Event.Modified + 1) };
+            Edit(world, linked.Row, before, entry, before.Description);
+        }
     }
 
     public void Edit(long pilotId, long eventId, long oldTime, CalendarEventDraft draft)
@@ -123,13 +167,25 @@ internal sealed class CorporationCalendarStore(WorldDatabase database, TimeProvi
         {
             return;
         }
+        Edit(world, row, before, entry, value.Description);
+        world.Commit();
+    }
+
+    private static void Edit(
+        WorldAction world,
+        SavedCorporationCalendarEvent row,
+        CorporationCalendarEntry before,
+        CalendarEvent entry,
+        string description
+    )
+    {
+        long oldTime = before.Event.Time;
         var attendance =
             oldTime == entry.Time
                 ? before.Attendance
                 : before.Attendance.Select(a => a with { Response = CalendarRules.AfterReschedule(a.Response) }).ToArray();
-        row.Write(before with { Event = entry, Description = value.Description, Attendance = attendance });
-        Notify(world, corporationId, CalendarChangeKind.Edited, entry, oldTime);
-        world.Commit();
+        row.Write(before with { Event = entry, Description = description, Attendance = attendance });
+        Notify(world, row.CorporationId, CalendarChangeKind.Edited, entry, oldTime);
     }
 
     public void Respond(long pilotId, long eventId, long ownerId, CalendarResponse response)
@@ -159,7 +215,7 @@ internal sealed class CorporationCalendarStore(WorldDatabase database, TimeProvi
     public void Delete(long pilotId, long eventId, long ownerId)
     {
         using var world = Resident.Economy.Begin(TransactionParticipants.None);
-        int corporationId = EditorCorporation(world, pilotId);
+        EditorCorporation(world, pilotId);
         var row = Visible(world, pilotId, eventId, ownerId);
         var before = row.Read();
         if (before.Event.Deleted)
@@ -168,9 +224,14 @@ internal sealed class CorporationCalendarStore(WorldDatabase database, TimeProvi
         }
         long now = Now;
         CalendarRules.CheckMutable(before.Event, now);
+        Cancel(world, row, before, now);
+        world.Commit();
+    }
+
+    private static void Cancel(WorldAction world, SavedCorporationCalendarEvent row, CorporationCalendarEntry before, long now)
+    {
         var entry = before.Event with { Deleted = true, Modified = Math.Max(now, before.Event.Modified + 1) };
         row.Write(before with { Event = entry });
-        Notify(world, corporationId, CalendarChangeKind.Cancelled, entry, entry.Time);
-        world.Commit();
+        Notify(world, row.CorporationId, CalendarChangeKind.Cancelled, entry, entry.Time);
     }
 }

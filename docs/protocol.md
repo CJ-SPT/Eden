@@ -1076,6 +1076,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Structure compression and gas decompression](protocol/structures.md#structure-compression-and-gas-decompression--november-11-2026)
 - [Correct moon ore identities](protocol/structures.md#correct-moon-ore-identities--november-16-2026)
 - [Native refinery setup calls](protocol/structures.md#native-refinery-setup-calls--november-16-2026)
+- [Corporation calendar events for moon extractions](protocol/structures.md#corporation-calendar-events-for-moon-extractions)
 - [Native anchor configuration container](protocol/structures.md#native-anchor-configuration-container--november-16-2026)
 - [Anchored structure scene publication](protocol/structures.md#anchored-structure-scene-publication--november-16-2026)
 

@@ -15,14 +15,17 @@ public sealed record MoonExtraction(
     long StartedAt,
     long ReadyAt,
     long AutoFractureAt
-);
+)
+{
+    public long? CalendarEventId { get; init; }
+}
 
 public interface IMoonExtractions
 {
     MoonExtraction? Current(long pilotId, long structureId);
     IReadOnlyList<MoonExtraction> CorporationExtractions(long pilotId, int corporationId);
     IReadOnlyList<MoonOreShare> Resources(long pilotId, long structureId);
-    MoonExtraction Start(long pilotId, long structureId, long seconds);
+    MoonExtraction Start(long pilotId, long structureId, long seconds, bool addToCalendar = false);
     void Cancel(long pilotId, long structureId);
     void Fracture(long pilotId, long structureId);
     IReadOnlyList<MoonMiningObserver> Observers(long pilotId);

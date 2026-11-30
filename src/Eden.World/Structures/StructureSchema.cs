@@ -43,6 +43,20 @@ internal static class StructureSchema
         model.Entity<Ship>().Ignore(s => s.DockedLocationId);
     }
 
+    internal const int MoonCalendarVersion = 251;
+
+    internal static void UpgradeMoonCalendar(WorldDbContext world)
+    {
+        if (
+            !world
+                .Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('WorldMoonExtraction')")
+                .Contains("CalendarEventId")
+        )
+        {
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldMoonExtraction ADD COLUMN CalendarEventId INTEGER");
+        }
+    }
+
     internal static void Upgrade(WorldDbContext world)
     {
         world.Database.ExecuteSqlRaw(
@@ -121,7 +135,7 @@ internal static class StructureSchema
                 Id INTEGER PRIMARY KEY AUTOINCREMENT, StructureId INTEGER NOT NULL, MoonId INTEGER NOT NULL,
                 SystemId INTEGER NOT NULL, CorporationId INTEGER NOT NULL, StartedAt INTEGER NOT NULL,
                 ReadyAt INTEGER NOT NULL, AutoFractureAt INTEGER NOT NULL, FracturedAt INTEGER, FieldExpiresAt INTEGER,
-                Ended INTEGER NOT NULL, Composition TEXT NOT NULL);
+                CalendarEventId INTEGER, Ended INTEGER NOT NULL, Composition TEXT NOT NULL);
             CREATE UNIQUE INDEX IF NOT EXISTS IX_WorldMoonExtraction_StructureId_Ended
                 ON WorldMoonExtraction(StructureId,Ended) WHERE Ended = 0;
             CREATE INDEX IF NOT EXISTS IX_WorldMoonExtraction_SystemId_AutoFractureAt

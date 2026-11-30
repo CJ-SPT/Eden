@@ -2,6 +2,42 @@
 
 [Protocol index](../protocol.md) Â· [Documentation index](../README.md)
 
+## Corporation calendar events for moon extractions
+
+The refinery scheduler's **Add to Calendar** checkbox creates a corporation event at the exact time the moon chunk
+becomes ready to fracture. The event uses the standard corporation calendar, records the scheduler as its creator and
+names the refinery in its description. The extraction manager can schedule the linked event through the refinery's
+existing permissions. Communications Officers retain the standard calendar controls, including the ability to change a
+gathering time separately from the extraction timer.
+[CCP refinery and moon mining overview](https://www.eveonline.com/es/news/view/the-goo-must-flow-everything-about-refineries-and-moon-mining)
+
+In pinned build **3662168**, `schedulingSvc.py:35–57` reads `(extraction, eventID)` and sends
+`StartNewExtraction(structureID, durationSeconds, addToCalendar)`. `scheduling.py:105–123,158–177,233–245` supplies the
+checkbox and reads the link after `OnMoonExtractionUpdate`. Source SHA-256 prefixes are `75ab473385eb` and `dec55d013130`.
+Local EVE.js **261108.1**, `services/structure/moonExtractionsService.js:1115–1130,1176–1244` (SHA-256 prefix
+`b1661be2d68e`), uses the same tuple and assigns a positive ID for opt-in. Eden returns the ID from its corporation
+calendar. The scheduler receives `(None, None)` when idle and `(extraction, 0)` for an extraction without an active event.
+
+Schema **251** persists the link. The resident owner commits the extraction, event and corporation notifications together.
+Explicit cancellation, an interrupted drill or refinery departure before readiness cancels the linked event. A GM change
+to the ready time updates the event time and follows the calendar's existing attendance reset rules. Fracture preserves
+the calendar history. Upgraded extractions and starts with the checkbox cleared carry no link.
+
+**Automated validation.** On `5ed3ddf6` plus the change, the two exact methods
+`NativeMoonExtractionSchedulesAndCancelsALinkedCorporationCalendarEventAcrossReopen` and
+`Version250MoonExtractionsKeepTheirDeadlineAndHaveNoCalendarEventAfterUpgrade` in `MoonExtractionTests`
+passed in 13.87 seconds of runner time. They exercise native role checks, duplicate starts, opt-out, checkpoint and
+reopen, GM rescheduling, cancellation and schema upgrade. The focused selection for moon extraction, corporation and
+personal calendar calls, structure lifecycle and GM controls, world migration and resident bot refinery setup passed
+88 cases in 92.83 seconds of runner time. After adding the resident-only creation guard, `MoonExtractionTests`,
+`CorporationCalendarTests` and `StructureControlTests` passed all 14 cases in 26.92 seconds of runner time.
+The solution build and source formatting passed. `Format.ps1 -Check` reported six ignored Roslyn dependency XML files.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Start an extraction with **Add to Calendar** selected and compare the corporation event
+time with the refinery's chunk-ready time.
+
 ## Corporation default reinforcement hour
 
 The CEO and Directors can set their corporation's default UTC reinforcement hour in Structure Browser.
@@ -1810,7 +1846,7 @@ The C# changes are independent implementations; EVE.js source was not copied.
 | `dogmaIM.Activate` / `Deactivate` with effect `online` | Uses the controlled structure identity; the real docked ship remains the saved active ship. Explicit `SetModuleOnline` / `TakeModuleOffline` share the same effect and attribute notifications. |
 | `GetAllInfo`, hull/module `ItemGetInfo`, `GetShipConfiguration` | Primes installed corporation-owned services, online effects, actual CPU/power load and the adjusted hourly fuel amount used by the native scheduler. |
 | Service and hangar-state updates | Sends native `OnStructureServiceChanged(structureID)` and `OnHangarViewStateUpdated(structureID, state)`. A scoped monitor updates docked timer/power changes and returns immediately before pilot selection. |
-| Moon resource, extraction, schedule and cancel reads | Existing RPCs match the native planner; the extended resident setup flow now exercises them after onlining a Standup Moon Drill. Existing extraction tests cover saved deadlines, fracture and expiry. Calendar creation and moving chunk visuals remain unimplemented. |
+| Moon resource, extraction, schedule and cancel reads | Existing RPCs match the native planner. The extended resident setup flow exercises them after onlining a Standup Moon Drill. Existing extraction tests cover saved deadlines, fracture and expiry. A later milestone added [linked calendar creation](#corporation-calendar-events-for-moon-extractions). Moving chunk visuals remain open. |
 
 The locator fixture now includes the pinned hull graphics and directional-locator records exported from catalog build
 **3662168**. Its exporter remains read-only. New gameplay state uses the resident structure/inventory owner and existing

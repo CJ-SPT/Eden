@@ -9,6 +9,7 @@ using Eden.Gameplay.Characters;
 using Eden.Gameplay.Industry;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Structures;
+using Eden.World.Calendar;
 using Eden.World.Catalog;
 using Eden.World.Combat;
 using Eden.World.Inventory;
@@ -161,6 +162,10 @@ internal static class StructureDeparture
         foreach (var extraction in world.Filter<SavedMoonExtraction>(e => e.StructureId == structure.Id && !e.Ended))
         {
             extraction.Ended = true;
+            if (now < extraction.ReadyAt)
+            {
+                CorporationCalendarStore.CancelLinked(world, extraction.CorporationId, extraction.CalendarEventId, now);
+            }
         }
         if (!destroyed)
         {

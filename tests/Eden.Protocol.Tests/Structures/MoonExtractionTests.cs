@@ -14,7 +14,7 @@ using Client = Eden.Protocol.Tests.PilotSessions.CourierServiceTests.Client;
 
 namespace Eden.Protocol.Tests.Structures;
 
-public sealed class MoonExtractionTests
+public sealed partial class MoonExtractionTests
 {
     private const int Athanor = 35835;
     private const int StandupMoonDrill = 45009;
