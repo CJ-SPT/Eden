@@ -134,7 +134,7 @@ internal static partial class NpcDamagePersistence
                 loot
             );
             PilotInteractionHistoryStore.FactionLoss(world, catalog, pilot, npc, attributes, now);
-            long originalCents = NpcBountyRules.BaseCents(npc.Role, attributes);
+            long originalCents = NpcBountyCatalog.BaseCents(catalog, npc.TypeId, npc.CorporationId, npc.Role, attributes, npc.AnchorKind);
             long cents = world.Set<SavedCharacterDeletion>().Find(pilot.Id)?.DeletedAt is null
                 ? WorldTuningRules.Reward(originalCents, world.Settings.Rewards.BountyMultiplier)
                 : 0;

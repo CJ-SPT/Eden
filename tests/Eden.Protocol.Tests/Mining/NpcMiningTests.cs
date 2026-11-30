@@ -6,6 +6,7 @@ using Eden.Data.World.Combat.Npcs;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Loot;
 using Eden.Data.World.Mining;
+using Eden.Data.World.Skills;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Flight;
@@ -513,24 +514,26 @@ public sealed partial class NpcMiningTests
         Prepare(db);
         var miner = Read(db, clock.Now)[0];
         clock.AdvanceWallTime(TimeSpan.FromTicks(MiningDue(db) - clock.Now));
-        Read(db, clock.Now);
+        Assert.Equal(0, Read(db, clock.Now).Single(npc => npc.Id == miner.Id).BountyCents);
         using (WorldDbContext world = new(db.Path))
         using (CatalogDbContext catalog = new(new WorldDatabase(db.Path).CatalogPath))
         using (var transaction = world.Database.BeginTransaction())
         {
             var npc = world.Set<WorldNpc>().Find(miner.Id)!;
+            var attributes = PilotFittingStore.ReadAttributes(catalog, npc.TypeId);
+            Assert.True(attributes[DogmaAttributeId.EntityKillBounty] > 0);
             var result = NpcDamagePersistence.Apply(
                 world,
                 catalog,
                 npc,
                 world.Pilots.Find(PilotId)!,
                 ShipId,
-                PilotFittingStore.ReadAttributes(catalog, npc.TypeId),
+                attributes,
                 new(1e9, 0, 0, 0),
                 clock.Now
             );
             Assert.True(result.Destroyed);
-            Assert.NotNull(result.Reward);
+            Assert.Null(result.Reward);
             world.SaveChanges();
             transaction.Commit();
         }
@@ -543,6 +546,9 @@ public sealed partial class NpcMiningTests
         Assert.Equal(160, Assert.Single(saved.Set<OwnedItem>().Where(i => i.LocationId == wreck.Id)).Quantity);
         Assert.Equal(0, saved.Set<WorldNpcMiningCargo>().Single(c => c.NpcId == miner.Id).Quantity);
         Assert.Empty(saved.Set<PendingSecurityReward>());
+        Assert.Empty(saved.Set<NpcBounty>());
+        Assert.Empty(saved.Set<SavedActivityRewardTick>());
+        Assert.Equal(0, saved.Set<SavedFreeSkillPoints>().Sum(points => points.Points));
     }
 
     [Theory]

@@ -234,7 +234,9 @@ internal static partial class NpcDamagePersistence
             {
                 PilotInteractionHistoryStore.FactionLoss(world, catalog, pilot, npc, attributes, now);
             }
-            long originalCents = militiaMission ? 0 : NpcBountyRules.BaseCents(npc.Role, attributes);
+            long originalCents = militiaMission
+                ? 0
+                : NpcBountyCatalog.BaseCents(catalog, npc.TypeId, npc.CorporationId, npc.Role, attributes, npc.AnchorKind);
             decimal multiplier =
                 world.Settings.Rewards.BountyMultiplier
                 * IncursionSystemEffectStore.Bounties(LiveWorld.Find(world.WorldPath), npc.SystemId, now);

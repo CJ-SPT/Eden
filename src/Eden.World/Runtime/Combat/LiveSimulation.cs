@@ -786,7 +786,7 @@ internal sealed partial class LiveCombatRuntime
                 AnchorKind = npc.AnchorKind,
                 AnchorId = npc.AnchorId,
                 StandingThresholds = npc.StandingThresholds,
-                BountyCents = WorldTuningRules.Reward(NpcBountyRules.BaseCents(npc.Role, npc.Attributes, npc.AnchorKind), bountyMultiplier),
+                BountyCents = WorldTuningRules.Reward(npc.BaseBountyCents, bountyMultiplier),
             };
             contacts.Add(contact);
             if (motionStamped)

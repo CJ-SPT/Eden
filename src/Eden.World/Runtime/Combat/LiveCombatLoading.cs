@@ -187,6 +187,14 @@ internal sealed partial class LiveCombatRuntime
                     _ => long.MaxValue,
                 },
             RequiresMissionDamageSettlement = PilotMissionStore.RequiresMissionDamageSettlement(world, catalog, npc),
+            BaseBountyCents = NpcBountyCatalog.BaseCents(
+                catalog,
+                npc.TypeId,
+                npc.CorporationId,
+                npc.Role,
+                profile.Attributes,
+                npc.AnchorKind
+            ),
             StandingThresholds = profile.StandingThresholds,
             MissileRange = missileRange,
             RepairProfile = NpcRepairRules.Profile(attributes),

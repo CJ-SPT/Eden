@@ -208,6 +208,38 @@ scoped CSharpier, line width, and documentation links passed.
 **Optional maintainer checks.** Kill two different bounty NPC types in one system and inspect the wallet journal
 tooltip for the resulting payout.
 
+### NPC bounty eligibility by owner
+
+NPC display and settlement read the same owner-specific base bounty. On a type with an `entityBounty` component,
+the base attribute 481 is multiplied by the NPC's listed owner rate. An owner absent from that component yields zero.
+Types without the component keep their usual role-based bounty. The configured world and Incursion rates continue
+to apply to the resolved base before payout, fleet splitting, and activity SP calculations.
+
+The pinned catalog lists a 50,000 ISK type bounty for the mining Venture (type 42533). Its bounty owner map
+omits the empire mining corporations Eden seeds. Their mining hulls have no bounty and yield their usual wreck and
+standing consequences. The owner-multiplier lookup adds no saved world fields.
+
+Build **3662168** `npcs/client/components/entity_bounty.py` lines 26–35 reads the actual slim-item `ownerID`
+and the typed catalog component (SHA-256 prefix `9e7a380e4c42`). Eden's slim row uses the NPC's corporation ID.
+EVE.js **261108.1** `npcPresentation.js` lines 199–224 reads the authored amount or dogma fallback (prefix
+`2330911cf930`). The pinned component supplies the owner rule. [EVE University NPC mining operations](https://wiki.eveuniversity.org/NPC_Mining_Operations)
+
+**Automated validation.** The exact filter for `NativeNpcBountyUsesItsActualOwnerForDisplayAndSettlement`,
+`KillsTransferHarvestedOreToWreckAndLoseOnlyCorporationStanding`, and `KillRewardsUseRoleAndActualCorporation`
+passed all 13 cases in 15.81 seconds. They cover component absence, a fractional owner rate, an unlisted owner,
+AddBalls and SetState slim rows, deferred and immediate ISK and skill points, and empire mining wreck cargo and standing.
+
+The affected filter passed 192 cases in 113.15 seconds with zero failures or skips. It covered NPC population, mining,
+bounty and skill-point rewards, encounters, scene reads, catalog sharing, Incursion effects, world tuning, and the
+exact warmed contact and fleet bounty cases. The solution built without warnings or errors in 0.70 seconds.
+The Python catalog and formatting suites (8 and 9 cases), catalog runtime policy, .NET style, scoped CSharpier,
+line width, and documentation links passed. The repository-wide formatter reported six ignored NuGet XML files under
+`.artifacts`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Compare the Selected Item bounty for an empire mining NPC and an eligible pirate.
+
 ## Aggression box indicators — November 15, 2026
 
 The maintainer reported intermittent aggression boxes while mission NPCs were firing. Two outbound paths omitted the offensive
@@ -764,7 +796,7 @@ A paid offensive action alerts the operation in the same transaction as the atta
 
 Response weapons use the existing turret/missile combat paths. New behavior effects **6743–6745, 6746, 6754, 6755 and 6757** admit catalog webs, disruption/scrambling, guidance disruption, painting, dampening and ECM. Guidance disruption changes loaded missile velocity, lifetime, explosion radius and explosion velocity without modifying turrets. The Crucifier's declared tracking effect has no exported static tracking strength, so no replacement strength is invented. Logistics uses effects **6741/6742** and attributes **2491–2498** for range, falloff, duration and capacitor, together with catalog repair amount. It repairs missing fleet health, respects falloff and capacitor, and cannot pay/heal the same cycle twice.
 
-Destroyed civilian miners/haulers pay their catalog bounty without pirate security rewards. Harvested cargo moves to the catalog wreck exactly once. Mining-fleet kills apply the guide's **0.0667% corporation standing loss**, without applying the type's legacy faction-loss attribute. Haulers may also drop their owning corporation's catalog strong box: Eden uses a stable **50% identity roll**, since neither a probability nor a strong-box contents table is available in the supplied reference/export. Opening the sealed boxes, combat probing of escaped fleets, remote-assister aggression and friendly-player logistics remain future work. This implements the mining/haul/escape/response loop rather than the complete retail behavior graph or player support/probe systems.
+Destroyed civilian miners and haulers use catalog bounty eligibility for their owner. They grant no pirate security rewards. Harvested cargo moves to the catalog wreck exactly once. Mining-fleet kills apply the guide's **0.0667% corporation standing loss**, without applying the type's legacy faction-loss attribute. Haulers may also drop their owning corporation's catalog strong box: Eden uses a stable **50% identity roll**, since neither a probability nor a strong-box contents table is available in the supplied reference/export. Opening the sealed boxes, combat probing of escaped fleets, remote-assister aggression and friendly-player logistics remain future work. This implements the mining/haul/escape/response loop rather than the complete retail behavior graph or player support/probe systems.
 
 Persistence adds `WorldNpcMiningOperation`, `WorldNpcMiningMember` and `WorldNpcMiningCargo`. Schema **84** retains the concurrently published saved-fitting schema. Mining table creation is idempotent on every open, including saves already upgraded to 84 by that feature before mining was installed. Per-member cycle, capacitor, transit, support and cargo state survive reopen; existing worlds need no reset. Mining alerts use the transactional combat fallback so resident and SQL combat preserve the same payment/alert ordering.
 

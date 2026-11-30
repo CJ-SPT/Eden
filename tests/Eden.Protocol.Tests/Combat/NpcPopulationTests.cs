@@ -4,6 +4,7 @@ using Eden.Data.World.Combat.Npcs;
 using Eden.Data.World.Skills;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Dogma;
+using Eden.Protocol.Tests.Persistence;
 using Eden.World.Catalog;
 using Eden.World.Combat;
 using Eden.World.Combat.Npcs;
@@ -148,12 +149,14 @@ public sealed class NpcPopulationTests
     [InlineData(NpcRole.Customs, false, true)]
     public void KillRewardsUseRoleAndActualCorporation(NpcRole role, bool rewarded, bool resident)
     {
-        using TestWorld db = new(liveWorld: resident);
+        using TestWorld db = new();
         Prepare(db, role);
+        WorldTuningTests.Activate(db, settings => settings with { Rewards = settings.Rewards with { BountyTickSeconds = 0 } });
         using (CatalogDbContext catalog = new(new WorldDatabase(db.Path).CatalogPath, writable: true))
         {
             catalog.Database.ExecuteSqlRaw("INSERT INTO SourceRecord VALUES ('client/types','30381','{{\"wreckTypeID\":26557}}')");
         }
+        using var live = resident ? new LiveWorld(new(db.Path), TimeProvider.System) : null;
         using Eden.World.Runtime.Economy.WorldActionScope transaction = new(new(db.Path));
         var world = transaction.World;
         using CatalogDbContext lookup = new(new WorldDatabase(db.Path).CatalogPath);
