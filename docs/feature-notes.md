@@ -419,6 +419,8 @@ Vacant hulls can be bumped, and boarding uses their resulting position and veloc
 [Vacant hull collisions](protocol/navigation.md#vacant-hull-collisions)
 Directional scan follows the hull's current drift after ejection or a collision.
 [Directional scans follow vacant hull drift](protocol/information.md#directional-scans-follow-vacant-hull-drift)
+Lock a vacant hull to scan its cargo or fitting. The scan uses the hull's current range when the cycle finishes.
+[Targeted scans of vacant hulls](protocol/information.md#targeted-scans-of-vacant-hulls)
 Movement commands and cloak proximity checks also use the current position of a drifting hull.
 [Current vacant hull positions](protocol/navigation.md#current-vacant-hull-positions-for-movement-and-cloaking)
 

@@ -758,6 +758,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Information modules and salvage
 
+- [Targeted scans of vacant hulls](protocol/information.md#targeted-scans-of-vacant-hulls)
 - [Directional scans follow vacant hull drift](protocol/information.md#directional-scans-follow-vacant-hull-drift)
 - [Directional scans for deployed cargo](protocol/information.md#directional-scans-for-deployed-cargo)
 - [Lost probe reconnection](protocol/information.md#lost-probe-reconnection)

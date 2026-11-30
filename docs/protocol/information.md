@@ -2,6 +2,40 @@
 
 [Documentation index](../README.md) / [Protocol index](../protocol.md)
 
+## Targeted scans of vacant hulls
+
+Cargo and ship scanners accept a completed lock on a visible, unpiloted hull in the same system.
+Both measure surface range from the hull's current motion anchor at activation and at the paid deadline.
+A hull that drifts out of the module's range before completion yields no result and the scanner keeps its paid cooldown.
+Cargo scans apply the hull's catalog resistance and report its holds using the existing container disclosure rules.
+Ship scans sample the hull's fitted items using the normal falloff rules and report the saved capacitor charge using
+the unpiloted hull's catalog capacity and recharge rate. The result goes to the pilot who started the scan.
+
+Build **3662168** `godma.py:2052–2075` (`3c95f8e99668`) binds `Activate(moduleID, effectName, targetID, repeat)`.
+`shipUI.py:1060–1079` (`e3e6aa0a13bc`) receives `OnCargoScanComplete(targetID, rows)` and
+`OnShipScanCompleted(targetID, capacitorCharge, capacitorCapacity, rows)`. `shipscan.py:49–88,193–216`
+(`27358550b63e`) interprets rows as type and quantity pairs. The build catalog gives Crane type **12729** a
+`cargoScanResistance` of **1.0** and Ship Scanner I type **443** an optimal of **50 km** and a falloff of **30 km**.
+
+EVE.js **261108.1** `scannerModuleRuntime.js:431–584` (`1f5ddd4448f6`) checks the target ID, completed lock and
+current surface range. `moduleRuntimeCallbacks.js:805–908` (`60ed639a267d`) reads inventory by hull ID and sends the
+result to the activating session. Its ejection path keeps the hull entity and writes its capacitor condition during
+space persistence. Eden uses its catalog hull attributes for vacant ships. The exact retail capacitor modifiers after
+ejection remain unverified. [EVE University cargo scanning](https://wiki.eveuniversity.org/Cargo_scanning) ·
+[EVE University ship scanning](https://wiki.eveuniversity.org/Ship_scanning) ·
+[CCP Retribution patch notes](https://www.eveonline.com/news/view/patch-notes-for-retribution-1)
+
+**Automated validation.** The exact method filter passed five cases in 17.87 seconds after a 15.33-second build.
+`NativeScannerReportsTheLockedEjectedHullOnlyToTheOperator` verifies native results, saved capacitor charge and privacy
+at the paid deadline. `LockedVacantHullDriftingOutOfRangePreventsScanDisclosureAndFurtherPayment` verifies the range
+boundary for both scanners, and `VacantBlockadeRunnerRetainsCargoScanImmunityWithoutChargingTheScanner` verifies immunity
+before payment. The solution built in 0.90 seconds with zero warnings or errors. The affected `Information`,
+`Persistence.SpaceBoardingTests`, `PilotSessions.SpaceBoardingTests`, and `Targeting.TargetingTests` filter passed all
+134 cases in 108.70 seconds. Both Python suites, the catalog access policy, scoped formatting, and line-width checks
+passed. The root `Format.ps1 -Check` flagged six ignored NuGet XML files under `.artifacts`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
 ## Directional scans follow vacant hull drift
 
 Directional scan tests a vacant hull against the cone and range at the time of the scan. It samples the same

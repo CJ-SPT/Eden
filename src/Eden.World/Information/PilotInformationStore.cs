@@ -4,6 +4,7 @@ using Eden.Data.World.Characters;
 using Eden.Data.World.Combat;
 using Eden.Data.World.Combat.Npcs;
 using Eden.Data.World.Contracts;
+using Eden.Data.World.Docking;
 using Eden.Data.World.Drones;
 using Eden.Data.World.Fittings;
 using Eden.Data.World.Information;
@@ -14,6 +15,7 @@ using Eden.Data.World.Structures;
 using Eden.Gameplay.Agents;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Contracts;
+using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Fleets;
 using Eden.Gameplay.Flight;
@@ -26,6 +28,7 @@ using Eden.World.Agents;
 using Eden.World.Catalog;
 using Eden.World.Combat;
 using Eden.World.Combat.Npcs;
+using Eden.World.Docking;
 using Eden.World.Fittings;
 using Eden.World.Inventory;
 using Eden.World.Loot;
@@ -184,7 +187,7 @@ internal sealed partial class PilotInformationStore(
     private bool CanTractor(WorldAction world, Pilot pilot, WorldWreck wreck, long now) =>
         SpaceLootRights.CanTake(world, pilot, wreck.SystemId, new(wreck.OwnerId, wreck.CorporationId, wreck.Abandoned), now, fleets);
 
-    private (double Accuracy, SavedStructure? Structure) CheckTarget(
+    private (double Accuracy, Pilot? Pilot, VacantShipContact? Vacant, SavedStructure? Structure) CheckTarget(
         WorldAction world,
         CatalogDbContext catalog,
         Pilot pilot,
@@ -197,6 +200,7 @@ internal sealed partial class PilotInformationStore(
         SpacePosition targetPosition;
         double radius;
         Pilot? scannedPilot = null;
+        VacantShipContact? scannedVacant = null;
         int? scannedNpcType = null;
         SavedStructure? scannedStructure = null;
         if (module.Effect is DogmaEffect.TractorBeam or DogmaEffect.Salvaging)
@@ -250,6 +254,17 @@ internal sealed partial class PilotInformationStore(
             scannedPilot = target;
         }
         else if (
+            world.Set<SavedVacantShip>().Find(targetId) is { } vacant
+            && vacant.SystemId == system
+            && world.Set<ShipLoss>().Find(targetId) is null
+            && VacantShipMotion.ReadAnchor(world, catalog, vacant) is { } anchor
+        )
+        {
+            targetPosition = anchor.PositionAt(now);
+            radius = anchor.Contact.Flight.ShipRadius;
+            scannedVacant = anchor.Contact;
+        }
+        else if (
             module.Effect == DogmaEffect.CargoScan
             && world.Set<WorldWreck>().Find(targetId) is { } container
             && container.SystemId == system
@@ -301,6 +316,7 @@ internal sealed partial class PilotInformationStore(
         {
             var attributes =
                 scannedPilot is not null ? PilotFittingStore.ShipAttributes(world, catalog, scannedPilot, includeIncursion: false)
+                : scannedVacant is not null ? catalog.FittingAttributes(scannedVacant.TypeId)
                 : scannedNpcType is int type ? catalog.FittingAttributes(type)
                 : null;
             if (InformationRules.CargoScanImmune(attributes))
@@ -308,7 +324,7 @@ internal sealed partial class PilotInformationStore(
                 throw new InvalidDataException("The target ship is immune to cargo scanning.");
             }
         }
-        return (accuracy, scannedStructure);
+        return (accuracy, scannedPilot, scannedVacant, scannedStructure);
     }
 
     public InformationCompletion Complete(long pilotId, long moduleId, long expectedReadyAt, long now)
@@ -366,7 +382,7 @@ internal sealed partial class PilotInformationStore(
         InformationCompletion result = new();
         if (saved.Effect is DogmaEffect.CargoScan or DogmaEffect.ShipScan)
         {
-            var (accuracy, structure) = CheckTarget(world, catalog, pilot, saved.TargetId, module, now);
+            var (accuracy, target, vacant, structure) = CheckTarget(world, catalog, pilot, saved.TargetId, module, now);
             if (saved.Effect == DogmaEffect.CargoScan)
             {
                 var cargo = world
@@ -392,38 +408,26 @@ internal sealed partial class PilotInformationStore(
             {
                 result = new(Ship: ReadStructureScan(world, catalog, structure, now));
             }
+            else if (target is not null)
+            {
+                var attributes = PilotFittingStore.ShipAttributes(world, catalog, target);
+                result = new(Ship: ReadShipScan(world, saved.TargetId, target.Id, attributes, accuracy, now));
+            }
+            else if (vacant is not null)
+            {
+                var attributes = catalog.FittingAttributes(vacant.TypeId);
+                result = new(Ship: ReadShipScan(world, vacant.Id, vacant.OwnerId, attributes, accuracy, now));
+            }
             else
             {
-                if (world.Filter<Pilot>(p => p.ActiveShipId == saved.TargetId).SingleOrDefault() is { } target)
-                {
-                    var values = PilotFittingStore.ShipAttributes(world, catalog, target);
-                    var hardware = world
-                        .FittedItems(target.Id, saved.TargetId)
-                        .OrderBy(i => i.FlagId)
-                        .Where(i => accuracy >= 1 || (shipScanRandom ?? Random.Shared).NextDouble() < accuracy)
-                        .GroupBy(i => i.TypeId)
-                        .Select(group => new ScanItem(group.Key, group.Sum(item => item.Quantity)))
-                        .ToArray();
-                    result = new(
-                        new(
-                            saved.TargetId,
-                            ShipResources.Capacitor(world, saved.TargetId, values, now),
-                            values.GetValueOrDefault(DogmaAttributeId.CapacitorCapacity),
-                            hardware
-                        )
-                    );
-                }
-                else
-                {
-                    var npc = world.Set<WorldNpc>().Find(saved.TargetId)!;
-                    var values = PlayerEwarStore.NpcAttributes(world, npc.Id, _npcs.Read(catalog, npc.TypeId).Attributes);
-                    var energy = NpcCapacitorRules.Read(
-                        NpcCapacitorRules.Profile(values),
-                        world.Set<WorldNpcEnergy>().Find(npc.Id)?.State(),
-                        now
-                    );
-                    result = new(new(npc.Id, energy.Charge, energy.Capacity, []));
-                }
+                var npc = world.Set<WorldNpc>().Find(saved.TargetId)!;
+                var values = PlayerEwarStore.NpcAttributes(world, npc.Id, _npcs.Read(catalog, npc.TypeId).Attributes);
+                var energy = NpcCapacitorRules.Read(
+                    NpcCapacitorRules.Profile(values),
+                    world.Set<WorldNpcEnergy>().Find(npc.Id)?.State(),
+                    now
+                );
+                result = new(Ship: new(npc.Id, energy.Charge, energy.Capacity, []));
             }
         }
         if (saved.Effect == DogmaEffect.Salvaging)
@@ -482,6 +486,30 @@ internal sealed partial class PilotInformationStore(
             ))
             .ToArray();
         return cargo.Length == 0 ? null : cargo;
+    }
+
+    private ShipScan ReadShipScan(
+        WorldAction world,
+        long shipId,
+        long ownerId,
+        IReadOnlyDictionary<DogmaAttributeId, double> attributes,
+        double accuracy,
+        long now
+    )
+    {
+        var hardware = world
+            .FittedItems(ownerId, shipId)
+            .OrderBy(i => i.FlagId)
+            .Where(i => accuracy >= 1 || (shipScanRandom ?? Random.Shared).NextDouble() < accuracy)
+            .GroupBy(i => i.TypeId)
+            .Select(group => new ScanItem(group.Key, group.Sum(item => item.Quantity)))
+            .ToArray();
+        return new(
+            shipId,
+            ShipResources.Capacitor(world, shipId, attributes, now),
+            attributes.GetValueOrDefault(DogmaAttributeId.CapacitorCapacity),
+            hardware
+        );
     }
 
     private static ShipScan ReadStructureScan(WorldAction world, CatalogDbContext catalog, SavedStructure structure, long now)
