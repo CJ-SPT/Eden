@@ -7,6 +7,7 @@ namespace Eden.Protocol.Exploration;
 
 internal static class ProbeScanningWire
 {
+    internal const int InactiveState = 0;
     internal const int IdleState = 1;
     private const int ScanningState = 4;
 
@@ -122,6 +123,34 @@ internal static class ProbeScanningWire
 
     internal static Dictionary<long, object?> Scanning(ProbeScan scan) =>
         scan.Probes.ToDictionary(p => p.Id, p => (object?)Probe(p, ScanningState));
+
+    internal static BlueInstance CombatResult(CombatProbeScanResult result)
+    {
+        bool group = result.Certainty >= ProbeScanRules.GroupThreshold;
+        bool type = result.Certainty >= ProbeScanRules.NameThreshold;
+        bool perfect = result.Certainty >= 1;
+        var contact = result.Contact;
+        return new(
+            "util.KeyVal",
+            new Dictionary<string, object?>
+            {
+                ["id"] = contact.ItemId,
+                ["scanGroupID"] = (int)contact.ScanGroup,
+                ["groupID"] = group ? contact.GroupId : null,
+                ["typeID"] = type ? contact.TypeId : null,
+                ["strengthAttributeID"] = null,
+                ["dungeonID"] = null,
+                ["dungeonNameID"] = null,
+                ["archetypeID"] = null,
+                ["factionID"] = null,
+                ["certainty"] = result.Certainty,
+                ["pos"] = Position(result.Position),
+                ["data"] = perfect ? Position(result.Position) : (object)result.Deviation,
+                ["itemID"] = contact.ItemId,
+                ["difficulty"] = null,
+            }
+        );
+    }
 }
 
 internal sealed record SignatureMap(IReadOnlyList<CombatAnomaly> Sites) : BlueModel
@@ -158,6 +187,11 @@ internal sealed record NewScanProbe(ScanProbe Probe) : PilotNotification("OnNewP
     public override object?[] Arguments => [ProbeScanningWire.Probe(Probe)];
 }
 
+internal sealed record ScanProbeStateChanged(long Id, bool Active) : PilotNotification("OnProbeStateChanged")
+{
+    public override object?[] Arguments => [Id, (long)(Active ? ProbeScanningWire.IdleState : ProbeScanningWire.InactiveState)];
+}
+
 internal sealed record RemoveScanProbe(long Id) : PilotNotification("OnRemoveProbe")
 {
     public override object?[] Arguments => [Id];
@@ -169,13 +203,16 @@ internal sealed record SystemScanStarted(ProbeScan Scan) : PilotNotification("On
         [Scan.StartedAt, (Scan.ReadyAt - Scan.StartedAt) / (double)TimeSpan.TicksPerMillisecond, ProbeScanningWire.Scanning(Scan)];
 }
 
-internal sealed record SystemScanStopped(ProbeScan Scan, IReadOnlyList<ProbeScanResult> Results) : PilotNotification("OnSystemScanStopped")
+internal sealed record SystemScanStopped(ProbeScan Scan, ProbeScanCompletion Results) : PilotNotification("OnSystemScanStopped")
 {
     public override object?[] Arguments =>
         [
             Scan.Probes.Select(p => (object?)p.Id).ToList(),
-            Results.Select(r => (object?)ProbeScanningWire.Result(r)).ToList(),
-            Scan.Results.ExceptBy(Results.Select(r => r.Site.Id), r => r.Site.Id).Select(r => (object?)r.Site.TargetId).ToList(),
+            Results
+                .Signatures.Select(r => (object?)ProbeScanningWire.Result(r))
+                .Concat(Results.Contacts.Select(ProbeScanningWire.CombatResult))
+                .ToList(),
+            Scan.Results.ExceptBy(Results.Signatures.Select(r => r.Site.Id), r => r.Site.Id).Select(r => (object?)r.Site.TargetId).ToList(),
         ];
 }
 
@@ -184,15 +221,22 @@ internal sealed record RecoveredProbeIds(IReadOnlyList<long> Ids) : BlueModel
     public override object ToBlue() => Ids.Select(id => (object?)id).ToList();
 }
 
-internal sealed record AutomaticSignatureResults(IReadOnlyList<CombatAnomaly> Added, IReadOnlyList<CombatAnomaly> Removed)
-    : PilotNotification("OnSystemScanStopped")
+internal sealed record AutomaticSignatureResults(
+    IReadOnlyList<CombatAnomaly> Added,
+    IReadOnlyList<CombatAnomaly> Removed,
+    IReadOnlyList<CombatProbeScanResult> Contacts
+) : PilotNotification("OnSystemScanStopped")
 {
     // Build 3662168 initializes overlay signatures at zero strength. Its scan-result handler
-    // accepts an empty probe list and registers perfect results even without a running scan.
+    // accepts an empty probe list and still advances the scan number. Carry nonpersistent
+    // contacts forward so that the client keeps them visible until the next paid scan.
     public override object?[] Arguments =>
         [
             new List<object?>(),
-            Added.Select(site => (object?)ProbeScanningWire.Result(new(site, 1, site.Position, 0))).ToList(),
+            Added
+                .Select(site => (object?)ProbeScanningWire.Result(new(site, 1, site.Position, 0)))
+                .Concat(Contacts.Select(ProbeScanningWire.CombatResult))
+                .ToList(),
             Removed.Select(site => (object?)site.TargetId).ToList(),
         ];
 }

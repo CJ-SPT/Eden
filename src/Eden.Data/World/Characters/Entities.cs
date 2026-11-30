@@ -172,15 +172,16 @@ public sealed class SavedHomeCloneTransfer
     public long OldShipId { get; set; }
     public long NewShipId { get; set; }
     public long SourceStationId { get; set; }
-    public int DestinationStationId { get; set; }
+    public long DestinationStationId { get; set; }
     public long Time { get; set; }
 }
 
 public sealed class SavedHomeStation
 {
     public long PilotId { get; set; }
-    public int StationId { get; set; }
+    public long StationId { get; set; }
     public long? NextRemoteChange { get; set; }
+    public bool IsFallback { get; set; }
 }
 
 public sealed class SavedHomeStationPayment
@@ -216,7 +217,7 @@ public sealed class SavedJumpClonePayment
 {
     public long Id { get; set; }
     public long PilotId { get; set; }
-    public int StationId { get; set; }
+    public long StationId { get; set; }
     public long OperatorId { get; set; }
     public JumpClonePaymentKind Kind { get; set; }
     public long AmountCents { get; set; }
@@ -225,7 +226,7 @@ public sealed class SavedJumpClonePayment
 
     // Audit identities deliberately survive body/capsule deletion.
     public long CloneId { get; set; }
-    public int? DestinationStationId { get; set; }
+    public long? DestinationStationId { get; set; }
     public long? OldShipId { get; set; }
     public long? NewShipId { get; set; }
 

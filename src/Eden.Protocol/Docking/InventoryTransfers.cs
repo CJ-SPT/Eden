@@ -80,6 +80,11 @@ internal sealed class InventoryTransfers(
             }
             if (containers?.Handles(source) == true && containerHandler is not null)
             {
+                bool inSpace = containerHandler.IsDeployed(source);
+                if (inSpace)
+                {
+                    CargoContainerHandler.CheckpointDeployedAccess(context);
+                }
                 var banksBefore = fittingOperations.ReadBanks(context);
                 var containerChanges = containers.Move(
                     context.Pilot.PilotId,
@@ -87,6 +92,11 @@ internal sealed class InventoryTransfers(
                     request,
                     containerHandler.Access(context, source)
                 );
+                if (inSpace && containerChanges.Count > 0)
+                {
+                    context.Flight.RefreshWrecks();
+                    SafeLogoffHandler.Cancel(context, SafeLogoffBlocker.CargoScooped);
+                }
                 foreach (var change in containerChanges)
                 {
                     InventoryChangesWire.NotifyItemChange(context, change);

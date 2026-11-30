@@ -314,8 +314,7 @@ internal sealed partial class PilotAmmunitionStore(WorldDatabase database) : IPi
                     ? MiningCrystalRules.Compatible(attributes, chargeType.GroupId)
                 : CommandBurstRules.IsCharge(chargeType.GroupId) ? CommandBurstRules.Compatible(moduleGroup, chargeType.GroupId, attributes)
                 : chargeType.GroupId is ProbeScanRules.ProbeGroup or (int)HoldCargoGroup.SurveyProbe
-                    ? attributes.GetValueOrDefault(DogmaAttributeId.ChargeGroup1) == chargeType.GroupId
-                        && ProbeCatalog.Compatible(attributes, chargeAttributes)
+                    ? ProbeCatalog.Compatible(moduleGroup, chargeType.GroupId, attributes, chargeAttributes)
                 : AncillaryRepairRules.Kind(moduleGroup) is { } ancillary
                     ? AncillaryRepairRules.Compatible(ancillary, chargeType.GroupId, attributes, chargeAttributes)
                 : RemoteRepairRules.AncillaryKind(moduleGroup) is { } remoteAncillary

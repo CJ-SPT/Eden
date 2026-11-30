@@ -5,11 +5,15 @@ namespace Eden.Gameplay.Loot;
 
 public interface ICargoJettison
 {
-    JettisonResult Jettison(long pilotId, long shipId, IReadOnlyList<long> itemIds, long now);
+    JettisonResult Jettison(long pilotId, long shipId, IReadOnlyList<long> itemIds, long now, SpacePosition? heading = null);
     IReadOnlyList<InventoryChange> Deposit(long pilotId, long canId, InventoryMoveRequest request, long now);
 }
 
-public sealed record JettisonResult(IReadOnlyList<InventoryChange> Changes, long RetryAfter = 0, WreckContact? Contact = null);
+public sealed record JettisonResult(IReadOnlyList<InventoryChange> Changes, long RetryAfter = 0, WreckContact? Contact = null)
+{
+    public IReadOnlyList<long> JettisonedToCanIds { get; init; } = [];
+    public IReadOnlyList<long> LaunchedItemIds { get; init; } = [];
+}
 
 public static class JetcanRules
 {

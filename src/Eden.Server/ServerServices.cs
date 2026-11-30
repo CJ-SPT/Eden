@@ -69,7 +69,9 @@ internal static class ServerServices
                     diskCheckpointCapture: Environment.GetEnvironmentVariable("EDEN_CHECKPOINT_CAPTURE_FILE") == "1",
                     missionExpiryEvents: provider.GetRequiredService<Eden.Gameplay.Agents.IMissionExpiryEvents>(),
                     inventoryEvents: provider.GetRequiredService<Eden.Gameplay.Flight.ICapitalInventoryEvents>(),
-                    bountyPayoutEvents: provider.GetRequiredService<Eden.Gameplay.Combat.IBountyPayoutEvents>()
+                    bountyPayoutEvents: provider.GetRequiredService<Eden.Gameplay.Combat.IBountyPayoutEvents>(),
+                    jumpCloneLossEvents: provider.GetRequiredService<Eden.Gameplay.Characters.IJumpCloneLossEvents>(),
+                    homeStationMoveEvents: provider.GetRequiredService<Eden.Gameplay.Characters.IHomeStationMoveEvents>()
                 )
             );
         }

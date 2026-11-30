@@ -7,13 +7,11 @@ using Eden.Gameplay.Combat;
 using Eden.Gameplay.Exploration;
 using Eden.Gameplay.FactionWarfare;
 using Eden.Gameplay.Flight;
-using Eden.Gameplay.Inventory;
 using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
 using Eden.World.Combat;
 using Eden.World.Docking;
 using Eden.World.FactionWarfare;
-using Eden.World.Inventory;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
@@ -423,137 +421,4 @@ internal sealed partial class PirateExplorationStore(
     }
 
     private void Invalidate(WorldAction world, int system) => world.AfterCommit(() => _views.TryRemove(system, out _));
-
-    private static void GrantLoot(
-        WorldAction world,
-        CatalogDbContext catalog,
-        SavedHackingContainer container,
-        ExplorationDefinition definition,
-        long pilotId
-    )
-    {
-        if (MilitiaAdvantageRules.IsEmpire(definition.FactionId))
-        {
-            int component = MilitiaOperationCatalog.Loot((MilitiaFaction)definition.FactionId, container.Index);
-            InventoryPersistence.MergeOutput(world, catalog, pilotId, container.Id, (int)InventoryFlag.Cargo, component, 1);
-            return;
-        }
-        if (definition.WormholeClass > 0)
-        {
-            GrantSleeperLoot(world, catalog, container, definition, pilotId);
-            return;
-        }
-        if (definition.Kind == ExplorationKind.Ghost)
-        {
-            int cache = definition.Containers[container.Index].TypeId;
-            foreach (var stack in GhostSiteRules.Loot(container.LootSeed, definition.Band, GhostSiteRules.IsBonusCache(cache)))
-            {
-                if (catalog.Read(CatalogData.Client.Types, (long)stack.TypeId)?.Published != 1)
-                {
-                    throw new InvalidDataException("The Covert Research Facility reward is unavailable.");
-                }
-                InventoryPersistence.MergeOutput(
-                    world,
-                    catalog,
-                    pilotId,
-                    container.Id,
-                    (int)InventoryFlag.Cargo,
-                    stack.TypeId,
-                    stack.Quantity
-                );
-            }
-            if (GhostSiteRules.Blueprint(container.LootSeed, definition.Band, cache) is int blueprint)
-            {
-                var type = catalog.Require(CatalogData.Client.Types, (long)blueprint);
-                var recipe = catalog.Read(
-                    CatalogData.Client.Blueprints,
-                    blueprint.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                );
-                if (type.Published != 1 || recipe?.Activities?.Manufacturing is null)
-                {
-                    throw new InvalidDataException("The Covert Research Facility blueprint is unavailable.");
-                }
-                world.Add(
-                    new OwnedItem
-                    {
-                        Id = InventoryPersistence.NextId(world),
-                        OwnerId = pilotId,
-                        LocationId = container.Id,
-                        FlagId = (int)InventoryFlag.Cargo,
-                        TypeId = blueprint,
-                        Singleton = true,
-                        Quantity = 1,
-                        BlueprintRuns = 1,
-                    }
-                );
-            }
-            return;
-        }
-        if (
-            world is Eden.World.Runtime.Economy.EconomyTransaction
-            && definition.Kind == ExplorationKind.Data
-            && AbyssalContent.DataSiteFilament(container.LootSeed) is int filament
-            && catalog.FittingType(filament) is not null
-        )
-        {
-            InventoryPersistence.MergeOutput(world, catalog, pilotId, container.Id, (int)InventoryFlag.Cargo, filament, 1);
-        }
-        var datacores = definition.Kind == ExplorationKind.Data ? HackingCatalog.Loot(catalog, HackingCatalog.DatacoreGroup) : [];
-        var decryptors = definition.Kind == ExplorationKind.Data ? HackingCatalog.Loot(catalog, HackingCatalog.DecryptorGroup) : [];
-        var loot = ExplorationLootRules.Roll(
-            container.LootSeed,
-            definition.Kind,
-            (NpcPirateFaction)definition.FactionId,
-            definition.Band,
-            datacores,
-            decryptors
-        );
-        foreach (var stack in loot)
-        {
-            if (
-                catalog.FittingType(stack.TypeId) is not { } type
-                || catalog.Read(CatalogData.Client.Types, (long)stack.TypeId)?.Published != 1
-                || (
-                    definition.Kind == ExplorationKind.Relic
-                        ? type.GroupId != HackingCatalog.SalvageGroup
-                        : type.GroupId is not (HackingCatalog.DatacoreGroup or HackingCatalog.DecryptorGroup)
-                )
-            )
-            {
-                throw new InvalidDataException("The exploration reward type is unavailable.");
-            }
-            InventoryPersistence.MergeOutput(world, catalog, pilotId, container.Id, (int)InventoryFlag.Cargo, stack.TypeId, stack.Quantity);
-        }
-        if (
-            definition.Kind == ExplorationKind.Data
-            && ExplorationLootRules.EncryptionSkillbook(container.LootSeed, (NpcPirateFaction)definition.FactionId) is int skillbook
-            && catalog.FittingType(skillbook)?.CategoryId == (int)InventoryCategory.Skill
-            && catalog.Read(CatalogData.Client.Types, (long)skillbook)?.Published == 1
-        )
-        {
-            InventoryPersistence.MergeOutput(world, catalog, pilotId, container.Id, (int)InventoryFlag.Cargo, skillbook, 1);
-        }
-        if (
-            definition.Kind == ExplorationKind.Data
-            && ExplorationLootRules.MolecularCondenser(
-                container.LootSeed,
-                (NpcPirateFaction)definition.FactionId,
-                definition.Containers[container.Index].TypeId
-            )
-                is { } condenser
-            && catalog.FittingType(condenser.TypeId)?.CategoryId == (int)InventoryCategory.Commodity
-            && catalog.Read(CatalogData.Client.Types, (long)condenser.TypeId)?.Published == 1
-        )
-        {
-            InventoryPersistence.MergeOutput(
-                world,
-                catalog,
-                pilotId,
-                container.Id,
-                (int)InventoryFlag.Cargo,
-                condenser.TypeId,
-                condenser.Quantity
-            );
-        }
-    }
 }

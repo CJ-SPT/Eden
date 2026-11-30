@@ -18,31 +18,11 @@ internal static class MoonMiningCatalog
 
     internal static long BeaconId(int moonId) => 1_000_000_000L + moonId;
 
-    internal static int? SurveyTarget(
-        CatalogDbContext catalog,
-        int systemId,
-        SpacePosition origin,
-        SpacePosition heading,
-        double maximumRange
-    )
-    {
-        var points = Points(catalog, systemId).Select(point => point.MoonId).ToHashSet();
-        var direction = heading.Unit;
-        return catalog
-            .CelestialsInSystem(systemId)
-            .Where(body => points.Contains(body.Id))
-            .Select(body => (Body: body, Offset: new SpacePosition(body.X, body.Y, body.Z) - origin))
-            .Where(target =>
-            {
-                double distance = target.Offset.Dot(direction);
-                return distance > 0
-                    && distance <= maximumRange
-                    && (target.Offset - direction * distance).Length <= target.Body.Radius.GetValueOrDefault();
-            })
-            .OrderBy(target => target.Offset.Length)
-            .Select(target => (int?)target.Body.Id)
-            .FirstOrDefault();
-    }
+    internal static IReadOnlyList<MoonOreShare> Composition(CatalogDbContext catalog, int systemId, int moonId) =>
+        Points(catalog, systemId).Any(point => point.MoonId == moonId)
+        && catalog.Definitions.SystemSecurity.TryGetValue(systemId, out double security)
+            ? MoonMiningRules.Composition(moonId, security)
+            : [];
 
     private static ImmutableArray<MoonMiningPoint> Load(CatalogDbContext catalog, int systemId)
     {

@@ -1,3 +1,4 @@
+using Eden.Data.World.Corporations;
 using Eden.Data.World.Industry;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Loot;
@@ -30,28 +31,114 @@ internal sealed partial class AssetSafetyStore
         {
             throw new InvalidOperationException("Asset safety collection requires the resident world.");
         }
-        var reserved = world
-            .Filter<IndustryJob>(j => j.StationId == structure.Id && j.Status == IndustryJobStatus.Installed)
-            .Select(j => j.BlueprintId)
-            .ToHashSet();
+        var reserved = ReservedBlueprints(world, structure.Id);
+        var office = world.Filter<SavedCorporationOffice>(o => o.StationId == structure.Id && o.CorporationId == owner).SingleOrDefault();
+        OwnedItem[] officeItems = office is null ? [] : OfficeItems(world, office).Where(i => !reserved.Contains(i.Id)).ToArray();
+        if (office is not null && officeItems.Length != 0)
+        {
+            CorporationVotingStore.ReleaseOfficeBlueprintLocks(world, office.Id, officeItems.Select(i => i.Id).ToArray(), now);
+        }
         var items = world
             .Filter<OwnedItem>(i => i.LocationId == structure.Id && i.OwnerId == owner)
             .AsEnumerable()
             .Where(i =>
                 !reserved.Contains(i.Id)
+                && (i.TypeId != AssetSafetyRules.WrapTypeId || world.Set<SavedAssetSafety>().Find(i.Id) is null)
                 && (
                     owner != structure.CorporationId
                     || i.FlagId == (int)InventoryFlag.Hangar
                     || CorporationStorageRules.IsDivision(i.FlagId)
                 )
             )
+            .Concat(officeItems)
             .ToArray();
         var ships = world
             .Filter<Ship>(s => s.OwnerId == owner && s.StructureId == structure.Id && s.StoredInId == null)
             .AsEnumerable()
             .Where(s => s.Position is null && !world.Pilots.Any(p => p.ActiveShipId == s.Id))
+            .Concat(office is null ? [] : OfficeShips(world, office))
             .ToArray();
-        if (items.Length == 0 && ships.Length == 0)
+        return MoveAssets(world, catalog, structure, owner, now, eject, items, ships, allowEmpty);
+    }
+
+    internal static SavedAssetSafety? CloseOffice(
+        WorldAction world,
+        CatalogDbContext catalog,
+        SavedStructure structure,
+        SavedCorporationOffice office,
+        long now,
+        bool eject,
+        long actorId = 0,
+        bool includeStructureAssets = false
+    )
+    {
+        if (world is not EconomyTransaction)
+        {
+            throw new InvalidOperationException("Asset safety collection requires the resident world.");
+        }
+        if (office.StationId != structure.Id)
+        {
+            throw new InvalidDataException("This office does not belong to the structure.");
+        }
+        SavedAssetSafety? wrap;
+        if (includeStructureAssets)
+        {
+            wrap = Collect(world, catalog, structure, office.CorporationId, now, eject, allowEmpty: true);
+        }
+        else
+        {
+            var items = OfficeItems(world, office).ToArray();
+            if (items.Length != 0)
+            {
+                var reserved = ReservedBlueprints(world, structure.Id);
+                if (items.Any(i => reserved.Contains(i.Id)))
+                {
+                    throw new InvalidDataException("Finish the corporation's installed industry jobs before unrenting this office.");
+                }
+                CorporationVotingStore.ReleaseOfficeBlueprintLocks(world, office.Id, items.Select(i => i.Id).ToArray(), now);
+            }
+            wrap = MoveAssets(
+                world,
+                catalog,
+                structure,
+                office.CorporationId,
+                now,
+                eject,
+                items,
+                OfficeShips(world, office).ToArray(),
+                allowEmpty: true
+            );
+        }
+        CorporationStorageStore.Notify(world, new(actorId, office.Snapshot(), true, []));
+        world.Remove(office);
+        return wrap;
+    }
+
+    private static HashSet<long> ReservedBlueprints(WorldAction world, long structureId) =>
+        world
+            .Filter<IndustryJob>(j => j.StationId == structureId && j.Status == IndustryJobStatus.Installed)
+            .Select(j => j.BlueprintId)
+            .ToHashSet();
+
+    private static IEnumerable<OwnedItem> OfficeItems(WorldAction world, SavedCorporationOffice office) =>
+        world.Filter<OwnedItem>(i => i.LocationId == office.Id && i.OwnerId == office.CorporationId);
+
+    private static IEnumerable<Ship> OfficeShips(WorldAction world, SavedCorporationOffice office) =>
+        world.Filter<Ship>(s => s.StoredInId == office.Id && s.OwnerId == office.CorporationId);
+
+    private static SavedAssetSafety? MoveAssets(
+        WorldAction world,
+        CatalogDbContext catalog,
+        SavedStructure structure,
+        long owner,
+        long now,
+        bool eject,
+        IReadOnlyList<OwnedItem> items,
+        IReadOnlyList<Ship> ships,
+        bool allowEmpty
+    )
+    {
+        if (items.Count == 0 && ships.Count == 0)
         {
             if (allowEmpty)
             {

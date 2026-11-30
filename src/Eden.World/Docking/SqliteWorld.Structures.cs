@@ -6,6 +6,7 @@ using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Structures;
 using Eden.World.Catalog;
 using Eden.World.Combat;
+using Eden.World.Exploration;
 using Eden.World.Propulsion;
 using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
@@ -53,6 +54,7 @@ public sealed partial class SqliteWorld
         {
             throw new InvalidDataException("The structure is outside docking range.");
         }
+        PilotProbeScanningStore.RecoverForTravel(world, catalog, pilotId, shipId, structure.SystemId, now);
         pilot.ActiveShip.StructureId = structureId;
         world.Positions.Remove(position);
         ShipHeatPersistence.CancelForTravel(world, shipId);

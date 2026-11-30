@@ -18,7 +18,7 @@ public sealed record JumpCloneSkills(int Psychology, int AdvancedPsychology, int
     public int CooldownHours => JumpCloneRules.BaseCooldownHours - Synchronizing;
 }
 
-public sealed record JumpClone(long Id, int StationId, string Name, long? ShipId = null)
+public sealed record JumpClone(long Id, long StationId, string Name, long? ShipId = null)
 {
     public long LocationId => ShipId ?? StationId;
 }
@@ -28,11 +28,16 @@ public sealed record JumpCloneSnapshot(IReadOnlyList<JumpClone> Clones, long? La
     public IReadOnlyList<InstalledImplant> Implants { get; init; } = [];
 }
 
-public sealed record JumpCloneChange(long BalanceCents, int StationId);
+public sealed record JumpCloneChange(long BalanceCents, long StationId);
 
 public sealed record JumpCloneRemoval(long PilotId, long LocationId, long? VatHostId);
 
-public sealed record JumpCloneTransfer(DockedPilot Pilot, IReadOnlyList<InventoryChange> Changes, long BalanceCents, int SourceStationId);
+public interface IJumpCloneLossEvents
+{
+    void Publish(long pilotId, long locationId);
+}
+
+public sealed record JumpCloneTransfer(DockedPilot Pilot, IReadOnlyList<InventoryChange> Changes, long BalanceCents, long SourceStationId);
 
 public enum JumpClonePaymentKind
 {
@@ -43,7 +48,7 @@ public enum JumpClonePaymentKind
 public sealed record JumpClonePayment(
     long Id,
     long PilotId,
-    int StationId,
+    long StationId,
     long OperatorId,
     JumpClonePaymentKind Kind,
     long AmountCents,
@@ -63,9 +68,11 @@ public interface IPilotJumpClones : IPilotJumpCloneSkills
     int? InstallLimit(long pilotId);
     long Price(long pilotId);
     JumpCloneChange Install(long pilotId);
-    int? Rename(long pilotId, long cloneId, string name);
+    JumpCloneChange InstallInStructure(long pilotId);
+    int StructureCloneCount(long pilotId, long structureId);
+    long? Rename(long pilotId, long cloneId, string name);
     JumpCloneRemoval Destroy(long pilotId, long cloneId);
-    JumpCloneTransfer Jump(long pilotId, long expectedShipId, int stationId, long cloneId, long quotedCents);
+    JumpCloneTransfer Jump(long pilotId, long expectedShipId, long stationId, long cloneId, long quotedCents);
     void ResetCooldown(long pilotId);
 }
 
@@ -79,17 +86,19 @@ public static class JumpCloneRules
     public const int TheraSystem = 31000005;
     private const double PochvenStandingRequired = 3.0;
 
-    public static long Pay(long balance, long quotedCents)
+    public static long Pay(long balance, long quotedCents, long feeCents = FeeCents)
     {
-        if (quotedCents != FeeCents)
+        if (quotedCents != feeCents)
         {
             throw new InvalidDataException("The jump clone fee changed. Request a new quote.");
         }
-        if (balance < FeeCents)
+        if (balance < feeCents)
         {
-            throw new InvalidDataException("You need 900,000 ISK to use this jump clone facility.");
+            throw new InvalidDataException(
+                FormattableString.Invariant($"You need {feeCents / MarketDefinitions.CentsPerIsk:N0} ISK to use this jump clone facility.")
+            );
         }
-        return balance - FeeCents;
+        return balance - feeCents;
     }
 
     public static string Name(string name)

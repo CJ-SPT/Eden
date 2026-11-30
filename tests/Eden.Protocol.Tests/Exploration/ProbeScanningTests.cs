@@ -48,7 +48,7 @@ public sealed partial class ProbeScanningTests
         var probes = scanning.Launch(f.PilotId, module, 8, f.Clock.Now).Probes;
         var scan = scanning.Begin(f.PilotId, Formation(probes, site.Position), f.Clock.Now);
         f.Clock.Milliseconds += (scan.ReadyAt - f.Clock.Now) / TimeSpan.TicksPerMillisecond;
-        var result = Assert.Single(scanning.Complete(f.PilotId, scan, f.Clock.Now), r => r.Site.Id == site.Id);
+        var result = Assert.Single(scanning.Complete(f.PilotId, scan, f.Clock.Now).Signatures, r => r.Site.Id == site.Id);
         Assert.Equal(1, result.Certainty);
         var fields = Assert.IsType<Dictionary<string, object?>>(ProbeScanningWire.Result(result).State);
         Assert.Equal(Eden.Gameplay.Mining.MiningSiteRules.GasStrengthAttribute, fields["strengthAttributeID"]);
@@ -147,9 +147,9 @@ public sealed partial class ProbeScanningTests
         Assert.Equal(0, launch.Magazine.Quantity);
         Assert.False(scanning.Resolved(f.PilotId, site.Id, site.SystemId, f.Clock.Now));
         var wide = scanning.Begin(f.PilotId, Formation(launch.Probes, site.Position, step: 8), f.Clock.Now);
-        Assert.Empty(scanning.Complete(f.PilotId, wide, wide.ReadyAt - 1));
+        Assert.Empty(scanning.Complete(f.PilotId, wide, wide.ReadyAt - 1).Signatures);
         f.Clock.Milliseconds += (wide.ReadyAt - f.Clock.Now) / TimeSpan.TicksPerMillisecond;
-        var wideResult = Assert.Single(scanning.Complete(f.PilotId, wide, f.Clock.Now));
+        var wideResult = Assert.Single(scanning.Complete(f.PilotId, wide, f.Clock.Now).Signatures);
         Assert.InRange(wideResult.Certainty, 0.001, 0.25);
         Assert.False(scanning.Resolved(f.PilotId, site.Id, site.SystemId, f.Clock.Now));
         var narrow = scanning.Begin(f.PilotId, Formation(launch.Probes, site.Position), f.Clock.Now);
@@ -157,10 +157,10 @@ public sealed partial class ProbeScanningTests
         (scanning, sites) = Stores(f);
         Assert.Equal(narrow.ReadyAt, scanning.Pending(f.PilotId)!.ReadyAt);
         f.Clock.Milliseconds += (narrow.ReadyAt - f.Clock.Now) / TimeSpan.TicksPerMillisecond;
-        var result = Assert.Single(scanning.Complete(f.PilotId, narrow, f.Clock.Now));
+        var result = Assert.Single(scanning.Complete(f.PilotId, narrow, f.Clock.Now).Signatures);
         Assert.Equal(1, result.Certainty);
         Assert.Equal(site.Position, result.Position);
-        Assert.Empty(scanning.Complete(f.PilotId, narrow, f.Clock.Now));
+        Assert.Empty(scanning.Complete(f.PilotId, narrow, f.Clock.Now).Signatures);
         Assert.True(scanning.Resolved(f.PilotId, site.Id, site.SystemId, f.Clock.Now));
         Assert.Equal(site.TargetId, Assert.Single(sites.Signatures(site.SystemId, f.Clock.Now)).TargetId);
 
@@ -244,7 +244,7 @@ public sealed partial class ProbeScanningTests
         scanning = Stores(f).Scanning;
         Assert.Equal(scan.ReadyAt, scanning.Pending(f.PilotId)!.ReadyAt);
         f.Clock.Milliseconds += (scan.ReadyAt - f.Clock.Now) / TimeSpan.TicksPerMillisecond;
-        Assert.Equal(1, Assert.Single(scanning.Complete(f.PilotId, scan, f.Clock.Now)).Certainty);
+        Assert.Equal(1, Assert.Single(scanning.Complete(f.PilotId, scan, f.Clock.Now).Signatures).Certainty);
         Assert.True(scanning.Resolved(f.PilotId, site.Id, system, f.Clock.Now));
         var recovered = scanning.Recover(f.PilotId, first.Probes.Select(p => p.Id).ToArray(), f.Clock.Now);
         Assert.Equal(4, Assert.Single(recovered.Items).Item.Quantity);
@@ -274,7 +274,7 @@ public sealed partial class ProbeScanningTests
         Assert.Throws<InvalidDataException>(() => scanning.Recover(f.PilotId, probes.Select(p => p.Id).ToArray(), f.Clock.Now));
         Assert.Throws<InvalidDataException>(() => scanning.Destroy(f.PilotId, probes[0].Id, f.Clock.Now));
         Assert.Throws<InvalidDataException>(() => scanning.Begin(f.PilotId, placements, f.Clock.Now));
-        Assert.Empty(scanning.Complete(f.PilotId, scan, f.Clock.Now));
+        Assert.Empty(scanning.Complete(f.PilotId, scan, f.Clock.Now).Signatures);
         Assert.False(scanning.Resolved(f.PilotId, site.Id, system, f.Clock.Now));
         Assert.Equal(deployed, scanning.List(f.PilotId, system, f.Clock.Now));
         using WorldDbContext world = new(f.Db.Path);
@@ -418,7 +418,7 @@ public sealed partial class ProbeScanningTests
         f.Clock.Milliseconds += (started.Scan.ReadyAt - f.Clock.Now) / TimeSpan.TicksPerMillisecond;
         handler.Advance(context);
         var stopped = Assert.Single(context.Notifications.OfType<SystemScanStopped>());
-        Assert.Equal(1, Assert.Single(stopped.Results).Certainty);
+        Assert.Equal(1, Assert.Single(stopped.Results.Signatures).Certainty);
         Assert.Equal(3, stopped.Arguments.Length);
         _ = BlueMarshal.Decode(BlueMarshal.Encode(stopped.Arguments));
         Assert.True(scanning.Resolved(f.PilotId, site.Id, pilot.SystemId, f.Clock.Now));
@@ -584,7 +584,7 @@ public sealed partial class ProbeScanningTests
         var scan = scanning.Begin(f.PilotId, Formation(probes, site.Position), f.Clock.Now);
         using var snapshot = Assert.IsType<WorldSnapshot>(live.CaptureSnapshot());
         f.Clock.Milliseconds += (scan.ReadyAt - f.Clock.Now) / TimeSpan.TicksPerMillisecond;
-        Assert.Single(scanning.Complete(f.PilotId, scan, f.Clock.Now));
+        Assert.Single(scanning.Complete(f.PilotId, scan, f.Clock.Now).Signatures);
         scanning.Recover(f.PilotId, probes.Select(p => p.Id).ToArray(), f.Clock.Now);
         snapshot.Project();
         using WorldDbContext captured = new(snapshot.Database);
@@ -610,7 +610,7 @@ public sealed partial class ProbeScanningTests
         var scan = scanning.Begin(f.PilotId, Formation(probes, site.Position), f.Clock.Now);
         f.Db.Store.SetPosition(f.ShipId, SpacePosition.Zero, site.SystemId + 1);
         f.Clock.Milliseconds += (scan.ReadyAt - f.Clock.Now) / TimeSpan.TicksPerMillisecond;
-        Assert.Empty(scanning.Complete(f.PilotId, scan, f.Clock.Now));
+        Assert.Empty(scanning.Complete(f.PilotId, scan, f.Clock.Now).Signatures);
         Assert.False(scanning.Resolved(f.PilotId, site.Id, site.SystemId, f.Clock.Now));
         Assert.Equal(8, scanning.List(f.PilotId, site.SystemId, f.Clock.Now).Count);
     }

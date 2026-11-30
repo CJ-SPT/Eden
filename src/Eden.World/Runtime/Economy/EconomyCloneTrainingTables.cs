@@ -13,7 +13,7 @@ internal sealed record EconomySavedHomeCloneTransfer(
     long OldShipId,
     long NewShipId,
     long SourceStationId,
-    int DestinationStationId,
+    long DestinationStationId,
     long Time
 );
 
@@ -88,7 +88,7 @@ internal sealed partial class ResidentEconomy
                         reader.GetInt64(3),
                         reader.GetInt64(4),
                         reader.GetInt64(5),
-                        reader.GetInt32(6),
+                        reader.GetInt64(6),
                         reader.GetInt64(7)
                     ),
                 state => new(state.Id),

@@ -2,16 +2,23 @@ using Eden.Data.World.Capsuleers;
 using Eden.Data.World.Combat;
 using Eden.Data.World.Combat.Npcs;
 using Eden.Data.World.Drones;
+using Eden.Data.World.Exploration;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Loot;
+using Eden.Data.World.Planetary;
+using Eden.Data.World.Structures;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Information;
 using Eden.Gameplay.Loot;
+using Eden.Gameplay.Planetary;
+using Eden.Gameplay.Structures;
 using Eden.World.Catalog;
+using Eden.World.Docking;
 using Eden.World.Fittings;
+using Eden.World.Inventory;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
@@ -24,7 +31,8 @@ internal sealed record DirectionalEntry(
     DirectionalScanContact Contact,
     long ExpiresAt = long.MaxValue,
     long? LoggedOffPilot = null,
-    bool Ship = false
+    bool Ship = false,
+    VacantShipAnchor? Vacancy = null
 );
 
 internal sealed partial class PilotInformationStore
@@ -46,17 +54,18 @@ internal sealed partial class PilotInformationStore
         _ = InformationRules.InCone(SpacePosition.Zero, SpacePosition.Zero, direction, angle, range);
         var live = LiveWorld.Find(database.Path);
         using var ownership = live?.Enter();
-        var observer = live?.Reads?.DirectionalObserver(pilotId, () => LoadObserver(pilotId)) ?? LoadObserver(pilotId);
+        var reads = live?.Reads;
+        var observer = reads?.DirectionalObserver(pilotId, () => LoadObserver(pilotId)) ?? LoadObserver(pilotId);
         range = InformationRules.DirectionalRange(range, observer.MaximumRange);
-        IEnumerable<DirectionalEntry> contacts = live is null
-            ? LoadDirectional(observer.SystemId, includeJetcans: true)
-            : live.Reads?.DirectionalContacts(observer.SystemId, () => LoadDirectional(observer.SystemId))
-                ?? LoadDirectional(observer.SystemId);
+        int system = observer.SystemId;
+        IEnumerable<DirectionalEntry> contacts = reads is null
+            ? LoadDirectional(system, includeJetcans: live is null, includeProbes: true)
+            : reads
+                .DirectionalContacts(system, () => LoadDirectional(system))
+                .Concat(reads.DirectionalProbes(system, () => LoadDirectionalProbes(system)));
         if (live is not null)
         {
-            var cans =
-                live.Reads?.Jetcans(observer.SystemId, now)
-                ?? Eden.World.Loot.JetcanStore.ReadContacts(live, database, observer.SystemId, now).Contacts;
+            var cans = reads?.Jetcans(system, now) ?? Eden.World.Loot.JetcanStore.ReadContacts(live, database, system, now).Contacts;
             contacts = contacts.Concat(
                 cans.Select(can => new DirectionalEntry(new(can.Id, can.TypeId, can.GroupId, can.Name, can.Position)))
             );
@@ -114,7 +123,11 @@ internal sealed partial class PilotInformationStore
             if (expiry > now)
             {
                 var contact = entry.Contact;
-                var position = live?.Combat?.DirectionalPosition(contact.Id) ?? live?.Tractors.Position(contact.Id) ?? contact.Position;
+                var position =
+                    entry.Vacancy?.PositionAt(now)
+                    ?? live?.Combat?.DirectionalPosition(contact.Id)
+                    ?? live?.Tractors.Position(contact.Id)
+                    ?? contact.Position;
                 yield return position == contact.Position ? contact : contact with { Position = position };
             }
         }
@@ -123,6 +136,8 @@ internal sealed partial class PilotInformationStore
     private static IEnumerable<DirectionalEntry> DirectionalShipEntries(WorldAction world, CatalogDbContext catalog, int system)
     {
         var logoffs = world.Filter<SavedLogoff>(l => l.SystemId == system).ToDictionary(l => l.ShipId);
+        var anchors = VacantShipMotion.ReadSystem(world, catalog, system);
+        var vacant = anchors.Length > 0 ? anchors.ToDictionary(anchor => anchor.Contact.Id) : null;
         foreach (
             var position in world
                 .Filter<Eden.Data.World.Docking.FlightPosition>(p => p.SystemId == system)
@@ -145,7 +160,8 @@ internal sealed partial class PilotInformationStore
                 new(ship.Id, type.Id, type.GroupId, ship.Name, new(ship.Position.X, ship.Position.Y, ship.Position.Z)),
                 logoff?.ExpiresAt ?? long.MaxValue,
                 logoff?.PilotId,
-                Ship: true
+                Ship: true,
+                Vacancy: vacant?.GetValueOrDefault(ship.Id)
             );
         }
     }
@@ -172,15 +188,45 @@ internal sealed partial class PilotInformationStore
         );
     }
 
-    private IReadOnlyList<DirectionalEntry> LoadDirectional(int system, bool includeJetcans = false)
+    private IReadOnlyList<DirectionalEntry> LoadDirectional(int system, bool includeJetcans = false, bool includeProbes = false)
     {
         using CatalogDbContext catalog = new(database.CatalogPath);
-        return WorldActionScope.Inspect(database, world => LoadDirectional(world, catalog, system, includeJetcans));
+        return WorldActionScope.Inspect(database, world => LoadDirectional(world, catalog, system, includeJetcans, includeProbes));
     }
 
-    private static IReadOnlyList<DirectionalEntry> LoadDirectional(WorldAction world, CatalogDbContext catalog, int system, bool jetcans)
+    private IReadOnlyList<DirectionalEntry> LoadDirectionalProbes(int system)
+    {
+        using CatalogDbContext catalog = new(database.CatalogPath);
+        return WorldActionScope.Inspect(database, world => DirectionalProbeEntries(world, catalog, system).ToArray());
+    }
+
+    private static IEnumerable<DirectionalEntry> DirectionalProbeEntries(WorldAction world, CatalogDbContext catalog, int system)
+    {
+        foreach (var probe in world.Filter<SavedScanProbe>(row => row.SystemId == system))
+        {
+            if (
+                catalog.FittingType(probe.TypeId) is { GroupId: ProbeScanRules.ProbeGroup } type
+                && !catalog.Definitions.Definition(s_directionalImmunity, type.Id)
+            )
+            {
+                yield return new(new(probe.Id, type.Id, type.GroupId, type.Name, new(probe.X, probe.Y, probe.Z)), probe.ExpiresAt);
+            }
+        }
+    }
+
+    private static IReadOnlyList<DirectionalEntry> LoadDirectional(
+        WorldAction world,
+        CatalogDbContext catalog,
+        int system,
+        bool jetcans,
+        bool probes
+    )
     {
         var contacts = DirectionalShipEntries(world, catalog, system).ToList();
+        if (probes)
+        {
+            contacts.AddRange(DirectionalProbeEntries(world, catalog, system));
+        }
         foreach (var wreck in world.Filter<WorldWreck>(w => w.SystemId == system))
         {
             contacts.Add(
@@ -190,19 +236,7 @@ internal sealed partial class PilotInformationStore
                 )
             );
         }
-        if (world is Eden.World.Runtime.Economy.EconomyTransaction)
-        {
-            var type = catalog.RequireItem(JetcanRules.TypeId);
-            foreach (var container in world.Filter<Eden.Data.World.Structures.SavedStructureLoot>(c => c.SystemId == system))
-            {
-                contacts.Add(
-                    new(
-                        new(container.Id, type.Id, type.GroupId, container.Name, new(container.X, container.Y, container.Z)),
-                        container.ExpiresAt
-                    )
-                );
-            }
-        }
+        contacts.AddRange(DirectionalLootContainers(world, catalog, system));
         if (jetcans)
         {
             foreach (var can in world.Filter<SavedJetcan>(c => c.SystemId == system))
@@ -266,6 +300,51 @@ internal sealed partial class PilotInformationStore
             );
         }
         return Array.AsReadOnly(contacts.ToArray());
+    }
+
+    private static IEnumerable<DirectionalEntry> DirectionalLootContainers(WorldAction world, CatalogDbContext catalog, int system)
+    {
+        if (world is EconomyTransaction)
+        {
+            foreach (var container in world.Filter<SavedDeployedCargoContainer>(row => row.SystemId == system))
+            {
+                if (
+                    world.Set<OwnedItem>().Find(container.ItemId) is not { } item
+                    || catalog.Definitions.Definition(s_directionalImmunity, item.TypeId)
+                )
+                {
+                    continue;
+                }
+                var type = catalog.RequireItem(item.TypeId);
+                string name = world.Set<SavedCargoContainer>().Find(container.ItemId)?.Name ?? type.Name;
+                yield return new(
+                    new(container.ItemId, type.Id, type.GroupId, name, new(container.X, container.Y, container.Z)),
+                    CargoContainerDeployment.EffectiveExpiry(container) ?? long.MaxValue
+                );
+            }
+            foreach (var container in world.Filter<SavedStructureLoot>(row => row.SystemId == system))
+            {
+                if (!catalog.Definitions.Definition(s_directionalImmunity, AssetSafetyRules.HangarContainerType))
+                {
+                    var type = catalog.RequireItem(AssetSafetyRules.HangarContainerType);
+                    yield return new(
+                        new(container.Id, type.Id, type.GroupId, container.Name, new(container.X, container.Y, container.Z)),
+                        container.ExpiresAt
+                    );
+                }
+            }
+        }
+        foreach (var launch in world.Filter<SavedPlanetaryLaunch>(row => row.SystemId == system))
+        {
+            if (!catalog.Definitions.Definition(s_directionalImmunity, PlanetaryRules.LaunchContainerType))
+            {
+                var type = catalog.RequireItem(PlanetaryRules.LaunchContainerType);
+                yield return new(
+                    new(launch.Id, type.Id, type.GroupId, "Planetary Launch Container", new(launch.X, launch.Y, launch.Z)),
+                    launch.ExpiresAt
+                );
+            }
+        }
     }
 
     private enum CelestialGroup

@@ -15,7 +15,7 @@ namespace Eden.World.Runtime.Economy;
 internal sealed partial class ResidentEconomy
 {
     private readonly ConcurrentDictionary<long, byte> _pilotIdentities = new();
-    private readonly ConcurrentDictionary<long, byte> _shipIdentities = new();
+    private readonly ConcurrentDictionary<long, bool> _shipStorage = new();
     private readonly ConcurrentDictionary<int, int> _pilotMissileSystems = new();
     private readonly ConcurrentDictionary<int, int> _structureMissileSystems = new();
     private readonly ConcurrentDictionary<long, int> _npcMissilePilots = new();
@@ -36,7 +36,8 @@ internal sealed partial class ResidentEconomy
     private void ClearCombatIndexes()
     {
         _pilotIdentities.Clear();
-        _shipIdentities.Clear();
+        _shipStorage.Clear();
+        _vacantShipIdentities.Clear();
         _pilotMissileSystems.Clear();
         _structureMissileSystems.Clear();
         _npcMissilePilots.Clear();
@@ -73,15 +74,21 @@ internal sealed partial class ResidentEconomy
     {
         if (after is not null)
         {
-            _shipIdentities.TryAdd(after.Id, 0);
+            bool stored = after.StoredInId.HasValue;
+            if (before is null || before.StoredInId.HasValue != stored)
+            {
+                _shipStorage[after.Id] = stored;
+            }
         }
         else if (before is not null)
         {
-            _shipIdentities.TryRemove(before.Id, out _);
+            _shipStorage.TryRemove(before.Id, out _);
         }
     }
 
-    internal bool IsShip(long ship) => _shipIdentities.ContainsKey(ship);
+    internal bool IsShip(long ship) => _shipStorage.ContainsKey(ship);
+
+    internal bool CanPublishShipMotion(long ship) => _shipStorage.TryGetValue(ship, out bool stored) && !stored;
 
     internal bool CanProbeDefenseShip(long pilot, long ship, int system, bool cold)
     {

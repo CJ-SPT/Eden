@@ -14,6 +14,7 @@ using Eden.World.Characters;
 using Eden.World.Combat;
 using Eden.World.Combat.Npcs;
 using Eden.World.Corporations;
+using Eden.World.Exploration;
 using Eden.World.Fittings;
 using Eden.World.Repair;
 using Eden.World.Runtime;
@@ -30,10 +31,14 @@ public sealed partial class SqliteWorld
     {
         using CatalogDbContext catalog = new(_database.CatalogPath);
         using var action = live.Economy.Begin(new(systems: systemId is int system ? [system] : [], ships: [shipId]));
-        long? owner = action.Ships.Find(shipId)?.OwnerId;
+        var hull = action.Ships.Find(shipId);
+        if (position is not null && hull?.StoredInId is not null)
+        {
+            return;
+        }
         bool transfer = SetPosition(action, catalog, shipId, position, systemId, _clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
         action.Commit();
-        if (transfer && owner is long pilot)
+        if (transfer && hull?.OwnerId is long pilot)
         {
             live.Heat.ClearSelection(pilot, shipId);
         }
@@ -224,7 +229,9 @@ public sealed partial class SqliteWorld
             system,
             catalog.RequireItem(pilot.ActiveShip.TypeId).GroupId
         );
-        PilotTaskTrackingStore.Record(world, catalog, pilotId, _clock.GetUtcNow().UtcDateTime.ToFileTimeUtc(), TaskEvents.Docked);
+        long dockedAt = _clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+        PilotProbeScanningStore.RecoverForTravel(world, catalog, pilotId, shipId, system, dockedAt);
+        PilotTaskTrackingStore.Record(world, catalog, pilotId, dockedAt, TaskEvents.Docked);
         pilot.ActiveShip.StationId = stationId;
         pilot.ActiveShip.StructureId = null;
         world.Positions.Remove(position);
@@ -282,11 +289,7 @@ public sealed partial class SqliteWorld
                 new(pilot.Account.UserName, pilot.Account.CreatedAt, pilot.Account.CloneGrade),
                 new(pilot.RaceId, pilot.BloodlineId, pilot.GenderId, pilot.AncestryId, pilot.SchoolId, pilot.CreatedAt),
                 CorporationRoles: corporationAccess.Roles.At(
-                    ship.Position is null
-                        ? ship.StructureId.HasValue
-                            ? 0
-                            : ship.StationId
-                        : null,
+                    ship.Position is null ? ship.DockedLocationId : null,
                     corporation?.StationId ?? 0,
                     corporationAccess.BaseId
                 ),

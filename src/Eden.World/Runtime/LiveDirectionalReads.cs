@@ -17,13 +17,22 @@ internal sealed partial class LiveReadModels
         "resident.directionalContacts",
         "WorldShip",
         "WorldPosition",
+        "WorldVacantShip",
         "WorldDrone",
         "WorldItem",
         "WorldNpc",
         "WorldWreck",
         "WorldStructureLoot",
+        "WorldDeployedCargoContainer",
+        "WorldCargoContainer",
+        "WorldPlanetaryLaunch",
         "WorldLogoff",
         "WorldCapsuleerSuspension"
+    );
+
+    private readonly ResidentSnapshot<int, IReadOnlyList<DirectionalEntry>> _directionalProbes = new(
+        "resident.directionalProbes",
+        "WorldScanProbe"
     );
 
     internal DirectionalObserver DirectionalObserver(long pilot, Func<DirectionalObserver> load) =>
@@ -31,4 +40,7 @@ internal sealed partial class LiveReadModels
 
     internal IReadOnlyList<DirectionalEntry> DirectionalContacts(int system, Func<IReadOnlyList<DirectionalEntry>> load) =>
         Read(_directionalContacts, system, load);
+
+    internal IReadOnlyList<DirectionalEntry> DirectionalProbes(int system, Func<IReadOnlyList<DirectionalEntry>> load) =>
+        Read(_directionalProbes, system, load);
 }

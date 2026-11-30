@@ -35,11 +35,12 @@ internal sealed class JettisonHandler(ICargoJettison cargo, TimeProvider clock) 
         }
         try
         {
-            if (context.Flight.CanTarget)
+            var flight = context.Flight;
+            if (flight.CanTarget)
             {
-                context.Flight.Checkpoint();
+                flight.Checkpoint();
             }
-            if (!context.Flight.CanTarget)
+            if (!flight.CanTarget)
             {
                 return new PilotCallResult.Failure("Jettison cargo from your active ship in space outside warp.");
             }
@@ -47,9 +48,10 @@ internal sealed class JettisonHandler(ICargoJettison cargo, TimeProvider clock) 
                 context.Pilot.PilotId,
                 context.Pilot.ShipId,
                 items.Cast<long>().ToArray(),
-                clock.GetUtcNow().UtcDateTime.ToFileTimeUtc()
+                clock.GetUtcNow().UtcDateTime.ToFileTimeUtc(),
+                flight.Heading
             );
-            if (result.RetryAfter > 0)
+            if (result.RetryAfter > 0 && result.LaunchedItemIds.Count == 0)
             {
                 return new PilotCallResult.NamedFailure("ShpJettisonPending", new JettisonCooldownValues(result.RetryAfter));
             }
@@ -62,10 +64,14 @@ internal sealed class JettisonHandler(ICargoJettison cargo, TimeProvider clock) 
                 }
                 if (result.Contact is { } contact)
                 {
-                    context.Flight.AddWreck(contact);
+                    flight.AddWreck(contact);
+                }
+                if (result.LaunchedItemIds.Count > 0)
+                {
+                    flight.RefreshWrecks();
                 }
             }
-            return new JettisonReply(result.Changes.Select(c => c.Item.Id).ToArray());
+            return new JettisonReply(result.JettisonedToCanIds, result.LaunchedItemIds);
         }
         catch (InvalidDataException error)
         {
@@ -74,11 +80,11 @@ internal sealed class JettisonHandler(ICargoJettison cargo, TimeProvider clock) 
     }
 }
 
-internal sealed record JettisonReply(IReadOnlyList<long> ItemIds) : BlueModel
+internal sealed record JettisonReply(IReadOnlyList<long> JettisonedToCanIds, IReadOnlyList<long> LaunchedItemIds) : BlueModel
 {
     // The client computes rejected items by subtracting both success lists from
     // its selection. The second list is reserved for items launched as themselves.
-    public override object ToBlue() => new object?[] { new BlueList<long>(ItemIds), new BlueList<long>([]) };
+    public override object ToBlue() => new object?[] { new BlueList<long>(JettisonedToCanIds), new BlueList<long>(LaunchedItemIds) };
 }
 
 internal sealed record JettisonCooldownValues(long RemainingTicks) : BlueModel

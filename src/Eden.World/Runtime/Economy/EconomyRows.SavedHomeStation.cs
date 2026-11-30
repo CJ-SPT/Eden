@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Eden.World.Runtime.Economy;
 
-internal sealed record EconomySavedHomeStation(long PilotId, int StationId, long? NextRemoteChange);
+internal sealed record EconomySavedHomeStation(long PilotId, long StationId, long? NextRemoteChange, bool IsFallback);
 
 internal sealed partial class ResidentEconomy
 {
@@ -32,13 +32,14 @@ internal sealed partial class ResidentEconomy
                 world.Database.ExecuteSql(
                     $"""
                     INSERT INTO WorldHomeStation(
-                        PilotId,StationId,NextRemoteChange
+                        PilotId,StationId,NextRemoteChange,IsFallback
                     )
                     SELECT
-                        json_extract(value,'$.PilotId'),json_extract(value,'$.StationId'),json_extract(value,'$.NextRemoteChange')
+                        json_extract(value,'$.PilotId'),json_extract(value,'$.StationId'),json_extract(value,'$.NextRemoteChange'),
+                        json_extract(value,'$.IsFallback')
                     FROM json_each({values}) WHERE 1
                     ON CONFLICT(PilotId) DO UPDATE SET
-                        StationId=excluded.StationId,NextRemoteChange=excluded.NextRemoteChange
+                        StationId=excluded.StationId,NextRemoteChange=excluded.NextRemoteChange,IsFallback=excluded.IsFallback
                     """
                 );
             }

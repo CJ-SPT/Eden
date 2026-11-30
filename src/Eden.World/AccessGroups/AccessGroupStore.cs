@@ -305,7 +305,31 @@ internal sealed class AccessGroupStore(WorldDatabase database, TimeProvider cloc
     internal static AccessGroupRole Role(WorldAction world, long pilotId, long groupId)
     {
         long corporation = PilotCorporation(world, pilotId);
-        return AccessGroupRules.Resolve(MemberRows(world, groupId), pilotId, corporation, Alliance(world, corporation));
+        return Match(world, groupId, pilotId, corporation, Alliance(world, corporation)).Role;
+    }
+
+    internal static (AccessGroupRole Role, int Priority) Match(
+        WorldAction world,
+        long groupId,
+        long pilotId,
+        long corporationId,
+        int? allianceId
+    )
+    {
+        var members = world.Set<SavedAccessGroupMember>();
+        if (members.Find(groupId, pilotId) is { } direct)
+        {
+            return (direct.Role, 4);
+        }
+        if (members.Find(groupId, corporationId) is { } corporation)
+        {
+            return (corporation.Role, 3);
+        }
+        if (allianceId is int id && members.Find(groupId, (long)id) is { } alliance)
+        {
+            return (alliance.Role, 2);
+        }
+        return (members.Find(groupId, 0L)?.Role ?? AccessGroupRole.None, 1);
     }
 
     internal static int? Alliance(WorldAction world, long corporationId) =>

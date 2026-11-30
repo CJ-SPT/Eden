@@ -260,7 +260,7 @@ internal static class ShipContentAudit
         }
         AddBay(DogmaAttributeId.ShipMaintenanceBayCapacity, HullCapability.FleetRefitting);
         AddBay(DogmaAttributeId.FleetHangarCapacity, HullCapability.FleetAccess);
-        AddBay(DogmaAttributeId.FrigateEscapeBayCapacity, HullCapability.FrigateEscapeRecovery);
+        AddBay(DogmaAttributeId.FrigateEscapeBayCapacity, HullCapability.FrigateEscapeRecovery, admitted);
         foreach (var (role, implemented) in roles.OrderBy(pair => pair.Key))
         {
             if (role == HullCapability.Unclassified)
@@ -293,11 +293,11 @@ internal static class ShipContentAudit
         }
         return admitted;
 
-        void AddBay(DogmaAttributeId attribute, HullCapability role)
+        void AddBay(DogmaAttributeId attribute, HullCapability role, bool implemented = false)
         {
             if (attributes.GetValueOrDefault(attribute) > 0)
             {
-                roles[role] = false;
+                roles[role] = implemented;
             }
         }
     }

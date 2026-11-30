@@ -15,6 +15,7 @@ using Eden.Gameplay.Skills;
 using Eden.Gameplay.Thermal;
 using Eden.Infrastructure.Diagnostics;
 using Eden.World.Characters;
+using Eden.World.Inventory;
 using Eden.World.Loot;
 using Eden.World.Mail;
 using Eden.World.Mining;
@@ -115,13 +116,15 @@ internal sealed partial class LiveReadModels(LiveWorld owner, WorldDatabase data
     internal IReadOnlyList<WreckContact> Jetcans(int system, long now) =>
         Read(_jetcans, system, () => JetcanStore.ReadContacts(owner, database, system, now), now, view => view.NextExpiry).Contacts;
 
-    private sealed record WreckView(IReadOnlyList<WreckContact> Contacts, long NextExpiry, FrozenSet<long> Items);
+    private sealed record WreckView(IReadOnlyList<WreckContact> Contacts, long NextDeadline, FrozenSet<long> Items);
 
     private readonly ResidentSnapshot<int, WreckView> _wrecks = new(
         "resident.wrecks",
         "WorldPilotSecurity",
         "WorldWreck",
         "WorldStructureLoot",
+        "WorldDeployedCargoContainer",
+        "WorldCargoContainer",
         "WorldPlanetaryLaunch",
         "WorldPlanetaryOffice",
         "WorldItemMembership",
@@ -271,14 +274,22 @@ internal sealed partial class LiveReadModels(LiveWorld owner, WorldDatabase data
                                 .Filter<Eden.Data.World.Structures.SavedStructureLoot>(row => row.SystemId == system && row.ExpiresAt > now)
                                 .Min(row => (long?)row.ExpiresAt)
                             ?? long.MaxValue;
+                        long deployedDeadline =
+                            world
+                                .Filter<SavedDeployedCargoContainer>(row => row.SystemId == system)
+                                .Select(CargoContainerDeployment.NextDeadline)
+                                .Where(deadline => deadline > now)
+                                .Min()
+                            ?? long.MaxValue;
                         var ids = contacts.Select(c => c.Id).ToHashSet();
                         var items = world.Filter<OwnedItem>(i => ids.Contains(i.LocationId)).Select(i => i.Id).ToFrozenSet();
-                        return new WreckView(contacts, Math.Min(structureExpiry, Math.Min(wreckExpiry, launchExpiry)), items);
+                        long nextDeadline = Math.Min(Math.Min(structureExpiry, deployedDeadline), Math.Min(wreckExpiry, launchExpiry));
+                        return new WreckView(contacts, nextDeadline, items);
                     }
                 );
             },
             now,
-            view => view.NextExpiry
+            view => view.NextDeadline
         ).Contacts;
 
     internal void Observe(IReadOnlyCollection<CombatRowChange> changes)
@@ -328,6 +339,12 @@ internal sealed partial class LiveReadModels(LiveWorld owner, WorldDatabase data
             return;
         }
         ObserveSystemContacts(changes);
+        _directionalProbes.ObserveValues(
+            changes,
+            (system, probes, change) =>
+                change.System is null || change.System == system || probes.Any(probe => probe.Contact.Id == change.Id)
+        );
+        ObserveVacantShips(changes);
         ObserveSpatialNavigation(changes);
         _spatialMembership.Observe(
             changes,
@@ -408,6 +425,8 @@ internal sealed partial class LiveReadModels(LiveWorld owner, WorldDatabase data
         _gateWatcherPositions.Clear();
         _directionalObservers.Clear();
         _directionalContacts.Clear();
+        _directionalProbes.Clear();
+        _vacantShips.Clear();
         _spatialNavigation.Clear();
         _spatialMembership.Clear();
         _resourceDeadline.Clear();

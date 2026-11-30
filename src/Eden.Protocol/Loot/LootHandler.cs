@@ -1,15 +1,18 @@
 using System.Globalization;
+using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Loot;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Docking;
+using Eden.Protocol.Flight;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 
 namespace Eden.Protocol.Loot;
 
 [Injectable]
-internal sealed class LootHandler(IWrecks wrecks, ICargoJettison jettison, TimeProvider clock) : ISelectedPilotCallHandler
+internal sealed class LootHandler(IWrecks wrecks, ICargoJettison jettison, TimeProvider clock, IDeployedCargoContainers? deployed = null)
+    : ISelectedPilotCallHandler
 {
     public PilotCallResult Call(
         PilotCallContext context,
@@ -19,6 +22,10 @@ internal sealed class LootHandler(IWrecks wrecks, ICargoJettison jettison, TimeP
         Dictionary<string, object?>? keywords = null
     )
     {
+        if ((service, method) == ("eject", "LaunchShipOrContainerFromWreckOrContainer"))
+        {
+            return LaunchContents(context, args, keywords);
+        }
         bool bind = service == "invbroker" && method == "GetInventoryFromId" && args is [long, ..];
         long id;
         if (bind)
@@ -37,7 +44,10 @@ internal sealed class LootHandler(IWrecks wrecks, ICargoJettison jettison, TimeP
         {
             return PilotCallResult.Unsupported;
         }
-        if (bind && !JetcanRules.IsJetcan(id) && !context.Flight.VisibleWrecks.Any(w => w.Id == id))
+        if (
+            bind
+            && (!JetcanRules.IsJetcan(id) && !context.Flight.VisibleWrecks.Any(w => w.Id == id) || deployed?.HandlesDeployed(id) == true)
+        )
         {
             return PilotCallResult.Unsupported;
         }
@@ -95,6 +105,43 @@ internal sealed class LootHandler(IWrecks wrecks, ICargoJettison jettison, TimeP
         {
             return new PilotCallResult.Failure(error.Message);
         }
+    }
+
+    private PilotCallResult LaunchContents(PilotCallContext context, object?[] args, Dictionary<string, object?>? keywords)
+    {
+        if (args is not [long source, long target] || source <= 0 || target <= 0 || keywords is { Count: > 0 })
+        {
+            return new PilotCallResult.Failure("Choose an item and its source container to launch it into space.");
+        }
+        var flight = context.Flight;
+        flight.Checkpoint();
+        if (flight.InWarp || flight.PreparingWarp)
+        {
+            return new PilotCallResult.NamedFailure("ShipInWarp", BlueEmpty.Dictionary);
+        }
+        if (context.ControlledStructureId is not null || !flight.CanTarget)
+        {
+            return PilotCallResult.None;
+        }
+        IReadOnlyList<InventoryChange> changes;
+        try
+        {
+            var pilot = context.Pilot;
+            changes = wrecks.LaunchContents(pilot.PilotId, pilot.ShipId, source, target, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
+        }
+        catch (InvalidDataException)
+        {
+            // The eject service returns None for a valid request even when the launch is refused.
+            return PilotCallResult.None;
+        }
+        flight.RefreshPeers();
+        flight.RefreshWrecks();
+        foreach (var change in changes)
+        {
+            InventoryChangesWire.NotifyItemChange(context, change);
+        }
+        SafeLogoffHandler.Cancel(context, SafeLogoffBlocker.Jettison);
+        return PilotCallResult.None;
     }
 
     private static InventoryMoveRequest DepositRequest(string method, object?[] args, Dictionary<string, object?>? keywords)

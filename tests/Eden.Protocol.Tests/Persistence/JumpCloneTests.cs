@@ -31,6 +31,11 @@ internal static class JumpCloneTestData
     internal static void Prepare(TestWorld db)
     {
         HomeStationTestData.Prepare(db);
+        PrepareSkillsAndWallet(db);
+    }
+
+    internal static void PrepareSkillsAndWallet(TestWorld db)
+    {
         InsuranceTestData.Fund(db, Funds);
         using CatalogDbContext catalog = new(new WorldDatabase(db.Path).CatalogPath, writable: true);
         var operation =

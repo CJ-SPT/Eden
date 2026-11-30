@@ -54,17 +54,18 @@ internal sealed partial class CorporationHandler
                     InventoryChangesWire.NotifyItemChange(context, item);
                 }
             }
-            if (
-                change.Storage is { Office: { } office } stored
-                && stored.ActorId != context.Pilot.PilotId
-                && office.CorporationId == corporations.Identity(context.Pilot.PilotId).Id
-            )
+            if (change.Storage is { Office: { } office } stored && stored.ActorId != context.Pilot.PilotId)
             {
+                bool ownCorporation = office.CorporationId == corporations.Identity(context.Pilot.PilotId).Id;
+                bool local = context.Pilot.Position is null && context.Pilot.DockedLocationId == office.StationId;
                 if (stored.RentalChanged)
                 {
-                    context.Notifications.Add(new CorporationOfficeRentalChanged(office.CorporationId, office.Id));
+                    if (ownCorporation || local && context.Pilot.InStructure)
+                    {
+                        context.Notifications.Add(new CorporationOfficeRentalChanged(office.CorporationId, office.Id));
+                    }
                 }
-                else if (context.Pilot.Position is null && context.Pilot.StationId == office.StationId)
+                else if (ownCorporation && local)
                 {
                     foreach (var item in stored.Items)
                     {

@@ -335,6 +335,8 @@ internal sealed partial class ResidentEconomy
         _activityRewardDeadlines.Clear();
         _missionExpiries.Clear();
         Volatile.Write(ref _earliestMissionExpiry, long.MaxValue);
+        _probeExpiries.Clear();
+        Volatile.Write(ref _earliestProbeExpiry, long.MaxValue);
         _researchInvitations.Clear();
         Volatile.Write(ref _earliestResearchInvitation, long.MaxValue);
         FullyReservedTrafficPools.Clear();

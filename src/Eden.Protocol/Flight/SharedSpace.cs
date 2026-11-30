@@ -154,9 +154,40 @@ internal sealed record ShipContact(
     Eden.Gameplay.Structures.PilotTether? Tether = null,
     IReadOnlyList<ShipCompressionFacility>? Compression = null,
     SpacePosition? DestinationPoint = null,
-    long? SelfDestructTime = null
+    long? SelfDestructTime = null,
+    bool Vacant = false,
+    long VacantOwnerId = 0
 )
 {
+    internal static ShipContact FromVacant(VacantShipContact hull, int systemId, int stamp) =>
+        new(
+            new(
+                0,
+                "",
+                0,
+                0,
+                "",
+                hull.Id,
+                hull.TypeId,
+                hull.GroupId,
+                hull.CategoryId,
+                hull.Name,
+                hull.Flight,
+                systemId,
+                hull.Position,
+                hull.Position.X,
+                hull.Position.Y,
+                hull.Position.Z
+            ),
+            hull.Velocity,
+            null,
+            0,
+            null,
+            Stamp: stamp,
+            Vacant: true,
+            VacantOwnerId: hull.OwnerId
+        );
+
     // A remote client may only enter warp once the simulation has started the course.
     internal ShipContact ForObserver() =>
         Warp is null && AlignTo is { } destination ? this with { AlignTo = null, Heading = (destination - Pilot.Position!).Unit } : this;
@@ -448,6 +479,11 @@ internal sealed class SharedSpace(
 
     private readonly ConcurrentDictionary<long, IReadOnlyList<ShipMotionResult>> _history = new();
 
+    internal SpacePosition? MotionHeading(int systemId, long shipId) =>
+        _motion.TryGetValue(shipId, out var motion) && motion.SystemId == systemId
+            ? motion.Navigation.Direction ?? motion.Navigation.LastHeading
+            : null;
+
     public void PublishMotion(ShipMotion ship)
     {
         RunMotion(ship.SystemId, () => PublishMotionOwned(ship), nameof(PublishMotion));
@@ -472,13 +508,21 @@ internal sealed class SharedSpace(
         IReadOnlyList<StaticSpaceObject> objects
     )
     {
-        return RunMotion(own.SystemId, () => AdvanceOwned(own, now, wallTime, store, objects), nameof(Advance));
+        var stampClock = Volatile.Read(ref _stampClock);
+        long epoch = Volatile.Read(ref _epoch);
+        long tickOffset = (now - 1) * TimeSpan.TicksPerSecond;
+        long tickTime =
+            stampClock is null || epoch == long.MinValue
+                ? wallTime
+                : wallTime - Math.Max(0, stampClock.GetElapsedTime(epoch).Ticks - tickOffset);
+        return RunMotion(own.SystemId, () => AdvanceOwned(own, now, wallTime, tickTime, store, objects), nameof(Advance));
     }
 
     private IReadOnlyList<ShipMotionResult> AdvanceOwned(
         ShipMotion own,
         int now,
         long wallTime,
+        long tickTime,
         ISystemMotionStore store,
         IReadOnlyList<StaticSpaceObject> objects
     )
@@ -494,8 +538,9 @@ internal sealed class SharedSpace(
                 {
                     continue;
                 }
-                // NPCs retain their one-second offline catch-up limit through MotionAt.
-                var results = store.Advance(own.SystemId, stamp, wallTime, ships, objects);
+                // Keep wall time for NPC catch-up limits. Vacant hulls sample each motion tick separately.
+                long motionAt = tickTime - (now - stamp) * TimeSpan.TicksPerSecond;
+                var results = store.Advance(own.SystemId, stamp, wallTime, ships, objects, motionAt);
                 foreach (var result in results)
                 {
                     var ship = result.Ship;

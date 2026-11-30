@@ -21,7 +21,7 @@ internal sealed partial class PilotStructureStore(
     WorldDatabase database,
     TimeProvider clock,
     Eden.Gameplay.Sovereignty.IPilotEntosis? entosis = null
-) : IPilotStructures, IStructureContacts, IMoonExtractions, IStructureGameMaster, IMoonExtractionGameMaster
+) : IPilotStructures, IStructureContacts, IMoonExtractions, IStructureGameMaster, IMoonExtractionGameMaster, IUpwellCloneFees
 {
     private long Now => clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
 
@@ -209,7 +209,7 @@ internal sealed partial class PilotStructureStore(
         HashSet<StructureService> services = [];
         if (profile.Dockable && StructureRules.CanDock(profile, structure.State, 0))
         {
-            services.UnionWith([StructureService.Docking, StructureService.Insurance]);
+            services.UnionWith([StructureService.Docking, StructureService.Insurance, StructureService.Offices]);
             if (structure.HasCore)
             {
                 services.UnionWith([StructureService.Fitting, StructureService.Repair]);
@@ -333,11 +333,61 @@ internal sealed partial class PilotStructureStore(
                 && (
                     service == StructureService.CynoBeacon ? CapitalNavigationStore.CanUseBeacon(world, catalog, structure, pilotId, now)
                     : service == StructureService.JumpBridge ? PilotJumpBridgeStore.CanUse(world, catalog, structure, pilotId, now)
+                    : service == StructureService.JumpClone
+                        ? StructureCloneFees.AvailableCost(world, catalog, structure, pilotId) is not null
+                    : service == StructureService.Offices ? UpwellOfficeFees.AvailableCost(world, catalog, structure, pilotId) is not null
                     : ServiceAccess(world, catalog, structure, pilotId) && Snapshot(world, catalog, structure).Services.Contains(service)
                 ),
             pilotId: pilotId,
             structureId: structureId
         );
+
+    IReadOnlyList<UpwellCloneFee> IUpwellCloneFees.Read(long pilotId, long profileId) =>
+        StructureCloneFees.Read(database, pilotId, profileId);
+
+    void IUpwellCloneFees.Save(long pilotId, long profileId, IReadOnlyList<UpwellCloneFee> fees) =>
+        StructureCloneFees.Save(database, pilotId, profileId, fees);
+
+    long? IUpwellCloneFees.Quote(long pilotId, long structureId) =>
+        Execute<long?>(
+            (world, catalog, _) =>
+                world.Set<SavedStructure>().Find(structureId) is { } structure
+                    ? StructureCloneFees.AvailableCost(world, catalog, structure, pilotId)
+                    : null,
+            pilotId: pilotId,
+            structureId: structureId
+        );
+
+    IReadOnlyDictionary<long, long> IUpwellCloneFees.Quotes(long pilotId, IReadOnlyList<long> structureIds)
+    {
+        Dictionary<long, long> fees = [];
+        if (structureIds.Count == 0)
+        {
+            return fees;
+        }
+        long[] ids = structureIds.Distinct().ToArray();
+        IEnumerable<int> Systems(WorldAction rows) => ids.Select(id => rows.Structure(id)?.SystemId).OfType<int>().Distinct();
+        using CatalogDbContext catalog = new(database.CatalogPath);
+        using var scope = new WorldActionScope(database, select: world => new(pilots: [pilotId], systems: Systems(world)));
+        var world = scope.World;
+        long now = Now;
+        foreach (int system in Systems(world))
+        {
+            Advance(world, catalog, now, system);
+        }
+        foreach (long id in ids)
+        {
+            if (
+                world.Set<SavedStructure>().Find(id) is { } structure
+                && StructureCloneFees.AvailableCost(world, catalog, structure, pilotId) is long fee
+            )
+            {
+                fees.Add(id, fee);
+            }
+        }
+        scope.Commit();
+        return fees;
+    }
 
     public IReadOnlyList<StructureLocation> Names(IReadOnlyList<long> structureIds)
     {

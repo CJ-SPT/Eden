@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Eden.Data.World.Combat;
+using Eden.Data.World.Corporations;
 using Eden.Data.World.Docking;
 using Eden.Data.World.Drones;
 using Eden.Data.World.Industry;
@@ -9,7 +10,9 @@ using Eden.Gameplay.Characters;
 using Eden.Gameplay.Industry;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Structures;
+using Eden.World.Calendar;
 using Eden.World.Catalog;
+using Eden.World.Characters;
 using Eden.World.Combat;
 using Eden.World.Inventory;
 using Eden.World.Runtime.Economy;
@@ -28,7 +31,7 @@ internal static class StructureDeparture
         List<CombatLostItem>? warReportItems = null
     )
     {
-        if (world is not EconomyTransaction)
+        if (world is not EconomyTransaction transaction)
         {
             throw new InvalidOperationException("Structure departures require the resident world.");
         }
@@ -49,6 +52,8 @@ internal static class StructureDeparture
             !AssetSafetyStore.SafetyEnabled(catalog, structure.SystemId)
             || destroyed && StructureRules.AbandonmentDeadline(structure.TypeId, structure.LowPowerAt, structure.AbandonAt) <= now;
         AssetSafetyStore.RelocateDelivered(world, catalog, structure, now, eject);
+        StructureCloneFees.RemoveClones(world, structure.Id);
+        PilotHomeStationStore.MoveFromStructure(transaction, catalog, structure.Id);
         foreach (var squadron in world.Filter<WorldDrone>(row => row.ControllerShipId == structure.Id && row.SystemId != null).ToArray())
         {
             if (world.Set<OwnedItem>().Find(squadron.ItemId) is { } item)
@@ -119,16 +124,25 @@ internal static class StructureDeparture
             };
             world.Add(ship.Position);
         }
+        var offices = world.Filter<SavedCorporationOffice>(o => o.StationId == structure.Id).ToDictionary(o => (long)o.CorporationId);
         var owners = world
             .Filter<OwnedItem>(i => i.LocationId == structure.Id)
             .Select(i => i.OwnerId)
             .Concat(world.Filter<Ship>(s => s.StructureId == structure.Id).Select(s => s.OwnerId))
+            .Concat(offices.Keys)
             .Distinct()
             .Order()
             .ToArray();
         foreach (long owner in owners)
         {
-            AssetSafetyStore.Collect(world, catalog, structure, owner, now, eject, allowEmpty: true);
+            if (offices.TryGetValue(owner, out var office))
+            {
+                AssetSafetyStore.CloseOffice(world, catalog, structure, office, now, eject, includeStructureAssets: true);
+            }
+            else
+            {
+                AssetSafetyStore.Collect(world, catalog, structure, owner, now, eject, allowEmpty: true);
+            }
         }
         if (destroyed)
         {
@@ -161,6 +175,10 @@ internal static class StructureDeparture
         foreach (var extraction in world.Filter<SavedMoonExtraction>(e => e.StructureId == structure.Id && !e.Ended))
         {
             extraction.Ended = true;
+            if (now < extraction.ReadyAt)
+            {
+                CorporationCalendarStore.CancelLinked(world, extraction.CorporationId, extraction.CalendarEventId, now);
+            }
         }
         if (!destroyed)
         {

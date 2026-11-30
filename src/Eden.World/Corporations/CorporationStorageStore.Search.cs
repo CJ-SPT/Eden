@@ -11,12 +11,12 @@ namespace Eden.World.Corporations;
 
 internal sealed partial class CorporationStorageStore
 {
-    public IReadOnlyList<int> SearchOfficeAssets(long actorId, CorporationOfficeAssetSearch search)
+    public IReadOnlyList<long> SearchOfficeAssets(long actorId, CorporationOfficeAssetSearch search)
     {
         CheckAssetSearch(search);
         var live =
             LiveWorld.Find(database.Path) ?? throw new InvalidDataException("Corporation office asset search requires the resident world.");
-        return live.Economy.Inspect<IReadOnlyList<int>>(world =>
+        return live.Economy.Inspect<IReadOnlyList<long>>(world =>
         {
             var corporation = CorporationRoleStore.Current(world, actorId);
             var access = CorporationRoleStore.Effective(world, actorId, corporation);

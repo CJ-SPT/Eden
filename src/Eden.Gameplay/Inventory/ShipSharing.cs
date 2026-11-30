@@ -1,4 +1,5 @@
 using Eden.Gameplay.Docking;
+using Eden.Gameplay.Flight;
 
 namespace Eden.Gameplay.Inventory;
 
@@ -33,6 +34,22 @@ public interface IPilotShipMaintenance
     SharedShipBay? Bay(long pilotId, long shipId);
     ShipBoarding Store(long pilotId, long shipId, long hostShipId);
     ShipBoarding Board(long pilotId, long shipId, long hostShipId, long storedShipId);
+    InventoryChange Scoop(long pilotId, long hostShipId, long targetShipId);
+    InventoryChange Launch(long pilotId, long shipId, long sourceShipId, long targetShipId, SpacePosition heading);
+}
+
+public enum ShipScoopFailure
+{
+    InUse,
+    Targeted,
+    TooFar,
+}
+
+public sealed class ShipScoopRejected(ShipScoopFailure failure, int? typeId = null, double? distance = null) : Exception
+{
+    public ShipScoopFailure Failure { get; } = failure;
+    public int? TypeId { get; } = typeId;
+    public double? Distance { get; } = distance;
 }
 
 public interface IPilotMobileRefitting

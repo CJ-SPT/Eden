@@ -17,7 +17,8 @@ internal sealed class DroneHandler(
     TargetingHandler targeting,
     CharacterInteractionHistoryHandler? history = null,
     Eden.Protocol.Sovereignty.EntosisHandler? entosis = null,
-    Eden.Gameplay.Structures.IStructureContacts? structures = null
+    Eden.Gameplay.Structures.IStructureContacts? structures = null,
+    IDeployedCargoContainers? deployed = null
 ) : ISelectedPilotCallHandler
 {
     private long _nextTick;
@@ -55,6 +56,10 @@ internal sealed class DroneHandler(
         }
         bool launch = service == "ship" && method == "LaunchDrones";
         bool scoop = service == "ship" && method is "Scoop" or "ScoopDrone";
+        if (scoop && method == "Scoop" && args is [long id, ..] && deployed?.HandlesDeployed(id) == true)
+        {
+            return PilotCallResult.Unsupported;
+        }
         bool command =
             service == "entity"
             && method

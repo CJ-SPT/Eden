@@ -35,7 +35,7 @@ public sealed class CorporationClosureTests
             .Single(row => row.TypeId == InventoryDefinitions.CivilianMinerType);
         storage.Move(90000001, office.Id, new([item.Id], office.StationId, CorporationStorageRules.FirstFlag, null));
         long retainedBalance = wallet.Balance(90000001, 1000);
-        int vacant = storage.EmptyOffices(90000001);
+        int vacant = Assert.IsType<int>(storage.EmptyOffices(90000001));
         long personalBalance = world.Services.GetRequiredService<IPilotWalletReader>().Balance(90000001);
         world.Store.SetPosition(1000000000001, new(1, 2, 3));
         Assert.Throws<InvalidDataException>(() => world.Services.GetRequiredService<ICorporationLeadership>().Close(90000001));

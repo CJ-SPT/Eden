@@ -13,7 +13,7 @@ using Eden.World.Storage;
 namespace Eden.World.Inventory;
 
 [Injectable]
-internal sealed class CargoContainerAssemblyStore(WorldDatabase database) : ICargoContainerAssembly
+internal sealed class CargoContainerAssemblyStore(WorldDatabase database, TimeProvider clock) : ICargoContainerAssembly
 {
     public IReadOnlyList<InventoryChange> Assemble(long pilotId, long itemId)
     {
@@ -42,7 +42,13 @@ internal sealed class CargoContainerAssemblyStore(WorldDatabase database) : ICar
         SavedCorporationOffice? office = null;
         if (item.OwnerId != pilotId)
         {
-            office = CorporationStorageStore.LocalOffice(world, pilotId, item.LocationId);
+            office = CorporationStorageStore.LocalOffice(
+                world,
+                catalog,
+                pilotId,
+                item.LocationId,
+                clock.GetUtcNow().UtcDateTime.ToFileTimeUtc()
+            );
             var corporation = CorporationRoleStore.Current(world, pilotId);
             var access = CorporationRoleStore.Effective(world, pilotId, corporation);
             if (
@@ -82,37 +88,41 @@ internal sealed class CargoContainerAssemblyStore(WorldDatabase database) : ICar
             CargoContainerAssemblyRules.CheckCapacity(before, volume, used, capacity);
         }
 
-        IReadOnlyList<InventoryChange> changes;
-        if (item.Quantity == 1)
-        {
-            item.Singleton = true;
-            changes = [new(PilotInventoryStore.Read(catalog, item), before)];
-        }
-        else
-        {
-            item.Quantity--;
-            var assembled = world
-                .Add(
-                    new OwnedItem
-                    {
-                        Id = world.NextItemId(),
-                        OwnerId = item.OwnerId,
-                        TypeId = item.TypeId,
-                        LocationId = item.LocationId,
-                        FlagId = item.FlagId,
-                        Quantity = 1,
-                        Singleton = true,
-                        VolumeOverride = item.VolumeOverride,
-                    }
-                )
-                .Entity;
-            changes = [new(PilotInventoryStore.Read(catalog, item), before), new(PilotInventoryStore.Read(catalog, assembled), null)];
-        }
+        var assembled = AssembleOne(world, item);
+        IReadOnlyList<InventoryChange> changes =
+            assembled == item
+                ? [new(PilotInventoryStore.Read(catalog, item), before)]
+                : [new(PilotInventoryStore.Read(catalog, item), before), new(PilotInventoryStore.Read(catalog, assembled), null)];
         if (office is not null)
         {
-            CorporationStorageStore.Notify(world, new(pilotId, office.Snapshot(), false, changes));
+            CorporationStorageStore.Notify(world, new(pilotId, CorporationStorageStore.Snapshot(world, catalog, office), false, changes));
         }
         world.Commit();
         return changes;
+    }
+
+    internal static OwnedItem AssembleOne(WorldAction world, OwnedItem item)
+    {
+        if (item.Quantity == 1)
+        {
+            item.Singleton = true;
+            return item;
+        }
+        item.Quantity--;
+        return world
+            .Add(
+                new OwnedItem
+                {
+                    Id = world.NextItemId(),
+                    OwnerId = item.OwnerId,
+                    TypeId = item.TypeId,
+                    LocationId = item.LocationId,
+                    FlagId = item.FlagId,
+                    Quantity = 1,
+                    Singleton = true,
+                    VolumeOverride = item.VolumeOverride,
+                }
+            )
+            .Entity;
     }
 }

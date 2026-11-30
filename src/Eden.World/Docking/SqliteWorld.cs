@@ -319,11 +319,7 @@ public sealed partial class SqliteWorld : IDockedWorld, IStationDocking, ISystem
                 new(pilot.Account.UserName, pilot.Account.CreatedAt, pilot.Account.CloneGrade),
                 new(pilot.RaceId, pilot.BloodlineId, pilot.GenderId, pilot.AncestryId, pilot.SchoolId, pilot.CreatedAt),
                 CorporationRoles: corporationAccess.Roles.At(
-                    ship.Position is null
-                        ? ship.StructureId.HasValue
-                            ? 0
-                            : ship.StationId
-                        : null,
+                    ship.Position is null ? ship.DockedLocationId : null,
                     corporation?.StationId ?? 0,
                     corporationAccess.BaseId
                 ),

@@ -17,9 +17,9 @@ internal sealed class ProbeScanningHandler(IPilotProbeScanning scanning, TimePro
     private readonly Dictionary<long, DogmaActiveEffect> _launches = [];
     private long _pilot;
     private int _system;
+    private bool _inSpace;
     private ProbeScan? _scan;
     private IReadOnlyList<ScanProbe> _probes = [];
-    private readonly List<MoonSurveyLaunch> _moonSurveys = [];
     private long _nextMoonProbe;
     private long Now => clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
 
@@ -59,16 +59,17 @@ internal sealed class ProbeScanningHandler(IPilotProbeScanning scanning, TimePro
                 }
                 Advance(context);
                 const int maximumSurveyProbes = 16;
-                if (_moonSurveys.Count >= maximumSurveyProbes)
+                if (context.Flight.MoonSurveyCount >= maximumSurveyProbes)
                 {
                     throw new InvalidDataException("Wait for an outstanding moon survey to complete.");
                 }
                 var survey = scanning.LaunchSurvey(context.Pilot.PilotId, module, context.Flight.Heading, Now);
                 const long firstSurveyProbeId = 8_700_000_000_000;
                 survey = survey with { Id = checked(firstSurveyProbeId + ++_nextMoonProbe) };
-                _moonSurveys.Add(survey);
                 MagazineWire.NotifyQuantity(context, survey.Magazine, survey.Magazine.Quantity, Now);
-                context.Notifications.Add(new NewMoonProbe(survey, Now));
+                // Build 3662168 resolves the pending destination in OnBallAdded, after the tracker learns the ID.
+                context.NotificationsBeforeFlight.Add(new NewMoonProbe(survey, Now));
+                context.Flight.AddMoonSurveyProbe(survey);
                 return PilotCallResult.None;
             }
             catch (Exception error) when (error is InvalidDataException or OverflowException)
@@ -91,17 +92,26 @@ internal sealed class ProbeScanningHandler(IPilotProbeScanning scanning, TimePro
 
     internal void Enter(PilotCallContext context)
     {
-        if (_pilot == context.Pilot.PilotId && _system == context.Pilot.SystemId)
+        var pilot = context.Pilot;
+        bool inSpace = pilot.Position is not null;
+        if (_pilot == pilot.PilotId && _system == pilot.SystemId && _inSpace == inSpace)
         {
             return;
         }
-        _moonSurveys.Clear();
-        _pilot = context.Pilot.PilotId;
-        _system = context.Pilot.SystemId;
+        _pilot = pilot.PilotId;
+        _system = pilot.SystemId;
+        _inSpace = inSpace;
+        if (!inSpace)
+        {
+            // Docking clears the client's probe tracker and cancels the pending scan.
+            _probes = [];
+            _scan = null;
+            return;
+        }
         _probes = scanning.List(_pilot, _system, Now);
         _scan = scanning.Pending(_pilot);
         PublishProbes(context);
-        if (_scan is { } scan && scan.SystemId == _system && scan.ShipId == context.Pilot.ShipId)
+        if (_scan is { } scan && scan.SystemId == _system && scan.ShipId == pilot.ShipId)
         {
             context.Notifications.Add(new SystemScanStarted(scan));
         }
@@ -114,22 +124,15 @@ internal sealed class ProbeScanningHandler(IPilotProbeScanning scanning, TimePro
             return;
         }
         Enter(context);
-        if (_moonSurveys.Count != 0)
+        foreach (var survey in context.Flight.TakeCompletedMoonSurveys(Now))
         {
-            for (int index = _moonSurveys.Count - 1; index >= 0; index--)
+            if (survey.TargetId is long target)
             {
-                var survey = _moonSurveys[index];
-                if (survey.ReadyAt > Now)
-                {
-                    continue;
-                }
-                if (survey.MoonId is int moon && survey.Composition.Count > 0)
-                {
-                    context.Notifications.Add(new MoonSurveyCompleted(moon, survey.Composition));
-                }
-                context.Notifications.Add(new MoonProbeRemoved(survey.Id));
-                _moonSurveys.RemoveAt(index);
+                context.NotificationsBeforeFlight.Add(
+                    survey.Composition.Count == 0 ? new MoonSurveyNoMaterials(target) : new MoonSurveyCompleted(target, survey.Composition)
+                );
             }
+            context.NotificationsBeforeFlight.Add(new MoonProbeRemoved(survey.Id));
         }
         foreach (var (module, effect) in _launches.ToArray())
         {
@@ -147,17 +150,17 @@ internal sealed class ProbeScanningHandler(IPilotProbeScanning scanning, TimePro
             var results = scanning.Complete(_pilot, scan, Now);
             if (scan.SystemId == _system && scan.ShipId == context.Pilot.ShipId)
             {
+                context.RecordCombatProbeContacts(scan.SystemId, results.Contacts);
                 context.Notifications.Add(new SystemScanStopped(scan, results));
             }
             _scan = null;
         }
-        foreach (var probe in _probes.Where(p => p.ExpiresAt <= Now))
+        long now = Now;
+        var expired = _probes.Where(probe => probe.ExpiresAt <= now).Select(probe => probe.Id).ToArray();
+        if (expired.Length > 0)
         {
-            context.Notifications.Add(new RemoveScanProbe(probe.Id));
-        }
-        if (_probes.Any(p => p.ExpiresAt <= Now))
-        {
-            _probes = _probes.Where(p => p.ExpiresAt > Now).ToArray();
+            scanning.SettleDue(_pilot, _system, now);
+            Remove(context, expired);
         }
     }
 
@@ -172,7 +175,10 @@ internal sealed class ProbeScanningHandler(IPilotProbeScanning scanning, TimePro
         bool launch = service == "dogmaIM" && method == "LaunchProbes";
         if (
             !launch
-            && (service != "@systemScan" || method is not ("RequestScans" or "RecoverProbes" or "DestroyProbe" or "ReconnectToLostProbes"))
+            && (
+                service != "@systemScan"
+                || method is not ("RequestScans" or "SetActivityState" or "RecoverProbes" or "DestroyProbe" or "ReconnectToLostProbes")
+            )
         )
         {
             return PilotCallResult.Unsupported;
@@ -188,7 +194,7 @@ internal sealed class ProbeScanningHandler(IPilotProbeScanning scanning, TimePro
             {
                 throw new InvalidDataException("Wait until your ship is ready to operate probes in space.");
             }
-            bool alreadyEntered = _pilot == context.Pilot.PilotId && _system == context.Pilot.SystemId;
+            bool alreadyEntered = _inSpace && _pilot == context.Pilot.PilotId && _system == context.Pilot.SystemId;
             Advance(context);
             if (launch && args is [long module, long count] && count is > 0 and <= ProbeScanRules.MaximumProbes)
             {
@@ -227,6 +233,23 @@ internal sealed class ProbeScanningHandler(IPilotProbeScanning scanning, TimePro
             if (method == "RequestScans" && args is [null])
             {
                 throw new InvalidDataException("Launch scanner probes before analyzing cosmic signatures.");
+            }
+            if (
+                method == "SetActivityState"
+                && args is [List<object?> selected, bool active]
+                && selected.Count is > 0 and <= ProbeScanRules.MaximumProbes
+            )
+            {
+                var changed = scanning.SetActivity(_pilot, BlueRead.PositiveIds(selected, "probe IDs"), active, Now);
+                if (changed.Count > 0)
+                {
+                    _probes = _probes.ExceptBy(changed.Select(probe => probe.Id), probe => probe.Id).Concat(changed).ToArray();
+                    foreach (var probe in changed)
+                    {
+                        context.Notifications.Add(new ScanProbeStateChanged(probe.Id, !probe.Inactive));
+                    }
+                }
+                return PilotCallResult.None;
             }
             if (method == "RecoverProbes" && args is [List<object?> ids] && ids.All(i => i is long))
             {
@@ -270,6 +293,11 @@ internal sealed class ProbeScanningHandler(IPilotProbeScanning scanning, TimePro
         foreach (var probe in _probes)
         {
             context.Notifications.Add(new NewScanProbe(probe));
+            // Build 3662168's probeTracker.AddProbe always sets a newly announced probe to idle.
+            if (probe.Inactive)
+            {
+                context.Notifications.Add(new ScanProbeStateChanged(probe.Id, Active: false));
+            }
         }
     }
 
@@ -302,11 +330,16 @@ internal sealed record NewMoonProbe(MoonSurveyLaunch Survey, long Now) : PilotNo
         ];
 }
 
-internal sealed record MoonSurveyCompleted(int Moon, IReadOnlyList<Eden.Gameplay.Structures.MoonOreShare> Composition)
+internal sealed record MoonSurveyCompleted(long Moon, IReadOnlyList<Eden.Gameplay.Structures.MoonOreShare> Composition)
     : PilotNotification("OnMoonScanComplete")
 {
     public override object?[] Arguments =>
-        [(long)Moon, new BlueMap<long, double>(Composition.ToDictionary(share => (long)share.TypeId, share => share.Percentage / 100d))];
+        [Moon, new BlueMap<long, double>(Composition.ToDictionary(share => (long)share.TypeId, share => share.Percentage / 100d))];
+}
+
+internal sealed record MoonSurveyNoMaterials(long Target) : PilotNotification("OnScanNoMaterials")
+{
+    public override object?[] Arguments => [Target];
 }
 
 internal sealed record MoonProbeRemoved(long Id) : PilotNotification("OnRemoveMoonProbe")

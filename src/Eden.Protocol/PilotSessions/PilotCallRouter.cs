@@ -1,7 +1,10 @@
 using Eden.Gameplay.Alliances;
+using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Docking;
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Insurance;
+using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Repair;
 using Eden.Gameplay.Skills;
 using Eden.Infrastructure.Registration;
@@ -46,6 +49,7 @@ internal sealed class PilotCallContext(
     public IReadOnlyList<DockedPilot> Roster { get; set; } = roster;
     public FlightSession? ActiveFlight { get; private set; }
     private SafeLogoffCountdown? _safeLogoff;
+    private (long PilotId, int SystemId, IReadOnlyDictionary<long, CombatProbeScanResult> Contacts)? _combatProbeContacts;
     internal SafeLogoffCountdown? SafeLogoff
     {
         get => _safeLogoff;
@@ -84,6 +88,7 @@ internal sealed class PilotCallContext(
     public void Select(DockedPilot pilot)
     {
         ReleaseStructureControl();
+        _combatProbeContacts = null;
         ReportedSkillTypes.Clear();
         ObserveExpertSystems(null);
         DestroyedShip = null;
@@ -109,12 +114,24 @@ internal sealed class PilotCallContext(
         Roster = Roster.Select(p => p.PilotId == pilot.PilotId ? pilot : p).ToArray();
     }
 
-    public void ReplaceDestroyedShip(DockedPilot pilot, IReadOnlyList<StaticSpaceObject>? destination = null)
+    public void ReplaceDestroyedShip(
+        DockedPilot pilot,
+        IReadOnlyList<StaticSpaceObject>? destination = null,
+        IReadOnlyList<InventoryItem>? items = null
+    )
     {
         ReleaseStructureControl();
         DestroyedShip = Pilot;
-        Flight.ReplaceDestroyedShip(pilot, destination);
+        Flight.ReplaceDestroyedShip(pilot, destination, items);
         Roster = Roster.Select(p => p.PilotId == pilot.PilotId ? pilot : p).ToArray();
+    }
+
+    internal void ApplySpaceBoarding(SpaceBoardingResult result, IReadOnlyList<InventoryItem> replacementItems)
+    {
+        ReleaseStructureControl();
+        DestroyedShip = result.Vacated is null ? Pilot : null;
+        Flight.ApplySpaceBoarding(result, replacementItems);
+        Roster = Roster.Select(p => p.PilotId == Pilot.PilotId ? Pilot : p).ToArray();
     }
 
     public void Dispose()
@@ -132,6 +149,7 @@ internal sealed class PilotCallContext(
         SafeLogoff = null;
         DestroyedShip = null;
         NextSkillCompletion = null;
+        _combatProbeContacts = null;
         ReportedSkillTypes.Clear();
         ObserveExpertSystems(null);
         _bindings.ReleasePilotReferences();
@@ -184,8 +202,25 @@ internal sealed class PilotCallContext(
     public void ReleaseLocationReferences()
     {
         DestroyedShip = null;
+        _combatProbeContacts = null;
         _bindings.ReleaseLocationReferences();
     }
+
+    internal void RecordCombatProbeContacts(int systemId, IReadOnlyList<CombatProbeScanResult> contacts) =>
+        _combatProbeContacts = (Pilot.PilotId, systemId, contacts.ToDictionary(result => result.Contact.ItemId));
+
+    internal IReadOnlyList<CombatProbeScanResult> CombatProbeResults() => CurrentCombatProbeContacts?.Values.ToArray() ?? [];
+
+    internal SpacePosition? CombatProbePosition(long itemId) =>
+        CurrentCombatProbeContacts?.GetValueOrDefault(itemId) is { Certainty: >= 1 } result ? result.Position : null;
+
+    private IReadOnlyDictionary<long, CombatProbeScanResult>? CurrentCombatProbeContacts =>
+        _combatProbeContacts is { } scan
+        && ActiveFlight?.Pilot is { Position: not null } pilot
+        && pilot.PilotId == scan.PilotId
+        && pilot.SystemId == scan.SystemId
+            ? scan.Contacts
+            : null;
 
     public string? ResolveReference(object? objectId) => _bindings.ResolveReference(objectId);
 
@@ -199,7 +234,8 @@ internal sealed class PilotCallContext(
 internal sealed class PilotCallRouter(
     IEnumerable<IPilotCallHandler> accountHandlers,
     IEnumerable<ISelectedPilotCallHandler> selectedHandlers,
-    IAlliances? alliances = null
+    IAlliances? alliances = null,
+    ICorporationStorage? officeStorage = null
 )
 {
     // Build 3662168 eveMoniker.GetLocationBindParams uses inventory group IDs for its moniker tuple.
@@ -400,14 +436,16 @@ internal sealed class PilotCallRouter(
                 service == "officeManager"
                 && method is "MachoResolveObject" or "MachoBindObject"
                 && (
-                    context.Pilot.Position is not null
-                    || args.Length != (method == "MachoResolveObject" ? 1 : 2)
-                    || !Equals(args[0], (long)context.Pilot.StationId)
+                    args.Length != (method == "MachoResolveObject" ? 1 : 2)
+                    || args[0] is not long officeLocation
+                    || officeLocation <= 0
                     || keywords is { Count: > 0 }
+                    || !CorporationStorageHandler.IsLocalOfficeLocation(context, officeLocation)
+                        && officeStorage?.Offices(context.Pilot.PilotId).Any(office => office.StationId == officeLocation) != true
                 )
             )
             {
-                return new PilotCallResult.Failure("Bind the office service at your current station.");
+                return new PilotCallResult.Failure("Bind the office service where you are docked or at an office of your corporation.");
             }
             if (method == "MachoResolveObject")
             {
@@ -448,7 +486,7 @@ internal sealed class PilotCallRouter(
                     return PilotCallResult.Unsupported;
                 }
                 if (
-                    service is "corpStationMgr" or "reprocessingSvc" or "officeManager"
+                    service is "corpStationMgr" or "reprocessingSvc"
                     && (context.Pilot.Position is not null || !Equals(args[0], context.Pilot.DockedLocationId))
                 )
                 {
@@ -481,6 +519,12 @@ internal sealed class PilotCallRouter(
                     : service == "planetMgr" ? $"@planet:{args[0]}"
                     : service == "planetOrbitalRegistryBroker" ? $"@planetorbit:{args[0]}"
                     : service == "warStatisticMgr" ? $"{CorporationWarReportHandler.BoundPrefix}{args[0]}"
+                    : service == "officeManager"
+                    && args[0] is long officeStation
+                    && (
+                        context.Pilot.StationId != officeStation || !CorporationStorageHandler.IsLocalOfficeLocation(context, officeStation)
+                    )
+                        ? FormattableString.Invariant($"{CorporationStorageHandler.ManagerPrefix}{officeStation}")
                     : service;
                 if (args[1] is object?[] { Length: >= 2 } first && first[1] is object?[] innerArgs)
                 {

@@ -29,6 +29,7 @@ internal sealed record EconomySavedMoonExtraction(
     long AutoFractureAt,
     long? FracturedAt,
     long? FieldExpiresAt,
+    long? CalendarEventId,
     bool Ended,
     string Composition
 );
@@ -110,6 +111,7 @@ internal sealed partial class ResidentEconomy
                         row.AutoFractureAt,
                         row.FracturedAt,
                         row.FieldExpiresAt,
+                        row.CalendarEventId,
                         row.Ended,
                         row.Composition
                     ),
@@ -125,12 +127,13 @@ internal sealed partial class ResidentEconomy
                     AutoFractureAt = state.AutoFractureAt,
                     FracturedAt = state.FracturedAt,
                     FieldExpiresAt = state.FieldExpiresAt,
+                    CalendarEventId = state.CalendarEventId,
                     Ended = state.Ended,
                     Composition = state.Composition,
                 },
                 ProjectSavedMoonExtraction,
                 "Id,StructureId,MoonId,SystemId,CorporationId,StartedAt,ReadyAt,AutoFractureAt,"
-                    + "FracturedAt,FieldExpiresAt,Ended,Composition",
+                    + "FracturedAt,FieldExpiresAt,CalendarEventId,Ended,Composition",
                 reader =>
                     new(
                         reader.GetInt64(1),
@@ -143,8 +146,9 @@ internal sealed partial class ResidentEconomy
                         reader.GetInt64(8),
                         reader.IsDBNull(9) ? null : reader.GetInt64(9),
                         reader.IsDBNull(10) ? null : reader.GetInt64(10),
-                        reader.GetBoolean(11),
-                        reader.GetString(12)
+                        reader.IsDBNull(11) ? null : reader.GetInt64(11),
+                        reader.GetBoolean(12),
+                        reader.GetString(13)
                     ),
                 state => new(state.Id),
                 indexes:
@@ -309,19 +313,20 @@ internal sealed partial class ResidentEconomy
                 $"""
                 INSERT INTO WorldMoonExtraction(
                     Id,StructureId,MoonId,SystemId,CorporationId,StartedAt,ReadyAt,AutoFractureAt,
-                    FracturedAt,FieldExpiresAt,Ended,Composition
+                    FracturedAt,FieldExpiresAt,CalendarEventId,Ended,Composition
                 )
                 SELECT
                     json_extract(value,'$.Id'),json_extract(value,'$.StructureId'),json_extract(value,'$.MoonId'),
                     json_extract(value,'$.SystemId'),json_extract(value,'$.CorporationId'),json_extract(value,'$.StartedAt'),
                     json_extract(value,'$.ReadyAt'),json_extract(value,'$.AutoFractureAt'),json_extract(value,'$.FracturedAt'),
-                    json_extract(value,'$.FieldExpiresAt'),json_extract(value,'$.Ended'),json_extract(value,'$.Composition')
+                    json_extract(value,'$.FieldExpiresAt'),json_extract(value,'$.CalendarEventId'),
+                    json_extract(value,'$.Ended'),json_extract(value,'$.Composition')
                 FROM json_each({values}) WHERE 1
                 ON CONFLICT(Id) DO UPDATE SET
                     StructureId=excluded.StructureId,MoonId=excluded.MoonId,SystemId=excluded.SystemId,
                     CorporationId=excluded.CorporationId,StartedAt=excluded.StartedAt,ReadyAt=excluded.ReadyAt,
                     AutoFractureAt=excluded.AutoFractureAt,FracturedAt=excluded.FracturedAt,FieldExpiresAt=excluded.FieldExpiresAt,
-                    Ended=excluded.Ended,Composition=excluded.Composition
+                    CalendarEventId=excluded.CalendarEventId,Ended=excluded.Ended,Composition=excluded.Composition
                 """
             );
         }

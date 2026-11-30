@@ -60,8 +60,8 @@ internal sealed class MoonExtractionHandler(IMoonExtractions extractions) : ISel
                     return new BlueMap<long, double>(
                         extractions.Resources(pilot, structure).ToDictionary(share => (long)share.TypeId, share => share.Percentage / 100d)
                     );
-                case ("StartNewExtraction", [long structure, long duration, bool]):
-                    var extraction = extractions.Start(pilot, structure, duration);
+                case ("StartNewExtraction", [long structure, long duration, bool addToCalendar]):
+                    var extraction = extractions.Start(pilot, structure, duration, addToCalendar);
                     context.Notifications.Add(new MoonExtractionChanged(extraction));
                     return new MoonExtractionReply(extraction);
                 case ("CancelExtraction", [long structure]):
@@ -107,7 +107,9 @@ internal sealed record MoonExtractionReply(MoonExtraction Extraction) : BlueMode
 internal sealed record MoonExtractionWindow(MoonExtraction? Extraction) : BlueModel
 {
     public override object ToBlue() =>
-        Extraction is null ? new object?[] { null, null } : new object?[] { new MoonExtractionReply(Extraction), 0L };
+        Extraction is null
+            ? new object?[] { null, null }
+            : new object?[] { new MoonExtractionReply(Extraction), Extraction.CalendarEventId ?? 0L };
 }
 
 internal sealed record MoonExtractionChanged(MoonExtraction? Extraction) : PilotNotification("OnMoonExtractionUpdate")

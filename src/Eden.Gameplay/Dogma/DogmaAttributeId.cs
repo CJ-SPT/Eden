@@ -63,6 +63,7 @@ public enum DogmaAttributeId
     WarpBubbleImmuneModifier = 1539,
     WarpBubbleImmuneBonus = 3120,
     FieldSignatureRadiusBonus = 554,
+    AnchoringDelay = 556,
     CloakVelocityMultiplier = 306,
     CloakingTargetingDelay = 560,
     CloakingTargetingDelayBonus = 619,

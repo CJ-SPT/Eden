@@ -11,6 +11,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Corporate invite, wallet recipient and aggression lookups](#corporate-invite-wallet-recipient-and-aggression-lookups)
 - [Corporation and alliance UI audit](#corporation-and-alliance-ui-audit)
 - [Corporation office asset search](#corporation-office-asset-search)
+- [Upwell corporation offices](#upwell-corporation-offices)
 - [Corporation Asset Safety search](#corporation-asset-safety-search)
 - [Corporation Kill Reports](#corporation-kill-reports)
 - [Corporation medals](#corporation-medals)
@@ -222,6 +223,65 @@ Not performed; agent client testing is disabled.
 1. Open another corporation's Votes panel, expand a case and inspect its options.
 2. Open Corporation Assets → Deliveries, expand a remote station and search for a delivered stack.
 3. Keep the mutual-war invitation list open while a corporation enters an alliance.
+
+## Upwell corporation offices
+
+Docked corporations can rent an office in an eligible Upwell structure through the built-in Offices service. A member
+with Rent Office authority accepts the current quote. The corporation's master wallet pays the structure owner in exact
+cents. Upwell offices have unlimited location slots and one lease per tenant corporation. The owner can set whole-ISK
+fees by access list with structure profile setting **20**. A profile with no office fees starts at zero ISK. The current
+charge is shown in Structure Browser and Show Info. The shared Eden office billing model charges when renting. Recurring
+office invoices remain open work. [CCP Upwell quick facts](https://support.eveonline.com/hc/en-us/articles/209985225-Upwell-Structures-Quick-Facts) ·
+[CCP corporation offices](https://support.eveonline.com/hc/en-us/articles/203209652-Corporation-Offices) ·
+[EVE University corporation logistics](https://wiki.eveuniversity.org/Corporation_logistics)
+
+The rented office uses existing corporation divisions, asset search, member delivery and assembled ship storage. Office
+records, inventory bindings and location rows preserve the full Upwell ID. An eligible corporation office is also a
+remote Home Station candidate. Directors can close an office from another location using its bound Office Manager.
+Closing a lease, completed unanchoring and structure destruction use corporate Asset Safety for office contents and
+stored hulls. Recovery preserves divisions and nested contents. Wormhole and Pochven locations use the existing loot
+container path. An installed industry job can hold its blueprint in the office until it finishes or is cancelled.
+[CCP Asset Safety](https://support.eveonline.com/hc/en-us/articles/208289365-Asset-Safety)
+
+Pinned build **3662168** `officeManager.py:29–54,100–137` (`2478c9d09bc0`) binds `officeManager` to the current station or
+structure ID. It calls `GetPriceQuote(corporationID)`, `RentOffice(cost)`, and zero-argument `UnrentOffice()`. The remote
+unrent action binds the target office location. `offices.py:114–163` (`54c5316e1e93`) confirms the quote dialog and the
+separate confirmation for office contents. `invControllers.py:1846–1867` (`3976d2788023`) uses `office.officeID` for
+`StructureCorpHangar`, and `corp_ui_home.py:483–520` (`e10dc1e988cd`) reads `stationTypeID` from the office list.
+`officeManager.py:70–77` refreshes the local tenant list on `OnOfficeRentalChange`. Eden sends the event to the tenant
+corporation and pilots docked at that structure, as in EVE.js `corporationNotifications.js:1440–1458` (`101462c93041`).
+
+`structures/settings.py:20,109,121–122` (`0e69a851e92c`) maps grouped office fees and `StructureCorpOfficesDenied` to
+setting **20**. `structures/services.py:10,48–50,123` (`0fbc1f4e20f7`) identifies built-in service **3**. The client formats
+that service's value as ISK in `infosvc.py:842–881` (`02d3a241d665`) and `extaColumnUtil.py:78–92` (`60334d4f9ebc`).
+Local EVE.js **261108.1** `officeManagerService.js:185–222,420–580` (`4ec93d6ba0f0`) corroborates grouped quotes, owner
+payment, native access denial and asset safety on unrent. `structureAssetSafetyState.js:2450–2508` (`349e08bc458e`)
+shows office holding roots entering corporate custody. Schema **254** adds grouped office fees and uses the existing
+SQLite INTEGER office location field for full Upwell IDs. Office and Clone Bay settings in one native request commit together.
+
+**Automated validation.** The exact `RentedUpwellOfficeStoresCorporateAssetsAndClosesThroughAssetSafety`,
+`MixedOfficeAndCloneProfileSettingsSaveTogetherAndRejectInvalidGroups`,
+`NativeOfficeReferencesKeepUpwellIdsAndLimitRemoteCallsToUnrent` and
+`Version253KeepsNpcOfficesAndCloneFeesWhenAddingUpwellOfficeFees` methods passed **five cases** in **18.47 seconds**
+after a **25.56-second** build. They cover 64-bit rental and hangar bindings, owner payment, the native quote and rental
+notification, access and remote bind restrictions, grouped fee rollback, Home Station eligibility, custody and recovery
+of both an item stack and an assembled ship, and reopening older office and profile data. The solution built in
+0.93 seconds with zero warnings or errors.
+
+The focused selection passed **289 cases** in **144.30 seconds** with `UpwellCorporationOfficeTests`,
+`UpwellOfficeProtocolTests`, `UpwellOfficeMigrationTests`, `UpwellJumpCloneTests`, `HomeStationTests`,
+`HomeStationServiceTests`, `Structures.StructureTests`, `AssetSafetyTests`, `CorporationStorageTests`,
+`CorporationDeliveriesTests`, `CorporationWalletTests`, `CorporationClosureTests`, `CorporationBlueprintVoteTests`,
+`CorporationHeadquartersTests`, `CorporationHangarStartupTests`, `CargoContainerWorkflowTests`,
+`CargoContainerAssemblyTests`, `CargoContainerTests`, `ShipStorageTests`, `MarketReadCompatibilityTests`,
+`WorldMigrationTests`, `GameplayDependenciesTests` and `ServerServicesTests`.
+The two Python policy suites, catalog access policy, scoped CSharpier, line-width check, documentation links and Git diff
+check passed. The repository-wide formatter flagged six ignored Roslyn dependency XML files.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Set an Upwell office fee and compare Show Info with the Office Manager quote. Rent from
+a second corporation, store assets in one division, and confirm the corporate Asset Safety wrap after unrenting.
 
 ## Corporation office asset search
 

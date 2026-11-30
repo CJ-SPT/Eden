@@ -95,7 +95,7 @@ public static class ModuleFittingRules
             || groupId is InventoryDefinitions.GasScoopGroup or InventoryDefinitions.GasHarvesterGroup
                 && effects.Contains(DogmaEffect.MiningClouds)
             || groupId == HackingRules.AnalyzerGroup && effects.Contains(DogmaEffect.Hacking)
-            || groupId == ProbeScanRules.LauncherGroup && effects.Contains(DogmaEffect.UseMissiles)
+            || groupId is ProbeScanRules.LauncherGroup or ProbeScanRules.SurveyLauncherGroup && effects.Contains(DogmaEffect.UseMissiles)
             || Enum.IsDefined((InformationGroup)groupId)
                 && (InformationRules.Effect(groupId) is { } information ? effects.Contains(information) : true)
             || groupId == AssaultDamageControlRules.Group && effects.Contains(DogmaEffect.AssaultDamageControl)

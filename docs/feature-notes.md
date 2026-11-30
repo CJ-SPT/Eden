@@ -93,7 +93,7 @@ updates reach connected accounts, and the queue supports trash and reversal of i
 rewards and blueprint metadata remain pending. [Redemption administration](development-client.md#issuing-account-redeem-rewards) ·
 [Direct Expert System redemption](protocol/characters.md#direct-expert-system-redemption)
 
-Personal jump clones support installation, naming, destruction and activation at NPC stations, with saved bodies, fees and cooldowns. Installation and activation each cost **900,000 ISK**. Swaps within one station do not start or reset a cooldown. Infomorph skills and Alpha limits apply. The client can leave a docked ship in its hangar before jumping. Learning implants persist with each body. Rorqual and Titan vats can install and receive clones. Pochven NPC clone bays allow installation and local swaps at **+3.00 Triglavian Collective standing**. Upwell installation and native presentation remain open. See the [jump-clone notes](protocol/characters.md#persistent-personal-jump-clones), [Pochven rules](protocol/characters.md#pochven-npc-clone-bays) and [mobile jump clones](protocol/capital-logistics.md#mobile-jump-clones).
+Personal jump clones support installation, naming, destruction and activation at NPC stations, with saved bodies, fees and cooldowns. Installation and activation each cost **900,000 ISK**. Swaps within one station do not start or reset a cooldown. Infomorph skills and Alpha limits apply. The client can leave a docked ship in its hangar before jumping. Learning implants persist with each body. Rorqual and Titan vats can install and receive clones. Pochven NPC clone bays allow installation and local swaps at **+3.00 Triglavian Collective standing**. Upwell Clone Bays support configurable fees, local swaps and remote jumps. [Upwell jump clone bays](protocol/characters.md#upwell-jump-clone-bays) See the [jump-clone notes](protocol/characters.md#persistent-personal-jump-clones), [Pochven rules](protocol/characters.md#pochven-npc-clone-bays) and [mobile jump clones](protocol/capital-logistics.md#mobile-jump-clones).
 
 The agent directory includes all active pinned-catalog agents. Pilots can find agents, save contacts, and accept supported
 combat, delivery, trade, mining, Data Center, and Paragon missions. All 100 career agents offer their empire's chain,
@@ -105,6 +105,8 @@ faction and factions friendly to it.
 [Storyline failure standings](protocol/agents.md#storyline-failure-standings--november-29-2026)
 Agent conversations use authored dialogue for offers, progress, and mission outcomes where the catalog supplies it.
 [Authored mission dialogue](protocol/agents.md#authored-mission-dialogue--november-29-2026)
+Pilots can approach nearby bookmarks for accepted missions, including dungeon entrances and delivery locations.
+[Approaching mission bookmarks](protocol/agents.md#approaching-mission-bookmarks)
 Accepted ordinary and storyline missions ask for confirmation before you quit at the issuing agent.
 [Quit confirmations](protocol/agents.md#quit-confirmation-at-mission-agents--november-29-2026)
 Expired offers and accepted mission timeouts appear in the Agents group of Notification History, including while the pilot is offline.
@@ -135,12 +137,14 @@ The other five narrative arcs can reoffer a declined entry. A repeat decline wit
 [Repeat entry declines](protocol/agents.md#repeat-epic-arc-entry-declines--november-29-2026)
 [Supported missions](missions.md) · [Agent and research records](protocol/agents.md)
 
-Home stations persist independently of ship travel. Select the current NPC station or your school corporation’s headquarters
-for **100,000 ISK**. Eligible pilots can also select an active corporation office at a remote NPC station every 365 days.
-A docked capsule away from home can use **Self-Destruct** in the home-station panel to return there in a replacement capsule.
-Other ships, wallet and skills stay in place. New pilots retain their starting station as home.
-[Home stations](protocol/characters.md#persistent-home-stations-and-docked-clone-transfer) ·
-[Remote corporation offices](protocol/characters.md#remote-home-station-selection-at-corporation-offices)
+Home stations persist independently of ship travel. Set home for free at your current NPC station, at an eligible Upwell
+structure where you are docked, or at your school corporation’s headquarters. A rented corporation office can be
+selected remotely every 365 days. Joining a different corporation resets that timer for pilots younger than 30 days.
+Thera’s NPC stations allow home selection. Enemy militia occupation, other wormhole space and Pochven can block selection
+with a reason shown in the Home Station panel. Capsule loss, docked clone self-destruction and redemption use the saved
+destination. If an Upwell home is destroyed or finishes unanchoring, the school headquarters becomes the fallback.
+[Home stations](protocol/characters.md#upwell-home-stations) ·
+[Eligibility and cooldowns](protocol/characters.md#home-station-eligibility-and-native-validation)
 
 Task tracking now retains per-pilot client counters and catalog task completions across restarts. Supported server gameplay records its own progress, and the first-warp camera query reflects actual warp entry. Build 3662168 disables its legacy achievement UI; the newer achievement-reward API reports no rewards because Eden does not issue or persist them. See the [task tracking notes](protocol/characters.md#persistent-task-tracking) and [reward-read contract](protocol/characters.md#unclaimed-achievement-reward-read-november-29-2026).
 
@@ -263,6 +267,10 @@ Goal definitions and state appear to corporation members after reconnect. Automa
 rewards are not implemented.
 [Corporation goal protocol](protocol/compatibility.md#corporation-goal-creation-and-persistence-november-29-2026)
 
+Corporations can rent offices at eligible Upwell structures. Station Managers can set office fees by access list.
+Members use the corporation's shared divisions at the structure, and closing an office moves its contents through
+corporate Asset Safety. [Upwell corporation offices](protocol/corporations.md#upwell-corporation-offices)
+
 Recent application decisions appear in the recruitment status filters, and eligible recruiters and applicants receive
 persistent Corporation inbox notices. [Recruitment filters and notices](protocol/corporations.md#current-recruitment-filters-and-inbox-notices)
 
@@ -375,7 +383,7 @@ radius, remote sensor dampeners reduce lock range and scan resolution, and weapo
 Loading the Standup scrambling script also blocks
 microwarpdrives and micro jump drives. Standup fighters can launch and recall, including after the gunner
 releases control. The structure audit tracks the remaining defensive effects, service-specific access and fees,
-player markets, clone bays, corporation offices, and specialized hull behavior.
+player markets, and specialized hull behavior.
 [Standup ECM](protocol/structures.md#standup-variable-spectrum-ecm) ·
 [Painters and dampeners](protocol/structures.md#standup-target-painters-and-sensor-dampeners) ·
 [Standup Weapon Disruptors](protocol/structures.md#standup-weapon-disruptors) ·
@@ -389,6 +397,10 @@ Standup fighter gunners can activate the squadron's microwarpdrive, afterburner,
 
 High GMs can force all native Upwell operating states, set operating and deployment timers, start or cancel unanchoring,
 and change an eligible structure's abandonment deadline. [Structure GM commands](protocol/structures.md#structure-gm-commands)
+
+Refinery managers can use **Add to Calendar** to tell their corporation when a moon chunk will be ready to fracture.
+GM changes to the extraction deadline update the event. Stopping the extraction before readiness cancels it.
+[Corporation calendar events for moon extractions](protocol/structures.md#corporation-calendar-events-for-moon-extractions)
 
 ## Inventory, ships and holds
 
@@ -415,7 +427,46 @@ Newly created pilots start with an online Civilian Miner and Civilian Gatling Ra
 
 Drag equipment into the active ship's cargo and back while docked. Owned item stacks and cargo locations survive restarts; the server checks ownership, quantity and the hull's cargo capacity. A stack too large for the hold opens the client's quantity picker so you can load only what fits. Open Fitting with the station panel's circled ship button to fit mining lasers or the civilian railgun, take them offline or online, and unfit them. Drag an already fitted module to another compatible slot to move it, or onto a fitted module in the same rack to exchange their slots. Loaded rounds and paid cycle/reload deadlines stay with their module. Fitted modules and online state survive restarts. The server checks catalog rack requirements, independent hardpoint counts, module limits, required skills, CPU and power grid. Bring mined ore back to a station and drag it into Item Hangar to unload.
 
-Buy a **Venture** for **1 ISK** at the testing market. Assemble it in Ship Hangar, name it, and board it while docked. Each ship retains its own cargo, fitting and capacitor. The Venture has 50 m³ cargo and a separate 5,000 m³ mining hold; mined ore enters that hold and can be unloaded or reprocessed at a station. Unload ore to Item Hangar to use the native Sell This Item menu. Ore yield includes the hull's 100% role bonus and 5% per trained Mining Frigate level. Assembly now admits **235 published Tech I hulls**: all 99 small hulls, 101 cruisers, battlecruisers and battleships, and 35 industrial/utility hulls, including faction and special editions in specialist groups. Ship switching supports owned, assembled hulls in the current station. Repackaging, trading assembled ships and boarding in space remain future work.
+Buy a **Venture** for **1 ISK** at the testing market. Assemble it in Ship Hangar, name it, and board it while docked. Each ship retains its own cargo, fitting and capacitor. The Venture has 50 m³ cargo and a separate 5,000 m³ mining hold; mined ore enters that hold and can be unloaded or reprocessed at a station. Unload ore to Item Hangar to use the native Sell This Item menu. Ore yield includes the hull's 100% role bonus and 5% per trained Mining Frigate level. Assembly now admits **235 published Tech I hulls**: all 99 small hulls, 101 cruisers, battlecruisers and battleships, and 35 industrial/utility hulls, including faction and special editions in specialist groups. Docked ship switching supports owned, assembled hulls in the current station.
+
+In space, pilots can eject into a capsule or an eligible frigate in the escape bay. The fitted hull remains on grid
+and can be boarded from another ship. Boarding a vacant hull checks range, skills and recent combat restrictions.
+Vacant hulls can be bumped, and boarding uses their resulting position and velocity.
+[In-space ejection and boarding](protocol/inventory.md#in-space-ejection-and-boarding) ·
+[Vacant hull collisions](protocol/navigation.md#vacant-hull-collisions)
+Directional scan follows the hull's current drift after ejection or a collision.
+[Directional scans follow vacant hull drift](protocol/information.md#directional-scans-follow-vacant-hull-drift)
+Lock a vacant hull to scan its cargo or fitting. The scan uses the hull's current range when the cycle finishes.
+[Targeted scans of vacant hulls](protocol/information.md#targeted-scans-of-vacant-hulls)
+Combat probes can find piloted and vacant ships, deployed drones and fighters, and Upwell structures. Warp or save the
+scanned position after obtaining a 100% result.
+[Combat probes resolve contacts in space](protocol/information.md#combat-probes-resolve-contacts-in-space)
+Directional scan can spot deployed core and combat probes even when the launching ship is cloaked.
+[Directional scans detect deployed probes](protocol/information.md#directional-scans-detect-deployed-probes)
+Movement commands and cloak proximity checks also use the current position of a drifting hull.
+[Current vacant hull positions](protocol/navigation.md#current-vacant-hull-positions-for-movement-and-cloaking)
+
+The active carrier can recover an owned vacant hull into its Ship Maintenance Bay, preserving the assembled hull
+and its fit. [Recovering vacant hulls](protocol/inventory.md#recovering-vacant-hulls-into-a-ship-maintenance-bay)
+Pilots can launch an assembled ship from their own or an authorized shared bay, preserving its owner and making
+it boardable in space. [Launching ships from maintenance bays](protocol/capital-logistics.md#launching-ships-from-maintenance-bays)
+Pilots can also launch surviving assembled ships from nearby wrecks or public structure loot under ordinary loot rights.
+[Launching ships from wrecks](protocol/inventory.md#launching-assembled-ships-from-wrecks-and-loot-containers)
+Launching an eligible packaged ship from a wreck or an Upwell Hangar Container assembles one unit in space.
+[Launching packaged ships](protocol/inventory.md#launching-packaged-ships-from-wrecks-and-upwell-hangar-containers)
+Pilots can launch reusable cargo containers directly from an active ship. Eden assembles one unit from a packaged
+stack and preserves the contents and settings of assembled containers.
+[Launching reusable cargo containers](protocol/inventory.md#launching-reusable-cargo-containers-from-a-ship)
+Owners can anchor and unanchor deployed secure and audit-log containers. The operation and renewable lifetime
+survive a restart. [Anchoring secure cargo containers](protocol/inventory.md#anchoring-secure-cargo-containers)
+Directional scan can find deployed reusable containers, ejected Upwell Hangar Containers, and Planetary Launch
+Containers. [Directional scans for deployed cargo](protocol/information.md#directional-scans-for-deployed-cargo)
+Cargo scanners can inspect locked field containers and identify blueprint copies.
+[Cargo scans for field containers and blueprints](protocol/information.md#cargo-scans-for-field-containers-and-blueprints)
+They also preview exploration loot before a successful hack and show the remaining items after it.
+[Cargo scans preview exploration caches](protocol/information.md#cargo-scans-preview-exploration-caches)
+Released reusable cargo containers can be opened and scooped from space with their contents and settings intact.
+[Releasing reusable cargo containers](protocol/inventory.md#releasing-reusable-cargo-containers-from-space-loot)
 
 The station's **Board my Corvette** button boards a free recovery ship for the pilot's race, fitted with an online Civilian Miner and Civilian Gatling Railgun. Eden reuses an undamaged corvette with that equipment at the current station, or creates a new kit. The previous ship, cargo and wallet stay intact. This is Eden's recovery policy; the same civilian gun currently serves every race.
 
@@ -557,8 +608,10 @@ insurance. The hull must be undamaged and free of cargo and rigs.
   [Bounty ticks](protocol/combat.md#bounty-and-activity-sp-ticks) · [Security gain](protocol/combat.md#persistent-security-status-from-pirate-kills) ·
   [Capsule loss](protocol/combat.md#capsule-destruction-and-home-station-respawn-november-7-2026) ·
   [NPC wreck ownership](protocol/inventory.md#npc-wreck-ownership-from-damage)
-- Ships and capsules can start or abort the native two-minute self-destruct in space. Hull loss creates a capsule,
-  and capsule loss respawns the pilot at home. [In-space ship and capsule self-destruct](protocol/combat.md#in-space-ship-and-capsule-self-destruct)
+- Ships and capsules can start or abort the native two-minute self-destruct in space. An eligible fitted frigate
+  launches from the Frigate Escape Bay on ordinary hull loss. An empty bay leaves the pilot in a capsule, and capsule
+  loss respawns the pilot at home. [In-space ship and capsule self-destruct](protocol/combat.md#in-space-ship-and-capsule-self-destruct) ·
+  [Frigate Escape Bay recovery](protocol/combat.md#frigate-escape-bay-recovery-on-ship-loss)
 - Docked pilots can insure eligible ships and repair at NPC station facilities or the native Upwell repair shop where
   available. Eligible Upwell structures also provide tether repair and asset safety.
   [NPC station repair](protocol/combat.md#native-station-repair-november-2-2026) · [Upwell repair](protocol/structures.md#native-upwell-repair-shop)
@@ -599,7 +652,18 @@ target's ship and combat state intact. [Festival and Display Launchers](protocol
   together. [Subcapital Micro Jump Field Generator](protocol/navigation.md#subcapital-micro-jump-field-generator)
 - **Drones and information modules.** Supported hulls can control combat, mining and utility drones. Combat drones can
   assist and guard fleetmates. Scanners, probes, salvagers and tractors use their own eligibility and range rules.
+  Moon surveys distinguish ore-bearing moons, empty hits, and misses. Celestials and structures can block a probe's path.
+  [Moon survey probe results](protocol/information.md#moon-survey-probe-results)
+  The Moon Probe and Analysis window can identify the destination of a probe while its survey is pending.
+  [Pending moon survey probes](protocol/information.md#pending-moon-survey-probes)
+  The bound scanner can deactivate deployed probes during setup and restore their state after reconnecting.
+  [Scanner probe activity](protocol/information.md#scanner-probe-activity)
+  Active core and combat scanner probes return to cargo on docking or a system jump. Overflow stays in the departure system.
+  [Automatic scanner probe recovery](protocol/information.md#automatic-scanner-probe-recovery-on-travel)
+  Active probes also return at their flight-time limit if the pilot is in the system and they fit in cargo.
+  [Scanner probe recovery at flight-time expiry](protocol/information.md#scanner-probe-recovery-at-flight-time-expiry)
   Ship scanners can reveal partial ship fittings in falloff and complete fittings on targetable Upwell structures.
+  The Charges section identifies loaded ammunition and scripts. [Ship scans identify loaded charges](protocol/information.md#ship-scans-identify-loaded-charges)
   Cargo scanners respect full cargo-scan immunity when they start and when the paid cycle finishes.
   A successful cargo scan can inspect the first layer of a container or a sealed courier package.
   [Drones](protocol/drones.md) · [Information modules](protocol/information.md) ·

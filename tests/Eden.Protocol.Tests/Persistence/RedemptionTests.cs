@@ -9,6 +9,7 @@ using Eden.Gameplay.Characters;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Redemption;
+using Eden.Protocol.Tests.Structures;
 using Eden.Server;
 using Eden.World.Catalog;
 using Eden.World.Characters;
@@ -278,6 +279,26 @@ public sealed class RedemptionTests
         Assert.Single(store.Claim(Account, Pilot, [new(inSpace.Id, 34)], false).Errors);
         Assert.Equal(inSpace, Assert.Single(store.Read(Account)));
         Assert.Equal(home, Assert.Single(store.Claim(Account, Pilot, [new(inSpace.Id, 34)], true).Items).Item.LocationId);
+    }
+
+    [Fact]
+    public void HomeRewardReachesSavedUpwellHangarWhileInSpace()
+    {
+        using StructureTests.Fixture f = new(liveWorld: true);
+        var structure = f.Online();
+        f.Db.Services.GetRequiredService<IStationDocking>().Dock(Pilot, f.ShipId, structure.Id);
+        f.Db.Services.GetRequiredService<IPilotHomeStation>().Set(Pilot, structure.Id, allowRemote: false);
+        f.Db.Store.SetPosition(f.ShipId, StructureTests.Fixture.Point, StructureTests.Fixture.SystemId);
+        Assert.NotNull(f.Db.Store.FindPilot(Account)!.Position);
+
+        var store = Store(f.Db);
+        var token = store.Grant(Grant("upwell-home", type: structure.Profile.TypeId, quantity: 1));
+        var result = store.Claim(Account, Pilot, [new(token.Id, token.TypeId)], useHomeStation: true);
+        Assert.Empty(result.Errors);
+        var item = Assert.Single(result.Items).Item;
+        Assert.Equal(structure.Id, item.LocationId);
+        using WorldDbContext saved = new(f.Db.Path);
+        Assert.Equal(structure.Id, saved.Set<OwnedItem>().Find(item.Id)!.LocationId);
     }
 
     [Fact]

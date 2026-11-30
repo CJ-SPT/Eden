@@ -91,7 +91,7 @@ internal sealed class PlayerCorporationStore(WorldDatabase database, TimeProvide
                 var access = CorporationRoleStore.Effective(world, pilotId, corporation);
                 var ship = world.Ships.Single(s => s.Id == pilot.ActiveShipId);
                 long currentRoles = access.Roles.At(
-                    ship.Position is null ? ship.StationId : null,
+                    ship.Position is null ? ship.DockedLocationId : null,
                     corporation?.StationId ?? 0,
                     access.BaseId
                 );

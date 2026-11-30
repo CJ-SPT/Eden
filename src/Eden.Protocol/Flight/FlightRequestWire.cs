@@ -56,6 +56,13 @@ internal static class FlightRequestWire
                     BlueMarshal.Text(arguments[1]),
                     Convert.ToDouble(keywords?.GetValueOrDefault("minRange") ?? 0L)
                 ),
+            ("CmdWarpToStuff", [string or byte[], long contact])
+                when contact > 0
+                    && BlueMarshal.Text(arguments[0]) == "scan"
+                    && (keywords?.GetValueOrDefault("minRange") ?? 0L) is double or long => new FlightCommand.WarpToCombatProbeContact(
+                contact,
+                Convert.ToDouble(keywords?.GetValueOrDefault("minRange") ?? 0L)
+            ),
             ("CmdWarpToStuff", [string or byte[], long member])
                 when BlueMarshal.Text(arguments[0]) == "char" && (keywords?.GetValueOrDefault("minRange") ?? 0L) is double or long =>
                 new FlightCommand.WarpToFleetMember(member, Convert.ToDouble(keywords?.GetValueOrDefault("minRange") ?? 0L)),

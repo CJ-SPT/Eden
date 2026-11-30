@@ -4,7 +4,9 @@ using Eden.World.Combat;
 using Eden.World.Combat.Npcs;
 using Eden.World.Configuration;
 using Eden.World.Corporations;
+using Eden.World.Docking;
 using Eden.World.Drones;
+using Eden.World.Exploration;
 using Eden.World.Fittings;
 using Eden.World.Industry;
 using Eden.World.Inventory;
@@ -22,7 +24,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = NpcBountyJournalSchema.Version;
+    internal const int CurrentVersion = StructureOfficeFeeSchema.Version;
 
     public static void Open(
         WorldDbContext world,
@@ -75,6 +77,10 @@ internal static class WorldMigration
         {
             HomeStationSchema.UpgradeRemoteOffice(world);
         }
+        if (version < HomeStationSchema.StructureVersion)
+        {
+            HomeStationSchema.UpgradeStructureHomes(world);
+        }
         if (version < PlexVaultSchema.BalanceVersion)
         {
             PlexVaultSchema.UpgradeBalance(world);
@@ -102,9 +108,33 @@ internal static class WorldMigration
         {
             NpcBountyJournalSchema.Upgrade(world);
         }
+        if (version < SpaceBoardingSchema.Version)
+        {
+            SpaceBoardingSchema.Upgrade(world);
+        }
+        if (version < DeployedCargoContainerSchema.Version)
+        {
+            DeployedCargoContainerSchema.Upgrade(world);
+        }
+        if (version < DeployedCargoContainerSchema.AnchorVersion)
+        {
+            DeployedCargoContainerSchema.UpgradeAnchoring(world);
+        }
         Eden.World.Exploration.CombatAnomalySchema.Upgrade(world);
         InventoryLookupSchema.Upgrade(world);
         Eden.World.Structures.StructureSchema.Upgrade(world);
+        if (version < StructureSchema.MoonCalendarVersion)
+        {
+            StructureSchema.UpgradeMoonCalendar(world);
+        }
+        if (version < StructureCloneFeeSchema.Version)
+        {
+            StructureCloneFeeSchema.Upgrade(world);
+        }
+        if (version < StructureOfficeFeeSchema.Version)
+        {
+            StructureOfficeFeeSchema.Upgrade(world);
+        }
         Eden.World.Propulsion.StructureTackleSchema.Upgrade(world);
         SavedWorldValidation.ReconcileAndCheck(world, catalog);
         WorldVersions69To84.Apply(world, version);
@@ -187,7 +217,11 @@ internal static class WorldMigration
         }
         Eden.World.Agents.MissionSchema.Upgrade(world);
         ConcordSchema.Upgrade(world);
-        Eden.World.Exploration.ProbeScanningSchema.Upgrade(world);
+        ProbeScanningSchema.Upgrade(world);
+        if (version < ProbeScanningSchema.ActivityVersion)
+        {
+            ProbeScanningSchema.UpgradeActivity(world);
+        }
         if (version < 150)
         {
             Eden.World.Economy.EconomicStore.ReconcileIndustryPrices(world, catalog);

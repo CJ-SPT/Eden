@@ -1,5 +1,6 @@
 using Eden.Data.World.Characters;
 using Eden.Data.World.Combat;
+using Eden.Data.World.Inventory;
 using Eden.Data.World.Loot;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Docking;
@@ -9,6 +10,7 @@ using Eden.Gameplay.Loot;
 using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
 using Eden.World.Combat;
+using Eden.World.Inventory;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
@@ -113,6 +115,17 @@ internal sealed class SpaceLootRights(WorldDatabase database) : ISpaceLootRights
                     can.Abandoned = true;
                 }
             }
+            else if (world.Set<SavedDeployedCargoContainer>().Find(id) is { } deployed)
+            {
+                if (
+                    world.Set<OwnedItem>().Find(id) is { } item
+                    && !CargoContainerDeployment.IsExpired(deployed, now)
+                    && Eligible(item.OwnerId, deployed.SystemId, null, new(deployed.X, deployed.Y, deployed.Z))
+                )
+                {
+                    deployed.Abandoned = true;
+                }
+            }
             else
             {
                 if (
@@ -133,8 +146,11 @@ internal sealed class SpaceLootRights(WorldDatabase database) : ISpaceLootRights
 
         // Build 3662168's AbandonAllLoot selects HaveLootRight, which includes fleet/corporation wrecks.
         // Skip foreign or stale entries without granting permission to abandon somebody else's property.
-        bool Eligible(long owner, int targetSystem, long expires, SpacePosition target) =>
-            owner == pilotId && targetSystem == system && expires > now && source.DistanceTo(target) <= WreckDefinitions.VisibilityRange;
+        bool Eligible(long owner, int targetSystem, long? expires, SpacePosition target) =>
+            owner == pilotId
+            && targetSystem == system
+            && (expires is null || expires > now)
+            && source.DistanceTo(target) <= WreckDefinitions.VisibilityRange;
     }
 
     internal static void Upgrade(WorldDbContext world)

@@ -1,4 +1,5 @@
 using Eden.Gameplay.Combat;
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Fleets;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
@@ -67,6 +68,14 @@ internal sealed record SolarSystemSlim(int SystemId) : SlimItem
 {
     // Pinned client: solar-system type/group 5, owner 1, celestial category 2.
     public override object ToBlue() => Wrap(Fields(SystemId, 5, 1, 5, 2));
+}
+
+internal sealed record MoonSurveyProbeBall(MoonSurveyLaunch Survey, long OwnerId, int CorporationId, SpacePosition Position);
+
+internal sealed record MoonSurveyProbeSlimItem(MoonSurveyProbeBall Probe) : SlimItem
+{
+    public override object ToBlue() =>
+        Wrap(Fields(Probe.Survey.Id, Probe.Survey.TypeId, Probe.OwnerId, (int)HoldCargoGroup.SurveyProbe, (int)InventoryCategory.Charge));
 }
 
 internal sealed record MissileSlimItem(MissileContact Missile) : SlimItem
@@ -319,6 +328,10 @@ internal sealed record WreckSlimItem(WreckContact Wreck) : SlimItem
         fields["charID"] = null;
         fields["launcherID"] = Wreck.SourceId;
         fields["isEmpty"] = Wreck.Empty;
+        if (Wreck.AnchorState is { } anchorState)
+        {
+            fields["isAnchored"] = CargoContainerAnchorRules.IsFixed(anchorState) ? 1 : 0;
+        }
         fields["lootRights"] = new object?[] { Wreck.OwnerId, Wreck.CorporationId, Wreck.LootFleetId, Wreck.Abandoned };
         fields["securityStatus"] = Wreck.OwnerSecurityStatus;
         return Wrap(fields);
@@ -384,10 +397,11 @@ internal sealed record ShipSlimItem(ShipContact Ship) : SlimItem
     public override object ToBlue()
     {
         var pilot = Ship.Pilot;
-        var fields = Fields(pilot.ShipId, pilot.ShipTypeId, pilot.PilotId, pilot.ShipGroupId, pilot.ShipCategoryId);
+        long ownerId = Ship.Vacant ? Ship.VacantOwnerId : pilot.PilotId;
+        var fields = Fields(pilot.ShipId, pilot.ShipTypeId, ownerId, pilot.ShipGroupId, pilot.ShipCategoryId);
         fields["name"] = pilot.ShipName;
-        fields["charID"] = pilot.PilotId;
-        fields["corpID"] = pilot.CorpId;
+        fields["charID"] = Ship.Vacant ? null : pilot.PilotId;
+        fields["corpID"] = Ship.Vacant ? null : pilot.CorpId;
         fields["allianceID"] = pilot.AllianceId;
         fields["warFactionID"] = (int?)pilot.WarFaction;
         fields["dirtTime"] = Ship.DirtTime;

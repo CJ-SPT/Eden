@@ -2,6 +2,492 @@
 
 [Documentation index](../README.md) / [Protocol index](../protocol.md)
 
+## Scanner probe recovery at flight-time expiry
+
+When a core or combat scanner probe reaches its catalog flight-time limit, Eden returns it to the active ship's Cargo Hold
+if its pilot is selected in space in that system and the whole charge fits. Expiry settles the earliest deadlines first,
+then probe ID. Expired probes that cannot be returned are lost. A pilot who reconnects before the deadline can still
+receive the probes when their timer runs out. An expired probe from a missed offline deadline cannot be reconnected or
+credited after login.
+[CCP Odyssey patch notes](https://www.eveonline.com/news/view/patch-notes-for) ·
+[CCP Scanning guide](https://support.eveonline.com/hc/en-us/articles/203209902-Scanning) ·
+[EVE University flight-time and cargo rules](https://wiki.eveuniversity.org/Probe_scanning#Maximum_Flight_Time)
+
+Pinned build **3662168** `scannerListEntries.py:64–94` (`38fb3c042ee0`) displays the countdown.
+`scanSvc.py:123–125` (`d214a9d4a13c`) and `probeTracker.py:54–59` (`b96390790afb`) apply the server's `OnRemoveProbe`.
+Local EVE.js **261108.1** `probeRuntimeState.js:183–189,364–401` (`6fc4f6953995`) expires rows at the same boundary.
+Its manual recovery path announces inventory changes before deferred probe removal in `scanMgrService.js:1279–1296,2980–2990`
+(`a565e0c5064a`). Eden uses its existing inventory and scanner notifications for the result.
+
+The resident probe index tracks saved deadlines through load, changes and deletion. The server checks the due prefix
+and settles the return and probe removal in one transaction. The selected session also settles a visible deadline before
+sending `OnRemoveProbe`. A due expiry settles before travel, space boarding or disconnect. Deactivating a deployed probe
+opts it out of automatic recovery, including on docking and jumps. Its flight timer continues and the pilot can reactivate it
+or recover it manually while it is still available. [CCP QA on deactivated probes](https://forums-archive.eveonline.com/message/3106478/)
+
+**Automated validation.** On `5991a0fb` plus the change, the exact filter passed eight cases in 26.93 seconds of runner
+time. `NativeProbeFlightExpiryReturnsOnlyWholeChargesOnce` covers the native timer and resident scheduler, a new stack,
+existing stacks, partial and zero capacity, and retries. `ProbeFlightExpiryPreservesPredeadlineReconnectAndNeverCreditsAnOfflineDeadline`
+checks replay across reopen and expiry while disconnected. `DisconnectAtProbeFlightExpiryReturnsCargoBeforeReleasingSelection`
+covers cleanup at the exact deadline. `NativeGateJumpRecoversOnlyWholeProbesThatFitAndLeavesTheRestReconnectable` checks
+that an inactive probe stays behind and can still be recovered manually.
+
+The solution built in 4.06 seconds with zero warnings or errors. The affected selection passed all 207 cases in
+167.04 seconds across probe scanning, directional scanning, encounters, boarding, logoff, travel, capsuleer handoffs
+and deadlines, and server service registration.
+All four expiry capacity cases passed again in 26.86 seconds with zero SQL commands, connections and fitting
+calculations before the deadline. The Python suites, catalog access policy, scoped formatting and documentation
+checks passed. The repository-wide formatter reported six ignored Roslyn dependency XML files.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Let a short-lived scanner probe reach its flight-time limit with cargo room available
+and confirm the returned stack and removal from the Probe Scanner.
+
+## Automatic scanner probe recovery on travel
+
+Core and combat scanner probes return to the active ship's cargo when a pilot docks at a station or Upwell structure
+or completes a system jump. The same rule applies to stargates, wormholes, Ansiblex links, capital jumps, conduit
+passengers, and Abyssal transfers between systems. Confirmed departure cancels a pending scan. Disconnects leave
+deployed probes available for reconnection. Moon survey probes keep their own launch and departure rules.
+[CCP Scanning guide](https://support.eveonline.com/hc/en-us/articles/203209902-Scanning) ·
+[EVE University Odyssey notes](https://wiki.eveuniversity.org/Odyssey)
+
+Pinned build **3662168** `scanSvc.py:152–164,356–367` (`d214a9d4a13c`) clears the client tracker on a session change.
+`movementFunctions.py:504–519` (`3f4d5b5d1ed3`), `structureDocking.py:65–82` (`bcb15a43caf7`) and
+`gateJumpSvc.py:99–128` (`b7cc90ea1cad`) send their travel calls directly. The separate manual recovery call appears in
+`scanSvc.py:325–342,418–422`. Local EVE.js **261108.1** `scanMgrService.js:1492ff` (`a565e0c5064a`) supplies the
+manual refund comparison. Eden merges returned charges into the standard cargo stack and publishes the owner's
+`OnItemChange` through the existing committed inventory signal.
+[CCP cargo stack fix](https://www.eveonline.com/news/view/patch-notes-version-18-12)
+
+Eden evaluates whole active probes in ascending probe ID when cargo space is limited. Unexpired inactive probes and
+probes that cannot fit stay in the departure system and can be reconnected to there. Recovery uses authoritative cargo
+capacity and settles with the accepted travel transaction. Rejected travel preserves the scan and probes. Same-system
+movement, direct administrative relocation, and ship changes leave probes in space. Existing checkpoints preserve the
+cargo and probe changes without a migration.
+
+**Automated validation.** On `bbce11b0` plus the change, `NativeDockRecoversPendingScannerProbesIntoExistingCargoOnce`
+and `NativeGateJumpRecoversOnlyWholeProbesThatFitAndLeavesTheRestReconnectable` in `ProbeScanningTests` both passed
+in 16.31 seconds of runner time. The cases cover rejection, pending scans, owner inventory notifications, finite
+cargo, probe ownership and expiry, durable state and manual recovery. `DeployingATracePreservesProbesAndEnteringRecallsThem`
+in `AbyssalProbeRecoveryTests` passed in 10.46 seconds and checks the cooperative admission boundary and checkpoint.
+`LoginPrimesCompleteSavedLogoRowsBeforeSelectionAndAfterLogoff` in `CorporationSelectionTests` passed all four
+selection and logoff cases in 11.47 seconds.
+
+The solution built in 3.92 seconds with zero warnings or errors. The broader selection covered probe scanning,
+anomalies, wormholes, Abyssal travel, stargates, docking, capital jumps, conduits, Ansiblex and hosting. It passed
+264 of 265 cases in 178.16 seconds. `MissingCatalogPrintsExpectedPathAndExitsWithRedirectedInput` timed out after
+15 seconds in the wider run and in isolation on both this change and the unchanged `bbce11b0` baseline.
+Both Python policy suites, catalog access policy, scoped formatting and documentation checks passed.
+The repository-wide formatter reported six ignored Roslyn dependency XML files.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Launch core or combat probes, take a stargate and check the returned stack in the
+ship's Cargo Hold.
+
+## Pending moon survey probes
+
+The launching pilot receives `OnNewMoonProbe` before the matching moving ball enters the flight scene. The
+client combines the original launch position and scan range with the ball's heading to show the destination
+in the Moon Probe and Analysis window while the survey is pending.
+
+Build **3662168** `moonscan.py:86–93,132–162` (`fecf9e68003f`) registers the tracker entry and reads the ball's
+velocity when its matching slim item arrives. `michelle.py:970–987,1210–1234` (`7c12610fce53`) routes both a full
+state and incremental additions through the ball-added callback. `moonScanner.py:272–279,309–313`
+(`c8d61a6247ec`) refreshes the destination label from the tracker. The pinned Quest, Discovery, and Gaze probes
+each have a 30 m radius and a maximum speed of 30,000 m/s.
+
+Eden publishes the moving probe to the launching pilot's connection and includes active probes in same-system
+flight refreshes at their current positions. At the paid deadline, any result is published before the tracker
+entry and ball are removed. Docking and system departure clear the pending survey and its flight state.
+EVE.js **261108.1** `surveyProbeRuntime.js:398–434,630–646,679–702` (`0a9ea2c4ca85`) supplies the trajectory and
+publication order. [CCP Moon Scanning](https://support.eveonline.com/hc/en-us/articles/115005405609-Moon-Scanning) ·
+[EVE University Moon Scanning](https://wiki.eveuniversity.org/Moon_mining#Moon_Scanning) ·
+[Carbon Destiny free and GOTO ball fields](https://github.com/carbonengine/destiny/blob/114e89fa/src/Thunkers.cpp#L3042-L3114)
+
+**Automated validation.** The final exact filter passed eight cases in 16.54 seconds after a 20.35-second build.
+`NativeSurveyProbeReportsTheFirstHitAtItsPaidDeadline` decodes the recipient, tracker and Destiny packet order,
+the probe's initial motion, and the active refresh position. It checks ordered removal at the exact deadline and
+clearing across docking and undocking between monitor ticks. The geometry cases in `MoonSurveyRuleTests` retain
+coverage of range and first-hit behavior. The initial two exact free-ball regression cases passed in 9.62 seconds.
+
+The solution built in 1.17 seconds with zero warnings or errors. The affected filter passed all 147 cases in
+98.37 seconds across probe scanning, moon survey geometry, missile ballpark encoding, typed flight, station undocking,
+the scanner full-state binding, and the probed wormhole round trip. Both Python policy suites, catalog access policy,
+scoped formatting, and local documentation checks passed. The repository-wide `Format.ps1 -Check` flagged six ignored
+NuGet XML files.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+## Moon survey probe results
+
+A launched survey probe uses the ship's position and heading to test global catalog bodies and resident structures.
+The body's center must lie within the probe's catalog range. Results use the nearest surface intersection, so a
+planet, station, or structure can block a moon behind it. An eligible moon yields the same ore composition used
+by refineries. A moon without eligible ore and a non-moon hit both return `OnScanNoMaterials` with the
+hit body's ID. The client displays an empty result for a moon and a message for a non-moon hit.
+
+The result goes to the launching session at the paid deadline, before `OnRemoveMoonProbe`. A miss produces just the
+removal event. Every accepted launch consumes one charge. Docking or leaving the system clears pending surveys.
+
+Survey Probe Launchers I and II (**33270** and **33272**) use their normal high-slot fitting and skill checks.
+The pinned type dogma lists `useMissiles` (**101**) as the default effect and survey charges (**492**) in
+`chargeGroup2` (**605**). Core and expanded scanner launchers use `chargeGroup1` for scanner probes.
+Build **3662168** `inventorycommon/const.py:976,1800` (`1f21e9c7f2aa`) identifies the survey launcher group and Tech I type.
+
+Build **3662168** `ballparkCommon/intersection.py:11–53` (`05c60db4aaf1`) gates global balls by center distance and
+ranks them by distance to the nearer geometric root. `moonscan.py:32–49,140–162` (`fecf9e68003f`) interprets the
+two result events and checks the launch direction. Carbon exposes `isGlobal` and `radius` on the ball, with a
+separate flag for solidity. [Carbon Destiny ball attributes](https://github.com/carbonengine/destiny/blob/main/src/Ball_Blue.cpp)
+
+EVE.js **261108.1** `surveyProbeRuntime.js:314–395,933–956,993–1017` (`0a9ea2c4ca85`) uses the same trajectory
+checks, result types, and result-before-removal order. [CCP Moon Scanning](https://support.eveonline.com/hc/en-us/articles/115005405609-Moon-Scanning) ·
+[EVE University Moon Scanning](https://wiki.eveuniversity.org/Moon_mining#Moon_Scanning)
+
+**Automated validation.** The solution built in 1.26 seconds with zero warnings or errors. The affected filter
+passed 121 cases in 104.62 seconds across probe scanning, moon geometry and extraction, ammunition, pilot fitting,
+the probed wormhole round trip, and the automated exploration activity. The final exact filter passed eight cases
+in 25.04 seconds after a 23.83-second build. `NativeSurveyProbeReportsTheFirstHitAtItsPaidDeadline` uses resident
+fitting and loading with shortened fixture timing. It covers ore, empty moons, a planet occluder, a miss, and
+docking before the deadline. The `MoonSurveyRuleTests` cases cover center range, surface order, and geometric ties.
+
+Both Python policy suites, the catalog access policy, scoped formatting, and local documentation checks passed.
+The repository-wide `Format.ps1 -Check` flagged six ignored NuGet XML files.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+## Scanner probe activity
+
+The bound system scanner accepts `SetActivityState(probeIDs, active)` for owned, unexpired probes in the current
+system. It validates the whole batch before changing any probe and sends `OnProbeStateChanged` to the requesting
+pilot for each changed state. Repeating the same command succeeds without sending another event. A paid analysis
+locks activity changes until its deadline. New analyses accept active probes only.
+
+Inactive probes retain their location, lifetime, deployment slot, and directional-scan presence. Pilots can
+reactivate, recover, or destroy them. World version **250** saves activity with the deployed probe and loads
+older probe rows as active. On entry or reconnect, Eden announces an inactive probe before sending its state.
+Build **3662168** `probeTracker.py:35–43,104–114,257–265` (`b96390790afb`) initially treats each announced probe as
+idle and builds a new analysis from idle probes.
+
+Pinned `scanSvc.py:202–204,424–437` (`d214a9d4a13c`) receives the state notification and contains the activation
+and deactivation callbacks that invoke the bound method with a list and a boolean. `probescanning/const.py:9–13`
+(`d6299e35cc81`) assigns **0** to inactive and **1** to idle. EVE.js **261108.1** `scanMgrService.js:2992–3010`
+(`a565e0c5064a`) also resolves controllable probe IDs and returns `None`. Its `probeRuntimeState.js:496–524`
+(`6fc4f6953995`) records the matching state values. [EVE University probe scanning](https://wiki.eveuniversity.org/Probe_scanning) ·
+[CCP scanning guide](https://support.eveonline.com/hc/en-us/articles/203209902-Scanning)
+
+**Automated validation.** The exact filter passed three cases in 31.35 seconds after an 18.02-second build.
+`NativeProbeActivityIsPrivateAtomicAndReplayedAfterCheckpoint` exercises the native binding and notification envelope,
+batch rejection, the paid scan deadline, checkpoint replay, recovery, and destruction.
+`Version249UpgradePreservesDeployedProbesAsActive` upgrades a saved deployed probe.
+`DirectionalScanTracksDeployedProbeLifecycleThroughWarmResidentReads` verifies that an inactive probe remains visible
+at its saved position through restart and disappears at expiry.
+
+The solution built in 1.19 seconds with zero warnings or errors. The affected filter passed all 70 cases in
+85.05 seconds across `ProbeScanningTests`, `ProbeScanningRuleTests`, directional scanning, native call routing,
+`ProbedWormholeSupportsRoundTripHarvestAndPersistentPolarization`, and `ExplorerBuysFitsScansHacksAndSellsSiteLoot`.
+The Python policy suites, client route audit with its pinned `xdis` dependency, catalog access policy, scoped formatting,
+and documentation checks passed. The repository-wide `Format.ps1 -Check` flagged six ignored NuGet XML files.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+## Cargo scans preview exploration caches
+
+Pilots can use a cargo scanner on a locked data, relic, Ghost Site, or Sleeper cache in scanner range. Eligible
+militia Operations Center containers follow the same scan path and retain their faction and system eligibility rules.
+At the paid deadline, a scan of a sealed cache projects the same rewards that a successful hack would create from
+its saved loot seed. Scanning leaves the cache sealed, creates no inventory, and leaves the Ghost Site timer and
+loot rights intact. Once hacked, the scan reads the remaining inventory, including any partial withdrawals.
+
+The scan rechecks the target lock, system, surface range, and cache availability at completion. Retirement,
+destruction, or expiry can cancel the result. A regular Ghost Site cache stops disclosing at the exact response
+deadline. The bonus cache follows its existing exemption from that blast.
+
+Build **3662168** `shipUI.py:1071–1077` (`e3e6aa0a13bc`) opens the cargo-scan result using the target ID.
+`shipscan.py:156–171,193–216` (`27358550b63e`) resolves the target's visible name and reads the `(typeID, quantity)`
+pairs. A licensed Ghost Site blueprint copy uses the ordinary **−2** quantity marker. EVE.js **261108.1**
+`scannerModuleRuntime.js:427–478,503–551` (`1f5ddd4448f6`) rechecks the lock and range and sends the result to the
+scanning session at completion. [EVE University relic and data sites](https://wiki.eveuniversity.org/Relic_and_data_sites#Tips_and_tricks) ·
+[EVE University Ghost Sites](https://wiki.eveuniversity.org/Ghost_Sites#Getting_loot)
+
+**Automated validation.** The exact method filter passed five cases in 20.06 seconds after a 15.09-second build.
+`NativeCargoScanPreviewsStableExplorationLootAndThenReadsOnlyRemainingItems` compares repeated native data and relic
+scans with the analyzer payout and rescans after a withdrawal. `NativeGhostCargoScanPreviewsLicensedBlueprintWithoutReleasingLoot`
+checks the paid deadline, private result, and one-run copy on payout. `GhostCargoScanRechecksResponseDeadlineAndPreservesBonusCaches`
+checks ordinary and bonus caches at the exact blast deadline.
+
+The solution built in 4.52 seconds with zero warnings or errors. The affected filter passed all 237 cases in
+177.49 seconds across `Information`, `TargetingTests`, `HackingWorldTests`, `HackingRuleTests`, `GhostCargoScanTests`,
+`DedAndGhostSiteTests`, `SleeperGuardedSiteTests`, and `ExplorerBuysFitsScansHacksAndSellsSiteLoot`. Both Python suites,
+the catalog access policy, scoped formatting, line-width checks, and local documentation links passed.
+The repository-wide `Format.ps1 -Check` flagged six ignored NuGet XML files.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+## Cargo scans for field containers and blueprints
+
+Cargo scanners can inspect a locked jetcan, deployed reusable container, ejected Upwell Hangar Container, or
+Planetary Launch Container. The scanner rechecks system, surface range, and container availability at the paid
+deadline. Recovering the last item from a jetcan or reaching a container's effective expiry can cancel disclosure.
+The result belongs to the scanning pilot. Opening and taking items still use their existing range, password, and
+loot-rights checks. Scans reveal one layer of carried container contents relative to the target.
+
+Cargo results distinguish blueprint copies from originals in ship holds, wrecks, field containers, and the first
+layer of carried inventory. Singleton copies use **−2**, singleton originals use **−1**, and packaged originals
+use their positive stack quantity. Courier escrow uses the same quantity rules. Stored blueprint runs, ownership,
+and quantities stay intact.
+
+Build **3662168** `shipscan.py:193–216` (`27358550b63e`) reads signed quantity from `OnCargoScanComplete`.
+`appConst.py:2000–2001` (`b424150a6925`) identifies the original and copy singleton markers. The pinned
+`inventorycommon/const.py:2753–2766` (`1f21e9c7f2aa`) lists environment container groups and distinguishes the
+Cargo Container, Hangar Container, and Planetary Launch Container identities. Small reusable types such as
+Small Audit Log Secure Container **17363** omit a type-specific dogma signature radius. Eden uses their physical radius
+when deployed, following EVE.js **261108.1** `inventorySpaceEntity.js:759–783` (`b55fcd5a1585`). Its
+`scannerModuleRuntime.js:103–109,164–237`
+(`1f5ddd4448f6`) uses the target's direct cargo, one-layer container projection, and signed blueprint quantities.
+[EVE University cargo scanning](https://wiki.eveuniversity.org/Cargo_scanning) ·
+[CCP Retribution patch notes](https://www.eveonline.com/news/view/patch-notes-for-retribution-1)
+
+**Automated validation.** The exact method filter passed eight cases in 19.56 seconds after a 28.40-second build.
+`NativeCargoScanPreservesBlueprintQuantitiesInShipAndWreckHolds` verifies ordinary and nested blueprint quantities,
+one-layer disclosure, the paid deadline, and unchanged custody. `NativeCargoScanReadsForeignJetcanAndStopsWhenItsLastStackIsRecovered`
+exercises native locks and completion at scanner range, including removal during a paid cycle.
+`CargoScanReadsLockedAuditCanContentsWithoutOpeningTheCanAndStopsAtEffectiveExpiry` verifies native targeting,
+the 10 m physical radius with the 100 m generic dogma default present, password-protected contents, and the anchored
+deadline. `CargoScanReadsUpwellAndOrbitalLootOnlyInSystemAndModuleRange`
+and `NativeCargoScanShowsOnlyImmediateCourierEscrowAssets` verify ejected and sealed cargo paths.
+
+The solution built in 0.87 seconds with zero warnings or errors. The affected filter passed all 216 cases in 139.77 seconds.
+It included `Information`, `Loot.JettisonTests`, `Inventory.CargoContainerAssemblyTests`, `Persistence.CourierContractTests`,
+`PilotSessions.CourierServiceTests`, `Targeting.TargetingTests`, the planetary command-launch collection case, and the
+wormhole structure-loot case. Both Python suites, the catalog access policy, scoped formatting, line-width checks,
+and local documentation links passed. The repository-wide `Format.ps1 -Check` flagged six ignored NuGet XML files.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+## Ship scans identify loaded charges
+
+Ship scanners include ammunition, scripts, and other charges loaded in fitted modules on piloted ships, vacant hulls,
+and Upwell structures. A successful scan reads the magazines at the paid deadline. Reserve stacks in holds or bays
+stay in the respective cargo or inventory view. Results group the revealed stacks by type and sum their actual quantities.
+
+Within a ship scanner's optimal, it reports every fitted module and loaded stack. In falloff, each fitted module and
+each magazine stack is sampled independently. Upwell scans return the complete fit and its loaded charges through
+their permitted falloff range.
+
+Build **3662168** `shipUI.py:1060–1069` (`e3e6aa0a13bc`) receives `OnShipScanCompleted` with a hardware list.
+`shipscan.py:73–88,109–116` (`27358550b63e`) reads each `(typeID, quantity)` pair and displays charge types in the
+**Charges** section. EVE.js **261108.1** `scannerModuleRuntime.js:269–296` (`1f5ddd4448f6`) includes loaded charges in
+its fitted-item sampling. `moduleRuntimeCallbacks.js:810–843` (`60ed639a267d`) reads that inventory by target identity.
+Eden reads the positive charge stacks attached to the fitted modules and returns the existing hardware format.
+[CCP Retribution patch notes](https://www.eveonline.com/news/view/patch-notes-for-retribution-1) ·
+[EVE University ship scanning](https://wiki.eveuniversity.org/Ship_scanning)
+
+**Automated validation.** The exact method filter passed four cases in 17.46 seconds after a 12.99-second build.
+`PaidShipScanReadsCurrentMagazineQuantitiesAndSamplesEachStackInFalloff` checks a real partial unload during
+a paid scan, the current magazine totals, and independent results for ammunition, scripts, and their modules.
+`NativeScannerReportsTheLockedEjectedHullOnlyToTheOperator` checks loaded quantities and reserve cargo in their
+respective native replies. `NativeShipScannerReturnsCompleteUpwellFitThroughFalloffAndCancelsAfterDestruction`
+checks an Upwell magazine quantity change, complete falloff results, and exclusion of the structure's reserve supply.
+
+The solution built in 11.86 seconds with zero warnings or errors. The `Information`, `Ammunition.AmmunitionTests`,
+`Structures.StructureAmmunitionTests`, `Persistence.SpaceBoardingTests`, and `Persistence.SupportModuleTests` filter
+passed all 198 cases in 158.78 seconds. Both Python suites, the catalog access policy, scoped formatting, line-width
+checks, and local documentation links passed. The repository-wide `Format.ps1 -Check` flagged six ignored NuGet XML
+files under `.artifacts`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+## Directional scans detect deployed probes
+
+Directional scan shows deployed core and combat scanner probes within the current cone and range. This gives pilots
+warning of nearby combat probing even when the launching ship is cloaked. A probe appears at launch and moves to its
+committed formation position when the owner starts an analysis. Recovery, destruction, and the exact expiry deadline
+remove it from subsequent scans. A saved, unexpired probe appears at its last committed position after restart.
+
+Build **3662168** sends `ConeScan(angle, range, x, y, z)` from `directionalScanSvc.py:33–47` (`cf8e80270268`).
+`directionalScannerPalette.py:593–657` (`3ce8ac052793`) accepts `id`, `typeID`, and `groupID`. It uses the catalog
+name as a fallback and shows a dash for distance when the contact has no ball on grid. `inventorycommon/const.py:883`
+(`1f21e9c7f2aa`) assigns scanner probes to group **479**. Eden's response contains those same three fields.
+
+EVE.js **261108.1** uses each deployed probe's identity and position in `probeSceneRuntime.js:44–88,122–161,191–203`
+(`80545f9b9022`). `scanMgrService.js:513–566,2654–2705` (`a565e0c5064a`) supplies the native directional contact
+shape and filters the current system scene by cone and range. Eden indexes saved probes by system and refreshes the
+probe view on committed position or membership changes. It checks expiry on each scan, including on warmed reads.
+[EVE University directional scanning](https://wiki.eveuniversity.org/Directional_Scanning)
+
+**Automated validation.** The exact method filter passed both cases in 14.39 seconds after a 12.62-second build.
+`DirectionalScanReturnsTheNativeContactForACloakedPilotsProbe` checks the three-field reply, catalog name,
+hidden launcher ship, and zeroed location coordinates. `DirectionalScanTracksDeployedProbeLifecycleThroughWarmResidentReads`
+checks different systems, launch, formation movement, cone and range, recovery, destruction, restart, and exact expiry.
+Repeat scans on the warmed resident view used zero SQL commands, connections, and fitting calculations.
+
+The solution built in 0.87 seconds with zero warnings or errors. The `Information`, `Exploration.ProbeScanning`, and
+`Persistence.WorldMigrationTests` filter passed all 182 cases in 159.51 seconds. Both Python suites, the catalog
+access policy, scoped formatting, line-width checks, and local documentation links passed. The repository-wide
+`Format.ps1 -Check` flagged six ignored NuGet XML files under `.artifacts`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+## Combat probes resolve contacts in space
+
+Combat probes can locate piloted and vacant ships, deployed drones and fighters, Upwell structures, and supported
+public NPC and deployable contacts. Core probes continue to contribute to cosmic signatures. Only the combat probes
+in a mixed formation contribute to contact results. Results sample the contacts in the current solar system at the
+paid scan deadline. Your own ship and cloaked ships are excluded, and vacant hulls are sampled at their current drift
+position. The scan uses the target's sensor strength and signature radius along with probe coverage and geometry.
+
+Partial results reveal the inventory group at **25%** and type at **75%**. A **100%** contact stores the exact scan
+point for warp and Save Location. Moving ships can leave that point after the scan. The next completed scan replaces
+the available contact results, and changing your selected pilot or location clears them. Automatic signature updates
+retain the current contact results. Coordinate warps use the existing deadspace destination rules. Saved locations are
+ordinary coordinate bookmarks. The client can also use its ordinary item warp when a structure is in its positional tracker.
+
+Build **3662168** marks combat probes with dogma attribute **1413**, `probeCanScanShips`.
+`probescanning/const.py:15–43` (`d6299e35cc81`) defines the thresholds and scan groups.
+`probescanning/util.py:22–34` (`b2907702ba41`) recognizes a full result from its tuple `data`.
+`probescanning/results.py:38–110` (`660d41665447`) uses scalar deviation around `pos` for other results.
+`menusvc.py:1405–1431` (`8cfb42a501b7`) calls `CmdWarpToStuff("scan", resultID)` with the numeric contact ID.
+`bookmarkSvc.py:624–632` (`820964a0c60f`) passes that same ID to `BookmarkScanResult`.
+EVE.js **261108.1** `probeScanRuntime.js:408–456,518–635,781–836` (`4973d4afe1c4`) supplies a comparative model
+for target eligibility, strength, and numeric result identity. `probeScanWarpAuthority.js:77–125` (`6772e8390a7d`)
+uses the last completed same-system scan and its sampled point. Eden applies its deterministic formation solver and
+uses the existing Blue tuple and Destiny point warp formats. [EVE University probe scanning](https://wiki.eveuniversity.org/Probe_scanning) ·
+[Carbon Blue tuple encoding](https://github.com/carbonengine/blue/blob/fcbf0c2e7f092568adb82edb7b8fb97df75ad4ae/src/Marshal.cpp) ·
+[Carbon Destiny warp movement](https://github.com/carbonengine/destiny/blob/27ee40b38a563d29054b32f64c3ebc87fabaec1f/src/Ball.cpp)
+
+**Automated validation.** The exact method filter passed six cases in 20.71 seconds after a 16.93-second build.
+`NativeCombatProbeScanWarpsToTheLatestPerfectContactOnly` covers the exact deadline, native warp and bookmark routes,
+session isolation and later target movement. `OnlyCombatProbesBuildContactCertaintyInAMixedFormation` verifies mixed
+probe eligibility. `CombatProbeSourcesSampleVacantMotionAndOnlyIncludeDeployedObjects` exercises current vacancy
+motion, drones, fighters, structure unanchoring and gate cloak expiry. `ContactCertaintyUsesSignatureRadiusAndSensorStrength`
+checks partial and exact results. `AutomaticSignatureRefreshRetainsLatestCombatProbeRows` checks the contact rows
+survive an automatic signature refresh and clear on location release.
+
+The solution built in 1.00 second with zero warnings or errors. The affected filter passed all 126 cases in 143.75
+seconds. It covered `ProbeScanning`, `HackingWorldTests`, `WormholeTravelTests`, `CareerExplorerTests`,
+`BookmarkServiceTests`, `FlightBoundaryTests`, and `ExplorerBuysFitsScansHacksAndSellsSiteLoot`. Both Python suites,
+the catalog access policy, scoped formatting, line widths, and local documentation links passed. The repository-wide
+`Format.ps1 -Check` flagged six ignored NuGet XML files under `.artifacts`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+## Targeted scans of vacant hulls
+
+Cargo and ship scanners accept a completed lock on a visible, unpiloted hull in the same system.
+Both measure surface range from the hull's current motion anchor at activation and at the paid deadline.
+A hull that drifts out of the module's range before completion yields no result and the scanner keeps its paid cooldown.
+Cargo scans apply the hull's catalog resistance and report its holds using the existing container disclosure rules.
+Ship scans sample the hull's fitted items using the normal falloff rules and report the saved capacitor charge using
+the unpiloted hull's catalog capacity and recharge rate. The result goes to the pilot who started the scan.
+
+Build **3662168** `godma.py:2052–2075` (`3c95f8e99668`) binds `Activate(moduleID, effectName, targetID, repeat)`.
+`shipUI.py:1060–1079` (`e3e6aa0a13bc`) receives `OnCargoScanComplete(targetID, rows)` and
+`OnShipScanCompleted(targetID, capacitorCharge, capacitorCapacity, rows)`. `shipscan.py:49–88,193–216`
+(`27358550b63e`) interprets rows as type and quantity pairs. The build catalog gives Crane type **12729** a
+`cargoScanResistance` of **1.0** and Ship Scanner I type **443** an optimal of **50 km** and a falloff of **30 km**.
+
+EVE.js **261108.1** `scannerModuleRuntime.js:431–584` (`1f5ddd4448f6`) checks the target ID, completed lock and
+current surface range. `moduleRuntimeCallbacks.js:805–908` (`60ed639a267d`) reads inventory by hull ID and sends the
+result to the activating session. Its ejection path keeps the hull entity and writes its capacitor condition during
+space persistence. Eden uses its catalog hull attributes for vacant ships. The exact retail capacitor modifiers after
+ejection remain unverified. [EVE University cargo scanning](https://wiki.eveuniversity.org/Cargo_scanning) ·
+[EVE University ship scanning](https://wiki.eveuniversity.org/Ship_scanning) ·
+[CCP Retribution patch notes](https://www.eveonline.com/news/view/patch-notes-for-retribution-1)
+
+**Automated validation.** The exact method filter passed five cases in 17.87 seconds after a 15.33-second build.
+`NativeScannerReportsTheLockedEjectedHullOnlyToTheOperator` verifies native results, saved capacitor charge and privacy
+at the paid deadline. `LockedVacantHullDriftingOutOfRangePreventsScanDisclosureAndFurtherPayment` verifies the range
+boundary for both scanners, and `VacantBlockadeRunnerRetainsCargoScanImmunityWithoutChargingTheScanner` verifies immunity
+before payment. The solution built in 0.90 seconds with zero warnings or errors. The affected `Information`,
+`Persistence.SpaceBoardingTests`, `PilotSessions.SpaceBoardingTests`, and `Targeting.TargetingTests` filter passed all
+134 cases in 108.70 seconds. Both Python suites, the catalog access policy, scoped formatting, and line-width checks
+passed. The root `Format.ps1 -Check` flagged six ignored NuGet XML files under `.artifacts`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+## Directional scans follow vacant hull drift
+
+Directional scan tests a vacant hull against the cone and range at the time of the scan. It samples the same
+saved motion anchor as the flight scene and boarding. A moving hull can enter or leave the cone between scans,
+and collision updates change the next bearing even when the scanner's contact cache is already warm. After
+a checkpoint and restart, the hull drifts from the saved collision position and velocity. A successful
+boarding returns the hull to the live pilot position source.
+
+Build **3662168** `menuFunctions.py:178–207` (`a9c1c4c49984`) invokes `Eject()`. The scanner passes its five
+cone arguments through `directionalScanSvc.py:34–50` (`cf8e80270268`) and reads the resulting
+`id`, `typeID`, and `groupID` in `directionalScannerPalette.py:593–657` (`3ce8ac052793`). EVE.js **261108.1**
+`transitions.js:3055–3069` (`89ae36918b01`) and `scene/sessions.js:1477–1508` (`041bb640c7a7`) leave the
+old hull in space on ejection. `stopSpeedCommands.js:87–135` (`d27031e2bcb5`) applies STOP while keeping its
+velocity. `scanMgrService.js:513–566,2654–2705` (`a565e0c5064a`) uses the current position of the ship.
+Eden samples its existing STOP motion model for the position used by the cone.
+[CCP on boarding and ejection](https://support.eveonline.com/hc/en-us/articles/5166514480796-Boarding-and-Ejecting) ·
+[EVE University on scanning unpiloted ships](https://wiki.eveuniversity.org/Directional_Scanning) ·
+[Carbon Destiny STOP at 27ee40b](https://github.com/carbonengine/destiny/blob/27ee40b38a563d29054b32f64c3ebc87fabaec1f/src/Ballpark.cpp)
+
+**Automated validation.** The exact `Test-Feature.ps1` filter passed four cases in 16.41 seconds after a
+27.85-second build. `DirectionalScanSamplesDriftingEjectedHullWithWarmResidentReads` covers fractional motion
+across cone and range boundaries, with combat objects enabled and disabled. The warmed scans used zero SQL
+commands, zero connections, and zero fitting calculations. `PilotedShipBumpsVacantHullAndBoardingUsesCheckpointedMotion`
+checks the warmed scan after a collision, the persisted fallback, the reopened resident world, and boarding.
+
+The solution built in 0.90 seconds with zero warnings or errors. The affected filter passed all 145 cases in
+120.85 seconds. It selected `Information`, `Persistence.SpaceBoardingTests`, `PilotSessions.SpaceBoardingTests`,
+`Flight.ShipCollisionTests`, `Flight.FlightBoundaryTests`, `Capsuleers.PatrolHuntTests`, and the bound maintenance
+bay scoop case. Both Python suites, the catalog access policy, scoped formatting and line-width checks passed.
+The root `Format.ps1 -Check` flagged six ignored NuGet XML files under `.artifacts`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Eject from a moving ship and use a second pilot's narrow directional scan to
+observe the old hull passing through the cone while it coasts.
+
+## Directional scans for deployed cargo
+
+Directional scan can locate deployed reusable containers, ejected Upwell Hangar Containers, and Planetary
+Launch Containers within the existing cone and range. Results use each object's ID and catalog type, including
+types 41567 and 2263 for the Upwell and planetary containers. Reusable containers retain their configured names
+in the scanner and can appear while anchored or free-floating. A name lookup for an off-grid object uses the
+scanning session's latest successful scan.
+
+The scanner reads saved deployment positions. Deploying, renaming, or recovering a container invalidates the
+affected system's cached scan results. Expiry removes a contact at its deadline. A pending anchor transition
+uses the expiry derived from its saved completion time, including when anchoring crosses downtime. This read
+leaves the transition and the container's contents to their existing World owners.
+
+Build **3662168** `directionalScanSvc.py:34–50` (`cf8e80270268`) calls bound
+`ConeScan(angleRadians, rangeMetres, x, y, z)`. `directionalScannerPalette.py:593–657` (`3ce8ac052793`) primes
+locations by ID and applies the chosen preset to the returned group. The stock Loot preset includes cargo,
+wreck, secure, and freight groups. The stock All preset also includes audit-log secure containers. Those groups
+are present in `res:/staticdata/defaultOverviews.fsdbinary` (`33c7470bc3a2`).
+
+EVE.js **261108.1** `scanMgrService.js:502–566,2586–2706` (`a565e0c5064a`) confirms the catalog immunity
+check and the result row containing `id`, `typeID`, and `groupID`. The installed build catalog has no
+immunity override for the supported container types. The existing Blue list and location-name replies carry
+the scanner results.
+[EVE University directional scanning](https://wiki.eveuniversity.org/Directional_Scanning) ·
+[Carbon Blue list encoding at fcbf0c2](https://github.com/carbonengine/blue/blob/fcbf0c2e7f092568adb82edb7b8fb97df75ad4ae/src/Marshal.cpp#L1273)
+
+**Automated validation.** The exact `Test-Feature.ps1` filter passed three cases in 13.50 seconds after
+a 27.39-second build. It selected `DirectionalReusableContainerLaunchRenameAndScoopRefreshTheBoundScanner`,
+`DirectionalScanWarmCacheFindsHangarAndPlanetaryLootUntilExactExpiry`, and
+`DirectionalScanUsesEffectiveAnchorExpiryAndPicksUpRenewal`. The cases check the native result and name replies,
+same-tick changes after warming the scan, expiry at the exact tick, and the anchor transition across downtime.
+Repeated warmed scans used zero SQL commands, zero connections, and zero fitting calculations.
+
+The solution built in 1.08 seconds with zero warnings or errors. The affected filter passed all 185 cases in
+121.60 seconds. It selected `Information`, `Loot.JettisonTests`, `Loot.WreckTests`,
+`Planetary.PlanetaryIndustryTests`, and `Structures.AssetSafetyTests`. Both Python suites, the catalog access
+policy, scoped formatting, line-width, and protocol link checks passed. The root `Format.ps1 -Check` flagged
+six ignored NuGet XML files under `.artifacts`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Launch a secure container and scan for it from off-grid using the Loot preset.
+Rename it on grid and verify that the next scan shows the new name. Scoop it and confirm it disappears from the scan.
+
 ## Lost probe reconnection
 
 An explicit `ReconnectToLostProbes` request replays the pilot's unexpired deployed probes in the current system.
@@ -77,9 +563,9 @@ container, privacy of the result and preservation of item locations and access s
 A locked, targetable Upwell structure within ship-scan range now returns its complete fitted hardware and current
 capacitor through `OnShipScanCompleted`. The scan uses the structure's surface distance, including normal scanner falloff
 for range eligibility. Every fitted combat module, rig and service module is reported, including offline fittings.
-Repeated modules are counted by type. The scanner reads the committed structure fit and capacitor at the paid deadline.
-Destruction, lost locks and invalid range cancel the result without refund. The scan belongs to the initiating pilot and
-works without docking or fitting access. Hangar contents, fuel and loaded charges are outside the fitting report.
+Repeated modules are counted by type. The scanner reads the committed structure fit, [loaded charges](#ship-scans-identify-loaded-charges),
+and capacitor at the paid deadline. Destruction, lost locks and invalid range cancel the result without refund. The scan belongs
+to the initiating pilot and works without docking or fitting access.
 
 EVE University documents complete Upwell scan results. The EVE.js 261108.1 scanner admits structures through its standard
 target-inventory callback. Eden uses the same native result arguments as ship scans, verified against the pinned client
@@ -433,7 +919,7 @@ Optional maintainer checks:
 
 ## Probe scanning and combat signatures, November 9, 2026
 
-The native probe scanner now supports fitted probe launchers, real owned scanner-probe ammunition, up to eight deployed probes per pilot/system, formation destinations and range steps, timed scans, progressive results, recovery, destruction, expiry and reconnecting to saved probes. Core launchers reject combat-sized probes. Expanded launchers accept core and combat scanner probes; both scan **signatures only** in this milestone. Ship/drone hunting, cloaking, hacking, wormholes, DED complexes and expeditions remain separate work.
+The initial native probe scanner milestone supplied fitted launchers, real owned scanner-probe ammunition, up to eight deployed probes per pilot/system, formation destinations and range steps, timed scans, progressive results, recovery, destruction, expiry and reconnecting to saved probes. Core launchers reject combat-sized probes. Expanded launchers accept core and combat scanner probes. Both scan signatures, and [combat probes now resolve contacts in space](#combat-probes-resolve-contacts-in-space).
 
 Seven published static launcher profiles and six scanner-probe profiles are admitted from build 3662168, along with the ten published rangefinding, pinpointing and acquisition arrays. The four ordinary exploration frigates consume their existing probe bonuses. Astrometrics, Astrometric Rangefinding, Astrometric Pinpointing and Astrometric Acquisition feed the fitting graph; scan strength, deviation, duration, supported rigs and equipment update on the next scan after skills or fittings change. The native launched-probe bonus fallback receives actual ship/equipment contributions.
 
@@ -445,7 +931,7 @@ The pinned client exports probe ranges, strength, deviation, lifetime and result
 
 Unresolved error follows a stable site-specific direction with magnitude `minimum covered maximum deviation * (1 - certainty)`. The initial overlay exposes only a position rounded to whole AU and a one-AU uncertainty. The combat group appears at **25%**, the name at **75%**, and exact coordinates/direct warp at **100%**. Partial results carry an uncertain sphere rather than a warpable point. A reported-position/range-reduction test proves the initial coarse result can be refined to a perfect fix.
 
-Probe repositioning and recovery are currently immediate authoritative transitions; the paid scan itself observes its fitted duration. Physical probe balls, probe travel/return animation timing and reconnect throttling are not simulated. Combat probes do not disclose other ships in this release.
+Probe repositioning and recovery are currently immediate authoritative transitions. The paid scan observes its fitted duration. Physical probe balls, probe travel and return animation timing, and reconnect throttling remain outside the simulation.
 
 ### Protocol, persistence and equipment supply
 
@@ -507,7 +993,7 @@ Cargo and ship scanners use `dogmaIM.Activate(moduleID, effectName, targetID, re
 | `OnCargoScanComplete` | target ID, Python list of `(typeID, quantity)` tuples |
 | `OnShipScanCompleted` | ship ID, capacitor charge, capacitor capacity, Python list of hardware tuples |
 
-Results belong only to the scanning session. Cargo reads expose supported ship holds, wreck/container contents and saved NPC mining cargo without transferring ownership. Ship reads expose fitted player hardware and current capacitor. NPCs use their existing nominal capacitor profile and have no synthetic inventory modules. See [ship scanner falloff](#ship-scanner-falloff) for partial hardware results and [Upwell structure scans](#ship-scanning-upwell-structures) for their complete fitting reports.
+Results belong only to the scanning session. Cargo reads expose supported ship holds, wreck/container contents and saved NPC mining cargo without transferring ownership. Ship reads expose fitted player hardware, [loaded charges](#ship-scans-identify-loaded-charges), and current capacitor. NPCs use their existing nominal capacitor profile and have no synthetic inventory modules. See [ship scanner falloff](#ship-scanner-falloff) for partial hardware results and [Upwell structure scans](#ship-scanning-upwell-structures) for their complete fitting reports.
 
 `Survey` is skill **3551**, distinct from CPU Management **3426**. Its pinned modifiers enter the existing fitting graph once. Duration, native skill brain and paid deadlines share that calculation. Five online survey chipsets apply their mining critical/residue modifiers and `miningScannerUpgrade`, with real group limits. On an eligible hull with `integratedMiningScanner`, `miningScanMgr.perform_scan()` returns Python-list triples `(asteroidID, typeID, remainingQuantity)` for live deposits within the pinned **250 km** radius. Unupgraded tier-one presentation remains client-local.
 
@@ -561,7 +1047,7 @@ The pinned client `directionalScanSvc.pyj` sets `THROTTLE_TIME = 1500` milliseco
 
 Results retain the native Python list of `utillib.KeyVal` objects with exactly `id`, `typeID` and `groupID`. Inert inspection of `DirectionalScannerPalette.UpdateScroll` shows that off-grid IDs are primed through `cfg.evelocations.Prime`, and `GetScrollEntry` reads each location name. `config.GetMultiLocationsEx` now resolves names from the scanning session's latest successful result, with zero placeholders for unavailable coordinates. Visible-object rows keep priority. Arbitrary requested IDs gain no access, and releasing the scan binding on location change revokes these supplemental names. No distance, coordinates, cargo, fitting, health or pilot identity is added to scan replies.
 
-Eligible contacts include piloted and unpiloted ships in the same system, deployed drones, unexpired wrecks/containers, supported mining-operation NPCs, catalog celestials including stargates, and stations. Hull `directionalScanImmune`, expired logoff presence, ordinary NPCs and beacons are excluded. Wreck and logoff deadlines are evaluated at every read, including exact expiry and resident PvP logoff extensions. Anomalies and their scenery are not added to the scanner. Probes, cloaks and player structures without an existing world representation remain outside this milestone; future entities must supply their actual visibility state.
+Eligible contacts include piloted and unpiloted ships in the same system, deployed drones and [scanner probes](#directional-scans-detect-deployed-probes), unexpired wrecks and containers, supported mining-operation NPCs, catalog celestials including stargates, and stations. Ship cloak and `directionalScanImmune` affect visibility. Wreck, probe, and logoff deadlines are evaluated on each read, including exact expiry and resident PvP logoff extensions. Ordinary NPCs, beacons, anomalies and their scenery were excluded from the original scan coverage.
 
 World reads share immutable system membership/name baselines and per-pilot range/origin inputs under the existing owner. Dependency changes invalidate those baselines. Current ship, drone, NPC and tractor positions are overlaid from resident state before filtering. This explicit read path does not open a transaction or project mutable combat resources just to discover names and positions. The existing command/checkpoint persistence boundaries remain authoritative.
 

@@ -1,16 +1,16 @@
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Inventory;
-using Eden.Gameplay.Market;
 
 namespace Eden.Gameplay.Characters;
 
-public sealed record HomeStation(int Id, int TypeId, int SystemId, bool IsFallback = false);
+public sealed record HomeStation(long Id, int TypeId, int SystemId, bool IsFallback = false);
 
 public enum HomeStationError
 {
     Wormhole = 1,
     AlreadyHome = 2,
     RemoteCooldown = 3,
+    FactionWarfareEnemyStation = 4,
     InvalidCandidate = 5,
     Triglavian = 6,
 }
@@ -22,13 +22,25 @@ public sealed record HomeStationCandidate(HomeStation Station, bool Current, boo
 
 public sealed class HomeStationRemoteConfirmationException() : Exception("Confirm the remote home station change.");
 
-public sealed class HomeStationRemoteValidationException(IReadOnlyList<HomeStationError> errors)
-    : Exception("That corporation office cannot be selected as your home station.")
+public sealed class HomeStationValidationException(IReadOnlyList<HomeStationError> errors)
+    : Exception("That station cannot be selected as your home.")
 {
     public IReadOnlyList<HomeStationError> Errors { get; } = errors;
 }
 
-public sealed record HomeStationChange(HomeStation Station, long BalanceCents);
+public enum HomeCloneTransferError
+{
+    Unhandled = 0,
+    NotDocked = 1,
+    NotCapsule = 2,
+    AlreadyHome = 3,
+}
+
+public sealed class HomeCloneTransferValidationException(IReadOnlyList<HomeCloneTransferError> errors)
+    : Exception("Self-destruct your clone only while docked in a capsule away from your home station.")
+{
+    public IReadOnlyList<HomeCloneTransferError> Errors { get; } = errors;
+}
 
 public sealed record HomeStationPayment(
     long Id,
@@ -47,14 +59,18 @@ public interface IPilotHomeStation
     HomeStation Read(long pilotId);
     IReadOnlyList<HomeStationCandidate> Candidates(long pilotId);
     long? NextRemoteChange(long pilotId);
-    HomeStationChange Set(long pilotId, int stationId, bool allowRemote);
+    HomeStation Set(long pilotId, long stationId, bool allowRemote);
     HomeCloneTransfer SelfDestruct(long pilotId, long expectedShipId);
+}
+
+public interface IHomeStationMoveEvents
+{
+    void Publish(long pilotId);
 }
 
 public static class HomeStationRules
 {
-    // CCP's Rhea clone change established a 100,000 ISK home relocation fee.
-    public const long RelocationFeeCents = 100_000 * MarketDefinitions.CentsPerIsk;
+    // Retained for existing Clone Transfer journal entries. CCP removed the relocation fee in 19.01.
     public const long FirstJournalId = 10_000_000_000_000;
     public const int PochvenRegion = 10000070;
     public const int FirstWormholeSystem = 31000000;
@@ -63,14 +79,25 @@ public static class HomeStationRules
     // Build 3662168 homestation.const uses timedelta(days=365).
     public const long RemoteChangeCooldownTicks = 365 * TimeSpan.TicksPerDay;
 
-    public static IReadOnlyList<HomeStationError> Errors(int stationId, int homeId, int systemId, int regionId, bool remoteCooldown = false)
+    // Build 3662168 localization 574525 specifies a pilot age under 30 days.
+    public const long NewPilotRemoteResetTicks = 30 * TimeSpan.TicksPerDay;
+
+    public static IReadOnlyList<HomeStationError> Errors(
+        long stationId,
+        long homeId,
+        int systemId,
+        int regionId,
+        bool remoteCooldown = false,
+        bool structure = false,
+        bool factionWarfareEnemy = false
+    )
     {
         List<HomeStationError> errors = [];
         if (stationId == homeId)
         {
             errors.Add(HomeStationError.AlreadyHome);
         }
-        if (systemId is >= FirstWormholeSystem and <= LastWormholeSystem)
+        if (systemId is >= FirstWormholeSystem and <= LastWormholeSystem && (systemId != JumpCloneRules.TheraSystem || structure))
         {
             errors.Add(HomeStationError.Wormhole);
         }
@@ -82,23 +109,32 @@ public static class HomeStationRules
         {
             errors.Add(HomeStationError.RemoteCooldown);
         }
-        return errors;
-    }
-
-    public static long Pay(long balance)
-    {
-        if (balance < RelocationFeeCents)
+        if (factionWarfareEnemy)
         {
-            throw new InvalidDataException("You need 100,000 ISK to change your home station.");
+            errors.Add(HomeStationError.FactionWarfareEnemyStation);
         }
-        return balance - RelocationFeeCents;
+        return errors;
     }
 
     public static void CheckSelfDestruct(bool docked, bool capsule, bool atHome)
     {
-        if (!docked || !capsule || atHome)
+        // Build 3662168 homestation.validation presents reasons in this order.
+        List<HomeCloneTransferError> errors = [];
+        if (docked && atHome)
         {
-            throw new InvalidDataException("Self-destruct your clone only while docked in a capsule away from your home station.");
+            errors.Add(HomeCloneTransferError.AlreadyHome);
+        }
+        if (!docked)
+        {
+            errors.Add(HomeCloneTransferError.NotDocked);
+        }
+        if (!capsule)
+        {
+            errors.Add(HomeCloneTransferError.NotCapsule);
+        }
+        if (errors.Count > 0)
+        {
+            throw new HomeCloneTransferValidationException(errors);
         }
     }
 }

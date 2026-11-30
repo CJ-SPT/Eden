@@ -141,6 +141,14 @@ internal sealed class SharedTargetLocks : IPilotTargetLocks, IPilotLockBreaks
         }
     }
 
+    public bool IsTargetedByOther(long target, long ship)
+    {
+        lock (_gate)
+        {
+            return _locks.Any(edge => edge.Target == target && edge.Ship != ship);
+        }
+    }
+
     public bool HasOutgoing(long ship)
     {
         lock (_gate)

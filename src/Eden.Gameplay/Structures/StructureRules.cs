@@ -79,6 +79,7 @@ public static class StructureRules
                 or StructureService.Copying
                 or StructureService.Invention
                 or StructureService.MoonMining
+                or StructureService.JumpClone
                 or StructureService.CynoBeacon
                 or StructureService.CynoJammer
                 or StructureService.JumpBridge

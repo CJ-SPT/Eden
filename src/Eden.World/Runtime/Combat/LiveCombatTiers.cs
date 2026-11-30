@@ -65,6 +65,7 @@ internal sealed partial class LiveCombatRuntime
         foreach (int system in systems)
         {
             _systemNpcs.Remove(system);
+            _vacantShips.Remove(system);
             _simulationContacts.Remove(system);
             _beltClearances.Remove(system);
             InvalidatePopulationDeadline(system, "cold details evicted");

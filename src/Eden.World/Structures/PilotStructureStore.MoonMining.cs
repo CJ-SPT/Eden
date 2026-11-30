@@ -1,9 +1,11 @@
 using System.Text.Json;
 using Eden.Data.World.Mining;
 using Eden.Data.World.Structures;
+using Eden.Gameplay.Calendar;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Mining;
 using Eden.Gameplay.Structures;
+using Eden.World.Calendar;
 using Eden.World.Catalog;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
@@ -31,10 +33,15 @@ internal sealed partial class PilotStructureStore
         Advance(world, catalog, now, system);
         var extraction =
             ActiveExtraction(world, structureId) ?? throw new InvalidDataException("This refinery has no active moon extraction.");
-        var advanced = MoonMiningRules.Advance(ReadExtraction(extraction), phase, now);
+        var before = ReadExtraction(world, extraction);
+        var advanced = MoonMiningRules.Advance(before, phase, now);
         extraction.StartedAt = advanced.StartedAt;
         extraction.ReadyAt = advanced.ReadyAt;
         extraction.AutoFractureAt = advanced.AutoFractureAt;
+        if (advanced.ReadyAt != before.ReadyAt)
+        {
+            CorporationCalendarStore.RescheduleLinked(world, extraction.CorporationId, before.CalendarEventId, advanced.ReadyAt, now);
+        }
         world.Commit();
         return advanced;
     }
@@ -48,7 +55,7 @@ internal sealed partial class PilotStructureStore
                     throw new InvalidDataException("Access to this refinery is denied.");
                 }
                 return ActiveExtraction(world, structureId) is { } extraction && extraction.AutoFractureAt > Now
-                    ? ReadExtraction(extraction)
+                    ? ReadExtraction(world, extraction)
                     : null;
             }
         );
@@ -72,7 +79,7 @@ internal sealed partial class PilotStructureStore
                     .Filter<SavedMoonExtraction>(e => e.CorporationId == corporationId && e.Ended == false && e.AutoFractureAt > Now)
                     .OrderBy(e => e.ReadyAt)
                     .AsEnumerable()
-                    .Select(ReadExtraction)
+                    .Select(extraction => ReadExtraction(world, extraction))
                     .ToArray();
             }
         );
@@ -90,9 +97,9 @@ internal sealed partial class PilotStructureStore
             }
         );
 
-    public MoonExtraction Start(long pilotId, long structureId, long seconds) =>
+    public MoonExtraction Start(long pilotId, long structureId, long seconds, bool addToCalendar = false) =>
         Execute(
-            (world, catalog, now) => Start(world, catalog, pilotId, structureId, seconds, now),
+            (world, catalog, now) => Start(world, catalog, pilotId, structureId, seconds, now, addToCalendar),
             pilotId: pilotId,
             structureId: structureId
         );
@@ -103,7 +110,8 @@ internal sealed partial class PilotStructureStore
         long pilotId,
         long structureId,
         long seconds,
-        long now
+        long now,
+        bool addToCalendar = false
     )
     {
         var structure = Require(world, structureId);
@@ -133,9 +141,21 @@ internal sealed partial class PilotStructureStore
             AutoFractureAt = checked(ready + MoonMiningRules.AutoFractureDelay),
             Composition = JsonSerializer.Serialize(composition),
         };
+        if (addToCalendar)
+        {
+            var resident = world as EconomyTransaction ?? throw new InvalidDataException("The world is not running.");
+            CalendarEventDraft draft = new(
+                ready,
+                null,
+                "Moon extraction ready",
+                $"{structure.Name} (refinery {structure.Id}, moon {extraction.MoonId}) can fracture its moon chunk.",
+                false
+            );
+            extraction.CalendarEventId = CorporationCalendarStore.Create(resident, pilotId, structure.CorporationId, draft, now);
+        }
         world.Add(extraction);
         world.SaveChanges();
-        return ReadExtraction(extraction);
+        return ReadExtraction(world, extraction);
     }
 
     public void Cancel(long pilotId, long structureId) =>
@@ -149,6 +169,7 @@ internal sealed partial class PilotStructureStore
                     throw new InvalidDataException("There is no extraction in progress to cancel.");
                 }
                 extraction.Ended = true;
+                CorporationCalendarStore.CancelLinked(world, extraction.CorporationId, extraction.CalendarEventId, now);
                 return true;
             },
             pilotId: pilotId,
@@ -222,14 +243,13 @@ internal sealed partial class PilotStructureStore
         world.Filter<SavedMoonExtraction>(e => e.StructureId == structureId && e.Ended == false).SingleOrDefault();
 
     private static IReadOnlyList<MoonOreShare> Composition(CatalogDbContext catalog, SavedStructure structure) =>
-        structure.MoonId is int moonId
-        && MoonMiningCatalog.Points(catalog, structure.SystemId).Any(p => p.MoonId == moonId)
-        && catalog.Definitions.SystemSecurity.TryGetValue(structure.SystemId, out double security)
-            ? MoonMiningRules.Composition(moonId, security)
-            : [];
+        structure.MoonId is int moonId ? MoonMiningCatalog.Composition(catalog, structure.SystemId, moonId) : [];
 
-    private static MoonExtraction ReadExtraction(SavedMoonExtraction e) =>
-        new(e.Id, e.StructureId, e.MoonId, e.SystemId, e.CorporationId, e.StartedAt, e.ReadyAt, e.AutoFractureAt);
+    private static MoonExtraction ReadExtraction(WorldAction world, SavedMoonExtraction e) =>
+        new(e.Id, e.StructureId, e.MoonId, e.SystemId, e.CorporationId, e.StartedAt, e.ReadyAt, e.AutoFractureAt)
+        {
+            CalendarEventId = CorporationCalendarStore.ActiveEventId(world, e.CorporationId, e.CalendarEventId),
+        };
 
     private static void Fracture(
         WorldAction world,
@@ -309,6 +329,7 @@ internal sealed partial class PilotStructureStore
         )
         {
             extraction.Ended = true;
+            CorporationCalendarStore.CancelLinked(world, extraction.CorporationId, extraction.CalendarEventId, at);
         }
     }
 

@@ -460,6 +460,10 @@ public sealed partial class AssetSafetyTests
         var can = contacts.Single(c => c.OwnerId == f.PilotId);
         Assert.True(can.Abandoned);
         Assert.Equal(AssetSafetyRules.FirstLootContainerId, can.Id);
+        var slim = Assert.IsType<BlueInstance>(BlueMarshal.Decode(BlueMarshal.Encode(Ballpark.WreckSlim(can))));
+        var fields = BlueRead.Fields(slim.State);
+        Assert.Equal((long)AssetSafetyRules.HangarContainerType, fields["typeID"]);
+        Assert.Equal((long)JetcanRules.GroupId, fields["groupID"]);
         using (var metrics = SessionPerformance.Begin("warm structure loot", _ => { }, force: true)!)
         {
             Assert.Same(contacts, wrecks.List(wormhole, f.Clock.Now));
@@ -468,7 +472,10 @@ public sealed partial class AssetSafetyTests
             Assert.Equal(0, metrics.FittingCalculations);
         }
         f.Db.Store.SetPosition(f.ShipId, can.Position, wormhole);
-        Assert.Single(wrecks.Read(f.PilotId, can.Id, f.Clock.Now).Items);
+        var contents = wrecks.Read(f.PilotId, can.Id, f.Clock.Now);
+        Assert.Equal(AssetSafetyRules.HangarContainerType, contents.Container.TypeId);
+        Assert.Equal(27_500, contents.Container.Volume);
+        Assert.Single(contents.Items);
         var visitor = f.Db.Store.FindPilot(1000002)!;
         f.Db.Store.SetPosition(visitor.ShipId, can.Position, wormhole);
         var taken = wrecks.Take(visitor.PilotId, visitor.ShipId, can.Id, [ore], null, f.Clock.Now);

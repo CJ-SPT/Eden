@@ -106,7 +106,9 @@ internal sealed class PilotUpdateCoordinator(
     ShipCloneMonitor? shipClones = null,
     Eden.Protocol.Structures.StructureWeaponHandler? structureWeapons = null,
     Eden.Protocol.Exploration.IncursionAgencyMonitor? incursionAgency = null,
-    CorporationWarMonitor? corporationWars = null
+    CorporationWarMonitor? corporationWars = null,
+    Eden.Protocol.Exploration.ProbeScanningHandler? probes = null,
+    HomeStationMoveMonitor? homeStations = null
 )
 {
     public bool IsAccountMonitoring => redemption.IsMonitoring;
@@ -169,6 +171,7 @@ internal sealed class PilotUpdateCoordinator(
         fleets.Advance(context);
         capital?.Advance(context);
         shipClones?.Advance(context);
+        homeStations?.Advance(context);
         chat.Advance(context);
         guests.Advance(context);
         trades.Advance(context);
@@ -359,7 +362,12 @@ internal sealed class PilotUpdateCoordinator(
             corporationContacts.Advance(context);
             fleets.Advance(context);
             capital?.Advance(context);
+            if (context.Selected && context.Pilot.Position is null)
+            {
+                probes?.Enter(context);
+            }
             shipClones?.Advance(context);
+            homeStations?.Advance(context);
             chat.Advance(context);
             guests.Advance(context);
             trades.Advance(context);

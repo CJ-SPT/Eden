@@ -3,6 +3,7 @@ using Eden.Gameplay.Inventory;
 using Eden.World.Catalog;
 using Eden.World.Fittings;
 using Eden.World.Industry;
+using Eden.World.Loot;
 using Eden.World.Runtime.Economy;
 
 namespace Eden.World.Inventory;
@@ -33,14 +34,18 @@ internal sealed partial class CargoContainerStore
         var pilot = world.Pilots.Find(pilotId) ?? throw new InvalidDataException("Unknown pilot.");
         var ship = pilot.ActiveShip;
         bool depositing = world.Set<OwnedItem>().Find(destination) is not null;
-        var container = Require(world, catalog, pilotId, depositing ? destination : request.SourceId);
+        long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+        var container = Require(world, catalog, pilotId, depositing ? destination : request.SourceId, deployedAt: now);
         RequireOpen(world, catalog, container, access);
-        if (container.OwnerId != pilotId)
+        var deployed = world.Set<SavedDeployedCargoContainer>().Find(container.Id);
+        bool spaceTake = !depositing && deployed is not null;
+        if (deployed is null && container.OwnerId != pilotId)
         {
             throw new InvalidDataException("Transfer container contents through personal inventory.");
         }
         if (
             !depositing
+            && !spaceTake
             && destination == ship.Id
             && (request.FlagId == (int)InventoryFlag.AutoFit || InventoryDefinitions.IsFittedSlot(request.FlagId))
         )
@@ -56,7 +61,7 @@ internal sealed partial class CargoContainerStore
                 request.ItemIds,
                 request.SourceId,
                 request.FlagId,
-                clock.GetUtcNow().UtcDateTime.ToFileTimeUtc(),
+                now,
                 containerAccess: access
             );
             world.Commit();
@@ -85,7 +90,7 @@ internal sealed partial class CargoContainerStore
         if (
             items.Any(item =>
                 item.Id == container.Id
-                || item.OwnerId != pilotId
+                || item.OwnerId != pilotId && !spaceTake
                 || item.LocationId != request.SourceId
                 || PilotIndustryStore.IsInstalled(world, item.Id)
                 || item.Singleton && CargoContainerAssemblyRules.IsContainer(PilotInventoryStore.Read(catalog, item))
@@ -116,8 +121,9 @@ internal sealed partial class CargoContainerStore
             {
                 throw new InvalidDataException("This hold is unavailable.");
             }
-            double used = PilotInventoryStore
-                .List(world, catalog, pilotId, destination)
+            double used = (
+                depositing ? ReadContents(world, catalog, container) : PilotInventoryStore.List(world, catalog, pilotId, destination)
+            )
                 .Where(item => depositing || item.FlagId == request.FlagId)
                 .Sum(item => item.Volume * item.Quantity);
             if (added > capacity - used + InventoryDefinitions.ResourceTolerance)
@@ -126,6 +132,18 @@ internal sealed partial class CargoContainerStore
             }
         }
         int flag = depositing ? AddedFlag(world, catalog, container) : request.FlagId;
+        int group = catalog.RequireItem(container.TypeId).GroupId;
+        bool theft =
+            spaceTake
+            && group is (int)PersonalAssetContainerGroup.Cargo or (int)PersonalAssetContainerGroup.Freight
+            && SpaceLootRights.CheckTake(
+                world,
+                catalog,
+                pilot,
+                deployed!.SystemId,
+                CargoContainerDeployment.Rights(container, deployed),
+                now
+            );
         List<InventoryChange> changes = [];
         foreach (var item in items)
         {
@@ -158,11 +176,20 @@ internal sealed partial class CargoContainerStore
             }
             else
             {
+                if (spaceTake)
+                {
+                    item.OwnerId = pilotId;
+                }
                 item.LocationId = destination;
                 item.FlagId = flag;
                 changes.Add(new(PilotInventoryStore.Read(catalog, item), before));
             }
         }
+        if (theft)
+        {
+            SpaceLootRights.RecordTheft(world, pilot, deployed!.SystemId, now);
+        }
+        RefreshAnchorLifetime(deployed, now);
         world.Commit();
         return changes;
     }
@@ -171,7 +198,8 @@ internal sealed partial class CargoContainerStore
     {
         using var world = Live.Economy.Begin(new(pilots: [pilotId]));
         using CatalogDbContext catalog = new(database.CatalogPath);
-        var container = Require(world, catalog, pilotId, itemId, administer: true);
+        long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+        var container = Require(world, catalog, pilotId, itemId, administer: true, deployedAt: now);
         CheckAuditContainer(catalog, container);
         var settings = world.Set<SavedCargoContainer>().Find(itemId);
         var required = locked ? CargoContainerConfiguration.PasswordToLock : CargoContainerConfiguration.PasswordToUnlock;
@@ -190,6 +218,10 @@ internal sealed partial class CargoContainerStore
             var before = PilotInventoryStore.Read(catalog, item!);
             item!.FlagId = (int)(locked ? InventoryFlag.Locked : InventoryFlag.Unlocked);
             changes.Add(new(PilotInventoryStore.Read(catalog, item), before));
+        }
+        if (changes.Any(change => change.Item != change.Previous))
+        {
+            RefreshAnchorLifetime(world.Set<SavedDeployedCargoContainer>().Find(itemId), now);
         }
         world.Commit();
         return changes;

@@ -69,7 +69,14 @@ internal sealed class TargetingHandler(
             {
                 Notify(context, TargetChange.OtherLost, id);
             }
-            shared.RemoveShip(_shipId);
+            if (context.Flight.IsVacantShip(_shipId))
+            {
+                shared.BreakOutgoing(_shipId);
+            }
+            else
+            {
+                shared.RemoveShip(_shipId);
+            }
             CancelPendingReplies();
             _pending.Clear();
             _locked.Clear();

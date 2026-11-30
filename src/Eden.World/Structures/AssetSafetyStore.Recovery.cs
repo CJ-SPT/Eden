@@ -94,6 +94,10 @@ internal sealed partial class AssetSafetyStore
         {
             throw new InvalidDataException("Recover into your local hangar/cargo or the owning corporation's local office/deliveries.");
         }
+        if (division)
+        {
+            _ = CorporationStorageStore.LocalOffice(world, catalog, pilotId, destinationId, now);
+        }
         List<InventoryItem> selected = [];
         foreach (long id in request.ItemIds)
         {
@@ -167,13 +171,10 @@ internal sealed partial class AssetSafetyStore
             {
                 hull.StoredInId = division || cargo ? destinationId : null;
                 hull.StorageFlagId = request.FlagId;
-                if (!division && !cargo)
+                if (!cargo)
                 {
                     hull.StructureId = ship.StructureId;
-                    if (destinationId <= int.MaxValue)
-                    {
-                        hull.StationId = checked((int)destinationId);
-                    }
+                    hull.StationId = ship.StationId;
                 }
                 changes.Add(new(PilotFleetStore.Read(catalog, hull), before));
                 continue;

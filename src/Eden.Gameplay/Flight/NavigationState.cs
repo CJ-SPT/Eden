@@ -339,7 +339,7 @@ public sealed class NavigationState
         // EvolveStop damps Y before drag on each STOP tick, except the warp-exit integration.
         if (Direction is null && !justExited)
         {
-            Velocity = Velocity with { Y = Velocity.Y * (0.93 / 1.07) };
+            Velocity = StopMotion.InitialVelocity(Velocity);
         }
         var initialVelocity = Velocity;
         double tau = hull.InertiaTime;

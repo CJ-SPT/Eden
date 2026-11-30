@@ -51,8 +51,11 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Persistent task tracking](#persistent-task-tracking)
 - [Persistent home stations and docked clone transfer](#persistent-home-stations-and-docked-clone-transfer)
 - [Remote home station selection at corporation offices](#remote-home-station-selection-at-corporation-offices)
+- [Upwell home stations](#upwell-home-stations)
+- [Home station eligibility and native validation](#home-station-eligibility-and-native-validation)
 - [Catalog agent directory and saved agents](#catalog-agent-directory-and-saved-agents)
 - [Persistent personal jump clones](#persistent-personal-jump-clones)
+- [Upwell jump clone bays](#upwell-jump-clone-bays)
 - [Pochven NPC clone bays](#pochven-npc-clone-bays)
 - [Persistent account redemption](#persistent-account-redemption)
 - [Direct Expert System redemption](#direct-expert-system-redemption)
@@ -745,6 +748,8 @@ Final filter `FullyQualifiedName~TaskTracking|FullyQualifiedName~Eden.Protocol.T
 
 ## Persistent home stations and docked clone transfer
 
+The following record describes the original NPC rollout and its historical fees. [Current home station rules](#upwell-home-stations)
+
 The old `home_station.get_home_station()` compatibility reply used `DockedPilot.StationId`, which describes the ship's current/last docked station. Travelling therefore changed the reported medical home without an explicit selection. Eden now keeps the medical home separately from the active ship's docking reference. New characters save their initial school spawn as home. Version-44 saves have no historical medical-home record, so the upgrade captures each pilot's active ship's last station once; later travel/reopen never rewrites it.
 
 Build **3662168** `homestation/client/service.pyj` confirms `get_home_station()` returns KeyVal fields `id`, `type_id`, `solar_system_id` and `is_fallback`. `get_home_station_candidates()` returns a list with `id`, `type_id`, `solar_system_id`, `is_current_station`, `is_school_hq` and numeric `errors`. `set_home_station(stationID, allowRemote)` takes two positional arguments. A successful change sends `OnHomeStationChanged(newID)`, whose native listener clears cached home/candidate data. Eden also sends the wallet balance notification after the committed fee. Same-home requests fail without a second debit. An invalid saved destination falls back to the school HQ with `is_fallback=True`; selecting a valid destination repairs the saved choice.
@@ -764,6 +769,9 @@ World version **45** adds `WorldHomeStation`, `WorldHomeStationPayment` and `Wor
 **Optional maintainer checks.** Change home to a school HQ or current station and reconnect to inspect the home and wallet debit. From a docked capsule elsewhere, confirm the home-panel transfer and destination hangar. Native rendering and interaction remain unverified.
 
 ## Remote home station selection at corporation offices
+
+The following record describes the original corporation office rollout and its historical fees.
+[Current home station rules](#upwell-home-stations)
 
 Members of an active player corporation can select an NPC station where the corporation rents an office. The existing
 candidate list reads current membership and leases from the resident world. Cancelling a lease removes the station from
@@ -799,6 +807,101 @@ build reported zero warnings or errors. Results are in `artifacts/feature-tests/
 
 **Optional maintainer checks.** With a rented NPC office away from your current station, use Character Sheet → Home Station.
 Confirm the remote change and check the countdown and Clone Transfer wallet entry after reconnecting.
+
+## Upwell home stations
+
+The Home Station panel accepts an eligible Upwell structure while the pilot is docked there. The structure needs no Clone
+Bay, and changing home is free at both NPC stations and structures. Wallet history displays earlier Clone Transfer
+debits. The current dock and school HQ bypass the 365-day cooldown for NPC corporation offices. Home Station uses
+the structure's full item ID. CCP added free relocation and home redemption in version 19.01.
+[CCP 19.01 notes](https://www.eveonline.com/news/view/patch-notes-version-19-01) ·
+[EVE University Home Station](https://wiki.eveuniversity.org/Home_Station)
+
+Build **3662168** `homestation/session.py:17–26` (`5570fcb693ee`) bases local eligibility on `stationid` or `structureid`
+and excludes pilots controlling the structure. `homestation/validation.py:30–35` (`97ce3dd23a04`) defines the current-dock
+and school exemptions. `homestation/client/service.py:164–172` (`1b1d9fde421e`) handles `OnHomeStationChanged(id)`
+and zero-argument `OnHomeStationMovedFromStructure()`. The fallback text in `homestation/client/ui/page/home.py:172–173`
+(`f873607c0140`, label **574702**) names the school HQ as the temporary home until another selection. Local EVE.js
+**261108.1** `homeStationService.js:328–380` (`f5f277e87933`) and `homeStationRuntime.js:69–137` (`4bc94293d57f`)
+provide comparisons for free relocation and structure departure. The build 3662168 decompilation report records archive
+SHA-256 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+
+Both capsule loss and docked self-destruction create the replacement capsule in the structure hangar when it is home.
+Self-destruction checks current docking access before retiring the capsule. Ordinary item redemption to home can deliver
+there from space. On destruction or completed unanchoring, schema **253** preserves the relocation to the school HQ and
+returns `is_fallback=True` until the pilot explicitly chooses a home. The departure commits the home and retains its
+remote cooldown before notifying the affected pilot's connected session. Remote choices use existing NPC office leases.
+
+EVE.js `homeStationSelfDestructRuntime.js:39–46` (`1a94a56b7626`) checks the destination ACL before voluntary transfer.
+`shipDestruction.js:1449–1471` (`23aa50f04175`) and `userService.js:465–475,1030–1045` (`ef2e6cded872`) resolve the saved
+location for combat respawn and home redemption. CCP also describes an offline Clone Transfer notification. Its pinned
+formatter `StructureCloneMoved` is empty and the current notification-center type remains unverified.
+[CCP 19.01 notes](https://www.eveonline.com/news/view/patch-notes-version-19-01)
+
+**Automated validation.** The exact `NativeUpwellHomeSurvivesReopenAndRespawnsCapsulesUntilDeparture`,
+`HomeRewardReachesSavedUpwellHangarWhileInSpace`, `LegacyHomeStationUpgradesInitializeAndPreserveRemoteCooldowns`
+and `MissingHomeAndFallbackRollBackTheFatalHitInsteadOfLosingThePilot` methods passed all five cases in 17.85 seconds
+after an 18.93-second build. They cover the full native structure ID, free selection, docking-access rejection, both capsule
+transfer paths, home delivery from space, exact unanchoring, preserved cooldown and rollback when no home can resolve.
+The solution build passed in 0.83 seconds with zero warnings or errors. The final focused run passed **179 cases**
+in **76.68 seconds** across `HomeStationTests`, `HomeStationServiceTests`, `Structures.StructureTests`,
+`UpwellJumpCloneTests`, `AssetSafetyTests`, `CapsuleCombatTests`, `Redemption`, `WorldMigrationTests`,
+`ServerServicesTests`, `GameplayDependenciesTests` and `ResidentAdmissionTests`. The final run excluded three cases
+that also failed on clean commit `0dc09511`, along with the passing case from the same theory. The affected methods
+are `WarmBackgroundBatchCreatesAnotherFounderWithoutSqlOrRebuildingItsFit` and
+`RoutineProjectionPersistsNewResidentFounderBeforeItsDependents`.
+Both Python policy suites, the catalog access policy, scoped CSharpier, the 140-character check, documentation links and
+the Git diff check passed. The repository-wide formatter flagged six ignored Roslyn dependency XML files. The exact
+concurrent home update and rollback test passed again in 11.16 seconds after wrapping its SQL fixture.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Set home while docked at an Upwell structure with no Clone Bay, then transfer from a
+docked capsule at an NPC station. After the structure finishes unanchoring, open Home Station and verify the school fallback.
+
+## Home station eligibility and native validation
+
+The pinned Home Station cooldown tooltip (build **3662168**, `client/localization_fsd_en-us` label **574525**) says a
+pilot who joins a different corporation before age 30 days gets a fresh remote move. `homestation/client/service.py:174–179`
+(`1b1d9fde421e`) clears the cached home and cooldown when the `corpid` session value changes. Eden clears the existing
+deadline in the corporation membership transaction. The exact 30-day boundary keeps the prior deadline, and a subsequent
+confirmed remote relocation starts a new 365-day cooldown. [CCP Phoebe patch notes](https://www.eveonline.com/news/view/patch-notes-for-phoebe) ·
+[EVE University Home Station](https://wiki.eveuniversity.org/Home_Station)
+
+Thera's four NPC stations can be home. The pinned catalog lists system **31000005** and stations **60015148–60015151**.
+Local EVE.js **261108.1** `homeStationRuntime.js:58–66` (`4bc94293d57f`) corroborates the Thera exception. Candidate lists
+show code **1** for disallowed wormhole destinations, **6** for Pochven, and **4** for a system occupied by an enemy militia.
+The pinned label **574538** names enemy occupation. Eden checks the pilot's effective militia and the system's current
+occupier at selection, so a change of control can make the same station available. [CCP Thera and the Shattered Wormholes](https://www.eveonline.com/news/view/thera-and-the-shattered-wormholes)
+
+`homestation/validation.py:11–26,60–88` (`97ce3dd23a04`) and `homestation/whitelist.py` (`abf20e268336`) establish the
+native `ChangeHomeStationValidationError([reasons])` and `SelfDestructCloneValidationError([reasons])` constructors.
+The selection page catches the first error (`homestation/client/ui/page/select.py:114–129`, `433dfb99cb46`). The home
+page catches the second (`homestation/client/ui/page/home.py:309–315`, `f873607c0140`). Invalid or stale candidates return
+code **5**. Clone self-destruction can report several reasons, in the pinned order **3** already home, **1** undocked,
+and **2** wrong hull. EVE.js `homeStationSelfDestructRuntime.js:58–73` (`1a94a56b7626`) corroborates code **0** for
+unavailable transfers such as lost docking access.
+
+**Automated validation.** The exact `JoiningAnotherCorporationResetsTheRemoteCooldownOnlyBeforeThirtyDays`,
+`InvalidRequestsCannotSpendMoneyChangeHomeOrForgeAnotherPilotsDestination`,
+`TheraNpcHomeAllowsSelectionWhileOtherWormholeAndPochvenHomesAreRejected`,
+`EnemyOccupationRejectsHomeSelectionUntilTheSystemChangesHands` and
+`NativeUpwellHomeSurvivesReopenAndRespawnsCapsulesUntilDeparture` methods passed all six cases in 15.35 seconds after a
+12.97-second build. The tests cover one tick before and exactly at the age cutoff, the durable deadline, remote selection
+after joining, linked candidate and mutation errors, Thera, hostile occupation changes and Upwell transfer rejection.
+The solution built in 0.71 seconds with zero warnings or errors. The focused run passed **182 cases** in **51.69 seconds**
+with `HomeStationTests`, `HomeStationServiceTests`, `CapsuleCombatTests`, `JumpCloneTests`,
+`HomeCloneTransferSendsInventoryAndStationSessionChangeBeforeItsSuccessfulReply`, `CorporationMembershipTests`,
+`PlayerCorporationTests`, `CorporationRemovalQueueTests`, `CorporationBulkRemovalTests`, `CorporationClosureTests`,
+`CorporationRecruitmentTests`, `MilitiaEnlistmentTests`, `MilitiaOrganizationTests`, `MilitiaHubTests`,
+`FactionWarzoneFoundationTests`, `GameplayDependenciesTests` and `ServerServicesTests`.
+Both Python policy suites, catalog access, scoped CSharpier, line width, documentation links and the Git diff check passed.
+The repository-wide formatter flagged six ignored Roslyn dependency XML files.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Open Home Station after a pilot younger than 30 days joins a different corporation and
+verify that the remote countdown clears. Verify the candidate explanation at an enemy-occupied station.
 
 ## Catalog agent directory and saved agents
 
@@ -839,7 +942,7 @@ Inert inspection of the pinned `clonejumpsvc.pyj`, `jumpClonesPanel.pyj` and sta
 
 Installation requires station service **24**, Jump Clone Facility. Capacity comes from earned Infomorph Psychology **24242**, Advanced **33407** and Elite **73910**, with ranks **1/5/12** from the catalog. Each trained effective level adds one body. Pinned race-specific Alpha grades cap Psychology at I and exclude the other clone skills. Alpha pilots can continue using bodies acquired as Omega, consistent with [CCP's Alpha facts](https://support.eveonline.com/hc/en-us/articles/213811425-Alpha-Clones-and-Omega-Clone-lapsing-Quick-Facts). Capacity is checked for new installations rather than deleting existing bodies after a lapse. Character primes and native brain modifiers expose `maxJumpClones` **979** and `cloneJumpCoolDown` **1921** using the same effective skills as the server. Infomorph skill completion also sends character attribute updates to the existing godma cache, so the panel need not reconnect to observe its new cooldown or capacity.
 
-Cross-station jumps require a capsule and a **24-hour** cooldown reduced by one hour per effective Infomorph Synchronizing **33399** level (catalog rank **2**). The exact deadline is allowed. Swapping within the current NPC station bypasses that check and neither clears nor restarts an existing cross-station timer, following [CCP's 20.07 patch](https://www.eveonline.com/news/view/patch-notes-version-20-07) and the pinned panel's `validate_jump_to`. In ordinary NPC stations, a body is left at departure even if that station lacks an installation facility. A swap does not consume extra capacity. Remote jumps involving Pochven or wormhole systems other than **Thera 31000005** are rejected. See [CCP's jump-clone restrictions](https://support.eveonline.com/hc/en-us/articles/203217202-Jump-Clones) and [Pochven NPC clone bays](#pochven-npc-clone-bays). [Mobile capital vat bays](capital-logistics.md#mobile-jump-clones) support invite-based installation and capsule arrivals from NPC stations. Upwell cloning services and non-learning implant effects remain open.
+Cross-station jumps require a capsule and a **24-hour** cooldown reduced by one hour per effective Infomorph Synchronizing **33399** level (catalog rank **2**). The exact deadline is allowed. Swapping within the current NPC station bypasses that check and neither clears nor restarts an existing cross-station timer, following [CCP's 20.07 patch](https://www.eveonline.com/news/view/patch-notes-version-20-07) and the pinned panel's `validate_jump_to`. In ordinary NPC stations, a body is left at departure even if that station lacks an installation facility. A swap does not consume extra capacity. Remote jumps involving Pochven or wormhole systems other than **Thera 31000005** are rejected. See [CCP's jump-clone restrictions](https://support.eveonline.com/hc/en-us/articles/203217202-Jump-Clones) and [Pochven NPC clone bays](#pochven-npc-clone-bays). [Mobile capital vat bays](capital-logistics.md#mobile-jump-clones) support invite-based installation and capsule arrivals from NPC stations. [Upwell jump clone bays](#upwell-jump-clone-bays) extend these stationary clone rules. Non-learning implant effects remain open.
 
 The native client automatically calls `ship.LeaveShip(currentShipID)` when starting a jump from a hull. Eden now supports that docked operation, preserving the old ship, modules and cargo and selecting an existing local Capsule **670** or creating one. A clone jump retires only the departure capsule and selects a new capsule at the destination; it does not record a pod death, insurance payout or recovery grant. Home station and other assets stay in place. Actual home-clone self-destruction retires the active named body while preserving stored bodies and the jump timer. Old location bindings are released, and inventory changes, the brain, clone-cache invalidation and balance notifications precede the native session delta. Service bindings require the client's exact current-location/group tuple rather than None or an arbitrary location.
 
@@ -850,6 +953,53 @@ World version **47** adds `WorldJumpClone`, `WorldJumpCloneTimer` and `WorldJump
 **Live acceptance.** Not performed; agent client testing is disabled.
 
 **Optional maintainer checks.** Inspect Jump Clones preflight, installed names and wallet entries in the native character sheet. Try the automatic ship departure, a cross-station jump and same-station swaps, then reconnect to inspect state. Native rendering, input and scene transitions remain unverified.
+
+## Upwell jump clone bays
+
+Pilots can install, name, activate and destroy personal jump clones stored at dockable Upwell structures. A Standup
+Cloning Center (**35894**) must be online, and the pilot needs docking and clone service access. Multiple bodies may
+share the structure within the pilot's Infomorph limit. Activation uses a docked capsule. A local swap preserves the
+remote cooldown. Remote jumps between NPC stations and Upwell structures apply the existing system restrictions and
+use the source facility's fee.
+The debit, owner corporation credit, implant and body changes, and capsule replacement commit together.
+[CCP Jump Clones](https://support.eveonline.com/hc/en-us/articles/203217202-Jump-Clones) ·
+[CCP Upwell quick facts](https://support.eveonline.com/hc/en-us/articles/209985225-Upwell-Structures-Quick-Facts) ·
+[CCP multiple clones per location](https://www.eveonline.com/news/view/patch-notes-version-19-02) ·
+[EVE University Jump Clones](https://wiki.eveuniversity.org/Jump_Clones)
+
+In pinned build **3662168**, `clonejumpsvc.py:61–100,117–166,194–228` (`f69b30f8e98f`) binds in the solar system
+while docked in Upwell, uses zero-argument `InstallCloneInStructure`, and sends the full destination ID and price on
+`CloneJump`. Dialog **4855** is `JumpCheckIntoStructure` for a remote jump. The station-style clone cache notifications
+carry the full Upwell ID. The controlled-structure count used for service warnings includes all stored bodies there.
+
+The corporation's existing default structure profile accepts grouped clone fees in whole ISK from **0** to **100,000,000**.
+Pinned `slimProfileController.py:31–50` (`53036885263f`), `structureProfileController.py:54–70` (`1b8611ff6b0b`) and
+`structureSettingsWnd.py:82–110` (`39b278327cfb`) establish `SaveProfileSettings(profileID, [(settingID, value, groupID)])`
+and the grouped `GetProfileSettings` reply. Setting **23** is the Clone Bay fee. The native Medical row shows that fee in
+Show Info and Structure Browser. Local EVE.js **261108.1** `jumpCloneRuntime.js` (`9a1082e0c456`) and
+`structureProfilesService.js` (`59c021a1c2da`) supply comparisons for owner payment, quote and profile shape.
+
+Schema **252** persists fees and keeps the historical clone and payment tables. Configured access lists select the most
+specific matching membership and the lowest fee among matching lists at that rank. A profile with no clone fee rows uses
+**900,000 ISK**. An explicit zero fee makes the service free. Offlining the module preserves bodies and implants. Removing
+the last cloning module, completing unanchoring or destroying the structure deletes stored bodies and their implants.
+The affected owners receive clone cache invalidations after commit.
+
+**Automated validation.** On `2b1ec51a` plus the change, the exact `UpwellJumpCloneTests` methods
+`NativeUpwellCloneFeesAndSwapsUseTheBoundLocationAndKeepTheirCooldown`,
+`OfflineUpwellClonesSurviveButRemovingTheirCloningCenterDestroysStoredImplants` and
+`UpgradingVersion251PreservesStoredClonesAndEnforcesCloneFeeAccessGroups` passed all four cases in 17.50 seconds.
+They cover system binding, native fee display, wallet settlement, stale quotes, cooldowns, offline service, module loss,
+unanchoring, clone cache invalidation, old clone and implant preservation, and access-list enforcement after reopen.
+The solution built in 12.40 seconds with zero warnings or errors. The focused clone, implant, home station, structure,
+asset safety, access-list, corporation wallet, migration and server registration selection passed all 251 cases in
+129.33 seconds. Both Python policy suites, the catalog access policy, scoped formatting and documentation checks
+passed. The repository-wide formatter reported six ignored Roslyn dependency XML files.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Set a Clone Bay fee in the structure profile. Compare the fee in Show Info with the
+installation quote, then swap clones within the structure while a remote cooldown is active.
 
 ## Pochven NPC clone bays
 

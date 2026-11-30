@@ -185,7 +185,7 @@ internal sealed partial class CapitalTravelHandler(
         var pilot = context.Pilot;
         if (!plain || args is not [List<object?> items, var owner, bool _] || owner is not (null or 0L) && !Equals(owner, pilot.PilotId))
         {
-            return new PilotCallResult.Failure("Choose mobile deployables to launch for your pilot.");
+            return new PilotCallResult.Failure("Choose items to launch for your pilot.");
         }
         long[] ids = items
             .Select(value =>
@@ -219,6 +219,10 @@ internal sealed partial class CapitalTravelHandler(
                 InventoryChangesWire.NotifyItemChange(context, change, beforeFlight: true);
             }
             flight.RefreshCynos();
+            if (deployment.HasCargoContainers)
+            {
+                flight.RefreshWrecks();
+            }
             return new BlueMap<long, BlueList<long>>(
                 deployment.Launched.ToDictionary(row => row.Key, row => new BlueList<long>([row.Value]))
             );

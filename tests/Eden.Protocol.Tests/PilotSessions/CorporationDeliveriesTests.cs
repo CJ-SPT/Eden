@@ -168,7 +168,7 @@ public sealed class CorporationDeliveriesTests
     private static PilotCallResult Deliver(
         CorporationTestClient actor,
         long target,
-        int station,
+        long station,
         IReadOnlyList<long> items,
         long? quantity,
         int corporation,
@@ -177,7 +177,7 @@ public sealed class CorporationDeliveriesTests
         actor.CallService(
             "invbroker",
             "DeliverToCorpMember",
-            [target, (long)station, items.Cast<object?>().ToList(), quantity, (long)corporation, (long)flag]
+            [target, station, items.Cast<object?>().ToList(), quantity, (long)corporation, (long)flag]
         );
 
     private static void Assign(TestWorld world, CorporationRole role) =>

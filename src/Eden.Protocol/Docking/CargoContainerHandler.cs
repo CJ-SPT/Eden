@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
+using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Flight;
@@ -9,7 +10,8 @@ using Eden.Protocol.Serialization;
 namespace Eden.Protocol.Docking;
 
 [Injectable(InjectionType.Scoped)]
-internal sealed class CargoContainerHandler(ICargoContainers containers) : ISelectedPilotCallHandler
+internal sealed class CargoContainerHandler(ICargoContainers containers, IDeployedCargoContainers? deployed = null)
+    : ISelectedPilotCallHandler
 {
     internal const string InventoryPrefix = "@cargoContainer:";
     private readonly ConditionalWeakTable<PilotCallContext, AccessCache> _access = new();
@@ -70,6 +72,11 @@ internal sealed class CargoContainerHandler(ICargoContainers containers) : ISele
         }
         try
         {
+            bool inSpace = IsDeployed(id);
+            if (inSpace)
+            {
+                CheckpointDeployedAccess(context);
+            }
             long pilot = context.Pilot.PilotId;
             var access = Access(context, id);
             if (manager)
@@ -91,7 +98,7 @@ internal sealed class CargoContainerHandler(ICargoContainers containers) : ISele
             }
             if (method is "Add" or "MultiAdd")
             {
-                return Move(context, id, MoveRequest(method, args, keywords), access);
+                return Move(context, id, MoveRequest(method, args, keywords), access, inSpace);
             }
             if (method == "StackAll")
             {
@@ -128,7 +135,11 @@ internal sealed class CargoContainerHandler(ICargoContainers containers) : ISele
                 {
                     throw new InvalidDataException("Invalid container contents flag.");
                 }
-                return Rows(containers.Read(pilot, id, access).Items.Where(item => flag is null || Equals(flag, (long)item.FlagId)));
+                return Rows(
+                    containers
+                        .Read(pilot, id, access, renewAnchoring: inSpace)
+                        .Items.Where(item => flag is null || Equals(flag, (long)item.FlagId))
+                );
             }
             if (keywords is { Count: > 0 })
             {
@@ -207,8 +218,34 @@ internal sealed class CargoContainerHandler(ICargoContainers containers) : ISele
         }
     }
 
-    internal PilotCallResult Move(PilotCallContext context, long destination, InventoryMoveRequest request, CargoContainerAccess access) =>
-        Notify(context, containers.Move(context.Pilot.PilotId, destination, request, access));
+    internal bool IsDeployed(long id) => deployed?.HandlesDeployed(id) == true;
+
+    internal static void CheckpointDeployedAccess(PilotCallContext context)
+    {
+        var flight = context.Flight;
+        flight.Checkpoint();
+        if (context.ControlledStructureId is not null || !flight.CanTarget || flight.PreparingWarp)
+        {
+            throw new InvalidDataException("Use the deployed cargo container from your active ship in space outside warp.");
+        }
+    }
+
+    private PilotCallResult Move(
+        PilotCallContext context,
+        long destination,
+        InventoryMoveRequest request,
+        CargoContainerAccess access,
+        bool inSpace
+    )
+    {
+        var changes = containers.Move(context.Pilot.PilotId, destination, request, access);
+        if (inSpace && changes.Count > 0)
+        {
+            context.Flight.RefreshWrecks();
+            SafeLogoffHandler.Cancel(context, SafeLogoffBlocker.Jettison);
+        }
+        return Notify(context, changes);
+    }
 
     internal static PilotCallResult PasswordRequired(CargoContainerPasswordRequiredException error) =>
         new PilotCallResult.NamedFailure(
@@ -241,6 +278,10 @@ internal sealed class CargoContainerHandler(ICargoContainers containers) : ISele
                 row.Unpack(data);
                 long id = BinaryPrimitives.ReadInt64LittleEndian(data);
                 // Treat every client-supplied ownership, type and location field as untrusted.
+                if (IsDeployed(id))
+                {
+                    CheckpointDeployedAccess(context);
+                }
                 containers.Read(context.Pilot.PilotId, id, Access(context, id), includeContents: false);
             }
             return true;

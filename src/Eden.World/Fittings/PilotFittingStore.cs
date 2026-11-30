@@ -162,7 +162,7 @@ internal sealed partial class PilotFittingStore(WorldDatabase database, TimeProv
         if (world.Ships.Find(itemId) is not { } ship)
         {
             double npcSignature = PlayerEwarStore
-                .NpcAttributes(world, itemId, ReadAttributes(catalog, typeId))
+                .NpcAttributes(world, itemId, TargetSignatureAttributes(new SqlWorldAction(world), catalog, itemId, typeId))
                 .GetValueOrDefault(DogmaAttributeId.SignatureRadius);
             if (npcSignature <= 0 && catalog.FittingType(typeId) is { GroupId: MiningDefinitions.GasCloudGroup } cloud)
             {

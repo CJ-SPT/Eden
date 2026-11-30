@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Eden.Data.World.Combat;
 using Eden.Data.World.Corporations;
 using Eden.Data.World.Inventory;
@@ -19,7 +20,8 @@ internal sealed record StoredShipManifest(
     string Name,
     int FlagId,
     IReadOnlyList<OwnedItem> Items,
-    ShipHealthState? Health
+    ShipHealthState? Health,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Escaped = false
 );
 
 internal static partial class ShipStoragePersistence
@@ -82,7 +84,7 @@ internal static partial class ShipStoragePersistence
                 : structureLoot is not null ? structureLoot.OwnerId == stored.OwnerId && stored.StorageFlagId == (int)InventoryFlag.Cargo
                 : office is not null
                     ? office.CorporationId == stored.OwnerId
-                        && office.StationId == stored.StationId
+                        && office.StationId == stored.DockedLocationId
                         && CorporationStorageRules.IsDivision(stored.StorageFlagId)
                 : parent is not null
                     ? (parent.OwnerId == stored.OwnerId || stored.StorageFlagId == (int)InventoryFlag.ShipMaintenanceBay)

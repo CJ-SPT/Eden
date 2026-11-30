@@ -60,10 +60,18 @@ internal sealed class CapsuleerActivity(WorldDatabase database, TimeProvider clo
         return world.Set<SavedCapsuleerClock>().AsNoTracking().Single().ElapsedTicks;
     }
 
-    internal void Update(Guid session, int? system, long pilotId)
+    internal SelectedHumanPilot? Update(Guid session, int? system, long pilotId, long? enteredSystemAt = null)
     {
-        Activity.Update(session, system, clock.GetTimestamp(), clock.TimestampFrequency, pilotId);
+        var selected = Activity.Update(
+            session,
+            system,
+            clock.GetTimestamp(),
+            clock.TimestampFrequency,
+            pilotId,
+            enteredSystemAt ?? (system.HasValue ? clock.GetUtcNow().UtcDateTime.ToFileTimeUtc() : 0)
+        );
         _ = Read();
+        return selected;
     }
 
     internal void StartUnattended()
@@ -137,14 +145,14 @@ internal sealed class CapsuleerActivitySource(WorldDatabase database, TimeProvid
         }
     }
 
-    public void Update(Guid session, int? systemId, long pilotId = 0)
+    public SelectedHumanPilot? Update(Guid session, int? systemId, long pilotId = 0, long? enteredSystemAt = null)
     {
         var live = LiveWorld.Find(database.Path);
         using var owner = live?.EnterShared();
         using (synchronization.Enter("CapsuleerActivity"))
         {
             var activity = live?.CapsuleerActivity ?? _standalone;
-            activity.Update(session, systemId, pilotId);
+            var selected = activity.Update(session, systemId, pilotId, enteredSystemAt);
             activity.Wake();
             var previous = _membershipChanged;
             _membershipChanged = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -158,6 +166,7 @@ internal sealed class CapsuleerActivitySource(WorldDatabase database, TimeProvid
                 using WorldDbContext world = new(database.Path);
                 activity.Capture()!.Apply(world);
             }
+            return selected;
         }
     }
 }
@@ -166,7 +175,7 @@ internal sealed class CapsuleerActivitySource(WorldDatabase database, TimeProvid
 internal sealed class HumanPresence(CapsuleerActivitySource activity, ICapsuleerHandoff handoff, IWorldSynchronization synchronization)
     : IHumanPresence
 {
-    private readonly Dictionary<Guid, int> _sessions = [];
+    private readonly Dictionary<Guid, SelectedHumanPilot> _sessions = [];
 
     public IHumanPresenceLease Select(long pilotId, int systemId)
     {
@@ -191,14 +200,14 @@ internal sealed class HumanPresence(CapsuleerActivitySource activity, ICapsuleer
     )
     {
         using var ownership = synchronization.Enter("human membership");
-        int? original = _sessions.TryGetValue(session, out int saved) ? saved : null;
-        int target = systemId ?? previousSystem ?? original ?? 0;
+        var original = _sessions.GetValueOrDefault(session);
+        int target = systemId ?? previousSystem ?? original?.SystemId ?? 0;
         void Apply()
         {
             if (validate())
             {
-                activity.Update(session, systemId, pilotId);
-                if (systemId is { } selected)
+                var selected = activity.Update(session, systemId, pilotId);
+                if (selected is not null)
                 {
                     _sessions[session] = selected;
                 }
@@ -221,10 +230,10 @@ internal sealed class HumanPresence(CapsuleerActivitySource activity, ICapsuleer
             }
             catch
             {
-                activity.Update(session, original, pilotId);
-                if (original is { } previous)
+                activity.Update(session, original?.SystemId, original?.PilotId ?? pilotId, original?.EnteredSystemAt);
+                if (original is not null)
                 {
-                    _sessions[session] = previous;
+                    _sessions[session] = original;
                 }
                 else
                 {

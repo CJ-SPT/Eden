@@ -70,6 +70,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Agent missions and research
 
+- [Approaching mission bookmarks](protocol/agents.md#approaching-mission-bookmarks)
 - [QA mission picker](protocol/agents.md#qa-mission-picker)
 - [Cargo drops on NPC destruction](protocol/agents.md#cargo-drops-on-npc-destruction--november-29-2026)
 - [Smuggler Interception](protocol/agents.md#smuggler-interception--november-29-2026)
@@ -320,6 +321,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Capital ships and jump logistics
 
+- [Launching ships from maintenance bays](protocol/capital-logistics.md#launching-ships-from-maintenance-bays)
 - [Ship fighter bay menu](protocol/capital-logistics.md#ship-fighter-bay-menu)
 - [Standup fighter tubes across operators](protocol/capital-logistics.md#standup-fighter-tubes-across-operators)
 - [Standard market Rhea acquisition](protocol/capital-logistics.md#standard-market-rhea-acquisition)
@@ -387,8 +389,11 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - <a id="persistent-task-tracking"></a>[Persistent task tracking](protocol/characters.md#persistent-task-tracking)
 - <a id="persistent-home-stations-and-docked-clone-transfer"></a>[Persistent home stations and docked clone transfer](protocol/characters.md#persistent-home-stations-and-docked-clone-transfer)
 - [Remote home station selection at corporation offices](protocol/characters.md#remote-home-station-selection-at-corporation-offices)
+- [Upwell home stations](protocol/characters.md#upwell-home-stations)
+- [Home station eligibility and native validation](protocol/characters.md#home-station-eligibility-and-native-validation)
 - <a id="catalog-agent-directory-and-saved-agents"></a>[Catalog agent directory and saved agents](protocol/characters.md#catalog-agent-directory-and-saved-agents)
 - <a id="persistent-personal-jump-clones"></a>[Persistent personal jump clones](protocol/characters.md#persistent-personal-jump-clones)
+- [Upwell jump clone bays](protocol/characters.md#upwell-jump-clone-bays)
 - [Pochven NPC clone bays](protocol/characters.md#pochven-npc-clone-bays)
 - <a id="persistent-account-redemption"></a>[Persistent account redemption](protocol/characters.md#persistent-account-redemption)
 - <a id="persistent-unallocated-skill-points"></a>[Persistent unallocated skill points](protocol/characters.md#persistent-unallocated-skill-points)
@@ -489,6 +494,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [NPC overview error loop and resident polling, November 8, 2026](protocol/combat.md#npc-overview-error-loop-and-resident-polling-november-8-2026)
 - [Capsule destruction and home-station respawn, November 7, 2026](protocol/combat.md#capsule-destruction-and-home-station-respawn-november-7-2026)
 - [In-space ship and capsule self-destruct](protocol/combat.md#in-space-ship-and-capsule-self-destruct)
+- [Frigate Escape Bay recovery on ship loss](protocol/combat.md#frigate-escape-bay-recovery-on-ship-loss)
 - [Offline missile contact reads, November 7, 2026](protocol/combat.md#offline-missile-contact-reads-november-7-2026)
 - [Pilot missile combat and automatic retaliation, November 6, 2026](protocol/combat.md#pilot-missile-combat-and-automatic-retaliation-november-6-2026)
 - [Pilot turret combat and loss settlement, November 6, 2026](protocol/combat.md#pilot-turret-combat-and-loss-settlement-november-6-2026)
@@ -569,6 +575,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Corporation and alliance UI audit](protocol/corporations.md#corporation-and-alliance-ui-audit)
 - [Alliance contacts, applications and calendar audit](protocol/alliances.md#alliance-contacts-applications-and-calendar-audit)
 - [Corporation office asset search](protocol/corporations.md#corporation-office-asset-search)
+- [Upwell corporation offices](protocol/corporations.md#upwell-corporation-offices)
 - [Corporation Asset Safety search](protocol/corporations.md#corporation-asset-safety-search)
 - [Corporation mail restrictions](protocol/corporations.md#corporation-mail-restrictions)
 - [Medal award notifications](protocol/corporations.md#medal-award-notifications)
@@ -756,6 +763,19 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Information modules and salvage
 
+- [Pending moon survey probes](protocol/information.md#pending-moon-survey-probes)
+- [Automatic scanner probe recovery on travel](protocol/information.md#automatic-scanner-probe-recovery-on-travel)
+- [Scanner probe recovery at flight-time expiry](protocol/information.md#scanner-probe-recovery-at-flight-time-expiry)
+- [Moon survey probe results](protocol/information.md#moon-survey-probe-results)
+- [Scanner probe activity](protocol/information.md#scanner-probe-activity)
+- [Cargo scans preview exploration caches](protocol/information.md#cargo-scans-preview-exploration-caches)
+- [Cargo scans for field containers and blueprints](protocol/information.md#cargo-scans-for-field-containers-and-blueprints)
+- [Ship scans identify loaded charges](protocol/information.md#ship-scans-identify-loaded-charges)
+- [Directional scans detect deployed probes](protocol/information.md#directional-scans-detect-deployed-probes)
+- [Combat probes resolve contacts in space](protocol/information.md#combat-probes-resolve-contacts-in-space)
+- [Targeted scans of vacant hulls](protocol/information.md#targeted-scans-of-vacant-hulls)
+- [Directional scans follow vacant hull drift](protocol/information.md#directional-scans-follow-vacant-hull-drift)
+- [Directional scans for deployed cargo](protocol/information.md#directional-scans-for-deployed-cargo)
 - [Lost probe reconnection](protocol/information.md#lost-probe-reconnection)
 - [Cargo scanning courier packages](protocol/information.md#cargo-scanning-courier-packages)
 - [Cargo scans through containers](protocol/information.md#cargo-scans-through-containers)
@@ -779,6 +799,13 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Inventory and ship ownership
 
+- [Anchoring secure cargo containers](protocol/inventory.md#anchoring-secure-cargo-containers)
+- [Launching reusable cargo containers from a ship](protocol/inventory.md#launching-reusable-cargo-containers-from-a-ship)
+- [Releasing reusable cargo containers from space loot](protocol/inventory.md#releasing-reusable-cargo-containers-from-space-loot)
+- [Launching packaged ships from wrecks and Upwell hangar containers](protocol/inventory.md#launching-packaged-ships-from-wrecks-and-upwell-hangar-containers)
+- [Launching assembled ships from wrecks and loot containers](protocol/inventory.md#launching-assembled-ships-from-wrecks-and-loot-containers)
+- [Recovering vacant hulls into a Ship Maintenance Bay](protocol/inventory.md#recovering-vacant-hulls-into-a-ship-maintenance-bay)
+- [In-space ejection and boarding](protocol/inventory.md#in-space-ejection-and-boarding)
 - [Native dockable item, fitted-module and recovery fee reads](protocol/inventory.md#native-dockable-item-fitted-module-and-recovery-fee-reads)
 - [Ship insurance cancellation deadline](protocol/inventory.md#ship-insurance-cancellation-deadline)
 - [Corporation Market Deliveries withdrawal](protocol/inventory.md#corporation-market-delivery-withdrawal)
@@ -908,6 +935,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Navigation and travel
 
+- [Current vacant hull positions for movement and cloaking](protocol/navigation.md#current-vacant-hull-positions-for-movement-and-cloaking)
+- [Vacant hull collisions](protocol/navigation.md#vacant-hull-collisions)
 - [Shared bookmark move notifications](protocol/navigation.md#shared-bookmark-move-notifications)
 - [Positional flight controls](protocol/navigation.md#positional-flight-controls)
 
@@ -1053,6 +1082,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Structure compression and gas decompression](protocol/structures.md#structure-compression-and-gas-decompression--november-11-2026)
 - [Correct moon ore identities](protocol/structures.md#correct-moon-ore-identities--november-16-2026)
 - [Native refinery setup calls](protocol/structures.md#native-refinery-setup-calls--november-16-2026)
+- [Corporation calendar events for moon extractions](protocol/structures.md#corporation-calendar-events-for-moon-extractions)
 - [Native anchor configuration container](protocol/structures.md#native-anchor-configuration-container--november-16-2026)
 - [Anchored structure scene publication](protocol/structures.md#anchored-structure-scene-publication--november-16-2026)
 

@@ -4,6 +4,7 @@ using Eden.Data.Catalog;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Defenses;
 using Eden.Gameplay.Dogma;
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Fleets;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Information;
@@ -66,7 +67,7 @@ internal static class FittingCatalog
             return null;
         }
         if (
-            type.GroupId == Eden.Gameplay.Exploration.ProbeScanRules.LauncherGroup
+            type.GroupId is ProbeScanRules.LauncherGroup or ProbeScanRules.SurveyLauncherGroup
             && !Eden.World.Exploration.ProbeCatalog.Launcher(catalog, typeId, type.GroupId)
         )
         {

@@ -2,7 +2,15 @@ using Eden.Gameplay.Inventory;
 
 namespace Eden.Gameplay.Corporations;
 
-public sealed record CorporationOffice(long Id, int CorporationId, int StationId, int SystemId, long RentedAt, long FeeCents);
+public sealed record CorporationOffice(
+    long Id,
+    int CorporationId,
+    long StationId,
+    int SystemId,
+    long RentedAt,
+    long FeeCents,
+    int TypeId = 0
+);
 
 public sealed record CorporationDeliveryAssetLocation(int StationId, int SystemId, int TypeId, int ItemCount);
 
@@ -21,7 +29,7 @@ public sealed record CorporationStorageChange(
 
 public sealed record CorporationMemberDelivery(
     long RecipientId,
-    int StationId,
+    long StationId,
     int CorporationId,
     IReadOnlyList<long> ItemIds,
     int? Quantity,
@@ -32,14 +40,14 @@ public interface ICorporationStorage
 {
     IReadOnlyList<CorporationOffice> Offices(long actorId);
     IReadOnlyList<int> Tenants(long actorId);
-    int EmptyOffices(long actorId);
+    int? EmptyOffices(long actorId);
     long Quote(long actorId);
     CorporationOffice Rent(long actorId, long quotedCents);
-    CorporationOffice Unrent(long actorId);
+    CorporationOffice Unrent(long actorId, long? locationId = null);
     CorporationOffice Office(long actorId, long officeId);
     IReadOnlyList<InventoryItem> List(long actorId, long officeId, int? flag);
-    IReadOnlyList<InventoryItem> Assets(long actorId, int corporationId, int stationId);
-    IReadOnlyList<int> SearchOfficeAssets(long actorId, CorporationOfficeAssetSearch search);
+    IReadOnlyList<InventoryItem> Assets(long actorId, int corporationId, long stationId);
+    IReadOnlyList<long> SearchOfficeAssets(long actorId, CorporationOfficeAssetSearch search);
     IReadOnlyList<CorporationDeliveryAssetLocation> DeliveryAssetLocations(
         long actorId,
         int corporationId,
@@ -89,16 +97,16 @@ public static class CorporationStorageRules
     public static bool CanReadOfficeAssetReportFlag(CorporationMemberAccess member, int flag) =>
         IsDivision(flag) || flag == GoalDeliveriesFlag && member.Roles.Has(CorporationRole.DeliveriesHangarQuery);
 
-    public static bool CanQuery(CorporationMemberAccess member, int station, int headquarters, int flag) =>
+    public static bool CanQuery(CorporationMemberAccess member, long station, int headquarters, int flag) =>
         Has(member, station, headquarters, flag, CorporationRole.HangarCanQuery1);
 
-    public static bool CanTake(CorporationMemberAccess member, int station, int headquarters, int flag) =>
+    public static bool CanTake(CorporationMemberAccess member, long station, int headquarters, int flag) =>
         Has(member, station, headquarters, flag, CorporationRole.HangarCanTake1);
 
-    public static bool CanTakeContainer(CorporationMemberAccess member, int station, int headquarters, int flag) =>
+    public static bool CanTakeContainer(CorporationMemberAccess member, long station, int headquarters, int flag) =>
         IsDivision(flag) && Has(member, station, headquarters, flag, CorporationRole.ContainerCanTake1);
 
-    private static bool Has(CorporationMemberAccess member, int station, int headquarters, int flag, CorporationRole first)
+    private static bool Has(CorporationMemberAccess member, long station, int headquarters, int flag, CorporationRole first)
     {
         if (flag == GoalDeliveriesFlag)
         {

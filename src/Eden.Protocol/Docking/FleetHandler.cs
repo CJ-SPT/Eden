@@ -1,6 +1,11 @@
 using Eden.Gameplay.Docking;
+using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Market;
+using Eden.Gameplay.Targeting;
 using Eden.Infrastructure.Registration;
+using Eden.Protocol.Flight;
+using Eden.Protocol.Market;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 using Eden.Protocol.Skills;
@@ -14,6 +19,9 @@ internal sealed class FleetHandler(
     DeferredRefitPrimes refits,
     PilotBrain brain,
     ICargoContainers containers,
+    IPilotSpaceBoarding spaceBoarding,
+    IPilotInventory inventory,
+    IPilotTargetLocks targetLocks,
     IPilotShipSharing? sharing = null,
     IPilotShipMaintenance? maintenance = null
 ) : ISelectedPilotCallHandler
@@ -94,6 +102,18 @@ internal sealed class FleetHandler(
         {
             return UseMaintenanceBay(context, method, args, keywords);
         }
+        if ((service, method) == ("ship", "ScoopToSMA"))
+        {
+            return ScoopToMaintenanceBay(context, args, keywords);
+        }
+        if ((service, method) == ("ship", "LaunchFromContainer"))
+        {
+            return LaunchFromMaintenanceBay(context, args, keywords);
+        }
+        if (service == "ship" && (method == "Eject" || method == "Board" && context.Pilot.Position is not null))
+        {
+            return ChangeShipInSpace(context, method, args, keywords);
+        }
         if (
             !(service == "ship" && method is "AssembleShip" or "Board" or "LeaveShip")
             && !(service == "dogmaIM" && method == "CreateNewbieShip")
@@ -166,6 +186,59 @@ internal sealed class FleetHandler(
         }
     }
 
+    private PilotCallResult ChangeShipInSpace(
+        PilotCallContext context,
+        string method,
+        object?[] args,
+        Dictionary<string, object?>? keywords
+    )
+    {
+        try
+        {
+            var flight = context.Flight;
+            var pilot = flight.Pilot;
+            // Build 3662168 menuFunctions.Eject has no arguments. Board also
+            // carries the old ship identity, so a stale request cannot switch a later ship.
+            long? board = (method, args) switch
+            {
+                ("Eject", []) => null,
+                ("Board", [long target, long old]) when target > 0 && old == pilot.ShipId => target,
+                _ => throw new InvalidDataException("Choose the current ship and a valid ship to board."),
+            };
+            if (keywords is { Count: > 0 } || context.ControlledStructureId is not null || !flight.CanChangeShipInSpace)
+            {
+                throw new InvalidDataException("Change ships from your active ship in space outside warp and while uncloaked.");
+            }
+            flight.Checkpoint();
+            if (!flight.CanChangeShipInSpace || flight.Pilot.Position is not { } position)
+            {
+                throw new InvalidDataException("The active ship is no longer available to leave.");
+            }
+            SpaceShipDeparture departure = new(pilot.SystemId, position, flight.Velocity);
+            var result = board is long targetShip
+                ? spaceBoarding.Board(pilot.PilotId, pilot.ShipId, targetShip, departure)
+                : spaceBoarding.Eject(pilot.PilotId, pilot.ShipId, departure);
+            refits.Clear();
+            context.ApplySpaceBoarding(result, inventory.List(result.Pilot.PilotId, result.Pilot.ShipId));
+            RefreshBrain(context);
+            foreach (var change in result.Changes)
+            {
+                InventoryChangesWire.NotifyItemChange(context, change, beforeFlight: true);
+            }
+            if (result.Insurance is { } payout)
+            {
+                context.Notifications.Add(
+                    new AccountBalanceChanged(result.Pilot.PilotId, (double)payout.BalanceCents / MarketDefinitions.CentsPerIsk)
+                );
+            }
+            return board is null ? PilotCallResult.None : dogma.ShipState(result.Pilot);
+        }
+        catch (InvalidDataException error)
+        {
+            return new PilotCallResult.Failure(error.Message);
+        }
+    }
+
     private PilotCallResult UseMaintenanceBay(
         PilotCallContext context,
         string method,
@@ -205,6 +278,84 @@ internal sealed class FleetHandler(
         }
     }
 
+    private PilotCallResult ScoopToMaintenanceBay(PilotCallContext context, object?[] args, Dictionary<string, object?>? keywords)
+    {
+        if (maintenance is null)
+        {
+            return PilotCallResult.Unsupported;
+        }
+        if (args is not [long target] || target <= 0 || keywords is { Count: > 0 })
+        {
+            return new PilotCallResult.Failure("Choose a ship to recover to your maintenance bay.");
+        }
+        var flight = context.Flight;
+        flight.Checkpoint();
+        if (context.ControlledStructureId is not null || !flight.CanTarget || flight.PreparingWarp)
+        {
+            return new PilotCallResult.Failure("Recover ships from your active carrier in space outside warp and while uncloaked.");
+        }
+        try
+        {
+            var pilot = context.Pilot;
+            var change = maintenance.Scoop(pilot.PilotId, pilot.ShipId, target);
+            targetLocks.RemoveShip(target);
+            flight.RefreshPeers();
+            InventoryChangesWire.NotifyOwnedItemChange(context, change);
+            SafeLogoffHandler.Cancel(context, SafeLogoffBlocker.CargoScooped);
+            return PilotCallResult.None;
+        }
+        catch (ShipScoopRejected error)
+        {
+            return error.Failure switch
+            {
+                ShipScoopFailure.InUse => new PilotCallResult.NamedFailure("CantScoopWhileInUse", BlueEmpty.Dictionary),
+                ShipScoopFailure.Targeted => new PilotCallResult.NamedFailure("CannotScoopTargetedShip", BlueEmpty.Dictionary),
+                ShipScoopFailure.TooFar when error.TypeId is int type && error.Distance is double distance =>
+                    new PilotCallResult.NamedFailure("CantUseTooDistantWithType", new ShipScoopDistanceValues(type, distance)),
+                _ => new PilotCallResult.Failure("The ship cannot be recovered."),
+            };
+        }
+        catch (InvalidDataException error)
+        {
+            return new PilotCallResult.Failure(error.Message);
+        }
+    }
+
+    private PilotCallResult LaunchFromMaintenanceBay(PilotCallContext context, object?[] args, Dictionary<string, object?>? keywords)
+    {
+        if (maintenance is null)
+        {
+            return PilotCallResult.Unsupported;
+        }
+        if (args is not [long source, long target] || source <= 0 || target <= 0 || keywords is { Count: > 0 })
+        {
+            return new PilotCallResult.Failure("Choose a ship and its maintenance bay to launch it into space.");
+        }
+        var flight = context.Flight;
+        flight.Checkpoint();
+        if (flight.InWarp || flight.PreparingWarp)
+        {
+            return new PilotCallResult.NamedFailure("ShipInWarp", BlueEmpty.Dictionary);
+        }
+        if (context.ControlledStructureId is not null || !flight.CanTarget)
+        {
+            return new PilotCallResult.Failure("Launch stored ships from your active ship in space while uncloaked.");
+        }
+        try
+        {
+            var pilot = context.Pilot;
+            var change = maintenance.Launch(pilot.PilotId, pilot.ShipId, source, target, flight.HeadingOf(source));
+            flight.RefreshPeers();
+            InventoryChangesWire.NotifyItemChange(context, change);
+            SafeLogoffHandler.Cancel(context, SafeLogoffBlocker.Jettison);
+            return PilotCallResult.None;
+        }
+        catch (InvalidDataException error)
+        {
+            return new PilotCallResult.Failure(error.Message);
+        }
+    }
+
     private PilotCallResult RenameItem(PilotCallContext context, object?[] args, Dictionary<string, object?>? keywords)
     {
         try
@@ -235,4 +386,15 @@ internal sealed class FleetHandler(
         // boarding. Explicitly replace its old hull's skill selectors as well.
         context.Notifications.Add(new ServerBrainUpdated(brain.Update(context.Pilot.PilotId, context.Pilot.ShipId)));
     }
+}
+
+internal sealed record ShipScoopDistanceValues(int TypeId, double Distance) : BlueModel
+{
+    public override object ToBlue() =>
+        new Dictionary<string, object?>
+        {
+            ["desired"] = (long)ShipSharingRules.TransferRange,
+            ["actual"] = (long)Math.Round(Distance, MidpointRounding.AwayFromZero),
+            ["typeID"] = TypeId,
+        };
 }

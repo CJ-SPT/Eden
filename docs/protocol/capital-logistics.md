@@ -163,7 +163,9 @@ and the whitespace check passed.
 ## Mobile cynos and inhibitors
 
 In build 3662168, `eveMisc.LaunchFromShip` calls `ship.Drop(items, whoseBehalfID, ignoreWarning)` and expects a
-map from source stacks to the IDs of launched objects. The standard beacon (`57319`) and inhibitor (`33476`)
+map from source stacks to the IDs of launched objects. The native call also supports
+[personal cargo container launches](inventory.md#launching-reusable-cargo-containers-from-a-ship).
+The standard beacon (`57319`) and inhibitor (`33476`)
 use the pinned `client/spacecomponentsbytype` launch distances, warm-up deadlines and one-hour decay. Both
 require Anchoring III. The beacon starts a two-minute warm-up and binds to the launching fleet. It then
 projects field `57425` and publishes `OnFleetJumpBeaconDeployableChange(deployableID, solarSystemID, beaconID,
@@ -1009,7 +1011,9 @@ store an eligible fitted ship and leave in a capsule, board their own stored shi
 current eligible ship for their own stored ship. The resident operation checks access, capacity,
 cargo, flight state and weapons restrictions before committing the swap. Stored ships retain their
 owner, fittings and cargo across checkpoints. Destroying a host rolls each stored ship as a unit
-and moves survivors and their contents to the wreck. Guest launch and scoop routes are open.
+and moves survivors and their contents to the wreck. See [launching ships](#launching-ships-from-maintenance-bays)
+from the bay, [launching survivors from the wreck](inventory.md#launching-assembled-ships-from-wrecks-and-loot-containers),
+and [recovering vacant hulls](inventory.md#recovering-vacant-hulls-into-a-ship-maintenance-bay).
 
 **Automated validation.** The exact store, checkpoint and board case passed in 8.04 seconds. It
 verifies the capsule ballpark, range-bound inventory listing, renewed authorization after reconnect
@@ -1019,6 +1023,46 @@ filter passed 354 tests in 64.49 seconds after a 12.47-second build. Both Python
 and `git diff --check` passed.
 
 **Live acceptance.** Not performed; agent client testing is disabled.
+
+### Launching ships from maintenance bays
+
+**Launch Ship from Bay** releases one assembled hull into ordinary space from the pilot's own carrier or from a
+carrier whose fleet or corporation settings grant them bay access. The shared source must be on grid and within
+5,000 metres between the hull surfaces. The launched ship keeps its original item ID, owner, fit and cargo. It
+starts at rest, 275 metres beyond the host's radius along the host's heading. Nearby clients see a vacant ship
+they can board under the ordinary rules. The bay inventory updates and the launcher stays in their current ship.
+
+Build **3662168** `menusvc.py:456–466,3469–3470` (`8cfb42a501b7`) routes through `invItemFunctions.py:37–54`
+(`600516591b4a`) to bound `ship.LaunchFromContainer(sourceLocationID, itemID)`. The client checks `ShipInWarp` and
+ignores the return value. `eveMoniker.py:43–50` (`8176db461f99`) binds `ship` to the solar system. The checks in
+`itemCheckers.py:502–509,1116–1125` (`a64c492cf41d`) cover an in-space pilot, a ship item and the maintenance bay
+flag. EVE.js **261108.1** `shipService.js:1594–1610` (`c34c3573c11c`) returns None.
+Its `ejectRuntime.js` (`5805cc0e7764`) provides service access and range at lines 402–533, assembled ship and
+flag validation at 604–639, placement at 71 and 143–167, and the inventory and scene changes at 920–993.
+`shipEntity.js:781–831` (`07d151251c68`) and Destiny `index.js:386–390,541–547` (`ce1c167978fe`) retain the
+owner in the vacant ship's slim item and leave the pilot unset. The same slim item fields apply after ejection.
+[CCP on launching before boarding](https://forums.eveonline.com/t/august-2018-release-known-issues/99545/29) ·
+[EVE University Orca guide](https://wiki.eveuniversity.org/Orca_Guide)
+
+**Automated validation.** `Test-Feature.ps1` passed four exact cases in 19.38 seconds after a 15.11-second build.
+`LaunchFromOwnBayRetainsFittedHullAndVacancyAcrossCheckpoint` verifies durability, launch placement, and rejection
+of an invalid source or duplicate request. `SharedBayLaunchRequiresNearbyFleetAccessAndPreservesHullOwner` verifies
+permissions, range and retained ownership. `BoundLaunchFromSharedMaintenanceBayAddsVacantHullBeforeInventoryChange`
+verifies the bound reply, a stopped carrier's launch direction, scene and inventory order, and the observer's update.
+`SpaceBoardingPreservesTheHullBallAndReplaysVacantDriftToNewObservers` verifies the same owner and pilot fields after ejection.
+
+The solution built in 0.94 seconds with zero warnings or errors. The affected filter passed 102 cases in 102.39
+seconds. It included `Persistence.SpaceBoardingTests`, `Persistence.ShipStorageTests`,
+`Persistence.RetiredShipMotionTests`, `Flight.FlightBoundaryTests`, `Flight.ShipCollisionTests`,
+`PilotSessions.SpaceBoardingTests`, `PilotSessions.SafeLogoffTests`, `Targeting.TargetingTests`, and the four
+`Flight.CapitalTravelTests` methods for launch, recovery, bay boarding and host loss. Both Python suites,
+the catalog access policy and scoped formatting checks passed. `Format.ps1 -Check` flagged six ignored NuGet
+XML files under `.artifacts`. The full .NET suite was not run.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Launch an assembled ship from a fleet member's shared bay. Verify it leaves the
+bay, appears on grid and can be boarded through the vacant ship's normal menu.
 
 ## Clone Vat Bay cycles
 

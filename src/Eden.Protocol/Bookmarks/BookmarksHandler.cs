@@ -231,6 +231,10 @@ internal sealed class BookmarksHandler(
         {
             throw new InvalidDataException("Bookmark scan results while in space in their solar system.");
         }
+        if (result is long contactId && context.CombatProbePosition(contactId) is { } point)
+        {
+            return new(null, BookmarkRules.SolarSystemTypeId, context.Pilot.SystemId, point);
+        }
         string? target = result is string or byte[] ? BlueMarshal.Text(result) : null;
         long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
         var site = sites
@@ -239,7 +243,7 @@ internal sealed class BookmarksHandler(
             .SingleOrDefault(site => target is not null ? site.TargetId == target : result is long id && site.Id == id);
         if (site is null || site.IsSignature && !scanning.Resolved(context.Pilot.PilotId, site.Id, site.SystemId, now))
         {
-            throw new InvalidDataException("Choose a current public anomaly or a cosmic signature you have resolved to 100%.");
+            throw new InvalidDataException("Choose a current public anomaly or a scan result you have resolved to 100%.");
         }
         return new(null, BookmarkRules.SolarSystemTypeId, site.SystemId, site.Position);
     }

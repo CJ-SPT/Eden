@@ -15,11 +15,46 @@ public sealed record ProbeProfile(
     ProbeBonuses? Bonuses = null
 );
 
-public sealed record ScanProbe(long Id, int TypeId, int SystemId, SpacePosition Position, long ExpiresAt, ProbeProfile Profile);
+public sealed record ScanProbe(
+    long Id,
+    int TypeId,
+    int SystemId,
+    SpacePosition Position,
+    long ExpiresAt,
+    ProbeProfile Profile,
+    bool Inactive = false
+);
 
 public sealed record ProbePlacement(long Id, SpacePosition Destination, int RangeStep);
 
 public sealed record ProbeScanResult(CombatAnomaly Site, double Certainty, SpacePosition Position, double Deviation);
+
+public enum CombatProbeGroup
+{
+    Fighter = 2,
+    Ship = 4,
+    Structure = 5,
+    Drone = 6,
+    Npc = 10,
+    Deployable = 12,
+}
+
+public sealed record CombatProbeContact(
+    long ItemId,
+    int TypeId,
+    int GroupId,
+    CombatProbeGroup ScanGroup,
+    SpacePosition Position,
+    double SignatureRadius,
+    double SensorStrength
+);
+
+public sealed record CombatProbeScanResult(CombatProbeContact Contact, double Certainty, SpacePosition Position, double Deviation);
+
+public sealed record ProbeScanCompletion(IReadOnlyList<ProbeScanResult> Signatures, IReadOnlyList<CombatProbeScanResult> Contacts)
+{
+    public static ProbeScanCompletion Empty { get; } = new([], []);
+}
 
 public sealed record ProbeScan(
     long ShipId,
@@ -27,7 +62,8 @@ public sealed record ProbeScan(
     long StartedAt,
     long ReadyAt,
     IReadOnlyList<ScanProbe> Probes,
-    IReadOnlyList<ProbeScanResult> Results
+    IReadOnlyList<ProbeScanResult> Results,
+    IReadOnlyList<ProbePlacement>? CombatPlacements = null
 );
 
 public sealed record MoonSurveyLaunch(
@@ -36,9 +72,20 @@ public sealed record MoonSurveyLaunch(
     SpacePosition Position,
     long ReadyAt,
     double MaximumRange,
-    int? MoonId,
+    long? TargetId,
     IReadOnlyList<Structures.MoonOreShare> Composition,
-    Magazine Magazine
+    Magazine Magazine,
+    MoonSurveyProbeMotion Motion
+);
+
+public sealed record MoonSurveyProbeMotion(
+    long StartedAt,
+    SpacePosition Destination,
+    SpacePosition Velocity,
+    double Mass,
+    float Radius,
+    float MaximumSpeed,
+    float Agility
 );
 
 public sealed record ProbeLaunch(IReadOnlyList<ScanProbe> Probes, Magazine Magazine);
@@ -53,10 +100,12 @@ public interface IPilotProbeScanning
     ProbeLaunch Launch(long pilotId, long moduleId, int count, long now);
     bool IsSurveyLauncher(long pilotId, long moduleId);
     MoonSurveyLaunch LaunchSurvey(long pilotId, long moduleId, SpacePosition heading, long now);
+    IReadOnlyList<ScanProbe> SetActivity(long pilotId, IReadOnlyList<long> ids, bool active, long now);
     ProbeRecovery Recover(long pilotId, IReadOnlyList<long> ids, long now);
+    void SettleDue(long pilotId, int systemId, long now);
     void Destroy(long pilotId, long id, long now);
     ProbeScan Begin(long pilotId, IReadOnlyList<ProbePlacement> placements, long now);
-    IReadOnlyList<ProbeScanResult> Complete(long pilotId, ProbeScan scan, long now);
+    ProbeScanCompletion Complete(long pilotId, ProbeScan scan, long now);
     bool Resolved(long pilotId, long siteId, int systemId, long now);
 }
 
@@ -75,11 +124,6 @@ public static class ProbeScanRules
     public const int RangeSteps = 8;
     public const int SignaturesPerSystem = 2;
     public const int MaximumSignatureDifficulty = 2;
-    private const int MinimumResolvingProbes = 4;
-    private const double StrengthPerDifficulty = 20;
-    private const double MinimumGeometry = 0.05;
-    private const double BaseGeometryContribution = 0.5;
-    private const double UnusableSignal = 0.001;
     public const long FirstProbeId = 7_300_000_000_000;
     public const double AstronomicalUnit = 149_597_870_700;
     public const double MaximumPosition = 250 * AstronomicalUnit;
@@ -111,24 +155,67 @@ public static class ProbeScanRules
 
     public static bool Finite(SpacePosition p) => double.IsFinite(p.X) && double.IsFinite(p.Y) && double.IsFinite(p.Z);
 
-    // CCP's server-side solver is not exported. This deterministic Eden solver
-    // uses overlapping probes, coverage and three-dimensional geometry; repeating
-    // an unchanged formation never increases its signal strength or rerolls error.
-    public static ProbeScanResult? Scan(CombatAnomaly site, IReadOnlyList<(ScanProbe Probe, ProbePlacement Placement)> probes)
+    public static ProbeScanResult? Scan(CombatAnomaly site, IReadOnlyList<(ScanProbe Probe, ProbePlacement Placement)> probes) =>
+        new ProbeScanFormation(probes).Scan(site);
+}
+
+// CCP's server solver is not exported. Eden measures coverage and three-dimensional
+// geometry deterministically, so repeating the same formation cannot reroll a hit.
+public sealed class ProbeScanFormation
+{
+    private const int MinimumResolvingProbes = 4;
+    private const double StrengthPerDifficulty = 20;
+    private const double MinimumCombatStrength = 0.25;
+    private const double MinimumGeometry = 0.05;
+    private const double BaseGeometryContribution = 0.5;
+    private const double UnusableSignal = 0.001;
+    private readonly ProbeSphere[] _spheres;
+
+    private readonly record struct ProbeSphere(SpacePosition Center, double Radius, double Strength, double Deviation);
+
+    public ProbeScanFormation(IReadOnlyList<(ScanProbe Probe, ProbePlacement Placement)> probes)
     {
-        var covering = probes
+        _spheres = probes
             .Select(p =>
             {
-                Validate(p.Placement, p.Probe.Profile);
+                ProbeScanRules.Validate(p.Placement, p.Probe.Profile);
                 double scale = Math.Pow(p.Probe.Profile.RangeFactor, p.Placement.RangeStep - 1);
-                double radius = p.Probe.Profile.BaseRangeAu * scale * AstronomicalUnit;
-                double distance = p.Placement.Destination.DistanceTo(site.Position);
-                double strength = p.Probe.Profile.Strength / scale * Math.Max(0, 1 - Math.Pow(distance / radius, 2));
-                return (p.Probe, p.Placement, Radius: radius, Strength: strength, Scale: scale);
+                return new ProbeSphere(
+                    p.Placement.Destination,
+                    p.Probe.Profile.BaseRangeAu * scale * ProbeScanRules.AstronomicalUnit,
+                    p.Probe.Profile.Strength / scale,
+                    p.Probe.Profile.DeviationAu * scale * ProbeScanRules.AstronomicalUnit
+                );
             })
+            .ToArray();
+    }
+
+    public bool Covers(SpacePosition position) => _spheres.Any(p => p.Center.DistanceTo(position) < p.Radius);
+
+    public ProbeScanResult? Scan(CombatAnomaly site) =>
+        Measure(site.Id, site.Position, StrengthPerDifficulty * Math.Max(1, site.Difficulty)) is { } measured
+            ? new(site, measured.Certainty, measured.Position, measured.Deviation)
+            : null;
+
+    public CombatProbeScanResult? Scan(CombatProbeContact contact)
+    {
+        // EVE.js 261108.1 scales the strength needed by the sensor/signature ratio.
+        double required = Math.Max(
+            MinimumCombatStrength,
+            StrengthPerDifficulty * Math.Max(1, contact.SensorStrength) / Math.Max(1, contact.SignatureRadius)
+        );
+        return Measure(contact.ItemId, contact.Position, required) is { } measured
+            ? new(contact, measured.Certainty, measured.Position, measured.Deviation)
+            : null;
+    }
+
+    private (double Certainty, SpacePosition Position, double Deviation)? Measure(long itemId, SpacePosition position, double required)
+    {
+        var covering = _spheres
+            .Select(p => p with { Strength = p.Strength * Math.Max(0, 1 - Math.Pow(p.Center.DistanceTo(position) / p.Radius, 2)) })
             .Where(p => p.Strength > 0)
             .OrderByDescending(p => p.Strength)
-            .Take(MaximumProbes)
+            .Take(ProbeScanRules.MaximumProbes)
             .ToArray();
         if (covering.Length == 0)
         {
@@ -141,30 +228,25 @@ public static class ProbeScanRules
             {
                 for (int c = b + 1; c < covering.Length; c++)
                 {
-                    var x = (covering[a].Placement.Destination - site.Position).Unit;
-                    var y = (covering[b].Placement.Destination - site.Position).Unit;
-                    var z = (covering[c].Placement.Destination - site.Position).Unit;
+                    var x = (covering[a].Center - position).Unit;
+                    var y = (covering[b].Center - position).Unit;
+                    var z = (covering[c].Center - position).Unit;
                     geometry = Math.Max(geometry, Math.Abs(x.Dot(y.Cross(z))));
                 }
             }
         }
         double count = Math.Min(1, covering.Length / (double)MinimumResolvingProbes);
         double certainty = Math.Clamp(
-            covering.Average(p => p.Strength)
-                / (StrengthPerDifficulty * Math.Max(1, site.Difficulty))
-                * count
-                * (BaseGeometryContribution * (1 + geometry)),
+            covering.Average(p => p.Strength) / required * count * (BaseGeometryContribution * (1 + geometry)),
             0,
             1
         );
         if (covering.Length < MinimumResolvingProbes || geometry < MinimumGeometry)
         {
-            certainty = Math.Min(certainty, NameThreshold - UnusableSignal);
+            certainty = Math.Min(certainty, ProbeScanRules.NameThreshold - UnusableSignal);
         }
-        double deviation =
-            certainty >= 1 ? 0 : covering.Min(p => p.Probe.Profile.DeviationAu * p.Scale) * AstronomicalUnit * (1 - certainty);
-        // Stable direction derived from the site identity, unrelated to scan count.
-        var direction = new SpacePosition((site.Id % 7) - 3, (site.Id % 11) - 5, (site.Id % 13) - 6).Unit;
-        return new(site, certainty, site.Position + direction * deviation, deviation);
+        double deviation = certainty >= 1 ? 0 : covering.Min(p => p.Deviation) * (1 - certainty);
+        var direction = new SpacePosition((itemId % 7) - 3, (itemId % 11) - 5, (itemId % 13) - 6);
+        return (certainty, position + (direction == SpacePosition.Zero ? new(1, 0, 0) : direction.Unit) * deviation, deviation);
     }
 }

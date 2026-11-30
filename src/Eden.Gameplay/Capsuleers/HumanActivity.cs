@@ -44,32 +44,48 @@ public sealed class HumanActivity
         _runsWithoutPlayers = true;
     }
 
-    public void Update(Guid session, int? systemId, long timestamp, long frequency, long pilotId = 0)
+    public SelectedHumanPilot? Update(
+        Guid session,
+        int? systemId,
+        long timestamp,
+        long frequency,
+        long pilotId = 0,
+        long enteredSystemAt = 0
+    )
     {
         if (systemId is <= 0)
         {
             throw new ArgumentOutOfRangeException(nameof(systemId));
         }
         Advance(timestamp, frequency);
+        SelectedHumanPilot? selected = null;
         if (systemId is int system)
         {
-            var selected = new SelectedHumanPilot(pilotId, system);
-            if (_sessions.GetValueOrDefault(session) == selected)
+            if (_sessions.TryGetValue(session, out var current) && current.PilotId == pilotId && current.SystemId == system)
             {
-                return;
+                return current;
             }
             if (!Active)
             {
                 _resumes = checked(_resumes + 1);
             }
+            selected = new(pilotId, system) { EnteredSystemAt = enteredSystemAt };
             _sessions[session] = selected;
         }
         else if (!_sessions.Remove(session))
         {
-            return;
+            return null;
         }
-        _pilots = Array.AsReadOnly(_sessions.Values.Where(p => p.PilotId > 0).Distinct().OrderBy(p => p.PilotId).ToArray());
+        _pilots = Array.AsReadOnly(
+            _sessions
+                .Values.Where(p => p.PilotId > 0)
+                .GroupBy(p => (p.PilotId, p.SystemId))
+                .Select(group => group.MinBy(p => p.EnteredSystemAt)!)
+                .OrderBy(p => p.PilotId)
+                .ToArray()
+        );
         _activeSystems = Array.AsReadOnly(_sessions.Values.Select(p => p.SystemId).Distinct().Order().ToArray());
+        return selected;
     }
 
     public HumanActivitySnapshot Read(long timestamp, long frequency)

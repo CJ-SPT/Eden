@@ -20,7 +20,8 @@ public static class LiveSystemMotionRules
         IReadOnlyList<StaticSpaceObject> objects,
         IReadOnlyList<LiveCombatNpc> npcs,
         IReadOnlyDictionary<long, LiveAggression> aggressionByNpc,
-        IReadOnlyDictionary<long, IReadOnlyDictionary<DogmaAttributeId, double>> effectiveByNpc
+        IReadOnlyDictionary<long, IReadOnlyDictionary<DogmaAttributeId, double>> effectiveByNpc,
+        IReadOnlyList<CollisionMotion>? vacant = null
     )
     {
         var starts = npcs.ToDictionary(n => n.Id, n => n.Position);
@@ -41,6 +42,9 @@ public static class LiveSystemMotionRules
         {
             targets.Add(npc.Id, new(npc.Id, npc.TypeId, 0, 0, 0, starts[npc.Id], hulls[npc.Id].ShipRadius));
         }
+        var vacantTargets = vacant is { Count: > 0 }
+            ? vacant.ToDictionary(body => body.Id, body => new StaticSpaceObject(body.Id, 0, 0, 0, 0, body.Start, body.Hull.ShipRadius))
+            : null;
         var obstacles = objects.Where(o => o.GroupId != AsteroidDefinitions.BeltGroup).ToArray();
         List<ShipMotionResult> players = [];
         List<CollisionMotion> bodies = [];
@@ -54,6 +58,7 @@ public static class LiveSystemMotionRules
                 ship.Position,
                 id =>
                     targets.GetValueOrDefault(id)
+                    ?? vacantTargets?.GetValueOrDefault(id)
                     ?? (ship.Target?.Id == id && ships.All(s => s.Id != id) ? ship.Target : null)
                     ?? objects.FirstOrDefault(o => o.Id == id),
                 obstacles
@@ -99,6 +104,10 @@ public static class LiveSystemMotionRules
                 )
             );
             moved.Add(next);
+        }
+        if (vacant is { Count: > 0 })
+        {
+            bodies.AddRange(vacant);
         }
         var resolved = ShipCollisions.Resolve(bodies).ToDictionary(b => b.Id);
         for (int index = 0; index < players.Count; index++)

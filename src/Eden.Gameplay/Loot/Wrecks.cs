@@ -20,7 +20,10 @@ public sealed record WreckContact(
     int? PlanetId = null,
     long? LootFleetId = null,
     bool Abandoned = false,
-    double OwnerSecurityStatus = 0
+    double OwnerSecurityStatus = 0,
+    CargoContainerAnchorState? AnchorState = null,
+    long? AnchorStartedAt = null,
+    long? AnchorCompletesAt = null
 );
 
 public sealed record WreckInventory(InventoryItem Container, IReadOnlyList<InventoryItem> Items, double? Capacity = null);
@@ -29,6 +32,7 @@ public interface IWrecks
 {
     IReadOnlyList<WreckContact> List(int systemId, long now);
     WreckInventory Read(long pilotId, long wreckId, long now);
+    IReadOnlyList<InventoryChange> LaunchContents(long pilotId, long shipId, long sourceId, long targetId, long now);
     IReadOnlyList<InventoryChange> Take(
         long pilotId,
         long shipId,

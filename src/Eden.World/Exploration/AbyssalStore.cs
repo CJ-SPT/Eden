@@ -200,6 +200,7 @@ internal sealed partial class AbyssalStore(
         if (mode == AbyssalMode.Cruiser)
         {
             Spawn(transaction, catalog, run, Now);
+            PilotProbeScanningStore.RecoverForTravel(transaction, catalog, pilotId, shipId, origin, Now);
             SqliteWorld.SetPosition(transaction, catalog, shipId, AbyssalRules.Center(0), system, Now);
         }
         else
@@ -299,6 +300,7 @@ internal sealed partial class AbyssalStore(
             {
                 participant.Finished = true;
                 ApplyReturnFlag(transaction, catalog, run, pilotId);
+                PilotProbeScanningStore.RecoverForTravel(transaction, catalog, pilotId, shipId, run.SystemId, Now);
                 SqliteWorld.SetPosition(transaction, catalog, shipId, new(run.OriginX, run.OriginY, run.OriginZ), run.OriginSystemId, Now);
             }
             else

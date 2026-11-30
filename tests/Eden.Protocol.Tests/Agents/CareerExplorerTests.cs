@@ -228,7 +228,7 @@ public sealed class CareerExplorerTests
             .ToArray();
         var scan = scanning.Begin(Pilot, placements, f.Clock.Now);
         f.Clock.AdvanceWallTime(TimeSpan.FromTicks(scan.ReadyAt - f.Clock.Now));
-        var result = Assert.Single(scanning.Complete(Pilot, scan, f.Clock.Now), row => row.Site.Id == site.Id);
+        var result = Assert.Single(scanning.Complete(Pilot, scan, f.Clock.Now).Signatures, row => row.Site.Id == site.Id);
         Assert.Equal(1, result.Certainty);
         Assert.True(scanning.Resolved(Pilot, site.Id, site.SystemId, f.Clock.Now));
     }

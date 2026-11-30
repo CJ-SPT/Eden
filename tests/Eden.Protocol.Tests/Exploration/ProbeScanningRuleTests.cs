@@ -89,6 +89,31 @@ public sealed class ProbeScanningRuleTests
     }
 
     [Fact]
+    public void ContactCertaintyUsesSignatureRadiusAndSensorStrength()
+    {
+        CombatProbeContact target = new(100, 601, 237, CombatProbeGroup.Ship, SpacePosition.Zero, 52, 6);
+        var probes = Formation(target.Position, strength: 20);
+        ProbeScanFormation formation = new(probes);
+        var exact = Assert.IsType<CombatProbeScanResult>(formation.Scan(target));
+        Assert.Equal(1, exact.Certainty);
+        Assert.Equal(target.Position, exact.Position);
+        Assert.Equal(0, exact.Deviation);
+
+        var strongerSensor = target with { SensorStrength = 60 };
+        var smallerSignature = strongerSensor with { SignatureRadius = 26 };
+        var strong = Assert.IsType<CombatProbeScanResult>(formation.Scan(strongerSensor));
+        var small = Assert.IsType<CombatProbeScanResult>(formation.Scan(smallerSignature));
+        Assert.InRange(strong.Certainty, ProbeScanRules.NameThreshold, Math.BitDecrement(1));
+        Assert.Equal(strong.Certainty / 2, small.Certainty, 12);
+        Assert.NotEqual(target.Position, small.Position);
+        Assert.Equal(small, formation.Scan(smallerSignature));
+        Assert.Null(formation.Scan(target with { Position = new(ProbeScanRules.AstronomicalUnit, 0, 0) }));
+
+        var few = Assert.IsType<CombatProbeScanResult>(new ProbeScanFormation(probes[..3]).Scan(target));
+        Assert.InRange(few.Certainty, ProbeScanRules.GroupThreshold, Math.BitDecrement(ProbeScanRules.NameThreshold));
+    }
+
+    [Fact]
     public void FollowingReportedPositionsAndReducingRangeCanResolveAnInitiallyUnknownSite()
     {
         var site = Site with { Position = new(0.33 * ProbeScanRules.AstronomicalUnit, 0.47 * ProbeScanRules.AstronomicalUnit, 0) };

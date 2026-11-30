@@ -150,6 +150,21 @@ internal abstract record DestinyCommand(string Name) : BlueModel
         protected override object?[] Arguments => [Id, Mass];
     }
 
+    internal sealed record SetBallAgility(long Id, double Agility) : DestinyCommand("SetBallAgility")
+    {
+        protected override object?[] Arguments => [Id, Agility];
+    }
+
+    internal sealed record SetBallInteractive(long Id, bool Interactive) : DestinyCommand("SetBallInteractive")
+    {
+        protected override object?[] Arguments => [Id, Interactive ? 1 : 0];
+    }
+
+    internal sealed record SetBallFree(long Id, bool Free) : DestinyCommand("SetBallFree")
+    {
+        protected override object?[] Arguments => [Id, Free ? 1 : 0];
+    }
+
     internal sealed record SetMaxSpeed(long Id, double Speed) : DestinyCommand("SetMaxSpeed")
     {
         protected override object?[] Arguments => [Id, Speed];

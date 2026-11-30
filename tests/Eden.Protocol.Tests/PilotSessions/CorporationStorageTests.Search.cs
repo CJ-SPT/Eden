@@ -96,8 +96,8 @@ public sealed partial class CorporationStorageTests
         world.Services.Dispose();
         using var reopened = ServerServices.Build(new(world.Path), liveWorld: true);
         var storage = reopened.GetRequiredService<ICorporationStorage>();
-        Assert.Equal(new[] { StationId }, storage.SearchOfficeAssets(Ceo, new(item.CategoryId, item.GroupId, item.TypeId, 12)));
-        Assert.Equal(new[] { otherStation }, storage.SearchOfficeAssets(Ceo, new(0, 0, shipType, 1)));
+        Assert.Equal(new long[] { StationId }, storage.SearchOfficeAssets(Ceo, new(item.CategoryId, item.GroupId, item.TypeId, 12)));
+        Assert.Equal(new long[] { otherStation }, storage.SearchOfficeAssets(Ceo, new(0, 0, shipType, 1)));
     }
 
     [Fact]

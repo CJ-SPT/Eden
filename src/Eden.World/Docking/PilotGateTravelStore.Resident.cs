@@ -8,6 +8,7 @@ using Eden.Gameplay.Structures;
 using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
 using Eden.World.Combat;
+using Eden.World.Exploration;
 using Eden.World.Maps;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
@@ -102,6 +103,10 @@ internal sealed partial class PilotGateTravelStore
             exit.Radius ?? catalog.RequireItem(exit.TypeId).Radius ?? 0,
             radius
         );
+        if (gate.DestinationSystemId != origin)
+        {
+            PilotProbeScanningStore.RecoverForTravel(world, catalog, pilotId, shipId, origin, now);
+        }
         SqliteWorld.SetPosition(world, catalog, shipId, arrival, gate.DestinationSystemId, now);
         Eden.World.Propulsion.GateCloakPersistence.Start(world, shipId, now);
         MapStatisticsStore.Record(world, gate.DestinationSystemId, now, MapActivityKind.Jump);

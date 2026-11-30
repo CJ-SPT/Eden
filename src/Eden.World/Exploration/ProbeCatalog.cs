@@ -54,11 +54,23 @@ internal static class ProbeCatalog
     }
 
     internal static bool Compatible(
+        int launcherGroup,
+        int probeGroup,
         IReadOnlyDictionary<DogmaAttributeId, double> launcher,
         IReadOnlyDictionary<DogmaAttributeId, double> probe
-    ) =>
-        launcher.GetValueOrDefault(DogmaAttributeId.ChargeGroup1) is ProbeScanRules.ProbeGroup or (int)HoldCargoGroup.SurveyProbe
-        && launcher.GetValueOrDefault(DogmaAttributeId.ChargeSize) >= probe.GetValueOrDefault(DogmaAttributeId.ChargeSize);
+    )
+    {
+        // Build 3662168 launchers use charge group 1 for scanner probes and charge group 2 for survey probes.
+        DogmaAttributeId? chargeGroupAttribute = (launcherGroup, probeGroup) switch
+        {
+            (ProbeScanRules.LauncherGroup, ProbeScanRules.ProbeGroup) => DogmaAttributeId.ChargeGroup1,
+            (ProbeScanRules.SurveyLauncherGroup, (int)HoldCargoGroup.SurveyProbe) => DogmaAttributeId.ChargeGroup2,
+            _ => null,
+        };
+        return chargeGroupAttribute is { } attribute
+            && launcher.GetValueOrDefault(attribute) == probeGroup
+            && launcher.GetValueOrDefault(DogmaAttributeId.ChargeSize) >= probe.GetValueOrDefault(DogmaAttributeId.ChargeSize);
+    }
 
     internal static ProbeProfile FittedProfile(CatalogDbContext catalog, FittingCalculation fitting, long target, int typeId, int hullType)
     {

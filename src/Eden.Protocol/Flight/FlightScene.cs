@@ -40,7 +40,8 @@ internal sealed class FlightScene(
     IPilotDrones? drones,
     IPilotCommandBursts? commandBursts = null,
     ICooperativeFleets? fleets = null,
-    Action<PilotNotification>? notify = null
+    Action<PilotNotification>? notify = null,
+    IPilotSpaceBoarding? spaceBoarding = null
 )
 {
     private const long GateArrivalWindow = FlightTravel.ArrivalDurationTicks * TimeSpan.TicksPerSecond;
@@ -60,11 +61,12 @@ internal sealed class FlightScene(
     private StaticSpaceObject[] _visibleAsteroids = [];
     private IReadOnlyList<StaticSpaceObject>? _asteroidSource;
     private IReadOnlyList<StaticSpaceObject> _objects = objects;
-    private (long Id, StaticSpaceObject? Target) _lastGlobalNavigationTarget;
+    private (long Id, StaticSpaceObject? Target) _lastFixedApproachTarget;
     private IReadOnlyList<StaticSpaceObject> _anomalies = [];
     private IReadOnlyList<StaticSpaceObject> _structures = [];
     private WreckContact[] _wrecks = [];
     private MissileContact[] _missiles = [];
+    private readonly Dictionary<long, MoonSurveyProbeBall> _moonSurveyProbes = [];
     private DoomsdayFieldContact[] _doomsdayFields = [];
 
     private FlightNpcScene Npcs => _npcScene ??= new(space, clock, encounters, effects, update, send);
@@ -79,7 +81,7 @@ internal sealed class FlightScene(
         {
             _objects = value;
             _asteroidSource = null;
-            _lastGlobalNavigationTarget = default;
+            _lastFixedApproachTarget = default;
         }
     }
     internal IReadOnlyList<NpcContact> VisibleNpcs => Npcs.Contacts;
@@ -155,6 +157,7 @@ internal sealed class FlightScene(
         _latestGateObservation = 0;
         _visibleAsteroids = [];
         ForgetMissiles();
+        _moonSurveyProbes.Clear();
         Npcs.Clear();
         _wrecks = [];
     }
@@ -172,6 +175,10 @@ internal sealed class FlightScene(
         if (space.FindTargetablePeer(context.Pilot.SystemId, context.EntityId, context.Position, id) is { } ship)
         {
             return new(id, ship.Pilot.ShipTypeId, ship.Pilot.Position!, ship.Pilot.Flight.ShipRadius);
+        }
+        if (FindVisibleVacantShip(context, id) is { } vacant)
+        {
+            return new(id, vacant.TypeId, vacant.Position, vacant.Flight.ShipRadius);
         }
         if (Npcs.Contacts.FirstOrDefault(n => n.Id == id && n.Warp is null && n.Role != NpcRole.Sentry) is { } npc)
         {
@@ -204,6 +211,11 @@ internal sealed class FlightScene(
             : null;
     }
 
+    private VacantShipContact? FindVisibleVacantShip(FlightSceneContext context, long id) =>
+        spaceBoarding is not null && context.Position is { } origin && _peers.Any(peer => peer.Pilot.ShipId == id)
+            ? spaceBoarding.Find(context.Pilot.SystemId, origin, id)
+            : null;
+
     internal PilotWeaponTarget? FindPilotWeaponTarget(FlightSceneContext context, long id) =>
         context.CanTarget
         && !space.TetherProtected(id)
@@ -230,6 +242,47 @@ internal sealed class FlightScene(
             : (missiles?.List(context.Pilot.SystemId) ?? [])
                 .Where(m => position.DistanceTo(m.Flight.Position) <= NpcEncounterDefinitions.VisibilityRange)
                 .ToArray();
+
+    internal int MoonSurveyCount => _moonSurveyProbes.Count;
+
+    internal void AddMoonSurveyProbe(DockedPilot pilot, MoonSurveyLaunch survey)
+    {
+        MoonSurveyProbeBall ball = new(survey, pilot.PilotId, pilot.CorpId, survey.Position);
+        int stamp = space.Stamp(clock);
+        var addition = Ballpark.AddMoonSurveyProbe(ball, stamp);
+        _moonSurveyProbes.Add(survey.Id, ball);
+        send(new(stamp, new DestinyCommand.AddBalls(addition)));
+    }
+
+    internal MoonSurveyLaunch[] TakeCompletedMoonSurveys(long now)
+    {
+        if (_moonSurveyProbes.Count == 0)
+        {
+            return [];
+        }
+        var completed = _moonSurveyProbes
+            .Values.Select(ball => ball.Survey)
+            .Where(survey => survey.ReadyAt <= now)
+            .OrderByDescending(survey => survey.Id)
+            .ToArray();
+        foreach (var survey in completed)
+        {
+            _moonSurveyProbes.Remove(survey.Id);
+            send(new(space.Stamp(clock), new DestinyCommand.RemoveBall(survey.Id, false)));
+        }
+        return completed;
+    }
+
+    private MoonSurveyProbeBall[] MoonSurveyProbes(long now) =>
+        _moonSurveyProbes
+            .Values.Where(ball => ball.Survey.ReadyAt > now)
+            .Select(ball =>
+            {
+                var motion = ball.Survey.Motion;
+                double seconds = Math.Max(0L, now - motion.StartedAt) / (double)TimeSpan.TicksPerSecond;
+                return ball with { Position = ball.Position + motion.Velocity * seconds };
+            })
+            .ToArray();
 
     internal void RefreshMissiles(FlightSceneContext context)
     {
@@ -278,17 +331,17 @@ internal sealed class FlightScene(
         _missiles = current;
     }
 
-    internal StaticSpaceObject? GlobalNavigationTarget(long id)
+    internal StaticSpaceObject? FixedApproachTarget(long id)
     {
         if (id is <= 0 or > int.MaxValue)
         {
             return null;
         }
-        if (_lastGlobalNavigationTarget.Id != id)
+        if (_lastFixedApproachTarget.Id != id)
         {
-            _lastGlobalNavigationTarget = (id, Objects.FirstOrDefault(body => body.Id == id && body.IsGlobal));
+            _lastFixedApproachTarget = (id, Objects.FirstOrDefault(body => body.Id == id && (body.IsGlobal || body.AgentId == id)));
         }
-        return _lastGlobalNavigationTarget.Target;
+        return _lastFixedApproachTarget.Target;
     }
 
     internal StaticSpaceObject? NavigationTarget(FlightSceneContext context, long id)
@@ -312,6 +365,19 @@ internal sealed class FlightScene(
                         checked((int)peer.Pilot.PilotId),
                         peer.Pilot.Position!,
                         peer.Pilot.Flight.ShipRadius
+                    )
+                    : null
+            )
+            ?? (
+                FindVisibleVacantShip(context, id) is { } vacant
+                    ? new StaticSpaceObject(
+                        id,
+                        vacant.TypeId,
+                        vacant.GroupId,
+                        vacant.CategoryId,
+                        0,
+                        vacant.Position,
+                        vacant.Flight.ShipRadius
                     )
                     : null
             )
@@ -401,6 +467,11 @@ internal sealed class FlightScene(
                 else
                 {
                     update(new DestinyCommand.OnSlimItemChange(wreck.Id, Ballpark.WreckSlim(wreck)));
+                    bool fixedInSpace = CargoContainerAnchorRules.IsFixed(wreck.AnchorState);
+                    if (fixedInSpace != CargoContainerAnchorRules.IsFixed(previous.AnchorState))
+                    {
+                        update(new DestinyCommand.SetBallFree(wreck.Id, !fixedInSpace));
+                    }
                     if (previous.Position != wreck.Position)
                     {
                         update(new DestinyCommand.SetBallPosition(wreck.Id, wreck.Position.X, wreck.Position.Y, wreck.Position.Z));
@@ -738,6 +809,7 @@ internal sealed class FlightScene(
         bool entering = _observingSince is null;
         _observingSince ??= now;
         PruneGateEvents(context.Pilot.SystemId, now);
+        peers = IncludeVacantShips(context, peers);
         _peers = peers;
         _peerOrderSequences.Clear();
         foreach (var peer in peers)
@@ -763,7 +835,7 @@ internal sealed class FlightScene(
                 _missiles,
                 Drones.Contacts
             )
-            : Ballpark.Snapshot(own, stamp, visible, peers, Npcs.Contacts, _wrecks, _missiles, Drones.Contacts) with
+            : Ballpark.Snapshot(own, stamp, visible, peers, Npcs.Contacts, _wrecks, _missiles, Drones.Contacts, MoonSurveyProbes(now)) with
             {
                 Boosts = commandBursts?.Incoming(own.Pilot.ShipId, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc()),
             };
@@ -799,6 +871,82 @@ internal sealed class FlightScene(
 
     private ShipContact[] Peers(FlightSceneContext context) => space.Peers(context.Pilot.SystemId, context.EntityId, context.Position);
 
+    private ShipContact[] IncludeVacantShips(FlightSceneContext context, ShipContact[] peers)
+    {
+        if (spaceBoarding is null || context.Position is not { } position)
+        {
+            return peers;
+        }
+        int stamp = space.Stamp(clock);
+        var vacant = spaceBoarding.List(context.Pilot.SystemId, position);
+        return vacant.Count == 0
+            ? peers
+            : peers
+                .Concat(
+                    vacant
+                        .Where(hull => hull.Id != context.EntityId)
+                        .Select(hull => ShipContact.FromVacant(hull, context.Pilot.SystemId, stamp))
+                )
+                .DistinctBy(ship => ship.Pilot.ShipId)
+                .ToArray();
+    }
+
+    internal void ApplySpaceBoarding(FlightSceneContext context, SpaceBoardingResult result, long departed, ShipContact arrival)
+    {
+        if (_peers.Any(ship => ship.Pilot.ShipId == arrival.Pilot.ShipId))
+        {
+            PresentOccupancy(context, arrival);
+        }
+        else
+        {
+            update(new DestinyCommand.AddBalls(Ballpark.AddShip(arrival, arrival.Stamp)));
+        }
+        _peerOrderSequences.Remove(arrival.Pilot.ShipId);
+        _peers = _peers.Where(ship => ship.Pilot.ShipId != arrival.Pilot.ShipId).ToArray();
+        if (result.Vacated is { } hull)
+        {
+            var vacancy = ShipContact.FromVacant(hull, arrival.Pilot.SystemId, arrival.Stamp);
+            PresentOccupancy(context, vacancy);
+            _peers = [.. _peers, vacancy];
+            _peerOrderSequences[departed] = 0;
+        }
+        else
+        {
+            update(new DestinyCommand.RemoveBall(departed, result.DestroyedDeparture));
+        }
+    }
+
+    private void PresentOccupancy(FlightSceneContext context, ShipContact ship)
+    {
+        long id = ship.Pilot.ShipId;
+        var flight = ship.Pilot.Flight;
+        void Send(DestinyCommand command) => send(new(ship.Stamp, command));
+        Send(new DestinyCommand.SetBallInteractive(id, !ship.Vacant));
+        if (ship.Warp is null && ship.Heading is null)
+        {
+            Send(new DestinyCommand.Stop(id));
+        }
+        Send(new DestinyCommand.OnSlimItemChange(id, new ShipSlimItem(ship)));
+        if (ship.Warp is not null)
+        {
+            // Use the existing warp resynchronization for a peer that already departed before this refresh.
+            Send(new DestinyCommand.AddBalls(Ballpark.AddShip(ship, ship.Stamp)));
+            return;
+        }
+        Send(new DestinyCommand.SetBallMass(id, flight.Mass));
+        Send(new DestinyCommand.SetBallAgility(id, flight.Agility));
+        Send(new DestinyCommand.SetMaxSpeed(id, flight.MaxSpeed));
+        CorrectPosition(id, ship.Pilot.Position!, ship.Velocity, ship.Stamp);
+        if (ship.Heading is not null || ship.AlignTo is not null)
+        {
+            ApplyCourse(context, ship.ForObserver());
+        }
+        if (ship.Health is { } health)
+        {
+            NotifyHealth(health);
+        }
+    }
+
     internal void NotifyPeerSelfDestructLoss(FlightSceneContext context, long shipId)
     {
         if (Array.Find(_peers, peer => peer.Pilot.ShipId == shipId) is { } peer && IsNearSelfDestruct(context, peer))
@@ -818,7 +966,7 @@ internal sealed class FlightScene(
         {
             ObserveGateArrival(arrival, now);
         }
-        var current = Peers(context);
+        var current = IncludeVacantShips(context, Peers(context));
         var previousById = _peers.ToDictionary(ship => ship.Pilot.ShipId);
         foreach (var departed in _peers.ExceptBy(current.Select(ship => ship.Pilot.ShipId), ship => ship.Pilot.ShipId))
         {
@@ -863,6 +1011,12 @@ internal sealed class FlightScene(
             ObserveGateArrival(ship, now);
             ObserveGateDeparture(ship, now);
             effects.Replay(ship, previous);
+            if (ship.Vacant != previous.Vacant || ship.Pilot.PilotId != previous.Pilot.PilotId)
+            {
+                PresentOccupancy(context, ship);
+                _peerOrderSequences[ship.Pilot.ShipId] = space.ReadOrders(ship.Pilot.ShipId).Sequence;
+                continue;
+            }
             bool selfDestructChanged = ship.SelfDestructTime != previous.SelfDestructTime;
             if (selfDestructChanged && IsNearSelfDestruct(context, ship))
             {

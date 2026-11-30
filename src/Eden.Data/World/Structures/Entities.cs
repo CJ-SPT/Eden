@@ -66,6 +66,7 @@ public sealed class SavedMoonExtraction
     public long AutoFractureAt { get; set; }
     public long? FracturedAt { get; set; }
     public long? FieldExpiresAt { get; set; }
+    public long? CalendarEventId { get; set; }
     public bool Ended { get; set; }
     public string Composition { get; set; } = "";
 }

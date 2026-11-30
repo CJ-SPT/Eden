@@ -106,6 +106,8 @@ public enum FittingSkill
 
 public enum DogmaEffect
 {
+    AnchorDrop = 649,
+    AnchorLift = 650,
     CynosuralGeneration = 2857,
     CloneJumpAccepting = 2858,
     FighterTackle = 6464,

@@ -207,8 +207,7 @@ internal sealed partial class PilotAmmunitionStore
                     && attributes.GetValueOrDefault(DogmaAttributeId.ChargeGroup1) == chargeGroup
             : CommandBurstRules.IsCharge(chargeGroup) ? CommandBurstRules.Compatible(moduleGroup, chargeGroup, attributes)
             : chargeGroup is ProbeScanRules.ProbeGroup or (int)HoldCargoGroup.SurveyProbe
-                ? attributes.GetValueOrDefault(DogmaAttributeId.ChargeGroup1) == chargeGroup
-                    && ProbeCatalog.Compatible(attributes, chargeAttributes)
+                ? ProbeCatalog.Compatible(moduleGroup, chargeGroup, attributes, chargeAttributes)
             : AncillaryRepairRules.Kind(moduleGroup) is { } ancillary
                 ? AncillaryRepairRules.Compatible(ancillary, chargeGroup, attributes, chargeAttributes)
             : RemoteRepairRules.AncillaryKind(moduleGroup) is { } remoteAncillary

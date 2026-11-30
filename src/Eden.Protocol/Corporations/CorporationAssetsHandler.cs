@@ -48,9 +48,7 @@ internal sealed class CorporationAssetsHandler(ICorporationStorage storage, IPil
                 );
                 return BlueRead.Text(searchSelector) switch
                 {
-                    Offices => new CorporationAssetSearchReply(
-                        storage.SearchOfficeAssets(actor, search).Select(station => (long)station).ToArray()
-                    ),
+                    Offices => new CorporationAssetSearchReply(storage.SearchOfficeAssets(actor, search)),
                     Deliveries => new CorporationAssetSearchReply(
                         storage
                             .DeliveryAssetLocations(actor, context.Pilot.CorpId, search)
@@ -77,7 +75,7 @@ internal sealed class CorporationAssetsHandler(ICorporationStorage storage, IPil
                 switch (BlueRead.Text(selector))
                 {
                     case Offices:
-                        storage.Assets(actor, (int)corporation, context.Pilot.NpcStationId);
+                        storage.Assets(actor, (int)corporation, context.Pilot.DockedLocationId);
                         var offices = storage.Offices(actor);
                         return new CorporationOfficeAssetsReply(
                             offices
@@ -99,15 +97,17 @@ internal sealed class CorporationAssetsHandler(ICorporationStorage storage, IPil
                         safety.CorporationWraps(actor, (int)corporation, location).Select(AssetWrapRow).ToArray()
                     );
                 }
-                if (location <= int.MaxValue)
+                if (bucket == Offices)
                 {
-                    var items = bucket switch
-                    {
-                        Offices => storage.Assets(actor, (int)corporation, (int)location),
-                        Deliveries => storage.DeliveryAssets(actor, (int)corporation, (int)location),
-                        _ => throw new InvalidDataException("Choose office assets, Market Deliveries, or Asset Safety."),
-                    };
-                    return new CorporationAssetDetailsReply(items.Select(InventoryRow.From).ToArray());
+                    return new CorporationAssetDetailsReply(
+                        storage.Assets(actor, (int)corporation, location).Select(InventoryRow.From).ToArray()
+                    );
+                }
+                if (bucket == Deliveries && location <= int.MaxValue)
+                {
+                    return new CorporationAssetDetailsReply(
+                        storage.DeliveryAssets(actor, (int)corporation, (int)location).Select(InventoryRow.From).ToArray()
+                    );
                 }
             }
             throw new InvalidDataException("Choose office assets, Market Deliveries, or Asset Safety.");

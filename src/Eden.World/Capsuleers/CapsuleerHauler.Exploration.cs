@@ -230,7 +230,7 @@ internal sealed partial class CapsuleerHauler
         {
             return;
         }
-        var results = PilotProbeScanningStore.Complete(world, catalog, pilotId, pending, Now);
+        var results = PilotProbeScanningStore.Complete(world, catalog, pilotId, pending, Now).Signatures;
         var candidate = results
             .Where(result =>
                 (exploration.SignalId == 0 || result.Site.Id == exploration.SignalId)

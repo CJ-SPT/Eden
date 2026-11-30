@@ -53,7 +53,9 @@ internal sealed partial class FlightSession(
     Eden.Gameplay.Sovereignty.IPilotEntosis? entosis = null,
     IMilitiaComplexes? complexes = null,
     IPilotCapitalTravel? capital = null,
-    Eden.Gameplay.Structures.IPilotTethering? tethering = null
+    Eden.Gameplay.Structures.IPilotTethering? tethering = null,
+    IPilotSpaceBoarding? spaceBoarding = null,
+    IPilotProbeScanning? probes = null
 ) : IDisposable
 {
     private readonly IPilotCapitalTravel? capitalTravel = capital;
@@ -137,7 +139,8 @@ internal sealed partial class FlightSession(
             drones,
             commandBursts,
             fleets,
-            NotificationsBeforeFlight.Add
+            NotificationsBeforeFlight.Add,
+            spaceBoarding
         );
     private FlightSceneContext SceneContext => new(Pilot, InBallpark || Pilot.InStructure, CanTarget, _simulatedStamp, _structureObserver);
     private long? _controlledStructureId;
@@ -189,6 +192,10 @@ internal sealed partial class FlightSession(
     internal bool GateCloaked => SpatialStatus.GateCloaked(clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
     public bool Cloaked => ModuleCloaked || GateCloaked;
     public SpacePosition Heading => _navigation.Direction ?? _navigation.LastHeading;
+
+    internal SpacePosition HeadingOf(long shipId) =>
+        shipId == Pilot.ShipId ? Heading : space.MotionHeading(Pilot.SystemId, shipId) ?? SpacePosition.Zero;
+
     private SpatialActivation? _microJump;
     public bool MicroJumpSpooling => _microJump is not null;
     public bool CanTarget =>
@@ -383,10 +390,17 @@ internal sealed partial class FlightSession(
 
     public void RefreshMissiles() => Scene.RefreshMissiles(SceneContext);
 
+    internal int MoonSurveyCount => Scene.MoonSurveyCount;
+
+    internal void AddMoonSurveyProbe(MoonSurveyLaunch survey) => Scene.AddMoonSurveyProbe(Pilot, survey);
+
+    internal MoonSurveyLaunch[] TakeCompletedMoonSurveys(long now) =>
+        InBallpark && Pilot.Position is not null ? Scene.TakeCompletedMoonSurveys(now) : [];
+
     private StaticSpaceObject? NavigationTarget(long id) => Scene.NavigationTarget(SceneContext, id);
 
-    // Global celestials can have a nearby surface even when their center is outside the local tracking range.
-    private StaticSpaceObject? ApproachTarget(long id) => Scene.GlobalNavigationTarget(id) ?? NavigationTarget(id);
+    // Global celestials and fixed agents use the bookmark surface range, which can exceed local target tracking range.
+    private StaticSpaceObject? ApproachTarget(long id) => Scene.FixedApproachTarget(id) ?? NavigationTarget(id);
 
     public void RefreshWrecks() => Scene.RefreshWrecks(SceneContext);
 
@@ -407,16 +421,20 @@ internal sealed partial class FlightSession(
         space.Leave(Pilot.ShipId);
     }
 
-    public void ReplaceDestroyedShip(DockedPilot capsule, IReadOnlyList<StaticSpaceObject>? destination = null)
+    public void ReplaceDestroyedShip(
+        DockedPilot replacement,
+        IReadOnlyList<StaticSpaceObject>? destination = null,
+        IReadOnlyList<InventoryItem>? items = null
+    )
     {
         long destroyed = Pilot.ShipId;
         Scene.StopNpcWeapons(destroyed);
-        Pilot = capsule;
-        ModuleEffects.AdoptHull(capsule.Flight);
+        Pilot = replacement;
+        ModuleEffects.AdoptHull(replacement.Flight, items ?? []);
         _navigation.AdoptHull();
         Scene.ForgetMissiles();
         _destroying = false;
-        if (capsule.Position is null)
+        if (replacement.Position is null)
         {
             // A dead pod has no replacement ego in this ballpark. The session
             // delta loads the home station after the old pod's terminal removal.
@@ -428,8 +446,7 @@ internal sealed partial class FlightSession(
             _travel.Reset();
             return;
         }
-        // The client can adopt an already loaded capsule as ego during the ship
-        // session delta. Keep the old hull until the capsule ball has arrived.
+        // Load the new ego before removing the old hull so the client can adopt it during the session change.
         var contact = CreateContact();
         Update(new DestinyCommand.AddBalls(Ballpark.AddShip(contact, Stamp)));
         Update(new DestinyCommand.RemoveBall(destroyed, true));
@@ -955,15 +972,27 @@ internal sealed partial class FlightSession(
 
     public void PrepareDisconnect()
     {
-        if (!_disconnecting && crimewatch is not null)
+        if (_disconnecting)
         {
-            crimewatch.Disconnect(Pilot.PilotId, Pilot.ShipId);
-            _disconnecting = true;
+            return;
+        }
+        try
+        {
+            SettleProbeExpiries();
+        }
+        finally
+        {
+            if (crimewatch is not null)
+            {
+                crimewatch.Disconnect(Pilot.PilotId, Pilot.ShipId);
+                _disconnecting = true;
+            }
         }
     }
 
     internal bool TryCompleteSafeLogoff(SharedTargetLocks.ActivityWatch targeting, Func<bool> eligible)
     {
+        SettleProbeExpiries();
         if (!space.TryCompleteSafeLogoff(Pilot, _connectionId, targeting, eligible))
         {
             return false;
@@ -972,6 +1001,14 @@ internal sealed partial class FlightSession(
         _disconnecting = true;
         InBallpark = false;
         return true;
+    }
+
+    private void SettleProbeExpiries()
+    {
+        if (Pilot.Position is not null)
+        {
+            probes?.SettleDue(Pilot.PilotId, Pilot.SystemId, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
+        }
     }
 
     public void Relocate(DockedPilot destination, IReadOnlyList<StaticSpaceObject> destinationObjects)
@@ -1837,9 +1874,16 @@ internal sealed partial class FlightSession(
             return new PilotCallResult.Failure("Enter space before approaching a bookmark.");
         }
         var target = bookmark.ItemId is long item ? ApproachTarget(item) : null;
-        double distance = target is null
-            ? position.DistanceTo(bookmark.Position)
-            : position.DistanceTo(target.Position) - target.Radius - Pilot.Flight.ShipRadius;
+        var destination = target?.Position ?? bookmark.Position;
+        if (destination is null)
+        {
+            return new PilotCallResult.Failure("This bookmark's target is no longer available.");
+        }
+        double distance = position.DistanceTo(destination);
+        if (target is not null)
+        {
+            distance = distance - target.Radius - Pilot.Flight.ShipRadius;
+        }
         if (distance >= BookmarkRules.MaximumApproachDistance)
         {
             return new PilotCallResult.Failure("This bookmark is too far away to approach.");
@@ -1848,7 +1892,7 @@ internal sealed partial class FlightSession(
         {
             return Follow(target, 0, orbit: false);
         }
-        return GoToPoint(position, bookmark.Position);
+        return GoToPoint(position, destination);
     }
 
     private PilotCallResult GoToPoint(SpacePosition origin, SpacePosition point)

@@ -46,41 +46,68 @@ internal sealed partial class PilotCapitalTravelStore
     {
         if (itemIds.Count is 0 or > 16 || itemIds.Distinct().Count() != itemIds.Count || !double.IsFinite(heading.Length))
         {
-            throw new InvalidDataException("Choose distinct cynosural deployables in your cargo.");
+            throw new InvalidDataException("Choose distinct items to launch from your active ship.");
         }
         using var world = Live.Economy.Begin(new(pilots: [pilotId], ships: [shipId]));
         using CatalogDbContext catalog = new(database.CatalogPath);
         var pilot = ActivePilot(world, pilotId, shipId);
         long now = Now;
-        RequireReady(world, catalog, pilot, now);
+        var items = world.Set<OwnedItem>();
+        var requested = itemIds
+            .Select(id =>
+                items.Find(id) is { Quantity: > 0 } item && item.OwnerId == pilotId && item.LocationId == shipId
+                    ? item
+                    : throw new InvalidDataException("Choose eligible items from your active ship.")
+            )
+            .ToArray();
+        bool hasMobile = requested.Any(item => IsMobileDeployable(item.TypeId));
+        if (hasMobile)
+        {
+            RequireReady(world, catalog, pilot, now);
+        }
+        else
+        {
+            world.RequireUncloaked(shipId);
+            RequirePostJumpReady(world, shipId, now);
+        }
         RequireLiving(world, pilot, PilotFittingStore.ShipAttributes(world, catalog, pilot), now);
         var saved = pilot.ActiveShip.Position!;
         int system = saved.SystemId ?? catalog.RequireStation(pilot.ActiveShip.StationId).SolarSystemId;
-        var space =
-            catalog.Read(CatalogData.Client.Systems, system)
-            ?? throw new InvalidDataException("Deploy in a solar system with known security.");
+        var space = hasMobile ? catalog.Read(CatalogData.Client.Systems, system) : null;
         var origin = new SpacePosition(saved.X, saved.Y, saved.Z);
         var direction = heading.Length > 0 ? heading.Unit : new(1, 0, 0);
-        long fleet = fleets.Identity(pilotId)?.FleetId ?? 0;
-        var existing = MobileRows(world, system, now).ToList();
-        var geometry = SystemObjects.Geometry(catalog, system);
+        long fleet = hasMobile ? fleets.Identity(pilotId)?.FleetId ?? 0 : 0;
+        var existing = hasMobile ? MobileRows(world, system, now).ToList() : [];
+        var geometry = hasMobile ? SystemObjects.Geometry(catalog, system) : [];
         Dictionary<long, long> launched = [];
         List<InventoryChange> changes = [];
-        world.RemoveRange(world.Filter<SavedCynoDeployable>(row => row.ExpiresAt <= now).ToArray());
-        foreach (long id in itemIds)
+        bool hasCargoContainers = false;
+        if (hasMobile)
         {
-            if (
-                world.Set<OwnedItem>().Find(id) is not { Quantity: > 0 } item
-                || item.OwnerId != pilotId
-                || item.LocationId != shipId
-                || item.FlagId != (int)InventoryFlag.Cargo
-                || item.TypeId != CapitalTravelRules.MobileInhibitor && MobileFieldType(item.TypeId) is null
-            )
+            if (space is null)
+            {
+                throw new InvalidDataException("Deploy in a solar system with known security.");
+            }
+            world.RemoveRange(world.Filter<SavedCynoDeployable>(row => row.ExpiresAt <= now).ToArray());
+        }
+        foreach (var item in requested)
+        {
+            if (!IsMobileDeployable(item.TypeId))
+            {
+                var deployedContainer =
+                    CargoContainerDeployment.LaunchFromShip(world, catalog, pilot, item, heading, now)
+                    ?? throw new InvalidDataException("Choose a launchable cargo container from your active ship.");
+                launched.Add(item.Id, deployedContainer[^1].Item.Id);
+                changes.AddRange(deployedContainer);
+                hasCargoContainers = true;
+                continue;
+            }
+            if (item.FlagId != (int)InventoryFlag.Cargo)
             {
                 throw new InvalidDataException("Choose a supported mobile cynosural deployable from your active ship's cargo.");
             }
             var profile = catalog.Definition(s_mobileProfiles, item.TypeId);
-            if (space.SecurityStatus is not double security || security > profile.MaximumSecurity)
+            if (space?.SecurityStatus is not double security || security > profile.MaximumSecurity)
             {
                 throw new InvalidDataException("This deployable requires eligible low-security or null-security space.");
             }
@@ -127,12 +154,15 @@ internal sealed partial class PilotCapitalTravelStore
             };
             world.Add(deployed);
             existing.Add(deployed);
-            launched.Add(id, deployed.Id);
+            launched.Add(item.Id, deployed.Id);
             changes.AddRange(SpendFuel(world, catalog, [item], 1));
         }
         world.Commit();
-        return new(launched, changes);
+        return new(launched, changes, hasCargoContainers);
     }
+
+    private static bool IsMobileDeployable(int typeId) =>
+        typeId == CapitalTravelRules.MobileInhibitor || MobileFieldType(typeId) is not null;
 
     public IReadOnlyList<StaticSpaceObject> Deployables(int systemId)
     {

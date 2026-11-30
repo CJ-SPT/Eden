@@ -29,7 +29,7 @@ internal sealed partial class FlightSession
             && position.DistanceTo(body.Position) <= MilitiaComplexRules.CaptureRange
         );
 
-    internal bool HasCloakObstacle()
+    internal bool HasCloakObstacle(bool includeVacantShips)
     {
         if (Pilot.Position is not { } own)
         {
@@ -45,6 +45,8 @@ internal sealed partial class FlightSession
                 )
             )
             || space.Peers(Pilot).Any(p => Near(p.Pilot.Position!, p.Pilot.Flight.ShipRadius))
+            || includeVacantShips
+                && spaceBoarding?.HasNearby(Pilot.SystemId, own, Pilot.Flight.ShipRadius, SpatialModuleRules.DecloakDistance) == true
             || VisibleNpcs.Any(n => Near(n.Position, n.Radius))
             || VisibleWrecks.Any(w => Near(w.Position, w.Radius))
             || VisibleDrones.Any(d => Near(d.Position, d.Profile.Radius));

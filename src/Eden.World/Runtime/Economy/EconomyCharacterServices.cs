@@ -25,14 +25,14 @@ internal sealed record EconomySavedHomeStationPayment(
 internal sealed record EconomySavedJumpClonePayment(
     long Id,
     long PilotId,
-    int StationId,
+    long StationId,
     long OperatorId,
     JumpClonePaymentKind Kind,
     long AmountCents,
     long BalanceCents,
     long Time,
     long CloneId,
-    int? DestinationStationId,
+    long? DestinationStationId,
     long? OldShipId,
     long? NewShipId
 );
@@ -157,14 +157,14 @@ internal sealed partial class ResidentEconomy
                     new(
                         reader.GetInt64(1),
                         reader.GetInt64(2),
-                        reader.GetInt32(3),
+                        reader.GetInt64(3),
                         reader.GetInt64(4),
                         (JumpClonePaymentKind)reader.GetInt32(5),
                         reader.GetInt64(6),
                         reader.GetInt64(7),
                         reader.GetInt64(8),
                         reader.GetInt64(9),
-                        reader.IsDBNull(10) ? null : reader.GetInt32(10),
+                        reader.IsDBNull(10) ? null : reader.GetInt64(10),
                         reader.IsDBNull(11) ? null : reader.GetInt64(11),
                         reader.IsDBNull(12) ? null : reader.GetInt64(12)
                     ),

@@ -8,6 +8,8 @@ public abstract record FlightCommand
 
     public sealed record WarpToScan(string TargetId, double Range) : FlightCommand;
 
+    public sealed record WarpToCombatProbeContact(long ItemId, double Range) : FlightCommand;
+
     public sealed record WarpToEscalation(long InstanceId, double Range) : FlightCommand;
 
     public sealed record WarpTo(long TargetId, double Range) : FlightCommand;
@@ -36,7 +38,7 @@ public abstract record FlightCommand
 
     public sealed record GoToBookmark(long BookmarkId) : FlightCommand;
 
-    public sealed record ApproachBookmark(long? ItemId, SpacePosition Position) : FlightCommand;
+    public sealed record ApproachBookmark(long? ItemId, SpacePosition? Position) : FlightCommand;
 
     public sealed record AutopilotWarp(long TargetId) : FlightCommand;
 

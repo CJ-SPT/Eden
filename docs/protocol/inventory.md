@@ -8,6 +8,13 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Anchoring secure cargo containers](#anchoring-secure-cargo-containers)
+- [Launching reusable cargo containers from a ship](#launching-reusable-cargo-containers-from-a-ship)
+- [Releasing reusable cargo containers from space loot](#releasing-reusable-cargo-containers-from-space-loot)
+- [Launching assembled ships from wrecks and loot containers](#launching-assembled-ships-from-wrecks-and-loot-containers)
+- [Launching packaged ships from wrecks and Upwell hangar containers](#launching-packaged-ships-from-wrecks-and-upwell-hangar-containers)
+- [Recovering vacant hulls into a Ship Maintenance Bay](#recovering-vacant-hulls-into-a-ship-maintenance-bay)
+- [In-space ejection and boarding](#in-space-ejection-and-boarding)
 - [Native dockable item, fitted-module and recovery fee reads](#native-dockable-item-fitted-module-and-recovery-fee-reads)
 - [Ship insurance cancellation deadline](#ship-insurance-cancellation-deadline)
 - [Corporation Market Delivery withdrawal](#corporation-market-delivery-withdrawal)
@@ -43,6 +50,339 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Venture ownership, boarding and mining holds](#venture-ownership-boarding-and-mining-holds)
 - [Native recovery corvettes, November 2, 2026](#native-recovery-corvettes-november-2-2026)
 - [Inventory refresh during capsule adoption, November 2, 2026](#inventory-refresh-during-capsule-adoption-november-2-2026)
+
+## Anchoring secure cargo containers
+
+The owner of a deployed secure or audit-log container can use **Anchor** and **Unanchor** with the catalog's
+required Anchoring skill. The active ship must be within 5 km of the container's surface in a system with
+displayed security of 0.7 or lower. Both operations use the type's anchoring delay. Schema 249 preserves the
+transition and its deadline across restart. The container retains its item ID, contents, and access settings.
+Scoop becomes available when unanchoring finishes.
+
+The anchor deadline starts a 30-day lifetime. Opening the container with valid access or changing its contents
+renews that lifetime. Unanchoring restores expiry at the next 11:00 UTC downtime boundary. Eden settles a
+started transition before applying its new expiry, including across downtime, and calculates from the saved
+deadline even if the system is observed later.
+[CCP cargo container cleanup](https://www.eveonline.com/news/view/the-dustmen-take-to-space) ·
+[EVE University Anchoring](https://wiki.eveuniversity.org/Anchoring)
+
+Build **3662168** `menusvc.py:1840–1844,2465–2476` (`8cfb42a501b7`) calls bound
+`dogmaIM.Activate(itemID, effectID)` with numeric `anchorDrop` 649 or `anchorLift` 650
+(`dogma/const.py:1432–1434`, `ba6893eca3a0`). `celestialCheckers.py:488–499,1660–1671,1833–1838,2098–2112`
+(`790de9513e6a`) checks the ball's free flag and the configuration range. The reply is integer `1`.
+The installed catalog has Anchoring I and both effects on the secure and deployable audit-log types.
+Dogma attribute `556` defaults to 60,000 ms and accepts a per-type override.
+The secure container slim has integer `isAnchored`. The server sends `SetBallFree(itemID, 0|1)` when
+the ball changes between fixed and free. During anchoring it remains free on the client, and during
+unanchoring it remains fixed. The server rejects scoop throughout either transition.
+Carbon Destiny clears velocity when a free ball becomes fixed and updates the existing ball in place.
+[Carbon Destiny Ballpark.cpp at 27ee40b](https://github.com/carbonengine/destiny/blob/27ee40b38a563d29054b32f64c3ebc87fabaec1f/src/Ballpark.cpp#L4509)
+
+EVE.js **261108.1** `moduleOperation.js:1751–1770,3045–3050,3287–3306` (`c27f281deb63`) and
+`cargoContainerRuntime.js:1313–1584` (`a12a6c60e5fb`) supply the operation and lifecycle reference.
+The pinned 5 km configuration range takes precedence over the reference's reused 2,500-metre cargo
+range check. `destiny/index.js:792–808` (`ce1c167978fe`) and `scene/presentation.js:182–209`
+(`b65530e20944`) supply the slim field and the freedom update. `invBrokerService.js:6747–6793`
+(`8cec4112de1b`) refreshes the lifetime after inventory changes.
+
+**Automated validation.** The exact `Test-Feature.ps1` filter passed three cases in 14.23 seconds after a
+9.43-second build. It selected `SecureContainerAnchoringSettlesAcrossRestartAndUnanchoringRestoresScoop`,
+`BoundDogmaAnchorEffectsChangeSlimAndBallFreedomInPlace`, and
+`Version248DeployedCargoContainerKeepsItsExpiryWhenAnchoringColumnsAreAdded`. The cases cover the
+native call, the rigid snapshot, a transition across downtime and restart, expiry renewal, scoop, and migration.
+
+The solution built in 1.46 seconds with zero warnings or errors. The affected filter passed 136 cases
+in 87.09 seconds. It selected `Loot.JettisonTests`, `Loot.WreckTests`, `Inventory.CargoContainerAssemblyTests`,
+`Industry.IndustryContainerTests`, `Persistence.WorldMigrationTests`, `Flight.MissileBallparkTests`, and the
+native Bastion activation case. Both Python suites, the catalog access policy, scoped formatting, line-width
+and protocol link checks passed. `Format.ps1 -Check` flagged six ignored NuGet XML files under `.artifacts`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Anchor a personal secure container in a 0.7 or lower system. Check that the
+anchor icon and scoop menu change at the end of each transition. Unanchor and scoop the original container.
+
+## Launching reusable cargo containers from a ship
+
+**Launch for Self** deploys a standard, freight, secure or audit-log cargo container from the active ship in
+ordinary space. Assembled containers keep their item ID, settings and contents. A packaged stack assembles one
+unit in space and leaves the remainder in the hold. A single packaged unit keeps its item ID. The container
+starts at rest 275 metres beyond the ship's radius in the direction it faces. It uses Eden's existing deployed
+container access, scoop and 11:00 UTC downtime expiry rules. [Anchoring secure cargo containers](#anchoring-secure-cargo-containers)
+covers the operations available after deploying an eligible container.
+
+The build **3662168** standard and freight menu routes to bound `ship.Jettison([itemID, ...])`. The first reply
+list contains the original IDs sent into a disposable jetcan. The second contains the original IDs launched
+as standalone containers. A jetcan cooldown still blocks loose cargo and allows standalone launches in the
+same request. The anchorable container menu sends `ship.Drop([(itemID, 1), ...], charID, false)` and receives
+a map from each source ID to its deployed ID. Both calls stage inventory changes and add the resulting
+container to the current scene. Personal launches can proceed while a ship mode restricts capital travel.
+Drop requests that include mobile cynosural equipment still apply capital readiness to the batch.
+
+Pinned sources include `itemCheckers.py:456–485` (`a64c492cf41d`), `menusvc.py:351–364,3450–3452` (`8cfb42a501b7`),
+`invItemFunctions.py:57–73` (`600516591b4a`) and `eveMisc.py:14–49` (`0ba813aa768e`). EVE.js **261108.1**
+`jettisonRuntime.js:688–763` (`232f8811b55a`), `cargoContainerRuntime.js:1719–1910` (`a12a6c60e5fb`),
+`orbitalLaunchRuntime.js:552–593` (`b13a375822ca`) and `shipService.js:1539–1569,1614–1628` (`c34c3573c11c`)
+show the two response shapes and the one-unit deployment. The unanchored lifetime follows the EVE.js
+reference. Current UniWiki guidance describes different persistence for standard containers.
+[EVE University on reusable containers](https://wiki.eveuniversity.org/Containers)
+
+**Automated validation.** The exact `Test-Feature.ps1` filter ran five cases in 13.84 seconds after a
+22.31-second build. It selected `JettisonDeploysReusableContainersIndependentlyOfTheJetcanCooldown`,
+`DropDeploysReusableContainerOnlyFromTheActorsOwnActiveCargo`,
+`BoundJettisonReportsTheOriginalContainerStackDuringLooseCargoCooldown` and
+`BoundDropMapsASecureFleetHangarStackToTheDeployedContainer`. The cases cover both native replies, in-grid
+updates, mixed cooldown handling, invalid sources and restart recovery.
+
+The solution built in 1.15 seconds with zero warnings or errors. The affected filter passed 96 cases in
+47.76 seconds. It selected `Loot.JettisonTests`, `Loot.WreckTests`, `Inventory.CargoContainerAssemblyTests`,
+the four mobile launch cases in `Flight.CapitalTravelTests` and
+`MiningTests.AutoMiningJettisonSplitsOnlyHarvestedCargoAndPersistsTheSharedCooldown`. Both Python suites,
+the catalog access policy, scoped formatting, line-width and protocol link checks passed. The root
+`Format.ps1 -Check` flagged six ignored NuGet XML files under `.artifacts`.
+
+The follow-up exact filter `DropLaunchesPersonalContainersWhileEntosisStillBlocksMobileCynos` passed in
+14.38 seconds after a 43.21-second build. It verifies that the active Entosis cycle rejects a mobile
+inhibitor drop, allows personal container launch and remains active afterward. The solution built in
+0.89 seconds with zero warnings or errors. The `Loot.JettisonTests` and `Flight.CapitalTravelTests` filter
+passed 122 cases in 116.84 seconds. The market acquisition case skipped because its captured market fixture
+was unavailable.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Launch a standard container and a secure container from the native
+**Launch for Self** menus and scoop both back into cargo.
+
+## Releasing reusable cargo containers from space loot
+
+**Launch from Container** releases an assembled reusable cargo container from a nearby cargo drop or ejected
+Upwell Hangar Container. The container appears separately on grid with the same item ID, name, owners, contents
+and access settings. It starts at rest 275 metres beyond the source radius. Launch uses the source's loot rights,
+safety and 2,500-metre centre range. Removing the last item from a disposable jetcan also clears that jetcan.
+
+Pilots can open the released container and move cargo within normal interaction range. Taking from ordinary or
+freight containers applies loot rights. Secure and audit-log containers use their configured access and lock rules.
+Scoop moves the assembled container to cargo or an eligible fleet hangar. It uses assembled volume and the normal
+loot checks, and moves the same container and contents to the scooping pilot's ownership. Eden retains configured
+general passwords for secure container access and scoop while deployed. Schema 248 keeps the deployment across a
+checkpoint and restart. Unanchored releases expire at the next 11:00 UTC cluster downtime boundary.
+
+Build **3662168** `itemCheckers.py:420–427,488–493` (`a64c492cf41d`) and `menusvc.py:3477–3478` (`8cfb42a501b7`)
+route the singleton menu to `eject.LaunchShipOrContainerFromWreckOrContainer(sourceID, itemID)` through
+`invItemFunctions.py:43–54` (`600516591b4a`). `menusvc.py:3244–3300` sends bound `ship.Scoop(itemID[, password])`
+or `ScoopToFleetHangar(itemID)`. `invControllers.py:1273–1301` uses ordinary bound container inventory.
+EVE.js **261108.1** `ejectRuntime.js:684–918` (`5805cc0e7764`) resolves release. `cargoContainerRuntime.js:1073–1156,1974–2150`
+(`a12a6c60e5fb`) supplies scoop and custody checks, and `inventorySpaceEntity.js:231–250` (`b55fcd5a1585`) sets the
+unanchored expiry if missing. [Launching reusable cargo containers from a ship](#launching-reusable-cargo-containers-from-a-ship)
+records the cargo-hold routes.
+[CCP on cargo ownership and safety](https://support.eveonline.com/hc/en-us/articles/115000597345-Container-and-Wreck-Ownership) ·
+[EVE University on reusable containers](https://wiki.eveuniversity.org/Containers)
+
+**Automated validation.** `Test-Feature.ps1` passed six exact cases in 22.03 seconds after a 31.30-second build.
+`ReusableLootContainerLaunchOpenAndScoopPreserveIdentityAcrossCheckpoint` covers secure access, source and scoop
+safety, identity, ownership and contents through restart. `ReleasedCargoContainerOpensAndScoopsWithItsOriginalIdentity`
+checks the native call, scene addition and removal, inventory binding and item notification. The two deployed
+container tests cover mixed-owner cargo, abandonment, and the exact expiry boundary through durable cleanup.
+
+The solution built in 6.55 seconds with zero warnings or errors. The affected filter passed 189 cases in
+162.21 seconds. It selected `Loot.WreckTests`, `Loot.JettisonTests`, `Inventory.CargoContainerAssemblyTests`,
+`Industry.IndustryContainerTests`, `Combat.DroneRecoveryTests`, `Persistence.ShipStorageTests`,
+`Persistence.WorldMigrationTests` and `Structures.AssetSafetyTests`. Both Python suites, the catalog access
+policy and scoped formatting passed. `Format.ps1 -Check` flagged six ignored NuGet XML files under `.artifacts`.
+The full .NET suite was not run.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Release a named reusable container from space loot, open it on grid and scoop it
+back into cargo. Verify that the name and contents are retained.
+
+## Launching assembled ships from wrecks and loot containers
+
+The native **Launch Ship** command releases an assembled hull directly from a wreck, a salvaged wreck's cargo
+container or public structure loot. The pilot must be in ordinary space within 2,500 metres of the source's
+centre, measured from the active ship's centre. A tractored wreck uses its current position. The original ship
+enters space at rest 275 metres beyond the source's radius and becomes boardable. Its owner, fittings, cargo,
+damage and insurance stay with the hull. Nearby pilots see the vacant ship and the launcher's active ship stays
+the same. The source keeps its existing salvage and expiry rules.
+
+Releasing a hull applies the same loot rights and safety checks as taking from the source. When the action counts
+as theft, the suspect timer and hull release commit together. The launch sends Python None and a normal inventory
+change after the ball appears. A well-formed call refused by the loot rules also returns None.
+
+Build **3662168** `menusvc.py:456–460,3472–3478` (`8cfb42a501b7`) and `invItemFunctions.py:43–54`
+(`600516591b4a`) send the direct `eject.LaunchShipOrContainerFromWreckOrContainer(sourceID, itemID)` call and
+check `ShipInWarp`. `itemCheckers.py:495–523` (`a64c492cf41d`) selects the ship menu. EVE.js **261108.1**
+`ejectService.js:16–29` (`d4a82e58e71c`) returns None. `ejectRuntime.js:684–918` (`5805cc0e7764`) supplies the
+centre-distance, source access and theft rules, plus the stationary launch at lines 143–167. Eden uses the default
+launch heading for wrecks and loot containers. See [launching packaged ships](#launching-packaged-ships-from-wrecks-and-upwell-hangar-containers).
+[CCP's container and wreck ownership rules](https://support.eveonline.com/hc/en-us/articles/115000597345-Container-and-Wreck-Ownership) ·
+[EVE University on looting wrecks](https://wiki.eveuniversity.org/Salvage#Looting_wrecks)
+
+**Automated validation.** `Test-Feature.ps1` passed four exact cases in 29.99 seconds after a 16.30-second build.
+`WreckLaunchPreservesFittedHullOwnershipAndMotionAcrossCheckpoint` covers an Orca loss, the range boundary,
+duplicate rejection, retained fittings and damage, and foreign launch with and without full safety.
+`PublicStructureLootLaunchAcceptsFullSafetyAndRetainsTheHullOwner` verifies public loot and source emptiness.
+`LaunchFromWreckKeepsForeignHullOwnerAndRefreshesTheGrid` checks the direct reply, the vacant ball, the wreck's
+empty state and the ordinary inventory change.
+
+The solution built in 21.46 seconds with zero warnings or errors. The affected filter passed 150 cases in
+130.78 seconds. It included `Loot.WreckTests`, `Loot.PublicLootCreationTests`, `Loot.LootRightsRulesTests`,
+`Persistence.ShipStorageTests`, `Persistence.SpaceBoardingTests`, `Combat.CrimewatchTests`,
+`PilotSessions.SafeLogoffTests`, the capital bay launch and host-loss methods, and the information methods for
+salvage, tractor movement and tractor checkpoints. Both Python suites, the catalog access policy and scoped
+formatting passed. `Format.ps1 -Check` flagged six ignored NuGet XML files under `.artifacts`. The full .NET
+suite was not run.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Launch a surviving fitted hull from a wreck and board it from the overview.
+Use another pilot with full safety to verify that an unauthorized release leaves the hull in the wreck.
+
+## Launching packaged ships from wrecks and Upwell hangar containers
+
+**Launch Ship** assembles one eligible packaged hull from a wreck or an ejected Upwell Hangar Container and
+places it in space without a pilot. The wreck's normal loot rights, range and safety checks still apply. The
+owner stays the same. Eden uses the existing assembly identity rules. The final package keeps its item ID, and
+a release from a larger stack creates a new hull ID and decrements the original stack by one. Both item changes
+reach the launcher. Strategic cruisers require their normal modular assembly workflow.
+
+CCP introduced autoassembly for ships launched from Upwell wrecks and ejected hangar containers. Pinned build
+**3662168** `itemCheckers.py:511–523` (`a64c492cf41d`) offers the command for a packaged non-modular ship in a
+wreck or the native Hangar Container. `baseCheckers.py:417–418` (`c0e9bda961f3`) identifies strategic cruisers as
+modular, and `inventorycommon/const.py:1561` defines Hangar Container type 41567. The pinned catalog puts this
+type in group 12 and gives it a 14-metre radius. Eden uses it in space and in the bound inventory for public
+structure loot so the client can offer the command. EVE.js **261108.1** `ejectRuntime.js:654–669` (`5805cc0e7764`)
+only admits assembled ships. Its normal assembly in `itemStore.js:8209–8276` (`87d5030dce9c`) and Eden's existing
+assembly establish the one-unit split and identity convention used here.
+[CCP Lifeblood patch notes](https://www.eveonline.com/news/view/patch-notes-for-eve-online-lifeblood) ·
+[EVE University on repackaging](https://wiki.eveuniversity.org/Assembly_and_Repackaging)
+
+**Automated validation.** `Test-Feature.ps1` passed ten exact cases in 46.61 seconds after a 16.33-second build.
+`PackagedLootLaunchReusesSingleIdentityAndSplitsLargerStacksAcrossCheckpoint` checks both source types and
+both stack sizes through restart. `PackagedLootLaunchRejectsStrategicCruisersAndGenericContainersAtomically`
+checks unchanged assets and suspect timers on refusal. `LaunchFromWreckKeepsForeignHullOwnerAndRefreshesTheGrid`
+covers assembled, one-package and multi-package loot over the wire, including the inventory delta sequence.
+`WormholeSafetyEjectsLawfullyLootableContentsInsteadOfCreatingAProtectedWrap` verifies the native container's
+type in the scene and inventory.
+
+The solution built in 0.95 seconds with zero warnings or errors. The affected filter passed 433 cases in
+128.24 seconds. It included `Loot.WreckTests`, `Loot.LootRightsRulesTests`, `Persistence.PilotFleetTests`,
+`Persistence.ShipStorageTests`, `Persistence.ShipInventoryRulesTests`, `Persistence.SpaceBoardingTests`,
+`Structures.AssetSafetyTests`, the mixed-batch assembly rollback, and the capital bay launch and host-loss
+methods. Both Python suites, the catalog access policy and scoped formatting passed. `Format.ps1 -Check`
+flagged six ignored NuGet XML files under `.artifacts`. The full .NET suite was not run.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Launch one ship from a packaged stack in an ejected Upwell Hangar Container.
+Check that the stack loses one unit and the released hull can be boarded from the overview.
+
+## Recovering vacant hulls into a Ship Maintenance Bay
+
+The native **Recover to Ship Maintenance Bay** command recovers a pilot's own vacant hull into the active carrier's
+bay. The server checks 2,500 metres between the hull surfaces using their current positions. A completed lock on
+the target blocks recovery, including one acquired with a Passive Targeter. The carrier's existing bay rules
+check assembled volume, eligible hulls and contents, including the Rorqual's hull restriction and cargo type list 11.
+
+The transaction clears the ship's vacant marker and flight position and places its original assembled item in bay
+flag 90. The hull retains its fittings, eligible cargo, damage and insurance. Recovery keeps the active carrier
+and flight session. The actor receives Python None, a non-exploding ball removal and the ordinary inventory change.
+Other observers remove the hull through their next scene update. A late motion sample cannot restore the stored
+hull's flight position.
+
+Build **3662168** `menusvc.py:3332–3340` (`8cfb42a501b7`) calls the bound `ship.ScoopToSMA(targetID)` after the
+client's usual approach. Lines 115 and 3707 provide the interaction range. `celestialCheckers.py:1309–1317`
+(`790de9513e6a`) supplies the menu checks, and `inventorycommon/const.py:142` defines the native ship hangar flag.
+Pinned dialog 3766 uses `CannotScoopTargetedShip`, and dialog 4574 uses `CantScoopWhileInUse`.
+EVE.js **261108.1** `ejectRuntime.js:1324–1396` (`5805cc0e7764`) checks ownership and vacancy and calls its shared
+bay storage operation at lines 1054–1136. `shipService.js:1420–1444` (`c34c3573c11c`) returns None.
+[CCP on automatic approach for recovery](https://www.eveonline.com/fr/news/view/...and-papercuts-were-had-by-all-1) ·
+[EVE University on carrying assembled hulls](https://wiki.eveuniversity.org/Assembling_and_repackaging#Repackaging)
+
+**Automated validation.** `Test-Feature.ps1` passed four exact cases in 23.19 seconds after a 12.80-second
+build. `ScoopMovesSameFittedVacantHullIntoMaintenanceBayAcrossCheckpoint` covers the range boundary, passive
+locks, preserved contents and damage, and late motion with and without live combat objects.
+`ScoopRejectsForeignOccupiedOversizedAndDisallowedCargoHulls` covers rejected transfers.
+`BoundScoopMovesVacantHullToMaintenanceBayAndRemovesItForBothClients` verifies the bound reply, ball removal
+for the carrier and a second observer, and the actor's inventory notification.
+
+The solution build passed in 11.16 seconds with zero warnings and errors. The affected filter passed all 130 cases
+in 106.18 seconds. It selected `Persistence.SpaceBoardingTests`, `Persistence.ShipStorageTests`,
+`Persistence.RetiredShipMotionTests`, `Persistence.PilotFleetTests`, `Flight.ShipCollisionTests`,
+`PilotSessions.SpaceBoardingTests`, `PilotSessions.SafeLogoffTests`, `Targeting.TargetingTests`,
+`Combat.NpcCombatTests` and the three `Flight.CapitalTravelTests` methods for bay recovery, boarding and host loss.
+Catalog checks, the formatting policy and scoped CSharpier checks passed. `Format.ps1 -Check` flagged six ignored
+NuGet XML files under `.artifacts`. The full .NET suite was not run.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Recover an owned fitted hull with the bay open and a second client on grid. Check
+that it leaves the overview and appears once in the bay under its original name.
+
+## In-space ejection and boarding
+
+The bound `ship` service accepts `Eject()` and `Board(targetShipID, currentShipID)` in ordinary space. Eject replies
+with Python None, while Board returns the existing ship-state reply. Eden sends the replacement ego before the
+`shipid` change and uses the same ball ID for a ship that remains on grid as it gains or loses its pilot.
+
+Eject leaves an assembled hull with its cargo, fittings and damage. It retains a saved position and coasts from its
+departure velocity under hull inertia. The new ego is a capsule or the eligible fitted frigate currently in the
+Frigate Escape Bay. Boarding retires the source capsule. An eligible frigate can return to an empty escape bay
+when its pilot boards the carrier again. The stored contents still have to meet the usual bay rules. World schema
+247 records vacant hulls by solar system and persists both departure motion and the pilot's next allowed change.
+[CCP escape-bay design](https://forums.eveonline.com/t/frigate-escape-bay-feedback-thread/221753/2) ·
+[CCP confirmation for manual eject](https://forums.eveonline.com/t/frigate-escape-bay-feedback-thread/221753/13)
+
+Board can claim a vacant ship within 6,550 metres between hull surfaces. The claim checks skills and changes the
+hull and its contents to the new owner atomically. Boarding a carrier with an occupied escape bay also checks the
+loaded frigate's skills. A third-party lock reserves boarding for the last owner until that lock ends. The shared
+ten-second delay between voluntary ship changes and the existing weapons restrictions apply to both calls. CONCORD
+blocks both operations, and active faction police pursuit blocks boarding.
+[CCP boarding and ejecting](https://support.eveonline.com/hc/en-us/articles/5166514480796-Boarding-and-Ejecting) ·
+[CCP weapons timer](https://support.eveonline.com/hc/en-us/articles/203208932-Weapon-and-Logoff-Timers) ·
+[EVE University battleships](https://wiki.eveuniversity.org/Battleship#Frigate_escape_bay)
+
+Build **3662168** `eveMoniker.py:43–46` (`8176db461f99`) binds `ship` by system. `menuFunctions.py:178–210`
+(`a9c1c4c49984`) supplies the calls. `celestialCheckers.py:559–575` (`790de9513e6a`) offers Board for a
+non-interactive ship ball within `appConst.py:1459` (`b424150a6925`). `tactical.py:172` (`e85ada3d2977`) handles
+`SetBallInteractive`, and `gameui.py:622–631` (`fda542c00fd5`) adopts the resulting ego via `shipid`.
+EVE.js **261108.1** `shipService.js` (`c34c3573c11c`) and `transitions.js` (`89ae36918b01`) corroborate the calls
+and swap. Its `presentation.js:377–399` (`b65530e20944`) records the observer update order from a live capture.
+The pinned English localization at ID 561451 identifies the skill check for a loaded escape bay.
+
+Vacant hulls can be selected, locked and bumped. Offensive damage to vacant hulls remains deferred.
+[Vacant hull collisions](navigation.md#vacant-hull-collisions)
+
+**Automated validation.** The exact `FullyQualifiedName=` filter passed five cases in 18.14 seconds after a
+12.57-second feature build. It selected `EjectAndReboardKeepTheSameFittedHullAcrossCheckpointReopen`,
+`ForeignBoardingRejectsRangeAndThirdPartyLocksThenTransfersAssetsOnce`,
+`ManualEjectLaunchesTheStoredFrigateAndReboardingStoresItInTheEmptyBay`,
+`BoundEjectAndBoardChangeEgoWithoutReplacingTheBallpark`, and
+`SpaceBoardingPreservesTheHullBallAndReplaysVacantDriftToNewObservers`. Restart testing exposed a missing base
+mass in the vacant projection. The corrected restart case verifies the hull's displacement and velocity as well
+as its fit and saved condition. Ten warmed vacancy reads across two observer positions returned the expected
+contacts with zero SQL commands, opened connections or fitting rebuilds. The solution build passed in 4.29 seconds
+with zero warnings or errors.
+
+The affected filter passed all 214 cases in 162.48 seconds with zero failures or skips. It combined
+`FullyQualifiedName~Eden.Protocol.Tests.<namespace>.<suffix>` selections.
+
+- `Persistence` included `SpaceBoardingTests`, `ShipStorageTests` and `PilotFleetTests`.
+- `PilotSessions` included `SpaceBoardingTests`, `ShipSelfDestructTests`, `SafeLogoffTests` and `CharacterLogoffTests`.
+- `Flight` included `FlightBoundaryTests`, `CapitalTravelTests.VentureStoresAndBoardsTheSameHullAtSharedRorqualAfterRestart`
+  and `CapitalTravelTests.SharedMaintenanceBayGuestHullSettlesWithHostLoss`.
+- `Targeting` included `TargetingTests`.
+- `Combat` included `NpcCombatTests`, `PilotTurretTests`, `CapsuleCombatTests`, `CrimewatchTests`, `InsuranceLossTests`
+  and `ShipSelfDestructSettlementTests`.
+
+The two Python policy suites passed (8 catalog and 9 formatting cases), together with catalog runtime policy,
+.NET style, scoped CSharpier, line width and documentation links. Repository-wide CSharpier flagged six pre-existing
+ignored NuGet XML files under `.artifacts`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Have a second pilot watch a fitted hull remain on grid during Eject, then check the
+Board menu, pilot fields and fitting after the new pilot takes it over.
 
 ## Native dockable item, fitted-module and recovery fee reads
 

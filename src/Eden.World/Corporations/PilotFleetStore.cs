@@ -219,35 +219,70 @@ internal sealed class PilotFleetStore(WorldDatabase database, SqliteWorld lookup
             {
                 throw new InvalidDataException("Assemble supercapitals in a Keepstar or Sotiyo.");
             }
-            var before = PilotInventoryStore.Read(catalog, item);
-            long shipId = item.Quantity == 1 ? id : nextId++;
-            if (item.Quantity == 1)
+            var (ship, remainder, previous) = AssembleHull(
+                world,
+                catalog,
+                item,
+                type,
+                pilot.ActiveShip.StationId,
+                pilot.ActiveShip.StructureId,
+                name,
+                nextId
+            );
+            if (remainder is not null)
             {
-                world.Remove(item);
+                changes.Add(remainder);
+                nextId++;
             }
-            else
-            {
-                item.Quantity--;
-                changes.Add(new(PilotInventoryStore.Read(catalog, item), before));
-            }
-            var ship = world
-                .Ships.Add(
-                    new()
-                    {
-                        Id = shipId,
-                        OwnerId = pilotId,
-                        TypeId = item.TypeId,
-                        StationId = pilot.ActiveShip.StationId,
-                        StructureId = pilot.ActiveShip.StructureId,
-                        Name = string.IsNullOrWhiteSpace(name) ? type.Name : name.Trim(),
-                    }
-                )
-                .Entity;
-            changes.Add(new(Read(catalog, ship), shipId == id ? before : null));
-            ships.Add(shipId);
+            changes.Add(new(Read(catalog, ship), previous));
+            ships.Add(ship.Id);
         }
         world.SaveChanges();
         return new(ships, changes);
+    }
+
+    internal static (Ship Hull, InventoryChange? Remainder, InventoryItem? Previous) AssembleHull(
+        WorldAction world,
+        CatalogDbContext catalog,
+        OwnedItem item,
+        CatalogItemDefinition type,
+        int stationId,
+        long? structureId = null,
+        string? name = null,
+        long? splitId = null
+    )
+    {
+        if (item.Singleton || item.Quantity <= 0)
+        {
+            throw new InvalidDataException("Choose a packaged ship with at least one unit.");
+        }
+        var before = PilotInventoryStore.Read(catalog, item);
+        bool whole = item.Quantity == 1;
+        long shipId = whole ? item.Id : splitId ?? world.NextItemId();
+        InventoryChange? remainder = null;
+        if (whole)
+        {
+            world.Remove(item);
+        }
+        else
+        {
+            item.Quantity--;
+            remainder = new(PilotInventoryStore.Read(catalog, item), before);
+        }
+        var ship = world
+            .Ships.Add(
+                new()
+                {
+                    Id = shipId,
+                    OwnerId = item.OwnerId,
+                    TypeId = item.TypeId,
+                    StationId = stationId,
+                    StructureId = structureId,
+                    Name = string.IsNullOrWhiteSpace(name) ? type.Name : name.Trim(),
+                }
+            )
+            .Entity;
+        return (ship, remainder, whole ? before : null);
     }
 
     public ShipBoarding Leave(long pilotId, long expectedShipId)

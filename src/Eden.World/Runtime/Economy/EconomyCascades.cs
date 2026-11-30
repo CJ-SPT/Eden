@@ -33,6 +33,10 @@ internal sealed partial class EconomyTransaction
                 RemoveRange(Set<Eden.Data.World.Market.SavedRegionalMarketStock>().Where(child => child.OrderId == removed.Id));
                 break;
             case Eden.Data.World.Inventory.OwnedItem removed:
+                if (Set<Eden.Data.World.Inventory.SavedDeployedCargoContainer>().Find(removed.Id) is { } deployed)
+                {
+                    Remove(deployed);
+                }
                 if (Set<Eden.Data.World.Inventory.SavedCargoContainer>().Find(removed.Id) is { } container)
                 {
                     Remove(container);
@@ -63,6 +67,10 @@ internal sealed partial class EconomyTransaction
                 RemoveRange(Set<Eden.Data.World.Characters.SavedPilotImplant>().Where(child => child.CloneId == removed.Id));
                 break;
             case Eden.Data.World.Characters.Pilot removed:
+                if (Set<Eden.Data.World.Docking.SavedPilotSpaceBoarding>().Find(removed.Id) is { } boarding)
+                {
+                    Remove(boarding);
+                }
                 Eden.World.Skills.PersonalSkillPlanStore.RemoveForPilot(this, removed.Id);
                 RemoveRange(Filter<Eden.Data.World.Skills.SavedExpertSystem>(system => system.PilotId == removed.Id));
                 RemoveRange(Filter<Eden.Data.World.Docking.SavedShipSkinLicense>(license => license.PilotId == removed.Id));
@@ -222,6 +230,8 @@ internal sealed partial class EconomyTransaction
                 break;
             case Eden.Data.World.Corporations.SavedCorporation removed:
                 RemoveRange(Filter<Eden.Data.World.Calendar.SavedCorporationCalendarEvent>(child => child.CorporationId == removed.Id));
+                RemoveRange(Filter<Eden.Data.World.Structures.SavedStructureCloneFee>(child => child.CorporationId == removed.Id));
+                RemoveRange(Filter<Eden.Data.World.Structures.SavedStructureOfficeFee>(child => child.CorporationId == removed.Id));
                 RemoveRange(Filter<Eden.Data.World.Characters.SavedContact>(child => child.ContactId == removed.Id));
                 RemoveRange(Set<Eden.Data.World.Corporations.SavedCorporationVote>().Where(child => child.CorporationId == removed.Id));
                 RemoveRange(Set<Eden.Data.World.Corporations.SavedCorporationTitle>().Where(child => child.CorporationId == removed.Id));
@@ -273,6 +283,10 @@ internal sealed partial class EconomyTransaction
                 Eden.World.Repair.PilotRemoteAssistanceStore.ClearForTravel(this, removed.ShipId);
                 break;
             case Eden.Data.World.Inventory.Ship removed:
+                if (Set<Eden.Data.World.Docking.SavedVacantShip>().Find(removed.Id) is { } vacant)
+                {
+                    Remove(vacant);
+                }
                 if (Set<Eden.Data.World.Docking.SavedAppliedShipSkin>().Find(removed.Id) is { } skin)
                 {
                     Remove(skin);

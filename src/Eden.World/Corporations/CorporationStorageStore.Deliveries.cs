@@ -19,13 +19,13 @@ internal sealed partial class CorporationStorageStore
             LiveWorld.Find(database.Path) ?? throw new InvalidDataException("Corporation deliveries require an active resident world.");
         return resident.Economy.Inspect(world =>
         {
-            int station = DockedStation(world, actorId);
+            using CatalogDbContext catalog = new(database.CatalogPath);
+            long station = DockedStorageShip(world, catalog, actorId, Now).DockedLocationId;
             var corporation = CorporationRoleStore.Current(world, actorId);
             if (!CorporationStorageRules.CanQueryMarketDeliveries(CorporationRoleStore.Effective(world, actorId, corporation).Roles))
             {
                 throw new InvalidDataException("Corporation deliveries query authority is required.");
             }
-            using CatalogDbContext catalog = new(database.CatalogPath);
             return PilotInventoryStore
                 .List(world, catalog, corporation.Id, station)
                 .Where(item => item.FlagId == CorporationStorageRules.MarketDeliveriesFlag)
@@ -50,7 +50,8 @@ internal sealed partial class CorporationStorageStore
         var resident =
             LiveWorld.Find(database.Path) ?? throw new InvalidDataException("Corporation deliveries require an active resident world.");
         using var world = resident.Economy.Begin(new(pilots: [actorId, request.RecipientId]));
-        int station = DockedStation(world, actorId);
+        using CatalogDbContext catalog = new(database.CatalogPath);
+        long station = DockedStorageShip(world, catalog, actorId, Now).DockedLocationId;
         var corporation = CorporationRoleStore.Current(world, actorId);
         if (request.StationId != station || request.CorporationId != corporation.Id)
         {
@@ -64,9 +65,7 @@ internal sealed partial class CorporationStorageStore
         SavedCorporationOffice? office = null;
         if (!market)
         {
-            office = world
-                .Set<SavedCorporationOffice>()
-                .SingleOrDefault(row => row.CorporationId == corporation.Id && row.StationId == station);
+            office = OfficeAt(world, corporation.Id, station);
             if (office is null || !CorporationStorageRules.CanTake(access, station, corporation.StationId, request.SourceFlag))
             {
                 throw new InvalidDataException("Hangar withdrawal authority is required for the local office division.");
@@ -76,7 +75,6 @@ internal sealed partial class CorporationStorageStore
         {
             throw new InvalidDataException("Deliver items to a current member of your corporation.");
         }
-        using CatalogDbContext catalog = new(database.CatalogPath);
         List<InventoryChange> changes = [];
         foreach (long id in request.ItemIds)
         {
@@ -139,7 +137,7 @@ internal sealed partial class CorporationStorageStore
         }
         if (office is not null)
         {
-            Notify(world, new(actorId, office.Snapshot(), false, changes));
+            Notify(world, new(actorId, Snapshot(world, catalog, office), false, changes));
         }
         if (request.RecipientId != actorId)
         {

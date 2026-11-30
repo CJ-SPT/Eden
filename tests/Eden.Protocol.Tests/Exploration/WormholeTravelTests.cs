@@ -140,7 +140,7 @@ public sealed class WormholeTravelTests
             .ToArray();
         var scan = probes.Begin(f.PilotId, formation, f.Clock.Now);
         f.Clock.Milliseconds += (scan.ReadyAt - f.Clock.Now) / TimeSpan.TicksPerMillisecond;
-        Assert.Equal(1, Assert.Single(probes.Complete(f.PilotId, scan, f.Clock.Now), r => r.Site.Id == entrance.Id).Certainty);
+        Assert.Equal(1, Assert.Single(probes.Complete(f.PilotId, scan, f.Clock.Now).Signatures, r => r.Site.Id == entrance.Id).Certainty);
         Assert.True(probes.Resolved(f.PilotId, entrance.Id, Known, f.Clock.Now));
         Assert.False(probes.Resolved(f.PilotId, entrance.Id, Remote, f.Clock.Now));
 

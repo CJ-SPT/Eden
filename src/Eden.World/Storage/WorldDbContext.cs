@@ -149,6 +149,8 @@ public sealed partial class WorldDbContext(string path) : DbContext
         JetcanSchema.Configure(model);
         Eden.World.Structures.StructureSchema.Configure(model);
         Eden.World.Structures.StructureReinforcementDefaultsSchema.Configure(model);
+        Eden.World.Structures.StructureCloneFeeSchema.Configure(model);
+        Eden.World.Structures.StructureOfficeFeeSchema.Configure(model);
         Eden.World.Agents.MissionSchema.Configure(model);
         Eden.World.Capsuleers.TrafficSchema.Configure(model);
         Eden.World.Information.InformationSchema.Configure(model);
@@ -162,6 +164,7 @@ public sealed partial class WorldDbContext(string path) : DbContext
         Eden.World.Corporations.WarReportSchema.Configure(model);
         Eden.World.Inventory.MutationSchema.Configure(model);
         Eden.World.Inventory.CargoContainerSchema.Configure(model);
+        Eden.World.Inventory.DeployedCargoContainerSchema.Configure(model);
         Eden.World.Exploration.AbyssalSchema.Configure(model);
         ModuleConditionSchema.Configure(model);
         SpatialNavigationSchema.Configure(model);
@@ -357,6 +360,8 @@ public sealed partial class WorldDbContext(string path) : DbContext
         model.Entity<SavedAgentContact>().HasOne<Pilot>().WithMany().HasForeignKey(contact => contact.PilotId);
         model.Entity<SavedHomeStation>().ToTable("WorldHomeStation").HasKey(home => home.PilotId);
         model.Entity<SavedHomeStation>().HasOne<Pilot>().WithMany().HasForeignKey(home => home.PilotId);
+        model.Entity<SavedHomeStation>().HasIndex(home => home.StationId);
+        model.Entity<SavedHomeStation>().Property(home => home.IsFallback).HasDefaultValue(false);
         model.Entity<SavedHomeStationPayment>().ToTable("WorldHomeStationPayment").HasKey(payment => payment.Id);
         model.Entity<SavedHomeStationPayment>().HasOne<Pilot>().WithMany().HasForeignKey(payment => payment.PilotId);
         model.Entity<SavedHomeCloneTransfer>().ToTable("WorldHomeCloneTransfer").HasKey(transfer => transfer.Id);
@@ -702,6 +707,7 @@ public sealed partial class WorldDbContext(string path) : DbContext
         model.Entity<Ship>().ToTable("WorldShip");
         model.Entity<Ship>().Property(s => s.StorageFlagId).HasDefaultValue((int)InventoryFlag.Hangar);
         Eden.World.Inventory.ShipSharingSchema.Configure(model);
+        Eden.World.Docking.SpaceBoardingSchema.Configure(model);
         model.Entity<Ship>().HasIndex(s => new { s.OwnerId, s.StoredInId });
         model.Entity<FlightPosition>().ToTable("WorldPosition").HasKey(p => p.ShipId);
         model.Entity<Pilot>().HasIndex(p => p.AccountId);

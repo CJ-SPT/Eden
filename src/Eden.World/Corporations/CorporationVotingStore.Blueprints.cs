@@ -139,4 +139,22 @@ internal sealed partial class CorporationVotingStore
 
     private static CorporationBlueprintLockChange LockChange(SavedCorporationBlueprintLock locked, bool value) =>
         new(locked.ItemId, locked.CorporationId, locked.StationId, value);
+
+    internal static void ReleaseOfficeBlueprintLocks(WorldAction world, long officeId, IReadOnlyCollection<long> movingItems, long now)
+    {
+        var locks = world.Set<SavedCorporationBlueprintLock>();
+        foreach (long itemId in movingItems)
+        {
+            if (locks.Find(itemId) is not { } locked || locked.OfficeId != officeId)
+            {
+                continue;
+            }
+            var voteRow = world.Set<SavedCorporationVote>().Find(locked.VoteId)!;
+            var vote = voteRow.Snapshot();
+            voteRow.EndsAt = Math.Min(now, voteRow.EndsAt);
+            voteRow.DataJson = JsonSerializer.Serialize(vote.Data with { Settled = true, HoldReleased = true });
+            world.Remove(locked);
+            Notify(world, voteRow.Snapshot(), CorporationVoteEvent.Closed, LockChange(locked, false));
+        }
+    }
 }

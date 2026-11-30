@@ -31,7 +31,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Eden.World.Loot;
 
 [Injectable]
-internal sealed partial class WreckStore(WorldDatabase database) : IWrecks
+internal sealed partial class WreckStore(WorldDatabase database, IPilotCombatPresence? presence = null) : IWrecks
 {
     // Called within the fatal weapon transaction: a failed catalog lookup or
     // bounty debit rolls back the wreck and its contents along with the kill.
@@ -270,6 +270,7 @@ internal sealed partial class WreckStore(WorldDatabase database) : IWrecks
         using CatalogDbContext catalog = new(database.CatalogPath);
         var world = scope.World;
         Eden.World.Structures.StructureLootStore.Expire(world, systemId, now);
+        CargoContainerDeployment.Advance(world, systemId, now);
         var expired = world.Filter<WorldWreck>(w => w.SystemId == systemId && w.ExpiresAt <= now).Select(w => w.Id).ToHashSet();
         if (expired.Count != 0)
         {
@@ -354,6 +355,7 @@ internal sealed partial class WreckStore(WorldDatabase database) : IWrecks
             })
             .Concat(Eden.World.Planetary.PlanetaryOrbitStore.Contacts(world, catalog, systemId, now))
             .Concat(world is EconomyTransaction ? Eden.World.Structures.StructureLootStore.Contacts(world, catalog, systemId, now) : [])
+            .Concat(world is EconomyTransaction ? CargoContainerDeployment.Contacts(world, catalog, systemId, now) : [])
             .ToArray();
     }
 

@@ -232,6 +232,11 @@ internal sealed partial class PilotCapitalTravelStore(
     {
         long ship = pilot.ActiveShipId;
         var before = PilotFleetStore.Read(catalog, pilot.ActiveShip);
+        int sourceSystem = CrimewatchPersistence.System(catalog, pilot.ActiveShip);
+        if (system != sourceSystem)
+        {
+            PilotProbeScanningStore.RecoverForTravel(world, catalog, pilot.Id, ship, sourceSystem, timers.UpdatedAt);
+        }
         SqliteWorld.SetPosition(world, catalog, ship, arrival, system, timers.UpdatedAt);
         MapStatisticsStore.Record(world, system, timers.UpdatedAt, MapActivityKind.Jump);
         var row = world.Set<SavedJumpTimers>().Find(pilot.Id) ?? world.Add(new SavedJumpTimers { PilotId = pilot.Id }).Entity;
@@ -561,10 +566,12 @@ internal sealed partial class PilotCapitalTravelStore(
         RequireMobile(world, catalog, pilot.Id, pilot.ActiveShipId, now);
         world.RequireUncloaked(pilot.ActiveShipId);
         EntosisPersistence.RequireTravel(world, pilot.ActiveShipId, now);
-        if (
-            world.Set<SpatialNavigationState>().Find(pilot.ActiveShipId) is { } state
-            && (state.GateCloakUntil > now || state.JumpEndsAt > now)
-        )
+        RequirePostJumpReady(world, pilot.ActiveShipId, now);
+    }
+
+    private static void RequirePostJumpReady(WorldAction world, long shipId, long now)
+    {
+        if (world.Set<SpatialNavigationState>().Find(shipId) is { } state && (state.GateCloakUntil > now || state.JumpEndsAt > now))
         {
             throw new InvalidDataException("Wait until the ship can activate its jump equipment.");
         }

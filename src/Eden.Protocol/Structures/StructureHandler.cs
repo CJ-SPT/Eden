@@ -1,7 +1,9 @@
 using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Flight;
+using Eden.Gameplay.Market;
 using Eden.Gameplay.Structures;
 using Eden.Infrastructure.Registration;
+using Eden.Protocol.Corporations;
 using Eden.Protocol.Docking;
 using Eden.Protocol.Flight;
 using Eden.Protocol.PilotSessions;
@@ -18,6 +20,8 @@ internal sealed class StructureHandler(
     IStructureContacts contacts,
     ISystemObjects systemObjects,
     ICorporationWars wars,
+    IUpwellCloneFees cloneFees,
+    IUpwellOfficeFees officeFees,
     ICapitalNavigation? capitalNavigation = null
 ) : ISelectedPilotCallHandler
 {
@@ -56,15 +60,9 @@ internal sealed class StructureHandler(
                 ? new BlueList<StructureAccessProfileReply>([new(identity.Id)])
                 : new BlueList<StructureAccessProfileReply>([]);
         }
-        if (
-            service == "structureProfiles"
-            && method == "GetProfileSettings"
-            && args is [long profile]
-            && profile == context.Pilot.CorpId
-            && keywords is not { Count: > 0 }
-        )
+        if (service == "structureProfiles" && method is "GetProfileSettings" or "SaveProfileSettings")
         {
-            return BlueEmpty.Dictionary;
+            return FeeProfile(context, method, args, keywords);
         }
         if (
             service == "ship"
@@ -198,16 +196,39 @@ internal sealed class StructureHandler(
                 if (args is [long id] && method == "CharacterGetServices")
                 {
                     var s = structures.Read(pilot, id);
-                    return new StructureServicesReply(
-                        s is not null && structures.HasService(pilot, id, StructureService.Docking) ? s.Services : []
-                    );
+                    if (s is null || !structures.HasService(pilot, id, StructureService.Docking))
+                    {
+                        return new StructureServicesReply([]);
+                    }
+                    long? cloneFee = s.Services.Any(StructureServicesReply.IsCloneBayService) ? cloneFees.Quote(pilot, id) : null;
+                    long? officeFee = s.Services.Contains(StructureService.Offices) ? officeFees.Quote(pilot, id) : null;
+                    return new StructureServicesReply(s.Services, cloneFee, officeFee);
                 }
                 if (args is [long settingStructure, long requested] && Enum.IsDefined(typeof(StructureService), checked((int)requested)))
                 {
-                    bool allowed = structures.HasService(pilot, settingStructure, (StructureService)requested);
+                    var requestedService = (StructureService)requested;
+                    bool office = requestedService == StructureService.Offices;
+                    bool priced = office || StructureServicesReply.IsCloneBayService(requestedService);
+                    long? fee =
+                        office ? officeFees.Quote(pilot, settingStructure)
+                        : priced ? cloneFees.Quote(pilot, settingStructure)
+                        : null;
+                    bool allowed = priced ? fee.HasValue : structures.HasService(pilot, settingStructure, requestedService);
+                    if (
+                        method == "CharacterCheckService"
+                        && office
+                        && !allowed
+                        && structures.Read(pilot, settingStructure) is { } structure
+                    )
+                    {
+                        return new PilotCallResult.NamedFailure(
+                            "StructureCorpOfficesDenied",
+                            new CorporationOfficeAccessDeniedValues(structure.Name)
+                        );
+                    }
                     return method switch
                     {
-                        "CharacterGetService" => allowed ? 0d : PilotCallResult.None,
+                        "CharacterGetService" => allowed ? (double)(fee ?? 0) / MarketDefinitions.CentsPerIsk : PilotCallResult.None,
                         "CharacterCheckService" => allowed
                             ? PilotCallResult.None
                             : new PilotCallResult.Failure("This structure service is unavailable or access is denied."),
@@ -245,8 +266,18 @@ internal sealed class StructureHandler(
                 return PilotCallResult.Unsupported;
             }
             var warIds = wars.HeadquartersWars(list.Select(structure => structure.Id).ToArray());
+            var fees = cloneFees.Quotes(
+                pilot,
+                list.Where(structure => structure.Services.Contains(StructureService.JumpClone)).Select(structure => structure.Id).ToArray()
+            );
+            var rents = officeFees.Quotes(
+                pilot,
+                list.Where(structure => structure.Services.Contains(StructureService.Offices)).Select(structure => structure.Id).ToArray()
+            );
             var entries = list.Select(s => new StructureInfoReply(s, structures.HasService(pilot, s.Id, StructureService.Docking))
                 {
+                    CloneFeeCents = fees.TryGetValue(s.Id, out long fee) ? fee : null,
+                    OfficeFeeCents = rents.TryGetValue(s.Id, out long rent) ? rent : null,
                     WarIds = warIds.GetValueOrDefault(s.Id) ?? [],
                 })
                 .ToArray();
@@ -260,6 +291,66 @@ internal sealed class StructureHandler(
         {
             return new PilotCallResult.Failure(error.Message);
         }
+    }
+
+    private PilotCallResult FeeProfile(PilotCallContext context, string method, object?[] args, Dictionary<string, object?>? keywords)
+    {
+        try
+        {
+            if (keywords is { Count: > 0 })
+            {
+                throw new InvalidDataException("Unexpected structure profile arguments.");
+            }
+            long pilot = context.Pilot.PilotId;
+            switch (method, args)
+            {
+                case ("GetProfileSettings", [long profile]):
+                    return new StructureFeeSettings(officeFees.Read(pilot, profile), cloneFees.Read(pilot, profile));
+                case ("SaveProfileSettings", [long profile, List<object?> rows]):
+                    List<UpwellOfficeFee> offices = [];
+                    List<UpwellCloneFee> clones = [];
+                    foreach (var row in rows)
+                    {
+                        switch (BlueRead.Tuple(row, 3))
+                        {
+                            case [(long)StructureSetting.RentOffice, var isk, long group]:
+                                offices.Add(new(group, FeeIsk(isk, IUpwellOfficeFees.MaximumIsk, "office rental")));
+                                break;
+                            case [(long)StructureSetting.CloneBayTax, var isk, long group]:
+                                clones.Add(new(group, FeeIsk(isk, IUpwellCloneFees.MaximumIsk, "clone bay")));
+                                break;
+                            default:
+                                throw new InvalidDataException("Supply office or clone bay fees as (setting, ISK, access group).");
+                        }
+                    }
+                    if (offices.Count == 0 && clones.Count != 0)
+                    {
+                        cloneFees.Save(pilot, profile, clones);
+                    }
+                    else
+                    {
+                        officeFees.Save(pilot, profile, offices, clones.Count != 0 || rows.Count == 0 ? clones : null);
+                    }
+                    context.Notifications.Add(new StructureProfileSettingsChanged(profile));
+                    return PilotCallResult.None;
+                default:
+                    throw new InvalidDataException("Invalid structure profile request.");
+            }
+        }
+        catch (InvalidDataException error)
+        {
+            return new PilotCallResult.Failure(error.Message);
+        }
+    }
+
+    private static long FeeIsk(object? value, long maximum, string service)
+    {
+        double isk = BlueRead.Number(value);
+        if (isk < 0 || isk > maximum || isk != Math.Truncate(isk))
+        {
+            throw new InvalidDataException($"Choose a whole-ISK {service} fee from 0 to {maximum:N0} ISK.");
+        }
+        return (long)isk;
     }
 
     private PilotCallResult ReinforcementDefault(long pilotId, string method, object?[] args, Dictionary<string, object?>? keywords)
@@ -347,6 +438,38 @@ internal sealed class StructureHandler(
             context.Notifications.Add(new StructureHangarChanged(result.Structure));
         }
     }
+}
+
+internal sealed record StructureFeeSettings(IReadOnlyList<UpwellOfficeFee> Offices, IReadOnlyList<UpwellCloneFee> Clones) : BlueModel
+{
+    public override object ToBlue()
+    {
+        Dictionary<long, object?> settings = [];
+        if (Offices.Count != 0)
+        {
+            settings[(long)StructureSetting.RentOffice] = Offices
+                .Select(fee => (object?)new StructureFeeRow(fee.GroupId, fee.Isk))
+                .ToList();
+        }
+        if (Clones.Count != 0)
+        {
+            settings[(long)StructureSetting.CloneBayTax] = Clones
+                .Select(fee => (object?)new StructureFeeRow(fee.GroupId, fee.Isk))
+                .ToList();
+        }
+        return settings;
+    }
+}
+
+internal sealed record StructureFeeRow(long GroupId, long Isk) : BlueModel
+{
+    public override object ToBlue() =>
+        new BlueInstance("util.KeyVal", new Dictionary<string, object?> { ["groupID"] = GroupId, ["value"] = Isk });
+}
+
+internal sealed record StructureProfileSettingsChanged(long ProfileId) : PilotNotification("OnProfileSettingsChange")
+{
+    public override object?[] Arguments => [new BlueList<long>([ProfileId])];
 }
 
 internal sealed record StructureServicesChanged(long StructureId) : PilotNotification("OnStructureServiceChanged")

@@ -70,10 +70,6 @@ internal static class HullSupportAudit
             {
                 deferred.Add(HullCapability.FleetAccess);
             }
-            if (attributes.GetValueOrDefault(DogmaAttributeId.FrigateEscapeBayCapacity) > 0)
-            {
-                deferred.Add(HullCapability.FrigateEscapeRecovery);
-            }
             entries.Add(
                 new(
                     type.Id,
