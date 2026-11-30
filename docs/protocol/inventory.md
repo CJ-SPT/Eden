@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Recovering vacant hulls into a Ship Maintenance Bay](#recovering-vacant-hulls-into-a-ship-maintenance-bay)
 - [In-space ejection and boarding](#in-space-ejection-and-boarding)
 - [Native dockable item, fitted-module and recovery fee reads](#native-dockable-item-fitted-module-and-recovery-fee-reads)
 - [Ship insurance cancellation deadline](#ship-insurance-cancellation-deadline)
@@ -44,6 +45,48 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Venture ownership, boarding and mining holds](#venture-ownership-boarding-and-mining-holds)
 - [Native recovery corvettes, November 2, 2026](#native-recovery-corvettes-november-2-2026)
 - [Inventory refresh during capsule adoption, November 2, 2026](#inventory-refresh-during-capsule-adoption-november-2-2026)
+
+## Recovering vacant hulls into a Ship Maintenance Bay
+
+The native **Recover to Ship Maintenance Bay** command recovers a pilot's own vacant hull into the active carrier's
+bay. The server checks 2,500 metres between the hull surfaces using their current positions. A completed lock on
+the target blocks recovery, including one acquired with a Passive Targeter. The carrier's existing bay rules
+check assembled volume, eligible hulls and contents, including the Rorqual's hull restriction and cargo type list 11.
+
+The transaction clears the ship's vacant marker and flight position and places its original assembled item in bay
+flag 90. The hull retains its fittings, eligible cargo, damage and insurance. Recovery keeps the active carrier
+and flight session. The actor receives Python None, a non-exploding ball removal and the ordinary inventory change.
+Other observers remove the hull through their next scene update. A late motion sample cannot restore the stored
+hull's flight position.
+
+Build **3662168** `menusvc.py:3332–3340` (`8cfb42a501b7`) calls the bound `ship.ScoopToSMA(targetID)` after the
+client's usual approach. Lines 115 and 3707 provide the interaction range. `celestialCheckers.py:1309–1317`
+(`790de9513e6a`) supplies the menu checks, and `inventorycommon/const.py:142` defines the native ship hangar flag.
+Pinned dialog 3766 uses `CannotScoopTargetedShip`, and dialog 4574 uses `CantScoopWhileInUse`.
+EVE.js **261108.1** `ejectRuntime.js:1324–1396` (`5805cc0e7764`) checks ownership and vacancy and calls its shared
+bay storage operation at lines 1054–1136. `shipService.js:1420–1444` (`c34c3573c11c`) returns None.
+[CCP on automatic approach for recovery](https://www.eveonline.com/fr/news/view/...and-papercuts-were-had-by-all-1) ·
+[EVE University on carrying assembled hulls](https://wiki.eveuniversity.org/Assembling_and_repackaging#Repackaging)
+
+**Automated validation.** `Test-Feature.ps1` passed four exact cases in 23.19 seconds after a 12.80-second
+build. `ScoopMovesSameFittedVacantHullIntoMaintenanceBayAcrossCheckpoint` covers the range boundary, passive
+locks, preserved contents and damage, and late motion with and without live combat objects.
+`ScoopRejectsForeignOccupiedOversizedAndDisallowedCargoHulls` covers rejected transfers.
+`BoundScoopMovesVacantHullToMaintenanceBayAndRemovesItForBothClients` verifies the bound reply, ball removal
+for the carrier and a second observer, and the actor's inventory notification.
+
+The solution build passed in 11.16 seconds with zero warnings and errors. The affected filter passed all 130 cases
+in 106.18 seconds. It selected `Persistence.SpaceBoardingTests`, `Persistence.ShipStorageTests`,
+`Persistence.RetiredShipMotionTests`, `Persistence.PilotFleetTests`, `Flight.ShipCollisionTests`,
+`PilotSessions.SpaceBoardingTests`, `PilotSessions.SafeLogoffTests`, `Targeting.TargetingTests`,
+`Combat.NpcCombatTests` and the three `Flight.CapitalTravelTests` methods for bay recovery, boarding and host loss.
+Catalog checks, the formatting policy and scoped CSharpier checks passed. `Format.ps1 -Check` flagged six ignored
+NuGet XML files under `.artifacts`. The full .NET suite was not run.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Recover an owned fitted hull with the bay open and a second client on grid. Check
+that it leaves the overview and appears once in the bay under its original name.
 
 ## In-space ejection and boarding
 

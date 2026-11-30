@@ -30,10 +30,14 @@ public sealed partial class SqliteWorld
     {
         using CatalogDbContext catalog = new(_database.CatalogPath);
         using var action = live.Economy.Begin(new(systems: systemId is int system ? [system] : [], ships: [shipId]));
-        long? owner = action.Ships.Find(shipId)?.OwnerId;
+        var hull = action.Ships.Find(shipId);
+        if (position is not null && hull?.StoredInId is not null)
+        {
+            return;
+        }
         bool transfer = SetPosition(action, catalog, shipId, position, systemId, _clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
         action.Commit();
-        if (transfer && owner is long pilot)
+        if (transfer && hull?.OwnerId is long pilot)
         {
             live.Heat.ClearSelection(pilot, shipId);
         }

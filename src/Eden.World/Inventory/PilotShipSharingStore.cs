@@ -5,6 +5,7 @@ using Eden.Gameplay.Combat;
 using Eden.Gameplay.Contracts;
 using Eden.Gameplay.Fleets;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Targeting;
 using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
 using Eden.World.Combat;
@@ -24,7 +25,8 @@ internal sealed partial class PilotShipSharingStore(
     IPilotCombatPresence presence,
     Eden.Gameplay.Flight.ICapitalInventoryEvents events,
     TimeProvider clock,
-    SqliteWorld lookup
+    SqliteWorld lookup,
+    IPilotTargetLocks? locks = null
 ) : IPilotShipSharing, IPilotMobileRefitting, IPilotShipMaintenance
 {
     private const int FleetHangarFlag = (int)InventoryFlag.FleetHangar;

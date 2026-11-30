@@ -1,7 +1,12 @@
 using Eden.Data.World.Combat;
+using Eden.Data.World.Docking;
+using Eden.Data.World.Insurance;
 using Eden.Data.World.Inventory;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Flight;
+using Eden.Gameplay.Insurance;
+using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Ships;
 using Eden.Gameplay.Targeting;
 using Eden.Infrastructure.Diagnostics;
 using Eden.World.Runtime;
@@ -16,6 +21,8 @@ public sealed class SpaceBoardingTests
     private const long OwnerAccount = 1000001;
     private const long GuestAccount = 1000002;
     private const int TritaniumType = 34;
+    private const int RifterType = 587;
+    private const int OrcaType = 28606;
     private static readonly SpacePosition s_departure = new(800_000_000, -400_000_000, 300_000_000);
 
     [Fact]
@@ -224,6 +231,180 @@ public sealed class SpaceBoardingTests
                 Assert.Equal(owner.ShipId, row.LocationId);
             }
         );
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ScoopMovesSameFittedVacantHullIntoMaintenanceBayAcrossCheckpoint(bool combatObjects)
+    {
+        using Fixture f = PrepareScoop();
+        long host = f.ShipId;
+        long rifter = SmallHullTests.Board(f, RifterType);
+        var fleet = f.Db.Services.GetRequiredService<IPilotFleet>();
+        long module = f.Fit(561);
+        long cargo = f.Grant(215, 250, cargo: true);
+        fleet.Board(f.PilotId, host, rifter);
+        var pilot = f.Db.Store.FindPilot(OwnerAccount)!;
+        int system = pilot.SystemId;
+        f.Db.Store.SetPosition(host, s_departure, system);
+        StageVacantHull(f, rifter, system, s_departure);
+        InsurancePolicy policy;
+        using (WorldDbContext initial = new(f.Db.Path))
+        {
+            initial.Add(
+                new ShipHealthState
+                {
+                    ShipId = rifter,
+                    ArmorDamage = 2,
+                    StructureDamage = 3,
+                    UpdatedAt = f.Clock.Now,
+                }
+            );
+            var insurance = initial
+                .Add(
+                    new SavedInsurancePolicy
+                    {
+                        ShipId = rifter,
+                        PilotId = f.PilotId,
+                        TypeId = RifterType,
+                        Level = InsuranceLevel.Basic,
+                        ValueCents = 40_000_000,
+                        PremiumCents = 2_000_000,
+                        StartTime = f.Clock.Now,
+                        EndTime = f.Clock.Now + TimeSpan.FromDays(84).Ticks,
+                    }
+                )
+                .Entity;
+            initial.SaveChanges();
+            policy = insurance.Snapshot();
+        }
+
+        var maintenance = f.Db.Services.GetRequiredService<IPilotShipMaintenance>();
+        var boarding = f.Db.Services.GetRequiredService<IPilotSpaceBoarding>();
+        var locks = f.Db.Services.GetRequiredService<IPilotTargetLocks>();
+        var database = f.Db.Services.GetRequiredService<WorldDatabase>();
+        using (LiveWorld live = new(database, f.Clock, combatObjects: combatObjects))
+        {
+            var contact = Assert.Single(boarding.List(system, s_departure));
+            Assert.Equal(rifter, contact.Id);
+            double edge = pilot.Flight.ShipRadius + contact.Flight.ShipRadius + ShipSharingRules.TransferRange;
+            f.Db.Store.SetPosition(host, contact.Position + new SpacePosition(edge + 1, 0, 0), system);
+            var tooFar = Assert.Throws<ShipScoopRejected>(() => maintenance.Scoop(f.PilotId, host, rifter));
+            Assert.Equal(ShipScoopFailure.TooFar, tooFar.Failure);
+            Assert.Equal(RifterType, tooFar.TypeId);
+            Assert.Equal(ShipSharingRules.TransferRange + 1, tooFar.Distance);
+            Assert.Empty(maintenance.Bay(f.PilotId, host)!.Vessels);
+
+            f.Db.Store.SetPosition(host, contact.Position + new SpacePosition(edge - 1, 0, 0), system);
+            locks.Add(host, rifter, silent: true);
+            Assert.Empty(locks.Targeters(rifter));
+            var targeted = Assert.Throws<ShipScoopRejected>(() => maintenance.Scoop(f.PilotId, host, rifter));
+            Assert.Equal(ShipScoopFailure.Targeted, targeted.Failure);
+            locks.Remove(host, rifter);
+
+            var recovered = maintenance.Scoop(f.PilotId, host, rifter);
+            Assert.Equal(rifter, recovered.Item.Id);
+            Assert.Equal(host, recovered.Item.LocationId);
+            Assert.Equal((int)InventoryFlag.ShipMaintenanceBay, recovered.Item.FlagId);
+            Assert.True(recovered.Item.Singleton);
+            Assert.Equal(recovered.Item with { LocationId = system, FlagId = (int)InventoryFlag.AutoFit }, recovered.Previous);
+            Assert.Equal(host, f.Db.Store.FindPilot(OwnerAccount)!.ShipId);
+            Assert.Equal(recovered.Item, Assert.Single(maintenance.Bay(f.PilotId, host)!.Vessels));
+            Assert.Empty(boarding.List(system, s_departure));
+            f.Db.Store.SetPosition(rifter, s_departure, system);
+            if (combatObjects)
+            {
+                var runtime = live.CombatForSystem(system)!;
+                runtime.PublishPilotPosition(rifter, system, s_departure);
+                Assert.DoesNotContain(runtime.CaptureCheckpoint().Positions, position => position.ShipId == rifter);
+            }
+            Assert.Empty(boarding.List(system, s_departure));
+            Assert.Throws<InvalidDataException>(() => maintenance.Scoop(f.PilotId, host, rifter));
+            await live.FlushAsync();
+        }
+
+        using (LiveWorld reopened = new(database, f.Clock, combatObjects: combatObjects))
+        {
+            Assert.Empty(boarding.List(system, s_departure));
+            Assert.Equal(rifter, Assert.Single(maintenance.Bay(f.PilotId, host)!.Vessels).Id);
+        }
+        using WorldDbContext saved = new(f.Db.Path);
+        var stored = saved.Ships.Find(rifter)!;
+        Assert.Equal(host, stored.StoredInId);
+        Assert.Equal((int)InventoryFlag.ShipMaintenanceBay, stored.StorageFlagId);
+        Assert.Null(saved.Positions.Find(rifter));
+        Assert.Null(saved.Set<SavedVacantShip>().Find(rifter));
+        var fitted = saved.Set<OwnedItem>().Find(module)!;
+        Assert.Equal(rifter, fitted.LocationId);
+        Assert.Equal(561, fitted.TypeId);
+        Assert.True(fitted.Online);
+        var ammunition = saved.Set<OwnedItem>().Find(cargo)!;
+        Assert.Equal(rifter, ammunition.LocationId);
+        Assert.Equal((int)InventoryFlag.Cargo, ammunition.FlagId);
+        Assert.Equal(250, ammunition.Quantity);
+        var health = saved.Set<ShipHealthState>().Find(rifter)!;
+        Assert.Equal(2, health.ArmorDamage);
+        Assert.Equal(3, health.StructureDamage);
+        var savedPolicy = saved.Set<SavedInsurancePolicy>().Find(policy.Id)!;
+        Assert.Equal(InsurancePolicyStatus.Active, savedPolicy.Status);
+        Assert.Equal(policy, savedPolicy.Snapshot());
+    }
+
+    [Fact]
+    public void ScoopRejectsForeignOccupiedOversizedAndDisallowedCargoHulls()
+    {
+        using Fixture f = PrepareScoop();
+        long host = f.ShipId;
+        var fleet = f.Db.Services.GetRequiredService<IPilotFleet>();
+        long oversized = Assert.Single(fleet.Assemble(f.PilotId, [f.Grant(OrcaType)], "Vacant Orca").ShipIds);
+        long rifter = SmallHullTests.Board(f, RifterType);
+        long cargo = f.Grant(TritaniumType, 20, cargo: true);
+        fleet.Board(f.PilotId, host, rifter);
+        var owner = f.Db.Store.FindPilot(OwnerAccount)!;
+        var guest = f.Db.Store.FindPilot(GuestAccount)!;
+        int system = owner.SystemId;
+        f.Db.Store.SetPosition(host, s_departure, system);
+        f.Db.Store.SetPosition(guest.ShipId, s_departure, system);
+        StageVacantHull(f, rifter, system, s_departure);
+        StageVacantHull(f, oversized, system, s_departure);
+        var maintenance = f.Db.Services.GetRequiredService<IPilotShipMaintenance>();
+        var boarding = f.Db.Services.GetRequiredService<IPilotSpaceBoarding>();
+        using LiveWorld live = new(f.Db.Services.GetRequiredService<WorldDatabase>(), f.Clock, combatObjects: false);
+        var guestDeparture = new SpaceShipDeparture(system, s_departure, SpacePosition.Zero);
+        var foreign = boarding.Eject(guest.PilotId, guest.ShipId, guestDeparture);
+        Assert.Equal(guest.ShipId, Assert.IsType<VacantShipContact>(foreign.Vacated).Id);
+        var occupied = Assert.Throws<ShipScoopRejected>(() => maintenance.Scoop(f.PilotId, host, host));
+        Assert.Equal(ShipScoopFailure.InUse, occupied.Failure);
+        Assert.Throws<InvalidDataException>(() => maintenance.Scoop(f.PilotId, host, guest.ShipId));
+        Assert.Throws<InvalidDataException>(() => maintenance.Scoop(f.PilotId, host, rifter));
+        Assert.Throws<InvalidDataException>(() => maintenance.Scoop(f.PilotId, host, oversized));
+        Assert.Empty(maintenance.Bay(f.PilotId, host)!.Vessels);
+        Assert.Equal(new[] { guest.ShipId, oversized, rifter }, boarding.List(system, s_departure).Select(contact => contact.Id));
+        Assert.Equal(rifter, Assert.Single(f.Inventory.List(f.PilotId, rifter), item => item.Id == cargo).LocationId);
+    }
+
+    private static Fixture PrepareScoop()
+    {
+        var fixture = HullHoldTests.Prepare(OrcaType, HullClass.IndustrialCommand);
+        PassiveCatalogFixture.LoadCapitalTravel(fixture.CatalogPath);
+        PassiveCatalogFixture.LoadUtilityHulls(fixture.CatalogPath);
+        return fixture;
+    }
+
+    private static void StageVacantHull(Fixture fixture, long hull, int system, SpacePosition position)
+    {
+        fixture.Db.Store.SetPosition(hull, position, system);
+        using WorldDbContext world = new(fixture.Db.Path);
+        world.Add(
+            new SavedVacantShip
+            {
+                ShipId = hull,
+                SystemId = system,
+                DepartedAt = fixture.Clock.Now,
+            }
+        );
+        world.SaveChanges();
     }
 
     private static SpaceShipDeparture At(DockedPilot pilot) => new(pilot.SystemId, pilot.Position!, SpacePosition.Zero);
