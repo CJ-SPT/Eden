@@ -40,6 +40,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Personalization SKIN license reads, November 8, 2026](#personalization-skin-license-reads-november-8-2026)
 - [Pilot services subscription and checkout, November 8, 2026](#pilot-services-subscription-and-checkout-november-8-2026)
 - [Character biomass (November 6, 2026)](#character-biomass-november-6-2026)
+- [Activity rewards and character biomass](#activity-rewards-and-character-biomass)
 - [Character interaction history (November 5, 2026)](#character-interaction-history-november-5-2026)
 - [Private pilot Show Info notes (November 4, 2026)](#private-pilot-show-info-notes-november-4-2026)
 - [Pilot Show Info header and tab startup follow-up (November 4, 2026)](#pilot-show-info-header-and-tab-startup-follow-up-november-4-2026)
@@ -562,6 +563,36 @@ World schema **94** shortens every pending schema-93 deadline by nine hours and 
 **Live acceptance:** Not performed; agent client testing is disabled.
 
 **Optional maintainer checks:** Rebuild/restart the server and check the shortened countdown on a pending request.
+
+### Activity rewards and character biomass
+
+Final biomass discards the character's unpaid bounty and activity SP windows in the same transaction that releases
+the character slot. Payouts that committed before final deletion remain in the character's history. Preparation and
+cancellation leave pending rewards eligible for settlement, and other fleet recipients keep their own payout windows.
+If an older save contains a pending window for an already deleted character, payout maintenance removes it when due.
+Late award attempts for a deleted recipient also skip reward accrual. The existing world schema supports all of these
+operations.
+
+Build **3662168** `characterSelection.py` lines 836–872 separates final `DeleteCharacter` from preparation and cancel.
+EVE.js **261108.1** `characterDeletionRuntime.js` lines 716–774 uses a final tombstone and private-state cleanup after
+its readiness check (SHA-256 prefix `bf244d132534`). Eden uses the committed tombstone as the cutoff for its own
+[bounty and activity SP ticks](combat.md#bounty-and-activity-sp-ticks). [CCP character deletion](https://support.eveonline.com/hc/en-us/articles/203465591-Deleting-a-character)
+
+**Automated validation.** `BiomassCancelsOnlyUnpaidRewardsAndPreservesSettledHistoryAcrossCheckpoint`,
+`OlderPendingRewardsForBiomassedPilotAreDiscardedAndNewAwardsAreIgnored`, and
+`BiomassPreparationCancellationAndFinalDeletionUseNativeRepliesAcrossSessions` passed in 12.41 seconds.
+The cases cover cancellation, rejection before readiness, finalization at the deadline, an older pending row, late awards,
+retained paid history, and settlement for the surviving fleet recipient after reopen.
+
+The affected filter passed **170 cases** in **91.76 seconds**, with zero failures or skips. It selected the character
+creation, deletion, and pilot service tests, the NPC skill-point reward, bounty journal, mailing list lifecycle, and
+mining reward tests, and the exact fleet bounty and corporation tax cases. The solution built in 0.74 seconds without
+warnings or errors. Both Python policy suites (8 catalog and 9 formatting tests), catalog runtime policy, .NET style,
+scoped CSharpier, line width, and documentation links passed.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.
 
 ## Character interaction history (November 5, 2026)
 

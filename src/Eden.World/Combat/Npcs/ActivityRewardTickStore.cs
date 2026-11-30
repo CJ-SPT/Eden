@@ -32,7 +32,7 @@ internal sealed class ActivityRewardTickStore(WorldDatabase database, TimeProvid
                 {
                     continue;
                 }
-                if (world.Pilots.Find(pilotId) is { } pilot)
+                if (world.Pilots.Find(pilotId) is { } pilot && !IsBiomassed(world, pilotId))
                 {
                     CreditSkillPoints(world, pilotId, tick.SkillPoints);
                     foreach (var (system, bounty) in tick.Bounties)
@@ -56,7 +56,7 @@ internal sealed class ActivityRewardTickStore(WorldDatabase database, TimeProvid
 
     internal static void RecordMining(WorldAction world, long pilotId, long points, long now)
     {
-        if (points > 0 && Accrue(world, pilotId, points, now) is null)
+        if (points > 0 && !IsBiomassed(world, pilotId) && Accrue(world, pilotId, points, now) is null)
         {
             CreditSkillPoints(world, pilotId, points);
         }
@@ -73,6 +73,10 @@ internal sealed class ActivityRewardTickStore(WorldDatabase database, TimeProvid
         IBountyPayoutEvents? events = null
     )
     {
+        if (IsBiomassed(world, pilot.Id))
+        {
+            return null;
+        }
         long? dueAt = Accrue(world, pilot.Id, points, now, npc, cents);
         NpcBounty? paid = null;
         if (dueAt is null)
@@ -87,6 +91,9 @@ internal sealed class ActivityRewardTickStore(WorldDatabase database, TimeProvid
         }
         return paid;
     }
+
+    internal static bool IsBiomassed(WorldAction world, long pilotId) =>
+        world.Set<SavedCharacterDeletion>().Find(pilotId)?.DeletedAt is not null;
 
     private static long? Accrue(WorldAction world, long pilotId, long points, long now, WorldNpc? npc = null, long cents = 0)
     {

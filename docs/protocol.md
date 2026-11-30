@@ -373,6 +373,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Personalization SKIN license reads, November 8, 2026](protocol/characters.md#personalization-skin-license-reads-november-8-2026)
 - [Pilot services subscription and checkout, November 8, 2026](protocol/characters.md#pilot-services-subscription-and-checkout-november-8-2026)
 - [Character biomass (November 6, 2026)](protocol/characters.md#character-biomass-november-6-2026)
+- [Activity rewards and character biomass](protocol/characters.md#activity-rewards-and-character-biomass)
 - [Ship Tree recent-skill lookup, November 15, 2026](protocol/characters.md#ship-tree-recent-skill-lookup-november-15-2026)
 - [Resident character, clone, and skill services](protocol/characters.md#resident-character-clone-and-skill-services)
 - [Neocom skill startup, November 11, 2026](protocol/characters.md#neocom-skill-startup-november-11-2026)

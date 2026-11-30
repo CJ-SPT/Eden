@@ -288,6 +288,10 @@ internal static partial class NpcDamagePersistence
         {
             return false;
         }
+        if (ActivityRewardTickStore.IsBiomassed(world, member.Id))
+        {
+            return false;
+        }
         var position = LiveWorld.Find(world.WorldPath)?.CombatForSystem(system)?.InformationPosition(member.ShipId) ?? member.Position;
         return position.DistanceTo(kill) <= FleetRules.CommandRange;
     }

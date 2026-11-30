@@ -540,6 +540,7 @@ insurance. The hull must be undamaged and free of cargo and rigs.
 - NPC bounties and mining and ratting SP settle on a configurable per-pilot tick. Fleetmates can share eligible bounties and loot.
   Eligible pilots see their bounty share in the combat log as soon as it is queued. [Bounty combat-log notices](protocol/combat.md#native-bounty-combat-log-notices)
   The wallet journal lists the NPC types and kill counts for each settled payout. [Bounty wallet kill breakdown](protocol/combat.md#bounty-wallet-kill-breakdown)
+  Final character biomass clears unpaid bounty and activity SP awards for that character. [Activity rewards and character biomass](protocol/characters.md#activity-rewards-and-character-biomass)
   Ordinary NPC wrecks belong to the pilot who dealt the most damage, and mission wrecks go to the mission owner.
   Eligible security gains, ship losses and wrecks persist. Pilot
   capsule loss destroys active-body implants and returns the pilot to their saved home station.
