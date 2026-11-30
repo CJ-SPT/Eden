@@ -15,7 +15,7 @@ internal enum MapHistoryStatId
 }
 
 [Injectable]
-internal sealed class MapNavigationHandler(IMapStatistics statistics) : ISelectedPilotCallHandler
+internal sealed class MapNavigationHandler(IMapStatistics statistics, IMapAgentSites agentSites) : ISelectedPilotCallHandler
 {
     public PilotCallResult Call(
         PilotCallContext context,
@@ -32,7 +32,10 @@ internal sealed class MapNavigationHandler(IMapStatistics statistics) : ISelecte
                 ? new MapPopulationReply(statistics.Population())
                 : new PilotCallResult.Failure("Choose the EVE cluster statistics.");
         }
-        if (service != "map" || method is not ("GetHistory" or "GetAllRoamingWeatherSystems" or "GetSolarSystemVisits"))
+        if (
+            service != "map"
+            || method is not ("GetHistory" or "GetAllRoamingWeatherSystems" or "GetSolarSystemVisits" or "GetDeadspaceAgentsMap")
+        )
         {
             return PilotCallResult.Unsupported;
         }
@@ -51,6 +54,16 @@ internal sealed class MapNavigationHandler(IMapStatistics statistics) : ISelecte
             return args.Length == 0
                 ? new MapSystemVisitsReply(statistics.SystemVisits(context.Pilot.PilotId))
                 : new PilotCallResult.Failure("Solar system visits do not accept arguments.");
+        }
+        if (method == "GetDeadspaceAgentsMap")
+        {
+            if (args is [string or byte[]] && BlueRead.Text(args[0]).Trim() is { Length: > 0 } language)
+            {
+                var sites = agentSites.Sites(language);
+                // The pinned map filters handle None and call max() when given an iterable.
+                return sites.Count == 0 ? PilotCallResult.None : new MapAgentSitesReply(sites);
+            }
+            return new PilotCallResult.Failure("Choose a language for the DED Agents Report.");
         }
         if (
             args is not [long statistic, long hours]
@@ -144,4 +157,14 @@ internal sealed record MapSystemVisitsReply(IReadOnlyList<MapSystemVisit> Visits
 internal sealed record MapSystemVisitRow(MapSystemVisit Visit) : BlueModel
 {
     public override object ToBlue() => new object?[] { Visit.LastVisitedAt, Visit.SystemId, Visit.Visits };
+}
+
+internal sealed record MapAgentSitesReply(IReadOnlyList<MapAgentSite> Sites) : BlueModel
+{
+    public override object ToBlue() => Sites.Select(site => (object?)new MapAgentSiteRow(site)).ToList();
+}
+
+internal sealed record MapAgentSiteRow(MapAgentSite Site) : BlueModel
+{
+    public override object ToBlue() => new object?[] { Site.SystemId, Site.DungeonId, Site.Difficulty, new BlueUnicode(Site.Name) };
 }

@@ -285,6 +285,9 @@ The star map's **Personal → Systems Visited** filter shows each pilot's visit 
 when the pilot first selects a character after upgrading and persists across world restarts.
 [Personal map visit history](protocol/navigation.md#personal-map-visit-history)
 
+The Star Map's **DED Agents Report** shows Eden's public agent sites with their catalog names and difficulty.
+[DED Agents Report](protocol/navigation.md#ded-agents-report)
+
 The agent map filter uses the selected pilot's saved NPC standings. The corporation map filter shows online members of the
 pilot's player corporation in known space. [Personal map filters](protocol/navigation.md#personal-agent-and-corporation-map-filters)
 

@@ -904,6 +904,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Positional flight controls](protocol/navigation.md#positional-flight-controls)
 
 - [Keyboard steering](protocol/navigation.md#keyboard-steering)
+- [DED Agents Report](protocol/navigation.md#ded-agents-report)
 - [Native solar-system faction read](protocol/navigation.md#native-solar-system-faction-read)
 - [Personal agent and corporation map filters](protocol/navigation.md#personal-agent-and-corporation-map-filters)
 - [Fleet boosts during same-system translocation](protocol/navigation.md#fleet-boosts-during-same-system-translocation)

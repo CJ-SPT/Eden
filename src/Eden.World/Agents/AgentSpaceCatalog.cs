@@ -6,7 +6,15 @@ using Eden.World.Catalog;
 
 namespace Eden.World.Agents;
 
-internal sealed record AgentSpaceSite(long AgentId, AgentSpaceLocation Location, StaticSpaceObject Contact, StaticSpaceObject Beacon);
+internal sealed record AgentSpaceSite(
+    long AgentId,
+    AgentSpaceLocation Location,
+    StaticSpaceObject Contact,
+    StaticSpaceObject Beacon,
+    int DungeonId,
+    long DungeonNameId,
+    int? Difficulty
+);
 
 internal static class AgentSpaceCatalog
 {
@@ -18,12 +26,13 @@ internal static class AgentSpaceCatalog
         Estimate: sites => 256 + sites.Length * 1024L
     );
 
+    internal static ImmutableArray<AgentSpaceSite> Sites(CatalogDbContext catalog) => catalog.Definition(s_sites, 0);
+
     internal static AgentSpaceLocation? Location(CatalogDbContext catalog, long agentId) =>
-        catalog.Definition(s_sites, 0).FirstOrDefault(site => site.AgentId == agentId)?.Location;
+        Sites(catalog).FirstOrDefault(site => site.AgentId == agentId)?.Location;
 
     internal static IEnumerable<StaticSpaceObject> Objects(CatalogDbContext catalog, int systemId) =>
-        catalog
-            .Definition(s_sites, 0)
+        Sites(catalog)
             .Where(site => site.Location.SystemId == systemId)
             .SelectMany(site => new[] { site.Beacon, site.Contact })
             .DistinctBy(body => body.Id);
@@ -68,7 +77,8 @@ internal static class AgentSpaceCatalog
                 IsGlobal = false,
             };
             var beaconType = catalog.RequireItem(checked((int)entry.TypeID!.Value));
-            string beaconName = catalog.Require(CatalogData.Client.LocalizationFsdEnUs, dungeon.DungeonNameID!.Value).Text!;
+            long dungeonNameId = dungeon.DungeonNameID!.Value;
+            string beaconName = catalog.Require(CatalogData.Client.LocalizationFsdEnUs, dungeonNameId).Text!;
             var beacon = new StaticSpaceObject(
                 FirstBeaconId + dungeonId,
                 beaconType.Id,
@@ -82,7 +92,7 @@ internal static class AgentSpaceCatalog
                 Name = beaconName,
                 Solid = false,
             };
-            result.Add(new(id, location, contact, beacon));
+            result.Add(new(id, location, contact, beacon, dungeonId, dungeonNameId, checked((int?)dungeon.Difficulty)));
         }
         return result.ToImmutableArray();
     }

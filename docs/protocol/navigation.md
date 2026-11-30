@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [DED Agents Report](#ded-agents-report)
 - [Keyboard steering](#keyboard-steering)
 - [Native solar-system faction read](#native-solar-system-faction-read)
 - [Personal agent and corporation map filters](#personal-agent-and-corporation-map-filters)
@@ -62,6 +63,44 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Stargate travel, November 2, 2026](#stargate-travel-november-2-2026)
 - [Native player Orbit and moving navigation targets](#native-player-orbit-and-moving-navigation-targets)
 - [Shared ship motion and collision correction](#shared-ship-motion-and-collision-correction)
+
+## DED Agents Report
+
+The Star Map's DED Agents Report calls `map.GetDeadspaceAgentsMap(languageID)`. Build **3662168**
+`eve/client/script/ui/shared/mapView/filters/mapFilterDungeons.py` lines 27–48 and 59–65 expects
+`(solarSystemID, dungeonID, difficulty, dungeonName)` tuples. The legacy handlers in `maps/starModeHandler.py`
+lines 444–474 and `mapView/mapViewColorHandler.py` lines 577–607 read the same fields. Eden returns Python None
+when no public agent sites are present, matching the empty-data path in both map views.
+
+The report includes the public agent beacons Eden already places in space for supported fixed agents and epic arcs.
+Each system and dungeon pair appears once, even when several agents share its beacon. The report uses the catalog's
+localized dungeon name and nullable difficulty. Missing translations and unknown language IDs use the English name.
+The accepted catalog language IDs match `localization/internalUtil.py` lines 12–23. The build 3662168 catalog contains
+fixed and epic arc contacts sharing dungeons and includes both rated and unrated sites. The report caches each
+language's projection through the catalog provider. Startup loads the translated name records referenced by public
+agent dungeons. The pinned catalog contributes 1,183 translated rows across the seven populated non-English locales.
+Eden currently initializes the stock client's session language to `EN`.
+
+The local decompilation report identifies the stock `code.ccp` SHA-256 as
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368` and the decompiler as uncompyle6 3.9.3.
+EVE.js 261108.1 `mapService.js` lines 626–630 (SHA-256 prefix `6c06a8e47c57`) corroborates the language argument
+and empty reply. [EVE University COSMOS sites](https://wiki.eveuniversity.org/Cosmos#COSMOS_sites)
+
+**Automated validation.**
+`FullyQualifiedName=Eden.Protocol.Tests.Agents.EpicArcProgressionTests.DedAgentsReportReturnsLocalizedUniquePublicSitesOrNone`
+passed three cases in 11.47 seconds with the prepared runtime catalog. Coverage includes selecting a pilot, rejecting
+malformed requests, serializing localized public sites, collapsing shared beacons, preserving rated and unrated
+values, and returning None with no sites. Two warmed language reads opened zero connections and ran zero SQL commands.
+The combined Maps, EpicArcProgressionTests, CatalogProviderTests, AgentDirectoryTests, AgentShowInfoTests, and
+native space-agent settlement filter passed 93 cases in 52.60 seconds. The first combined run exposed a rollback
+assertion that expected a raw SQLite error. The test now checks EF Core's wrapper, the underlying SQLite error,
+and that the earlier contact deletion rolled back.
+The solution build, catalog and formatting policy suites, catalog runtime policy, .NET style, scoped CSharpier,
+and line-width checks passed.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Open the Star Map's DED Agents Report and inspect a public agent beacon's system tooltip.
 
 ## Native solar-system faction read
 

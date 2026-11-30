@@ -79,20 +79,44 @@ internal sealed class CatalogRuntimeSources
         "sde/sovereigntyUpgrades",
     ];
 
+    // The map only needs localized names referenced by public agent dungeons.
+    private static readonly string[] AgentDungeonLocalizationNames =
+    [
+        "client/localization_fsd_de",
+        "client/localization_fsd_es",
+        "client/localization_fsd_fr",
+        "client/localization_fsd_it",
+        "client/localization_fsd_ja",
+        "client/localization_fsd_ko",
+        "client/localization_fsd_ru",
+        "client/localization_fsd_zh",
+    ];
+
     private readonly FrozenDictionary<string, FrozenDictionary<string, Payload>> _datasets;
 
     private CatalogRuntimeSources(FrozenDictionary<string, FrozenDictionary<string, Payload>> datasets) => _datasets = datasets;
 
     internal static CatalogRuntimeSources Load(CatalogDbContext catalog, string pinnedSource)
     {
-        var datasets = Names
-            .Where(name => name != pinnedSource)
+        var fullSources = Names.Where(name => name != pinnedSource);
+        var datasets = fullSources
+            .Concat(AgentDungeonLocalizationNames)
             .ToDictionary(name => name, _ => new Dictionary<string, Payload>(StringComparer.Ordinal), StringComparer.Ordinal);
-        string names = JsonSerializer.Serialize(datasets.Keys);
+        string names = JsonSerializer.Serialize(fullSources);
+        string agentDungeonNames = JsonSerializer.Serialize(AgentDungeonLocalizationNames);
         var records = catalog.Database.SqlQuery<SourcePayload>(
             $"""
             SELECT Dataset, Key, CAST(Data AS BLOB) AS Data FROM SourceRecord
             WHERE Dataset IN (SELECT value FROM json_each({names}))
+            UNION ALL
+            SELECT Dataset, Key, CAST(Data AS BLOB) AS Data FROM SourceRecord
+            WHERE Dataset IN (SELECT value FROM json_each({agentDungeonNames})) AND Key IN (
+                SELECT CAST(json_extract(dungeon.Data, '$.dungeonNameID') AS TEXT)
+                FROM SourceRecord AS agent
+                JOIN SourceRecord AS dungeon ON dungeon.Dataset = 'client/dungeons'
+                    AND dungeon.Key = CAST(json_extract(agent.Data, '$.dungeonID') AS TEXT)
+                WHERE agent.Dataset = 'client/agentsinspace'
+            )
             """
         );
         PayloadPages pages = new();
