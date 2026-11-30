@@ -9,6 +9,7 @@ using Eden.Protocol.Serialization;
 using Eden.Protocol.Tests.PilotSessions;
 using Eden.Server;
 using Eden.World.Catalog;
+using Eden.World.Inventory;
 using Eden.World.Runtime;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
@@ -139,6 +140,69 @@ public sealed class CorporationMarketPurchaseTests
         Assert.Equal(400, reopened.GetRequiredService<ICorporationWallet>().Balance(Member, SecondDivision));
         Assert.Equal(3, reopened.GetRequiredService<ICorporationMarket>().CorporationTransactions(Member, null, SecondDivision).Count);
         Assert.Empty(reopened.GetRequiredService<IPilotMarket>().Transactions(Member));
+    }
+
+    [Fact]
+    public void NativeImmediateRangedCorporationPurchaseUsesTheSelectedDivisionAndSellerStation()
+    {
+        const int sellerSystem = 30000144;
+        using TestWorld world = new(liveWorld: true);
+        int corporationId = Prepare(world);
+        var live = world.Services.GetRequiredService<LiveWorld>();
+        var wallet = world.Services.GetRequiredService<ICorporationWallet>();
+        var market = world.Services.GetRequiredService<IPilotMarket>();
+        var orders = world.Services.GetRequiredService<IPersonalMarket>();
+        wallet.Transfer(Ceo, new(false, Master, corporationId, SecondDivision, 900, "Supply division"));
+        Assign(world, CorporationRole.Trader | CorporationRole.AccountCanTake2);
+        wallet.SelectDivision(Member, SecondDivision);
+        long sellerItemId;
+        using (var action = live.Economy.Begin(new(pilots: [Ceo])))
+        {
+            var seller = action.Pilots.Find(Ceo)!;
+            action.Ships.Find(seller.ActiveShipId)!.StationId = SellerStation;
+            sellerItemId = InventoryPersistence.NextId(action);
+            action.Add(
+                new OwnedItem
+                {
+                    Id = sellerItemId,
+                    OwnerId = Ceo,
+                    LocationId = SellerStation,
+                    TypeId = Miner,
+                    FlagId = (int)InventoryFlag.Hangar,
+                    Quantity = 2,
+                }
+            );
+            action.Commit();
+        }
+        orders.PlaceSell(Ceo, [new(sellerItemId, SellerStation, Miner, 50, 2)], 1);
+
+        using CorporationTestClient buyer = new(world, 1000002);
+        var anchor = buyer.Context.Pilot;
+        Assert.NotEqual(sellerSystem, anchor.SystemId);
+        long personalBalance = market.Balance(Member);
+        Assert.Same(
+            PilotCallResult.None,
+            buyer.CallService("marketProxy", "PlaceBuyOrder", [(long)anchor.NpcStationId, (long)Miner, 0.5d, 2L, 1L, 1L, 0L, 1L, null])
+        );
+        var fill = Assert.Single(buyer.Context.Notifications.OfType<OwnOrdersChanged>());
+        Assert.True(fill.IsCorporation);
+        Assert.Equal("Filled", fill.Reason);
+        var row = Assert.Single(fill.Orders).Order;
+        Assert.Equal((SellerStation, sellerSystem), (row.StationId, row.SystemId));
+        Assert.Equal(800, wallet.Balance(Member, SecondDivision));
+        Assert.Equal(personalBalance, market.Balance(Member));
+        Assert.Empty(market.Transactions(Member));
+        Assert.Empty(orders.CorporationOrders(Member));
+        Assert.Equal((long)SellerStation, Assert.Single(Transactions(buyer, null, SecondDivision))["stationID"]);
+        var delivery = Assert.Single(
+            live.Economy.Inspect(action =>
+                action.Filter<OwnedItem>(item => item.OwnerId == corporationId && item.TypeId == Miner).ToArray()
+            )
+        );
+        Assert.Equal(
+            (SellerStation, CorporationStorageRules.MarketDeliveriesFlag, 2),
+            (delivery.LocationId, delivery.FlagId, delivery.Quantity)
+        );
     }
 
     [Fact]

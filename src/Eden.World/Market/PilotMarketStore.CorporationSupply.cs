@@ -15,8 +15,14 @@ namespace Eden.World.Market;
 
 internal sealed partial class PilotMarketStore
 {
-    public CorporationMarketPurchase BuyForCorporation(long pilotId, int stationId, IReadOnlyList<MarketPurchase> items)
+    public CorporationMarketPurchase BuyForCorporation(
+        long pilotId,
+        int stationId,
+        IReadOnlyList<MarketPurchase> items,
+        int range = MarketDefinitions.StationRange
+    )
     {
+        RequireValidBuyRange(range);
         if (LiveWorld.Find(database.Path) is not { } live)
         {
             throw new InvalidDataException("Corporation market purchases require the resident world.");
@@ -35,6 +41,7 @@ internal sealed partial class PilotMarketStore
             account.Corporation.Id,
             placedOrders: null,
             fundedRefit: false,
+            range: range,
             corporationWalletKey: account.Key
         );
         world.Commit();

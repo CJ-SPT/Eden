@@ -336,7 +336,7 @@ The affected market, gateway, home station, contacts, combat, and persistence se
 Personal buy listings at NPC stations support station, solar-system, 1–5, 10, 20, 30 and 40 jumps, and region fulfillment
 ranges. A pilot docked at the order's station can select any range. Procurement governs remote placement, and Visibility
 limits the fulfillment range of an order placed remotely. Matching stays within the origin region and uses the pinned
-stargate graph for finite distances. Immediate purchases use the selected selling station.
+stargate graph for finite distances. See [Ranged immediate market purchases](#ranged-immediate-market-purchases).
 
 An incoming ranged bid can fill from existing asks within reach. A later sale can fill a bid from another station within
 its range. Both paths deliver goods to the seller's station and record that location in the wallet history. Buy orders
@@ -358,6 +358,49 @@ and persistence selection passed 275 cases in 121.84 seconds. `PersonalMarketRul
 
 **Optional maintainer checks.** Place a one-jump buy order and sell to it from a neighboring system. Confirm delivery
 at the seller's station and check the order's remaining escrow.
+
+## Ranged immediate market purchases
+
+Advanced buy requests with duration **Immediate** can match asks at NPC market stations within the selected station,
+solar-system, jump, or regional range. The selected NPC station anchors the range and must be in the pilot's current
+region. Immediate buys use the existing regional purchase authorization. Procurement and Visibility apply to placing
+remote listings. Both personal and corporation-funded buys match eligible asks in price and time order. Each fill
+delivers at its selling station, into the pilot's Item Hangar or the corporation's Market Deliveries, and uses that
+station and system in the completion notification. The buyer pays only for fills, with no escrow or broker fee.
+
+Build **3662168** `buyThisTypeWindow.py` lines 111–143, 243–264, and 648–703 sends the chosen range and minimum with
+duration zero. `marketsvc.py` lines 257–269 forwards all nine arguments. The minimum must be between one and the
+entered quantity. The client uses it in its best-ask preview. Settlement uses the existing rule that applies the
+submitted minimum to a resting bid, so an immediate purchase may cross smaller eligible asks. EVE.js **261108.1**
+`marketProxyService.js` lines 5486–5566, 5620–5630, and 7000–7048 follows the same distinction (SHA-256 prefix
+`f457cb1b181c`). `marketTopology.js` lines 215–258 (`9323d4c4cbe1`) checks the range from the selected station.
+The pinned `code.ccp` archive SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+[CCP brokerage rules](https://support.eveonline.com/hc/en-us/articles/203218932-Buy-and-Sell-Orders) ·
+[EVE University Procurement](https://wiki.eveuniversity.org/Skills:Trade#Procurement)
+
+**Automated validation.** `NativeImmediateRangedPurchasesFillInPriceOrderAndDeliverAtEachStation` and
+`NativeImmediateRangedCorporationPurchaseUsesTheSelectedDivisionAndSellerStation` passed all five cases in
+21.62 seconds. Coverage includes range boundaries, price ordering, per-fill system IDs, personal and corporation
+deliveries, invalid ranges and minimums, a partial buy with no resting bid, and rollback when funds run short partway
+through matching. The first build exposed existing consumers of the market result's anchor location. The result now
+retains the anchor and carries each fill's geography alongside it. Both Python policy suites (8 catalog and 9 formatting
+tests), catalog runtime policy, .NET style, scoped CSharpier, line width, and documentation link checks passed. The final
+solution build took 15.17 seconds with zero warnings or errors.
+
+The broader Market namespace, PersonalAssetServiceTests, and CorporationDeliveriesTests filter passed 380 of 382 cases in
+239.04 seconds. Inventory merging has used a new stack for a purchase into a full stack since `7efbc04d`. The corrected
+test passed and checks both stacks, the successful purchase, and sale rollback on wallet overflow. The existing resident
+schema audit still fails because `SavedActivityRewardTick` has a resident registration and lacks a `WorldDbContext`
+mapping at the starting revision, `cb512dc5`.
+
+The final selection passed **117 cases** in **95.30 seconds**, with zero failures or skips. It covered `MarketTests`,
+`PersonalMarketTests`, `RemoteMarketTests`, `RangedMarketTests`, `RegionalMarketTests`, `CorporationMarketPurchaseTests`,
+and `CorporationMarketSaleTests`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Submit a one-jump **Immediate** buy with asks in two systems. Check the wallet entries
+and the delivered stacks at their selling stations.
 
 ## Procurement and Marketing at remote stations
 

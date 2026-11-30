@@ -57,12 +57,14 @@ internal sealed class MarketHandler(
         }
         var orders = result
             .Trades.Select(trade =>
-                Row(
+            {
+                var location = result.TradeLocations[trade.StationId];
+                return Row(
                     new(
                         MarketDefinitions.FirstExecutionOrderId + trade.Id,
                         trade.StationId,
-                        result.SystemId,
-                        result.RegionId,
+                        location.SystemId,
+                        location.RegionId,
                         funding?.Corporation ?? context.Pilot.PilotId,
                         trade.TypeId,
                         trade.IsBuy,
@@ -73,8 +75,8 @@ internal sealed class MarketHandler(
                         IsCorporation: funding.HasValue
                     ),
                     0
-                )
-            )
+                );
+            })
             .ToList();
         // The visible book refreshes for a fill. MultiBuy separately waits for
         // Expiry on the execution IDs returned to its pending-order list.
@@ -95,16 +97,17 @@ internal sealed class MarketHandler(
         int station,
         IReadOnlyList<MarketPurchase> purchases,
         bool corporation,
-        bool multiBuy = false
+        bool multiBuy = false,
+        int range = MarketDefinitions.StationRange
     )
     {
         long pilot = context.Pilot.PilotId;
         if (!corporation)
         {
-            return Changed(context, market.Buy(pilot, station, purchases), multiBuy);
+            return Changed(context, market.Buy(pilot, station, purchases, range), multiBuy);
         }
         corporateWallet.Enter(context);
-        var purchase = corporationMarket.BuyForCorporation(pilot, station, purchases);
+        var purchase = corporationMarket.BuyForCorporation(pilot, station, purchases, range);
         return Changed(context, purchase.Result, multiBuy, (purchase.CorporationId, purchase.WalletDivisionKey));
     }
 
@@ -298,18 +301,22 @@ internal sealed class MarketHandler(
                             long buyType,
                             var price,
                             long quantity,
-                            (long)MarketDefinitions.StationRange,
-                            1L,
+                            long immediateRange,
+                            long immediateMinimumVolume,
                             0L,
                             var useCorp,
                             _,
                         ]
+                        && immediateMinimumVolume > 0
+                        && immediateMinimumVolume <= quantity
                         && useCorp is (false or 0L or true or 1L):
+                    // Only resting bids enforce a minimum fill. The immediate request still validates its submitted minimum.
                     Buy(
                         context,
                         checked((int)station),
                         [new(checked((int)buyType), MarketRequestWire.Price(price), checked((int)quantity))],
-                        useCorp is true or 1L
+                        useCorp is true or 1L,
+                        range: checked((int)immediateRange)
                     );
                     return PilotCallResult.None;
                 case "BuyMultipleItems" when args is [long destination, List<object?> entries, false or 0L or true or 1L]:

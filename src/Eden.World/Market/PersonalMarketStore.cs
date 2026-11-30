@@ -484,27 +484,17 @@ internal sealed partial class PilotMarketStore
 
     public void PlaceBuy(long pilotId, PersonalMarketBuy request)
     {
-        if (
-            !PersonalMarketRules.ValidBuyRange(request.Range)
-            || request.DurationDays == 0 && request.Range != MarketDefinitions.StationRange
-        )
-        {
-            throw new InvalidDataException("Choose a valid fulfillment range for this buy order.");
-        }
+        RequireValidBuyRange(request.Range);
         if (request.MinimumVolume < 1 || request.MinimumVolume > request.Quantity)
         {
             throw new InvalidDataException("Choose a minimum volume between one and the buy order quantity.");
-        }
-        if (request.DurationDays == 0 && request.MinimumVolume > 1)
-        {
-            throw new InvalidDataException("Only a buy listing can set a minimum volume above one.");
         }
         ExecuteBuy(
             pilotId,
             request.StationId,
             [new(request.TypeId, request.PriceCents, request.Quantity)],
             request.DurationDays,
-            request.MinimumVolume,
+            request.DurationDays == 0 ? 1 : request.MinimumVolume,
             request.Range
         );
     }
@@ -582,7 +572,7 @@ internal sealed partial class PilotMarketStore
         }
         PilotTaskTrackingStore.Record(world, catalog, pilotId, Now, TaskEvents.Bought, trades.Count);
         world.SaveChanges();
-        return new(Wallet(world, pilotId).Cents, trades.Select(Read).ToArray(), changes, station.SolarSystemId, station.RegionId);
+        return BuildResult(catalog, station, Wallet(world, pilotId).Cents, trades, changes);
     }
 
     private MarketResult ExecuteSell(long pilotId, IReadOnlyList<MarketSale> items, int days)
@@ -673,7 +663,7 @@ internal sealed partial class PilotMarketStore
         }
         PilotTaskTrackingStore.Record(world, catalog, pilotId, Now, TaskEvents.Sold, trades.Count);
         world.SaveChanges();
-        return new(Wallet(world, pilotId).Cents, trades.Select(Read).ToArray(), changes, station.SolarSystemId, station.RegionId);
+        return BuildResult(catalog, station, Wallet(world, pilotId).Cents, trades, changes);
     }
 
     private SavedPersonalOrder OwnedOrder(WorldDbContext world, CatalogDbContext catalog, long pilotId, long id)

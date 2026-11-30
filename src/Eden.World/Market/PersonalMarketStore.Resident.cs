@@ -635,7 +635,11 @@ internal sealed partial class PilotMarketStore
             var fills = MatchOrders(world, catalog, order, changes, fundedRefit: fundedRefit, corporationWalletKey: corporationWalletKey);
             if (days == 0 && fills.Count == 0)
             {
-                throw new InvalidDataException("No matching station order remains at that price. Refresh the market quote.");
+                throw new InvalidDataException(
+                    range == MarketDefinitions.StationRange
+                        ? "No matching station order remains at that price. Refresh the market quote."
+                        : "No matching sell order remains within the buy range at that price. Refresh the market quote."
+                );
             }
             trades.AddRange(fills);
             if (days > 0)
@@ -647,7 +651,7 @@ internal sealed partial class PilotMarketStore
         PilotTaskTrackingStore.Record(world, catalog, pilotId, Now, TaskEvents.Bought, trades.Count);
         world.SaveChanges();
         long balance = corporationWalletKey.HasValue ? trades[^1].BalanceCents : Wallet(world, pilotId).Cents;
-        return new(balance, trades.Select(Read).ToArray(), changes, station.SolarSystemId, station.RegionId);
+        return BuildResult(catalog, station, balance, trades, changes);
     }
 
     internal MarketResult ExecuteSell(
@@ -771,7 +775,7 @@ internal sealed partial class PilotMarketStore
         PilotTaskTrackingStore.Record(world, catalog, pilotId, Now, TaskEvents.Sold, trades.Count);
         world.SaveChanges();
         long balance = corporationAccount is not null ? trades[^1].BalanceCents : Wallet(world, pilotId).Cents;
-        return new(balance, trades.Select(Read).ToArray(), changes, station.SolarSystemId, station.RegionId);
+        return BuildResult(catalog, station, balance, trades, changes);
     }
 
     private SavedPersonalOrder OwnedOrder(WorldAction world, long pilotId, long id)

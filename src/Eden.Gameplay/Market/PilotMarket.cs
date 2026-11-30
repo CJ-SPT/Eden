@@ -46,12 +46,15 @@ public sealed record MarketTrade(
     int? WalletDivisionKey = null
 );
 
+public sealed record MarketTradeLocation(int SystemId, int RegionId);
+
 public sealed record MarketResult(
     long BalanceCents,
     IReadOnlyList<MarketTrade> Trades,
     IReadOnlyList<InventoryChange> Changes,
     int SystemId,
-    int RegionId
+    int RegionId,
+    IReadOnlyDictionary<int, MarketTradeLocation> TradeLocations
 );
 
 public sealed record CorporationMarketPurchase(int CorporationId, int WalletDivisionKey, MarketResult Result);
@@ -60,7 +63,12 @@ public sealed record CorporationMarketSale(int CorporationId, int WalletDivision
 
 public interface ICorporationMarket
 {
-    CorporationMarketPurchase BuyForCorporation(long pilotId, int stationId, IReadOnlyList<MarketPurchase> items);
+    CorporationMarketPurchase BuyForCorporation(
+        long pilotId,
+        int stationId,
+        IReadOnlyList<MarketPurchase> items,
+        int range = MarketDefinitions.StationRange
+    );
     CorporationMarketSale SellForCorporation(long pilotId, IReadOnlyList<MarketSale> items);
     IReadOnlyList<MarketTrade> CorporationTransactions(long pilotId, long? fromDate, int? divisionKey);
 }
@@ -98,7 +106,7 @@ public interface IPilotMarket
     IReadOnlyList<WalletEntryDefinition> EntryTypes();
     IReadOnlyList<MarketHistoryDay> History(long pilotId, IReadOnlyList<int> typeIds);
     MarketResult Sell(long pilotId, IReadOnlyList<MarketSale> items);
-    MarketResult Buy(long pilotId, int stationId, IReadOnlyList<MarketPurchase> items);
+    MarketResult Buy(long pilotId, int stationId, IReadOnlyList<MarketPurchase> items, int range = MarketDefinitions.StationRange);
 }
 
 public enum MarketScope

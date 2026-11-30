@@ -827,6 +827,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Remote manufacturing installation at NPC stations](protocol/industry.md#remote-manufacturing-installation-at-npc-stations)
 - [Remote settlement of personal NPC-station industry jobs](protocol/industry.md#remote-settlement-of-personal-npc-station-industry-jobs)
 - [Ranged personal buy orders](protocol/industry.md#ranged-personal-buy-orders)
+- [Ranged immediate market purchases](protocol/industry.md#ranged-immediate-market-purchases)
 - [Ship SKIN licenses from NPC loyalty stores](protocol/industry.md#ship-skin-licenses-from-npc-loyalty-stores)
 - [Mercoxit mining pollution clouds](protocol/industry.md#mercoxit-mining-pollution-clouds)
 - [Procurement and Marketing at remote stations](protocol/industry.md#procurement-and-marketing-at-remote-stations)

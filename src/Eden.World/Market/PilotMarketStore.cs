@@ -458,6 +458,36 @@ internal sealed partial class PilotMarketStore(
             trade.WalletDivisionKey
         );
 
+    private static MarketResult BuildResult(
+        CatalogDbContext catalog,
+        CatalogStationDefinition anchor,
+        long balance,
+        IReadOnlyList<MarketExecution> trades,
+        IReadOnlyList<InventoryChange> changes
+    )
+    {
+        var tradeLocations = trades
+            .Select(trade => trade.StationId)
+            .Distinct()
+            .ToDictionary(
+                stationId => stationId,
+                stationId =>
+                {
+                    var station = stationId == anchor.Id ? anchor : Station(catalog, stationId);
+                    return new MarketTradeLocation(station.SolarSystemId, station.RegionId);
+                }
+            );
+        return new(balance, trades.Select(Read).ToArray(), changes, anchor.SolarSystemId, anchor.RegionId, tradeLocations);
+    }
+
+    private static void RequireValidBuyRange(int range)
+    {
+        if (!PersonalMarketRules.ValidBuyRange(range))
+        {
+            throw new InvalidDataException("Choose a valid fulfillment range for this buy order.");
+        }
+    }
+
     public IReadOnlyList<MarketTrade> Transactions(long pilotId, MarketTransactionQuery? query = null)
     {
         if (Eden.World.Runtime.LiveWorld.Find(database.Path) is { } live)
@@ -622,5 +652,9 @@ internal sealed partial class PilotMarketStore(
 
     public MarketResult Sell(long pilotId, IReadOnlyList<MarketSale> items) => ExecuteSell(pilotId, items, 0);
 
-    public MarketResult Buy(long pilotId, int stationId, IReadOnlyList<MarketPurchase> items) => ExecuteBuy(pilotId, stationId, items, 0);
+    public MarketResult Buy(long pilotId, int stationId, IReadOnlyList<MarketPurchase> items, int range = MarketDefinitions.StationRange)
+    {
+        RequireValidBuyRange(range);
+        return ExecuteBuy(pilotId, stationId, items, days: 0, range: range);
+    }
 }
