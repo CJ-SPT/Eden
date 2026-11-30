@@ -29,6 +29,7 @@ internal sealed partial class EconomyTransaction
         typeof(Ship),
         typeof(PilotSkill),
         typeof(SavedExpertSystem),
+        typeof(SavedImplantState),
         typeof(Pilot),
         typeof(ActiveFittedModule),
         typeof(SavedMutatedItem),
@@ -216,6 +217,9 @@ internal sealed partial class EconomyTransaction
                     break;
                 case SavedExpertSystem expert:
                     pilots.Add(expert.PilotId);
+                    break;
+                case SavedImplantState implants:
+                    pilots.Add(implants.PilotId);
                     break;
                 case Pilot pilot:
                     pilots.Add(pilot.Id);

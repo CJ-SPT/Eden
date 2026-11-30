@@ -245,14 +245,16 @@ delete them; committed changes publish the pinned `ProgressedNotice`, `Completed
 `DeletedNotice` lifecycle messages so connected clients can refresh goal state. `GetMineWithRewardsRequest` remains
 empty because Eden does not track contributions or issue rewards; requests that include reward pools are rejected
 with 501 rather than silently discarding the promised payouts.
+Lifecycle notices are buffered transiently for the requesting account and delivered to one of its notice streams.
+Goal reads expose durable state after a disconnect or notice-buffer overflow.
+Create requests require a contribution selector the pinned client can display. Goals saved with an empty or unreadable
+selector appear as manual goals so members can still access them.
 
-The pinned public-gateway client sends a local-development HS256 JWT signed with its `"dev"` key, not the game-login
-ticket. On loopback, Eden verifies that format and maps the token only to an account with an active, validated game
-session. The authenticated-user field is a client projection, never a credential: account-scoped handlers require a
-validated gateway credential, and mutating handlers verify that the selected pilot belongs to that account. Missing
-authorization metadata is rejected rather than resolved from client context. Local-development tokens are not
-accepted by a remotely bound gateway. The gateway envelope preserves the client's tenant, authenticated-user and
-active-pilot fields.
+The pinned public-gateway client normally replaces its game-login ticket with a development token when the user
+identity arrives. Eden's signed login adapter keeps the game-login ticket in use. Gateway access starts after the
+game login challenge succeeds and ends with that game connection. The gateway derives account identity from the
+registered ticket, and account-scoped handlers verify that the selected pilot belongs to the account. The gateway
+envelope preserves the client's tenant, authenticated-user and active-pilot fields.
 Goal-request 401 responses distinguish an unrecognized or missing bearer from a missing active character without
 exposing token values.
 

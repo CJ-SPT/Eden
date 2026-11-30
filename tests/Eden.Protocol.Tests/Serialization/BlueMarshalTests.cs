@@ -124,6 +124,14 @@ public sealed class BlueMarshalTests
     }
 
     [Fact]
+    public void IndexRowsetKeepsTheNativeMarshalStringIndex()
+    {
+        byte[] indexedString = Convert.FromHexString("7E00000000114E");
+
+        Assert.Equal("util.IndexRowset", BlueMarshal.Decode(indexedString));
+    }
+
+    [Fact]
     public void BillingDictionaryPreservesNumericAndTextKeysAlongsideNone()
     {
         // Carbon TY_DICT is a Python dictionary: numeric billing IDs and the

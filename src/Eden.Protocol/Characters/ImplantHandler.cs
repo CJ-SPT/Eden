@@ -15,6 +15,7 @@ internal sealed class ImplantHandler(
     IPilotTraining training,
     IPilotSkillReader reader,
     SkillHandler skills,
+    FittingOperations fittings,
     TimeProvider clock
 ) : ISelectedPilotCallHandler
 {
@@ -84,6 +85,21 @@ internal sealed class ImplantHandler(
     private void Notify(PilotCallContext context, ImplantSnapshot snapshot, TrainingState state)
     {
         skills.Apply(context, state, true);
+        if (state.ChangedSkills.Count == 0)
+        {
+            var before = _observed!.Implants;
+            var after = snapshot.Implants;
+            int[] changed = before
+                .Except(after)
+                .Concat(after.Except(before))
+                .Select(implant => implant.Profile.TypeId)
+                .Distinct()
+                .ToArray();
+            if (changed.Length > 0 && implants.HasFittingEffects(changed))
+            {
+                fittings.NotifyShipAttributes(context);
+            }
+        }
         long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
         long pilot = context.Pilot.PilotId;
         context.Notifications.Add(

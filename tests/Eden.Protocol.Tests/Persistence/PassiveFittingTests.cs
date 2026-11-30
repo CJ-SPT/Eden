@@ -8,7 +8,10 @@ using Eden.Gameplay.Characters;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Skills;
+using Eden.Protocol.Docking;
+using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Skills;
+using Eden.Protocol.Tests.PilotSessions;
 using Eden.World.Catalog;
 using Eden.World.Combat;
 using Eden.World.Fittings;
@@ -236,6 +239,7 @@ public sealed class PassiveFittingTests
         double basis = f.Fitting.ModuleAttributes(f.PilotId, fitted)[DogmaAttributeId.MiningAmount];
         long hardwiring = f.Grant(900001);
         long setImplant = f.Grant(900002);
+        long secondSetImplant = f.Grant(900009);
         var implants = f.Db.Services.GetRequiredService<IPilotImplants>();
 
         var installedHardwiring = Assert.Single(implants.Install(f.PilotId, hardwiring).Snapshot.Implants);
@@ -248,7 +252,16 @@ public sealed class PassiveFittingTests
         double withSet = f.Fitting.ModuleAttributes(f.PilotId, fitted)[DogmaAttributeId.MiningAmount];
         Assert.Equal(basis * 1.15, withSet, 8);
 
+        implants.Install(f.PilotId, secondSetImplant);
+        double withBoth = f.Fitting.ModuleAttributes(f.PilotId, fitted)[DogmaAttributeId.MiningAmount];
+        Assert.Equal(basis * 1.225, withBoth, 8);
+
+        using ResidentFitCache cache = new(new(f.Db.Path));
         using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        Assert.Equal(withBoth, f.Fitting.ModuleAttributes(f.PilotId, fitted)[DogmaAttributeId.MiningAmount], 8);
+        string revision = live.Economy.Inspect(world => world.FitRevision(f.PilotId))!;
+        Assert.NotNull(cache.ReadSnapshot(f.PilotId, f.ShipId, revision));
+        implants.Destroy(f.PilotId, secondSetImplant);
         Assert.Equal(withSet, f.Fitting.ModuleAttributes(f.PilotId, fitted)[DogmaAttributeId.MiningAmount], 8);
         implants.Destroy(f.PilotId, Assert.Single(implants.Read(f.PilotId).Implants, i => i.Profile.TypeId == 900002).ItemId);
         Assert.Equal(hardwired, f.Fitting.ModuleAttributes(f.PilotId, fitted)[DogmaAttributeId.MiningAmount], 8);
@@ -274,6 +287,38 @@ public sealed class PassiveFittingTests
     }
 
     [Fact]
+    public void NativeHardwiringChangesNotifyTheFittedModuleWithAnIdleSkillQueue()
+    {
+        using Fixture f = new();
+        AddImplantProfiles(f.CatalogPath);
+        long miner = f.Fit(482);
+        var fitted = f.Inventory.List(f.PilotId, f.ShipId).Single(i => i.Id == miner);
+        long item = f.Grant(900001);
+        using CourierServiceTests.Client client = new(f.Db, f.Clock, 1000001);
+        client.Refresh();
+        using var scope = f.Db.Services.CreateScope();
+        var dogma = scope.ServiceProvider.GetRequiredService<ShipDogmaBuilder>();
+        double basis = dogma.PrimeModule(client.Context.Pilot, fitted).Attributes[DogmaAttributeId.MiningAmount];
+        client.Context.Notifications.Clear();
+
+        Assert.IsType<PilotCallResult.Success>(client.Call("InjectImplant", [item], "dogmaIM"));
+        Assert.Equal(basis * 1.1, NotifiedMiningAmount(), 8);
+        client.Context.Notifications.Clear();
+
+        Assert.IsType<PilotCallResult.Success>(client.Call("DestroyImplant", [item], "dogmaIM"));
+        Assert.Equal(basis, NotifiedMiningAmount(), 8);
+
+        double NotifiedMiningAmount() =>
+            Assert
+                .Single(
+                    client.Context.Notifications.OfType<ModuleAttributesChanged>().SelectMany(notification => notification.Changes),
+                    change =>
+                        change.Item is DogmaItemKey.Item { Id: var id } && id == miner && change.Attribute == DogmaAttributeId.MiningAmount
+                )
+                .Value;
+    }
+
+    [Fact]
     public void UnsupportedImplantEffectIsRejectedWithoutConsumingInventory()
     {
         using Fixture f = new();
@@ -284,6 +329,52 @@ public sealed class PassiveFittingTests
         using WorldDbContext world = new(f.Db.Path);
         Assert.Equal(1, world.Set<OwnedItem>().Find(item)!.Quantity);
         Assert.Empty(world.Set<SavedPilotImplant>());
+    }
+
+    [Theory]
+    [InlineData(900005)]
+    [InlineData(900006)]
+    [InlineData(900007)]
+    [InlineData(900008)]
+    public void UnavailableImplantTargetsAreRejectedWithoutConsumingInventory(int typeId)
+    {
+        using Fixture f = new();
+        AddImplantProfiles(f.CatalogPath);
+        long item = f.Grant(typeId);
+
+        Assert.Throws<InvalidDataException>(() => f.Db.Services.GetRequiredService<IPilotImplants>().Install(f.PilotId, item));
+        using WorldDbContext world = new(f.Db.Path);
+        Assert.Equal(1, world.Set<OwnedItem>().Find(item)!.Quantity);
+        Assert.Empty(world.Set<SavedPilotImplant>());
+    }
+
+    [Fact]
+    public void PreviouslyInstalledImplantKeepsSupportedEffectsWhenAnotherTargetIsUnavailable()
+    {
+        using Fixture f = new();
+        AddImplantProfiles(f.CatalogPath);
+        long miner = f.Fit(482);
+        var fitted = f.Inventory.List(f.PilotId, f.ShipId).Single(i => i.Id == miner);
+        double basis = f.Fitting.ModuleAttributes(f.PilotId, fitted)[DogmaAttributeId.MiningAmount];
+        using (WorldDbContext world = new(f.Db.Path))
+        {
+            var clone = world.Add(new SavedJumpClone { PilotId = f.PilotId, Active = true }).Entity;
+            world.SaveChanges();
+            world.Add(
+                new SavedPilotImplant
+                {
+                    ItemId = InventoryPersistence.NextId(world),
+                    CloneId = clone.Id,
+                    TypeId = 900008,
+                    Slot = 9,
+                }
+            );
+            world.SaveChanges();
+        }
+
+        Assert.Equal(basis * 1.1, f.Fitting.ModuleAttributes(f.PilotId, fitted)[DogmaAttributeId.MiningAmount], 8);
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        Assert.Equal(basis * 1.1, f.Fitting.ModuleAttributes(f.PilotId, fitted)[DogmaAttributeId.MiningAmount], 8);
     }
 
     private static void AddImplantProfiles(string catalogPath)
@@ -324,6 +415,21 @@ public sealed class PassiveFittingTests
         AddType(900002, "Set implant", 7, 838, 1.5, 910002);
         AddType(900003, "Unsupported implant", 8, 434, 10, 910003);
         AddType(900004, "Specialized mining implant", 8, 434, 10, 910004, 738);
+        AddType(900005, "Industry implant", 8, 434, 10, 910005);
+        AddType(900006, "Reprocessing implant", 8, 434, 10, 910006);
+        AddType(900007, "Booster implant", 9, 434, 10, 910007);
+        AddType(900008, "Mining and industry implant", 9, 434, 10, 910004, additionalEffectId: 910005);
+        AddType(900009, "Second set implant", 10, 838, 1.5, 910002);
+        var miningBonus = catalog.Set<SourceRecord>().Find("client/dogmaattributes", "434")!;
+        miningBonus.Data = JsonSerializer.Serialize(
+            new
+            {
+                attributeID = 434,
+                stackable = 0,
+                dataType = 4,
+                defaultValue = 0d,
+            }
+        );
         AddEffect(
             910001,
             new
@@ -380,6 +486,32 @@ public sealed class PassiveFittingTests
                 skillTypeID = 3386,
             }
         );
+        foreach (var (effectId, attribute) in new[] { (910005, (int)DogmaAttributeId.ManufactureTimeMultiplier), (910006, 378) })
+        {
+            AddEffect(
+                effectId,
+                new
+                {
+                    domain = "charID",
+                    func = "ItemModifier",
+                    modifiedAttributeID = attribute,
+                    modifyingAttributeID = 434,
+                    operation = (int)DogmaOperation.PostPercent,
+                }
+            );
+        }
+        AddEffect(
+            910007,
+            new
+            {
+                domain = "charID",
+                func = "LocationGroupModifier",
+                modifiedAttributeID = 330,
+                modifyingAttributeID = 434,
+                operation = (int)DogmaOperation.PostPercent,
+                groupID = BoosterRules.Group,
+            }
+        );
         catalog.SaveChanges();
 
         void AddType(
@@ -389,7 +521,8 @@ public sealed class PassiveFittingTests
             int sourceAttribute,
             double sourceValue,
             int effectId,
-            int groupId = ImplantRules.CyberimplantGroup
+            int groupId = ImplantRules.CyberimplantGroup,
+            int? additionalEffectId = null
         )
         {
             catalog.Add(
@@ -429,7 +562,14 @@ public sealed class PassiveFittingTests
                 {
                     Dataset = "client/typedogma",
                     Key = typeId.ToString(),
-                    Data = JsonSerializer.Serialize(new { dogmaEffects = new[] { new { effectID = effectId, isDefault = 0 } } }),
+                    Data = JsonSerializer.Serialize(
+                        new
+                        {
+                            dogmaEffects = new[] { effectId, additionalEffectId ?? effectId }
+                                .Distinct()
+                                .Select(id => new { effectID = id, isDefault = 0 }),
+                        }
+                    ),
                 }
             );
         }

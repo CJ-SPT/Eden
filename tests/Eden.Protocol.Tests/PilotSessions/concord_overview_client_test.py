@@ -29,12 +29,14 @@ with zipfile.ZipFile(archive) as source:
     license_service = zlib.decompress(source.read('user_licenses/client/user_license_svc.pyj'))
     clone_service = zlib.decompress(source.read('omega/client/clone_grade_svc.pyj'))
     station_agents = zlib.decompress(source.read('eve/client/script/ui/shared/dockedUI/agents.pyj'))
+    public_gateway = zlib.decompress(source.read('publicGateway/publicGatewaySvc.pyj'))
 
 worker = 'NATIVE = %r\nEXPRESSION = %r\nACTIVE_ITEM = %r\nSELECTED_ITEM = %r\n' % (
     native, expression, active_item, selected_item)
 worker += 'USER_LICENSE = %r\nLICENSE_SERVICE = %r\nCLONE_SERVICE = %r\n' % (
     user_license, license_service, clone_service)
 worker += 'STATION_AGENTS = %r\n' % station_agents
+worker += 'PUBLIC_GATEWAY = %r\n' % public_gateway
 worker += r'''
 import marshal, sys
 names = ['eve', 'eve.client', 'eve.client.script', 'eve.client.script.ui',
@@ -59,11 +61,13 @@ names += ['eve.client.script.ui.shared.neocom', 'eve.client.script.ui.shared.neo
           'eve.client.script.ui.services.corporation.base_corporation']
 names += ['eve.client.script.ui.shared.planet', 'eve.client.script.ui.shared.planet.importExportUI']
 names += ['eve.common', 'eve.common.lib', 'eve.common.lib.appConst', 'eve.client.script.ui.shared.dockedUI.agents']
+names += ['eve.common.script', 'eve.common.script.sys', 'eve.common.script.sys.rowset']
 names += ['user_licenses', 'user_licenses.client', 'user_licenses.client.messenger',
           'user_licenses.client.messenger.request_messenger', 'user_licenses.client.user_license',
           'user_licenses.client.user_license_type']
 names += ['gametime', 'carbon.common.lib', 'carbon.common.lib.const', 'characterskills',
           'characterskills.skill_training', 'skills', 'skills.client', 'skills.client.skillGroupController']
+names += ['monolithconfig', 'publicGateway', 'publicGateway.publicGatewaySvc']
 for name in names:
     module = type(sys)(name)
     module.__path__ = []
@@ -74,6 +78,8 @@ for name in names:
 sys.modules['carbon.common.lib.const'].MIN = 600000000
 sys.modules['carbon.common.lib.const'].SEC = 10000000
 sys.modules['characterskills.skill_training'].GetSkillPointsPerMinute = lambda primary, secondary: primary + secondary / 2.0
+sys.modules['eve.common.script.sys.rowset'].FilterRowset = type(
+    'FilterRowset', (object,), {'get': lambda self, key, default: default})
 photo = sys.modules['eve.client.script.ui.services.evePhotosvc']
 sys.modules['eve.client.script.ui.shared.planet.importExportUI'].PlanetaryImportExportUI = type(
     'PlanetaryImportExportUI', (object,), {
@@ -139,6 +145,11 @@ def native_method(blob, name, module):
     code = next(c for c in walk(marshal.loads(blob[8:])) if c.co_name == name)
     return type(lambda: None)(code, module.__dict__)
 
+gateway_module = sys.modules['publicGateway.publicGatewaySvc']
+gateway_module.PublicGatewaySvc = type('PublicGatewaySvc', (object,), {
+    'setup_local_dev_token': native_method(PUBLIC_GATEWAY, 'setup_local_dev_token', gateway_module),
+    'update_active_identity': native_method(PUBLIC_GATEWAY, 'update_active_identity', gateway_module)})
+
 license_model = sys.modules['user_licenses.client.user_license']
 license_model.UserLicense.__init__ = native_method(USER_LICENSE, '__init__', license_model)
 license_model.UserLicense.expiry_date = property(native_method(USER_LICENSE, 'expiry_date', license_model))
@@ -200,6 +211,7 @@ __builtin__.sm = type('Services', (), {'GetService': staticmethod(lambda name: {
 agents.sm = __builtin__.sm
 assert eval(expression, {}) == {}
 installed = entity._get_icon_color_and_hint_from_entity_standing_response
+gateway_connect = gateway_module.PublicGatewaySvc.setup_local_dev_token
 bounty_lookup = bounty.get_entity_bounty
 event_classifier = agents.find_available_and_unavailable_agents
 assert callable(photo.EvePhoto.GetPortrait)
@@ -216,8 +228,31 @@ for attacking in [False, True]:
         assert installed(other, standing) == hostile
 assert eval(expression, {}) == {}
 assert entity._get_icon_color_and_hint_from_entity_standing_response is installed
+assert gateway_module.PublicGatewaySvc.setup_local_dev_token == gateway_connect
 assert bounty.get_entity_bounty is bounty_lookup
 assert agents.find_available_and_unavailable_agents is event_classifier
+gateway_calls = []
+launch_ticket = ['eden3.fixture']
+sys.modules['monolithconfig'].get_user_jwt = lambda: launch_ticket[0]
+gateway_module.logger = type('Logger', (), {'debug': lambda *args: None})()
+gateway_module.sm = type('Services', (), {'ScatterEvent': lambda *args: None})()
+gateway_service = gateway_module.PublicGatewaySvc()
+gateway_service.user_token_payload = None
+gateway_service._qa_hijacker = type('Hijacker', (), {'load_data': lambda self: None})()
+gateway_service.publicGateway = type('Gateway', (), {
+    'set_authenticated_user_id': lambda self, value: gateway_calls.append(('user', value)),
+    'set_auth_token': lambda self, value: gateway_calls.append(('token', value)),
+    'connect': lambda self: gateway_calls.append(('connect',)),
+    'session_changed': lambda self, change: gateway_calls.append(('change', change))})()
+session = type('Session', (), {'userid': 42})()
+change = {'userid': (None, 42)}
+gateway_service.update_active_identity(False, session, change)
+assert gateway_calls == [('user', 42), ('token', 'eden3.fixture'), ('connect',), ('change', change)]
+launch_ticket[0] = None
+del gateway_calls[:]
+gateway_service.update_active_identity(False, session, change)
+assert gateway_calls == [('user', 42), ('change', change)]
+print('Native gateway login-ticket assertions passed in the pinned Python 2 runtime')
 event_calls = []
 def available_events(ids):
     event_calls.append(ids)

@@ -326,7 +326,7 @@ public sealed class GatewayRequestsTests
             Name = "Mine Plagio",
             Description = "Mine Plagioclase for the corporation.",
             DesiredProgress = 100,
-            ContributionConfiguration = ByteString.CopyFrom(0x0a, 0x01, 0x01),
+            ContributionConfiguration = ByteString.CopyFrom(0x0a, 0x00),
             NoExpiry = true,
             Unlimited = true,
             ContributionUnlimited = true,
@@ -446,6 +446,105 @@ public sealed class GatewayRequestsTests
         var saved = restored.Payload.Unpack<GoalTypes.GetResponse>().Goal;
         Assert.Equal((uint)corporationId, GoalTypes.OrganizationPayload.Parser.ParseFrom(saved.Organization).Corporation.Sequential);
         Assert.Equal(100ul, saved.Progress.Current);
+    }
+
+    [Fact]
+    public void CorporationGoalContributionsRejectInvalidWritesAndDisplayOlderGoals()
+    {
+        using TestWorld world = new(liveWorld: true);
+        _ = AllianceCreationTests.Corporation(world);
+        var gateway = world.Services.GetRequiredService<GatewayRequests>();
+        var context = new AuthoritativeContext
+        {
+            Identity = new() { Character = new() { Sequential = checked((uint)AllianceCreationTests.Ceo) } },
+        };
+        var owner = new CorporationGoalOwner(1000001, AllianceCreationTests.Ceo);
+        var goals = world.Services.GetRequiredService<ICorporationGoals>();
+        Response Send(IMessage payload) => gateway.Handle(new() { AuthoritativeContext = context, Payload = Any.Pack(payload) }, 1000001);
+
+        var request = new GoalTypes.CreateRequest
+        {
+            Name = "NPC targets",
+            Description = "Track corporation hunting.",
+            DesiredProgress = 100,
+            NoExpiry = true,
+            Unlimited = true,
+            ContributionUnlimited = true,
+            Default = true,
+        };
+        ByteString legacyConfig = ByteString.CopyFrom(0x0a, 0x01, 0x01);
+        foreach (var invalid in new[] { ByteString.Empty, legacyConfig, ByteString.CopyFrom(0x1a, 0x00) })
+        {
+            request.ContributionConfiguration = invalid;
+            Assert.Equal(400u, Send(request).StatusCode);
+        }
+        Assert.Empty(goals.List(owner, includeInactive: true, state: null));
+
+        request.ContributionConfiguration = ByteString.CopyFrom(0x1a, 0x02, 0x0a, 0x00);
+        Assert.Equal(200u, Send(request).StatusCode);
+        var older = goals.Create(owner, new("Older goal", "Existing save", 100, 0, [.. legacyConfig], 0, null, null, null, null));
+        var listed = Send(new GoalTypes.GetAllRequest { ShowAllStates = true }).Payload.Unpack<GoalTypes.GetAllResponse>().Goals;
+        Assert.Equal(2, listed.Count);
+        var byName = listed.ToDictionary(entry => entry.Goal.UserInputName, entry => entry.Goal.ContributionConfig);
+        Assert.Equal(request.ContributionConfiguration, byName[request.Name]);
+        Assert.Equal(ByteString.CopyFrom(0x0a, 0x00), byName[older.Name]);
+        Assert.Equal(legacyConfig.ToByteArray(), goals.Read(owner, older.Id).ContributionConfiguration.ToArray());
+    }
+
+    [Fact]
+    public void GoalProgressNoticesBoundTheBacklogAndDrainInBatches()
+    {
+        using TestWorld world = new(liveWorld: true);
+        _ = AllianceCreationTests.Corporation(world);
+        var gateway = world.Services.GetRequiredService<GatewayRequests>();
+        var context = new AuthoritativeContext
+        {
+            Identity = new() { Character = new() { Sequential = checked((uint)AllianceCreationTests.Ceo) } },
+        };
+        Response Send(IMessage payload) => gateway.Handle(new() { AuthoritativeContext = context, Payload = Any.Pack(payload) }, 1000001);
+
+        const int updates = GatewayRequests.PendingNoticeCapacity + 5;
+        var created = Send(
+            new GoalTypes.CreateRequest
+            {
+                Name = "Notice backlog",
+                Description = "Track progress while the notice stream is disconnected.",
+                DesiredProgress = updates + 1,
+                ContributionConfiguration = ByteString.CopyFrom(0x0a, 0x00),
+                NoExpiry = true,
+                Unlimited = true,
+                ContributionUnlimited = true,
+                Default = true,
+            }
+        );
+        Assert.Equal(200u, created.StatusCode);
+        var goalId = created.Payload.Unpack<GoalTypes.CreateResponse>().Goal;
+        for (ulong progress = 0; progress < updates; progress++)
+        {
+            var advanced = Send(
+                new GoalTypes.SetCurrentProgressRequest
+                {
+                    Goal = goalId,
+                    CurrentProgress = progress,
+                    NewProgress = progress + 1,
+                }
+            );
+            Assert.Equal(200u, advanced.StatusCode);
+        }
+
+        Assert.Empty(gateway.DrainPendingNotices(1000002));
+        var first = gateway.DrainPendingNotices(1000001);
+        var second = gateway.DrainPendingNotices(1000001);
+        Assert.Equal(GatewayRequests.PendingNoticeBatchSize, first.Count);
+        Assert.Equal(GatewayRequests.PendingNoticeCapacity - GatewayRequests.PendingNoticeBatchSize, second.Count);
+        int firstRetainedProgress = updates - GatewayRequests.PendingNoticeCapacity + 1;
+        Assert.Equal(
+            Enumerable.Range(firstRetainedProgress, GatewayRequests.PendingNoticeCapacity).Select(i => (ulong)i),
+            first.Concat(second).Select(notice => notice.Payload.Unpack<GoalTypes.ProgressedNotice>().CurrentProgress)
+        );
+        Assert.Empty(gateway.DrainPendingNotices(1000001));
+        var current = Send(new GoalTypes.GetRequest { Goal = goalId }).Payload.Unpack<GoalTypes.GetResponse>().Goal;
+        Assert.Equal((ulong)updates, current.Progress.Current);
     }
 
     [Fact]

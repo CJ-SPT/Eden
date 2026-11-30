@@ -55,6 +55,16 @@ internal sealed class PilotImplantStore(WorldDatabase database, PilotTrainingSto
         return WorldActionScope.Inspect(database, world => Read(world, pilotId), consistentFileRead: true);
     }
 
+    public bool HasFittingEffects(IReadOnlyCollection<int> typeIds)
+    {
+        using CatalogDbContext catalog = new(database.CatalogPath);
+        return typeIds.Any(typeId =>
+            catalog.FittingType(typeId) is { } type
+            && type.GroupId != ImplantRules.LearningGroup
+            && ImplantCatalog.Modifiers(catalog, typeId).Count > 0
+        );
+    }
+
     private static ImplantProfile Profile(CatalogDbContext catalog, InventoryItem item)
     {
         var type = catalog.Read(CatalogData.Client.Types, (long)item.TypeId);

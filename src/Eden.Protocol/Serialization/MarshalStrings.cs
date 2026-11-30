@@ -82,7 +82,7 @@ internal static class MarshalStrings
         "used",
         "userID",
         "util.CachedObject",
-        "eve.common.script.sys.rowset.IndexRowset",
+        "util.IndexRowset",
         "util.Moniker",
         "util.Row",
         "util.Rowset",

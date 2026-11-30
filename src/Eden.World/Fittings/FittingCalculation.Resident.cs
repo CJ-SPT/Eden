@@ -562,7 +562,7 @@ internal sealed partial record FittingCalculation
         {
             foreach (var modifier in ImplantCatalog.Modifiers(catalog, implant.TypeId))
             {
-                Add(implant.ItemId, modifier, false);
+                Add(implant.ItemId, modifier, true);
             }
         }
         List<(int Skill, PassiveModifier Modifier)> skillModifiers = [];

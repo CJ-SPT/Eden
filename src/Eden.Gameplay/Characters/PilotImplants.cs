@@ -18,6 +18,7 @@ public sealed record ImplantChange(ImplantSnapshot Snapshot, TrainingState Train
 public interface IPilotImplants
 {
     ImplantSnapshot Read(long pilotId);
+    bool HasFittingEffects(IReadOnlyCollection<int> typeIds);
     ImplantChange Install(long pilotId, long itemId);
     ImplantChange Destroy(long pilotId, long itemId);
 }

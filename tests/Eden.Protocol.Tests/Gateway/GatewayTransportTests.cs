@@ -187,10 +187,6 @@ public sealed class GatewayTransportTests
         _ = AllianceCreationTests.Corporation(world);
         var identity = world.Services.GetRequiredService<DevelopmentIdentity>();
         const string ticket = "gateway-transport-session-ticket";
-        const string token =
-            "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
-            + "eyJ0aWVyIjoiZGV2IiwicmVnaW9uIjoibG9jYWwiLCJzdWIiOiJVU0VSOkVWRToxMDAwMDAxIiwidGVuYW50IjoiZWRlbi1sb2NhbCJ9."
-            + "7bRG_AH2XxjUQ9ZAH-J6hRx-kTvFZsQivwyN-f0ujms";
         using var gatewayAccess = identity.OpenGatewayAccess(ticket, 1000001);
         await using var app = LocalGateway.Create(
             world.Services.GetRequiredService<GatewayRequests>(),
@@ -217,7 +213,7 @@ public sealed class GatewayTransportTests
                         Name = name,
                         Description = "Created through the authenticated gateway stream.",
                         DesiredProgress = 100,
-                        ContributionConfiguration = ByteString.CopyFrom(0x0a, 0x01, 0x01),
+                        ContributionConfiguration = ByteString.CopyFrom(0x0a, 0x00),
                         NoExpiry = true,
                         Unlimited = true,
                         ContributionUnlimited = true,
@@ -255,7 +251,7 @@ public sealed class GatewayTransportTests
         };
         httpRequest.Content.Headers.ContentType = new("application/grpc");
         httpRequest.Headers.TE.ParseAdd("trailers");
-        httpRequest.Headers.TryAddWithoutValidation("Authorization", token);
+        httpRequest.Headers.TryAddWithoutValidation("Authorization", ticket);
 
         using var httpResponse = await client.SendAsync(httpRequest, timeout.Token);
         Assert.Equal(HttpStatusCode.OK, httpResponse.StatusCode);
@@ -291,7 +287,7 @@ public sealed class GatewayTransportTests
         };
         localRequest.Content.Headers.ContentType = new("application/grpc");
         localRequest.Headers.TE.ParseAdd("trailers");
-        localRequest.Headers.TryAddWithoutValidation("Authorization", token);
+        localRequest.Headers.TryAddWithoutValidation("Authorization", "Bearer " + ticket);
         using var localResponse = await client.SendAsync(localRequest, timeout.Token);
         Assert.Equal(HttpStatusCode.OK, localResponse.StatusCode);
         byte[] localBody = await localResponse.Content.ReadAsByteArrayAsync(timeout.Token);
@@ -331,7 +327,7 @@ public sealed class GatewayTransportTests
         };
         noticeRequest.Content.Headers.ContentType = new("application/grpc");
         noticeRequest.Headers.TE.ParseAdd("trailers");
-        noticeRequest.Headers.TryAddWithoutValidation("Authorization", token);
+        noticeRequest.Headers.TryAddWithoutValidation("Authorization", ticket);
         try
         {
             using var noticeResponse = await client.SendAsync(noticeRequest, HttpCompletionOption.ResponseHeadersRead, timeout.Token);

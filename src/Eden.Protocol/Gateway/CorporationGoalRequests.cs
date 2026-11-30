@@ -6,6 +6,7 @@ using Eden.Protocol.Gateway.CorporationGoals;
 using Eden.Protocol.Gateway.Goals;
 using Google.Protobuf;
 using Google.Protobuf.WellKnownTypes;
+using ContributionKind = Eden.Protocol.Gateway.Goals.GoalContributionConfiguration.KindOneofCase;
 using CorporationGoalTypes = Eden.Protocol.Gateway.CorporationGoals;
 using GoalTypes = Eden.Protocol.Gateway.Goals;
 
@@ -17,6 +18,7 @@ internal static class CorporationGoalRequests
     private const string GoalApi = "eve_public.goal.api.";
     private const int DefaultPageSize = 20;
     private const int MaximumPageSize = 100;
+    private static readonly ByteString s_manualContribution = new GoalContributionConfiguration { Manual = new() }.ToByteString();
 
     internal static GatewayReply? Read(
         string type,
@@ -160,6 +162,10 @@ internal static class CorporationGoalRequests
 
     private static CorporationGoalDraft ReadDraft(GoalTypes.CreateRequest request)
     {
+        if (!HasDisplayableContribution(request.ContributionConfiguration))
+        {
+            throw new InvalidDataException("Choose a supported goal contribution method.");
+        }
         long? expiresAt = request.ExpiryCase switch
         {
             GoalTypes.CreateRequest.ExpiryOneofCase.NoExpiry => null,
@@ -314,6 +320,7 @@ internal static class CorporationGoalRequests
 
     private static GoalTypes.Attributes WriteAttributes(CorporationGoal goal)
     {
+        var contribution = ByteString.CopyFrom(goal.ContributionConfiguration.AsSpan());
         var organization = new GoalTypes.OrganizationPayload
         {
             Corporation = new() { Sequential = checked((uint)goal.CorporationId) },
@@ -326,7 +333,8 @@ internal static class CorporationGoalRequests
             Creator = new GoalTypes.CharacterIdentifierPayload { Sequential = checked((uint)goal.CreatorId) }.ToByteString(),
             Progress = new() { Desired = goal.DesiredProgress, Current = goal.CurrentProgress },
             State = (uint)goal.State,
-            ContributionConfig = ByteString.CopyFrom(goal.ContributionConfiguration.AsSpan()),
+            // Older saves can contain malformed or unsupported display settings. Keep the goal manageable.
+            ContributionConfig = HasDisplayableContribution(contribution) ? contribution : s_manualContribution,
             Organization = organization,
             Assigner = organization,
             Assignee = organization,
@@ -373,6 +381,46 @@ internal static class CorporationGoalRequests
             attributes.Default = true;
         }
         return attributes;
+    }
+
+    private static bool HasDisplayableContribution(ByteString payload)
+    {
+        try
+        {
+            var configuration = GoalContributionConfiguration.Parser.ParseFrom(payload);
+            // The pinned formatter indexes the first method for the older repeated-method variants.
+            return configuration switch
+            {
+                {
+                    KindCase: ContributionKind.Manual
+                        or ContributionKind.CompleteGoal
+                        or ContributionKind.MinedOre
+                        or ContributionKind.DamagedShip
+                        or ContributionKind.PvpDestroyedShip
+                        or ContributionKind.EarnedLoyaltypoints
+                        or ContributionKind.ShipInsurance
+                } => true,
+                { DeliverItem.ContributionMethods.Count: > 0 }
+                or { KillNpc.ContributionMethods.Count: > 0 }
+                or { DamageShip.ContributionMethods.Count: > 0 }
+                or { MineOre.ContributionMethods.Count: > 0 }
+                or { DestroyPlayerShip.ContributionMethods.Count: > 0 }
+                or { FwCapture.ContributionMethods.Count: > 0 }
+                or { FwDefend.ContributionMethods.Count: > 0 }
+                or { RemoteArmorRepair.ContributionMethods.Count: > 0 }
+                or { RemoteShieldRepair.ContributionMethods.Count: > 0 }
+                or { ScanSignature.ContributionMethods.Count: > 0 }
+                or { InstallManufacturingJob.ContributionMethods.Count: > 0 }
+                or { SalvageWreck.ContributionMethods.Count: > 0 }
+                or { EarnLoyaltyPoints.ContributionMethods.Count: > 0 }
+                or { ShipLostPvp.ContributionMethods.Count: > 0 } => true,
+                _ => false,
+            };
+        }
+        catch (InvalidProtocolBufferException)
+        {
+            return false;
+        }
     }
 
     private static GoalTypes.Identifier WriteId(Guid id) => new() { Uuid = ByteString.CopyFrom(id.ToByteArray(bigEndian: true)) };

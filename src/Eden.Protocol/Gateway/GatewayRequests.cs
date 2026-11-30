@@ -33,8 +33,20 @@ public sealed class GatewayRequests(
     ICorporationGoals? corporationGoals = null
 )
 {
+    internal const int PendingNoticeCapacity = 32;
+    internal const int PendingNoticeBatchSize = 16;
+    private const int PendingNoticeAccountLimit = 128;
+    private const int PendingNoticeByteLimit = 256 * 1024;
+
+    private sealed class PendingNoticeQueue
+    {
+        internal Queue<(Notice Notice, int Bytes)> Notices { get; } = new();
+        internal int Bytes { get; set; }
+    }
+
     private readonly ConcurrentDictionary<long, ConcurrentDictionary<int, MilitiaAdvantageState>> _factionObservations = new();
-    private readonly ConcurrentDictionary<long, ConcurrentQueue<Notice>> _pendingNotices = new();
+    private readonly Lock _pendingNoticeGate = new();
+    private readonly OrderedDictionary<long, PendingNoticeQueue> _pendingNotices = new();
 
     private readonly ByteString _instanceId = ByteString.CopyFrom(Guid.NewGuid().ToByteArray());
     private const string FreelanceProjects = "eve_public.freelance.project.api.";
@@ -130,11 +142,7 @@ public sealed class GatewayRequests(
             ?? CelestialResourceRequests.Read(type, payload, celestialResources);
         if (reply is { Status: HttpStatusCode.OK, Notifications: { } notifications } && authenticatedAccount is long account)
         {
-            var pending = _pendingNotices.GetOrAdd(account, static _ => new());
-            foreach (Notice notification in notifications)
-            {
-                pending.Enqueue(notification);
-            }
+            QueuePendingNotices(account, notifications);
         }
         IMessage? result =
             reply?.Payload
@@ -197,16 +205,55 @@ public sealed class GatewayRequests(
 
     public IReadOnlyList<Notice> DrainPendingNotices(long accountId)
     {
-        if (!_pendingNotices.TryGetValue(accountId, out var queue))
+        lock (_pendingNoticeGate)
         {
-            return [];
+            if (!_pendingNotices.TryGetValue(accountId, out var pending))
+            {
+                return [];
+            }
+            List<Notice> notices = new(Math.Min(pending.Notices.Count, PendingNoticeBatchSize));
+            while (notices.Count < PendingNoticeBatchSize && pending.Notices.TryDequeue(out var item))
+            {
+                pending.Bytes -= item.Bytes;
+                notices.Add(item.Notice);
+            }
+            if (pending.Notices.Count == 0)
+            {
+                _pendingNotices.Remove(accountId);
+            }
+            return notices;
         }
-        List<Notice> notices = [];
-        while (queue.TryDequeue(out var notice))
+    }
+
+    private void QueuePendingNotices(long accountId, IReadOnlyList<Notice> notices)
+    {
+        lock (_pendingNoticeGate)
         {
-            notices.Add(notice);
+            foreach (var notice in notices)
+            {
+                int bytes = notice.CalculateSize();
+                // Notices are transient. Clients can recover the current state through the normal goal reads.
+                if (bytes > PendingNoticeByteLimit)
+                {
+                    continue;
+                }
+                if (!_pendingNotices.TryGetValue(accountId, out var pending))
+                {
+                    if (_pendingNotices.Count == PendingNoticeAccountLimit)
+                    {
+                        _pendingNotices.RemoveAt(0);
+                    }
+                    pending = new();
+                    _pendingNotices.Add(accountId, pending);
+                }
+                while (pending.Notices.Count == PendingNoticeCapacity || pending.Bytes + bytes > PendingNoticeByteLimit)
+                {
+                    pending.Bytes -= pending.Notices.Dequeue().Bytes;
+                }
+                pending.Notices.Enqueue((notice, bytes));
+                pending.Bytes += bytes;
+            }
         }
-        return notices;
     }
 
     public IReadOnlyList<Notice> ShipSkinNotices(long accountId, ShipSkinNoticeCursor cursor) =>
