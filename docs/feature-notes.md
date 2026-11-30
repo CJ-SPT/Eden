@@ -260,6 +260,9 @@ persistent Corporation inbox notices. [Recruitment filters and notices](protocol
 Accountants and Junior Accountants can search corporation office assets by category, group, type, and minimum stack
 quantity, then open the matching station's inventory. [Corporation office asset search](protocol/corporations.md#corporation-office-asset-search)
 
+The corporation **Assets → Search → Asset Safety** filter locates pending and delivered wraps and shows their names.
+The type and quantity filters apply to the wraps themselves. [Corporation Asset Safety search](protocol/corporations.md#corporation-asset-safety-search)
+
 Player corporations and alliances can declare wars from the native Corporation window. Standard wars require structure
 ownership on both sides, an eligible high-security War HQ, and 500 million ISK per week. Mutual wars use invitations and
 have no fee or HQ requirement. Combat becomes legal after 24 hours and remains legal through the 24-hour cooldown.

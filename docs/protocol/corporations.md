@@ -11,6 +11,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Corporate invite, wallet recipient and aggression lookups](#corporate-invite-wallet-recipient-and-aggression-lookups)
 - [Corporation and alliance UI audit](#corporation-and-alliance-ui-audit)
 - [Corporation office asset search](#corporation-office-asset-search)
+- [Corporation Asset Safety search](#corporation-asset-safety-search)
 - [Corporation Kill Reports](#corporation-kill-reports)
 - [Corporation medals](#corporation-medals)
 - [Medal award notifications](#medal-award-notifications)
@@ -270,6 +271,51 @@ and Goals Deliveries visibility. The affected `CorporationStorageTests`, `Corpor
 
 **Optional maintainer checks.** Search for an assembled ship and a stack in different offices, then
 expand each matching result while using a character with the Junior Accountant role.
+
+## Corporation Asset Safety search
+
+Corporation Assets → Search → Asset Safety lists locations with wraps belonging to the selected pilot's corporation.
+Pending wraps use the origin solar system. Delivered wraps use the destination NPC station or Upwell structure,
+including 64-bit structure IDs. Each result expands into a native inventory `CRowset` with one singleton Asset Safety
+Wrap row per saved wrap. The search applies category, group, type and minimum stack quantity to these rows. Each wrap
+has a stack size of one. Recovering all of a wrap's contents removes it from search and from the location's detail rows.
+
+The CEO, Directors, Accountants and Junior Accountants can read the reports and resolve the original wrap names.
+The dedicated Safety tab uses the [custody routes](structures.md#asset-safety-and-public-structure-loot). The
+[Star Map filter](navigation.md#corporation-asset-safety-map) places Upwell deliveries at solar-system coordinates.
+Search, detail, and name reads use resident data and current corporation authority. Due delivery uses the existing
+deadline settlement before search or detail projection.
+
+Build **3662168** `corp_ui_accounts.py` lines 421–458, 655 and 739–787 send
+`corpmgr.SearchAssets('assetwraps', categoryID, groupID, typeID, minimumQuantity)` and
+`GetAssetInventoryForLocation(corporationID, locationID, 'assetwraps')`. The pinned client resolves Upwell results
+with the location cache and a `structureDirectory` fallback. `eveCfg.py` line 667 and Carbon `cfg.py` lines 574–584,
+631–643 connect client-side cache misses to `config.GetMultiLocationsEx`. The client extends the inventory header's
+virtual columns and reapplies the same predicates to the expanded rows. It resolves the row's title through
+`uix.py` lines 313–314 and `assetSafetySvc.py`
+lines 74–81, which call `structureAssetSafety.GetWrapNames`. `inventorycommon/const.py` lines 131 and 1339 establish
+flag 36 and type 60. The client archive SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+
+EVE.js **261108.1** `corpAssetState.js` lines 175–189, 323–334 and 416–424, 450–524 establish the wrap rows,
+locations, and matching behavior (SHA-256 prefix `787dda9c937e`). `corpmgrService.js` lines 600–646 corroborate the
+detail and search calls (prefix `0ceac2c9c098`). [EVE University Asset safety](https://wiki.eveuniversity.org/Asset_safety)
+
+**Automated validation.** The exact `NativeCorporationAssetSafetySearchListsAndExpandsCurrentWraps` filter passed
+in 15.87 seconds. It covers pending, NPC station and 64-bit Upwell locations, singleton predicates, packed rows,
+wrap names, role grants and revocation, custody permissions, and recovery. The warm search and detail reads
+opened zero database connections and issued zero SQL commands. Tool and solution restore, the solution build
+(5.42 seconds, zero warnings or errors), both Python policy suites (8 catalog and 9 formatting tests), catalog
+runtime policy, .NET style, scoped CSharpier, line width, and documentation link checks passed.
+
+The affected filter passed **67 cases** in **71.07 seconds**, with zero failures or skips. It selected
+`AssetSafetyTests`, `CorporationStorageTests`, `CorporationDeliveriesTests`, `CorporationRoleTests`,
+`PersonalAssetServiceTests`, `NativeStructureDirectoryHangarAndUndockUseLongStructureIds`, and
+`DeliveredWrapReentersSafetyWhenItsDestinationUnanchorsWithoutWrappingItself`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** As a Junior Accountant, search for Asset Safety Wraps and expand an Upwell result
+to verify the destination and original wrap name.
 
 ## Corporation Kill Reports
 

@@ -28,7 +28,7 @@ using Fixture = Eden.Protocol.Tests.Structures.StructureTests.Fixture;
 
 namespace Eden.Protocol.Tests.Structures;
 
-public sealed class AssetSafetyTests
+public sealed partial class AssetSafetyTests
 {
     private const int StationId = 60015159;
     private const long Budget = 1_000_000_000;

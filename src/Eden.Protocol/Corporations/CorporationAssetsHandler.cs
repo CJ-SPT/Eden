@@ -1,4 +1,5 @@
 using Eden.Gameplay.Corporations;
+using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Structures;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Docking;
@@ -47,11 +48,19 @@ internal sealed class CorporationAssetsHandler(ICorporationStorage storage, IPil
                 );
                 return BlueRead.Text(searchSelector) switch
                 {
-                    Offices => new CorporationOfficeAssetSearchReply(storage.SearchOfficeAssets(actor, search)),
-                    Deliveries => new CorporationOfficeAssetSearchReply(
-                        storage.DeliveryAssetLocations(actor, context.Pilot.CorpId, search).Select(location => location.StationId).ToArray()
+                    Offices => new CorporationAssetSearchReply(
+                        storage.SearchOfficeAssets(actor, search).Select(station => (long)station).ToArray()
                     ),
-                    _ => throw new InvalidDataException("Choose office assets or Market Deliveries."),
+                    Deliveries => new CorporationAssetSearchReply(
+                        storage
+                            .DeliveryAssetLocations(actor, context.Pilot.CorpId, search)
+                            .Select(location => (long)location.StationId)
+                            .ToArray()
+                    ),
+                    AssetWraps => new CorporationAssetSearchReply(
+                        safety.SearchCorporationWrapLocations(actor, context.Pilot.CorpId, search)
+                    ),
+                    _ => throw new InvalidDataException("Choose office assets, Market Deliveries, or Asset Safety."),
                 };
             }
             if (
@@ -81,23 +90,46 @@ internal sealed class CorporationAssetsHandler(ICorporationStorage storage, IPil
                         return new CorporationAssetSafetyLocationsReply(safety.CorporationLocations(actor, (int)corporation));
                 }
             }
-            if (method == "GetAssetInventoryForLocation" && args is [_, long station, var which] && station is > 0 and <= int.MaxValue)
+            if (method == "GetAssetInventoryForLocation" && args is [_, long location, var which] && location > 0)
             {
-                var items = BlueRead.Text(which) switch
+                string bucket = BlueRead.Text(which);
+                if (bucket == AssetWraps)
                 {
-                    Offices => storage.Assets(actor, (int)corporation, (int)station),
-                    Deliveries => storage.DeliveryAssets(actor, (int)corporation, (int)station),
-                    _ => throw new InvalidDataException("Choose office assets or Market Deliveries."),
-                };
-                return new CorporationOfficeAssetDetailsReply(items.Select(InventoryRow.From).ToArray());
+                    return new CorporationAssetDetailsReply(
+                        safety.CorporationWraps(actor, (int)corporation, location).Select(AssetWrapRow).ToArray()
+                    );
+                }
+                if (location <= int.MaxValue)
+                {
+                    var items = bucket switch
+                    {
+                        Offices => storage.Assets(actor, (int)corporation, (int)location),
+                        Deliveries => storage.DeliveryAssets(actor, (int)corporation, (int)location),
+                        _ => throw new InvalidDataException("Choose office assets, Market Deliveries, or Asset Safety."),
+                    };
+                    return new CorporationAssetDetailsReply(items.Select(InventoryRow.From).ToArray());
+                }
             }
-            throw new InvalidDataException("Choose office assets or Market Deliveries.");
+            throw new InvalidDataException("Choose office assets, Market Deliveries, or Asset Safety.");
         }
         catch (InvalidDataException error)
         {
             return new PilotCallResult.Failure(error.Message);
         }
     }
+
+    private static InventoryRow AssetWrapRow(CorporationAssetSafetyWrap wrap) =>
+        new(
+            wrap.WrapId,
+            AssetSafetyRules.WrapTypeId,
+            wrap.CorporationId,
+            wrap.LocationId,
+            (int)InventoryFlag.AssetSafety,
+            InventoryWireDefinitions.AssembledQuantity,
+            wrap.GroupId,
+            wrap.CategoryId,
+            wrap.Name
+        );
 
     private static int OptionalInt(object? value) =>
         value switch
@@ -170,7 +202,7 @@ internal sealed record CorporationDeliveryAssetLocationsReply(IReadOnlyList<Corp
         );
 }
 
-internal sealed record CorporationOfficeAssetSearchReply(IReadOnlyList<int> Stations) : BlueModel
+internal sealed record CorporationAssetSearchReply(IReadOnlyList<long> Locations) : BlueModel
 {
     private static readonly BlueConstructor s_header = BlueRows.Descriptor([("locationID", BlueColumnType.Int64)]);
 
@@ -179,9 +211,7 @@ internal sealed record CorporationOfficeAssetSearchReply(IReadOnlyList<int> Stat
             "carbon.common.script.sys.crowset.CRowset",
             [
                 s_header,
-                Stations
-                    .Select(station => (object?)new BlueConstructor("blue.DBRow", [s_header, new object?[] { (long)station }]))
-                    .ToList(),
+                Locations.Select(location => (object?)new BlueConstructor("blue.DBRow", [s_header, new object?[] { location }])).ToList(),
             ]
         );
 }
@@ -191,7 +221,7 @@ internal sealed record CorporationOfficeAssetsReply(IReadOnlyList<CorporationOff
     public override object ToBlue() => new CompatibilityRowset(["locationID", "solarsystemID", "itemCount"], Offices).ToBlue();
 }
 
-internal sealed record CorporationOfficeAssetDetailsReply(IReadOnlyList<InventoryRow> Items) : BlueModel
+internal sealed record CorporationAssetDetailsReply(IReadOnlyList<InventoryRow> Items) : BlueModel
 {
     // Build 3662168 CorpAccounts.GetSubContent extends the rowset header's virtual columns.
     public override object ToBlue() =>
