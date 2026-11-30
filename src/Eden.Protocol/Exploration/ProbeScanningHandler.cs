@@ -155,13 +155,12 @@ internal sealed class ProbeScanningHandler(IPilotProbeScanning scanning, TimePro
             }
             _scan = null;
         }
-        foreach (var probe in _probes.Where(p => p.ExpiresAt <= Now))
+        long now = Now;
+        var expired = _probes.Where(probe => probe.ExpiresAt <= now).Select(probe => probe.Id).ToArray();
+        if (expired.Length > 0)
         {
-            context.Notifications.Add(new RemoveScanProbe(probe.Id));
-        }
-        if (_probes.Any(p => p.ExpiresAt <= Now))
-        {
-            _probes = _probes.Where(p => p.ExpiresAt > Now).ToArray();
+            scanning.SettleDue(_pilot, _system, now);
+            Remove(context, expired);
         }
     }
 

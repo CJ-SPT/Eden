@@ -20,7 +20,11 @@ public interface ICapsuleerPopulation
     CapsuleerPopulationSummary Summary();
 }
 
-public sealed record SelectedHumanPilot(long PilotId, int SystemId);
+public sealed record SelectedHumanPilot(long PilotId, int SystemId)
+{
+    // UTC file time. Zero means the caller did not supply a wall-clock sample.
+    public long EnteredSystemAt { get; init; }
+}
 
 public sealed record WatchedTrafficGate(int ObserverSystemId, int SourceSystemId, long ArrivalGateId, long DepartureGateId);
 

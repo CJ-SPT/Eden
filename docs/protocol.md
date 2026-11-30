@@ -761,6 +761,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 - [Pending moon survey probes](protocol/information.md#pending-moon-survey-probes)
 - [Automatic scanner probe recovery on travel](protocol/information.md#automatic-scanner-probe-recovery-on-travel)
+- [Scanner probe recovery at flight-time expiry](protocol/information.md#scanner-probe-recovery-at-flight-time-expiry)
 - [Moon survey probe results](protocol/information.md#moon-survey-probe-results)
 - [Scanner probe activity](protocol/information.md#scanner-probe-activity)
 - [Cargo scans preview exploration caches](protocol/information.md#cargo-scans-preview-exploration-caches)

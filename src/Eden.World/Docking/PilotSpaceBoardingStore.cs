@@ -20,6 +20,7 @@ using Eden.World.Combat;
 using Eden.World.Combat.Npcs;
 using Eden.World.Corporations;
 using Eden.World.Drones;
+using Eden.World.Exploration;
 using Eden.World.Fittings;
 using Eden.World.Flight;
 using Eden.World.Insurance;
@@ -121,6 +122,7 @@ internal sealed class PilotSpaceBoardingStore(
         {
             throw new InvalidDataException("You cannot eject from a capsule.");
         }
+        PilotProbeScanningStore.SettleDue(world, catalog, pilotId, departure.SystemId, now);
         SqliteWorld.SetPosition(world, catalog, shipId, departure.Position, departure.SystemId, now);
         SetCooldown(world, pilotId, now);
         if (LosesStructure(world, catalog, pilot, now))
@@ -169,6 +171,7 @@ internal sealed class PilotSpaceBoardingStore(
         {
             PilotSkillReader.CheckRequirements(world, catalog, pilotId, frigate.TypeId);
         }
+        PilotProbeScanningStore.SettleDue(world, catalog, pilotId, departure.SystemId, now);
         var before = PilotFleetStore.Read(catalog, target);
         RetireEffects(world, catalog, pilot, now);
         if (target.OwnerId != pilotId)

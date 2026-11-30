@@ -647,8 +647,10 @@ target's ship and combat state intact. [Festival and Display Launchers](protocol
   [Pending moon survey probes](protocol/information.md#pending-moon-survey-probes)
   The bound scanner can deactivate deployed probes during setup and restore their state after reconnecting.
   [Scanner probe activity](protocol/information.md#scanner-probe-activity)
-  Core and combat scanner probes return to cargo on docking or a system jump. Overflow stays in the departure system.
+  Active core and combat scanner probes return to cargo on docking or a system jump. Overflow stays in the departure system.
   [Automatic scanner probe recovery](protocol/information.md#automatic-scanner-probe-recovery-on-travel)
+  Active probes also return at their flight-time limit if the pilot is in the system and they fit in cargo.
+  [Scanner probe recovery at flight-time expiry](protocol/information.md#scanner-probe-recovery-at-flight-time-expiry)
   Ship scanners can reveal partial ship fittings in falloff and complete fittings on targetable Upwell structures.
   The Charges section identifies loaded ammunition and scripts. [Ship scans identify loaded charges](protocol/information.md#ship-scans-identify-loaded-charges)
   Cargo scanners respect full cargo-scan immunity when they start and when the paid cycle finishes.

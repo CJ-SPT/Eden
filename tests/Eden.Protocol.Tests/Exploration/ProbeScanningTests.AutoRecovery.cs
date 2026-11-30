@@ -205,7 +205,7 @@ public sealed partial class ProbeScanningTests
         var returned = Assert.Single(RecoveryCargo(live, f.PilotId, pilot.ShipId));
         Assert.Equal(2, returned.Quantity);
         var remainder = scanning.List(f.PilotId, pilot.SystemId, f.Clock.Now).Select(probe => probe.Id).ToArray();
-        Assert.Equal(launched.Skip(2).Take(2).Select(probe => probe.Id), remainder);
+        Assert.Equal(new[] { launched[0].Id, launched[3].Id }, remainder);
         Assert.Equal(foreign, Assert.Single(scanning.List(otherPilot, pilot.SystemId, f.Clock.Now)).Id);
         Assert.Empty(scanning.List(f.PilotId, context.Pilot.SystemId, f.Clock.Now));
 

@@ -54,7 +54,8 @@ internal sealed partial class FlightSession(
     IMilitiaComplexes? complexes = null,
     IPilotCapitalTravel? capital = null,
     Eden.Gameplay.Structures.IPilotTethering? tethering = null,
-    IPilotSpaceBoarding? spaceBoarding = null
+    IPilotSpaceBoarding? spaceBoarding = null,
+    IPilotProbeScanning? probes = null
 ) : IDisposable
 {
     private readonly IPilotCapitalTravel? capitalTravel = capital;
@@ -971,15 +972,27 @@ internal sealed partial class FlightSession(
 
     public void PrepareDisconnect()
     {
-        if (!_disconnecting && crimewatch is not null)
+        if (_disconnecting)
         {
-            crimewatch.Disconnect(Pilot.PilotId, Pilot.ShipId);
-            _disconnecting = true;
+            return;
+        }
+        try
+        {
+            SettleProbeExpiries();
+        }
+        finally
+        {
+            if (crimewatch is not null)
+            {
+                crimewatch.Disconnect(Pilot.PilotId, Pilot.ShipId);
+                _disconnecting = true;
+            }
         }
     }
 
     internal bool TryCompleteSafeLogoff(SharedTargetLocks.ActivityWatch targeting, Func<bool> eligible)
     {
+        SettleProbeExpiries();
         if (!space.TryCompleteSafeLogoff(Pilot, _connectionId, targeting, eligible))
         {
             return false;
@@ -988,6 +1001,14 @@ internal sealed partial class FlightSession(
         _disconnecting = true;
         InBallpark = false;
         return true;
+    }
+
+    private void SettleProbeExpiries()
+    {
+        if (Pilot.Position is not null)
+        {
+            probes?.SettleDue(Pilot.PilotId, Pilot.SystemId, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
+        }
     }
 
     public void Relocate(DockedPilot destination, IReadOnlyList<StaticSpaceObject> destinationObjects)

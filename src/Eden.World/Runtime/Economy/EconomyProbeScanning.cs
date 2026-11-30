@@ -24,6 +24,49 @@ internal sealed record EconomyResolvedSignature(long PilotId, long SiteId, int S
 
 internal sealed partial class ResidentEconomy
 {
+    private readonly SortedSet<(long ExpiresAt, long ProbeId, long PilotId, int SystemId)> _probeExpiries = [];
+    private long _earliestProbeExpiry = long.MaxValue;
+
+    internal bool MayHaveDueProbeExpiries(long now) => !IsLoaded || Volatile.Read(ref _earliestProbeExpiry) <= now;
+
+    internal (long ProbeId, long PilotId, int SystemId)[] DueProbeExpiries(long now, int limit)
+    {
+        if (limit <= 0 || !MayHaveDueProbeExpiries(now))
+        {
+            return [];
+        }
+
+        using var scope = _owner.EnterShared("scanner probe expiry deadlines");
+        EnsureLoaded();
+        return _probeExpiries
+            .TakeWhile(row => row.ExpiresAt <= now)
+            .Take(limit)
+            .Select(row => (row.ProbeId, row.PilotId, row.SystemId))
+            .ToArray();
+    }
+
+    private void ProbeExpiryChanged(EconomyScanProbe? before, EconomyScanProbe? after)
+    {
+        var previous = ProbeExpiryDeadline(before);
+        var current = ProbeExpiryDeadline(after);
+        if (previous == current)
+        {
+            return;
+        }
+        if (previous is { } oldDeadline)
+        {
+            _probeExpiries.Remove(oldDeadline);
+        }
+        if (current is { } newDeadline)
+        {
+            _probeExpiries.Add(newDeadline);
+        }
+        Volatile.Write(ref _earliestProbeExpiry, _probeExpiries.Count == 0 ? long.MaxValue : _probeExpiries.Min.ExpiresAt);
+    }
+
+    private static (long ExpiresAt, long ProbeId, long PilotId, int SystemId)? ProbeExpiryDeadline(EconomyScanProbe? row) =>
+        row is null ? null : (row.ExpiresAt, row.Id, row.PilotId, row.SystemId);
+
     private void RegisterProbeScanning()
     {
         Register(
@@ -62,6 +105,7 @@ internal sealed partial class ResidentEconomy
                     ),
                 state => new(state.Id),
                 indexes: [new("PilotId", row => row.PilotId), new("SystemId", row => row.SystemId)],
+                changed: ProbeExpiryChanged,
                 primaryColumn: "Id"
             )
         );

@@ -2,6 +2,48 @@
 
 [Documentation index](../README.md) / [Protocol index](../protocol.md)
 
+## Scanner probe recovery at flight-time expiry
+
+When a core or combat scanner probe reaches its catalog flight-time limit, Eden returns it to the active ship's Cargo Hold
+if its pilot is selected in space in that system and the whole charge fits. Expiry settles the earliest deadlines first,
+then probe ID. Expired probes that cannot be returned are lost. A pilot who reconnects before the deadline can still
+receive the probes when their timer runs out. An expired probe from a missed offline deadline cannot be reconnected or
+credited after login.
+[CCP Odyssey patch notes](https://www.eveonline.com/news/view/patch-notes-for) ·
+[CCP Scanning guide](https://support.eveonline.com/hc/en-us/articles/203209902-Scanning) ·
+[EVE University flight-time and cargo rules](https://wiki.eveuniversity.org/Probe_scanning#Maximum_Flight_Time)
+
+Pinned build **3662168** `scannerListEntries.py:64–94` (`38fb3c042ee0`) displays the countdown.
+`scanSvc.py:123–125` (`d214a9d4a13c`) and `probeTracker.py:54–59` (`b96390790afb`) apply the server's `OnRemoveProbe`.
+Local EVE.js **261108.1** `probeRuntimeState.js:183–189,364–401` (`6fc4f6953995`) expires rows at the same boundary.
+Its manual recovery path announces inventory changes before deferred probe removal in `scanMgrService.js:1279–1296,2980–2990`
+(`a565e0c5064a`). Eden uses its existing inventory and scanner notifications for the result.
+
+The resident probe index tracks saved deadlines through load, changes and deletion. The server checks the due prefix
+and settles the return and probe removal in one transaction. The selected session also settles a visible deadline before
+sending `OnRemoveProbe`. A due expiry settles before travel, space boarding or disconnect. Deactivating a deployed probe
+opts it out of automatic recovery, including on docking and jumps. Its flight timer continues and the pilot can reactivate it
+or recover it manually while it is still available. [CCP QA on deactivated probes](https://forums-archive.eveonline.com/message/3106478/)
+
+**Automated validation.** On `5991a0fb` plus the change, the exact filter passed eight cases in 26.93 seconds of runner
+time. `NativeProbeFlightExpiryReturnsOnlyWholeChargesOnce` covers the native timer and resident scheduler, a new stack,
+existing stacks, partial and zero capacity, and retries. `ProbeFlightExpiryPreservesPredeadlineReconnectAndNeverCreditsAnOfflineDeadline`
+checks replay across reopen and expiry while disconnected. `DisconnectAtProbeFlightExpiryReturnsCargoBeforeReleasingSelection`
+covers cleanup at the exact deadline. `NativeGateJumpRecoversOnlyWholeProbesThatFitAndLeavesTheRestReconnectable` checks
+that an inactive probe stays behind and can still be recovered manually.
+
+The solution built in 4.06 seconds with zero warnings or errors. The affected selection passed all 207 cases in
+167.04 seconds across probe scanning, directional scanning, encounters, boarding, logoff, travel, capsuleer handoffs
+and deadlines, and server service registration.
+All four expiry capacity cases passed again in 26.86 seconds with zero SQL commands, connections and fitting
+calculations before the deadline. The Python suites, catalog access policy, scoped formatting and documentation
+checks passed. The repository-wide formatter reported six ignored Roslyn dependency XML files.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Let a short-lived scanner probe reach its flight-time limit with cargo room available
+and confirm the returned stack and removal from the Probe Scanner.
+
 ## Automatic scanner probe recovery on travel
 
 Core and combat scanner probes return to the active ship's cargo when a pilot docks at a station or Upwell structure
@@ -19,9 +61,9 @@ manual refund comparison. Eden merges returned charges into the standard cargo s
 `OnItemChange` through the existing committed inventory signal.
 [CCP cargo stack fix](https://www.eveonline.com/news/view/patch-notes-version-18-12)
 
-Eden evaluates whole probes in ascending probe ID when cargo space is limited. Unexpired probes that cannot fit stay
-in the departure system and can be reconnected to there. Recovery uses authoritative cargo capacity, includes inactive
-probes, and settles with the accepted travel transaction. Rejected travel preserves the scan and probes. Same-system
+Eden evaluates whole active probes in ascending probe ID when cargo space is limited. Unexpired inactive probes and
+probes that cannot fit stay in the departure system and can be reconnected to there. Recovery uses authoritative cargo
+capacity and settles with the accepted travel transaction. Rejected travel preserves the scan and probes. Same-system
 movement, direct administrative relocation, and ship changes leave probes in space. Existing checkpoints preserve the
 cargo and probe changes without a migration.
 

@@ -102,6 +102,7 @@ public interface IPilotProbeScanning
     MoonSurveyLaunch LaunchSurvey(long pilotId, long moduleId, SpacePosition heading, long now);
     IReadOnlyList<ScanProbe> SetActivity(long pilotId, IReadOnlyList<long> ids, bool active, long now);
     ProbeRecovery Recover(long pilotId, IReadOnlyList<long> ids, long now);
+    void SettleDue(long pilotId, int systemId, long now);
     void Destroy(long pilotId, long id, long now);
     ProbeScan Begin(long pilotId, IReadOnlyList<ProbePlacement> placements, long now);
     ProbeScanCompletion Complete(long pilotId, ProbeScan scan, long now);
