@@ -6,11 +6,17 @@ using Eden.Protocol.PilotSessions;
 namespace Eden.Protocol.Characters;
 
 [Injectable(InjectionType.Singleton)]
-internal sealed class ShipCloneSignal
+internal sealed class ShipCloneSignal : IJumpCloneLossEvents
 {
     internal event Action<long, PilotNotification>? Published;
 
     internal void Send(long pilotId, PilotNotification notice) => Published?.Invoke(pilotId, notice);
+
+    public void Publish(long pilotId, long locationId)
+    {
+        Send(pilotId, new JumpCloneCacheInvalidated());
+        Send(pilotId, new StationJumpCloneCacheInvalidated(locationId, pilotId));
+    }
 }
 
 [Injectable(InjectionType.Scoped)]

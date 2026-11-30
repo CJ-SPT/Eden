@@ -50,6 +50,7 @@ internal static class StructureDeparture
             !AssetSafetyStore.SafetyEnabled(catalog, structure.SystemId)
             || destroyed && StructureRules.AbandonmentDeadline(structure.TypeId, structure.LowPowerAt, structure.AbandonAt) <= now;
         AssetSafetyStore.RelocateDelivered(world, catalog, structure, now, eject);
+        StructureCloneFees.RemoveClones(world, structure.Id);
         foreach (var squadron in world.Filter<WorldDrone>(row => row.ControllerShipId == structure.Id && row.SystemId != null).ToArray())
         {
             if (world.Set<OwnedItem>().Find(squadron.ItemId) is { } item)

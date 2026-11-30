@@ -7,7 +7,7 @@ using Eden.Protocol.Structures;
 namespace Eden.Protocol.Market;
 
 [Injectable]
-internal sealed class MarketStructureDirectoryHandler(IPilotStructures structures) : ISelectedPilotCallHandler
+internal sealed class MarketStructureDirectoryHandler(IPilotStructures structures, IUpwellCloneFees cloneFees) : ISelectedPilotCallHandler
 {
     public PilotCallResult Call(
         PilotCallContext context,
@@ -25,11 +25,18 @@ internal sealed class MarketStructureDirectoryHandler(IPilotStructures structure
         {
             return new PilotCallResult.Failure("The character structure directory does not accept arguments.");
         }
+        long pilot = context.Pilot.PilotId;
+        var dockable = structures.List(pilot).Where(s => structures.HasService(pilot, s.Id, StructureService.Docking)).ToArray();
+        var fees = cloneFees.Quotes(
+            pilot,
+            dockable.Where(s => s.Services.Contains(StructureService.JumpClone)).Select(s => s.Id).ToArray()
+        );
         return new StructureDirectoryReply(
-            structures
-                .List(context.Pilot.PilotId)
-                .Where(s => structures.HasService(context.Pilot.PilotId, s.Id, StructureService.Docking))
-                .Select(s => new StructureInfoReply(s, true, NativeInstance: false))
+            dockable
+                .Select(s => new StructureInfoReply(s, true, NativeInstance: false)
+                {
+                    CloneFeeCents = fees.TryGetValue(s.Id, out long fee) ? fee : null,
+                })
                 .ToArray()
         );
     }

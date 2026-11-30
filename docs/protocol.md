@@ -391,6 +391,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Remote home station selection at corporation offices](protocol/characters.md#remote-home-station-selection-at-corporation-offices)
 - <a id="catalog-agent-directory-and-saved-agents"></a>[Catalog agent directory and saved agents](protocol/characters.md#catalog-agent-directory-and-saved-agents)
 - <a id="persistent-personal-jump-clones"></a>[Persistent personal jump clones](protocol/characters.md#persistent-personal-jump-clones)
+- [Upwell jump clone bays](protocol/characters.md#upwell-jump-clone-bays)
 - [Pochven NPC clone bays](protocol/characters.md#pochven-npc-clone-bays)
 - <a id="persistent-account-redemption"></a>[Persistent account redemption](protocol/characters.md#persistent-account-redemption)
 - <a id="persistent-unallocated-skill-points"></a>[Persistent unallocated skill points](protocol/characters.md#persistent-unallocated-skill-points)

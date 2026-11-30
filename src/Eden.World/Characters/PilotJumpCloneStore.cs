@@ -9,6 +9,7 @@ using Eden.Gameplay.Characters;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Market;
 using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
 using Eden.World.Corporations;
@@ -19,6 +20,7 @@ using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
 using Eden.World.Skills;
 using Eden.World.Storage;
+using Eden.World.Structures;
 
 namespace Eden.World.Characters;
 
@@ -120,9 +122,7 @@ internal sealed partial class PilotJumpCloneStore(
                     .Filter<SavedJumpClone>(c => c.PilotId == pilotId && !c.Active)
                     .OrderBy(c => c.Id)
                     .AsEnumerable()
-                    .Select(c =>
-                        c.InShip ? new JumpClone(c.Id, 0, c.Name, c.LocationId) : new JumpClone(c.Id, (int)c.LocationId!.Value, c.Name)
-                    )
+                    .Select(c => c.InShip ? new JumpClone(c.Id, 0, c.Name, c.LocationId) : new JumpClone(c.Id, c.LocationId!.Value, c.Name))
                     .ToArray();
                 var ids = bodies.Select(c => c.Id).ToArray();
                 return new(bodies, world.Set<SavedJumpCloneTimer>().Find(pilotId)?.Time)
@@ -145,11 +145,11 @@ internal sealed partial class PilotJumpCloneStore(
         return live.Economy.Inspect<IReadOnlyList<JumpClone>>(world =>
         {
             var ship = Pilot(world, pilotId).ActiveShip;
-            if (ship.Position is not null || ship.StructureId.HasValue)
+            if (ship.Position is not null)
             {
                 return [];
             }
-            int stationId = ship.StationId;
+            long stationId = ship.StructureId ?? ship.StationId;
             return world
                 .Filter<SavedJumpClone>(clone =>
                     clone.PilotId == pilotId && !clone.Active && !clone.InShip && clone.LocationId == stationId
@@ -163,8 +163,7 @@ internal sealed partial class PilotJumpCloneStore(
     public long Price(long pilotId)
     {
         using CatalogDbContext catalog = new(database.CatalogPath);
-        _ = WorldActionScope.Inspect(database, world => CurrentStation(world, catalog, Pilot(world, pilotId), facility: false));
-        return JumpCloneRules.FeeCents;
+        return WorldActionScope.Inspect(database, world => CurrentFacility(world, catalog, Pilot(world, pilotId), install: false).FeeCents);
     }
 
     private static int? InstallLimit(WorldAction world, CatalogDbContext catalog, Pilot pilot)
@@ -181,7 +180,7 @@ internal sealed partial class PilotJumpCloneStore(
             world =>
             {
                 var pilot = Pilot(world, pilotId);
-                _ = CurrentStation(world, catalog, pilot, facility: true);
+                _ = CurrentFacility(world, catalog, pilot, install: true);
                 return InstallLimit(world, catalog, pilot);
             }
         );
@@ -190,15 +189,24 @@ internal sealed partial class PilotJumpCloneStore(
     private SavedJumpClonePayment Pay(
         WorldAction world,
         Pilot pilot,
-        CatalogStationDefinition station,
+        CloneFacility station,
         JumpClonePaymentKind kind,
         long quote,
         long now
     )
     {
         var wallet = world.Set<PilotWallet>().Find(pilot.Id);
-        long balance = JumpCloneRules.Pay(wallet?.Cents ?? 0, quote);
-        wallet!.Cents = balance;
+        long balance = JumpCloneRules.Pay(wallet?.Cents ?? 0, quote, station.FeeCents);
+        if (wallet is not null)
+        {
+            wallet.Cents = balance;
+        }
+        if (station.StructureId.HasValue && station.FeeCents > 0)
+        {
+            var type =
+                kind == JumpClonePaymentKind.Installation ? WalletEntryType.JumpCloneInstallation : WalletEntryType.JumpCloneActivation;
+            CorporationWalletStore.Pay(world, checked((int)station.OwnerId), pilot.Id, station.Id, type, station.FeeCents, now);
+        }
         return world
             .Add(
                 new SavedJumpClonePayment
@@ -207,7 +215,7 @@ internal sealed partial class PilotJumpCloneStore(
                     StationId = station.Id,
                     OperatorId = station.OwnerId,
                     Kind = kind,
-                    AmountCents = JumpCloneRules.FeeCents,
+                    AmountCents = station.FeeCents,
                     BalanceCents = balance,
                     Time = now,
                 }
@@ -215,25 +223,27 @@ internal sealed partial class PilotJumpCloneStore(
             .Entity;
     }
 
-    public JumpCloneChange Install(long pilotId)
+    public JumpCloneChange Install(long pilotId) => Install(pilotId, structure: false);
+
+    public JumpCloneChange InstallInStructure(long pilotId) => Install(pilotId, structure: true);
+
+    private JumpCloneChange Install(long pilotId, bool structure)
     {
         using WorldActionScope transaction = new(database, new(pilots: [pilotId]));
         var world = transaction.World;
         using CatalogDbContext catalog = new(database.CatalogPath);
         var pilot = Pilot(world, pilotId);
-        var station = CurrentStation(world, catalog, pilot, facility: true);
+        if (pilot.ActiveShip.StructureId.HasValue != structure)
+        {
+            throw new InvalidDataException(structure ? "Dock at a structure with a clone bay." : "Dock at an NPC clone facility.");
+        }
+        long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+        var station = CurrentFacility(world, catalog, pilot, install: true, settleAt: now);
         if (InstallLimit(world, catalog, pilot) is not null)
         {
             throw new InvalidDataException("Your trained Infomorph skills and account status do not allow another jump clone.");
         }
-        var payment = Pay(
-            world,
-            pilot,
-            station,
-            JumpClonePaymentKind.Installation,
-            JumpCloneRules.FeeCents,
-            clock.GetUtcNow().UtcDateTime.ToFileTimeUtc()
-        );
+        var payment = Pay(world, pilot, station, JumpClonePaymentKind.Installation, station.FeeCents, now);
         var clone = world.Add(new SavedJumpClone { PilotId = pilotId, LocationId = station.Id }).Entity;
         world.SaveChanges();
         payment.CloneId = clone.Id;
@@ -247,14 +257,14 @@ internal sealed partial class PilotJumpCloneStore(
             ? clone
             : throw new InvalidDataException("That installed jump clone does not belong to you or is no longer available.");
 
-    public int? Rename(long pilotId, long cloneId, string name)
+    public long? Rename(long pilotId, long cloneId, string name)
     {
         string value = JumpCloneRules.Name(name);
         using WorldActionScope transaction = new(database, new(pilots: [pilotId]));
         var world = transaction.World;
         var clone = Owned(world, pilotId, cloneId);
         clone.Name = value;
-        int? stationId = clone.InShip ? null : checked((int?)clone.LocationId);
+        long? stationId = clone.InShip ? null : clone.LocationId;
         world.SaveChanges();
         transaction.Commit();
         return stationId;
@@ -303,13 +313,16 @@ internal sealed partial class PilotJumpCloneStore(
         world.RemoveRange(world.Filter<SavedJumpClone>(c => c.PilotId == pilotId && c.Active).ToArray());
     }
 
-    public JumpCloneTransfer Jump(long pilotId, long expectedShipId, int stationId, long cloneId, long quotedCents)
+    public JumpCloneTransfer Jump(long pilotId, long expectedShipId, long stationId, long cloneId, long quotedCents)
     {
-        using WorldActionScope transaction = new(database, new(pilots: [pilotId]));
-        var world = transaction.World;
         using CatalogDbContext catalog = new(database.CatalogPath);
+        using WorldActionScope transaction = new(
+            database,
+            new(pilots: [pilotId]),
+            world => new(pilots: [pilotId], systems: FacilitySystem(world, catalog, stationId) is int system ? [system] : [])
+        );
+        var world = transaction.World;
         var pilot = Pilot(world, pilotId);
-        var source = CurrentStation(world, catalog, pilot, facility: false);
         var old = pilot.ActiveShip;
         if (old.Id != expectedShipId || catalog.FittingType(old.TypeId)?.GroupId != FleetDefinitions.CapsuleGroup)
         {
@@ -320,14 +333,25 @@ internal sealed partial class PilotJumpCloneStore(
         {
             throw new InvalidDataException("The jump clone is not at that destination.");
         }
-        var destination = Station(catalog, stationId);
-        bool sameStation = source.Id == destination.Id;
+        long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+        var source = CurrentFacility(world, catalog, pilot, install: false, settleAt: now);
+        bool sameStation = source.Id == stationId;
+        var destination =
+            sameStation ? source
+            : stationId >= Eden.Gameplay.Structures.StructureRules.FirstStructureId
+                ? UpwellFacility(
+                    world,
+                    catalog,
+                    pilot,
+                    stationId,
+                    source.StructureId.HasValue && source.SystemId == FacilitySystem(world, catalog, stationId) ? null : now
+                )
+            : NpcFacility(Station(catalog, checked((int)stationId)));
         if (!sameStation)
         {
-            JumpCloneRules.CheckLocation(source.SolarSystemId, source.RegionId);
-            JumpCloneRules.CheckLocation(destination.SolarSystemId, destination.RegionId);
+            JumpCloneRules.CheckLocation(source.SystemId, source.RegionId);
+            JumpCloneRules.CheckLocation(destination.SystemId, destination.RegionId);
         }
-        long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
         var timer = world.Set<SavedJumpCloneTimer>().Find(pilotId);
         JumpCloneRules.CheckTimer(sameStation, timer?.Time, Skills(world, catalog, pilot), now);
         var payment = Pay(world, pilot, source, JumpClonePaymentKind.Activation, quotedCents, now);
@@ -345,7 +369,8 @@ internal sealed partial class PilotJumpCloneStore(
                     Id = world.NextItemId(),
                     OwnerId = pilotId,
                     TypeId = type.Id,
-                    StationId = stationId,
+                    StationId = destination.NpcStationId,
+                    StructureId = destination.StructureId,
                     Name = type.Name,
                 }
             )
@@ -371,7 +396,7 @@ internal sealed partial class PilotJumpCloneStore(
         return new(activePilot, [new(previous with { Quantity = 0 }, previous), new(item, null)], payment.BalanceCents, source.Id);
     }
 
-    private void SwapBodies(WorldAction world, long pilotId, SavedJumpClone incoming, int sourceStationId) =>
+    private void SwapBodies(WorldAction world, long pilotId, SavedJumpClone incoming, long sourceStationId) =>
         training.ChangeAttributes(
             world,
             pilotId,

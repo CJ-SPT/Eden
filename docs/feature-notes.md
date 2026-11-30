@@ -93,7 +93,7 @@ updates reach connected accounts, and the queue supports trash and reversal of i
 rewards and blueprint metadata remain pending. [Redemption administration](development-client.md#issuing-account-redeem-rewards) ·
 [Direct Expert System redemption](protocol/characters.md#direct-expert-system-redemption)
 
-Personal jump clones support installation, naming, destruction and activation at NPC stations, with saved bodies, fees and cooldowns. Installation and activation each cost **900,000 ISK**. Swaps within one station do not start or reset a cooldown. Infomorph skills and Alpha limits apply. The client can leave a docked ship in its hangar before jumping. Learning implants persist with each body. Rorqual and Titan vats can install and receive clones. Pochven NPC clone bays allow installation and local swaps at **+3.00 Triglavian Collective standing**. Upwell installation and native presentation remain open. See the [jump-clone notes](protocol/characters.md#persistent-personal-jump-clones), [Pochven rules](protocol/characters.md#pochven-npc-clone-bays) and [mobile jump clones](protocol/capital-logistics.md#mobile-jump-clones).
+Personal jump clones support installation, naming, destruction and activation at NPC stations, with saved bodies, fees and cooldowns. Installation and activation each cost **900,000 ISK**. Swaps within one station do not start or reset a cooldown. Infomorph skills and Alpha limits apply. The client can leave a docked ship in its hangar before jumping. Learning implants persist with each body. Rorqual and Titan vats can install and receive clones. Pochven NPC clone bays allow installation and local swaps at **+3.00 Triglavian Collective standing**. Upwell Clone Bays support configurable fees, local swaps and remote jumps. [Upwell jump clone bays](protocol/characters.md#upwell-jump-clone-bays) See the [jump-clone notes](protocol/characters.md#persistent-personal-jump-clones), [Pochven rules](protocol/characters.md#pochven-npc-clone-bays) and [mobile jump clones](protocol/capital-logistics.md#mobile-jump-clones).
 
 The agent directory includes all active pinned-catalog agents. Pilots can find agents, save contacts, and accept supported
 combat, delivery, trade, mining, Data Center, and Paragon missions. All 100 career agents offer their empire's chain,
@@ -372,7 +372,7 @@ radius, remote sensor dampeners reduce lock range and scan resolution, and weapo
 Loading the Standup scrambling script also blocks
 microwarpdrives and micro jump drives. Standup fighters can launch and recall, including after the gunner
 releases control. The structure audit tracks the remaining defensive effects, service-specific access and fees,
-player markets, clone bays, corporation offices, and specialized hull behavior.
+player markets, corporation offices, and specialized hull behavior.
 [Standup ECM](protocol/structures.md#standup-variable-spectrum-ecm) ·
 [Painters and dampeners](protocol/structures.md#standup-target-painters-and-sensor-dampeners) ·
 [Standup Weapon Disruptors](protocol/structures.md#standup-weapon-disruptors) ·

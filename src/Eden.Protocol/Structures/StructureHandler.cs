@@ -1,5 +1,6 @@
 using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Flight;
+using Eden.Gameplay.Market;
 using Eden.Gameplay.Structures;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Docking;
@@ -18,6 +19,7 @@ internal sealed class StructureHandler(
     IStructureContacts contacts,
     ISystemObjects systemObjects,
     ICorporationWars wars,
+    IUpwellCloneFees cloneFees,
     ICapitalNavigation? capitalNavigation = null
 ) : ISelectedPilotCallHandler
 {
@@ -56,15 +58,9 @@ internal sealed class StructureHandler(
                 ? new BlueList<StructureAccessProfileReply>([new(identity.Id)])
                 : new BlueList<StructureAccessProfileReply>([]);
         }
-        if (
-            service == "structureProfiles"
-            && method == "GetProfileSettings"
-            && args is [long profile]
-            && profile == context.Pilot.CorpId
-            && keywords is not { Count: > 0 }
-        )
+        if (service == "structureProfiles" && method is "GetProfileSettings" or "SaveProfileSettings")
         {
-            return BlueEmpty.Dictionary;
+            return CloneFeeProfile(context, method, args, keywords);
         }
         if (
             service == "ship"
@@ -198,16 +194,22 @@ internal sealed class StructureHandler(
                 if (args is [long id] && method == "CharacterGetServices")
                 {
                     var s = structures.Read(pilot, id);
-                    return new StructureServicesReply(
-                        s is not null && structures.HasService(pilot, id, StructureService.Docking) ? s.Services : []
-                    );
+                    if (s is null || !structures.HasService(pilot, id, StructureService.Docking))
+                    {
+                        return new StructureServicesReply([]);
+                    }
+                    long? cloneFee = s.Services.Any(StructureServicesReply.IsCloneBayService) ? cloneFees.Quote(pilot, id) : null;
+                    return new StructureServicesReply(s.Services, cloneFee);
                 }
                 if (args is [long settingStructure, long requested] && Enum.IsDefined(typeof(StructureService), checked((int)requested)))
                 {
-                    bool allowed = structures.HasService(pilot, settingStructure, (StructureService)requested);
+                    var requestedService = (StructureService)requested;
+                    bool cloneBay = StructureServicesReply.IsCloneBayService(requestedService);
+                    long? cloneFee = cloneBay ? cloneFees.Quote(pilot, settingStructure) : null;
+                    bool allowed = cloneBay ? cloneFee.HasValue : structures.HasService(pilot, settingStructure, requestedService);
                     return method switch
                     {
-                        "CharacterGetService" => allowed ? 0d : PilotCallResult.None,
+                        "CharacterGetService" => allowed ? (double)(cloneFee ?? 0) / MarketDefinitions.CentsPerIsk : PilotCallResult.None,
                         "CharacterCheckService" => allowed
                             ? PilotCallResult.None
                             : new PilotCallResult.Failure("This structure service is unavailable or access is denied."),
@@ -245,8 +247,13 @@ internal sealed class StructureHandler(
                 return PilotCallResult.Unsupported;
             }
             var warIds = wars.HeadquartersWars(list.Select(structure => structure.Id).ToArray());
+            var fees = cloneFees.Quotes(
+                pilot,
+                list.Where(structure => structure.Services.Contains(StructureService.JumpClone)).Select(structure => structure.Id).ToArray()
+            );
             var entries = list.Select(s => new StructureInfoReply(s, structures.HasService(pilot, s.Id, StructureService.Docking))
                 {
+                    CloneFeeCents = fees.TryGetValue(s.Id, out long fee) ? fee : null,
                     WarIds = warIds.GetValueOrDefault(s.Id) ?? [],
                 })
                 .ToArray();
@@ -260,6 +267,52 @@ internal sealed class StructureHandler(
         {
             return new PilotCallResult.Failure(error.Message);
         }
+    }
+
+    private PilotCallResult CloneFeeProfile(PilotCallContext context, string method, object?[] args, Dictionary<string, object?>? keywords)
+    {
+        try
+        {
+            if (keywords is { Count: > 0 })
+            {
+                throw new InvalidDataException("Unexpected structure profile arguments.");
+            }
+            long pilot = context.Pilot.PilotId;
+            switch (method, args)
+            {
+                case ("GetProfileSettings", [long profile]):
+                    return new StructureCloneFeeSettings(cloneFees.Read(pilot, profile));
+                case ("SaveProfileSettings", [long profile, List<object?> rows]):
+                    var fees = rows.Select(row =>
+                            BlueRead.Tuple(row, 3) switch
+                            {
+                                [long setting, var isk, long group] when setting == (long)StructureSetting.CloneBayTax =>
+                                    new UpwellCloneFee(group, CloneFeeIsk(isk)),
+                                _ => throw new InvalidDataException("Supply clone bay fee settings as (setting, ISK, access group)."),
+                            }
+                        )
+                        .ToArray();
+                    cloneFees.Save(pilot, profile, fees);
+                    context.Notifications.Add(new StructureProfileSettingsChanged(profile));
+                    return PilotCallResult.None;
+                default:
+                    throw new InvalidDataException("Invalid structure profile request.");
+            }
+        }
+        catch (InvalidDataException error)
+        {
+            return new PilotCallResult.Failure(error.Message);
+        }
+    }
+
+    private static long CloneFeeIsk(object? value)
+    {
+        double isk = BlueRead.Number(value);
+        if (isk is < 0 or > IUpwellCloneFees.MaximumIsk || isk != Math.Truncate(isk))
+        {
+            throw new InvalidDataException("Choose a whole-ISK clone bay fee from 0 to 100,000,000 ISK.");
+        }
+        return (long)isk;
     }
 
     private PilotCallResult ReinforcementDefault(long pilotId, string method, object?[] args, Dictionary<string, object?>? keywords)
@@ -347,6 +400,28 @@ internal sealed class StructureHandler(
             context.Notifications.Add(new StructureHangarChanged(result.Structure));
         }
     }
+}
+
+internal sealed record StructureCloneFeeSettings(IReadOnlyList<UpwellCloneFee> Fees) : BlueModel
+{
+    public override object ToBlue() =>
+        Fees.Count == 0
+            ? new Dictionary<long, object?>()
+            : new Dictionary<long, object?>
+            {
+                [(long)StructureSetting.CloneBayTax] = Fees.Select(fee => (object?)new StructureCloneFeeRow(fee)).ToList(),
+            };
+}
+
+internal sealed record StructureCloneFeeRow(UpwellCloneFee Fee) : BlueModel
+{
+    public override object ToBlue() =>
+        new BlueInstance("util.KeyVal", new Dictionary<string, object?> { ["groupID"] = Fee.GroupId, ["value"] = Fee.Isk });
+}
+
+internal sealed record StructureProfileSettingsChanged(long ProfileId) : PilotNotification("OnProfileSettingsChange")
+{
+    public override object?[] Arguments => [new BlueList<long>([ProfileId])];
 }
 
 internal sealed record StructureServicesChanged(long StructureId) : PilotNotification("OnStructureServiceChanged")

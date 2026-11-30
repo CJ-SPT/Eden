@@ -141,6 +141,7 @@ internal sealed partial class EconomyTransaction(
     internal override long NextExpiry => store.NextExpiry;
     internal override Eden.Gameplay.Targeting.IPilotTargetLocks? TargetLocks => owner?.TargetLocks;
     internal Eden.Gameplay.Flight.ICapitalInventoryEvents? InventoryEvents => owner?.InventoryEvents;
+    internal Eden.Gameplay.Characters.IJumpCloneLossEvents? JumpCloneLossEvents => owner?.JumpCloneLossEvents;
     internal IReadOnlyList<Eden.Gameplay.Capsuleers.SelectedHumanPilot> SelectedHumanPilots => owner?.CapsuleerActivity.Read().Pilots ?? [];
 
     internal override bool TetherProtected(long ship, long now)

@@ -118,7 +118,9 @@ internal sealed partial class PilotStructureStore
             }
             var profile = StructureCatalog.Require(catalog, structure.TypeId);
             var service = StructureCatalog.Service(catalog, item.TypeId);
-            if (service.Services.Any(s => !StructureRules.ServiceImplemented(s)))
+            // The cloning center can run its jump clone bay while home station changes remain unavailable here.
+            bool cloneBay = service.Services.Contains(StructureService.JumpClone);
+            if (service.Services.Any(s => !StructureRules.ServiceImplemented(s) && !(cloneBay && s == StructureService.Medical)))
             {
                 throw new InvalidDataException("This structure service requires gameplay systems that are not implemented yet.");
             }
@@ -214,6 +216,19 @@ internal sealed partial class PilotStructureStore
                     throw new InvalidDataException("Dock at the structure before removing its service module.");
                 }
                 var item = world.Set<OwnedItem>().Find(moduleId)!;
+                if (
+                    StructureCatalog.ReadService(catalog, item.TypeId)?.Services.Contains(StructureService.JumpClone) == true
+                    && !world
+                        .Filter<SavedStructureService>(row => row.StructureId == structureId && row.ItemId != moduleId)
+                        .AsEnumerable()
+                        .Any(row =>
+                            world.Set<OwnedItem>().Find(row.ItemId) is { } fitted
+                            && StructureCatalog.ReadService(catalog, fitted.TypeId)?.Services.Contains(StructureService.JumpClone) == true
+                        )
+                )
+                {
+                    StructureCloneFees.RemoveClones(world, structureId);
+                }
                 item.OwnerId = pilotId;
                 item.FlagId = (int)InventoryFlag.Hangar;
                 item.Singleton = false;

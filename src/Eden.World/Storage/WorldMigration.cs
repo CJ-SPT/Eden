@@ -24,7 +24,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = StructureSchema.MoonCalendarVersion;
+    internal const int CurrentVersion = StructureCloneFeeSchema.Version;
 
     public static void Open(
         WorldDbContext world,
@@ -122,6 +122,10 @@ internal static class WorldMigration
         if (version < StructureSchema.MoonCalendarVersion)
         {
             StructureSchema.UpgradeMoonCalendar(world);
+        }
+        if (version < StructureCloneFeeSchema.Version)
+        {
+            StructureCloneFeeSchema.Upgrade(world);
         }
         Eden.World.Propulsion.StructureTackleSchema.Upgrade(world);
         SavedWorldValidation.ReconcileAndCheck(world, catalog);

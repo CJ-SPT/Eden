@@ -1,5 +1,6 @@
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.Market;
+using Eden.Gameplay.Structures;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Docking;
 using Eden.Protocol.Market;
@@ -36,6 +37,8 @@ internal sealed class JumpCloneHandler(
                     or "GetPriceForClone"
                     or "ValidateInstallJumpClone"
                     or "InstallCloneInStation"
+                    or "InstallCloneInStructure"
+                    or "GetNumClonesInPilotsStructure"
                     or "SetJumpCloneName"
                     or "DestroyInstalledClone"
                     or "CloneJump"
@@ -66,18 +69,33 @@ internal sealed class JumpCloneHandler(
                     return new JumpCloneState(clones.Read(pilot));
                 case ("GetStationCloneState", []):
                     return new JumpCloneRows(clones.ReadStationClones(pilot));
+                case ("GetNumClonesInPilotsStructure", []):
+                    return context.ControlledStructureId is long controlled
+                        ? clones.StructureCloneCount(pilot, controlled)
+                        : PilotCallResult.None;
                 case ("GetPriceForClone", []):
                     long cents = context.Pilot.Position is null ? clones.Price(pilot) : shipClones.OfferPrice(pilot);
                     return (double)cents / MarketDefinitions.CentsPerIsk;
                 case ("ValidateInstallJumpClone", []):
-                    return new JumpCloneInstallValidation(clones.InstallLimit(pilot), clones.Read(pilot).Clones.Count);
-                case ("InstallCloneInStation", []):
-                    var installed = clones.Install(pilot);
+                    return context.Pilot.Position is not null || context.ControlledStructureId is not null
+                        ? new JumpCloneInstallValidation(null, 0, Undocked: true)
+                        : new JumpCloneInstallValidation(clones.InstallLimit(pilot), clones.Read(pilot).Clones.Count);
+                case ("InstallCloneInStation" or "InstallCloneInStructure", []):
+                    bool inStructure = method == "InstallCloneInStructure";
+                    if (
+                        context.Pilot.Position is not null
+                        || context.Pilot.InStructure != inStructure
+                        || context.ControlledStructureId is not null
+                    )
+                    {
+                        throw new InvalidDataException("Dock at the clone installation facility first.");
+                    }
+                    var installed = inStructure ? clones.InstallInStructure(pilot) : clones.Install(pilot);
                     Changed(context, installed.StationId);
                     Balance(context, installed.BalanceCents);
                     return PilotCallResult.None;
                 case ("SetJumpCloneName", [long id, string or byte[]]):
-                    if (clones.Rename(pilot, id, BlueMarshal.Text(args[1])) is int station)
+                    if (clones.Rename(pilot, id, BlueRead.Text(args[1])) is long station)
                     {
                         Changed(context, station);
                     }
@@ -95,7 +113,7 @@ internal sealed class JumpCloneHandler(
                     }
                     else
                     {
-                        Changed(context, (int)removed.LocationId);
+                        Changed(context, removed.LocationId);
                     }
                     return PilotCallResult.None;
                 case ("ResetLastCloneJumpTime", []):
@@ -125,6 +143,10 @@ internal sealed class JumpCloneHandler(
                     }
                     return PilotCallResult.None;
                 case ("CloneJump", [long location, long id, var price, var confirmed]) when location > 0:
+                    if (context.ControlledStructureId is not null)
+                    {
+                        throw new InvalidDataException("Release structure control before clone jumping.");
+                    }
                     bool accepted = confirmed switch
                     {
                         bool flag => flag,
@@ -132,31 +154,32 @@ internal sealed class JumpCloneHandler(
                         1L => true,
                         _ => throw new InvalidDataException("Invalid clone jump confirmation."),
                     };
-                    double quote = price switch
-                    {
-                        double value => value,
-                        long value => value,
-                        _ => throw new InvalidDataException("Invalid clone jump quote."),
-                    };
-                    if (quote != (double)JumpCloneRules.FeeCents / MarketDefinitions.CentsPerIsk)
-                    {
-                        throw new InvalidDataException("Request the current jump clone fee before jumping.");
-                    }
-                    bool mobile = clones.Read(pilot).Clones.Any(body => body.Id == id && body.ShipId == location);
+                    long quote = QuoteCents(price);
+                    var destinationBody = clones.Read(pilot).Clones.FirstOrDefault(body => body.Id == id && body.LocationId == location);
+                    bool mobile = destinationBody?.ShipId is not null;
                     if (mobile && !accepted)
                     {
                         return new PilotCallResult.NamedFailure("JumpCheckIntoShip", new ShipCloneConfirmation(location));
                     }
+                    if (
+                        destinationBody is { ShipId: null }
+                        && location >= StructureRules.FirstStructureId
+                        && location != context.Pilot.DockedLocationId
+                        && !accepted
+                    )
+                    {
+                        return new PilotCallResult.NamedFailure("JumpCheckIntoStructure", new StructureCloneConfirmation(location));
+                    }
                     JumpCloneTransfer transfer;
                     if (mobile)
                     {
-                        var arrival = shipClones.JumpToShip(pilot, context.Pilot.ShipId, location, id, JumpCloneRules.FeeCents);
+                        var arrival = shipClones.JumpToShip(pilot, context.Pilot.ShipId, location, id, quote);
                         transfer = arrival.Transfer;
                         signal.Send(arrival.HostId, new ShipCloneCacheInvalidated(location, pilot));
                     }
                     else
                     {
-                        transfer = clones.Jump(pilot, context.Pilot.ShipId, checked((int)location), id, JumpCloneRules.FeeCents);
+                        transfer = clones.Jump(pilot, context.Pilot.ShipId, location, id, quote);
                     }
                     refits.Clear();
                     context.ChangeShip(transfer.Pilot);
@@ -171,9 +194,9 @@ internal sealed class JumpCloneHandler(
                     }
                     context.Notifications.Add(new ServerBrainUpdated(brain.Update(pilot, transfer.Pilot.ShipId)));
                     Changed(context, transfer.SourceStationId);
-                    if (!mobile && transfer.Pilot.StationId != transfer.SourceStationId)
+                    if (!mobile && transfer.Pilot.DockedLocationId != transfer.SourceStationId)
                     {
-                        context.Notifications.Add(new StationJumpCloneCacheInvalidated(transfer.Pilot.StationId, pilot));
+                        context.Notifications.Add(new StationJumpCloneCacheInvalidated(transfer.Pilot.DockedLocationId, pilot));
                     }
                     Balance(context, transfer.BalanceCents);
                     return PilotCallResult.None;
@@ -187,6 +210,17 @@ internal sealed class JumpCloneHandler(
         }
     }
 
+    private static long QuoteCents(object? value)
+    {
+        double quote = BlueRead.Number(value);
+        long cents = checked((long)Math.Round(quote * MarketDefinitions.CentsPerIsk));
+        if (cents < 0 || quote != (double)cents / MarketDefinitions.CentsPerIsk)
+        {
+            throw new InvalidDataException("Invalid clone jump quote.");
+        }
+        return cents;
+    }
+
     private void NotifyOffer(ShipCloneOffer offer, string name)
     {
         var notice = new ShipCloneOfferChanged(name, offer);
@@ -197,10 +231,10 @@ internal sealed class JumpCloneHandler(
     private static void Balance(PilotCallContext context, long cents) =>
         context.Notifications.Add(new AccountBalanceChanged(context.Pilot.PilotId, (double)cents / MarketDefinitions.CentsPerIsk));
 
-    private static void Changed(PilotCallContext context, int station)
+    private static void Changed(PilotCallContext context, long location)
     {
         context.Notifications.Add(new JumpCloneCacheInvalidated());
-        context.Notifications.Add(new StationJumpCloneCacheInvalidated(station, context.Pilot.PilotId));
+        context.Notifications.Add(new StationJumpCloneCacheInvalidated(location, context.Pilot.PilotId));
     }
 }
 
@@ -237,8 +271,7 @@ internal sealed record JumpCloneImplantRow(InstalledImplant Implant) : BlueModel
 
 internal sealed record JumpCloneRow(JumpClone Body) : BlueModel
 {
-    public override object ToBlue() =>
-        new object?[] { Body.Id, Body.ShipId is long ship ? ship : (object)Body.StationId, new BlueUnicode(Body.Name) };
+    public override object ToBlue() => new object?[] { Body.Id, Body.LocationId, new BlueUnicode(Body.Name) };
 }
 
 internal sealed record ShipCloneRow(ShipClone Body) : BlueModel
@@ -251,13 +284,19 @@ internal sealed record ShipCloneConfirmation(long ShipId) : BlueModel
     public override object ToBlue() => new Dictionary<string, object?> { ["shipID"] = ShipId };
 }
 
-internal sealed record JumpCloneInstallValidation(int? Limit, int Count) : BlueModel
+internal sealed record StructureCloneConfirmation(long StructureId) : BlueModel
+{
+    public override object ToBlue() => new Dictionary<string, object?> { ["structureID"] = StructureId };
+}
+
+internal sealed record JumpCloneInstallValidation(int? Limit, int Count, bool Undocked = false) : BlueModel
 {
     public override object ToBlue() =>
-        Limit switch
+        (Undocked, Limit) switch
         {
-            null => new List<object?>(),
-            0 => new List<object?> { "UI/Messages/2182/JumpCharStoringMaxClonesNoneBody" },
+            (true, _) => new List<object?> { "UI/CharacterSheet/CharacterSheetWindow/JumpCloneScroll/JumpNotDockedError" },
+            (_, null) => new List<object?>(),
+            (_, 0) => new List<object?> { "UI/Messages/2182/JumpCharStoringMaxClonesNoneBody" },
             _ => new List<object?>
             {
                 new object?[]
@@ -274,7 +313,7 @@ internal sealed record JumpCloneCacheInvalidated() : PilotNotification("OnJumpCl
     public override object?[] Arguments => [];
 }
 
-internal sealed record StationJumpCloneCacheInvalidated(int StationId, long PilotId)
+internal sealed record StationJumpCloneCacheInvalidated(long StationId, long PilotId)
     : PilotNotification("OnStationJumpCloneCacheInvalidated")
 {
     public override object?[] Arguments => [StationId, PilotId];

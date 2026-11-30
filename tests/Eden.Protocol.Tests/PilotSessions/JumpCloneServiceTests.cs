@@ -161,7 +161,7 @@ public sealed class JumpCloneServiceTests
         Assert.Equal(2, f.Context.Notifications.OfType<ItemChanged>().Count());
         Assert.Single(f.Context.Notifications.OfType<JumpCloneCacheInvalidated>());
         Assert.Equal(
-            new[] { HomeStationTestData.Other, HomeStationTestData.Origin },
+            new long[] { HomeStationTestData.Other, HomeStationTestData.Origin },
             f.Context.Notifications.OfType<StationJumpCloneCacheInvalidated>().Select(notice => notice.StationId)
         );
         Assert.Single(f.Context.Notifications.OfType<AccountBalanceChanged>());
@@ -217,7 +217,7 @@ public sealed class JumpCloneServiceTests
             Assert.IsType<PilotCallResult.Failure>(f.Call("jumpCloneSvc", method, args));
         }
         Assert.IsType<PilotCallResult.Failure>(f.Call("jumpCloneSvc", "GetCloneState", [], new() { ["pilotID"] = 90000002L }));
-        Assert.Same(PilotCallResult.Unsupported, f.Call("jumpCloneSvc", "InstallCloneInStructure", []));
+        Assert.IsType<PilotCallResult.Failure>(f.Call("jumpCloneSvc", "InstallCloneInStructure", []));
         foreach (
             object? location in new object?[]
             {
