@@ -53,16 +53,60 @@ internal sealed class PilotSpaceBoardingStore(
         {
             return [];
         }
-        using CatalogDbContext catalog = new(database.CatalogPath);
         long now = Now;
-        return live.Economy.Inspect(world =>
-            VacantShipMotion
-                .ReadSystem(world, catalog, systemId)
-                .Select(anchor => anchor.Sample(now))
-                .Where(contact => origin.DistanceTo(contact.Position) <= NpcEncounterDefinitions.VisibilityRange)
-                .ToArray()
-        );
+        return Anchors(live, systemId).Select(anchor => anchor.Sample(now)).Where(contact => Visible(origin, contact)).ToArray();
     }
+
+    public VacantShipContact? Find(int systemId, SpacePosition origin, long id)
+    {
+        if (LiveWorld.Find(database.Path) is not { } live)
+        {
+            return null;
+        }
+        if (live.Reads is { } reads)
+        {
+            return VisibleSample(reads.VacantShips(systemId).ById.GetValueOrDefault(id));
+        }
+        return live.Economy.Inspect<VacantShipContact?>(world =>
+        {
+            if (world.Set<SavedVacantShip>().Find(id) is not { } vacancy || vacancy.SystemId != systemId)
+            {
+                return null;
+            }
+            using CatalogDbContext catalog = new(database.CatalogPath);
+            return VisibleSample(VacantShipMotion.ReadAnchor(world, catalog, vacancy));
+        });
+
+        VacantShipContact? VisibleSample(VacantShipAnchor? anchor)
+        {
+            var contact = anchor?.Sample(Now);
+            return contact is not null && Visible(origin, contact) ? contact : null;
+        }
+    }
+
+    public bool HasNearby(int systemId, SpacePosition origin, double originRadius, double surfaceRange)
+    {
+        if (LiveWorld.Find(database.Path) is not { } live)
+        {
+            return false;
+        }
+        long now = Now;
+        return Anchors(live, systemId)
+            .Any(anchor => origin.DistanceTo(anchor.PositionAt(now)) - originRadius - anchor.Contact.Flight.ShipRadius < surfaceRange);
+    }
+
+    private IReadOnlyList<VacantShipAnchor> Anchors(LiveWorld live, int systemId)
+    {
+        if (live.Reads is { } reads)
+        {
+            return reads.VacantShips(systemId).Anchors;
+        }
+        using CatalogDbContext catalog = new(database.CatalogPath);
+        return live.Economy.Inspect(world => VacantShipMotion.ReadSystem(world, catalog, systemId));
+    }
+
+    private static bool Visible(SpacePosition origin, VacantShipContact contact) =>
+        origin.DistanceTo(contact.Position) <= NpcEncounterDefinitions.VisibilityRange;
 
     public SpaceBoardingResult Eject(long pilotId, long shipId, SpaceShipDeparture departure)
     {

@@ -31,6 +31,9 @@ public sealed record SpaceBoardingResult(
 public interface IPilotSpaceBoarding
 {
     IReadOnlyList<VacantShipContact> List(int systemId, SpacePosition origin);
+    VacantShipContact? Find(int systemId, SpacePosition origin, long id) => List(systemId, origin).FirstOrDefault(hull => hull.Id == id);
+    bool HasNearby(int systemId, SpacePosition origin, double originRadius, double surfaceRange) =>
+        List(systemId, origin).Any(hull => origin.DistanceTo(hull.Position) - originRadius - hull.Flight.ShipRadius < surfaceRange);
     SpaceBoardingResult Eject(long pilotId, long shipId, SpaceShipDeparture departure);
     SpaceBoardingResult Board(long pilotId, long shipId, long targetShipId, SpaceShipDeparture departure);
 }

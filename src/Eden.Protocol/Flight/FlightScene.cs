@@ -174,11 +174,7 @@ internal sealed class FlightScene(
         {
             return new(id, ship.Pilot.ShipTypeId, ship.Pilot.Position!, ship.Pilot.Flight.ShipRadius);
         }
-        if (
-            context.Position is { } origin
-            && _peers.Any(peer => peer.Pilot.ShipId == id)
-            && spaceBoarding?.List(context.Pilot.SystemId, origin).FirstOrDefault(hull => hull.Id == id) is { } vacant
-        )
+        if (FindVisibleVacantShip(context, id) is { } vacant)
         {
             return new(id, vacant.TypeId, vacant.Position, vacant.Flight.ShipRadius);
         }
@@ -212,6 +208,11 @@ internal sealed class FlightScene(
             ? new(id, targetObject.TypeId, targetObject.Position, targetObject.Radius)
             : null;
     }
+
+    private VacantShipContact? FindVisibleVacantShip(FlightSceneContext context, long id) =>
+        spaceBoarding is not null && context.Position is { } origin && _peers.Any(peer => peer.Pilot.ShipId == id)
+            ? spaceBoarding.Find(context.Pilot.SystemId, origin, id)
+            : null;
 
     internal PilotWeaponTarget? FindPilotWeaponTarget(FlightSceneContext context, long id) =>
         context.CanTarget
@@ -325,15 +326,15 @@ internal sealed class FlightScene(
                     : null
             )
             ?? (
-                _peers.FirstOrDefault(s => s.Vacant && s.Pilot.ShipId == id) is { } vacant
+                FindVisibleVacantShip(context, id) is { } vacant
                     ? new StaticSpaceObject(
                         id,
-                        vacant.Pilot.ShipTypeId,
-                        vacant.Pilot.ShipGroupId,
-                        vacant.Pilot.ShipCategoryId,
+                        vacant.TypeId,
+                        vacant.GroupId,
+                        vacant.CategoryId,
                         0,
-                        vacant.Pilot.Position!,
-                        vacant.Pilot.Flight.ShipRadius
+                        vacant.Position,
+                        vacant.Flight.ShipRadius
                     )
                     : null
             )

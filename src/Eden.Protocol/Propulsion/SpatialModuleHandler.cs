@@ -144,7 +144,11 @@ internal sealed class SpatialModuleHandler(TimeProvider clock, IPilotSpatialModu
             }
             if (activation.Module.Cloak)
             {
-                if (!context.Flight.Cloaked || context.Flight.InMilitiaCaptureRange || context.Flight.HasCloakObstacle())
+                if (
+                    !context.Flight.Cloaked
+                    || context.Flight.InMilitiaCaptureRange
+                    || context.Flight.HasCloakObstacle(includeVacantShips: true)
+                )
                 {
                     Stop(context, cycle);
                 }
@@ -229,7 +233,8 @@ internal sealed class SpatialModuleHandler(TimeProvider clock, IPilotSpatialModu
                 {
                     throw new InvalidDataException("Move outside the militia capture radius before cloaking.");
                 }
-                if (context.Flight.HasCloakObstacle())
+                // World samples vacant hull motion when it authorizes activation.
+                if (context.Flight.HasCloakObstacle(includeVacantShips: false))
                 {
                     throw new InvalidDataException("Move at least 2 km clear of nearby objects before cloaking.");
                 }

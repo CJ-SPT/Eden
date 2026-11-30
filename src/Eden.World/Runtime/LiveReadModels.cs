@@ -339,6 +339,7 @@ internal sealed partial class LiveReadModels(LiveWorld owner, WorldDatabase data
             return;
         }
         ObserveSystemContacts(changes);
+        ObserveVacantShips(changes);
         ObserveSpatialNavigation(changes);
         _spatialMembership.Observe(
             changes,
@@ -419,6 +420,7 @@ internal sealed partial class LiveReadModels(LiveWorld owner, WorldDatabase data
         _gateWatcherPositions.Clear();
         _directionalObservers.Clear();
         _directionalContacts.Clear();
+        _vacantShips.Clear();
         _spatialNavigation.Clear();
         _spatialMembership.Clear();
         _resourceDeadline.Clear();

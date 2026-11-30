@@ -919,6 +919,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Navigation and travel
 
+- [Current vacant hull positions for movement and cloaking](protocol/navigation.md#current-vacant-hull-positions-for-movement-and-cloaking)
 - [Vacant hull collisions](protocol/navigation.md#vacant-hull-collisions)
 - [Shared bookmark move notifications](protocol/navigation.md#shared-bookmark-move-notifications)
 - [Positional flight controls](protocol/navigation.md#positional-flight-controls)

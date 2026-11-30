@@ -18,6 +18,7 @@ using Eden.Gameplay.Targeting;
 using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
 using Eden.World.Combat;
+using Eden.World.Docking;
 using Eden.World.Fittings;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
@@ -316,6 +317,14 @@ internal sealed partial class PilotSpatialModuleStore(WorldDatabase database, IP
         bool Near(SpacePosition position, double otherRadius) => SpatialModuleRules.Proximity(origin, radius, position, otherRadius);
         bool NearBody(long id, int type, SpacePosition position) =>
             Near(live?.PublishedPosition(system, id) ?? position, catalog.RequireItem(type).Radius ?? 0);
+        Dictionary<long, VacantShipAnchor>? vacant = null;
+        bool NearShip(Ship other, FlightPosition position)
+        {
+            vacant ??= VacantShipMotion.ReadSystem(world, catalog, system).ToDictionary(anchor => anchor.Contact.Id);
+            return vacant.TryGetValue(other.Id, out var anchor)
+                ? Near(anchor.PositionAt(now), catalog.RequireItem(other.TypeId).Radius ?? 0)
+                : NearBody(other.Id, other.TypeId, new(position.X, position.Y, position.Z));
+        }
 
         bool blocked =
             SystemObjects.Geometry(catalog, system).Any(o => o.Solid && Near(o.Position, o.Radius))
@@ -328,7 +337,7 @@ internal sealed partial class PilotSpatialModuleStore(WorldDatabase database, IP
                     && world.Ships.Find(p.ShipId) is { } other
                     && (p.SystemId ?? catalog.RequireStation(other.StationId).SolarSystemId) == system
                     && world.Set<SavedCapsuleerSuspension>().Find(other.OwnerId) is null
-                    && NearBody(other.Id, other.TypeId, new(p.X, p.Y, p.Z))
+                    && NearShip(other, p)
                     && ReadStatus(world, catalog, other.Id).CloakModuleId == 0
                 )
             || world

@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Current vacant hull positions for movement and cloaking](#current-vacant-hull-positions-for-movement-and-cloaking)
 - [Vacant hull collisions](#vacant-hull-collisions)
 - [DED Agents Report](#ded-agents-report)
 - [DED Deadspace Report](#ded-deadspace-report)
@@ -66,6 +67,45 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Stargate travel, November 2, 2026](#stargate-travel-november-2-2026)
 - [Native player Orbit and moving navigation targets](#native-player-orbit-and-moving-navigation-targets)
 - [Shared ship motion and collision correction](#shared-ship-motion-and-collision-correction)
+
+## Current vacant hull positions for movement and cloaking
+
+Approach, Keep at Range, and Orbit now use the current position of a known vacant hull, including
+between scene refreshes. The server resolves the visible hull by ID and samples its motion at the command.
+The same lookup supplies targeting. World applies the 2 km surface rule to current hull positions when
+activating a cloak. An active cloak drops when a vacant hull drifts into that range, including when
+another pilot ejects between peer refreshes. Boarding contacts, target lookups, and ongoing cloak checks
+share the resident snapshot of saved motion anchors and sample it at the current time.
+
+Build **3662168** `celestialCheckers.py:516,914,1141` (`790de9513e6a`) offers movement actions on a local ship
+ball. `movementFunctions.py:208–303` (`3f4d5b5d1ed3`) passes the ball ID and requested range through
+`CmdFollowBall` or `CmdOrbit`. `appConst.py:1476` (`b424150a6925`) gives the 2 km cloak distance.
+EVE.js **261108.1** `scene/cloaking.js:609–685,783–836` (`8c30f4703494`) and
+`scene/modules.js:1287–1318` (`9dece322a041`) use current entity surface distance for activation and
+decloaking. The keyed read samples the same motion used by the scene and by boarding.
+[Carbon Destiny follow and orbit](https://github.com/carbonengine/destiny/blob/27ee40b38a563d29054b32f64c3ebc87fabaec1f/src/Ballpark.cpp) ·
+[CCP on proximity decloaking](https://www.eveonline.com/news/view/bugs-at-the-gates) ·
+[EVE University cloaking](https://wiki.eveuniversity.org/Cloaking)
+
+**Automated validation.** The exact `Test-Feature.ps1` filter passed six cases in 36.55 seconds after a
+32.06-second build. `KeepAtRangeUsesTheCurrentVacantHullPositionBeforeSceneRefresh` checks the native
+`CmdFollowBall` heading with either observer refresh order. `CloakActivationUsesCurrentVacantHullPosition`
+tests crossing the 2 km rule in both directions. `DriftingVacantHullForcesNativeDecloakBetweenPeerRefreshes`
+checks the paid cloak ends and the client receives its uncloak command for an existing vacancy and for an
+ejection after cloak activation. Warm target lookups and proximity checks used zero SQL commands, zero
+connections, and zero fitting calculations.
+
+The solution built in 0.95 seconds with zero warnings or errors. The affected filter passed all 105 cases in
+88.47 seconds. It selected `Flight.VacantHullNavigationTests`, `Flight.OrbitTests`, `Flight.ShipCollisionTests`,
+`Propulsion.SpatialModule`, `Targeting.TargetingTests`, `Persistence.SpaceBoardingTests`,
+`PilotSessions.SpaceBoardingTests`, and the warmed directional drift case. Both Python suites, the catalog
+access policy, scoped formatting and line-width checks passed. The root `Format.ps1 -Check` flagged six
+ignored NuGet XML files under `.artifacts`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Use Keep at Range on a coasting vacant hull as it crosses the requested range.
+With another cloaked ship, verify decloaking as the hull crosses the 2 km surface boundary.
 
 ## Vacant hull collisions
 
