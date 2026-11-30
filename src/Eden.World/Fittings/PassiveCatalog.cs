@@ -77,7 +77,13 @@ internal static class PassiveCatalog
             )
             .ToImmutableArray();
 
-    internal static PassiveModifier? Parse(ClientDogmaeffectsModifierInfoItem modifier, long phase, bool rig = false, bool hull = false)
+    internal static PassiveModifier? Parse(
+        ClientDogmaeffectsModifierInfoItem modifier,
+        long phase,
+        bool rig = false,
+        bool hull = false,
+        bool implant = false
+    )
     {
         ModifierDomain? domain = modifier.Domain switch
         {
@@ -173,7 +179,8 @@ internal static class PassiveCatalog
         }
         if (
             selector is not (ModifierSelector.Item or ModifierSelector.OwnerRequiredSkill or ModifierSelector.Location)
-            && (domain != ModifierDomain.Ship || selection is null)
+            && !(domain == ModifierDomain.Ship && (selection is not null || implant && selector == ModifierSelector.RequiredSkill))
+            && !(implant && domain == ModifierDomain.Character && selector == ModifierSelector.Group && selection is not null)
         )
         {
             return null;

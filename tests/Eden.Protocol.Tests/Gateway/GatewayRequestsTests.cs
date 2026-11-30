@@ -12,6 +12,8 @@ using Google.Protobuf;
 using Google.Protobuf.WellKnownTypes;
 using Microsoft.Extensions.DependencyInjection;
 using AchievementRewards = Eden.Protocol.Gateway.AchievementRewards.Api;
+using ShipLogoEntitlementRequest = Eden.Protocol.Gateway.ShipLogoEntitlements.GetAllRequest;
+using ShipLogoEntitlementResponse = Eden.Protocol.Gateway.ShipLogoEntitlements.GetAllResponse;
 using UserLicense = Eden.Protocol.Gateway.UserLicenses;
 
 namespace Eden.Protocol.Tests.Gateway;
@@ -19,9 +21,10 @@ namespace Eden.Protocol.Tests.Gateway;
 public sealed class GatewayRequestsTests
 {
     private const string PaletteApi = "type.googleapis.com/eve_public.cosmetic.corporation.palette.api.";
-    private const string MercenaryDenActivityApi = "type.googleapis.com/eve_public.sovereignty.mercenaryden.activity.api.";
-    private const string FreelanceApi = "type.googleapis.com/eve_public.freelance.project.api.";
     private const string CharacterTitleApi = "type.googleapis.com/eve_public.cosmetic.character.title.api.";
+    private const string MercenaryDenActivityApi = "type.googleapis.com/eve_public.sovereignty.mercenaryden.activity.api.";
+    private const string ShipEntitlementApi = "type.googleapis.com/eve_public.entitlement.character.";
+    private const string FreelanceApi = "type.googleapis.com/eve_public.freelance.project.api.";
     private const string AchievementApi = "type.googleapis.com/eve_public.achievement.api.";
     private const string StargateLockApi = "type.googleapis.com/eve_public.stargate.lock.api.";
     private const string StructurePaintworkApi = "type.googleapis.com/eve_public.cosmetic.structure.paintwork.api.";
@@ -367,6 +370,38 @@ public sealed class GatewayRequestsTests
         var unsupported = gateway.Handle(request);
         Assert.Equal(501u, unsupported.StatusCode);
         Assert.Null(unsupported.Payload);
+    }
+
+    [Fact]
+    public void OwnedShipLogoEntitlementReadReturnsAnEmptyAuthenticatedCollection()
+    {
+        using TestWorld world = new();
+        var gateway = world.Services.GetRequiredService<GatewayRequests>();
+        var request = new Request
+        {
+            ApplicationInstanceUuid = ByteString.CopyFrom(Guid.NewGuid().ToByteArray()),
+            CorrelationUuid = ByteString.CopyFrom(Guid.NewGuid().ToByteArray()),
+            AuthoritativeContext = new AuthoritativeContext
+            {
+                Identity = new ActiveIdentity { Character = new CharacterIdentifier { Sequential = 90000001 } },
+            },
+            Payload = Any.Pack(new ShipLogoEntitlementRequest()),
+        };
+
+        Assert.Equal(401u, gateway.Handle(request).StatusCode);
+        var response = Response.Parser.ParseFrom(gateway.Handle(request, 1000001).ToByteArray());
+        Assert.Equal(200u, response.StatusCode);
+        Assert.Equal(request.ApplicationInstanceUuid, response.ApplicationInstanceUuid);
+        Assert.Equal(request.CorrelationUuid, response.CorrelationUuid);
+        Assert.Equal(ShipEntitlementApi + "GetAllResponse", response.Payload.TypeUrl);
+        Assert.Empty(response.Payload.Unpack<ShipLogoEntitlementResponse>().Entitlements);
+        Assert.Empty(response.Payload.Value);
+
+        request.Payload = new Any { TypeUrl = ShipEntitlementApi + "GetAllRequest", Value = ByteString.CopyFrom(0x0a, 0xff) };
+        Assert.Equal(400u, gateway.Handle(request, 1000001).StatusCode);
+        request.Payload = Any.Pack(new ShipLogoEntitlementRequest());
+        request.AuthoritativeContext = null;
+        Assert.Equal(401u, gateway.Handle(request, 1000001).StatusCode);
     }
 
     [Theory]

@@ -11,6 +11,7 @@ public interface IPilotShipSkinLicenses
     IReadOnlyList<ShipSkinLicense> List(long pilotId, int? hullTypeId = null);
     ShipSkinLicense? Read(long pilotId, int skinId);
     IReadOnlyList<ShipSkinActivation> Activate(long pilotId, IReadOnlyList<long> itemIds);
+    bool GivePermanent(long pilotId, int skinId);
 }
 
 public static class ShipSkinLicenseRules

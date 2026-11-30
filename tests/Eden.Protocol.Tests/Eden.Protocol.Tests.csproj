@@ -40,6 +40,11 @@
       CopyToOutputDirectory="PreserveNewest"
     />
     <Content
+      Include="PilotSessions/medal_rowset_client_test.py"
+      Link="portrait-client-tests/medal_rowset_client_test.py"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+    <Content
       Include="PilotSessions/concord_overview_client_test.py"
       Link="portrait-client-tests/concord_overview_client_test.py"
       CopyToOutputDirectory="PreserveNewest"

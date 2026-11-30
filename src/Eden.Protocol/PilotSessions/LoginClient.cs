@@ -30,6 +30,7 @@ internal static class LoginClient
             PlanetaryPrelude(policy) + TrainingPrelude(trainingSpeedMultiplier),
             "Eden.Protocol.Skills.clone_license_client.py",
             "Eden.Protocol.Characters.portrait_client.py",
+            "Eden.Protocol.Characters.medal_rowset_client.py",
             "Eden.Protocol.Flight.concord_overview_client.py",
             "Eden.Protocol.Flight.npc_bounty_client.py",
             "Eden.Protocol.Docking.presence_lists_client.py",

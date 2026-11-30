@@ -1,0 +1,11 @@
+syntax = "proto3";
+package eve_public.entitlement.character.ship.corplogo;
+option csharp_namespace = "Eden.Protocol.Gateway.ShipLogoEntitlements.Corporation";
+
+import "public_character.proto";
+import "shiptype_identifier.proto";
+
+message Identifier {
+  .eve_public.character.Identifier character = 1;
+  .eve_public.shiptype.Identifier ship_type = 2;
+}

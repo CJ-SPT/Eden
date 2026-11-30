@@ -1,7 +1,10 @@
+using System.Text.Json;
 using Eden.Data.Catalog;
+using Eden.Data.World.Characters;
 using Eden.Data.World.Combat;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Skills;
+using Eden.Gameplay.Characters;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Skills;
@@ -10,6 +13,7 @@ using Eden.World.Catalog;
 using Eden.World.Combat;
 using Eden.World.Fittings;
 using Eden.World.Inventory;
+using Eden.World.Runtime;
 using Eden.World.Skills;
 using Eden.World.Storage;
 using Microsoft.Extensions.DependencyInjection;
@@ -220,5 +224,226 @@ public sealed class PassiveFittingTests
         Assert.Equal(basis * 1.25, attributes[(DogmaAttributeId)EmResistanceBonus], 8);
         var brain = f.Db.Services.GetRequiredService<PilotBrain>().Read(f.PilotId, f.ShipId);
         Assert.Contains(brain.ShipEffects, e => e.Skills.Contains(22806) && e.Value == 25 && e.Extras.Contains(98));
+    }
+
+    [Fact]
+    public void ActiveHardwiringAndSetImplantsModifyFittedModulesInColdAndResidentFits()
+    {
+        using Fixture f = new();
+        AddImplantProfiles(f.CatalogPath);
+        long miner = f.Fit(482);
+        var fitted = f.Inventory.List(f.PilotId, f.ShipId).Single(i => i.Id == miner);
+        double basis = f.Fitting.ModuleAttributes(f.PilotId, fitted)[DogmaAttributeId.MiningAmount];
+        long hardwiring = f.Grant(900001);
+        long setImplant = f.Grant(900002);
+        var implants = f.Db.Services.GetRequiredService<IPilotImplants>();
+
+        var installedHardwiring = Assert.Single(implants.Install(f.PilotId, hardwiring).Snapshot.Implants);
+        Assert.Null(installedHardwiring.Profile.Attribute);
+        Assert.Equal(0, installedHardwiring.Profile.Bonus);
+        double hardwired = f.Fitting.ModuleAttributes(f.PilotId, fitted)[DogmaAttributeId.MiningAmount];
+        Assert.Equal(basis * 1.1, hardwired, 8);
+
+        implants.Install(f.PilotId, setImplant);
+        double withSet = f.Fitting.ModuleAttributes(f.PilotId, fitted)[DogmaAttributeId.MiningAmount];
+        Assert.Equal(basis * 1.15, withSet, 8);
+
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        Assert.Equal(withSet, f.Fitting.ModuleAttributes(f.PilotId, fitted)[DogmaAttributeId.MiningAmount], 8);
+        implants.Destroy(f.PilotId, Assert.Single(implants.Read(f.PilotId).Implants, i => i.Profile.TypeId == 900002).ItemId);
+        Assert.Equal(hardwired, f.Fitting.ModuleAttributes(f.PilotId, fitted)[DogmaAttributeId.MiningAmount], 8);
+    }
+
+    [Fact]
+    public void SpecializedImplantGroupAppliesCatalogDogmaInColdAndResidentFits()
+    {
+        using Fixture f = new();
+        AddImplantProfiles(f.CatalogPath);
+        long miner = f.Fit(482);
+        var fitted = f.Inventory.List(f.PilotId, f.ShipId).Single(i => i.Id == miner);
+        double basis = f.Fitting.ModuleAttributes(f.PilotId, fitted)[DogmaAttributeId.MiningAmount];
+        long item = f.Grant(900004);
+        var implants = f.Db.Services.GetRequiredService<IPilotImplants>();
+
+        var installed = Assert.Single(implants.Install(f.PilotId, item).Snapshot.Implants);
+
+        Assert.Equal(900004, installed.Profile.TypeId);
+        Assert.Equal(basis * 1.1, f.Fitting.ModuleAttributes(f.PilotId, fitted)[DogmaAttributeId.MiningAmount], 8);
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        Assert.Equal(basis * 1.1, f.Fitting.ModuleAttributes(f.PilotId, fitted)[DogmaAttributeId.MiningAmount], 8);
+    }
+
+    [Fact]
+    public void UnsupportedImplantEffectIsRejectedWithoutConsumingInventory()
+    {
+        using Fixture f = new();
+        AddImplantProfiles(f.CatalogPath);
+        long item = f.Grant(900003);
+
+        Assert.Throws<InvalidDataException>(() => f.Db.Services.GetRequiredService<IPilotImplants>().Install(f.PilotId, item));
+        using WorldDbContext world = new(f.Db.Path);
+        Assert.Equal(1, world.Set<OwnedItem>().Find(item)!.Quantity);
+        Assert.Empty(world.Set<SavedPilotImplant>());
+    }
+
+    private static void AddImplantProfiles(string catalogPath)
+    {
+        using CatalogDbContext catalog = new(catalogPath, writable: true);
+        if (catalog.Set<ItemCategory>().Find((int)InventoryCategory.Implant) is null)
+        {
+            catalog.Add(new ItemCategory { Id = (int)InventoryCategory.Implant, Name = "Implant" });
+        }
+        if (catalog.Set<ItemGroup>().Find(ImplantRules.CyberimplantGroup) is null)
+        {
+            catalog.Add(
+                new ItemGroup
+                {
+                    Id = ImplantRules.CyberimplantGroup,
+                    CategoryId = (int)InventoryCategory.Implant,
+                    Name = "Cybernetic Implant",
+                }
+            );
+        }
+        if (catalog.Set<ItemGroup>().Find(738) is null)
+        {
+            catalog.Add(
+                new ItemGroup
+                {
+                    Id = 738,
+                    CategoryId = (int)InventoryCategory.Implant,
+                    Name = "Cyber Armor",
+                }
+            );
+        }
+        foreach (int id in new[] { 331, 434, 838 }.Where(id => catalog.Set<DogmaAttribute>().Find(id) is null))
+        {
+            catalog.Add(new DogmaAttribute { Id = id, Name = $"implant-{id}" });
+        }
+
+        AddType(900001, "Mining hardwiring", 6, 434, 10, 910001);
+        AddType(900002, "Set implant", 7, 838, 1.5, 910002);
+        AddType(900003, "Unsupported implant", 8, 434, 10, 910003);
+        AddType(900004, "Specialized mining implant", 8, 434, 10, 910004, 738);
+        AddEffect(
+            910001,
+            new
+            {
+                domain = "shipID",
+                func = "LocationRequiredSkillModifier",
+                modifiedAttributeID = (int)DogmaAttributeId.MiningAmount,
+                modifyingAttributeID = 434,
+                operation = (int)DogmaOperation.PostPercent,
+                skillTypeID = (int?)null,
+            },
+            new
+            {
+                domain = "shipID",
+                func = "LocationRequiredSkillModifier",
+                modifiedAttributeID = (int)DogmaAttributeId.MiningAmount,
+                modifyingAttributeID = 434,
+                operation = (int)DogmaOperation.PostPercent,
+                skillTypeID = 3386,
+            }
+        );
+        AddEffect(
+            910002,
+            new
+            {
+                domain = "charID",
+                func = "LocationGroupModifier",
+                modifiedAttributeID = 434,
+                modifyingAttributeID = 838,
+                operation = (int)DogmaOperation.PreMultiply,
+                groupID = ImplantRules.CyberimplantGroup,
+            }
+        );
+        AddEffect(
+            910003,
+            new
+            {
+                domain = "shipID",
+                func = "UnsupportedModifier",
+                modifiedAttributeID = (int)DogmaAttributeId.MiningAmount,
+                modifyingAttributeID = 434,
+                operation = (int)DogmaOperation.PostPercent,
+            }
+        );
+        AddEffect(
+            910004,
+            new
+            {
+                domain = "shipID",
+                func = "LocationRequiredSkillModifier",
+                modifiedAttributeID = (int)DogmaAttributeId.MiningAmount,
+                modifyingAttributeID = 434,
+                operation = (int)DogmaOperation.PostPercent,
+                skillTypeID = 3386,
+            }
+        );
+        catalog.SaveChanges();
+
+        void AddType(
+            int typeId,
+            string name,
+            int slot,
+            int sourceAttribute,
+            double sourceValue,
+            int effectId,
+            int groupId = ImplantRules.CyberimplantGroup
+        )
+        {
+            catalog.Add(
+                new ItemType
+                {
+                    Id = typeId,
+                    GroupId = groupId,
+                    Name = name,
+                }
+            );
+            catalog.Add(
+                new TypeAttribute
+                {
+                    ItemTypeId = typeId,
+                    AttributeId = (int)DogmaAttributeId.ImplantSlot,
+                    Value = slot,
+                }
+            );
+            catalog.Add(
+                new TypeAttribute
+                {
+                    ItemTypeId = typeId,
+                    AttributeId = sourceAttribute,
+                    Value = sourceValue,
+                }
+            );
+            catalog.Add(
+                new SourceRecord
+                {
+                    Dataset = "client/types",
+                    Key = typeId.ToString(),
+                    Data = JsonSerializer.Serialize(new { published = 1, volume = 1 }),
+                }
+            );
+            catalog.Add(
+                new SourceRecord
+                {
+                    Dataset = "client/typedogma",
+                    Key = typeId.ToString(),
+                    Data = JsonSerializer.Serialize(new { dogmaEffects = new[] { new { effectID = effectId, isDefault = 0 } } }),
+                }
+            );
+        }
+
+        void AddEffect(int effectId, params object[] modifiers)
+        {
+            catalog.Add(
+                new SourceRecord
+                {
+                    Dataset = "client/dogmaeffects",
+                    Key = effectId.ToString(),
+                    Data = JsonSerializer.Serialize(new { effectCategory = 0, modifierInfo = modifiers }),
+                }
+            );
+        }
     }
 }

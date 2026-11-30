@@ -62,7 +62,7 @@ internal sealed class PilotBoosterStore(WorldDatabase database, PilotTrainingSto
             || item.CategoryId != (int)InventoryCategory.Implant
             || published != 1
             || effects is null
-            || (!augmentor && (useAttribute != 0 || !PilotImplantStore.IsLearningEffects(effects.Value)))
+            || (!augmentor && (useAttribute != 0 || !ImplantCatalog.IsLearningEffects(effects.Value)))
         )
         {
             throw new InvalidDataException(

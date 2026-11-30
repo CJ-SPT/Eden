@@ -97,6 +97,7 @@ public sealed class GatewayRequests(
             ?? UserLicenseRequests.Read(type, payload, authenticatedAccount, pilots)
             ?? CharacterTitleRequests.Read(type, payload, request.AuthoritativeContext)
             ?? shipSkins?.Read(type, payload, request.AuthoritativeContext, authenticatedAccount)
+            ?? ShipLogoEntitlementRequests.Read(type, payload, request.AuthoritativeContext, authenticatedAccount)
             ?? CorporationGoalRequests.Read(type, payload)
             ?? PirateInsurgencyRequests.Read(type, payload)
             ?? (plexVault is null ? null : PlexVaultLogRequests.Read(type, payload, authenticatedAccount, plexVault))

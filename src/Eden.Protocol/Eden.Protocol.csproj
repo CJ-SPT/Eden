@@ -6,6 +6,7 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Characters/portrait_client.py" />
+    <EmbeddedResource Include="Characters/medal_rowset_client.py" />
     <EmbeddedResource Include="Flight/concord_overview_client.py" />
     <EmbeddedResource Include="Flight/npc_bounty_client.py" />
     <EmbeddedResource Include="Docking/presence_lists_client.py" />
@@ -40,6 +41,8 @@
     <Protobuf Include="Gateway/militia_faction.proto;Gateway/faction_activity.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/public_character.proto;Gateway/faction_activity.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/character_title*.proto" ProtoRoot="Gateway" GrpcServices="None" />
+    <Protobuf Include="Gateway/shiptype_identifier.proto;Gateway/ship_logo_entitlements.proto" ProtoRoot="Gateway" GrpcServices="None" />
+    <Protobuf Include="Gateway/ship_*logo_entitlement.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/stargate_lock*.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/structure_paintwork*.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/corporation_palette.proto" ProtoRoot="Gateway" GrpcServices="None" />

@@ -134,7 +134,7 @@ internal sealed record CharacterDollReply(CharacterPortraitSource Source) : Blue
 
     private static object? ReadRendererDoll(byte[] data)
     {
-        var saved = BlueMarshal.Decode(data);
+        var saved = NormalizeShapeWeights(BlueMarshal.Decode(data));
         if (
             saved is BlueInstance { State: Dictionary<string, object?> fields }
             && fields.GetValueOrDefault("modifiers") is List<object?> modifiers
@@ -151,5 +151,44 @@ internal sealed record CharacterDollReply(CharacterPortraitSource Source) : Blue
             }
         }
         return saved;
+    }
+
+    private static object? NormalizeShapeWeights(object? value)
+    {
+        switch (value)
+        {
+            case BlueInstance { State: Dictionary<string, object?> fields } instance:
+                return instance with { State = NormalizeShapeWeights(fields) };
+            case Dictionary<string, object?> fields:
+                // The client calls abs() on shape weights, so null means the neutral weight.
+                foreach (var (key, field) in fields.ToArray())
+                {
+                    fields[key] =
+                        key.EndsWith("shape", StringComparison.OrdinalIgnoreCase) && field is null ? 0d : NormalizeShapeWeights(field);
+                }
+                return fields;
+            case object?[] items:
+                for (int index = 0; index < items.Length; index++)
+                {
+                    items[index] = NormalizeShapeWeights(items[index]);
+                }
+                return items;
+            case List<object?> items:
+                for (int index = 0; index < items.Count; index++)
+                {
+                    items[index] = NormalizeShapeWeights(items[index]);
+                }
+                return items;
+            case PaperDollRow
+            {
+                Name: RowNamespace + "SculptingRow",
+                Fields: [var location, var upDown, var leftRight, var forwardBack]
+            } row:
+                return row with { Fields = [location, upDown ?? 0d, leftRight ?? 0d, forwardBack ?? 0d] };
+            case PaperDollRow row:
+                return row with { Fields = (object?[])NormalizeShapeWeights(row.Fields)! };
+            default:
+                return value;
+        }
     }
 }
