@@ -1010,6 +1010,7 @@ current eligible ship for their own stored ship. The resident operation checks a
 cargo, flight state and weapons restrictions before committing the swap. Stored ships retain their
 owner, fittings and cargo across checkpoints. Destroying a host rolls each stored ship as a unit
 and moves survivors and their contents to the wreck. See [launching ships](#launching-ships-from-maintenance-bays)
+from the bay, [launching survivors from the wreck](inventory.md#launching-assembled-ships-from-wrecks-and-loot-containers),
 and [recovering vacant hulls](inventory.md#recovering-vacant-hulls-into-a-ship-maintenance-bay).
 
 **Automated validation.** The exact store, checkpoint and board case passed in 8.04 seconds. It

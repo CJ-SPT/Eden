@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Launching assembled ships from wrecks and loot containers](#launching-assembled-ships-from-wrecks-and-loot-containers)
 - [Recovering vacant hulls into a Ship Maintenance Bay](#recovering-vacant-hulls-into-a-ship-maintenance-bay)
 - [In-space ejection and boarding](#in-space-ejection-and-boarding)
 - [Native dockable item, fitted-module and recovery fee reads](#native-dockable-item-fitted-module-and-recovery-fee-reads)
@@ -45,6 +46,49 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Venture ownership, boarding and mining holds](#venture-ownership-boarding-and-mining-holds)
 - [Native recovery corvettes, November 2, 2026](#native-recovery-corvettes-november-2-2026)
 - [Inventory refresh during capsule adoption, November 2, 2026](#inventory-refresh-during-capsule-adoption-november-2-2026)
+
+## Launching assembled ships from wrecks and loot containers
+
+The native **Launch Ship** command releases an assembled hull directly from a wreck, a salvaged wreck's cargo
+container or public structure loot. The pilot must be in ordinary space within 2,500 metres of the source's
+centre, measured from the active ship's centre. A tractored wreck uses its current position. The original ship
+enters space at rest 275 metres beyond the source's radius and becomes boardable. Its owner, fittings, cargo,
+damage and insurance stay with the hull. Nearby pilots see the vacant ship and the launcher's active ship stays
+the same. The source keeps its existing salvage and expiry rules.
+
+Releasing a hull applies the same loot rights and safety checks as taking from the source. When the action counts
+as theft, the suspect timer and hull release commit together. The launch sends Python None and a normal inventory
+change after the ball appears. A well-formed call refused by the loot rules also returns None.
+
+Build **3662168** `menusvc.py:456–460,3472–3478` (`8cfb42a501b7`) and `invItemFunctions.py:43–54`
+(`600516591b4a`) send the direct `eject.LaunchShipOrContainerFromWreckOrContainer(sourceID, itemID)` call and
+check `ShipInWarp`. `itemCheckers.py:495–523` (`a64c492cf41d`) selects the ship menu. EVE.js **261108.1**
+`ejectService.js:16–29` (`d4a82e58e71c`) returns None. `ejectRuntime.js:684–918` (`5805cc0e7764`) supplies the
+centre-distance, source access and theft rules, plus the stationary launch at lines 143–167. Eden uses the default
+launch heading for wrecks and loot containers. The pinned menu also offers some packaged hulls and reusable
+containers, which need their own assembly or deployed-container handling.
+[CCP's container and wreck ownership rules](https://support.eveonline.com/hc/en-us/articles/115000597345-Container-and-Wreck-Ownership) ·
+[EVE University on looting wrecks](https://wiki.eveuniversity.org/Salvage#Looting_wrecks)
+
+**Automated validation.** `Test-Feature.ps1` passed four exact cases in 29.99 seconds after a 16.30-second build.
+`WreckLaunchPreservesFittedHullOwnershipAndMotionAcrossCheckpoint` covers an Orca loss, the range boundary,
+duplicate rejection, retained fittings and damage, and foreign launch with and without full safety.
+`PublicStructureLootLaunchAcceptsFullSafetyAndRetainsTheHullOwner` verifies public loot and source emptiness.
+`LaunchFromWreckKeepsForeignHullOwnerAndRefreshesTheGrid` checks the direct reply, the vacant ball, the wreck's
+empty state and the ordinary inventory change.
+
+The solution built in 21.46 seconds with zero warnings or errors. The affected filter passed 150 cases in
+130.78 seconds. It included `Loot.WreckTests`, `Loot.PublicLootCreationTests`, `Loot.LootRightsRulesTests`,
+`Persistence.ShipStorageTests`, `Persistence.SpaceBoardingTests`, `Combat.CrimewatchTests`,
+`PilotSessions.SafeLogoffTests`, the capital bay launch and host-loss methods, and the information methods for
+salvage, tractor movement and tractor checkpoints. Both Python suites, the catalog access policy and scoped
+formatting passed. `Format.ps1 -Check` flagged six ignored NuGet XML files under `.artifacts`. The full .NET
+suite was not run.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Launch a surviving fitted hull from a wreck and board it from the overview.
+Use another pilot with full safety to verify that an unauthorized release leaves the hull in the wreck.
 
 ## Recovering vacant hulls into a Ship Maintenance Bay
 

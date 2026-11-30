@@ -249,10 +249,7 @@ public sealed partial class CapitalTravelTests
         Assert.Equal(guest.ShipId, context.Pilot.ShipId);
         var launched = Assert.Single(flight.VisiblePeers, peer => peer.Vacant && peer.Pilot.ShipId == target);
         Assert.Equal(SpacePosition.Zero, launched.Velocity);
-        Assert.Equal(
-            origin + new SpacePosition(0, owner.Flight.ShipRadius + ShipSharingRules.MaintenanceLaunchOffset, 0),
-            launched.Pilot.Position
-        );
+        Assert.Equal(origin + new SpacePosition(0, owner.Flight.ShipRadius + 275, 0), launched.Pilot.Position);
 
         host.Context.Flight.RefreshPeers();
         var hostAdditions = host

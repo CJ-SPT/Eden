@@ -30,7 +30,7 @@ using Fixture = Eden.Protocol.Tests.Persistence.PassiveFittingTests.Fixture;
 
 namespace Eden.Protocol.Tests.Persistence;
 
-public sealed class ShipStorageTests
+public sealed partial class ShipStorageTests
 {
     private sealed class FixedLootRoll(bool survives) : IShipLootRoll
     {

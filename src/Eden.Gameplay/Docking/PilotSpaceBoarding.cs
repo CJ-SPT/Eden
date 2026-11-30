@@ -41,6 +41,16 @@ public static class SpaceBoardingRules
     public const double MaximumDistance = 6550;
     public static readonly TimeSpan SessionChangeDelay = TimeSpan.FromSeconds(10);
 
+    // EVE.js 261108.1 ejectRuntime.buildLaunchStateNearSource adds this clearance to the source radius.
+    private const double LaunchClearance = 275;
+
+    public static SpacePosition LaunchPosition(SpacePosition source, double sourceRadius, SpacePosition heading)
+    {
+        double length = heading.Length;
+        var direction = length > 0 && double.IsFinite(length) ? heading * (1 / length) : new SpacePosition(1, 0, 0);
+        return source + direction * (sourceRadius + LaunchClearance);
+    }
+
     public static (SpacePosition Position, SpacePosition Velocity) Drift(
         SpacePosition position,
         SpacePosition velocity,

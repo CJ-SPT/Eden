@@ -235,10 +235,11 @@ internal sealed partial class PilotShipSharingStore
             throw new InvalidDataException("Choose an assembled ship in this maintenance bay.");
         }
         var before = PilotFleetStore.Read(catalog, target);
-        double length = heading.Length;
-        var direction = length > 0 && double.IsFinite(length) ? heading * (1 / length) : new SpacePosition(1, 0, 0);
-        double offset = (catalog.RequireItem(host.ActiveShip.TypeId).Radius ?? 0) + ShipSharingRules.MaintenanceLaunchOffset;
-        var position = new SpacePosition(anchor.X, anchor.Y, anchor.Z) + direction * offset;
+        var position = SpaceBoardingRules.LaunchPosition(
+            new(anchor.X, anchor.Y, anchor.Z),
+            catalog.RequireItem(host.ActiveShip.TypeId).Radius ?? 0,
+            heading
+        );
         target.StoredInId = null;
         target.StorageFlagId = (int)InventoryFlag.Hangar;
         VacantShipMotion.CreateVacancy(world, catalog, target, new(system, position, SpacePosition.Zero), now);

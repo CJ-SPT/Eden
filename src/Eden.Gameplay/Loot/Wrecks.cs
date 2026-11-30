@@ -29,6 +29,7 @@ public interface IWrecks
 {
     IReadOnlyList<WreckContact> List(int systemId, long now);
     WreckInventory Read(long pilotId, long wreckId, long now);
+    InventoryChange LaunchShip(long pilotId, long shipId, long sourceId, long targetShipId, long now);
     IReadOnlyList<InventoryChange> Take(
         long pilotId,
         long shipId,
