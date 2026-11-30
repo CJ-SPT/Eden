@@ -127,7 +127,8 @@ internal sealed class WalletHandler(IPilotWalletReader wallet, TimeProvider cloc
                     reward.PilotId,
                     reward.SystemId,
                     reward.AmountCents,
-                    reward.BalanceCents + reward.TaxCents
+                    reward.BalanceCents + reward.TaxCents,
+                    BountyBreakdown: reward.Breakdown
                 )
             );
         }

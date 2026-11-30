@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Eden.Data.World.Characters;
 using Eden.Data.World.Combat;
 using Eden.Data.World.Combat.Npcs;
@@ -77,7 +78,7 @@ internal sealed class ActivityRewardTickStore(WorldDatabase database, TimeProvid
         if (dueAt is null)
         {
             CreditSkillPoints(world, pilot.Id, points);
-            paid = PayBounty(world, pilot, npc.SystemId, new(npc.Id, npc.TypeId, cents), now);
+            paid = PayBounty(world, pilot, npc.SystemId, new(npc.Id, npc.TypeId, cents, SingleVictim(npc.TypeId)), now);
         }
         if (events is not null)
         {
@@ -113,10 +114,23 @@ internal sealed class ActivityRewardTickStore(WorldDatabase database, TimeProvid
             var bounty = tick.Bounties.GetValueOrDefault(npc.SystemId);
             tick.Bounties = tick.Bounties.SetItem(
                 npc.SystemId,
-                bounty is null ? new(npc.Id, npc.TypeId, cents) : bounty with { AmountCents = checked(bounty.AmountCents + cents) }
+                bounty is null ? new(npc.Id, npc.TypeId, cents, SingleVictim(npc.TypeId)) : AccrueVictim(bounty, npc.TypeId, cents)
             );
         }
         return tick.DueAt;
+    }
+
+    internal static SavedNpcBountyBreakdown SingleVictim(int typeId) => new(ImmutableSortedDictionary<int, long>.Empty.Add(typeId, 1));
+
+    private static SavedActivityBounty AccrueVictim(SavedActivityBounty bounty, int typeId, long cents)
+    {
+        var breakdown = bounty.Breakdown;
+        var counts = breakdown?.Counts ?? ImmutableSortedDictionary<int, long>.Empty;
+        return bounty with
+        {
+            AmountCents = checked(bounty.AmountCents + cents),
+            Breakdown = new(counts.SetItem(typeId, checked(counts.GetValueOrDefault(typeId) + 1)), breakdown?.IsIncomplete ?? true),
+        };
     }
 
     private static void CreditSkillPoints(WorldAction world, long pilotId, long points)
@@ -160,6 +174,7 @@ internal sealed class ActivityRewardTickStore(WorldDatabase database, TimeProvid
                     AmountCents = bounty.AmountCents,
                     BalanceCents = wallet.Cents,
                     TaxCents = tax,
+                    Breakdown = bounty.Breakdown,
                 }
             )
             .Entity;

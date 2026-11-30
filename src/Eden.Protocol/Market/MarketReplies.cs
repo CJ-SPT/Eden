@@ -1,6 +1,9 @@
+using System.Globalization;
 using System.Runtime.CompilerServices;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Eden.Gameplay.Combat;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Market;
 using Eden.Protocol.PilotSessions;
@@ -173,7 +176,8 @@ internal sealed record WalletJournalEntry(
     long ReferenceId,
     long AmountCents,
     long BalanceCents,
-    string? Description = null
+    string? Description = null,
+    NpcBountyBreakdown? BountyBreakdown = null
 ) : BlueModel
 {
     public override object ToBlue() =>
@@ -189,13 +193,34 @@ internal sealed record WalletJournalEntry(
                 ["referenceID"] = ReferenceId,
                 ["amount"] = (double)AmountCents / MarketDefinitions.CentsPerIsk,
                 ["balance"] = (double)BalanceCents / MarketDefinitions.CentsPerIsk,
-                // Native transactionsUtil reads safe YAML metadata. JSON is a
-                // compatible subset; escaping DESC keeps player text inert.
-                ["description"] = string.IsNullOrEmpty(Description)
-                    ? null
-                    : new BlueUnicode(JsonSerializer.Serialize(new WalletDescription(Description))),
+                ["description"] = Describe(),
             }
         );
+
+    private BlueUnicode? Describe()
+    {
+        if (BountyBreakdown is not { } breakdown || breakdown is { Counts.Count: 0, IsIncomplete: false })
+        {
+            // Native transactionsUtil reads safe YAML metadata. JSON escaping keeps free text inert.
+            return string.IsNullOrEmpty(Description) ? null : new BlueUnicode(JsonSerializer.Serialize(new WalletDescription(Description)));
+        }
+
+        // YAML plain scalar keys load as integers for the pinned client's type lookups.
+        StringBuilder description = new(breakdown.Counts.Count == 0 ? "NBL: {}" : "NBL:");
+        foreach (var (typeId, count) in breakdown.Counts.OrderBy(pair => pair.Key))
+        {
+            description.Append(CultureInfo.InvariantCulture, $"\n  {typeId}: {count}");
+        }
+        if (breakdown.IsIncomplete)
+        {
+            description.Append("\nNBLT: 1");
+        }
+        if (!string.IsNullOrEmpty(Description))
+        {
+            description.Append("\nDESC: ").Append(JsonSerializer.Serialize(Description));
+        }
+        return new BlueUnicode(description.ToString());
+    }
 }
 
 internal sealed record WalletDescription([property: JsonPropertyName("DESC")] string Reason);

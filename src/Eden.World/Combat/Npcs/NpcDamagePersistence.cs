@@ -179,6 +179,7 @@ internal static partial class NpcDamagePersistence
                             AmountCents = cents,
                             BalanceCents = wallet.Cents,
                             TaxCents = tax,
+                            Breakdown = ActivityRewardTickStore.SingleVictim(npc.TypeId),
                         }
                     )
                     .Entity;
@@ -208,6 +209,7 @@ internal static partial class NpcDamagePersistence
             bounty.Time,
             bounty.AmountCents,
             bounty.BalanceCents,
-            bounty.TaxCents
+            bounty.TaxCents,
+            bounty.Breakdown is { } breakdown ? new(breakdown.Counts, breakdown.IsIncomplete) : null
         );
 }

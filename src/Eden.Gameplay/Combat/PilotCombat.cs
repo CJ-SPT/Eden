@@ -29,6 +29,8 @@ public sealed record CombatWeapon(
     VortonProfile? Vorton = null
 );
 
+public sealed record NpcBountyBreakdown(IReadOnlyDictionary<int, long> Counts, bool IsIncomplete = false);
+
 public sealed record CombatReward(
     long Id,
     long PilotId,
@@ -38,7 +40,8 @@ public sealed record CombatReward(
     long Time,
     long AmountCents,
     long BalanceCents,
-    long TaxCents = 0
+    long TaxCents = 0,
+    NpcBountyBreakdown? Breakdown = null
 );
 
 public sealed record CombatShot(

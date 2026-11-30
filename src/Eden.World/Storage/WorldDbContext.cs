@@ -548,6 +548,7 @@ public sealed partial class WorldDbContext(string path) : DbContext
         model.Entity<NpcBounty>().HasOne<WorldNpc>().WithMany().HasForeignKey(b => b.NpcId);
         model.Entity<NpcBounty>().HasIndex(b => new { b.NpcId, b.PilotId }).IsUnique();
         model.Entity<NpcBounty>().HasIndex(b => new { b.PilotId, b.Time });
+        NpcBountyJournalSchema.Configure(model);
         ActivityRewardTickSchema.Configure(model);
         model
             .Entity<WorldNpc>()

@@ -22,7 +22,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = SovereigntyOwnershipHistorySchema.Version;
+    internal const int CurrentVersion = NpcBountyJournalSchema.Version;
 
     public static void Open(
         WorldDbContext world,
@@ -98,6 +98,10 @@ internal static class WorldMigration
         }
         // NPC columns must exist before the history backfills materialize current entities.
         NpcSchemaReconciliation.Apply(world, version);
+        if (version < NpcBountyJournalSchema.Version)
+        {
+            NpcBountyJournalSchema.Upgrade(world);
+        }
         Eden.World.Exploration.CombatAnomalySchema.Upgrade(world);
         InventoryLookupSchema.Upgrade(world);
         Eden.World.Structures.StructureSchema.Upgrade(world);

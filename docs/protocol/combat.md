@@ -174,6 +174,40 @@ schema audit. The solution built in 0.99 seconds without warnings or errors. Bot
 **Optional maintainer checks.** With combat bounty messages enabled, defeat a bounty NPC while a fleetmate is
 on grid. Compare the two combat-log shares and confirm that each wallet updates at its payout time.
 
+### Bounty wallet kill breakdown
+
+The wallet journal for an NPC bounty payout now shows the number of kills of each NPC type. Counts accrue in the
+recipient's payout window, separately for each solar system. Each eligible fleet recipient gets one count per kill
+that contributes to their own payout. An immediate payout records the single victim. The journal retains its existing
+CONCORD payer, system reference, gross bounty, and separate corporation tax entry.
+
+Schema **246** adds the nullable `WorldNpcBounty.Breakdown` column. Pending ticks and settled payouts carry the same
+type counts through checkpoints. Existing rows without counts remain readable. If an older pending bucket receives
+new kills, the journal shows the known counts with the native incomplete-list marker.
+
+Build **3662168** `transactionsUtil.py` lines 113–154 loads the wallet description as YAML and resolves integer keys
+in `NBL` as NPC type IDs. The presence of `NBLT` displays the incomplete-list hint. `appConst.py` lines 961–962 names
+both fields. EVE.js **261108.1** `bountyRuntime.js` lines 688–695, 826–837, and 1188–1206 records counts per type,
+persists them, and emits numeric YAML keys (SHA-256 prefix `978bb72212f5`). The stock `code.ccp` SHA-256 is
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. [EVE University bounty payouts](https://wiki.eveuniversity.org/Ratting#Bounties)
+
+**Automated validation.** `NativeBountyJournalPreservesVictimCountsAcrossBothCheckpoints`,
+`Version245BountyJournalKeepsUnknownAndPartialBreakdownsDistinct`, `KillAddsToTheSavedPoolWithoutSkillPointNotifications`,
+and `RegisteredResidentRowsCoverEveryScalarColumnOfTheirSavedModels` passed all six cases in 41.70 seconds.
+They cover NPC type ordering, multiple kills, separate system and fleet payouts, native journal replies, old and
+partially known entries, immediate settlement, and duplicate-payment prevention across checkpoints.
+
+The affected filter passed **97 cases** in **55.46 seconds**, with zero failures or skips. It selected the bounty
+journal and reward tests, pilot combat, corporation wallets, typed service models, and world migrations, along with
+the exact fleet bounty, autonomous ratting, and resident column-audit cases. The solution built in 0.72 seconds without
+warnings or errors. Both Python policy suites (8 catalog and 9 formatting tests), catalog runtime policy, .NET style,
+scoped CSharpier, line width, and documentation links passed.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Kill two different bounty NPC types in one system and inspect the wallet journal
+tooltip for the resulting payout.
+
 ## Aggression box indicators — November 15, 2026
 
 The maintainer reported intermittent aggression boxes while mission NPCs were firing. Two outbound paths omitted the offensive

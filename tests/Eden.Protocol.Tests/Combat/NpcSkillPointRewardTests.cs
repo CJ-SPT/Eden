@@ -122,6 +122,9 @@ public sealed class NpcSkillPointRewardTests
         var reward = Assert.Single(wallet.Journal(Pilot).Rewards);
         Assert.Equal(15000000, reward.AmountCents);
         Assert.Equal(15000000, reward.BalanceCents);
+        var breakdown = Assert.IsType<NpcBountyBreakdown>(reward.Breakdown);
+        Assert.False(breakdown.IsIncomplete);
+        Assert.Equal(new KeyValuePair<int, long>(f.Npc.TypeId, 1), Assert.Single(breakdown.Counts));
         Assert.Equal(new(498, 4), points.Observe(Pilot));
         Assert.Equal(0, points.Balance(90000002));
         handler.Advance(context);
@@ -319,7 +322,13 @@ public sealed class NpcSkillPointRewardTests
             Assert.Equal(0, bountyTick.SkillPoints);
             var bounty = Assert.Single(bountyTick.Bounties);
             Assert.Equal(f.Npc.SystemId, bounty.Key);
-            Assert.Equal(new(f.Npc.Id, f.Npc.TypeId, 150000), bounty.Value);
+            Assert.Equal(
+                (f.Npc.Id, f.Npc.TypeId, 150000L),
+                (bounty.Value.FirstNpcId, bounty.Value.FirstNpcTypeId, bounty.Value.AmountCents)
+            );
+            var breakdown = Assert.IsType<SavedNpcBountyBreakdown>(bounty.Value.Breakdown);
+            Assert.False(breakdown.IsIncomplete);
+            Assert.Equal(new KeyValuePair<int, long>(f.Npc.TypeId, 1), Assert.Single(breakdown.Counts));
         }
 
         using var reopened = new LiveWorld(new(f.Db.Path), f.Clock);

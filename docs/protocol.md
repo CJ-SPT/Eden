@@ -476,6 +476,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Lowsec unlawful aggression penalties](protocol/combat.md#lowsec-unlawful-aggression-penalties)
 - [Bounty and activity SP ticks](protocol/combat.md#bounty-and-activity-sp-ticks)
 - [Native bounty combat-log notices](protocol/combat.md#native-bounty-combat-log-notices)
+- [Bounty wallet kill breakdown](protocol/combat.md#bounty-wallet-kill-breakdown)
 - [Silent bounty SP rewards, November 9, 2026](protocol/combat.md#silent-bounty-sp-rewards-november-9-2026)
 - [NPC bounty skill point rewards, November 9, 2026](protocol/combat.md#npc-bounty-skill-point-rewards-november-9-2026)
 - [NPC population template exclusion and resident spawn pools, November 8, 2026](protocol/combat.md#npc-population-template-exclusion-and-resident-spawn-pools-november-8-2026)
