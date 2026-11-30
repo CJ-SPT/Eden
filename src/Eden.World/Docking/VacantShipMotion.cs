@@ -13,14 +13,14 @@ internal sealed record VacantShipAnchor(VacantShipContact Contact, long At)
 {
     internal VacantShipContact Sample(long now)
     {
-        var (position, velocity) = SpaceBoardingRules.Drift(
-            Contact.Position,
-            Contact.Velocity,
-            Contact.Flight,
-            TimeSpan.FromTicks(Math.Max(0, now - At))
-        );
+        var (position, velocity) = MotionAt(now);
         return Contact with { Position = position, Velocity = velocity };
     }
+
+    internal SpacePosition PositionAt(long now) => MotionAt(now).Position;
+
+    private (SpacePosition Position, SpacePosition Velocity) MotionAt(long now) =>
+        SpaceBoardingRules.Drift(Contact.Position, Contact.Velocity, Contact.Flight, TimeSpan.FromTicks(Math.Max(0, now - At)));
 }
 
 internal static class VacantShipMotion

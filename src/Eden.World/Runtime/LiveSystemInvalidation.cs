@@ -131,7 +131,7 @@ internal sealed partial class LiveReadModels
                     : world.Set<OwnedItem>().Where(i => inventoryIds.Contains(i.Id)).Select(i => i.LocationId).ToHashSet()
                 : [];
         bool Arrived(int system, CombatRowChange change) =>
-            change.Table == "WorldDeployedCargoContainer" && change.System == system
+            change.System == system && change.Table is "WorldDeployedCargoContainer" or "WorldVacantShip"
             || locations.TryGetValue(change.Id, out int current) && current == system;
         foreach (long id in launches)
         {

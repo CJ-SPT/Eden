@@ -417,6 +417,8 @@ and can be boarded from another ship. Boarding a vacant hull checks range, skill
 Vacant hulls can be bumped, and boarding uses their resulting position and velocity.
 [In-space ejection and boarding](protocol/inventory.md#in-space-ejection-and-boarding) ·
 [Vacant hull collisions](protocol/navigation.md#vacant-hull-collisions)
+Directional scan follows the hull's current drift after ejection or a collision.
+[Directional scans follow vacant hull drift](protocol/information.md#directional-scans-follow-vacant-hull-drift)
 
 The active carrier can recover an owned vacant hull into its Ship Maintenance Bay, preserving the assembled hull
 and its fit. [Recovering vacant hulls](protocol/inventory.md#recovering-vacant-hulls-into-a-ship-maintenance-bay)

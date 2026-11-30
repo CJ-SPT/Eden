@@ -2,6 +2,42 @@
 
 [Documentation index](../README.md) / [Protocol index](../protocol.md)
 
+## Directional scans follow vacant hull drift
+
+Directional scan tests a vacant hull against the cone and range at the time of the scan. It samples the same
+saved motion anchor as the flight scene and boarding. A moving hull can enter or leave the cone between scans,
+and collision updates change the next bearing even when the scanner's contact cache is already warm. After
+a checkpoint and restart, the hull drifts from the saved collision position and velocity. A successful
+boarding returns the hull to the live pilot position source.
+
+Build **3662168** `menuFunctions.py:178–207` (`a9c1c4c49984`) invokes `Eject()`. The scanner passes its five
+cone arguments through `directionalScanSvc.py:34–50` (`cf8e80270268`) and reads the resulting
+`id`, `typeID`, and `groupID` in `directionalScannerPalette.py:593–657` (`3ce8ac052793`). EVE.js **261108.1**
+`transitions.js:3055–3069` (`89ae36918b01`) and `scene/sessions.js:1477–1508` (`041bb640c7a7`) leave the
+old hull in space on ejection. `stopSpeedCommands.js:87–135` (`d27031e2bcb5`) applies STOP while keeping its
+velocity. `scanMgrService.js:513–566,2654–2705` (`a565e0c5064a`) uses the current position of the ship.
+Eden samples its existing STOP motion model for the position used by the cone.
+[CCP on boarding and ejection](https://support.eveonline.com/hc/en-us/articles/5166514480796-Boarding-and-Ejecting) ·
+[EVE University on scanning unpiloted ships](https://wiki.eveuniversity.org/Directional_Scanning) ·
+[Carbon Destiny STOP at 27ee40b](https://github.com/carbonengine/destiny/blob/27ee40b38a563d29054b32f64c3ebc87fabaec1f/src/Ballpark.cpp)
+
+**Automated validation.** The exact `Test-Feature.ps1` filter passed four cases in 16.41 seconds after a
+27.85-second build. `DirectionalScanSamplesDriftingEjectedHullWithWarmResidentReads` covers fractional motion
+across cone and range boundaries, with combat objects enabled and disabled. The warmed scans used zero SQL
+commands, zero connections, and zero fitting calculations. `PilotedShipBumpsVacantHullAndBoardingUsesCheckpointedMotion`
+checks the warmed scan after a collision, the persisted fallback, the reopened resident world, and boarding.
+
+The solution built in 0.90 seconds with zero warnings or errors. The affected filter passed all 145 cases in
+120.85 seconds. It selected `Information`, `Persistence.SpaceBoardingTests`, `PilotSessions.SpaceBoardingTests`,
+`Flight.ShipCollisionTests`, `Flight.FlightBoundaryTests`, `Capsuleers.PatrolHuntTests`, and the bound maintenance
+bay scoop case. Both Python suites, the catalog access policy, scoped formatting and line-width checks passed.
+The root `Format.ps1 -Check` flagged six ignored NuGet XML files under `.artifacts`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Eject from a moving ship and use a second pilot's narrow directional scan to
+observe the old hull passing through the cone while it coasts.
+
 ## Directional scans for deployed cargo
 
 Directional scan can locate deployed reusable containers, ejected Upwell Hangar Containers, and Planetary

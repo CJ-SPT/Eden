@@ -15,6 +15,7 @@ using Eden.Gameplay.Loot;
 using Eden.Gameplay.Planetary;
 using Eden.Gameplay.Structures;
 using Eden.World.Catalog;
+using Eden.World.Docking;
 using Eden.World.Fittings;
 using Eden.World.Inventory;
 using Eden.World.Runtime;
@@ -29,7 +30,8 @@ internal sealed record DirectionalEntry(
     DirectionalScanContact Contact,
     long ExpiresAt = long.MaxValue,
     long? LoggedOffPilot = null,
-    bool Ship = false
+    bool Ship = false,
+    VacantShipAnchor? Vacancy = null
 );
 
 internal sealed partial class PilotInformationStore
@@ -119,7 +121,11 @@ internal sealed partial class PilotInformationStore
             if (expiry > now)
             {
                 var contact = entry.Contact;
-                var position = live?.Combat?.DirectionalPosition(contact.Id) ?? live?.Tractors.Position(contact.Id) ?? contact.Position;
+                var position =
+                    entry.Vacancy?.PositionAt(now)
+                    ?? live?.Combat?.DirectionalPosition(contact.Id)
+                    ?? live?.Tractors.Position(contact.Id)
+                    ?? contact.Position;
                 yield return position == contact.Position ? contact : contact with { Position = position };
             }
         }
@@ -128,6 +134,8 @@ internal sealed partial class PilotInformationStore
     private static IEnumerable<DirectionalEntry> DirectionalShipEntries(WorldAction world, CatalogDbContext catalog, int system)
     {
         var logoffs = world.Filter<SavedLogoff>(l => l.SystemId == system).ToDictionary(l => l.ShipId);
+        var anchors = VacantShipMotion.ReadSystem(world, catalog, system);
+        var vacant = anchors.Length > 0 ? anchors.ToDictionary(anchor => anchor.Contact.Id) : null;
         foreach (
             var position in world
                 .Filter<Eden.Data.World.Docking.FlightPosition>(p => p.SystemId == system)
@@ -150,7 +158,8 @@ internal sealed partial class PilotInformationStore
                 new(ship.Id, type.Id, type.GroupId, ship.Name, new(ship.Position.X, ship.Position.Y, ship.Position.Z)),
                 logoff?.ExpiresAt ?? long.MaxValue,
                 logoff?.PilotId,
-                Ship: true
+                Ship: true,
+                Vacancy: vacant?.GetValueOrDefault(ship.Id)
             );
         }
     }

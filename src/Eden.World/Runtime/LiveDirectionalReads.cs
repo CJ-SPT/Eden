@@ -17,6 +17,7 @@ internal sealed partial class LiveReadModels
         "resident.directionalContacts",
         "WorldShip",
         "WorldPosition",
+        "WorldVacantShip",
         "WorldDrone",
         "WorldItem",
         "WorldNpc",

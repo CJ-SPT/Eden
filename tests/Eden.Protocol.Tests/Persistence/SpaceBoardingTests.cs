@@ -5,6 +5,7 @@ using Eden.Data.World.Inventory;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Fleets;
 using Eden.Gameplay.Flight;
+using Eden.Gameplay.Information;
 using Eden.Gameplay.Insurance;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Ships;
@@ -118,6 +119,7 @@ public sealed class SpaceBoardingTests
         var database = f.Db.Services.GetRequiredService<WorldDatabase>();
         var boarding = f.Db.Services.GetRequiredService<IPilotSpaceBoarding>();
         var movement = f.Db.Services.GetRequiredService<ISystemMotionStore>();
+        var scanner = f.Db.Services.GetRequiredService<IPilotInformation>();
         VacantShipContact bumped;
         long capsule;
         using (LiveWorld live = new(database, f.Clock, combatObjects: combatObjects))
@@ -142,6 +144,7 @@ public sealed class SpaceBoardingTests
                 runtime.PublishPilotPosition(owner.ShipId, system, s_departure + new SpacePosition(30_000_000, 0, 0));
                 Assert.DoesNotContain(runtime.CaptureCheckpoint().Positions, position => position.ShipId == owner.ShipId);
             }
+            Assert.Equal(s_departure, ScannedHull(f.Clock.Now).Position);
             f.Clock.AdvanceWallTime(TimeSpan.FromSeconds(1));
             NavigationState navigation = new();
             navigation.SetVelocity(new SpacePosition(240, 0, 0));
@@ -155,6 +158,7 @@ public sealed class SpaceBoardingTests
             Assert.Equal(owner.ShipId, bumped.Id);
             Assert.True(bumped.Position.X > s_departure.X);
             Assert.True(bumped.Velocity.X > 0);
+            Assert.Equal(bumped.Position, ScannedHull(f.Clock.Now).Position);
             if (runtime is not null)
             {
                 Assert.Equal(capsulePosition, runtime.CurrentShip(owner.PilotId).Position);
@@ -163,23 +167,34 @@ public sealed class SpaceBoardingTests
             await live.FlushAsync();
         }
 
+        var fallback = SpaceBoardingRules.Drift(bumped.Position, bumped.Velocity, bumped.Flight, TimeSpan.FromSeconds(1)).Position;
+        Assert.Equal(fallback, ScannedHull(f.Clock.Now + TimeSpan.TicksPerSecond).Position);
         using (LiveWorld reopened = new(database, f.Clock, combatObjects: combatObjects))
         {
             Assert.Equal(bumped, Assert.Single(boarding.List(system, s_departure)));
             f.Clock.AdvanceWallTime(SpaceBoardingRules.SessionChangeDelay - TimeSpan.FromSeconds(1));
             var drift = Assert.Single(boarding.List(system, s_departure));
             Assert.True(drift.Position.X > bumped.Position.X);
+            Assert.Equal(drift.Position, ScannedHull(f.Clock.Now).Position);
             var boarded = boarding.Board(owner.PilotId, capsule, owner.ShipId, At(f.Db.Store.FindPilot(OwnerAccount)!));
             Assert.Equal(owner.ShipId, boarded.Pilot.ShipId);
             Assert.Equal(drift.Position, boarded.Pilot.Position);
             Assert.Equal(drift.Velocity, boarded.Velocity);
             Assert.Empty(boarding.List(system, s_departure));
+            f.Clock.AdvanceWallTime(TimeSpan.FromSeconds(1));
+            Assert.Equal(drift.Position, ScannedHull(f.Clock.Now).Position);
             await reopened.FlushAsync();
         }
 
         using WorldDbContext saved = new(f.Db.Path);
         Assert.Null(saved.Ships.Find(capsule));
         Assert.Equal(owner.ShipId, saved.Pilots.Find(owner.PilotId)!.ActiveShipId);
+
+        DirectionalScanContact ScannedHull(long at) =>
+            Assert.Single(
+                scanner.Directional(guest.PilotId, Math.Tau, 100_000, new SpacePosition(1, 0, 0), at),
+                contact => contact.Id == owner.ShipId
+            );
     }
 
     [Fact]
