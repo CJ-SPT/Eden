@@ -22,6 +22,9 @@ internal sealed partial class LiveReadModels
         "WorldNpc",
         "WorldWreck",
         "WorldStructureLoot",
+        "WorldDeployedCargoContainer",
+        "WorldCargoContainer",
+        "WorldPlanetaryLaunch",
         "WorldLogoff",
         "WorldCapsuleerSuspension"
     );

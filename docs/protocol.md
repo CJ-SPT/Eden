@@ -758,6 +758,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Information modules and salvage
 
+- [Directional scans for deployed cargo](protocol/information.md#directional-scans-for-deployed-cargo)
 - [Lost probe reconnection](protocol/information.md#lost-probe-reconnection)
 - [Cargo scanning courier packages](protocol/information.md#cargo-scanning-courier-packages)
 - [Cargo scans through containers](protocol/information.md#cargo-scans-through-containers)

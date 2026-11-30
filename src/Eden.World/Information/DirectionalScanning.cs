@@ -4,14 +4,19 @@ using Eden.Data.World.Combat.Npcs;
 using Eden.Data.World.Drones;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Loot;
+using Eden.Data.World.Planetary;
+using Eden.Data.World.Structures;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Information;
 using Eden.Gameplay.Loot;
+using Eden.Gameplay.Planetary;
+using Eden.Gameplay.Structures;
 using Eden.World.Catalog;
 using Eden.World.Fittings;
+using Eden.World.Inventory;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
@@ -190,19 +195,7 @@ internal sealed partial class PilotInformationStore
                 )
             );
         }
-        if (world is Eden.World.Runtime.Economy.EconomyTransaction)
-        {
-            var type = catalog.RequireItem(JetcanRules.TypeId);
-            foreach (var container in world.Filter<Eden.Data.World.Structures.SavedStructureLoot>(c => c.SystemId == system))
-            {
-                contacts.Add(
-                    new(
-                        new(container.Id, type.Id, type.GroupId, container.Name, new(container.X, container.Y, container.Z)),
-                        container.ExpiresAt
-                    )
-                );
-            }
-        }
+        contacts.AddRange(DirectionalLootContainers(world, catalog, system));
         if (jetcans)
         {
             foreach (var can in world.Filter<SavedJetcan>(c => c.SystemId == system))
@@ -266,6 +259,51 @@ internal sealed partial class PilotInformationStore
             );
         }
         return Array.AsReadOnly(contacts.ToArray());
+    }
+
+    private static IEnumerable<DirectionalEntry> DirectionalLootContainers(WorldAction world, CatalogDbContext catalog, int system)
+    {
+        if (world is EconomyTransaction)
+        {
+            foreach (var container in world.Filter<SavedDeployedCargoContainer>(row => row.SystemId == system))
+            {
+                if (
+                    world.Set<OwnedItem>().Find(container.ItemId) is not { } item
+                    || catalog.Definitions.Definition(s_directionalImmunity, item.TypeId)
+                )
+                {
+                    continue;
+                }
+                var type = catalog.RequireItem(item.TypeId);
+                string name = world.Set<SavedCargoContainer>().Find(container.ItemId)?.Name ?? type.Name;
+                yield return new(
+                    new(container.ItemId, type.Id, type.GroupId, name, new(container.X, container.Y, container.Z)),
+                    CargoContainerDeployment.EffectiveExpiry(container) ?? long.MaxValue
+                );
+            }
+            foreach (var container in world.Filter<SavedStructureLoot>(row => row.SystemId == system))
+            {
+                if (!catalog.Definitions.Definition(s_directionalImmunity, AssetSafetyRules.HangarContainerType))
+                {
+                    var type = catalog.RequireItem(AssetSafetyRules.HangarContainerType);
+                    yield return new(
+                        new(container.Id, type.Id, type.GroupId, container.Name, new(container.X, container.Y, container.Z)),
+                        container.ExpiresAt
+                    );
+                }
+            }
+        }
+        foreach (var launch in world.Filter<SavedPlanetaryLaunch>(row => row.SystemId == system))
+        {
+            if (!catalog.Definitions.Definition(s_directionalImmunity, PlanetaryRules.LaunchContainerType))
+            {
+                var type = catalog.RequireItem(PlanetaryRules.LaunchContainerType);
+                yield return new(
+                    new(launch.Id, type.Id, type.GroupId, "Planetary Launch Container", new(launch.X, launch.Y, launch.Z)),
+                    launch.ExpiresAt
+                );
+            }
+        }
     }
 
     private enum CelestialGroup

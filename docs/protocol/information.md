@@ -2,6 +2,50 @@
 
 [Documentation index](../README.md) / [Protocol index](../protocol.md)
 
+## Directional scans for deployed cargo
+
+Directional scan can locate deployed reusable containers, ejected Upwell Hangar Containers, and Planetary
+Launch Containers within the existing cone and range. Results use each object's ID and catalog type, including
+types 41567 and 2263 for the Upwell and planetary containers. Reusable containers retain their configured names
+in the scanner and can appear while anchored or free-floating. A name lookup for an off-grid object uses the
+scanning session's latest successful scan.
+
+The scanner reads saved deployment positions. Deploying, renaming, or recovering a container invalidates the
+affected system's cached scan results. Expiry removes a contact at its deadline. A pending anchor transition
+uses the expiry derived from its saved completion time, including when anchoring crosses downtime. This read
+leaves the transition and the container's contents to their existing World owners.
+
+Build **3662168** `directionalScanSvc.py:34–50` (`cf8e80270268`) calls bound
+`ConeScan(angleRadians, rangeMetres, x, y, z)`. `directionalScannerPalette.py:593–657` (`3ce8ac052793`) primes
+locations by ID and applies the chosen preset to the returned group. The stock Loot preset includes cargo,
+wreck, secure, and freight groups. The stock All preset also includes audit-log secure containers. Those groups
+are present in `res:/staticdata/defaultOverviews.fsdbinary` (`33c7470bc3a2`).
+
+EVE.js **261108.1** `scanMgrService.js:502–566,2586–2706` (`a565e0c5064a`) confirms the catalog immunity
+check and the result row containing `id`, `typeID`, and `groupID`. The installed build catalog has no
+immunity override for the supported container types. The existing Blue list and location-name replies carry
+the scanner results.
+[EVE University directional scanning](https://wiki.eveuniversity.org/Directional_Scanning) ·
+[Carbon Blue list encoding at fcbf0c2](https://github.com/carbonengine/blue/blob/fcbf0c2e7f092568adb82edb7b8fb97df75ad4ae/src/Marshal.cpp#L1273)
+
+**Automated validation.** The exact `Test-Feature.ps1` filter passed three cases in 13.50 seconds after
+a 27.39-second build. It selected `DirectionalReusableContainerLaunchRenameAndScoopRefreshTheBoundScanner`,
+`DirectionalScanWarmCacheFindsHangarAndPlanetaryLootUntilExactExpiry`, and
+`DirectionalScanUsesEffectiveAnchorExpiryAndPicksUpRenewal`. The cases check the native result and name replies,
+same-tick changes after warming the scan, expiry at the exact tick, and the anchor transition across downtime.
+Repeated warmed scans used zero SQL commands, zero connections, and zero fitting calculations.
+
+The solution built in 1.08 seconds with zero warnings or errors. The affected filter passed all 185 cases in
+121.60 seconds. It selected `Information`, `Loot.JettisonTests`, `Loot.WreckTests`,
+`Planetary.PlanetaryIndustryTests`, and `Structures.AssetSafetyTests`. Both Python suites, the catalog access
+policy, scoped formatting, line-width, and protocol link checks passed. The root `Format.ps1 -Check` flagged
+six ignored NuGet XML files under `.artifacts`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Launch a secure container and scan for it from off-grid using the Loot preset.
+Rename it on grid and verify that the next scan shows the new name. Scoop it and confirm it disappears from the scan.
+
 ## Lost probe reconnection
 
 An explicit `ReconnectToLostProbes` request replays the pilot's unexpired deployed probes in the current system.

@@ -159,10 +159,10 @@ internal static class CargoContainerDeployment
 
     internal static long? NextDeadline(SavedDeployedCargoContainer container) => TransitionDeadline(container) ?? container.ExpiresAt;
 
-    internal static bool IsExpired(SavedDeployedCargoContainer container, long now) =>
-        TransitionDeadline(container) is long completesAt
-            ? completesAt <= now && CompletedExpiry(container.AnchorState, completesAt) <= now
-            : container.ExpiresAt <= now;
+    internal static long? EffectiveExpiry(SavedDeployedCargoContainer container) =>
+        TransitionDeadline(container) is long completesAt ? CompletedExpiry(container.AnchorState, completesAt) : container.ExpiresAt;
+
+    internal static bool IsExpired(SavedDeployedCargoContainer container, long now) => EffectiveExpiry(container) <= now;
 
     internal static void ReconcileAnchor(SavedDeployedCargoContainer container, long now)
     {
