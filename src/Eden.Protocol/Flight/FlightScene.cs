@@ -8,6 +8,7 @@ using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Loot;
 using Eden.Gameplay.Mining;
+using Eden.Gameplay.Propulsion;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Targeting;
 using ZLinq;
@@ -674,6 +675,7 @@ internal sealed class FlightScene(
         {
             update(new DestinyCommand.RemoveBall(removed.Id, false));
         }
+        long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
         foreach (var changed in current)
         {
             if (
@@ -681,9 +683,27 @@ internal sealed class FlightScene(
                 && changed.CynoDeployable is { } after
             )
             {
-                if (before.Active != after.Active || before.NextDecloakPingAt != after.NextDecloakPingAt)
+                if (
+                    before.Active != after.Active
+                    || before.NextDecloakPingAt != after.NextDecloakPingAt
+                    || before.InterdictionAnchoring != after.InterdictionAnchoring
+                )
                 {
                     update(new DestinyCommand.OnSlimItemChange(changed.Id, new StaticSlimItem(changed)));
+                }
+                if (before.InterdictionAnchoring is { } priorAnchor && after.InterdictionAnchoring is { } anchor && priorAnchor != anchor)
+                {
+                    if (priorAnchor.Fixed != anchor.Fixed)
+                    {
+                        update(new DestinyCommand.SetBallFree(changed.Id, !anchor.Fixed));
+                        // An observer can miss an entire transition between scene updates.
+                        // Its one-shot effect still applies the final color from the native Stop handler.
+                        AnchorVisual(changed, anchor.Fixed, priorAnchor.Anchoring != anchor.Fixed, 1, now);
+                    }
+                    if (anchor.Anchoring != priorAnchor.Anchoring || anchor.StartedAt != priorAnchor.StartedAt)
+                    {
+                        ReplayAnchoring(changed, now);
+                    }
                 }
                 if (
                     before.DamagedAt != after.DamagedAt
@@ -699,8 +719,38 @@ internal sealed class FlightScene(
         if (added.Length > 0)
         {
             update(new DestinyCommand.AddBalls(Ballpark.AddObjects(added, space.Stamp(clock))));
+            foreach (var body in added)
+            {
+                ReplayAnchoring(body, now);
+            }
         }
     }
+
+    private void ReplayAnchoring(StaticSpaceObject body, long now)
+    {
+        if (body.CynoDeployable?.InterdictionAnchoring is { Anchoring: bool anchoring } anchor && anchor.EndsAt > now)
+        {
+            double remaining = (anchor.EndsAt - now) / (double)TimeSpan.TicksPerMillisecond;
+            AnchorVisual(body, anchoring, true, Math.Max(1, remaining), now);
+        }
+    }
+
+    private void AnchorVisual(StaticSpaceObject body, bool anchoring, bool start, double duration, long now) =>
+        update(
+            new DestinyCommand.TimedSpecialEffect(
+                body.Id,
+                null,
+                body.TypeId,
+                null,
+                null,
+                anchoring ? "effects.AnchorDrop" : "effects.AnchorLift",
+                false,
+                start,
+                false,
+                duration,
+                now
+            )
+        );
 
     internal void RefreshInterdiction(FlightSceneContext context, IReadOnlyList<StaticSpaceObject> contacts)
     {
@@ -716,7 +766,10 @@ internal sealed class FlightScene(
         }
         foreach (var removed in previous.ExceptBy(contacts.Select(o => o.Id), o => o.Id))
         {
-            update(new DestinyCommand.RemoveBall(removed.Id, false));
+            bool detonated =
+                removed.GroupId == InterdictionRules.WebificationProbeGroup
+                && removed.InterdictionExpiresAt <= clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+            update(new DestinyCommand.RemoveBall(removed.Id, detonated));
         }
         foreach (var changed in contacts.Where(o => previous.FirstOrDefault(p => p.Id == o.Id) is { } old && old != o))
         {
@@ -892,6 +945,10 @@ internal sealed class FlightScene(
                 ),
             };
         send(new(stamp, new DestinyCommand.SetState(snapshot)));
+        foreach (var body in visible)
+        {
+            ReplayAnchoring(body, now);
+        }
         Drones.ReplayActivities();
         Npcs.Replay();
         foreach (var missile in _missiles.Where(m => !m.Cosmetic && !m.Flight.Orphaned))

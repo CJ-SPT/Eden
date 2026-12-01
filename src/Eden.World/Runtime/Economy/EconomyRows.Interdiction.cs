@@ -86,9 +86,11 @@ internal sealed partial class ResidentEconomy
                     ),
                 row => new(row.Id),
                 indexes: [new("SystemId", row => row.SystemId), new("ModuleId", row => row.ModuleId)],
+                changed: WebificationProbeChanged,
                 rowIdIsKey: true
             )
         );
+        RegisterWebifications();
     }
 
     private static void ProjectInterdiction(WorldDbContext world, IReadOnlyList<EconomyChange<InterdictionRow>> changes)

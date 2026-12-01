@@ -443,16 +443,20 @@ internal sealed partial class ResidentEconomy
             Interlocked.Decrement(ref _playerEwarRows);
         }
         long revision = checked(++_effectRevision);
-        var table = (EconomyTable<WorldPlayerEwar, EconomyWorldPlayerEwar>)_tables[typeof(WorldPlayerEwar)];
-        void Target(long id) =>
-            EffectVersion(_playerEwarTargets, id, table.Indexed(nameof(WorldPlayerEwar.TargetId), id).Count != 0, revision);
         if (before is not null && before.TargetId != after?.TargetId)
         {
-            Target(before.TargetId);
+            RevisePlayerEwarTarget(before.TargetId, revision);
         }
         if (after is not null)
         {
-            Target(after.TargetId);
+            RevisePlayerEwarTarget(after.TargetId, revision);
         }
+    }
+
+    private void RevisePlayerEwarTarget(long id, long revision)
+    {
+        var table = (EconomyTable<WorldPlayerEwar, EconomyWorldPlayerEwar>)_tables[typeof(WorldPlayerEwar)];
+        bool any = _tables[typeof(SavedWebification)].Contains(new(id)) || table.Indexed(nameof(WorldPlayerEwar.TargetId), id).Count != 0;
+        EffectVersion(_playerEwarTargets, id, any, revision);
     }
 }

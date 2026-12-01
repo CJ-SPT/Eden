@@ -111,7 +111,15 @@ internal sealed class FlightNpcScene(
             {
                 update(new DestinyCommand.SetMaxSpeed(npc.Id, (double)npc.MaxSpeed));
             }
-            if (!warpChanged && previous is not null && npc.Stamp - previous.Stamp > SharedSpace.MovementHistoryTicks)
+            // A relocated CONCORD ball can remain visible from a position between both grids.
+            if (
+                !warpChanged
+                && previous is not null
+                && (
+                    npc.Stamp - previous.Stamp > SharedSpace.MovementHistoryTicks
+                    || npc.Role == NpcRole.Concord && previous.Position.DistanceTo(npc.Position) > ConcordRules.LocalSquadRange / 2
+                )
+            )
             {
                 FlightEffects.CorrectPosition(
                     send,

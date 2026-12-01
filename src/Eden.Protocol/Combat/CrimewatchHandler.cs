@@ -69,7 +69,9 @@ internal sealed record EngagementChanged(string Event, long OtherPilotId, long? 
 }
 
 [Injectable(InjectionType.Scoped)]
-internal sealed class CrimewatchHandler(IPilotCrimewatch crimewatch, IPilotSafety safety, TimeProvider clock) : ISelectedPilotCallHandler
+internal sealed partial class CrimewatchHandler(IPilotCrimewatch crimewatch, IPilotSafety safety, TimeProvider clock, IPilotDuels duels)
+    : ISelectedPilotCallHandler,
+        IDisposable
 {
     // crimewatch.const.crimewatchEngagementTimeoutOngoing in build 3662168.
     private const long OngoingEngagement = -1;
@@ -147,12 +149,23 @@ internal sealed class CrimewatchHandler(IPilotCrimewatch crimewatch, IPilotSafet
     {
         if (context.Selected)
         {
+            TrackDuelLocation(context);
             _last = View(context);
             _system = context.Pilot.SystemId;
         }
     }
 
-    public void Reset() => _last = null;
+    public void Reset()
+    {
+        if (_duelPilot is long pilot)
+        {
+            duels.Disconnect(pilot, _duelSession);
+            _duelPilot = null;
+        }
+        _last = null;
+    }
+
+    public void Dispose() => Reset();
 
     public void Advance(PilotCallContext context)
     {
@@ -161,6 +174,7 @@ internal sealed class CrimewatchHandler(IPilotCrimewatch crimewatch, IPilotSafet
             Reset();
             return;
         }
+        AdvanceDuels(context);
         var view = View(context);
         if (_last is not { } previous || _system != context.Pilot.SystemId)
         {
@@ -219,6 +233,10 @@ internal sealed class CrimewatchHandler(IPilotCrimewatch crimewatch, IPilotSafet
         if (service != "crimewatch")
         {
             return PilotCallResult.Unsupported;
+        }
+        if (method is "StartDuelChallenge" or "RespondToDuelChallenge")
+        {
+            return CallDuel(context, method, args, keywords);
         }
         if (method == "GetClientStates" && args.Length == 0 && keywords is null or { Count: 0 })
         {

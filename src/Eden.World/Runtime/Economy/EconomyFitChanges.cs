@@ -39,6 +39,7 @@ internal sealed partial class EconomyTransaction
         typeof(WorldRemoteAssistance),
         typeof(WorldNpcEwar),
         typeof(WorldPlayerEwar),
+        typeof(SavedWebification),
         typeof(SavedConfigurationState),
     }.ToFrozenSet();
 
@@ -255,6 +256,9 @@ internal sealed partial class EconomyTransaction
                         drones.Add(effect.TargetId);
                     }
                     Ship(effect.TargetId);
+                    break;
+                case SavedWebification { TargetKind: Eden.Gameplay.Propulsion.TackleTargetKind.Ship } web:
+                    Ship(web.TargetId);
                     break;
             }
         }

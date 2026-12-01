@@ -10,6 +10,7 @@ public enum InterdictionKind
     Probe,
     HeavyField,
     Projector,
+    WebificationProbe,
 }
 
 public sealed record InterdictionSphere(long Id, SpacePosition Center, double Radius);
@@ -108,6 +109,9 @@ public static class InterdictionRules
 {
     public const int LauncherGroup = 589;
     public const int ProbeGroup = 548;
+    public const int WebificationProbeGroup = 4088;
+    public const int WebificationProbe = 56748;
+    public const int MobileDisruptorGroup = 361;
     public const int GeneratorGroup = 899;
     public const int ScriptGroup = 908;
     public const int NullifierGroup = 4117;
@@ -118,6 +122,9 @@ public static class InterdictionRules
 
     public const int HazardSystem = 30100000;
     public const long FirstProbeId = 8_900_000_000_000;
+
+    // Build 3662168 publishes these nine types in the mobile disruptor group.
+    public static bool MobileDisruptor(int type) => type is 12198 or 12199 or 12200 or 26888 or 26890 or 26892 or 28770 or 28772 or 28774;
 
     // The warp interception window follows the reference engine; it is a server policy, not a catalog attribute.
     public const double CaptureDistance = 500_000;

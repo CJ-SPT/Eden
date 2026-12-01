@@ -13,6 +13,7 @@ using Eden.World.Ammunition;
 using Eden.World.Catalog;
 using Eden.World.Combat;
 using Eden.World.Fittings;
+using Eden.World.Flight;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
 using Eden.World.Skills;
@@ -75,7 +76,7 @@ internal sealed partial class PilotInterdictionStore(WorldDatabase database) : I
             || !InterdictionCatalog.Probe(catalog, charge.TypeId, catalog.RequireItem(charge.TypeId).GroupId)
         )
         {
-            throw new InvalidDataException("Load a warp disrupt probe before launching.");
+            throw new InvalidDataException("Load an interdiction or stasis webification probe before launching.");
         }
         PilotSkillReader.CheckRequirements(world, catalog, pilotId, charge.TypeId);
         bool overloaded = PilotOverloadStore.Selected(world, database.Path, pilotId, moduleId);
@@ -92,8 +93,9 @@ internal sealed partial class PilotInterdictionStore(WorldDatabase database) : I
         }
         var attributes = calculation.Graph.Attributes(moduleId);
         var probe = catalog.FittingAttributes(charge.TypeId);
+        var web = charge.TypeId == InterdictionRules.WebificationProbe ? InterdictionCatalog.Webification(catalog) : null;
         double duration = attributes.GetValueOrDefault(DogmaAttributeId.WeaponCycleTime);
-        long expires = InterdictionRules.Deadline(now, probe.GetValueOrDefault(DogmaAttributeId.MissileFlightTime));
+        long expires = InterdictionRules.Deadline(now, web?.Fuse ?? probe.GetValueOrDefault(DogmaAttributeId.MissileFlightTime));
         long ready = InterdictionRules.Deadline(now, duration);
         double capacitor = ShipResources.SpendCapacitor(
             world,
@@ -111,7 +113,9 @@ internal sealed partial class PilotInterdictionStore(WorldDatabase database) : I
         }
         foreach (
             var expired in world
-                .Filter<SavedInterdictionField>(row => row.SystemId == system && (row.ExpiresAt <= now || row.HitPoints <= 0))
+                .Filter<SavedInterdictionField>(row =>
+                    row.SystemId == system && (row.HitPoints <= 0 || row.ExpiresAt <= now && row.Kind != InterdictionKind.WebificationProbe)
+                )
                 .ToArray()
         )
         {
@@ -127,11 +131,11 @@ internal sealed partial class PilotInterdictionStore(WorldDatabase database) : I
                 ModuleId = moduleId,
                 TypeId = before.TypeId,
                 SystemId = system,
-                Kind = InterdictionKind.Probe,
+                Kind = web is null ? InterdictionKind.Probe : InterdictionKind.WebificationProbe,
                 X = position.X,
                 Y = position.Y,
                 Z = position.Z,
-                Radius = probe[DogmaAttributeId.WarpScrambleRange],
+                Radius = web?.Radius ?? probe[DogmaAttributeId.WarpScrambleRange],
                 HitPoints = probe.GetValueOrDefault(DogmaAttributeId.StructureHitPoints),
                 StartedAt = now,
                 ExpiresAt = expires,
@@ -158,8 +162,9 @@ internal sealed partial class PilotInterdictionStore(WorldDatabase database) : I
             .Find(database.Path)
             ?.Economy.Inspect(world =>
             {
-                var fields = Fields(world, systemId, now);
-                if (fields.Length == 0)
+                var fields = Fields(world, systemId, now).Where(row => row.Kind != InterdictionKind.WebificationProbe).ToArray();
+                var deployables = PilotCapitalTravelStore.AnchoredDisruptors(world, systemId, now);
+                if (fields.Length == 0 && deployables.Count == 0)
                 {
                     return new InterdictionWarp(false, destination);
                 }
@@ -168,7 +173,11 @@ internal sealed partial class PilotInterdictionStore(WorldDatabase database) : I
                 return InterdictionRules.Resolve(
                     origin,
                     destination,
-                    fields.Select(row => Sphere(world, row)).OfType<InterdictionSphere>().ToArray(),
+                    fields
+                        .Select(row => Sphere(world, row))
+                        .OfType<InterdictionSphere>()
+                        .Concat(deployables.Select(row => DisruptorSphere(catalog, row)))
+                        .ToArray(),
                     immune
                 );
             })
@@ -183,12 +192,16 @@ internal sealed partial class PilotInterdictionStore(WorldDatabase database) : I
         LiveReadModels.InterdictionContacts Read() =>
             live.Economy.Inspect(world =>
             {
-                var probes = Fields(world, systemId, now).Where(row => row.Kind == InterdictionKind.Probe).ToArray();
+                var probes = Fields(world, systemId, now)
+                    .Where(row => row.Kind is InterdictionKind.Probe or InterdictionKind.WebificationProbe)
+                    .ToArray();
                 var objects = probes
                     .Select(row => new StaticSpaceObject(
                         row.Id,
                         row.TypeId,
-                        InterdictionRules.ProbeGroup,
+                        row.Kind == InterdictionKind.WebificationProbe
+                            ? InterdictionRules.WebificationProbeGroup
+                            : InterdictionRules.ProbeGroup,
                         (int)InventoryCategory.Charge,
                         0,
                         new(row.X, row.Y, row.Z),
@@ -198,6 +211,8 @@ internal sealed partial class PilotInterdictionStore(WorldDatabase database) : I
                         Solid = false,
                         IsGlobal = false,
                         InterdictionRadius = row.Radius,
+                        InterdictionStartedAt = row.Kind == InterdictionKind.Probe ? row.StartedAt : null,
+                        InterdictionExpiresAt = row.ExpiresAt,
                     })
                     .ToArray();
                 return new LiveReadModels.InterdictionContacts(
@@ -213,6 +228,10 @@ internal sealed partial class PilotInterdictionStore(WorldDatabase database) : I
         if (row.Kind is InterdictionKind.Probe or InterdictionKind.Projector)
         {
             return new(row.Id, new(row.X, row.Y, row.Z), row.Radius);
+        }
+        if (row.Kind != InterdictionKind.HeavyField)
+        {
+            return null;
         }
         var source = world.Pilots.Find(row.PilotId);
         var item = world.Set<OwnedItem>().Find(row.ModuleId);
@@ -232,6 +251,13 @@ internal sealed partial class PilotInterdictionStore(WorldDatabase database) : I
     private static SavedInterdictionField[] Fields(WorldAction world, int system, long now) =>
         world.Filter<SavedInterdictionField>(row => row.SystemId == system && row.ExpiresAt > now && row.HitPoints > 0).ToArray();
 
-    internal static bool BlocksJump(WorldAction world, int system, SpacePosition position, long now) =>
-        Fields(world, system, now).Any(row => Sphere(world, row) is { } field && position.DistanceTo(field.Center) <= field.Radius);
+    private static InterdictionSphere DisruptorSphere(CatalogDbContext catalog, Eden.Data.World.Flight.SavedCynoDeployable row) =>
+        new(row.Id, PilotCapitalTravelStore.MobilePosition(row), catalog.FittingAttributes(row.TypeId)[DogmaAttributeId.WarpScrambleRange]);
+
+    internal static bool BlocksJump(WorldAction world, CatalogDbContext catalog, int system, SpacePosition position, long now) =>
+        Fields(world, system, now).Any(row => Sphere(world, row) is { } field && position.DistanceTo(field.Center) <= field.Radius)
+        || PilotCapitalTravelStore
+            .AnchoredDisruptors(world, system, now)
+            .Select(row => DisruptorSphere(catalog, row))
+            .Any(field => position.DistanceTo(field.Center) <= field.Radius);
 }

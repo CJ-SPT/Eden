@@ -197,7 +197,11 @@ internal sealed class PilotUpdateCoordinator(
         missionTracker.Advance(context);
     }
 
-    internal void DisconnectAutoMining(PilotCallContext context) => autoMining?.Cancel(context);
+    internal void Disconnect(PilotCallContext context)
+    {
+        crimewatch.Reset();
+        autoMining?.Cancel(context);
+    }
 
     public void Leave(PilotCallContext context)
     {

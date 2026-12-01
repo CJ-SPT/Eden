@@ -31,7 +31,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 | [Tech I hull expansion](protocol/hulls.md) | Hull cohorts, utility roles and historical client observations. |
 | [Drones](protocol/drones.md) | Combat, assist and guard, mining and utility drones. |
 | [Area weapons and EWAR](protocol/area-weapons.md) | Burst jammers, bombs, defenders, projectors and heavy grapplers. |
-| [Interdiction](protocol/interdiction.md) | Bubbles, focused HIC scripts and nullifiers. |
+| [Interdiction](protocol/interdiction.md) | Launched and anchored bubbles, stasis webification probes, focused HIC scripts and nullifiers. |
 | [Combat and NPC populations](protocol/combat.md) | Weapons, anomalies, populations, repairs, security and losses. |
 | [Capital ships and jump logistics](protocol/capital-logistics.md) | Cynos, jump gates, capital hulls, fighters and shipboard services. |
 
@@ -461,6 +461,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Combat and NPC populations
 
+- [Native duel challenges](protocol/combat.md#native-duel-challenges)
+- [CONCORD squad reuse and pulling](protocol/combat.md#concord-squad-reuse-and-pulling)
 - [Target cancellation, assistance and encounter damage accounting](protocol/combat.md#target-cancellation-assistance-and-encounter-damage-accounting)
 
 - [Missile contact after undocking and disconnecting](protocol/combat.md#missile-contact-after-undocking-and-disconnecting)
@@ -1003,6 +1005,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Null-security system information, November 8, 2026](protocol/navigation.md#null-security-system-information-november-8-2026)
 - [Stargate handoff timing, November 14, 2026](protocol/navigation.md#stargate-handoff-timing-november-14-2026)
 - [Focused interdiction at NPC stargates](protocol/navigation.md#focused-interdiction-at-npc-stargates)
+- [Mobile warp disruptors and stasis webification probes](protocol/interdiction.md#mobile-warp-disruptors-and-stasis-webification-probes)
 - [Interdiction cleanup during session ticks](protocol/interdiction.md#interdiction-cleanup-during-session-ticks)
 - [Native HIC visuals and scripted activation](protocol/interdiction.md#native-hic-visuals-and-scripted-activation)
 - [HIC bubble visuals across paid cycles](protocol/interdiction.md#hic-bubble-visuals-across-paid-cycles)

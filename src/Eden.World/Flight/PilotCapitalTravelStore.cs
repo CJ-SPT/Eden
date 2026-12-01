@@ -473,7 +473,7 @@ internal sealed partial class PilotCapitalTravelStore(
                 )
                 .Any()
             || NpcEwarStore.Active(world, shipId).Any(effect => effect.ReadyAt > now && effect.Applied.WarpStrength > 0)
-            || PilotInterdictionStore.BlocksJump(world, origin, new(position.X, position.Y, position.Z), now)
+            || PilotInterdictionStore.BlocksJump(world, catalog, origin, new(position.X, position.Y, position.Z), now)
         )
         {
             throw new InvalidDataException("Warp disruption prevents this jump.");

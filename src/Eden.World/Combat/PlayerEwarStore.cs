@@ -4,6 +4,7 @@ using Eden.Data.World.Combat;
 using Eden.Data.World.Combat.Npcs;
 using Eden.Data.World.Fittings;
 using Eden.Data.World.Inventory;
+using Eden.Data.World.Propulsion;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Flight;
@@ -16,6 +17,7 @@ using Eden.World.Characters;
 using Eden.World.Combat.Npcs;
 using Eden.World.Fittings;
 using Eden.World.Inventory;
+using Eden.World.Propulsion;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
 using Eden.World.Skills;
@@ -230,8 +232,9 @@ internal sealed partial class PlayerEwarStore(WorldDatabase database, INpcEwarRo
             : new(target, new(position.X, position.Y, position.Z), pilot.ActiveShip.TypeId, attributes, pilot);
     }
 
-    internal static IReadOnlyList<ElectronicWarfareContact> Active(WorldDbContext world, long targetId) =>
-        world
+    internal static IReadOnlyList<ElectronicWarfareContact> Active(WorldDbContext world, long targetId)
+    {
+        var fitted = world
             .Set<WorldPlayerEwar>()
             .Where(e => e.TargetId == targetId)
             .OrderBy(e => e.ModuleId)
@@ -239,6 +242,11 @@ internal sealed partial class PlayerEwarStore(WorldDatabase database, INpcEwarRo
             .AsEnumerable()
             .Select(e => e.Contact())
             .ToArray();
+        long now = LiveWorld.Find(world.WorldPath)?.SimulationTime ?? DateTime.UtcNow.ToFileTimeUtc();
+        return world.Set<SavedWebification>().Find(targetId) is { } web && web.ExpiresAt > now
+            ? [.. fitted, WebificationPersistence.Contact(web)]
+            : fitted;
+    }
 
     public IReadOnlyList<ElectronicWarfareContact> Incoming(long targetId)
     {

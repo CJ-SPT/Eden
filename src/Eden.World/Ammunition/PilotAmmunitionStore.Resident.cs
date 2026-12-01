@@ -10,6 +10,7 @@ using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Fleets;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Mining;
+using Eden.Gameplay.Propulsion;
 using Eden.Gameplay.Repair;
 using Eden.Gameplay.Ships;
 using Eden.Infrastructure.Registration;
@@ -202,9 +203,12 @@ internal sealed partial class PilotAmmunitionStore
         int moduleGroup = catalog.RequireItem(module).GroupId;
         return chargeGroup is MiningCrystalRules.Group or MiningCrystalRules.MercoxitGroup
                 ? MiningCrystalRules.Compatible(attributes, chargeGroup)
-            : chargeGroup == Eden.Gameplay.Propulsion.InterdictionRules.ProbeGroup
-                ? moduleGroup == Eden.Gameplay.Propulsion.InterdictionRules.LauncherGroup
-                    && attributes.GetValueOrDefault(DogmaAttributeId.ChargeGroup1) == chargeGroup
+            : chargeGroup is InterdictionRules.ProbeGroup or InterdictionRules.WebificationProbeGroup
+                ? moduleGroup == InterdictionRules.LauncherGroup
+                    && (
+                        attributes.GetValueOrDefault(DogmaAttributeId.ChargeGroup1) == chargeGroup
+                        || attributes.GetValueOrDefault(DogmaAttributeId.ChargeGroup2) == chargeGroup
+                    )
             : CommandBurstRules.IsCharge(chargeGroup) ? CommandBurstRules.Compatible(moduleGroup, chargeGroup, attributes)
             : chargeGroup is ProbeScanRules.ProbeGroup or (int)HoldCargoGroup.SurveyProbe
                 ? ProbeCatalog.Compatible(moduleGroup, chargeGroup, attributes, chargeAttributes)

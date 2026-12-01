@@ -128,7 +128,8 @@ public sealed class ConcordTests
             Assert.Empty(saved.Set<SavedInsuranceLedger>().Where(l => l.IsPayout));
             Assert.Equal(VictimShip, saved.Pilots.Find(Victim)!.ActiveShipId);
             Assert.NotNull(Assert.Single(saved.Set<SavedConcordResponse>()).CompletedAt);
-            Assert.All(saved.Set<WorldNpc>().Where(n => n.Role == NpcRole.Concord), n => Assert.NotNull(n.RetiredAt));
+            Assert.All(saved.Set<WorldNpc>().Where(n => n.Role == NpcRole.Concord), n => Assert.Null(n.RetiredAt));
+            Assert.Empty(saved.Set<NpcAggression>().Where(n => n.TargetShipId == Fixture.ShipId));
         }
         if (live)
         {
@@ -146,6 +147,182 @@ public sealed class ConcordTests
     [InlineData(1, 6)]
     public void ResponseUsesDisplayedSecurity(double security, int seconds) =>
         Assert.Equal(TimeSpan.FromSeconds(seconds), ConcordRules.ResponseDelay(security));
+
+    [Theory]
+    [InlineData(.45, 9, 24)]
+    [InlineData(.55, 8, 19)]
+    [InlineData(.65, 7, 15)]
+    [InlineData(.75, 5, 12)]
+    [InlineData(.85, 4, 11)]
+    [InlineData(.95, 2, 11)]
+    public void ResponseTracksThePresenceOfAnIdleSquad(double security, int local, int remote)
+    {
+        Assert.Equal(TimeSpan.FromSeconds(local), ConcordRules.ResponseDelay(security, ConcordSquadPresence.Local));
+        Assert.Equal(TimeSpan.FromSeconds(remote), ConcordRules.ResponseDelay(security, ConcordSquadPresence.ElsewhereInSystem));
+    }
+
+    [Theory]
+    [InlineData(false, false, 9)]
+    [InlineData(false, true, 24)]
+    [InlineData(true, false, 9)]
+    [InlineData(true, true, 24)]
+    public async Task IdleSquadReusesItsOriginalShipsAtTheExactLocalOrRelocationDeadline(bool live, bool relocate, int seconds)
+    {
+        using Fixture f = new(liveWorld: live, useTestClock: true);
+        Catalog(f, .5);
+        var concord = Store(f);
+        var scene = f.Db.Services.GetRequiredService<INpcEncounters>();
+        var firstSite = f.Pilot.Position!;
+        Attack(f);
+        f.Clock.AdvanceWallTime(TimeSpan.FromSeconds(19));
+        Assert.Null(concord.Advance(Fixture.PilotId, f.Clock.Now));
+        var ewar = f.Db.Services.GetRequiredService<INpcElectronicWarfare>();
+        Assert.NotEmpty(ewar.Advance(Fixture.PilotId, Fixture.ShipId, f.Clock.Now));
+        f.Clock.AdvanceWallTime(ConcordRules.CommanderDelay);
+        Assert.NotNull(concord.Advance(Fixture.PilotId, f.Clock.Now));
+        var idle = scene.ReadScene(SystemId, firstSite, f.Clock.Now).Visible.Where(n => n.Role == NpcRole.Concord).ToArray();
+        Assert.Equal(3, idle.Length);
+        Assert.All(idle, n => Assert.True(n.ElectronicWarfare is null or { Count: 0 }));
+        var commander = Assert.Single(idle, n => n.TypeId == ConcordRules.CommanderType);
+        var nextSite = commander.Position + new SpacePosition(relocate ? 1_000_000 : ConcordRules.LocalSquadRange, 0, 0);
+
+        Flag(f, Victim);
+        f.Db.Store.SetPosition(VictimShip, null);
+        f.Db.Store.SetPosition(VictimShip, nextSite, SystemId);
+        long arrival = f.Clock.Now + TimeSpan.FromSeconds(seconds).Ticks;
+        long destruction = arrival + ConcordRules.CommanderDelay.Ticks;
+        if (live)
+        {
+            await LiveWorld.Find(f.Db.Path)!.FlushAsync();
+        }
+        else
+        {
+            WorldInitialization.Initialize(new(f.Db.Path), f.Clock);
+        }
+        using (WorldDbContext pending = new(f.Db.Path))
+        {
+            var response = pending.Set<SavedConcordResponse>().Find(VictimShip)!;
+            Assert.Equal(arrival, response.RespondAt);
+            Assert.Equal(destruction, response.DestroyAt);
+            Assert.Equal(commander.Id, response.ReservedCommanderId);
+            Assert.Null(response.CommanderId);
+        }
+        Assert.Null(concord.Advance(Victim, arrival - 1));
+        Assert.Equal(
+            idle.Select(n => n.Id).Order(),
+            scene.ReadScene(SystemId, firstSite, arrival - 1).Visible.Where(n => n.Role == NpcRole.Concord).Select(n => n.Id).Order()
+        );
+        Assert.Null(concord.Advance(Victim, arrival));
+        using (WorldDbContext dispatched = new(f.Db.Path))
+        {
+            var response = dispatched.Set<SavedConcordResponse>().Find(VictimShip)!;
+            Assert.Null(response.ReservedCommanderId);
+            Assert.Equal(commander.Id, response.CommanderId);
+            Assert.Equal(2, dispatched.Set<NpcAggression>().Count(n => n.TargetShipId == VictimShip));
+            Assert.Equal(3, dispatched.Set<WorldNpc>().Count(n => n.Role == NpcRole.Concord));
+        }
+        if (relocate)
+        {
+            Assert.DoesNotContain(scene.ReadScene(SystemId, firstSite, arrival).Visible, n => n.Role == NpcRole.Concord);
+        }
+        var reused = scene.ReadScene(SystemId, nextSite, arrival).Visible.Where(n => n.Role == NpcRole.Concord).ToArray();
+        Assert.Equal(idle.Select(n => n.Id).Order(), reused.Select(n => n.Id).Order());
+        Assert.Equal(
+            relocate ? nextSite + new SpacePosition(6000, 0, 0) : commander.Position,
+            Assert.Single(reused, n => n.Id == commander.Id).Position
+        );
+        Assert.Null(concord.Advance(Victim, destruction - 1));
+        Assert.NotNull(concord.Advance(Victim, destruction));
+        Assert.Null(concord.Advance(Victim, destruction));
+    }
+
+    [Fact]
+    public async Task ConcurrentCriminalArrivalsReserveOneSquadExactlyOnce()
+    {
+        using Fixture f = new(liveWorld: true, useTestClock: true);
+        Catalog(f, .5);
+        long third = Assert.Single(CalendarTestData.AddPilots(f.Db, 1));
+        long thirdShip;
+        using (WorldDbContext world = new(f.Db.Path))
+        {
+            thirdShip = world.Pilots.Find(third)!.ActiveShipId;
+        }
+        var site = f.Pilot.Position!;
+        Attack(f);
+        f.Clock.AdvanceWallTime(TimeSpan.FromSeconds(19) + ConcordRules.CommanderDelay);
+        var concord = Store(f);
+        Assert.NotNull(concord.Advance(Fixture.PilotId, f.Clock.Now));
+        Flag(f, Victim, third);
+        f.Db.Store.SetPosition(VictimShip, null);
+        await Task.WhenAll(
+            Task.Run(() => f.Db.Store.SetPosition(VictimShip, site, SystemId)),
+            Task.Run(() => f.Db.Store.SetPosition(thirdShip, site, SystemId))
+        );
+
+        using WorldDbContext saved = new(f.Db.Path);
+        var pending = saved.Set<SavedConcordResponse>().Where(r => r.CompletedAt == null).ToArray();
+        Assert.Equal(2, pending.Length);
+        var reserved = Assert.Single(pending, r => r.ReservedCommanderId.HasValue);
+        var fresh = Assert.Single(pending, r => r.ReservedCommanderId is null);
+        Assert.Equal(f.Clock.Now + 9 * TimeSpan.TicksPerSecond, reserved.RespondAt);
+        Assert.Equal(f.Clock.Now + 19 * TimeSpan.TicksPerSecond, fresh.RespondAt);
+        concord.Advance(reserved.PilotId, reserved.RespondAt);
+        concord.Advance(fresh.PilotId, fresh.RespondAt);
+        var reuse = saved.Set<SavedConcordResponse>().AsNoTracking().Single(r => r.ShipId == reserved.ShipId);
+        var independent = saved.Set<SavedConcordResponse>().AsNoTracking().Single(r => r.ShipId == fresh.ShipId);
+        Assert.Equal(reserved.ReservedCommanderId, reuse.CommanderId);
+        Assert.NotEqual(reuse.CommanderId, independent.CommanderId);
+        Assert.Equal(2, saved.Set<NpcAggression>().Count(n => n.TargetShipId == reserved.ShipId));
+        Assert.Equal(2, saved.Set<NpcAggression>().Count(n => n.TargetShipId == fresh.ShipId));
+    }
+
+    [Fact]
+    public void ShipLossBeforeRelocationReleasesTheReservationWithoutMovingTheSquad()
+    {
+        using Fixture f = new(liveWorld: true, useTestClock: true);
+        Catalog(f, .5);
+        long third = Assert.Single(CalendarTestData.AddPilots(f.Db, 1));
+        var site = f.Pilot.Position!;
+        var nextSite = site + new SpacePosition(1_000_000, 0, 0);
+        Attack(f);
+        f.Clock.AdvanceWallTime(TimeSpan.FromSeconds(19) + ConcordRules.CommanderDelay);
+        var concord = Store(f);
+        Assert.NotNull(concord.Advance(Fixture.PilotId, f.Clock.Now));
+        Flag(f, Victim, third);
+        f.Db.Store.SetPosition(VictimShip, null);
+        f.Db.Store.SetPosition(VictimShip, nextSite, SystemId);
+        long thirdShip;
+        long commander;
+        using (WorldDbContext reserved = new(f.Db.Path))
+        {
+            thirdShip = reserved.Pilots.Find(third)!.ActiveShipId;
+            commander = reserved.Set<SavedConcordResponse>().Find(VictimShip)!.ReservedCommanderId!.Value;
+        }
+
+        f.Clock.AdvanceWallTime(TimeSpan.FromSeconds(1));
+        Assert.True(f.Db.Services.GetRequiredService<IPilotSelfDestruct>().Complete(Victim, VictimShip, SystemId));
+        f.Db.Store.SetPosition(thirdShip, site, SystemId);
+        using WorldDbContext saved = new(f.Db.Path);
+        var canceled = saved.Set<SavedConcordResponse>().Find(VictimShip)!;
+        Assert.Equal(f.Clock.Now, canceled.CompletedAt);
+        Assert.Null(canceled.ReservedCommanderId);
+        Assert.Null(canceled.CommanderId);
+        Assert.Equal(site.X + 6000, saved.Set<WorldNpc>().Find(commander)!.X);
+        var next = saved.Set<SavedConcordResponse>().Find(thirdShip)!;
+        Assert.Equal(commander, next.ReservedCommanderId);
+        Assert.Equal(f.Clock.Now + 9 * TimeSpan.TicksPerSecond, next.RespondAt);
+        Assert.Null(concord.Advance(Victim, canceled.RespondAt));
+    }
+
+    private static void Flag(Fixture f, params long[] pilots)
+    {
+        using WorldDbContext world = new(f.Db.Path);
+        foreach (long pilot in pilots)
+        {
+            CrimewatchPersistence.State(world, pilot).CriminalUntil = f.Clock.Now + CrimewatchRules.FlagDuration.Ticks;
+        }
+        world.SaveChanges();
+    }
 
     [Fact]
     public void CaptainSpecialEffectsJamAllTargetsAndDrainCapacitorUsingNativeContacts()
@@ -525,6 +702,35 @@ public sealed class ConcordTests
         Assert.Empty(saved.Set<SavedConcordResponse>());
         Assert.NotNull(saved.Set<Eden.Data.World.Inventory.OwnedItem>().Find(f.Module));
         Assert.Equal(WorldMigration.CurrentVersion, saved.Database.SqlQueryRaw<int>("PRAGMA user_version").AsEnumerable().Single());
+    }
+
+    [Fact]
+    public void SquadMigrationPreservesAnExistingArrivedResponseAndItsDeadline()
+    {
+        using Fixture f = new(useTestClock: true);
+        Catalog(f);
+        Attack(f);
+        long arrival = f.Clock.Now + 7 * TimeSpan.TicksPerSecond;
+        long destruction = arrival + ConcordRules.CommanderDelay.Ticks;
+        var concord = Store(f);
+        concord.Advance(Fixture.PilotId, arrival);
+        long? commander;
+        using (WorldDbContext world = new(f.Db.Path))
+        {
+            commander = Assert.Single(world.Set<SavedConcordResponse>()).CommanderId;
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldConcordResponse DROP COLUMN ReservedCommanderId; PRAGMA user_version=261");
+        }
+        WorldInitialization.Initialize(new(f.Db.Path), f.Clock);
+        using (WorldDbContext saved = new(f.Db.Path))
+        {
+            var response = Assert.Single(saved.Set<SavedConcordResponse>());
+            Assert.Null(response.ReservedCommanderId);
+            Assert.Equal(commander, response.CommanderId);
+            Assert.Equal(arrival, response.RespondAt);
+            Assert.Equal(destruction, response.DestroyAt);
+        }
+        Assert.Null(concord.Advance(Fixture.PilotId, destruction - 1));
+        Assert.Equal(commander, Assert.IsType<NpcShot>(concord.Advance(Fixture.PilotId, destruction)).NpcId);
     }
 
     [Fact]

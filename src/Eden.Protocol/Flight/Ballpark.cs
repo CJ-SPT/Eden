@@ -121,6 +121,12 @@ internal static partial class Ballpark
 
     private static SlimItem WriteObject(BinaryWriter writer, StaticSpaceObject body)
     {
+        if (body.CynoDeployable?.InterdictionAnchoring is { } anchoring)
+        {
+            WriteStationaryBall(writer, body.Id, body.Radius, body.Position, anchoring.Fixed, anchoring.Mass, -1);
+            return new StaticSlimItem(body);
+        }
+
         // Compound primitives are separate massive collision children. Their parent remains a
         // non-massive range/docking ball, otherwise its enclosing sphere would still block openings.
         var collision = body.Solid ? body.Collision : null;
@@ -309,31 +315,49 @@ internal static partial class Ballpark
 
     private static SlimItem WriteWreck(BinaryWriter writer, WreckContact wreck)
     {
-        bool fixedInSpace = CargoContainerAnchorRules.IsFixed(wreck.AnchorState);
-        WriteBallHeader(
+        WriteStationaryBall(
             writer,
             wreck.Id,
-            (byte)(fixedInSpace ? NavigationMode.Rigid : NavigationMode.Stop),
             wreck.Radius,
             wreck.Position,
+            CargoContainerAnchorRules.IsFixed(wreck.AnchorState),
+            wreck.Mass,
+            wreck.CorporationId
+        );
+        return WreckSlim(wreck);
+    }
+
+    private static void WriteStationaryBall(
+        BinaryWriter writer,
+        long id,
+        float radius,
+        SpacePosition position,
+        bool fixedInSpace,
+        double mass,
+        int corporationId
+    )
+    {
+        WriteBallHeader(
+            writer,
+            id,
+            (byte)(fixedInSpace ? NavigationMode.Rigid : NavigationMode.Stop),
+            radius,
+            position,
             (byte)(fixedInSpace ? DestinyBallFlags.Interactive : DestinyBallFlags.Free | DestinyBallFlags.Interactive)
         );
-        if (fixedInSpace)
+        if (!fixedInSpace)
         {
-            writer.Write((sbyte)-1);
-            return WreckSlim(wreck);
+            writer.Write(mass);
+            writer.Write((byte)0);
+            writer.Write(-1L);
+            writer.Write(corporationId);
+            writer.Write(-1);
+            writer.Write(0f);
+            WritePosition(writer, SpacePosition.Zero);
+            writer.Write(WreckDefinitions.StationaryAgility);
+            writer.Write(0f);
         }
-        writer.Write(wreck.Mass);
-        writer.Write((byte)0);
-        writer.Write(-1L);
-        writer.Write(wreck.CorporationId);
-        writer.Write(-1);
-        writer.Write(0f);
-        WritePosition(writer, SpacePosition.Zero);
-        writer.Write(WreckDefinitions.StationaryAgility);
-        writer.Write(0f);
         writer.Write((sbyte)-1);
-        return WreckSlim(wreck);
     }
 
     internal static WreckSlimItem WreckSlim(WreckContact wreck) => new(wreck);

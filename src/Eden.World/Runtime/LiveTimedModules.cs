@@ -1,5 +1,7 @@
 using Eden.Data.World.Fittings;
 using Eden.Data.World.Fleets;
+using Eden.Data.World.Propulsion;
+using Eden.Gameplay.Propulsion;
 
 namespace Eden.World.Runtime;
 
@@ -13,13 +15,27 @@ internal sealed class LiveTimedModules(LiveWorld owner, int? system = null)
         var modules = economy.DueModules(system, now);
         var structureTackles = economy.DueStructureTackles(system, now);
         var independentEwar = economy.DueIndependentEwar(system, now);
-        if (bursts.Length != 0 || modules.Length != 0 || independentEwar.Length != 0 || structureTackles.Length != 0)
+        var webifications = economy.DueWebifications(system, now);
+        if (
+            bursts.Length != 0
+            || modules.Length != 0
+            || independentEwar.Length != 0
+            || structureTackles.Length != 0
+            || webifications.Length != 0
+        )
         {
-            ExpireDue(now, bursts, modules, structureTackles, independentEwar);
+            ExpireDue(now, bursts, modules, structureTackles, independentEwar, webifications);
         }
     }
 
-    private void ExpireDue(long now, long[] bursts, long[] modules, long[] structureTackles, (long Module, long Target)[] independentEwar)
+    private void ExpireDue(
+        long now,
+        long[] bursts,
+        long[] modules,
+        long[] structureTackles,
+        (long Module, long Target)[] independentEwar,
+        long[] webifications
+    )
     {
         var economy = owner.Economy;
         var ships = economy.Inspect(world =>
@@ -39,11 +55,23 @@ internal sealed class LiveTimedModules(LiveWorld owner, int? system = null)
                         .Where(row => row?.TargetKind == Eden.Gameplay.Propulsion.TackleTargetKind.Ship)
                         .Select(row => (long?)row!.TargetId)
                 )
+                .Concat(
+                    webifications.Select(id =>
+                        world.Set<SavedWebification>().Find(id) is { TargetKind: TackleTargetKind.Ship } ? (long?)id : null
+                    )
+                )
                 .OfType<long>()
                 .Distinct()
                 .ToArray()
         );
         using var action = economy.Begin(new(ships: ships));
+        foreach (long id in webifications)
+        {
+            if (action.Set<SavedWebification>().Find(id) is { } web && web.ExpiresAt <= now)
+            {
+                action.Remove(web);
+            }
+        }
         foreach (long id in structureTackles)
         {
             if (action.Set<Eden.Data.World.Propulsion.WorldTackle>().Find(id) is { } tackle && tackle.ExpiresAt <= now)

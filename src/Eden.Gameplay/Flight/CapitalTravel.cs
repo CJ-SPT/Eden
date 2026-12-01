@@ -88,8 +88,11 @@ public interface IPilotCapitalTravel
     IReadOnlyList<CynosuralField> Fields(int systemId);
     IReadOnlyList<CynosuralField> FleetFields(long pilotId);
     IReadOnlyDictionary<int, int> BeaconCounts();
-    CynoDeployment Deploy(long pilotId, long shipId, IReadOnlyList<long> itemIds, SpacePosition heading);
+    CynoDeployment Deploy(long pilotId, long shipId, IReadOnlyList<long> itemIds, SpacePosition heading, long? ownerId = null);
     IReadOnlyList<StaticSpaceObject> Deployables(int systemId);
+    bool IsMobileDisruptor(long itemId);
+    void SetDisruptorAnchoring(long pilotId, long shipId, long itemId, bool anchor);
+    InventoryChange ScoopDisruptor(long pilotId, long shipId, long itemId, InventoryFlag hold);
     bool DoomsdayMovementLocked(long shipId);
     JumpPortalActivation OpenPortal(long pilotId, long shipId, CapitalJumpRequest request);
     JumpPortal? Portal(long pilotId);
@@ -105,6 +108,12 @@ public sealed record CynoDeployment(
 public sealed record CynoDeployableActivation(bool Active, long OnlineAt, long ExpiresAt, ShipHealth Health, long DamagedAt)
 {
     public long NextDecloakPingAt { get; init; }
+    public InterdictionAnchoring? InterdictionAnchoring { get; init; }
+}
+
+public sealed record InterdictionAnchoring(bool Fixed, bool? Anchoring, long StartedAt, long EndsAt)
+{
+    public double Mass { get; init; } = 1;
 }
 
 public static class CapitalTravelRules

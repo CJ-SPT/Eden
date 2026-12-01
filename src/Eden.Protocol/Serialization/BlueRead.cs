@@ -8,6 +8,11 @@ internal static class BlueRead
 
     internal static byte[] Bytes(object? value) => value as byte[] ?? throw new InvalidDataException("Expected bytes.");
 
+    internal static bool Boolean(object? value) => value is bool boolean ? boolean : throw new InvalidDataException("Expected a boolean.");
+
+    internal static long PositiveInteger(object? value) =>
+        value is long and > 0 and var integer ? integer : throw new InvalidDataException("Expected a positive integer.");
+
     internal static double Number(object? value) =>
         value switch
         {

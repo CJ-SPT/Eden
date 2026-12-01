@@ -532,6 +532,7 @@ public sealed partial class WorldDbContext(string path) : DbContext
         disruptions.Property(row => row.OscillatorEndsAt).HasDefaultValue(0L);
         disruptions.HasOne<Ship>().WithMany().HasForeignKey(row => row.ShipId).OnDelete(DeleteBehavior.Cascade);
         var interdiction = model.Entity<Eden.Data.World.Propulsion.SavedInterdictionField>().ToTable("SavedInterdictionField");
+        model.Entity<Eden.Data.World.Propulsion.SavedWebification>().ToTable("SavedWebification").HasKey(web => web.TargetId);
         interdiction.HasKey(row => row.Id);
         interdiction.HasIndex(row => row.SystemId);
         interdiction.HasIndex(row => row.ModuleId);

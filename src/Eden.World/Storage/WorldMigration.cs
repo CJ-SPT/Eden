@@ -24,7 +24,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = StructureSchema.SafetyDeliveryFlagVersion;
+    internal const int CurrentVersion = ConcordSchema.SquadVersion;
 
     public static void Open(
         WorldDbContext world,

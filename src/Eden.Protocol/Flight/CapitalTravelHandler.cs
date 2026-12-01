@@ -51,6 +51,8 @@ internal sealed partial class CapitalTravelHandler(
                 return Compress(context, args, plain);
             case ("ship", "Drop"):
                 return Drop(context, args, plain);
+            case ("ship", "Scoop" or "ScoopToFleetHangar") when args is [long disruptor, ..] && travel.IsMobileDisruptor(disruptor):
+                return ScoopDisruptor(context, args, plain, disruptor, method == "ScoopToFleetHangar");
             case ("jumpTimers", "GetTimers"):
                 return plain && args is [long id] && id == pilot.PilotId
                     ? new PilotCallResult.Success(new JumpTimerState(travel.Timers(id)))
@@ -183,7 +185,7 @@ internal sealed partial class CapitalTravelHandler(
     private PilotCallResult Drop(PilotCallContext context, object?[] args, bool plain)
     {
         var pilot = context.Pilot;
-        if (!plain || args is not [List<object?> items, var owner, bool _] || owner is not (null or 0L) && !Equals(owner, pilot.PilotId))
+        if (!plain || args is not [List<object?> items, var owner, bool _] || owner is not (null or long))
         {
             return new PilotCallResult.Failure("Choose items to launch for your pilot.");
         }
@@ -209,7 +211,7 @@ internal sealed partial class CapitalTravelHandler(
         try
         {
             flight.Checkpoint();
-            var deployment = travel.Deploy(pilot.PilotId, pilot.ShipId, ids, flight.Heading);
+            var deployment = travel.Deploy(pilot.PilotId, pilot.ShipId, ids, flight.Heading, owner as long?);
             if (deployment.Launched.Count != 0)
             {
                 SafeLogoffHandler.Cancel(context, SafeLogoffBlocker.Launching);
@@ -230,6 +232,61 @@ internal sealed partial class CapitalTravelHandler(
         catch (InvalidDataException error)
         {
             return new PilotCallResult.Failure(error.Message);
+        }
+    }
+
+    internal PilotCallResult SetDisruptorAnchoring(PilotCallContext context, long id, bool anchor)
+    {
+        if (!travel.IsMobileDisruptor(id))
+        {
+            return PilotCallResult.Unsupported;
+        }
+        try
+        {
+            CheckpointDisruptorAccess(context);
+            travel.SetDisruptorAnchoring(context.Pilot.PilotId, context.Pilot.ShipId, id, anchor);
+            context.Flight.RefreshCynos();
+            return 1;
+        }
+        catch (InvalidDataException error)
+        {
+            return new PilotCallResult.Failure(error.Message);
+        }
+    }
+
+    private PilotCallResult ScoopDisruptor(PilotCallContext context, object?[] args, bool plain, long id, bool fleet)
+    {
+        if (!plain || (args is not [long] && (fleet || args is not [long, string or byte[]])))
+        {
+            return new PilotCallResult.Failure("Choose a deployed mobile warp disruptor to scoop.");
+        }
+        try
+        {
+            CheckpointDisruptorAccess(context);
+            var pilot = context.Pilot;
+            var change = travel.ScoopDisruptor(pilot.PilotId, pilot.ShipId, id, fleet ? InventoryFlag.FleetHangar : InventoryFlag.Cargo);
+            InventoryChangesWire.NotifyItemChange(context, change, beforeFlight: true);
+            context.Flight.RefreshCynos();
+            SafeLogoffHandler.Cancel(context, SafeLogoffBlocker.CargoScooped);
+            return PilotCallResult.None;
+        }
+        catch (CargoCapacityException error)
+        {
+            return new PilotCallResult.NamedFailure("NotEnoughCargoSpace", new CargoSpaceErrorValues(error.Available, error.Required));
+        }
+        catch (InvalidDataException error)
+        {
+            return new PilotCallResult.Failure(error.Message);
+        }
+    }
+
+    private static void CheckpointDisruptorAccess(PilotCallContext context)
+    {
+        var flight = context.Flight;
+        flight.Checkpoint();
+        if (context.ControlledStructureId is not null || !flight.CanTarget || flight.PreparingWarp)
+        {
+            throw new InvalidDataException("Use your active ship outside warp to configure or scoop a mobile warp disruptor.");
         }
     }
 

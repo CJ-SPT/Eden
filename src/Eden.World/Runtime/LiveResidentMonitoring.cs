@@ -3,6 +3,7 @@ using Eden.Data.World.Combat.Npcs;
 using Eden.Data.World.Propulsion;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Propulsion;
+using Eden.World.Combat;
 using Eden.World.Runtime.Economy;
 
 namespace Eden.World.Runtime;
@@ -106,23 +107,21 @@ internal sealed partial class LiveReadModels
                 )
         );
 
-    private IReadOnlyList<ElectronicWarfareContact> ResidentPlayerEwarTarget(long target) =>
-        ReadResidentVersion(
+    private IReadOnlyList<ElectronicWarfareContact> ResidentPlayerEwarTarget(long target)
+    {
+        var contacts = ReadResidentVersion(
             _residentPlayerEwarTargets,
             target,
             () => owner.Economy.PlayerEwarTargetVersion(target),
-            world =>
-                Array.AsReadOnly(
-                    world
-                        .Set<WorldPlayerEwar>()
-                        .Where(row => row.TargetId == target)
-                        .OrderBy(row => row.ModuleId)
-                        .ThenBy(row => row.TargetId)
-                        .AsEnumerable()
-                        .Select(row => row.Contact())
-                        .ToArray()
-                )
+            world => Array.AsReadOnly(PlayerEwarStore.Active(world, target).ToArray())
         );
+        return
+            contacts.Count > 0
+            && contacts[^1] is { Module.TypeId: InterdictionRules.WebificationProbe } web
+            && web.ExpiresAt <= owner.SimulationTime
+            ? Array.AsReadOnly(contacts.Take(contacts.Count - 1).ToArray())
+            : contacts;
+    }
 
     private bool ResidentNpcMissileWork(long pilot, long now, int historySeconds) =>
         ReadResidentGuard(

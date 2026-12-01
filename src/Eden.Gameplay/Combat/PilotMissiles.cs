@@ -11,6 +11,7 @@ public enum MissileTargetKind
     Pilot,
     Structure,
     Drone,
+    MobileDisruptor,
 }
 
 public sealed record MissileAggressor(long Id, SpacePosition Position);

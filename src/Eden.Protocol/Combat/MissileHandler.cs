@@ -2,6 +2,7 @@ using Eden.Gameplay.Combat;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Market;
+using Eden.Gameplay.Propulsion;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Ammunition;
 using Eden.Protocol.Characters;
@@ -110,7 +111,10 @@ internal sealed class MissileHandler(
         if (
             target is long selected
             && targeting.IsLocked(selected)
-            && (context.Flight.FindPilotWeaponTarget(selected) is not null || context.Flight.LocalObject(selected)?.Structure is not null)
+            && (
+                context.Flight.FindPilotWeaponTarget(selected) is not null
+                || context.Flight.LocalObject(selected) is { Structure: not null } or { GroupId: InterdictionRules.MobileDisruptorGroup }
+            )
         )
         {
             locked.Add(selected);
@@ -190,6 +194,10 @@ internal sealed class MissileHandler(
             if (context.Flight.LocalObject(impact.TargetId)?.Structure is not null && structures is not null)
             {
                 context.Flight.RefreshStructures(structures.Contacts(context.Pilot.SystemId));
+            }
+            if (context.Flight.LocalObject(impact.TargetId)?.GroupId == InterdictionRules.MobileDisruptorGroup)
+            {
+                context.Flight.RefreshCynos();
             }
             if (impact.Reward is { } reward)
             {
