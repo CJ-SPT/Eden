@@ -379,10 +379,9 @@ internal sealed partial class PilotMiningStore
             );
         }
         asteroid.Quantity -= (long)extracted + collected.Residue;
-        IReadOnlyList<(Guid GoalId, ulong NewProgress, bool Completed)> goalProgress = [];
         if (extracted + bonus > 0)
         {
-            goalProgress = CorporationMiningGoalProgress.Record(
+            CorporationMiningGoalProgress.Record(
                 world,
                 pilot.Id,
                 pilot.CorporationId,
@@ -444,8 +443,7 @@ internal sealed partial class PilotMiningStore
             depleted,
             collected.CargoFull,
             crystalState,
-            new(capacity, capacity - available + (extracted + bonus) * oreVolume),
-            goalProgress.Select(gp => (gp.GoalId, gp.NewProgress)).ToArray()
+            new(capacity, capacity - available + (extracted + bonus) * oreVolume)
         );
     }
 

@@ -22,15 +22,3 @@ internal sealed record OreMined(MiningYield Yield, long AsteroidId, long ModuleI
             },
         ];
 }
-
-internal sealed record GoalProgressChanged(Guid GoalId, ulong NewProgress) : PilotNotification("OnGoalProgressAdded")
-{
-    public override object?[] Arguments =>
-        [
-            new Dictionary<string, object?>
-            {
-                ["goalId"] = GoalId.ToString(),
-                ["progress"] = NewProgress,
-            },
-        ];
-}
