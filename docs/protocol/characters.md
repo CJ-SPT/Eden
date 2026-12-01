@@ -13,6 +13,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Legacy owner and solar-system lookups](#legacy-owner-and-solar-system-lookups)
 - [Own appearance and QA account name](#own-appearance-and-qa-account-name)
 - [Post-creation character appearance](#post-creation-character-appearance)
+- [Prepared catalog for appearance saves, December 1, 2026](#prepared-catalog-for-appearance-saves-december-1-2026)
 - [Fitting skill requirements](#fitting-skill-requirements)
 - [Pinned achievement rewards and account license gateway reads](#pinned-achievement-rewards-and-account-license-gateway-reads)
 - [Unclaimed achievement-reward read, November 29, 2026](#unclaimed-achievement-reward-read-november-29-2026)
@@ -140,6 +141,15 @@ Not performed; agent client testing is disabled.
 
 In the docked customization screen, save a different portrait and cosmetic changes. Activate a body resculpt certificate,
 decline the offer once, then select the full editor and confirm the saved body and portrait after reconnecting.
+
+### Prepared catalog for appearance saves, December 1, 2026
+
+Docked cosmetic and resculpt saves resolve apparel and backdrop ownership through the prepared catalog. The runtime now
+loads `client/character_resources` and `client/character_portraitresources`, which are already present in the pinned
+build 3662168 catalog. `NativeAppearanceSavesPreserveCosmeticRestrictionsAndSpendOneDurableResculpt` passed with the
+prepared catalog, covering both ownership errors, successful saves and checkpoint reopen. The catalog setup policy suite
+checks that runtime preparation covers generated source lookups.
+[Pinned catalog source manifest](../../tools/catalog/build-3662168.json)
 
 ## Fitting skill requirements
 

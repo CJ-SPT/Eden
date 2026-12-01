@@ -9,12 +9,15 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools/catalog"))
 from build import publish
 from generate_models import Emitter, Shape, generate
-from runtime_policy import scan_code, violations
+from runtime_policy import ROOT, runtime_source_violations, scan_code, violations
 
 
 class CatalogAccessPolicyTests(unittest.TestCase):
     def test_features_use_shared_catalog_boundary(self):
         self.assertEqual([], violations())
+
+    def test_feature_sources_are_prepared_for_runtime(self):
+        self.assertEqual([], runtime_source_violations(ROOT))
 
     def test_direct_reads_are_rejected_and_explicit_boundaries_remain_available(self):
         path = "src/Eden.World/Inventory/Example.cs"

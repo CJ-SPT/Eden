@@ -49,6 +49,7 @@ public sealed class StructureServiceTests
             );
             TestCatalog.SetSystemSecurity(catalog, pilot.SystemId, 0.5);
         }
+        database.Catalog.PrepareRuntime();
         using LiveWorld live = new(database, TimeProvider.System, _ => { });
         var station = pilot.Home.Position;
         db.Store.SetPosition(pilot.ShipId, station, pilot.SystemId);
@@ -106,6 +107,7 @@ public sealed class StructureServiceTests
                 """
             );
         }
+        database.Catalog.PrepareRuntime();
         Assert.Contains("does not provide", Assert.IsType<PilotCallResult.Failure>(CheckFitting()).Message);
 
         PilotCallResult CheckFitting() =>

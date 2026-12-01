@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Chat certificate required for launch, December 1, 2026](#chat-certificate-required-for-launch-december-1-2026)
 - [Help and Rookie Help chat](#help-and-rookie-help-chat)
 - [Chat invitation declines](#chat-invitation-declines)
 - [Logout session role-mask clearing, November 29, 2026](#logout-session-role-mask-clearing-november-29-2026)
@@ -41,6 +42,23 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Persistent personal EVE Mail](#persistent-personal-eve-mail)
 - [Station guests, November 4, 2026](#station-guests-november-4-2026)
 
+
+## Chat certificate required for launch, December 1, 2026
+
+Build 3662168 `xmpp/xmppConnection.pyj` lines 67 and 533 open TCP port 5222 and use direct TLS with the
+packaged certifi bundle. `xmppchatclient/xmppchatsvc.pyj` lines 286 and 322 can display the same chat failure
+after a TCP or TLS error. The pinned `code.ccp` archive has SHA-256 prefix `37fb2af4fa0e`. EVE.js 261108.1
+`xmppChatMgrService.js` (SHA-256 prefix `9d976fd0b8ae`) corroborates the separate XMPP realm and socket destination.
+
+The launch-ticket API previously signed the original bundle when a launcher omitted the prospective chat bundle hash.
+A fresh prepared copy could enter the game without the server's trust root. When chat certificate metadata is present,
+launch now returns HTTP 409 `client_update_required` for a missing hash or the pinned original hash. Current launchers
+send the updated hash and install the certificate before running the client.
+[Launcher hosting and chat trust](../launcher.md#native-chat-trust)
+
+`ChatEnabledLaunchRequiresAnUpdatedCertificateBundle` passed. The pinned-manifest test also passed with the stock
+certifi bundle and an Eden root added in a temporary copy. The combined docking, appearance, launcher, chat and catalog
+test run passed 215 cases in 1 minute 7 seconds. The original report did not include the launcher revision or TLS error.
 
 ## Help and Rookie Help chat
 

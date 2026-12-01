@@ -54,7 +54,7 @@ Pass `--config C:\Eden\server.json` to the server, optionally alongside `--world
 }
 ```
 
-Supply a PFX password through `EDEN_CERTIFICATE_PASSWORD` if needed. Certificate subject alternative names must match the advertised API/gateway host. Configure the host/network to allow the three selected ports. Enter `https://eden.example.com:26002` in the launcher.
+Supply a PFX password through `EDEN_CERTIFICATE_PASSWORD` if needed. Certificate subject alternative names must match the advertised API/gateway host. Allow the game, gateway, launcher API and native chat ports through the host firewall. Enter `https://eden.example.com:26002` in the launcher.
 
 For a private CA, select its public certificate in the launcher server profile. Existing setups can still use `EDEN_LAUNCHER_CA_FILE`.
 Hostname, chain, validity and server-authentication verification remain required. The launcher relays the native client's cleartext
@@ -114,6 +114,11 @@ roster and progress remain attached to the same account. A host operator can res
 The server also listens on direct-TLS TCP **5222**, fixed by client build 3662168. Keep this port distinct from the configured game, gateway and API ports and expose it on remote hosts. The API server descriptor adds optional `ChatCertificatePem`; the companion launcher installs that public root only into the prepared client's `tq/bin64/packages/certifi/cacert.pem`. Existing certificate roots are preserved, repeated launches do not duplicate the root, and servers without the metadata remain compatible. The chat private key stays in `chat-tls.pfx` beside the world save. Keep that file private and out of version control. No OS trust-store installation or TLS-disable option is required.
 
 Because this certificate bundle is manifest-covered, the launcher sends its prospective SHA-256 with each launch request. The server signs that one updated file entry; every other build fingerprint stays fixed. Both Play and launch groups verify the matching signed manifest before changing files or starting the client. Update/restart both components together. A prepared copy affected by the earlier chat trust bug is repaired on its next corrected launch.
+
+When the server advertises a chat certificate, a launch request needs the updated bundle hash. If Play prompts you to update
+Eden Launcher, install the current launcher and press **Play** again. If the game still reports a chat connection failure,
+check for `Chat listening on <address>:5222 (TLS)` and `Chat TLS negotiation failed` in the server console. Remote clients
+contact the host in `GameAddress` on TCP 5222.
 
 Hosting options MaximumActiveSessions, MaximumPendingLogins and MaximumPendingLoginsPerAddress default to 8, 16 and 4. All must be positive, and the per-address allowance must not exceed the global pending allowance. Loopback may use every pending slot. Incomplete native frames and native/chat writes expire after 30 seconds; an idle authenticated reader has no silence deadline.
 

@@ -71,6 +71,17 @@ authoritative application, repair operation and high-security boundaries, and th
 
 **Optional maintainer checks.** Dock with negative standing that rounds to −0.05 in Pochven and open the fitting and repair shops.
 
+### Prepared NPC station standings — December 1, 2026
+
+The startup catalog now loads `client/stationstandingsrestrictions` so NPC docking access, docking, fitting and repair can
+look up the station owner and faction in the prepared runtime. The installed build **3662168** catalog already contains an
+empty owner record and a Triglavian Collective record with the −0.05 thresholds for services **13**, **17** and **22**.
+The pinned FSD source has SHA-256 prefix `f613d2df00c0`. EVE.js **261108.1** corroborates those thresholds in
+`tools/DatabaseCreator/staticTables/stationStandingsRestrictions/data.json` (SHA-256 prefix `b900fef502e0`).
+
+`NativeNpcDockingAndRepairUseTheCatalogFactionStandingBoundary` passed with the prepared runtime, covering resident docking,
+fitting and repair checks on either side of the rounded boundary.
+
 ## Corporation calendar events for moon extractions
 
 The refinery scheduler's **Add to Calendar** checkbox creates a corporation event at the exact time the moon chunk

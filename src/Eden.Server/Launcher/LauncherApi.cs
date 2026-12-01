@@ -189,7 +189,7 @@ internal static class LauncherApi
                     {
                         throw new LauncherException("unsupported_build", "This server requires client build 3662168.");
                     }
-                    var (accounts, identity, _, skillPublisher, mods) = readiness.RequireWorld();
+                    var (accounts, identity, chatCertificatePem, skillPublisher, mods) = readiness.RequireWorld();
                     var set = mods?.ActiveSet;
                     var package = set is null
                         ? skillPublisher?.Status().Active
@@ -207,6 +207,20 @@ internal static class LauncherApi
                         );
                     }
                     accounts.AuthorizeAccess(Access(context));
+                    if (
+                        chatCertificatePem is not null
+                        && (
+                            request.ChatBundleSha256 is null
+                            || ClientManifest.OriginalChatHash.Equals(request.ChatBundleSha256, StringComparison.OrdinalIgnoreCase)
+                        )
+                    )
+                    {
+                        throw new LauncherException(
+                            "client_update_required",
+                            "Update Eden Launcher and press Play again to install this server's chat certificate.",
+                            409
+                        );
+                    }
                     byte[] manifest = identity.SignManifest(request.ManifestPrefix, request.ChatBundleSha256, package?.CodeSha256);
                     var (ticket, expiresAt) = await accounts.IssueTicketAsync(Access(context), context.RequestAborted);
                     return new LaunchReply(ticket, expiresAt, Convert.ToBase64String(manifest));
