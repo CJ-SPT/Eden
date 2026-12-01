@@ -50,6 +50,7 @@ internal static class CorporationGoalRequests
                 Api + "GetInactiveRequest" => ReadInactive(payload, owner, goals),
                 Api + "GetMineWithRewardsRequest" => ReadMineWithRewards(payload),
                 Api + "GetContributorSummariesForGoalRequest" => ReadContributorSummaries(payload),
+                Api + "GetMyContributorSummaryForGoalRequest" => ReadMyContributorSummary(payload, owner, goals),
                 GoalApi + "CreateRequest" => Create(payload, owner, goals, clock),
                 GoalApi + "GetRequest" => ReadGoal(payload, owner, goals),
                 GoalApi + "GetAllRequest" => ReadAllStates(payload, owner, goals),
@@ -86,6 +87,7 @@ internal static class CorporationGoalRequests
                 or Api + "GetInactiveRequest"
                 or Api + "GetMineWithRewardsRequest"
                 or Api + "GetContributorSummariesForGoalRequest"
+                or Api + "GetMyContributorSummaryForGoalRequest"
                 or GoalApi + "CreateRequest"
                 or GoalApi + "GetRequest"
                 or GoalApi + "GetAllRequest"
@@ -150,6 +152,30 @@ internal static class CorporationGoalRequests
     {
         _ = CorporationGoalTypes.GetContributorSummariesForGoalRequest.Parser.ParseFrom(payload);
         return new(HttpStatusCode.OK, new CorporationGoalTypes.GetContributorSummariesForGoalResponse());
+    }
+
+    private static GatewayReply ReadMyContributorSummary(
+        ByteString payload,
+        CorporationGoalOwner owner,
+        ICorporationGoals goals
+    )
+    {
+        var request = CorporationGoalTypes.GetMyContributorSummaryForGoalRequest.Parser.ParseFrom(payload);
+        Guid goalId = ReadId(request.Goal);
+        CorporationGoal goal = goals.Read(owner, goalId);
+        ulong progress = goal.Contributors is { } contributors && contributors.TryGetValue(owner.PilotId, out ulong amount)
+            ? amount
+            : 0;
+        var response = new CorporationGoalTypes.GetMyContributorSummaryForGoalResponse
+        {
+            Summary = new GoalTypes.ContributorSummary
+            {
+                Contributor = new() { Sequential = checked((uint)owner.PilotId) },
+                Progress = progress,
+                Goal = WriteId(goalId),
+            },
+        };
+        return new(HttpStatusCode.OK, response);
     }
 
     private static GatewayReply Create(ByteString payload, CorporationGoalOwner owner, ICorporationGoals goals, TimeProvider clock)

@@ -51,4 +51,15 @@ message GetContributorSummariesForGoalRequest {
   eve_public.Page page = 2;
 }
 
-message GetContributorSummariesForGoalResponse {}
+message GetContributorSummariesForGoalResponse {
+  repeated eve_public.goal.ContributorSummary summaries = 1;
+  eve_public.NextPage next_page = 2;
+}
+
+message GetMyContributorSummaryForGoalRequest {
+  eve_public.goal.Identifier goal = 1;
+}
+
+message GetMyContributorSummaryForGoalResponse {
+  eve_public.goal.ContributorSummary summary = 1;
+}
