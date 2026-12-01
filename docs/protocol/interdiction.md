@@ -54,8 +54,9 @@ identifies AGPL-3.0-only licensing; Eden's implementation is independently autho
 2. HIC generator: moving fields, focused disruption/scrambling scripts, assistance restrictions and native cycle controls.
 3. Nullifiers: eligible fitting, online penalties, paid immunity windows, cooldowns and bubble-only protection.
 
-Anchored mobile deployables, stasis-web probes, capital jump/cyno systems and unrelated specialist modules remain separate
-work. Native rendering and interaction are unverified until maintainer acceptance.
+The later [mobile deployables and stasis probes](#mobile-warp-disruptors-and-stasis-webification-probes) milestone expands
+this launch path. Capital travel has its own [protocol record](capital-logistics.md). Native rendering and interaction
+are unverified until maintainer acceptance.
 
 **Automated validation:** Tool/solution restore, solution build, 438 affected .NET tests, both Python policy suites
 (8 catalog and 9 formatting cases) and formatting verification passed in **268.11 seconds**. The affected filter was
@@ -286,3 +287,51 @@ FullyQualifiedName~Eden.Protocol.Tests.Propulsion.HicInterdictionTests.|FullyQua
 **Live acceptance.** Not performed; agent client testing is disabled.
 
 **Optional maintainer checks.** Watch two consecutive bubble cycles from both clients and verify the bubble drops after deactivation.
+
+## Mobile warp disruptors and stasis webification probes
+
+Build 3662168 publishes nine mobile warp disruptors in group 361. A pilot can launch one unit from a cargo stack for
+the pilot or their corporation through bound `ship.Drop`. The deployed item starts free. The owning pilot or a member
+of the owning corporation can anchor or lift it within 5 km using `dogmaIM.Activate(itemID, effectID)` with numeric
+effects 649 and 650. Both transitions use the type's `anchoringDelay`. `ship.Scoop` and `ship.ScoopToFleetHangar`
+check range, hold capacity and loot rights before transferring a free item back to inventory. The resident action
+commits the transfer, world identity and exact deadlines together.
+
+| Cohort | Types | Small, medium and large range | Small, medium and large anchor or lift | Decay after launch |
+| --- | --- | --- | --- | --- |
+| Tech I | 12198, 12199, 12200 | 5, 11.5, 26.5 km | 120, 240, 480 s | 2 days |
+| Tech II | 26892, 26890, 26888 | 7.5, 17.5, 40 km | 60, 120, 240 s | 7 days |
+| Syndicate | 28774, 28772, 28770 | 7.5, 17.5, 40 km | 60, 120, 240 s | 14 days |
+
+Anchor completion adds the same warp-departure, catch, drag and jump-blocking volume as the other supported bubbles.
+Lift completion, decay or destruction removes it at the authoritative boundary. Active bubbles survive owner departure
+and checkpoint reopen. Turrets, missiles, bombs and smartbombs settle damage against the deployable's catalog defenses.
+Eden uses the EVE.js 2.5 km deployment offset and the pinned catalog's skill requirements, radii and decay durations.
+The EVE.js snapshot and hashes appear under [References and pinned client](#references-and-pinned-client).
+[EVE University mobile structures](https://wiki.eveuniversity.org/Mobile_structures)
+
+The Stasis Webification Probe (56748, charge group 4088) consumes one round from the existing 15 m³ launcher magazine.
+Its 3 m³ volume permits five rounds. The pinned profile gives it a two-second fuse and a 15 km pulse. The pulse applies
+a −20% maximum-velocity modifier for 30 seconds to eligible ships in the radius at detonation, including the launcher
+if it remains inside the radius. Stasis webifier resistance modifies the result. Successive hits refresh one effect per
+target, and normal warp admission is unaffected. Bombs and smartbombs can destroy the probe before the fuse. Probe and
+effect state survive launcher removal and checkpoint projection. Warp disruption probes keep their existing mechanics.
+[CCP patch 19.01](https://www.eveonline.com/news/view/patch-notes-version-19-01)
+[CCP patch 22.02](https://www.eveonline.com/news/view/patch-notes-version-22-02)
+
+The pinned `itemCheckers.pyj` and `menusvc.pyj` identify `Drop`, `Scoop`, and `AnchorObject` for the two effect IDs.
+`MobileWarpDisruptor.Assemble` reads the native free flag and catalog radius. The local contact uses Free/Stop before
+anchoring and Rigid afterward. The native `AnchorDrop` and `AnchorLift` effects drive the forcefield colors, and
+`SetBallFree` updates the existing ball for observers at the transition. `repository.pyj` maps group 4088 to `ScannerProbe`.
+Its `Assemble` reads a nullable `warpDisruptionStartTime`, and its `Explode` callback publishes the detonation event.
+Eden sends Python `None` for the stasis probe's warp-disruption timestamp and uses a terminal ball removal on fuse expiry.
+
+**Automated validation.** The five focused cases in `InterdictionDeployableTests` and
+`InterdictionTests.SmartbombDestroysProbe` passed (16.85 s build, 20 s test runner). They cover mobile anchoring, missile
+destruction, range-state boundaries, scoop, checkpoint reopen, stasis damage, refresh, exact expiry and warmed reads.
+`MobileDisruptorProtocolTests.NativeAnchoringChangesTheBallInPlaceAndReplaysForNewObservers` passed both cases (11.63 s).
+The inert pinned client suite passed the added `AnchorDrop` and `AnchorLift` forcefield transitions.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Deploy and recover a corporation disruptor. Observe a stasis detonation and the victim speed indicator.

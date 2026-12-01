@@ -3,6 +3,7 @@ using Eden.Data.Catalog;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Content;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Propulsion;
 using Eden.Gameplay.Ships;
 using Eden.Gameplay.Thermal;
 using Eden.Protocol.Tests.Fixtures;
@@ -54,6 +55,18 @@ public sealed class ShipContentCoverageTests
         Assert.Equal(ShipContentAudit.Serialize(report), ShipContentAudit.Serialize(ShipContentAudit.Read(catalog)));
 
         ShipContentCoverageEntry Entry(int id) => Assert.Single(report.Entries, entry => entry.TypeId == id);
+    }
+
+    [Fact]
+    public void StasisWebificationProbeIsAdmittedByTheProductionChargeClassifier()
+    {
+        using CatalogFixture fixture = new();
+        PassiveCatalogFixture.LoadInterdiction(fixture.Path);
+        using CatalogDbContext catalog = new(fixture.Path);
+        var probe = Assert.Single(ShipContentAudit.Read(catalog).Entries, entry => entry.TypeId == InterdictionRules.WebificationProbe);
+        Assert.True(probe.Admitted);
+        Assert.Equal(ContentSupportState.Complete, probe.State);
+        Assert.Contains(probe.Checks, check => check.Operation == ContentOperation.ChargeLoading && check.Implemented);
     }
 
     [Fact]

@@ -23,6 +23,7 @@ using Eden.World.Combat.Weapons;
 using Eden.World.Docking;
 using Eden.World.FactionWarfare;
 using Eden.World.Fittings;
+using Eden.World.Flight;
 using Eden.World.Inventory;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
@@ -272,6 +273,8 @@ internal sealed partial class PilotMissileStore(
         }
         var npc = targetId is long id ? world.Set<WorldNpc>().Find(id) : null;
         var structure = targetId is long selectedStructure ? StructureCombatTargets.Find(world, selectedStructure) : null;
+        var disruptor =
+            !automatic && targetId is long mobile ? PilotCapitalTravelStore.MobileDisruptorTarget(world, mobile, systemId, now) : null;
         Pilot? victim = null;
         AggressionDecision? aggression = null;
         MissileTarget target;
@@ -307,6 +310,11 @@ internal sealed partial class PilotMissileStore(
             }
             targetType = catalog.RequireItem(structure.TypeId);
             target = new(StructureCombatTargets.Position(structure), SpacePosition.Zero, (float)(targetType.Radius ?? 0));
+        }
+        else if (disruptor is not null)
+        {
+            targetType = catalog.RequireItem(disruptor.TypeId);
+            target = new(PilotCapitalTravelStore.MobilePosition(disruptor), SpacePosition.Zero, (float)(targetType.Radius ?? 0));
         }
         else
         {
@@ -372,6 +380,7 @@ internal sealed partial class PilotMissileStore(
                     TargetId = targetId!.Value,
                     TargetKind =
                         structure is not null ? MissileTargetKind.Structure
+                        : disruptor is not null ? MissileTargetKind.MobileDisruptor
                         : victim is null ? MissileTargetKind.Npc
                         : MissileTargetKind.Pilot,
                     TargetRadius = target.Radius,
@@ -403,6 +412,10 @@ internal sealed partial class PilotMissileStore(
             else if (structure is not null)
             {
                 StructureCombatTargets.Aggress(world, pilotId, structure.Id, systemId, now, cooldown.ReadyAt);
+            }
+            else if (disruptor is not null)
+            {
+                CrimewatchPersistence.PersonalDeployable(world, catalog, pilot, disruptor.PilotId, systemId, now, cooldown.ReadyAt);
             }
             else
             {
@@ -486,6 +499,13 @@ internal sealed partial class PilotMissileStore(
                 observedAt = drone.UpdatedAt;
                 target = new(new(drone.X, drone.Y, drone.Z), new(drone.VelocityX, drone.VelocityY, drone.VelocityZ), row.TargetRadius);
             }
+            if (
+                row.TargetKind == MissileTargetKind.MobileDisruptor
+                && PilotCapitalTravelStore.MobileDisruptorTarget(world, row.TargetId, systemId, now) is { } disruptor
+            )
+            {
+                target = new(PilotCapitalTravelStore.MobilePosition(disruptor), SpacePosition.Zero, row.TargetRadius);
+            }
             return MissileMotionHistory.Step(world, row, payload, target, observedAt);
         }
 
@@ -524,6 +544,14 @@ internal sealed partial class PilotMissileStore(
             if (row.Status == MissileFlightStatus.Impact && droneTarget is not null)
             {
                 ApplyDroneImpact(world, catalog, row, payload, droneTarget, time);
+            }
+            if (
+                row.Status == MissileFlightStatus.Impact
+                && row.TargetKind == MissileTargetKind.MobileDisruptor
+                && PilotCapitalTravelStore.MobileDisruptorTarget(world, row.TargetId, systemId, time) is { } disruptor
+            )
+            {
+                ApplyDisruptorImpact(world, catalog, row, payload, disruptor, time);
             }
             if (row.Status == MissileFlightStatus.Impact && row.TargetKind == MissileTargetKind.Pilot)
             {

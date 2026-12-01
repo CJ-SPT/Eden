@@ -59,19 +59,18 @@ internal sealed partial class AreaWeaponStore
         int system,
         long now,
         Func<SpacePosition, double, bool>? intersects = null,
-        bool shipsOnly = false
+        bool shipsOnly = false,
+        bool includeDrones = true,
+        IEnumerable<Pilot>? pilotCandidates = null
     )
     {
         List<Target> targets = [];
         foreach (
-            var pilot in world
-                .Pilots.Where(p => p.ActiveShip.Position != null)
-                .AsEnumerable()
-                .Where(p =>
-                    CrimewatchPersistence.System(catalog, p.ActiveShip) == system
-                    && !world.TetherProtected(p.ActiveShipId, now)
-                    && !presence.IsAreaProtected(system, p.ActiveShipId)
-                )
+            var pilot in (pilotCandidates ?? world.Pilots.Where(p => p.ActiveShip.Position != null).AsEnumerable()).Where(p =>
+                CrimewatchPersistence.System(catalog, p.ActiveShip) == system
+                && !world.TetherProtected(p.ActiveShipId, now)
+                && !presence.IsAreaProtected(system, p.ActiveShipId)
+            )
         )
         {
             if (
@@ -116,6 +115,10 @@ internal sealed partial class AreaWeaponStore
                     )
                 );
             }
+        }
+        if (!includeDrones)
+        {
+            return targets.OrderBy(target => target.Id).ToArray();
         }
         foreach (var drone in world.Filter<WorldDrone>(row => row.SystemId == system))
         {
@@ -253,7 +256,7 @@ internal sealed partial class AreaWeaponStore
         {
             return;
         }
-        if (!Live.Economy.HasAreaWeapons(systemId))
+        if (!Live.Economy.HasAreaWeapons(systemId) && !Live.Economy.HasWebificationProbes(systemId))
         {
             return;
         }
@@ -263,6 +266,7 @@ internal sealed partial class AreaWeaponStore
                     .Filter<SavedAreaWeapon>(row => row.SystemId == systemId)
                     .AsEnumerable()
                     .Any(row => row.ResolvesAt <= now || row.Flight() is { Active: true, Module.Kind: AreaWeaponKind.Projector })
+                || Live.Economy.HasWebificationProbes(systemId) && DueWebificationProbes(world, systemId, now).Any()
             )
         )
         {
@@ -352,6 +356,10 @@ internal sealed partial class AreaWeaponStore
                     row.Save(active);
                 }
             }
+        }
+        if (Live.Economy.HasWebificationProbes(systemId))
+        {
+            SettleWebificationProbes(world, catalog, systemId, now);
         }
         transaction.Commit();
         foreach (var (ship, position) in displacements)

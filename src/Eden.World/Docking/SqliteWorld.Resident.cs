@@ -121,6 +121,10 @@ public sealed partial class SqliteWorld
             if (world is EconomyTransaction)
             {
                 Eden.World.Fleets.CommandBurstStore.Clear(world, shipId);
+                if (world.Set<Eden.Data.World.Propulsion.SavedWebification>().Find(shipId) is { } web)
+                {
+                    world.Remove(web);
+                }
             }
         }
         if (saved is not null && systemId is int nextSystem && saved.SystemId != nextSystem)

@@ -1966,6 +1966,34 @@
       ]
     },
     {
+      "id": 11584,
+      "name": "Anchoring",
+      "groupId": 1545,
+      "groupName": "Structure Management",
+      "categoryId": 16,
+      "mass": 0.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 180,
+          "value": 166.0
+        },
+        {
+          "id": 181,
+          "value": 164.0
+        },
+        {
+          "id": 275,
+          "value": 3.0
+        },
+        {
+          "id": 280,
+          "value": 0.0
+        }
+      ]
+    },
+    {
       "id": 12013,
       "name": "Broadsword",
       "groupId": 894,
@@ -2481,6 +2509,234 @@
         },
         {
           "id": 1047,
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "id": 12198,
+      "name": "Mobile Small Warp Disruptor I",
+      "groupId": 361,
+      "groupName": "Mobile Warp Disruptor",
+      "categoryId": 22,
+      "mass": 0.0,
+      "radius": 70.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 7000.0
+        },
+        {
+          "id": 103,
+          "value": 5000.0
+        },
+        {
+          "id": 182,
+          "value": 11584.0
+        },
+        {
+          "id": 183,
+          "value": 3435.0
+        },
+        {
+          "id": 209,
+          "value": 12.0
+        },
+        {
+          "id": 263,
+          "value": 2500.0
+        },
+        {
+          "id": 265,
+          "value": 2500.0
+        },
+        {
+          "id": 277,
+          "value": 2.0
+        },
+        {
+          "id": 278,
+          "value": 3.0
+        },
+        {
+          "id": 422,
+          "value": 1.0
+        },
+        {
+          "id": 479,
+          "value": 500000.0
+        },
+        {
+          "id": 552,
+          "value": 50.0
+        },
+        {
+          "id": 556,
+          "value": 120000.0
+        },
+        {
+          "id": 633,
+          "value": 0.0
+        },
+        {
+          "id": 1074,
+          "value": 1.0
+        },
+        {
+          "id": 5561,
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "id": 12199,
+      "name": "Mobile Medium Warp Disruptor I",
+      "groupId": 361,
+      "groupName": "Mobile Warp Disruptor",
+      "categoryId": 22,
+      "mass": 0.0,
+      "radius": 70.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 30000.0
+        },
+        {
+          "id": 103,
+          "value": 11500.0
+        },
+        {
+          "id": 182,
+          "value": 11584.0
+        },
+        {
+          "id": 183,
+          "value": 3435.0
+        },
+        {
+          "id": 209,
+          "value": 14.0
+        },
+        {
+          "id": 263,
+          "value": 10000.0
+        },
+        {
+          "id": 265,
+          "value": 10000.0
+        },
+        {
+          "id": 277,
+          "value": 3.0
+        },
+        {
+          "id": 278,
+          "value": 4.0
+        },
+        {
+          "id": 422,
+          "value": 1.0
+        },
+        {
+          "id": 479,
+          "value": 1000000.0
+        },
+        {
+          "id": 552,
+          "value": 150.0
+        },
+        {
+          "id": 556,
+          "value": 240000.0
+        },
+        {
+          "id": 633,
+          "value": 0.0
+        },
+        {
+          "id": 1074,
+          "value": 1.0
+        },
+        {
+          "id": 5561,
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "id": 12200,
+      "name": "Mobile Large Warp Disruptor I",
+      "groupId": 361,
+      "groupName": "Mobile Warp Disruptor",
+      "categoryId": 22,
+      "mass": 0.0,
+      "radius": 70.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 120000.0
+        },
+        {
+          "id": 103,
+          "value": 26500.0
+        },
+        {
+          "id": 182,
+          "value": 11584.0
+        },
+        {
+          "id": 183,
+          "value": 3435.0
+        },
+        {
+          "id": 209,
+          "value": 25.0
+        },
+        {
+          "id": 263,
+          "value": 40000.0
+        },
+        {
+          "id": 265,
+          "value": 40000.0
+        },
+        {
+          "id": 277,
+          "value": 4.0
+        },
+        {
+          "id": 278,
+          "value": 5.0
+        },
+        {
+          "id": 422,
+          "value": 1.0
+        },
+        {
+          "id": 479,
+          "value": 3000000.0
+        },
+        {
+          "id": 552,
+          "value": 450.0
+        },
+        {
+          "id": 556,
+          "value": 480000.0
+        },
+        {
+          "id": 633,
+          "value": 0.0
+        },
+        {
+          "id": 1074,
+          "value": 1.0
+        },
+        {
+          "id": 5561,
           "value": 1.0
         }
       ]
@@ -3062,6 +3318,234 @@
       ]
     },
     {
+      "id": 26888,
+      "name": "Mobile Large Warp Disruptor II",
+      "groupId": 361,
+      "groupName": "Mobile Warp Disruptor",
+      "categoryId": 22,
+      "mass": 0.0,
+      "radius": 70.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 144000.0
+        },
+        {
+          "id": 103,
+          "value": 40000.0
+        },
+        {
+          "id": 182,
+          "value": 11584.0
+        },
+        {
+          "id": 183,
+          "value": 3435.0
+        },
+        {
+          "id": 209,
+          "value": 32.0
+        },
+        {
+          "id": 263,
+          "value": 60000.0
+        },
+        {
+          "id": 265,
+          "value": 60000.0
+        },
+        {
+          "id": 277,
+          "value": 5.0
+        },
+        {
+          "id": 278,
+          "value": 5.0
+        },
+        {
+          "id": 422,
+          "value": 2.0
+        },
+        {
+          "id": 479,
+          "value": 3000000.0
+        },
+        {
+          "id": 552,
+          "value": 450.0
+        },
+        {
+          "id": 556,
+          "value": 240000.0
+        },
+        {
+          "id": 633,
+          "value": 5.0
+        },
+        {
+          "id": 1074,
+          "value": 1.0
+        },
+        {
+          "id": 5561,
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "id": 26890,
+      "name": "Mobile Medium Warp Disruptor II",
+      "groupId": 361,
+      "groupName": "Mobile Warp Disruptor",
+      "categoryId": 22,
+      "mass": 0.0,
+      "radius": 70.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 36000.0
+        },
+        {
+          "id": 103,
+          "value": 17500.0
+        },
+        {
+          "id": 182,
+          "value": 11584.0
+        },
+        {
+          "id": 183,
+          "value": 3435.0
+        },
+        {
+          "id": 209,
+          "value": 17.0
+        },
+        {
+          "id": 263,
+          "value": 15000.0
+        },
+        {
+          "id": 265,
+          "value": 15000.0
+        },
+        {
+          "id": 277,
+          "value": 4.0
+        },
+        {
+          "id": 278,
+          "value": 5.0
+        },
+        {
+          "id": 422,
+          "value": 2.0
+        },
+        {
+          "id": 479,
+          "value": 1000000.0
+        },
+        {
+          "id": 552,
+          "value": 150.0
+        },
+        {
+          "id": 556,
+          "value": 120000.0
+        },
+        {
+          "id": 633,
+          "value": 5.0
+        },
+        {
+          "id": 1074,
+          "value": 1.0
+        },
+        {
+          "id": 5561,
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "id": 26892,
+      "name": "Mobile Small Warp Disruptor II",
+      "groupId": 361,
+      "groupName": "Mobile Warp Disruptor",
+      "categoryId": 22,
+      "mass": 0.0,
+      "radius": 70.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 8400.0
+        },
+        {
+          "id": 103,
+          "value": 7500.0
+        },
+        {
+          "id": 182,
+          "value": 11584.0
+        },
+        {
+          "id": 183,
+          "value": 3435.0
+        },
+        {
+          "id": 209,
+          "value": 8.0
+        },
+        {
+          "id": 263,
+          "value": 3750.0
+        },
+        {
+          "id": 265,
+          "value": 3750.0
+        },
+        {
+          "id": 277,
+          "value": 3.0
+        },
+        {
+          "id": 278,
+          "value": 5.0
+        },
+        {
+          "id": 422,
+          "value": 2.0
+        },
+        {
+          "id": 479,
+          "value": 500000.0
+        },
+        {
+          "id": 552,
+          "value": 50.0
+        },
+        {
+          "id": 556,
+          "value": 60000.0
+        },
+        {
+          "id": 633,
+          "value": 5.0
+        },
+        {
+          "id": 1074,
+          "value": 1.0
+        },
+        {
+          "id": 5561,
+          "value": 1.0
+        }
+      ]
+    },
+    {
       "id": 28609,
       "name": "Heavy Interdiction Cruisers",
       "groupId": 257,
@@ -3253,6 +3737,246 @@
         },
         {
           "id": 5599,
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "id": 28770,
+      "name": "Syndicate Mobile Large Warp Disruptor",
+      "groupId": 361,
+      "groupName": "Mobile Warp Disruptor",
+      "categoryId": 22,
+      "mass": 0.0,
+      "radius": 70.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 300000.0
+        },
+        {
+          "id": 103,
+          "value": 40000.0
+        },
+        {
+          "id": 182,
+          "value": 11584.0
+        },
+        {
+          "id": 183,
+          "value": 3435.0
+        },
+        {
+          "id": 209,
+          "value": 25.0
+        },
+        {
+          "id": 263,
+          "value": 100000.0
+        },
+        {
+          "id": 265,
+          "value": 100000.0
+        },
+        {
+          "id": 277,
+          "value": 4.0
+        },
+        {
+          "id": 278,
+          "value": 5.0
+        },
+        {
+          "id": 422,
+          "value": 1.0
+        },
+        {
+          "id": 479,
+          "value": 3000000.0
+        },
+        {
+          "id": 552,
+          "value": 450.0
+        },
+        {
+          "id": 556,
+          "value": 240000.0
+        },
+        {
+          "id": 633,
+          "value": 6.0
+        },
+        {
+          "id": 1074,
+          "value": 1.0
+        },
+        {
+          "id": 1692,
+          "value": 4.0
+        },
+        {
+          "id": 5561,
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "id": 28772,
+      "name": "Syndicate Mobile Medium Warp Disruptor",
+      "groupId": 361,
+      "groupName": "Mobile Warp Disruptor",
+      "categoryId": 22,
+      "mass": 0.0,
+      "radius": 70.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 75000.0
+        },
+        {
+          "id": 103,
+          "value": 17500.0
+        },
+        {
+          "id": 182,
+          "value": 11584.0
+        },
+        {
+          "id": 183,
+          "value": 3435.0
+        },
+        {
+          "id": 209,
+          "value": 14.0
+        },
+        {
+          "id": 263,
+          "value": 25000.0
+        },
+        {
+          "id": 265,
+          "value": 25000.0
+        },
+        {
+          "id": 277,
+          "value": 3.0
+        },
+        {
+          "id": 278,
+          "value": 4.0
+        },
+        {
+          "id": 422,
+          "value": 1.0
+        },
+        {
+          "id": 479,
+          "value": 1000000.0
+        },
+        {
+          "id": 552,
+          "value": 150.0
+        },
+        {
+          "id": 556,
+          "value": 120000.0
+        },
+        {
+          "id": 633,
+          "value": 6.0
+        },
+        {
+          "id": 1074,
+          "value": 1.0
+        },
+        {
+          "id": 1692,
+          "value": 4.0
+        },
+        {
+          "id": 5561,
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "id": 28774,
+      "name": "Syndicate Mobile Small Warp Disruptor",
+      "groupId": 361,
+      "groupName": "Mobile Warp Disruptor",
+      "categoryId": 22,
+      "mass": 0.0,
+      "radius": 70.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 17500.0
+        },
+        {
+          "id": 103,
+          "value": 7500.0
+        },
+        {
+          "id": 182,
+          "value": 11584.0
+        },
+        {
+          "id": 183,
+          "value": 3435.0
+        },
+        {
+          "id": 209,
+          "value": 16.0
+        },
+        {
+          "id": 263,
+          "value": 6250.0
+        },
+        {
+          "id": 265,
+          "value": 6250.0
+        },
+        {
+          "id": 277,
+          "value": 2.0
+        },
+        {
+          "id": 278,
+          "value": 3.0
+        },
+        {
+          "id": 422,
+          "value": 1.0
+        },
+        {
+          "id": 479,
+          "value": 500000.0
+        },
+        {
+          "id": 552,
+          "value": 50.0
+        },
+        {
+          "id": 556,
+          "value": 60000.0
+        },
+        {
+          "id": 633,
+          "value": 6.0
+        },
+        {
+          "id": 1074,
+          "value": 1.0
+        },
+        {
+          "id": 1692,
+          "value": 4.0
+        },
+        {
+          "id": 5561,
           "value": 1.0
         }
       ]
@@ -4238,6 +4962,82 @@
       ]
     },
     {
+      "id": 56748,
+      "name": "Stasis Webification Probe",
+      "groupId": 4088,
+      "groupName": "Interdiction Burst Probes",
+      "categoryId": 8,
+      "mass": 1.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 1000.0
+        },
+        {
+          "id": 20,
+          "value": -20.0
+        },
+        {
+          "id": 137,
+          "value": 589.0
+        },
+        {
+          "id": 182,
+          "value": 3412.0
+        },
+        {
+          "id": 204,
+          "value": 1.0
+        },
+        {
+          "id": 277,
+          "value": 3.0
+        },
+        {
+          "id": 422,
+          "value": 1.0
+        },
+        {
+          "id": 525,
+          "value": 1.0
+        },
+        {
+          "id": 552,
+          "value": 90.0
+        },
+        {
+          "id": 1074,
+          "value": 1.0
+        },
+        {
+          "id": 2138,
+          "value": 2115.0
+        },
+        {
+          "id": 2262,
+          "value": 2000.0
+        },
+        {
+          "id": 2279,
+          "value": 15000.0
+        },
+        {
+          "id": 2280,
+          "value": 30000.0
+        },
+        {
+          "id": 5561,
+          "value": 1.0
+        },
+        {
+          "id": 5599,
+          "value": 1.0
+        }
+      ]
+    },
+    {
       "id": 58919,
       "name": "Interdiction Nullifier I",
       "groupId": 4117,
@@ -5038,6 +5838,26 @@
         "displayWhenZero": 0,
         "categoryID": 9,
         "name": "powerToSpeed"
+      }
+    },
+    {
+      "dataset": "client/dogmaattributes",
+      "key": 20,
+      "data": {
+        "stackable": 0,
+        "iconID": 1389,
+        "displayNameID": 233195,
+        "dataType": 5,
+        "defaultValue": 1.0,
+        "unitID": 124,
+        "name": "speedFactor",
+        "attributeID": 20,
+        "minAttributeID": 2266,
+        "published": 1,
+        "highIsGood": 1,
+        "displayWhenZero": 0,
+        "categoryID": 28,
+        "description": "Factor by which topspeed increases."
       }
     },
     {
@@ -6810,6 +7630,25 @@
         "displayWhenZero": 0,
         "categoryID": 21,
         "description": "Autogenerated skill attribute, signatureRadiusBonus"
+      }
+    },
+    {
+      "dataset": "client/dogmaattributes",
+      "key": 556,
+      "data": {
+        "stackable": 1,
+        "iconID": 1392,
+        "displayNameID": 232952,
+        "dataType": 4,
+        "defaultValue": 60000.0,
+        "unitID": 101,
+        "name": "anchoringDelay",
+        "attributeID": 556,
+        "published": 1,
+        "highIsGood": 1,
+        "displayWhenZero": 0,
+        "categoryID": 7,
+        "description": "How long it takes to anchor or unanchor this object."
       }
     },
     {
@@ -8776,6 +9615,97 @@
     },
     {
       "dataset": "client/dogmaattributes",
+      "key": 2138,
+      "data": {
+        "stackable": 1,
+        "description": "Attribute ID of the resistance type v's this Ewar module.",
+        "dataType": 10,
+        "defaultValue": 0.0,
+        "unitID": 119,
+        "attributeID": 2138,
+        "published": 0,
+        "highIsGood": 1,
+        "displayWhenZero": 0,
+        "categoryID": 36,
+        "name": "remoteResistanceID"
+      }
+    },
+    {
+      "dataset": "client/dogmaattributes",
+      "key": 2262,
+      "data": {
+        "stackable": 1,
+        "iconID": 1400,
+        "displayNameID": 312111,
+        "dataType": 5,
+        "defaultValue": 0.0,
+        "unitID": 101,
+        "name": "doomsdayWarningDuration",
+        "attributeID": 2262,
+        "published": 1,
+        "highIsGood": 1,
+        "displayWhenZero": 0,
+        "categoryID": 39,
+        "description": ""
+      }
+    },
+    {
+      "dataset": "client/dogmaattributes",
+      "key": 2266,
+      "data": {
+        "stackable": 1,
+        "description": "",
+        "dataType": 5,
+        "defaultValue": -99.0,
+        "unitID": 124,
+        "attributeID": 2266,
+        "published": 0,
+        "highIsGood": 1,
+        "displayWhenZero": 0,
+        "categoryID": 28,
+        "name": "speedFactorFloor"
+      }
+    },
+    {
+      "dataset": "client/dogmaattributes",
+      "key": 2279,
+      "data": {
+        "stackable": 1,
+        "iconID": 1391,
+        "displayNameID": 312180,
+        "dataType": 5,
+        "defaultValue": 0.0,
+        "unitID": 1,
+        "name": "doomsdayAOERange",
+        "attributeID": 2279,
+        "published": 1,
+        "highIsGood": 1,
+        "displayWhenZero": 0,
+        "categoryID": 39,
+        "description": "Radius of the AOE Effect"
+      }
+    },
+    {
+      "dataset": "client/dogmaattributes",
+      "key": 2280,
+      "data": {
+        "stackable": 1,
+        "iconID": 1392,
+        "displayNameID": 312179,
+        "dataType": 5,
+        "defaultValue": 0.0,
+        "unitID": 101,
+        "name": "doomsdayAOEDuration",
+        "attributeID": 2280,
+        "published": 1,
+        "highIsGood": 1,
+        "displayWhenZero": 0,
+        "categoryID": 39,
+        "description": "Duration of the AOE Effect"
+      }
+    },
+    {
+      "dataset": "client/dogmaattributes",
       "key": 2298,
       "data": {
         "stackable": 1,
@@ -9911,6 +10841,49 @@
         "guid": "",
         "propulsionChance": 0,
         "published": 0
+      }
+    },
+    {
+      "dataset": "client/dogmaeffects",
+      "key": 649,
+      "data": {
+        "descriptionID": 107292,
+        "isAssistance": 0,
+        "displayNameID": 109485,
+        "isOffensive": 0,
+        "effectCategory": 1,
+        "isWarpSafe": 0,
+        "electronicChance": 0,
+        "rangeChance": 0,
+        "disallowAutoRepeat": 0,
+        "effectID": 649,
+        "propulsionChance": 0,
+        "effectName": "anchorDrop",
+        "distribution": 2,
+        "guid": "effects.AnchorDrop",
+        "durationAttributeID": 556,
+        "published": 1
+      }
+    },
+    {
+      "dataset": "client/dogmaeffects",
+      "key": 650,
+      "data": {
+        "isAssistance": 0,
+        "displayNameID": 109486,
+        "isOffensive": 0,
+        "effectCategory": 1,
+        "isWarpSafe": 0,
+        "electronicChance": 0,
+        "rangeChance": 0,
+        "disallowAutoRepeat": 0,
+        "effectID": 650,
+        "propulsionChance": 0,
+        "effectName": "anchorLift",
+        "distribution": 2,
+        "guid": "effects.AnchorLift",
+        "durationAttributeID": 556,
+        "published": 1
       }
     },
     {
@@ -12201,6 +13174,96 @@
       }
     },
     {
+      "dataset": "client/spacecomponentsbytype",
+      "key": 12198,
+      "data": {
+        "decay": {
+          "durationSeconds": 172800,
+          "enableInteractionExtensions": 1
+        }
+      }
+    },
+    {
+      "dataset": "client/spacecomponentsbytype",
+      "key": 12199,
+      "data": {
+        "decay": {
+          "durationSeconds": 172800,
+          "enableInteractionExtensions": 1
+        }
+      }
+    },
+    {
+      "dataset": "client/spacecomponentsbytype",
+      "key": 12200,
+      "data": {
+        "decay": {
+          "durationSeconds": 172800,
+          "enableInteractionExtensions": 1
+        }
+      }
+    },
+    {
+      "dataset": "client/spacecomponentsbytype",
+      "key": 26888,
+      "data": {
+        "decay": {
+          "durationSeconds": 604800,
+          "enableInteractionExtensions": 1
+        }
+      }
+    },
+    {
+      "dataset": "client/spacecomponentsbytype",
+      "key": 26890,
+      "data": {
+        "decay": {
+          "durationSeconds": 604800,
+          "enableInteractionExtensions": 1
+        }
+      }
+    },
+    {
+      "dataset": "client/spacecomponentsbytype",
+      "key": 26892,
+      "data": {
+        "decay": {
+          "durationSeconds": 604800,
+          "enableInteractionExtensions": 1
+        }
+      }
+    },
+    {
+      "dataset": "client/spacecomponentsbytype",
+      "key": 28770,
+      "data": {
+        "decay": {
+          "durationSeconds": 1209600,
+          "enableInteractionExtensions": 1
+        }
+      }
+    },
+    {
+      "dataset": "client/spacecomponentsbytype",
+      "key": 28772,
+      "data": {
+        "decay": {
+          "durationSeconds": 1209600,
+          "enableInteractionExtensions": 1
+        }
+      }
+    },
+    {
+      "dataset": "client/spacecomponentsbytype",
+      "key": 28774,
+      "data": {
+        "decay": {
+          "durationSeconds": 1209600,
+          "enableInteractionExtensions": 1
+        }
+      }
+    },
+    {
       "dataset": "client/typedogma",
       "key": 580,
       "data": {
@@ -14441,6 +15504,36 @@
     },
     {
       "dataset": "client/typedogma",
+      "key": 11584,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 180,
+            "value": 166.0
+          },
+          {
+            "attributeID": 181,
+            "value": 164.0
+          },
+          {
+            "attributeID": 275,
+            "value": 3.0
+          },
+          {
+            "attributeID": 280,
+            "value": 0.0
+          }
+        ],
+        "dogmaEffects": [
+          {
+            "effectID": 132,
+            "isDefault": 1
+          }
+        ]
+      }
+    },
+    {
+      "dataset": "client/typedogma",
       "key": 12013,
       "data": {
         "dogmaAttributes": [
@@ -15022,6 +16115,252 @@
           },
           {
             "effectID": 2427,
+            "isDefault": 0
+          }
+        ]
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 12198,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 7000.0
+          },
+          {
+            "attributeID": 103,
+            "value": 5000.0
+          },
+          {
+            "attributeID": 182,
+            "value": 11584.0
+          },
+          {
+            "attributeID": 183,
+            "value": 3435.0
+          },
+          {
+            "attributeID": 209,
+            "value": 12.0
+          },
+          {
+            "attributeID": 263,
+            "value": 2500.0
+          },
+          {
+            "attributeID": 265,
+            "value": 2500.0
+          },
+          {
+            "attributeID": 277,
+            "value": 2.0
+          },
+          {
+            "attributeID": 278,
+            "value": 3.0
+          },
+          {
+            "attributeID": 422,
+            "value": 1.0
+          },
+          {
+            "attributeID": 479,
+            "value": 500000.0
+          },
+          {
+            "attributeID": 552,
+            "value": 50.0
+          },
+          {
+            "attributeID": 556,
+            "value": 120000.0
+          },
+          {
+            "attributeID": 633,
+            "value": 0.0
+          },
+          {
+            "attributeID": 1074,
+            "value": 1.0
+          },
+          {
+            "attributeID": 5561,
+            "value": 1.0
+          }
+        ],
+        "dogmaEffects": [
+          {
+            "effectID": 649,
+            "isDefault": 0
+          },
+          {
+            "effectID": 650,
+            "isDefault": 0
+          }
+        ]
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 12199,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 30000.0
+          },
+          {
+            "attributeID": 103,
+            "value": 11500.0
+          },
+          {
+            "attributeID": 182,
+            "value": 11584.0
+          },
+          {
+            "attributeID": 183,
+            "value": 3435.0
+          },
+          {
+            "attributeID": 209,
+            "value": 14.0
+          },
+          {
+            "attributeID": 263,
+            "value": 10000.0
+          },
+          {
+            "attributeID": 265,
+            "value": 10000.0
+          },
+          {
+            "attributeID": 277,
+            "value": 3.0
+          },
+          {
+            "attributeID": 278,
+            "value": 4.0
+          },
+          {
+            "attributeID": 422,
+            "value": 1.0
+          },
+          {
+            "attributeID": 479,
+            "value": 1000000.0
+          },
+          {
+            "attributeID": 552,
+            "value": 150.0
+          },
+          {
+            "attributeID": 556,
+            "value": 240000.0
+          },
+          {
+            "attributeID": 633,
+            "value": 0.0
+          },
+          {
+            "attributeID": 1074,
+            "value": 1.0
+          },
+          {
+            "attributeID": 5561,
+            "value": 1.0
+          }
+        ],
+        "dogmaEffects": [
+          {
+            "effectID": 649,
+            "isDefault": 0
+          },
+          {
+            "effectID": 650,
+            "isDefault": 0
+          }
+        ]
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 12200,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 120000.0
+          },
+          {
+            "attributeID": 103,
+            "value": 26500.0
+          },
+          {
+            "attributeID": 182,
+            "value": 11584.0
+          },
+          {
+            "attributeID": 183,
+            "value": 3435.0
+          },
+          {
+            "attributeID": 209,
+            "value": 25.0
+          },
+          {
+            "attributeID": 263,
+            "value": 40000.0
+          },
+          {
+            "attributeID": 265,
+            "value": 40000.0
+          },
+          {
+            "attributeID": 277,
+            "value": 4.0
+          },
+          {
+            "attributeID": 278,
+            "value": 5.0
+          },
+          {
+            "attributeID": 422,
+            "value": 1.0
+          },
+          {
+            "attributeID": 479,
+            "value": 3000000.0
+          },
+          {
+            "attributeID": 552,
+            "value": 450.0
+          },
+          {
+            "attributeID": 556,
+            "value": 480000.0
+          },
+          {
+            "attributeID": 633,
+            "value": 0.0
+          },
+          {
+            "attributeID": 1074,
+            "value": 1.0
+          },
+          {
+            "attributeID": 5561,
+            "value": 1.0
+          }
+        ],
+        "dogmaEffects": [
+          {
+            "effectID": 649,
+            "isDefault": 0
+          },
+          {
+            "effectID": 650,
             "isDefault": 0
           }
         ]
@@ -15643,6 +16982,252 @@
     },
     {
       "dataset": "client/typedogma",
+      "key": 26888,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 144000.0
+          },
+          {
+            "attributeID": 103,
+            "value": 40000.0
+          },
+          {
+            "attributeID": 182,
+            "value": 11584.0
+          },
+          {
+            "attributeID": 183,
+            "value": 3435.0
+          },
+          {
+            "attributeID": 209,
+            "value": 32.0
+          },
+          {
+            "attributeID": 263,
+            "value": 60000.0
+          },
+          {
+            "attributeID": 265,
+            "value": 60000.0
+          },
+          {
+            "attributeID": 277,
+            "value": 5.0
+          },
+          {
+            "attributeID": 278,
+            "value": 5.0
+          },
+          {
+            "attributeID": 422,
+            "value": 2.0
+          },
+          {
+            "attributeID": 479,
+            "value": 3000000.0
+          },
+          {
+            "attributeID": 552,
+            "value": 450.0
+          },
+          {
+            "attributeID": 556,
+            "value": 240000.0
+          },
+          {
+            "attributeID": 633,
+            "value": 5.0
+          },
+          {
+            "attributeID": 1074,
+            "value": 1.0
+          },
+          {
+            "attributeID": 5561,
+            "value": 1.0
+          }
+        ],
+        "dogmaEffects": [
+          {
+            "effectID": 649,
+            "isDefault": 0
+          },
+          {
+            "effectID": 650,
+            "isDefault": 0
+          }
+        ]
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 26890,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 36000.0
+          },
+          {
+            "attributeID": 103,
+            "value": 17500.0
+          },
+          {
+            "attributeID": 182,
+            "value": 11584.0
+          },
+          {
+            "attributeID": 183,
+            "value": 3435.0
+          },
+          {
+            "attributeID": 209,
+            "value": 17.0
+          },
+          {
+            "attributeID": 263,
+            "value": 15000.0
+          },
+          {
+            "attributeID": 265,
+            "value": 15000.0
+          },
+          {
+            "attributeID": 277,
+            "value": 4.0
+          },
+          {
+            "attributeID": 278,
+            "value": 5.0
+          },
+          {
+            "attributeID": 422,
+            "value": 2.0
+          },
+          {
+            "attributeID": 479,
+            "value": 1000000.0
+          },
+          {
+            "attributeID": 552,
+            "value": 150.0
+          },
+          {
+            "attributeID": 556,
+            "value": 120000.0
+          },
+          {
+            "attributeID": 633,
+            "value": 5.0
+          },
+          {
+            "attributeID": 1074,
+            "value": 1.0
+          },
+          {
+            "attributeID": 5561,
+            "value": 1.0
+          }
+        ],
+        "dogmaEffects": [
+          {
+            "effectID": 649,
+            "isDefault": 0
+          },
+          {
+            "effectID": 650,
+            "isDefault": 0
+          }
+        ]
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 26892,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 8400.0
+          },
+          {
+            "attributeID": 103,
+            "value": 7500.0
+          },
+          {
+            "attributeID": 182,
+            "value": 11584.0
+          },
+          {
+            "attributeID": 183,
+            "value": 3435.0
+          },
+          {
+            "attributeID": 209,
+            "value": 8.0
+          },
+          {
+            "attributeID": 263,
+            "value": 3750.0
+          },
+          {
+            "attributeID": 265,
+            "value": 3750.0
+          },
+          {
+            "attributeID": 277,
+            "value": 3.0
+          },
+          {
+            "attributeID": 278,
+            "value": 5.0
+          },
+          {
+            "attributeID": 422,
+            "value": 2.0
+          },
+          {
+            "attributeID": 479,
+            "value": 500000.0
+          },
+          {
+            "attributeID": 552,
+            "value": 50.0
+          },
+          {
+            "attributeID": 556,
+            "value": 60000.0
+          },
+          {
+            "attributeID": 633,
+            "value": 5.0
+          },
+          {
+            "attributeID": 1074,
+            "value": 1.0
+          },
+          {
+            "attributeID": 5561,
+            "value": 1.0
+          }
+        ],
+        "dogmaEffects": [
+          {
+            "effectID": 649,
+            "isDefault": 0
+          },
+          {
+            "effectID": 650,
+            "isDefault": 0
+          }
+        ]
+      }
+    },
+    {
+      "dataset": "client/typedogma",
       "key": 28609,
       "data": {
         "dogmaAttributes": [
@@ -15864,6 +17449,264 @@
           },
           {
             "effectID": 4894,
+            "isDefault": 0
+          }
+        ]
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 28770,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 300000.0
+          },
+          {
+            "attributeID": 103,
+            "value": 40000.0
+          },
+          {
+            "attributeID": 182,
+            "value": 11584.0
+          },
+          {
+            "attributeID": 183,
+            "value": 3435.0
+          },
+          {
+            "attributeID": 209,
+            "value": 25.0
+          },
+          {
+            "attributeID": 263,
+            "value": 100000.0
+          },
+          {
+            "attributeID": 265,
+            "value": 100000.0
+          },
+          {
+            "attributeID": 277,
+            "value": 4.0
+          },
+          {
+            "attributeID": 278,
+            "value": 5.0
+          },
+          {
+            "attributeID": 422,
+            "value": 1.0
+          },
+          {
+            "attributeID": 479,
+            "value": 3000000.0
+          },
+          {
+            "attributeID": 552,
+            "value": 450.0
+          },
+          {
+            "attributeID": 556,
+            "value": 240000.0
+          },
+          {
+            "attributeID": 633,
+            "value": 6.0
+          },
+          {
+            "attributeID": 1074,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1692,
+            "value": 4.0
+          },
+          {
+            "attributeID": 5561,
+            "value": 1.0
+          }
+        ],
+        "dogmaEffects": [
+          {
+            "effectID": 649,
+            "isDefault": 0
+          },
+          {
+            "effectID": 650,
+            "isDefault": 0
+          }
+        ]
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 28772,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 75000.0
+          },
+          {
+            "attributeID": 103,
+            "value": 17500.0
+          },
+          {
+            "attributeID": 182,
+            "value": 11584.0
+          },
+          {
+            "attributeID": 183,
+            "value": 3435.0
+          },
+          {
+            "attributeID": 209,
+            "value": 14.0
+          },
+          {
+            "attributeID": 263,
+            "value": 25000.0
+          },
+          {
+            "attributeID": 265,
+            "value": 25000.0
+          },
+          {
+            "attributeID": 277,
+            "value": 3.0
+          },
+          {
+            "attributeID": 278,
+            "value": 4.0
+          },
+          {
+            "attributeID": 422,
+            "value": 1.0
+          },
+          {
+            "attributeID": 479,
+            "value": 1000000.0
+          },
+          {
+            "attributeID": 552,
+            "value": 150.0
+          },
+          {
+            "attributeID": 556,
+            "value": 120000.0
+          },
+          {
+            "attributeID": 633,
+            "value": 6.0
+          },
+          {
+            "attributeID": 1074,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1692,
+            "value": 4.0
+          },
+          {
+            "attributeID": 5561,
+            "value": 1.0
+          }
+        ],
+        "dogmaEffects": [
+          {
+            "effectID": 649,
+            "isDefault": 0
+          },
+          {
+            "effectID": 650,
+            "isDefault": 0
+          }
+        ]
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 28774,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 17500.0
+          },
+          {
+            "attributeID": 103,
+            "value": 7500.0
+          },
+          {
+            "attributeID": 182,
+            "value": 11584.0
+          },
+          {
+            "attributeID": 183,
+            "value": 3435.0
+          },
+          {
+            "attributeID": 209,
+            "value": 16.0
+          },
+          {
+            "attributeID": 263,
+            "value": 6250.0
+          },
+          {
+            "attributeID": 265,
+            "value": 6250.0
+          },
+          {
+            "attributeID": 277,
+            "value": 2.0
+          },
+          {
+            "attributeID": 278,
+            "value": 3.0
+          },
+          {
+            "attributeID": 422,
+            "value": 1.0
+          },
+          {
+            "attributeID": 479,
+            "value": 500000.0
+          },
+          {
+            "attributeID": 552,
+            "value": 50.0
+          },
+          {
+            "attributeID": 556,
+            "value": 60000.0
+          },
+          {
+            "attributeID": 633,
+            "value": 6.0
+          },
+          {
+            "attributeID": 1074,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1692,
+            "value": 4.0
+          },
+          {
+            "attributeID": 5561,
+            "value": 1.0
+          }
+        ],
+        "dogmaEffects": [
+          {
+            "effectID": 649,
+            "isDefault": 0
+          },
+          {
+            "effectID": 650,
             "isDefault": 0
           }
         ]
@@ -17051,6 +18894,88 @@
     },
     {
       "dataset": "client/typedogma",
+      "key": 56748,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 20,
+            "value": -20.0
+          },
+          {
+            "attributeID": 137,
+            "value": 589.0
+          },
+          {
+            "attributeID": 182,
+            "value": 3412.0
+          },
+          {
+            "attributeID": 204,
+            "value": 1.0
+          },
+          {
+            "attributeID": 277,
+            "value": 3.0
+          },
+          {
+            "attributeID": 422,
+            "value": 1.0
+          },
+          {
+            "attributeID": 525,
+            "value": 1.0
+          },
+          {
+            "attributeID": 552,
+            "value": 90.0
+          },
+          {
+            "attributeID": 1074,
+            "value": 1.0
+          },
+          {
+            "attributeID": 2138,
+            "value": 2115.0
+          },
+          {
+            "attributeID": 2262,
+            "value": 2000.0
+          },
+          {
+            "attributeID": 2279,
+            "value": 15000.0
+          },
+          {
+            "attributeID": 2280,
+            "value": 30000.0
+          },
+          {
+            "attributeID": 5561,
+            "value": 1.0
+          },
+          {
+            "attributeID": 5599,
+            "value": 1.0
+          }
+        ],
+        "dogmaEffects": [
+          {
+            "effectID": 127,
+            "isDefault": 1
+          },
+          {
+            "effectID": 598,
+            "isDefault": 0
+          }
+        ]
+      }
+    },
+    {
+      "dataset": "client/typedogma",
       "key": 58919,
       "data": {
         "dogmaAttributes": [
@@ -18223,6 +20148,25 @@
     },
     {
       "dataset": "client/types",
+      "key": 11584,
+      "data": {
+        "descriptionID": 87991,
+        "typeID": 11584,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 77572,
+        "iconID": 33,
+        "published": 1,
+        "marketGroupID": 2152,
+        "volume": 0.01,
+        "mass": 0.0,
+        "basePrice": 75000.0,
+        "portionSize": 1,
+        "groupID": 1545
+      }
+    },
+    {
+      "dataset": "client/types",
       "key": 12013,
       "data": {
         "quoteID": 870627,
@@ -18318,6 +20262,79 @@
     },
     {
       "dataset": "client/types",
+      "key": 12198,
+      "data": {
+        "descriptionID": 84533,
+        "typeID": 12198,
+        "graphicID": 2309,
+        "capacity": 0.0,
+        "metaLevel": 0,
+        "isDynamicType": 0,
+        "typeNameID": 73666,
+        "volume": 65.0,
+        "iconID": 2309,
+        "published": 1,
+        "radius": 70.0,
+        "marketGroupID": 405,
+        "metaGroupID": 1,
+        "mass": 0.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "techLevel": 1,
+        "groupID": 361
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 12199,
+      "data": {
+        "descriptionID": 84531,
+        "typeID": 12199,
+        "graphicID": 2309,
+        "capacity": 0.0,
+        "metaLevel": 0,
+        "isDynamicType": 0,
+        "typeNameID": 73664,
+        "volume": 195.0,
+        "iconID": 2309,
+        "published": 1,
+        "radius": 70.0,
+        "marketGroupID": 405,
+        "metaGroupID": 1,
+        "mass": 0.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "techLevel": 1,
+        "groupID": 361
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 12200,
+      "data": {
+        "descriptionID": 84529,
+        "typeID": 12200,
+        "graphicID": 2309,
+        "capacity": 0.0,
+        "metaLevel": 0,
+        "isDynamicType": 0,
+        "typeNameID": 73662,
+        "volume": 585.0,
+        "iconID": 2309,
+        "published": 1,
+        "radius": 70.0,
+        "marketGroupID": 405,
+        "metaGroupID": 1,
+        "soundID": 20152,
+        "mass": 0.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "techLevel": 1,
+        "groupID": 361
+      }
+    },
+    {
+      "dataset": "client/types",
       "key": 22456,
       "data": {
         "quoteID": 870707,
@@ -18398,6 +20415,82 @@
     },
     {
       "dataset": "client/types",
+      "key": 26888,
+      "data": {
+        "descriptionID": 84530,
+        "typeID": 26888,
+        "graphicID": 2309,
+        "capacity": 0.0,
+        "metaLevel": 5,
+        "isDynamicType": 0,
+        "typeNameID": 73663,
+        "volume": 585.0,
+        "iconID": 2309,
+        "published": 1,
+        "radius": 70.0,
+        "marketGroupID": 405,
+        "metaGroupID": 2,
+        "soundID": 20152,
+        "mass": 0.0,
+        "variationParentTypeID": 12200,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "techLevel": 2,
+        "groupID": 361
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 26890,
+      "data": {
+        "descriptionID": 84532,
+        "typeID": 26890,
+        "graphicID": 2309,
+        "capacity": 0.0,
+        "metaLevel": 5,
+        "isDynamicType": 0,
+        "typeNameID": 73665,
+        "volume": 195.0,
+        "iconID": 2309,
+        "published": 1,
+        "radius": 70.0,
+        "marketGroupID": 405,
+        "metaGroupID": 2,
+        "mass": 0.0,
+        "variationParentTypeID": 12199,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "techLevel": 2,
+        "groupID": 361
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 26892,
+      "data": {
+        "descriptionID": 84534,
+        "typeID": 26892,
+        "graphicID": 2309,
+        "capacity": 0.0,
+        "metaLevel": 5,
+        "isDynamicType": 0,
+        "typeNameID": 73667,
+        "volume": 65.0,
+        "iconID": 2309,
+        "published": 1,
+        "radius": 70.0,
+        "marketGroupID": 405,
+        "metaGroupID": 2,
+        "mass": 0.0,
+        "variationParentTypeID": 12198,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "techLevel": 2,
+        "groupID": 361
+      }
+    },
+    {
+      "dataset": "client/types",
       "key": 28609,
       "data": {
         "descriptionID": 90726,
@@ -18438,6 +20531,81 @@
         "portionSize": 1,
         "techLevel": 1,
         "groupID": 899
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 28770,
+      "data": {
+        "descriptionID": 84535,
+        "typeID": 28770,
+        "graphicID": 2309,
+        "capacity": 0.0,
+        "metaLevel": 6,
+        "isDynamicType": 0,
+        "typeNameID": 73668,
+        "volume": 585.0,
+        "iconID": 2309,
+        "published": 1,
+        "radius": 70.0,
+        "marketGroupID": 405,
+        "metaGroupID": 4,
+        "mass": 0.0,
+        "variationParentTypeID": 12200,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "techLevel": 1,
+        "groupID": 361
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 28772,
+      "data": {
+        "descriptionID": 84536,
+        "typeID": 28772,
+        "graphicID": 2309,
+        "capacity": 0.0,
+        "metaLevel": 6,
+        "isDynamicType": 0,
+        "typeNameID": 73669,
+        "volume": 195.0,
+        "iconID": 2309,
+        "published": 1,
+        "radius": 70.0,
+        "marketGroupID": 405,
+        "metaGroupID": 4,
+        "mass": 0.0,
+        "variationParentTypeID": 12199,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "techLevel": 1,
+        "groupID": 361
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 28774,
+      "data": {
+        "descriptionID": 84537,
+        "typeID": 28774,
+        "graphicID": 2309,
+        "capacity": 0.0,
+        "metaLevel": 6,
+        "isDynamicType": 0,
+        "typeNameID": 73670,
+        "volume": 65.0,
+        "iconID": 2309,
+        "published": 1,
+        "radius": 70.0,
+        "marketGroupID": 405,
+        "metaGroupID": 4,
+        "mass": 0.0,
+        "variationParentTypeID": 12198,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "techLevel": 1,
+        "groupID": 361
       }
     },
     {
@@ -18670,6 +20838,28 @@
         "portionSize": 1,
         "techLevel": 1,
         "groupID": 908
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 56748,
+      "data": {
+        "descriptionID": 571575,
+        "typeID": 56748,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "isDynamicType": 0,
+        "typeNameID": 571574,
+        "volume": 3.0,
+        "iconID": 24543,
+        "published": 1,
+        "marketGroupID": 1201,
+        "metaGroupID": 1,
+        "mass": 1.0,
+        "basePrice": 0.0,
+        "portionSize": 2,
+        "techLevel": 1,
+        "groupID": 4088
       }
     },
     {

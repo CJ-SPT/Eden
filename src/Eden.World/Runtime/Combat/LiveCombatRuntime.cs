@@ -923,6 +923,12 @@ internal sealed partial class LiveCombatRuntime(
                 case "WorldPlayerEwar":
                     _staleNpcs.UnionWith(_npcs.Keys);
                     goto case "WorldTackle";
+                case "SavedWebification":
+                    if (_npcs.ContainsKey(change.Id))
+                    {
+                        _staleNpcs.Add(change.Id);
+                    }
+                    goto case "WorldTackle";
                 case "WorldTackle":
                     _effectiveNpcs.Clear();
                     _contactEpoch++;

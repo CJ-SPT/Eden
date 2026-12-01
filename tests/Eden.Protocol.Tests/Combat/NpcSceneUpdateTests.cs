@@ -122,6 +122,29 @@ public sealed class NpcSceneUpdateTests
     }
 
     [Fact]
+    public void RelocatedConcordBallKeepsItsIdAndCorrectsPositionForAnObserverBetweenGrids()
+    {
+        using NpcCombatTests.Fixture f = new(useTestClock: true);
+        var pilot = f.Pilot with { Position = SpacePosition.Zero };
+        var npc = f.Npc with { Role = NpcRole.Concord, Position = new(-80_000, 0, 0), Stamp = 1 };
+        Encounters encounters = new([npc]);
+        List<DestinyCommand> commands = [];
+        List<StampedDestinyUpdate> stamped = [];
+        FlightNpcScene scene = new(new(), f.Clock, encounters, new(commands.Add), commands.Add, stamped.Add);
+        FlightSceneContext context = new(pilot, true, true, 2);
+        scene.Capture(context);
+
+        var relocated = npc with { Position = new(80_000, 0, 0), Stamp = 2 };
+        encounters.Current = [relocated];
+        scene.RefreshNpcs(context);
+        Assert.Empty(commands);
+        Assert.Equal(new StampedDestinyUpdate(2, new DestinyCommand.SetBallPosition(npc.Id, 80_000, 0, 0)), stamped[0]);
+        Assert.Equal(new StampedDestinyUpdate(2, new DestinyCommand.SetBallVelocity(npc.Id, 0, 0, 0)), stamped[1]);
+        Assert.Equal(2, stamped.Count);
+        Assert.Same(relocated, Assert.Single(scene.Contacts));
+    }
+
+    [Fact]
     public void UnchangedObserverScenesRetainTheirSnapshotWithBoundedAllocations()
     {
         using NpcCombatTests.Fixture f = new();

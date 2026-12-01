@@ -3,6 +3,7 @@ using Eden.Data.Catalog;
 using Eden.Data.World.Characters;
 using Eden.Data.World.Combat;
 using Eden.Data.World.Drones;
+using Eden.Data.World.Flight;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
@@ -11,6 +12,7 @@ using Eden.World.Catalog;
 using Eden.World.Characters;
 using Eden.World.Drones;
 using Eden.World.Fittings;
+using Eden.World.Flight;
 using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
@@ -170,5 +172,34 @@ internal sealed partial class PilotMissileStore
         {
             InventoryChanges = loss?.Changes ?? [],
         };
+    }
+
+    private static void ApplyDisruptorImpact(
+        WorldAction world,
+        CatalogDbContext catalog,
+        WorldMissile row,
+        MissilePayload payload,
+        SavedCynoDeployable disruptor,
+        long time
+    )
+    {
+        var attributes = PilotFittingStore.ReadAttributes(catalog, disruptor.TypeId);
+        double application = MissileRules.Application(payload.Warhead, attributes.GetValueOrDefault(DogmaAttributeId.SignatureRadius), 0);
+        var damage = payload.Warhead.Damage.Scale(application);
+        var hit = PilotCapitalTravelStore.DamageMobile(world, disruptor, ShipHealth.DefenseFrom(attributes), damage, time);
+        MissileImpact outcome = new(
+            row.Id,
+            row.PilotId,
+            row.SourceShipId,
+            row.TargetId,
+            row.LauncherTypeId,
+            row.ChargeTypeId,
+            hit.Health,
+            damage,
+            hit.Applied,
+            hit.Destroyed,
+            null
+        );
+        row.Outcome = JsonSerializer.Serialize(outcome, MissileJson.Default.MissileImpact);
     }
 }

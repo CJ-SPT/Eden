@@ -4,6 +4,62 @@
 
 Targeting, health, weapons, NPC populations and behavior, losses, wrecks and repairs.
 
+## Native duel challenges
+
+The bound `crimewatch` service sends `OnDuelChallenge(sourceID, corporationID, allianceID, expiryTime)` after
+`StartDuelChallenge(targetID)`. `RespondToDuelChallenge(sourceID, expiryTime, accepted)` echoes the advertised Blue
+FILETIME and carries a native boolean. The 30-second offer belongs to both selected sessions. Each pilot can have one
+outgoing and one incoming offer, and a replacement offer has a distinct expiry value on the wire. Auto-reject and
+blocked contacts gate new invitations. Departure, disconnect and the deadline clear pending invitations.
+
+Acceptance in an eligible shared system or docking venue opens the existing five-minute limited engagement. Both
+pilots gain normal Crimewatch rights against each other, including under full safety. Combat extends the engagement
+through the existing aggression owner. The accepted engagement survives reconnect and checkpoint reopen. Declines and
+nearby acceptance use the client's native `OnRemoteMessage` dialog keys.
+
+Pinned build **3662168**, stock `code.ccp` SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`, supplies the route and event shapes in
+`crimewatchSvc.pyj` (`StartDuel` offset 46 and `OnDuelChallenge` offset 216). `CharacterChecker.OfferDuelMenuEntry`,
+`eveMoniker.CharGetCrimewatchLocation`, `crimewatch/const.pyj` and `client/dialogs` IDs 3916–3920 and 3923–3924
+establish the menu eligibility, binding, persisted setting and dialogs.
+Local EVE.js 261108.1 `services/security/crimewatchService.js` (`2e3562a6e209`) corroborates the offer lifecycle.
+[CCP duel rules](https://support.eveonline.com/hc/en-us/articles/203268611-Duels-Limited-Engagements) ·
+[EVE University timer reference](https://wiki.eveuniversity.org/Timers) ·
+[Carbon Blue marshal source](https://github.com/carbonengine/blue/blob/fcbf0c2e7f092568adb82edb7b8fb97df75ad4ae/src/Marshal.cpp)
+
+## CONCORD squad reuse and pulling
+
+A response squad stays in its solar system after the ship loss settles. The next criminal ship reserves the nearest
+available squad. If a member is within 150 km, the squad responds from its existing position. A squad elsewhere in the
+system relocates to the new response scene at the saved deadline and keeps its three NPC identities. When the system
+has no available squad, a fresh squad dispatches. A ship lost before arrival releases its reservation. World schema 262
+stores the reserved Commander ID, so at most one pending response owns a squad after checkpoint reopen or offline settlement.
+
+| Displayed security | Fresh | Local | Elsewhere in system |
+| --- | ---: | ---: | ---: |
+| 0.5 | 19 s | 9 s | 24 s |
+| 0.6 | 14 s | 8 s | 19 s |
+| 0.7 | 10 s | 7 s | 15 s |
+| 0.8 | 7 s | 5 s | 12 s |
+| 0.9 | 6 s | 4 s | 11 s |
+| 1.0 | 6 s | 2 s | 11 s |
+
+These deterministic deadlines use documented first-action estimates. Eden fills in the unreported bands and applies
+the same five-second relocation adjustment across them. The Commander settles an outstanding hull loss 15 seconds
+after the saved response deadline. Relocation moves the squad in a single position change at arrival. Observers receive
+existing NPC scene additions, removals and position updates. Eden keeps idle squads across restarts and through
+Tranquility's daily downtime boundary.
+Local EVE.js 261108.1 `services/security/crimewatchState.js` (`46cf97d25ba2`) supplies the comparison for the 150 km
+threshold and responder reuse. The pinned Captain and Commander records remain the source of their effects.
+[EVE University response times](https://wiki.eveuniversity.org/CONCORD#Response_times) ·
+[CCP discussion of CONCORD pulling](https://forums.eveonline.com/t/pulling-concord-is-now-a-permaban-offense/334480/54) ·
+[Archived downtime observations](https://forums-archive.eveonline.com/message/5382526/) ·
+[Carbon Destiny position setter](https://github.com/carbonengine/destiny/blob/27ee40b38a563d29054b32f64c3ebc87fabaec1f/src/Thunkers.cpp#L621)
+
+**Automated validation.** The exact reuse test passed all four resident and disk-backed cases in 42.67 seconds.
+The `Combat.ConcordTests` and `Combat.NpcSceneUpdateTests` filter passed 48 cases in 34.74 seconds with zero skips.
+It covers competing claims, early loss, persisted reservations, migration from schema 261 and observer position corrections.
+
 ## Target cancellation, assistance and encounter damage accounting
 
 - Cancelling a shared pending target scan prevents it from becoming a lock later, even if the target remains visible.
@@ -602,11 +658,13 @@ The final filter was `FullyQualifiedName~Eden.Protocol.Tests.PilotSessions.Conco
 
 ## CONCORD criminal response — November 9, 2026
 
+The [squad reuse and pulling update](#concord-squad-reuse-and-pulling) extends the first-response implementation recorded here.
+
 High-security criminal aggression now dispatches a saved CONCORD response instead of the earlier blanket rejection. Supported player turret, missile, drone, tackle, electronic-warfare and capacitor-warfare offenses share the existing safety checks and criminal timer. Criminal remote assistance and entering space with an existing criminal timer use the same response owner. Alpha high-security safety remains full; lawful retaliation and low/null-security behavior retain their existing rules. Security-status penalties, sentry guns, faction-police pursuit and additional asset/structure crime categories are separate work.
 
 Each offending ship receives one saved response deadline in `WorldConcordResponse` (world schema 126). Repeat offenses cannot move that deadline. A first-response squad contains two catalog CONCORD Police Captains **3885** and one Police Commander **11125**, owned by CONCORD **1000125**, faction **500006**. The Captain's pinned special effects are `targetDroneBandwidthMultiplier` **3661**, `concordTargetJam` **3710**, `concordWarpScramble` **3713**, `concordModifyTargetSpeed` **3714**, and neutralization **6691**. Existing NPC weapon/EWAR contacts carry the response. Its special jam blocks all targets and reduces drone bandwidth to zero; neutralization, web strength and disruption strength use catalog attributes.
 
-Eden uses the [UniWiki fresh-response estimates](https://wiki.eveuniversity.org/CONCORD#Response_times) as deterministic first-action deadlines, based on displayed security: **19/14/10/7/6 seconds** for **0.5/0.6/0.7/0.8/0.9–1.0**. Those published values already describe the first felt action, so no additional lock delay is added. The Commander imposes terminal ship destruction **15 seconds after response arrival** if the Captains have not already destroyed the ship. These are explicit approximation policies, not recovered live-server scheduling. Existing on-grid/elsewhere squad response times, squad pulling, warp-in animation and session-change invulnerability timing are not modeled. Responders appear at the offender's current position with formation spacing and retire when that ship's loss settles. Enforcement responders cannot be killed or farmed for rewards.
+Eden uses the [UniWiki fresh-response estimates](https://wiki.eveuniversity.org/CONCORD#Response_times) as deterministic first-action deadlines based on displayed security. The estimates already include locking. The Commander imposes terminal ship destruction **15 seconds after response arrival** if the Captains have yet to destroy the ship. Responders initially used only fresh arrivals at the offender's position and retired after settlement. The [squad reuse update](#concord-squad-reuse-and-pulling) records the current timing and disposition. Enforcement responders cannot be killed or farmed for rewards.
 
 The loss transaction creates the normal wreck, inventory manifest, capsule and combat history, but pays no insurance and voids any paid policy, following [CCP insurance rules](https://support.eveonline.com/hc/en-us/articles/212726885-Insurance). The pending response completes atomically with any earlier ship loss. Capsules are exempt from CONCORD and may warp with a criminal timer; the weapons timer still independently restricts docking, jumping and ship changes. A pending ship response also blocks travel after flag expiry. Reconnects preserve responder ownership; restarts restore Captain aggression without moving either deadline. Offline maintenance settles disconnected offenders, including overdue responses whose original criminal timer has expired. Paid missile impacts do not recheck a later safety setting or criminalize a replacement capsule.
 

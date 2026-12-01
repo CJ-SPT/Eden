@@ -127,8 +127,37 @@ internal static class InterdictionCatalog
             );
 
     internal static bool Probe(CatalogDbContext catalog, int type, int group) =>
-        group == InterdictionRules.ProbeGroup
+        group is InterdictionRules.ProbeGroup or InterdictionRules.WebificationProbeGroup
         && catalog.Read(CatalogData.Client.Types, (long)type)?.Published == 1
-        && catalog.FittingAttributes(type).GetValueOrDefault(DogmaAttributeId.WarpScrambleRange) > 0
-        && catalog.FittingAttributes(type).GetValueOrDefault(DogmaAttributeId.MissileFlightTime) > 0;
+        && (
+            group switch
+            {
+                InterdictionRules.ProbeGroup => catalog.FittingAttributes(type).GetValueOrDefault(DogmaAttributeId.WarpScrambleRange) > 0
+                    && catalog.FittingAttributes(type).GetValueOrDefault(DogmaAttributeId.MissileFlightTime) > 0,
+                InterdictionRules.WebificationProbeGroup => type == InterdictionRules.WebificationProbe
+                    && Webification(catalog) is not null,
+                _ => false,
+            }
+        );
+
+    internal sealed record WebificationProfile(double Fuse, double Radius, double Duration, double SpeedFactor);
+
+    internal static WebificationProfile? Webification(CatalogDbContext catalog)
+    {
+        var attributes = catalog.FittingAttributes(InterdictionRules.WebificationProbe);
+        double fuse = attributes.GetValueOrDefault(DogmaAttributeId.DoomsdayWarningDuration);
+        double range = attributes.GetValueOrDefault(DogmaAttributeId.DoomsdayAreaEffectRange);
+        double duration = attributes.GetValueOrDefault(DogmaAttributeId.DoomsdayAreaEffectDuration);
+        double speed = attributes.GetValueOrDefault(DogmaAttributeId.SpeedFactor);
+        return
+            double.IsFinite(fuse)
+            && fuse > 0
+            && double.IsFinite(range)
+            && range > 0
+            && double.IsFinite(duration)
+            && duration > 0
+            && speed is >= -100 and < 0
+            ? new(fuse, range, duration, speed)
+            : null;
+    }
 }

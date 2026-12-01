@@ -18,7 +18,7 @@ def export(path, output):
         if build != 3662168:
             raise ValueError("Expected the pinned build-3662168 catalog")
         cohort = []
-        groups = (589, 548, 899, 908, 4117)
+        groups = (589, 548, 4088, 361, 899, 908, 4117)
         slots = ",".join("?" for _ in groups)
         for type_id, group in catalog.execute(f"SELECT Id,GroupId FROM ItemType WHERE GroupId IN ({slots}) ORDER BY Id", groups):
             source = read("client/types", type_id)
@@ -46,6 +46,8 @@ def export(path, output):
             pending.update(int(v) for a, v in values if a in (182, 183, 184, 1285, 1289, 1290) and v)
             for dataset in ("client/types", "client/typedogma"):
                 records[dataset, type_id] = read(dataset, type_id)
+            if group == 361:
+                records["client/spacecomponentsbytype", type_id] = read("client/spacecomponentsbytype", type_id)
             effects.update(e["effectID"] for e in records["client/typedogma", type_id].get("dogmaEffects", []))
 
         for effect in sorted(effects):

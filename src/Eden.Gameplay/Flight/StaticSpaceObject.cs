@@ -86,6 +86,18 @@ public sealed record StaticSpaceObject(
             _details = value is null && _details?.CynoDeployable is null ? _details : (Details with { CynoDeployable = value }).OrNull();
     }
 
+    public long? InterdictionStartedAt
+    {
+        get => _details?.InterdictionStartedAt;
+        init => _details = (Details with { InterdictionStartedAt = value }).OrNull();
+    }
+
+    public long? InterdictionExpiresAt
+    {
+        get => _details?.InterdictionExpiresAt;
+        init => _details = (Details with { InterdictionExpiresAt = value }).OrNull();
+    }
+
     public Structures.JumpBridgeContact? JumpBridge
     {
         get => _details?.JumpBridge;
@@ -191,6 +203,8 @@ public sealed record StaticSpaceObject(
         long? DungeonObjectId = null,
         int? HackingState = null,
         double? InterdictionRadius = null,
+        long? InterdictionStartedAt = null,
+        long? InterdictionExpiresAt = null,
         CynoDeployableActivation? CynoDeployable = null,
         Structures.JumpBridgeContact? JumpBridge = null,
         NpcStandingThresholds? StandingThresholds = null,

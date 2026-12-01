@@ -471,7 +471,7 @@ internal sealed class PilotTravelFilamentStore(
         {
             throw new TravelFilamentException(TravelFilamentError.Deadspace, pilot);
         }
-        if (PilotInterdictionStore.BlocksJump(world, system, position, now))
+        if (PilotInterdictionStore.BlocksJump(world, catalog, system, position, now))
         {
             throw new TravelFilamentException(TravelFilamentError.Interdiction);
         }
@@ -530,7 +530,7 @@ internal sealed class PilotTravelFilamentStore(
                 )
                 .Any()
             || NpcEwarStore.Active(world, ship).Any(effect => effect.ReadyAt > now && effect.Applied.WarpStrength > 0)
-            || PilotInterdictionStore.BlocksJump(world, source, Point(pilot), now)
+            || PilotInterdictionStore.BlocksJump(world, catalog, source, Point(pilot), now)
         )
         {
             throw new TravelFilamentException(TravelFilamentError.WarpScrambled, pilot.Id);

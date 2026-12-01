@@ -11,6 +11,8 @@ public sealed class SavedCynoDeployable
     public long OnlineAt { get; set; }
     public long ExpiresAt { get; set; }
     public long NextDecloakPingAt { get; set; }
+    public int CorporationOwnerId { get; set; }
+    public long UnanchorsAt { get; set; }
     public double X { get; set; }
     public double Y { get; set; }
     public double Z { get; set; }

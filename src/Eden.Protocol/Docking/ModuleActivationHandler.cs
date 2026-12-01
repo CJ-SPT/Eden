@@ -83,9 +83,15 @@ internal sealed class ModuleActivationHandler(
         }
         if (method == "Activate" && args[1] is (long)DogmaEffect.AnchorDrop or (long)DogmaEffect.AnchorLift)
         {
-            return args is [long id, long effect] && id > 0 && keywords is not { Count: > 0 }
-                ? deployedContainers?.SetAnchoring(context, id, effect == (long)DogmaEffect.AnchorDrop) ?? PilotCallResult.Unsupported
-                : new PilotCallResult.Failure("Choose a deployed secure container to anchor or unanchor.");
+            if (args is not [long id, long effect] || id <= 0 || keywords is { Count: > 0 })
+            {
+                return new PilotCallResult.Failure("Choose a deployed object to anchor or unanchor.");
+            }
+            bool anchor = effect == (long)DogmaEffect.AnchorDrop;
+            var deployable = capital?.SetDisruptorAnchoring(context, id, anchor);
+            return deployable is null or PilotCallResult.UnsupportedCall
+                ? deployedContainers?.SetAnchoring(context, id, anchor) ?? PilotCallResult.Unsupported
+                : deployable;
         }
         string effectName = BlueMarshal.Text(args[1]);
         if (effectName == CapitalTravelHandler.ProtectionEffectName)

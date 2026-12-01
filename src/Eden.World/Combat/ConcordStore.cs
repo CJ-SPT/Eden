@@ -4,6 +4,7 @@ using Eden.Data.World.Combat.Npcs;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
+using Eden.Gameplay.Flight;
 using Eden.Gameplay.Insurance;
 using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
@@ -54,7 +55,7 @@ internal sealed class ConcordStore(WorldDatabase database, SqliteWorld lookup, I
             {
                 if (response.CommanderId is null)
                 {
-                    Spawn(world, catalog, response, position, now);
+                    Arrive(world, catalog, response, new(position.X, position.Y, position.Z), now);
                 }
                 if (now >= response.DestroyAt)
                 {
@@ -119,8 +120,13 @@ internal sealed class ConcordStore(WorldDatabase database, SqliteWorld lookup, I
     private TransactionParticipants Participants(WorldAction world, long pilot)
     {
         long active = world.Pilots.Where(row => row.Id == pilot).Select(row => row.ActiveShipId).Single();
-        long ship = Pending(world, pilot)?.ShipId ?? active;
+        var pending = Pending(world, pilot);
+        long ship = pending?.ShipId ?? active;
         var npcs = ShipLossPersistence.LossNpcParticipants(world, database.Path, ship);
+        if (pending is { CommanderId: null } && ConcordPersistence.ReservedSquad(world, pending) is { } reserved)
+        {
+            npcs = npcs.Concat(reserved.Select(member => member.Id));
+        }
         return new(
             pilots: [pilot],
             ships: [active, ship],
@@ -185,19 +191,55 @@ internal sealed class ConcordStore(WorldDatabase database, SqliteWorld lookup, I
             }
         );
 
-    private static void Spawn(
+    private static void Arrive(
         WorldAction world,
         CatalogDbContext catalog,
         SavedConcordResponse response,
-        Eden.Data.World.Docking.FlightPosition position,
+        SpacePosition offenderPosition,
         long now
     )
     {
+        var squad = ConcordPersistence.ReservedSquad(world, response);
+        bool relocate = squad is not null && ConcordPersistence.SquadDistance(squad, offenderPosition) > ConcordRules.LocalSquadRange;
+        squad ??= Spawn(world, catalog, response, offenderPosition, now);
+        foreach (var npc in squad)
+        {
+            if (relocate)
+            {
+                (npc.X, npc.Y, npc.Z) = (
+                    offenderPosition.X + (npc.SpawnSlot + 1) * ConcordRules.FormationSpacing,
+                    offenderPosition.Y,
+                    offenderPosition.Z
+                );
+                npc.MotionAt = now;
+            }
+            (npc.HomeX, npc.HomeY, npc.HomeZ) = (offenderPosition.X, offenderPosition.Y, offenderPosition.Z);
+            npc.AcquisitionRange = ConcordRules.LocalSquadRange;
+            if (npc.TypeId == ConcordRules.CaptainType)
+            {
+                world.Add(NpcAggression.Start(npc.Id, response.ShipId, 0, now));
+            }
+        }
+        response.ReservedCommanderId = null;
+        response.FirstCaptainId = squad[0].Id;
+        response.SecondCaptainId = squad[1].Id;
+        response.CommanderId = squad[^1].Id;
+    }
+
+    private static WorldNpc[] Spawn(
+        WorldAction world,
+        CatalogDbContext catalog,
+        SavedConcordResponse response,
+        SpacePosition position,
+        long now
+    )
+    {
+        var squad = new WorldNpc[ConcordRules.CaptainCount + 1];
         for (int slot = 0; slot <= ConcordRules.CaptainCount; slot++)
         {
             int type = slot == ConcordRules.CaptainCount ? ConcordRules.CommanderType : ConcordRules.CaptainType;
             var attributes = PilotFittingStore.ReadAttributes(catalog, type);
-            var npc = world
+            squad[slot] = world
                 .Add(
                     new WorldNpc
                     {
@@ -214,30 +256,15 @@ internal sealed class ConcordStore(WorldDatabase database, SqliteWorld lookup, I
                         HomeX = position.X,
                         HomeY = position.Y,
                         HomeZ = position.Z,
+                        MotionAt = now,
+                        AcquisitionRange = ConcordRules.LocalSquadRange,
                         ShieldCharge = attributes.GetValueOrDefault(DogmaAttributeId.ShieldCapacity),
                         UpdatedAt = now,
                     }
                 )
                 .Entity;
-            world.SaveChanges();
-            // Captains use the existing catalog weapons and EWAR simulation.
-            // The commander is driven by the saved enforcement deadline.
-            if (type == ConcordRules.CaptainType)
-            {
-                world.Add(NpcAggression.Start(npc.Id, response.ShipId, 0, now));
-            }
-            else
-            {
-                response.CommanderId = npc.Id;
-            }
-            if (slot == 0)
-            {
-                response.FirstCaptainId = npc.Id;
-            }
-            else if (slot == 1)
-            {
-                response.SecondCaptainId = npc.Id;
-            }
         }
+        world.SaveChanges();
+        return squad;
     }
 }

@@ -162,6 +162,11 @@ internal sealed record StaticSlimItem(StaticSpaceObject Body) : SlimItem
         {
             fields["component_activate"] = new object?[] { true, null };
         }
+        if (Body.InterdictionRadius is not null)
+        {
+            // Build 3662168 ScannerProbe.Assemble reads this for warp and burst-effect probes.
+            fields["warpDisruptionStartTime"] = Body.InterdictionStartedAt;
+        }
         if (Body.CynoDeployable is { } deployable)
         {
             fields["component_activate"] = new object?[] { deployable.Active, deployable.Active ? null : deployable.OnlineAt };

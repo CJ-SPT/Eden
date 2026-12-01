@@ -15,13 +15,14 @@ client and Eden's documented goals for hosting and autonomous players.
 [Feature notes](feature-notes.md) ·
 [CCP gameplay reference](https://support.eveonline.com/hc/en-us/categories/200527101-Gameplay-Features)
 
-The December 1 updates revise the scores for
+Subsequent updates revise the scores for
 [accounts and character lifecycle](#accounts-and-character-lifecycle-update-december-1-2026),
 [skills and clones](#skills-and-clones-update-december-1-2026),
 [flight and navigation](#flight-and-navigation-update-december-1-2026),
-[inventory, docking, and assets](#inventory-docking-and-assets-update-december-1-2026), and
-[Star Map, bookmarks, and Agency](#star-map-bookmarks-and-agency-update-december-1-2026). The measured inventories and other
-scores refer to the original audit revision.
+[inventory, docking, and assets](#inventory-docking-and-assets-update-december-1-2026),
+[Star Map, bookmarks, and Agency](#star-map-bookmarks-and-agency-update-december-1-2026), and
+[combat, ship loss, and Crimewatch](#combat-ship-loss-and-crimewatch-update). The measured inventories and other scores refer
+to the original audit revision.
 
 ## Pilot, ship, and combat
 
@@ -33,7 +34,7 @@ scores refer to the original audit revision.
 | Star Map, bookmarks, and Agency | **100%** | Route planning, personal and shared bookmarks, folder access, population, jump and kill history, sovereignty and industry overlays, 165 victory-system markers, the DED Agents Report, and native discovery for agents, sovereignty ore, ice, Faction Warfare, Incursions, and hosted Homefront, Pirate Insurgency, Ice Heist, and Pochven sites. | Eden-hosted discovery scope complete. [December 1 validation and scope](#star-map-bookmarks-and-agency-update-december-1-2026) · [Map records](protocol/navigation.md) · [Agency records](protocol/agency.md) |
 | Inventory, docking, and assets | **100%** | Hangars and specialized holds, stack transfers, assembly and confirmed repackaging, audited containers and anchoring, boarding and wreck custody, corporation and Upwell deliveries, asset search and valuation, and asset safety recovery. | Eden-hosted scope complete. [December 1 validation](#inventory-docking-and-assets-update-december-1-2026) · [Inventory protocol](protocol/inventory.md) |
 | Fitting and Dogma | **85%** | Fitting budgets, skills and hull bonuses, modifier stacking, rigs, charges and weapon groups, online state, saved personal and shared fits, Multifit, overload, and nanite repair. | Strategic cruiser subsystems, tactical destroyer modes, some reactive hardeners and specialized weapons, and broader per-item mutation coverage. [Fitting](protocol/fitting.md) · [Exporter](../src/Eden.World/Fittings/ShipContentAudit.cs) |
-| Combat, ship loss, and Crimewatch | **80%** | Targeting, turrets and missiles, drones, repairs and logistics, EWAR and tackle, safety and aggression timers, kill rights, CONCORD and sentries, ship and pod loss, insurance, escape bays, and kill reports. | Native duel challenges, some interdiction deployables, and retail CONCORD squad timing and pulling. [Combat](protocol/combat.md) · [Interdiction](protocol/interdiction.md) |
+| Combat, ship loss, and Crimewatch | **100%** | Targeting, turrets and missiles, drones, repairs and logistics, EWAR and tackle, launched and anchored interdiction, stasis webification probes, safety and aggression timers, native duels, kill rights, CONCORD squad reuse and sentries, ship and pod loss, insurance, escape bays, and kill reports. | Eden-hosted scope complete. [Validation and scope](#combat-ship-loss-and-crimewatch-update) · [Combat](protocol/combat.md) · [Interdiction](protocol/interdiction.md) |
 | Capitals and fighters | **80%** | Cynos, bridges and conduits, jump freighters, Black Ops, dread and FAX roles, carrier and supercarrier fighters, Titan weapons, Rorqual services, fleet hangars, refitting, maintenance bays, and clone vats. | Some specialist hull and fighter effects and parts of Standup fighter combat. Dedicated capital tests exercise roles outside the general equipment exporter's checks. [Capital logistics](protocol/capital-logistics.md) |
 
 ## Activities, PvE, and production
@@ -390,3 +391,64 @@ Not performed; agent client testing is disabled.
 - Open the three victory filters and DED Agents Report in the Star Map.
 - Compare a sovereignty ore card with its local scanner and warp target.
 - Clear an Ice Heist and check the Agency list and scanner as the site retires.
+
+## Combat, ship loss, and Crimewatch update
+
+- The native Duel menu issues a challenge to a selected pilot. Accepting an eligible, unexpired invitation starts a
+  five-minute limited engagement through the same authority that handles ordinary combat, aggression and assistance.
+  The engagement survives a checkpoint reopen. [Native duel challenges](protocol/combat.md#native-duel-challenges)
+- The nine published mobile warp disruptors can be launched, anchored, attacked, lifted and recovered. The Stasis
+  Webification Probe loads in the existing interdictor launcher and applies a single refreshable speed effect. Both
+  use the pinned catalog's ranges and deadlines.
+  [Mobile deployables and probes](protocol/interdiction.md#mobile-warp-disruptors-and-stasis-webification-probes)
+- CONCORD distinguishes fresh squads, nearby idle squads and squads elsewhere in the system. The same saved squad can
+  respond at a new location after a loss. Its reservation, response deadlines and enforcement survive checkpoint reopen.
+  [CONCORD squad reuse and pulling](protocol/combat.md#concord-squad-reuse-and-pulling)
+
+The score covers Eden-hosted combat and Crimewatch workflows for client build **3662168**. CONCORD uses deterministic
+timings derived from public observations. Relocated squads appear at arrival, and idle squads carry across Eden restarts.
+
+### Automated validation
+
+Exact tests cover duel invitations and consent, CONCORD squad reservation and arrival, mobile disruptor anchoring and
+recovery through the native routes, probe detonation and expiry, and ship-loss checkpoint retry. The pinned MachoNet
+scan decoded **12,789 modules** and **171,678 code objects** with zero failures. Both `crimewatch.StartDuelChallenge` and
+`crimewatch.RespondToDuelChallenge` resolved to the Crimewatch handler. The installed catalog export classified the
+Stasis Webification Probe as complete through the production charge loader.
+
+The integration build against `dd4ae09b` took **25.92 seconds** with zero warnings or errors. The affected run passed
+**757 of 758 cases** in **571.19 seconds**, with zero skips. The projector's warmed expiry test exposed a closure
+allocation on idle ticks. Moving the enumeration to the due path corrected it. The exact allocation test passed in
+**18.31 seconds** after the correction.
+
+The corrected solution built in **15.98 seconds** with zero warnings or errors. All **98** follow-up cases passed in
+**94.97 seconds** with zero skips. The follow-up used `Combat.AreaWeapon`, `Combat.SmartbombTests.`,
+`Combat.SessionPerformanceTests.`, `Combat.NpcCapacitorProtocolTests.WarmNpcCapacitorFramesNeedNoSqlConnectionsOrFittingRecalculations`,
+`Propulsion.InterdictionTests.`, `Propulsion.InterdictionDeployableTests.`, `Propulsion.MobileDisruptorProtocolTests.`,
+`Propulsion.NullifierTests.`, and `Persistence.DetachedCheckpointTests.` under the same test namespace.
+
+The catalog, formatting-policy and route-audit Python suites passed **8**, **9** and **20** cases. The inert pinned-client
+suite passed **18** cases. Repository formatting passed in **65.57 seconds**. Documentation links, anchors and the
+diff check passed.
+
+The integration filter joined the following suffixes with `FullyQualifiedName~Eden.Protocol.Tests.`.
+
+| Area | Filter suffixes |
+| --- | --- |
+| Crimewatch and losses | `Combat.CrimewatchTests.`, `Combat.ConcordTests.`, `Combat.NpcSceneUpdateTests.`, `Combat.ShipSafetyTests.`, `Combat.KillRightLifecycleTests.`, `Combat.CapsuleCombatTests.`, `Combat.InsuranceLossTests.`, `Combat.ShipSelfDestructSettlementTests.`, `Alliances.CorporationCombatReportTests.`, `Persistence.InsuranceTests.`, `PilotSessions.ShipSelfDestructTests.` |
+| Combat and monitoring | `Combat.PilotCombatTests.`, `Combat.PilotMissileTests.`, `Combat.MissileCombatTests.`, `Combat.PlayerEwarTests.`, `Combat.ResidentCombatMonitoringTests.`, `Combat.LiveSimulationTests.`, `Combat.AreaWeapon`, `Combat.SmartbombTests.` |
+| Interdiction and flight | `Propulsion.InterdictionTests.`, `Propulsion.InterdictionDeployableTests.`, `Propulsion.MobileDisruptorProtocolTests.`, `Propulsion.HicInterdictionTests.`, `Propulsion.NullifierTests.`, `Propulsion.TackleTests.`, `Propulsion.ResidentTackleTests.`, `Flight.StaticSceneFrameTests.`, `Flight.TypedFlightTests.`, `Flight.FlightBoundaryTests.` |
+| Deployables, inventory, sessions and hosting | `Flight.CapitalTravelTests.TurretDamagePersistsAndDestructionRetiresFleetDeployable`, `Flight.CapitalTravelTests.MobileCynoWarmsForLaunchFleetAndInhibitsModuleIgnition`, `Loot.JettisonTests.`, `Ammunition.AmmunitionTests.`, `Persistence.WorldMigrationTests.`, `Persistence.DetachedCheckpointTests.`, `Persistence.ShipContentCoverageTests.`, `Persistence.ShipStorageTests.`, `PilotSessions.PilotServicesTests.`, `PilotSessions.CharacterLogoffTests.`, `Hosting.`, `Exploration.AgencyTests.` |
+
+The existing `PilotServicesTests.RoutesBoundInventoryAndOrdersFlightNotifications` packet-order failure reproduced on
+baseline `90c50f6d`. The affected filter excludes that method.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+- Accept a duel with full safety and check both clients' limited-engagement timers.
+- Anchor and lift a mobile warp disruptor while a second client watches the forcefield.
+- Observe a local and a relocated CONCORD response from their destination grids.

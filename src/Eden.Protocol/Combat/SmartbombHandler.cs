@@ -3,6 +3,7 @@ using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Market;
+using Eden.Gameplay.Propulsion;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Characters;
 using Eden.Protocol.Docking;
@@ -158,6 +159,10 @@ internal sealed class SmartbombHandler(TimeProvider clock, IPilotSmartbombs smar
         {
             context.Flight.RefreshNpcs();
             context.Flight.RefreshDrones();
+        }
+        if (result.Hits.Any(hit => context.Flight.LocalObject(hit.Health.ShipId)?.GroupId == InterdictionRules.MobileDisruptorGroup))
+        {
+            context.Flight.RefreshCynos();
         }
         if (result.InterceptedMissiles)
         {

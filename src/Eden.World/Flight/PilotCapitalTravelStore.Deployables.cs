@@ -6,6 +6,7 @@ using Eden.Gameplay.Combat;
 using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Propulsion;
 using Eden.Gameplay.Ships;
 using Eden.Gameplay.Structures;
 using Eden.World.Catalog;
@@ -48,7 +49,7 @@ internal sealed partial class PilotCapitalTravelStore
     private const int EssGroup = 4079;
     private static readonly CatalogDefinition<MobileCynoProfile> s_mobileProfiles = new("mobile-cyno", LoadMobileProfile);
 
-    public CynoDeployment Deploy(long pilotId, long shipId, IReadOnlyList<long> itemIds, SpacePosition heading)
+    public CynoDeployment Deploy(long pilotId, long shipId, IReadOnlyList<long> itemIds, SpacePosition heading, long? ownerId = null)
     {
         if (itemIds.Count is 0 or > 16 || itemIds.Distinct().Count() != itemIds.Count || !double.IsFinite(heading.Length))
         {
@@ -66,6 +67,15 @@ internal sealed partial class PilotCapitalTravelStore
                     : throw new InvalidDataException("Choose eligible items from your active ship.")
             )
             .ToArray();
+        int corporationOwner = 0;
+        if (ownerId is long owner && owner != 0 && owner != pilotId)
+        {
+            if (owner != pilot.CorporationId || requested.Any(item => !InterdictionRules.MobileDisruptor(item.TypeId)))
+            {
+                throw new InvalidDataException("Choose mobile warp disruptors to deploy for your corporation.");
+            }
+            corporationOwner = pilot.CorporationId;
+        }
         bool hasMobile = requested.Any(item => IsMobileDeployable(item.TypeId));
         if (hasMobile)
         {
@@ -112,7 +122,12 @@ internal sealed partial class PilotCapitalTravelStore
             {
                 throw new InvalidDataException("Choose a supported mobile deployable from your active ship's cargo.");
             }
+            bool disruptor = InterdictionRules.MobileDisruptor(item.TypeId);
             var profile = catalog.Definition(s_mobileProfiles, item.TypeId);
+            if (disruptor)
+            {
+                CheckDisruptorSystem(system, space?.SecurityStatus);
+            }
             if (space?.SecurityStatus is not double security || security > profile.MaximumSecurity)
             {
                 throw new InvalidDataException("This deployable requires eligible low-security or null-security space.");
@@ -167,9 +182,10 @@ internal sealed partial class PilotCapitalTravelStore
                 FleetId = profile.FieldType.HasValue ? fleet : 0,
                 SystemId = system,
                 TypeId = item.TypeId,
-                OnlineAt = checked(now + profile.Activation),
+                OnlineAt = disruptor ? 0 : checked(now + profile.Activation),
                 ExpiresAt = checked(now + profile.Lifetime),
                 NextDecloakPingAt = observatory ? checked(now + profile.Activation) : 0,
+                CorporationOwnerId = corporationOwner,
                 X = point.X,
                 Y = point.Y,
                 Z = point.Z,
@@ -184,7 +200,9 @@ internal sealed partial class PilotCapitalTravelStore
     }
 
     private static bool IsMobileDeployable(int typeId) =>
-        typeId is CapitalTravelRules.MobileInhibitor or MobileObservatoryRules.TypeId || MobileFieldType(typeId) is not null;
+        typeId is CapitalTravelRules.MobileInhibitor or MobileObservatoryRules.TypeId
+        || MobileFieldType(typeId) is not null
+        || InterdictionRules.MobileDisruptor(typeId);
 
     public IReadOnlyList<StaticSpaceObject> Deployables(int systemId)
     {
@@ -202,20 +220,27 @@ internal sealed partial class PilotCapitalTravelStore
                     {
                         var profile = catalog.Definition(s_mobileProfiles, row.TypeId);
                         var defense = ShipHealth.DefenseFrom(PilotFittingStore.ReadAttributes(catalog, row.TypeId));
+                        var anchoring = InterdictionRules.MobileDisruptor(row.TypeId)
+                            ? DisruptorAnchoring(row, profile.Activation, now) with
+                            {
+                                Mass = catalog.RequireItem(row.TypeId).Mass is > 0 and double mass ? mass : 1,
+                            }
+                            : null;
                         return new StaticSpaceObject(
                             row.Id,
                             row.TypeId,
                             profile.GroupId,
                             (int)InventoryCategory.Deployable,
-                            checked((int)row.PilotId),
+                            row.CorporationOwnerId != 0 ? row.CorporationOwnerId : checked((int)row.PilotId),
                             MobilePosition(row),
                             profile.Radius
                         )
                         {
                             IsGlobal = row.TypeId == MobileObservatoryRules.TypeId,
+                            Solid = anchoring is null,
                             Name = profile.Name,
                             CynoDeployable = new CynoDeployableActivation(
-                                row.OnlineAt <= now,
+                                anchoring?.Fixed ?? row.OnlineAt <= now,
                                 row.OnlineAt,
                                 row.ExpiresAt,
                                 new(row.Id, defense, MobileHealth(row, defense, now)),
@@ -223,6 +248,7 @@ internal sealed partial class PilotCapitalTravelStore
                             )
                             {
                                 NextDecloakPingAt = row.NextDecloakPingAt,
+                                InterdictionAnchoring = anchoring,
                             },
                         };
                     })
@@ -357,6 +383,10 @@ internal sealed partial class PilotCapitalTravelStore
                 _ => 0,
             };
         long Seconds(string component) => (long)(Read(component, "durationSeconds") * TimeSpan.TicksPerSecond);
+        if (InterdictionRules.MobileDisruptor(typeId))
+        {
+            return DisruptorProfile(catalog, type, Seconds("decay"));
+        }
         if (Seconds("activate") <= 0 || Seconds("decay") <= Seconds("activate"))
         {
             throw new InvalidDataException("The mobile cynosural deployable has an invalid activation or lifetime.");

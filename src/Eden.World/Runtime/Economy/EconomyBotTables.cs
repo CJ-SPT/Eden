@@ -1206,7 +1206,8 @@ internal sealed partial class ResidentEconomy
                         row.PilotId,
                         row.RespondAt,
                         row.SecondCaptainId,
-                        row.SystemId
+                        row.SystemId,
+                        row.ReservedCommanderId
                     ),
                 state => new Eden.Data.World.Combat.SavedConcordResponse
                 {
@@ -1219,9 +1220,10 @@ internal sealed partial class ResidentEconomy
                     RespondAt = state.RespondAt,
                     SecondCaptainId = state.SecondCaptainId,
                     SystemId = state.SystemId,
+                    ReservedCommanderId = state.ReservedCommanderId,
                 },
                 ProjectSavedConcordResponse,
-                "ShipId,CommanderId,CompletedAt,DestroyAt,FirstCaptainId,PilotId,RespondAt,SecondCaptainId,SystemId",
+                "ShipId,CommanderId,CompletedAt,DestroyAt,FirstCaptainId,PilotId,RespondAt,SecondCaptainId,SystemId,ReservedCommanderId",
                 reader =>
                     new(
                         reader.GetInt64(1),
@@ -1232,13 +1234,15 @@ internal sealed partial class ResidentEconomy
                         reader.GetInt64(6),
                         reader.GetInt64(7),
                         reader.IsDBNull(8) ? null : reader.GetInt64(8),
-                        reader.GetInt32(9)
+                        reader.GetInt32(9),
+                        reader.IsDBNull(10) ? null : reader.GetInt64(10)
                     ),
                 state => new(state.ShipId),
                 indexes:
                 [
                     new("ShipId", row => row.ShipId),
                     new("CommanderId", row => row.CommanderId),
+                    new("CompletedAt", row => row.CompletedAt),
                     new("FirstCaptainId", row => row.FirstCaptainId),
                     new("PilotId", row => row.PilotId),
                     new("SecondCaptainId", row => row.SecondCaptainId),

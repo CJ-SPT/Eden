@@ -37,7 +37,7 @@ using Fixture = Eden.Protocol.Tests.Persistence.PassiveFittingTests.Fixture;
 
 namespace Eden.Protocol.Tests.Combat;
 
-public sealed class CrimewatchTests
+public sealed partial class CrimewatchTests
 {
     private const int SystemId = 30000142;
     private const long WingPilot = 90000002;
@@ -559,7 +559,7 @@ public sealed class CrimewatchTests
         safety.Set(f.PilotId, ShipSafetyLevel.Partial);
         Space(f);
         using var client = Client(f, 1000001);
-        CrimewatchHandler handler = new(Store(f), safety, f.Clock);
+        using CrimewatchHandler handler = new(Store(f), safety, f.Clock, f.Db.Services.GetRequiredService<IPilotDuels>());
         var idle = Assert.IsType<object?[]>(handler.CallWire(client, "crimewatch", "GetClientStates", []));
         Assert.Equal(4, idle.Length);
         var timers = Assert.IsType<object?[]>(idle[0]);

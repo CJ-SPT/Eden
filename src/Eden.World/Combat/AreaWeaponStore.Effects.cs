@@ -14,6 +14,7 @@ using Eden.World.Characters;
 using Eden.World.Combat.Npcs;
 using Eden.World.Drones;
 using Eden.World.Fittings;
+using Eden.World.Flight;
 using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
 
@@ -202,6 +203,28 @@ internal sealed partial class AreaWeaponStore
         var bomb = flight.Bomb!;
         var center = flight.Position(flight.ResolvesAt);
         var source = world.Pilots.Find(row.PilotId)!;
+        SmartbombStore.DamageInterdictionProbes(
+            world,
+            catalog,
+            row.SystemId,
+            bomb.Damage,
+            flight.ResolvesAt,
+            (position, _) => position.DistanceTo(center) <= bomb.Radius
+        );
+        foreach (var disruptor in PilotCapitalTravelStore.MobileDisruptors(world, row.SystemId, now).ToArray())
+        {
+            var position = PilotCapitalTravelStore.MobilePosition(disruptor);
+            if (position.DistanceTo(center) <= bomb.Radius + (catalog.RequireItem(disruptor.TypeId).Radius ?? 0))
+            {
+                var attributes = PilotFittingStore.ReadAttributes(catalog, disruptor.TypeId);
+                double factor = AreaWeaponRules.SignatureFactor(
+                    attributes.GetValueOrDefault(DogmaAttributeId.SignatureRadius),
+                    bomb.SignatureResolution
+                );
+                var defense = ShipHealth.DefenseFrom(attributes);
+                PilotCapitalTravelStore.DamageMobile(world, disruptor, defense, bomb.Damage.Scale(factor), now);
+            }
+        }
         bool destroyedNpc = false;
         foreach (
             var target in Targets(world, catalog, row.SystemId, now)

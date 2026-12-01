@@ -18,6 +18,7 @@ using Eden.World.Combat.Npcs;
 using Eden.World.Docking;
 using Eden.World.Drones;
 using Eden.World.Fittings;
+using Eden.World.Flight;
 using Eden.World.Inventory;
 using Eden.World.Runtime.Economy;
 using Eden.World.Skills;
@@ -227,6 +228,19 @@ internal sealed class SmartbombStore(
         }
         bool intercepted = DamageMissiles(world, catalog, candidates.Missiles, system, now, module, Near);
         intercepted |= AreaWeaponStore.DamageProjectiles(world, system, module.Damage, now, Near);
+        if (world is EconomyTransaction)
+        {
+            foreach (var disruptor in PilotCapitalTravelStore.MobileDisruptors(world, system, now).ToArray())
+            {
+                if (!Near(PilotCapitalTravelStore.MobilePosition(disruptor), catalog.RequireItem(disruptor.TypeId).Radius ?? 0))
+                {
+                    continue;
+                }
+                var defense = ShipHealth.DefenseFrom(PilotFittingStore.ReadAttributes(catalog, disruptor.TypeId));
+                var result = PilotCapitalTravelStore.DamageMobile(world, disruptor, defense, module.Damage, now);
+                hits.Add(new(result.Health, result.Applied));
+            }
+        }
         world.SaveChanges();
         DamageInterdictionProbes(world, catalog, system, module.Damage, now, Near);
         transaction.Commit();
@@ -336,7 +350,10 @@ internal sealed class SmartbombStore(
     {
         foreach (
             var probe in world.Filter<Eden.Data.World.Propulsion.SavedInterdictionField>(row =>
-                row.SystemId == system && row.Kind == InterdictionKind.Probe && row.ExpiresAt > now && row.HitPoints > 0
+                row.SystemId == system
+                && (row.Kind == InterdictionKind.Probe || row.Kind == InterdictionKind.WebificationProbe)
+                && row.ExpiresAt > now
+                && row.HitPoints > 0
             )
         )
         {

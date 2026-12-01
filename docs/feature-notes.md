@@ -661,9 +661,11 @@ insurance. The hull must be undamaged and free of cargo and rigs.
   Empire guards defend gates and stations, and civilian convoys and NPC mining fleets run local routes.
   [Populations and combat behavior](protocol/combat.md)
 - Locks use scan resolution, target signature, range and the fitted target limit. Pilot attacks follow safety and aggression
-  rules, with a CONCORD response to criminal activity in high-security space.
+  rules. High-security CONCORD responds with fresh, local or relocated squads according to availability at the offense.
   [Safety and aggression](protocol/combat.md#enforced-safety-and-persistent-aggression-november-6-2026) ·
-  [CONCORD](protocol/combat.md#concord-criminal-response--november-9-2026)
+  [CONCORD](protocol/combat.md#concord-squad-reuse-and-pulling)
+- Native duel invitations honor contact blocks and auto-reject. Accepting a challenge starts the normal limited
+  engagement, which lets both pilots fight under full safety. [Native duel challenges](protocol/combat.md#native-duel-challenges)
 - Criminal player attacks award lasting kill rights. Owners can activate a right for free or list it for public or
   restricted access. Activation makes the target suspect for 15 minutes. [Character kill rights](protocol/combat.md#character-kill-rights)
 - NPC bounties and mining and ratting SP settle on a configurable per-pilot tick. Fleetmates can share eligible bounties and loot.
@@ -715,7 +717,8 @@ target's ship and combat state intact. [Festival and Display Launchers](protocol
   modifiers during their 60-second cycles. The weapons timer continues for 60 seconds after the cycle ends.
   [Marauder Bastion modules](protocol/fitting.md#marauder-bastion-modules)
 - **Mobility and electronic warfare.** Use supported propulsion, cloaks, micro jumps, tackle, capacitor warfare and remote
-  assistance. Interdictors, focused HIC scripts and nullifiers have their own fitting and activation rules.
+  assistance. Interdictors can launch warp-disruption and stasis-web probes. Mobile warp disruptors can be deployed,
+  anchored and recovered. Focused HIC scripts and nullifiers have their own fitting and activation rules.
   [Travel](protocol/navigation.md) · [Interdiction](protocol/interdiction.md) · [Area weapons](protocol/area-weapons.md)
 - **Command Destroyers.** The subcapital Micro Jump Field Generator moves the source and up to 24 nearby eligible ships
   together. [Subcapital Micro Jump Field Generator](protocol/navigation.md#subcapital-micro-jump-field-generator)

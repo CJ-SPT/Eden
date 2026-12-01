@@ -192,8 +192,10 @@ public sealed class InterdictionTests
         Assert.IsType<PilotCallResult.Failure>(context.Flight.Execute(new FlightCommand.WarpToPoint(1, new(1_000_000, 0, 0), 0)));
     }
 
-    [Fact]
-    public void SmartbombDestroysProbe()
+    [Theory]
+    [InlineData(Probe, InterdictionKind.Probe)]
+    [InlineData(InterdictionRules.WebificationProbe, InterdictionKind.WebificationProbe)]
+    public void SmartbombDestroysProbe(int probeType, InterdictionKind kind)
     {
         using var fixture = Prepare();
         PassiveCatalogFixture.LoadSmartbombs(fixture.CatalogPath);
@@ -208,7 +210,8 @@ public sealed class InterdictionTests
                 new SavedInterdictionField
                 {
                     Id = InterdictionRules.FirstProbeId,
-                    TypeId = Probe,
+                    TypeId = probeType,
+                    Kind = kind,
                     SystemId = system,
                     X = 1000,
                     HitPoints = 10,
@@ -241,7 +244,7 @@ public sealed class InterdictionTests
 
     internal static void Load(Fixture fixture, long module, int charge)
     {
-        if (charge is Probe or Surgical)
+        if (charge is Probe or Surgical or InterdictionRules.WebificationProbe)
         {
             fixture.Train(3412, 5);
         }

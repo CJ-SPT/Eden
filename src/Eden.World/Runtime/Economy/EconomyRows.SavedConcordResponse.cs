@@ -13,7 +13,8 @@ internal sealed record EconomySavedConcordResponse(
     long PilotId,
     long RespondAt,
     long? SecondCaptainId,
-    int SystemId
+    int SystemId,
+    long? ReservedCommanderId
 );
 
 internal sealed partial class ResidentEconomy
@@ -42,19 +43,21 @@ internal sealed partial class ResidentEconomy
                 world.Database.ExecuteSql(
                     $"""
                     INSERT INTO WorldConcordResponse(
-                        ShipId,CommanderId,CompletedAt,DestroyAt,FirstCaptainId,PilotId,RespondAt,SecondCaptainId,SystemId
+                        ShipId,CommanderId,CompletedAt,DestroyAt,FirstCaptainId,PilotId,RespondAt,SecondCaptainId,SystemId,
+                        ReservedCommanderId
                     )
                     SELECT
                         json_extract(value,'$.ShipId'),json_extract(value,'$.CommanderId'),
                         json_extract(value,'$.CompletedAt'),json_extract(value,'$.DestroyAt'),
                         json_extract(value,'$.FirstCaptainId'),json_extract(value,'$.PilotId'),
                         json_extract(value,'$.RespondAt'),json_extract(value,'$.SecondCaptainId'),
-                        json_extract(value,'$.SystemId')
+                        json_extract(value,'$.SystemId'),json_extract(value,'$.ReservedCommanderId')
                     FROM json_each({values}) WHERE 1
                     ON CONFLICT(ShipId) DO UPDATE SET
                         CommanderId=excluded.CommanderId,CompletedAt=excluded.CompletedAt,DestroyAt=excluded.DestroyAt,
                         FirstCaptainId=excluded.FirstCaptainId,PilotId=excluded.PilotId,RespondAt=excluded.RespondAt,
-                        SecondCaptainId=excluded.SecondCaptainId,SystemId=excluded.SystemId
+                        SecondCaptainId=excluded.SecondCaptainId,SystemId=excluded.SystemId,
+                        ReservedCommanderId=excluded.ReservedCommanderId
                     """
                 );
             }

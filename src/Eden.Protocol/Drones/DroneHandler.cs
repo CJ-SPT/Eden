@@ -1,5 +1,6 @@
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Drones;
+using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Characters;
@@ -18,7 +19,8 @@ internal sealed class DroneHandler(
     CharacterInteractionHistoryHandler? history = null,
     Eden.Protocol.Sovereignty.EntosisHandler? entosis = null,
     Eden.Gameplay.Structures.IStructureContacts? structures = null,
-    IDeployedCargoContainers? deployed = null
+    IDeployedCargoContainers? deployed = null,
+    IPilotCapitalTravel? capitalTravel = null
 ) : ISelectedPilotCallHandler
 {
     private long _nextTick;
@@ -56,7 +58,12 @@ internal sealed class DroneHandler(
         }
         bool launch = service == "ship" && method == "LaunchDrones";
         bool scoop = service == "ship" && method is "Scoop" or "ScoopDrone";
-        if (scoop && method == "Scoop" && args is [long id, ..] && deployed?.HandlesDeployed(id) == true)
+        if (
+            scoop
+            && method == "Scoop"
+            && args is [long id, ..]
+            && (deployed?.HandlesDeployed(id) == true || capitalTravel?.IsMobileDisruptor(id) == true)
+        )
         {
             return PilotCallResult.Unsupported;
         }

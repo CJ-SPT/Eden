@@ -28,7 +28,9 @@ internal sealed partial class ResidentEconomy
         double? Armor,
         double? Structure,
         long DamagedAt,
-        long NextDecloakPingAt
+        long NextDecloakPingAt,
+        int CorporationOwnerId,
+        long UnanchorsAt
     );
 
     private void RegisterCynoDeployables()
@@ -54,7 +56,9 @@ internal sealed partial class ResidentEconomy
                         row.Armor,
                         row.Structure,
                         row.DamagedAt,
-                        row.NextDecloakPingAt
+                        row.NextDecloakPingAt,
+                        row.CorporationOwnerId,
+                        row.UnanchorsAt
                     ),
                 row =>
                     new()
@@ -75,9 +79,12 @@ internal sealed partial class ResidentEconomy
                         Structure = row.Structure,
                         DamagedAt = row.DamagedAt,
                         NextDecloakPingAt = row.NextDecloakPingAt,
+                        CorporationOwnerId = row.CorporationOwnerId,
+                        UnanchorsAt = row.UnanchorsAt,
                     },
                 ProjectCynoDeployables,
-                "Id,BeaconId,PilotId,FleetId,SystemId,TypeId,OnlineAt,ExpiresAt,X,Y,Z,Shield,Armor,Structure,DamagedAt,NextDecloakPingAt",
+                "Id,BeaconId,PilotId,FleetId,SystemId,TypeId,OnlineAt,ExpiresAt,X,Y,Z,Shield,Armor,Structure,DamagedAt,"
+                    + "NextDecloakPingAt,CorporationOwnerId,UnanchorsAt",
                 reader =>
                     new(
                         reader.GetInt64(1),
@@ -95,7 +102,9 @@ internal sealed partial class ResidentEconomy
                         reader.IsDBNull(13) ? null : reader.GetDouble(13),
                         reader.IsDBNull(14) ? null : reader.GetDouble(14),
                         reader.GetInt64(15),
-                        reader.GetInt64(16)
+                        reader.GetInt64(16),
+                        reader.GetInt32(17),
+                        reader.GetInt64(18)
                     ),
                 row => new(row.Id),
                 indexes:
@@ -129,14 +138,15 @@ internal sealed partial class ResidentEconomy
                 DELETE FROM WorldCynoDeployable WHERE Id IN (SELECT value FROM json_each({removed}));
                 INSERT INTO WorldCynoDeployable
                     (Id,BeaconId,PilotId,FleetId,SystemId,TypeId,OnlineAt,ExpiresAt,X,Y,Z,Shield,Armor,Structure,DamagedAt,
-                        NextDecloakPingAt)
+                        NextDecloakPingAt,CorporationOwnerId,UnanchorsAt)
                 SELECT value->>'Id',value->>'BeaconId',value->>'PilotId',value->>'FleetId',value->>'SystemId',value->>'TypeId',
                     value->>'OnlineAt',value->>'ExpiresAt',value->>'X',value->>'Y',value->>'Z',value->>'Shield',
-                    value->>'Armor',value->>'Structure',value->>'DamagedAt',value->>'NextDecloakPingAt'
+                    value->>'Armor',value->>'Structure',value->>'DamagedAt',value->>'NextDecloakPingAt',
+                    value->>'CorporationOwnerId',value->>'UnanchorsAt'
                 FROM json_each({values}) WHERE 1
                 ON CONFLICT(Id) DO UPDATE SET
                     Shield=excluded.Shield,Armor=excluded.Armor,Structure=excluded.Structure,DamagedAt=excluded.DamagedAt,
-                    NextDecloakPingAt=excluded.NextDecloakPingAt;
+                    NextDecloakPingAt=excluded.NextDecloakPingAt,OnlineAt=excluded.OnlineAt,UnanchorsAt=excluded.UnanchorsAt;
                 """
             );
         }

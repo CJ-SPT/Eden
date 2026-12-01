@@ -14,11 +14,12 @@ if not archive.exists():
 assert hashlib.sha256(archive.read_bytes()).hexdigest() == '37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368'
 with zipfile.ZipFile(archive) as source:
     blob = zlib.decompress(source.read('eve/client/script/environment/spaceObject/MobileWarpDisruptor.pyj'))
+    anchors = zlib.decompress(source.read('eve/client/script/environment/effects/anchoring.pyj'))
     hic = zlib.decompress(source.read('eve/client/script/environment/effects/WarpDisruptFieldGenerating.pyj'))
     button = zlib.decompress(source.read('eve/client/script/ui/inflight/shipModuleButton/shipmodulebutton.pyj'))
     godma = zlib.decompress(source.read('eve/client/script/environment/godma.pyj'))
     sequencer = zlib.decompress(source.read('eve/client/script/parklife/fxSequencer.pyj'))
-worker = 'BLOB = %r\nHIC = %r\nBUTTON = %r\nGODMA = %r\nSEQUENCER = %r\n' % (blob, hic, button, godma, sequencer)
+worker = 'BLOB = %r\nANCHORS = %r\nHIC = %r\nBUTTON = %r\nGODMA = %r\nSEQUENCER = %r\n' % (blob, anchors, hic, button, godma, sequencer)
 worker += r'''
 import marshal
 
@@ -61,6 +62,37 @@ for radius in [10000.0, 20000.0]:
             assert ('radius', radius) in calls
             assert (('field', {'animated': False}) in calls) == (has_model and not free)
 print('8 pinned probe forcefield cases passed; no renderer or client started')
+
+class AnchoringEffect(object):
+    def Start(self, duration):
+        pass
+
+    def Stop(self):
+        pass
+
+STOP_REASON_BALL_REMOVED = 'ball removed'
+anchor_module = marshal.loads(ANCHORS[8:])
+set_state = method(anchor_module, 'SetState')
+set_color = method(marshal.loads(BLOB[8:]), 'SetColor')
+for name, expected in [('AnchorDrop', [('field',)]), ('AnchorLift', [('radius', 0.0), ('fade',)])]:
+    calls = []
+    effect = next(c for c in walk(anchor_module) if c.co_name == name)
+    ball = Stub()
+    ball.SetColor = lambda color: set_color(ball, color)
+    ball.ShowForcefield = lambda: calls.append(('field',))
+    ball.SetRadius = lambda radius: calls.append(('radius', radius))
+    ball.FadeOutEffectSound = lambda: calls.append(('fade',))
+    state = Stub()
+    state.ballIDs = [42]
+    state.SetState = lambda color: set_state(state, color)
+    state.fxSequencer = Stub()
+    state.fxSequencer.GetBall = {42: ball}.__getitem__
+    method(effect, 'Start')(state, 1000)
+    assert calls == []
+    method(effect, 'Stop')(state, 'default')
+    assert calls == expected
+print('2 pinned mobile disruptor anchor effect cases passed; no renderer or client started')
+
 class ShipEffect(object):
     def __init__(self, *args):
         pass

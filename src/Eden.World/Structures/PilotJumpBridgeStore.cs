@@ -291,7 +291,7 @@ internal sealed class PilotJumpBridgeStore(WorldDatabase database, SqliteWorld s
                 )
                 .Any()
             || NpcEwarStore.Active(world, shipId).Any(effect => effect.ReadyAt > now && effect.Applied.WarpStrength > 0)
-            || PilotInterdictionStore.BlocksJump(world, system, point, now)
+            || PilotInterdictionStore.BlocksJump(world, catalog, system, point, now)
         )
         {
             throw new InvalidDataException("Warp disruption prevents this Ansiblex jump.");

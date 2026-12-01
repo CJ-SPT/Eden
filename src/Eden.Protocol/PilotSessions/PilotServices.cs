@@ -246,7 +246,7 @@ internal sealed class PilotServices(
             {
                 using var operation = operations?.Begin();
                 using var system = context.Flight.UseSystem();
-                updates.DisconnectAutoMining(context);
+                updates.Disconnect(context);
             }
         }
     }
