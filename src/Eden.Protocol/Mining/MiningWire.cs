@@ -29,7 +29,7 @@ internal sealed record GoalProgressChanged(Guid GoalId, ulong NewProgress) : Pil
         [
             new Dictionary<string, object?>
             {
-                ["goalId"] = GoalId.ToByteArray(),
+                ["goalId"] = GoalId.ToString(),
                 ["progress"] = NewProgress,
             },
         ];
