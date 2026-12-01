@@ -14,7 +14,7 @@ using Eden.World.Storage;
 namespace Eden.World.Inventory;
 
 [Injectable]
-internal sealed class PilotItemTrashStore(WorldDatabase database) : IPilotItemTrash
+internal sealed class PilotItemTrashStore(WorldDatabase database, TimeProvider clock) : IPilotItemTrash
 {
     // Build 3662168 evetypes.const.TYPE_LIST_NON_TRASHABLE_ITEMS.
     internal const long NonTrashableTypeList = 298;
@@ -56,6 +56,7 @@ internal sealed class PilotItemTrashStore(WorldDatabase database) : IPilotItemTr
         }
 
         List<TrashEntry> entries = [];
+        long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
         HashSet<long> visited = [];
         Queue<TrashEntry> pending = new(roots);
         var selected = itemIds.ToHashSet();
@@ -78,6 +79,14 @@ internal sealed class PilotItemTrashStore(WorldDatabase database) : IPilotItemTr
             if (entry.Ship?.Position is not null)
             {
                 throw new InvalidDataException("Ships in space cannot be trashed.");
+            }
+            if (
+                entry.Item.Singleton
+                && entry.Item.GroupId == (int)PersonalAssetContainerGroup.AuditLogSecure
+                && CargoContainerStore.HasRecentAuditEntries(world, entry.Item.Id, now)
+            )
+            {
+                throw new InvalidDataException("Wait for the audit container's recent log entries to expire before trashing it.");
             }
             entries.Add(entry);
             // Ignore escrow filters when discovering descendants: a hidden or foreign

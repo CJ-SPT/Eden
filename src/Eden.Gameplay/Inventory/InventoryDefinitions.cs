@@ -280,6 +280,7 @@ public enum StationService
     Laboratory = 15,
     Fitting = 17,
     Insurance = 21,
+    Docking = 22,
     JumpCloneFacility = 24,
     LoyaltyStore = 25,
 }

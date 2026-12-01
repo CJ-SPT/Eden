@@ -2,6 +2,8 @@ namespace Eden.Gameplay.Inventory;
 
 public sealed record RepackageItem(long ItemId, long LocationId);
 
+public sealed class RepackagingRigConfirmationException() : Exception("Repackaging destroys the ship's fitted rigs.");
+
 public sealed record RepackagingState(
     InventoryItem Item,
     bool Supported,
@@ -14,7 +16,7 @@ public sealed record RepackagingState(
 
 public interface IPilotRepackaging
 {
-    IReadOnlyList<InventoryChange> Repackage(long pilotId, long stationId, IReadOnlyList<RepackageItem> items);
+    IReadOnlyList<InventoryChange> Repackage(long pilotId, long stationId, IReadOnlyList<RepackageItem> items, bool destroyable = false);
 }
 
 public static class RepackagingRules
@@ -24,6 +26,7 @@ public static class RepackagingRules
         if (
             !state.Supported
             || state.Item.CategoryId is not ((int)InventoryCategory.Ship or (int)InventoryCategory.Module)
+                && !CargoContainerAssemblyRules.CanRepackage(state.Item)
             || state.ActiveShip
             || state.HasUnsupportedContents
             || state.InstalledBlueprint
@@ -34,7 +37,7 @@ public static class RepackagingRules
         )
         {
             throw new InvalidDataException(
-                "Repackage an inactive, undamaged ship with recoverable fittings or an empty, offline, undamaged module in Item Hangar."
+                "Repackage an inactive, undamaged ship with recoverable contents or an empty, offline, undamaged item in its hangar."
             );
         }
     }

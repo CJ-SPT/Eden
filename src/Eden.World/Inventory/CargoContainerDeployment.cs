@@ -80,6 +80,14 @@ internal static class CargoContainerDeployment
         }
         var previous = PilotInventoryStore.Read(catalog, item);
         var assembled = CargoContainerAssemblyStore.AssembleOne(world, item);
+        CargoContainerStore.RecordAudit(
+            world,
+            catalog,
+            assembled,
+            pilot.Id,
+            now,
+            new CargoContainerStore.AuditEvent(CargoContainerAuditAction.Assemble, assembled.OwnerId, assembled.TypeId)
+        );
         var deployed = Launch(world, catalog, assembled, system, position, pilot.CorporationId, now);
         return assembled == item
             ? [deployed with { Previous = previous }]

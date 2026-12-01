@@ -1,5 +1,7 @@
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Structures;
+using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Structures;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
 
@@ -44,6 +46,18 @@ internal static class StructureSchema
     }
 
     internal const int MoonCalendarVersion = 251;
+    internal const int SafetyDeliveryFlagVersion = 261;
+
+    internal static void UpgradeSafetyDeliveryFlag(WorldDbContext world) =>
+        world.Database.ExecuteSql(
+            $"""
+            UPDATE WorldItem SET FlagId = {(int)InventoryFlag.AssetSafety}
+            WHERE TypeId = {AssetSafetyRules.WrapTypeId} AND EXISTS (
+                SELECT 1 FROM WorldAssetSafety wrap
+                WHERE wrap.Id = WorldItem.Id AND wrap.OwnerId = WorldItem.OwnerId
+                AND wrap.DestinationId = WorldItem.LocationId AND wrap.DeliveredAt IS NOT NULL);
+            """
+        );
 
     internal static void UpgradeMoonCalendar(WorldDbContext world)
     {

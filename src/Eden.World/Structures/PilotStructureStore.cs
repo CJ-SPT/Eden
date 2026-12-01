@@ -417,7 +417,9 @@ internal sealed partial class PilotStructureStore(
                 var structure = Require(world, structureId);
                 Manage(world, structure, pilotId);
                 return world
-                    .Filter<OwnedItem>(i => i.LocationId == structureId && i.OwnerId == structure.CorporationId)
+                    .Filter<OwnedItem>(i =>
+                        i.LocationId == structureId && i.OwnerId == structure.CorporationId && i.FlagId != (int)InventoryFlag.AssetSafety
+                    )
                     .OrderBy(i => i.Id)
                     .AsEnumerable()
                     .Select(i => PilotInventoryStore.Read(catalog, i))

@@ -42,17 +42,20 @@ public sealed class InventoryPersistenceTests
             InventoryPersistence.UsedVolume(world, catalog, pilot.PilotId, pilot.ShipId, (int)InventoryFlag.Cargo)
         );
         Assert.Null(InventoryPersistence.OwnedStack(world, pilot.PilotId + 1, first.Item.Id));
-        Assert.Throws<OverflowException>(() =>
-            InventoryPersistence.MergeOutput(
-                world,
-                catalog,
-                pilot.PilotId,
-                pilot.ShipId,
-                (int)InventoryFlag.Cargo,
-                InventoryDefinitions.CivilianMinerType,
-                int.MaxValue
-            )
+        var separate = InventoryPersistence.MergeOutput(
+            world,
+            catalog,
+            pilot.PilotId,
+            pilot.ShipId,
+            (int)InventoryFlag.Cargo,
+            InventoryDefinitions.CivilianMinerType,
+            int.MaxValue
         );
-        Assert.Equal(5, world.Set<OwnedItem>().Local.Single().Quantity);
+        Assert.Equal(first.Item.Id + 1, separate.Item.Id);
+        Assert.Equal(int.MaxValue, separate.Item.Quantity);
+        Assert.Null(separate.Previous);
+        var stacks = world.Set<OwnedItem>().Local;
+        Assert.Equal(2, stacks.Count);
+        Assert.Equal(5, Assert.Single(stacks, item => item.Id == first.Item.Id).Quantity);
     }
 }

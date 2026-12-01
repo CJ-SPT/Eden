@@ -37,7 +37,14 @@ internal sealed class StructurePersonalDeliveryHandler(IStructurePersonalDeliver
             var changes = delivery.Deliver(pilot.PilotId, recipient, structure, BlueRead.PositiveIds(items, "item IDs"));
             foreach (var change in changes)
             {
-                InventoryChangesWire.NotifyOwnedItemChange(context, change);
+                if (change.Item.OwnerId != pilot.PilotId && change.Previous is { } previous && previous.OwnerId == pilot.CorpId)
+                {
+                    InventoryChangesWire.NotifyItemChange(context, new(previous with { Quantity = 0 }, previous));
+                }
+                else
+                {
+                    InventoryChangesWire.NotifyOwnedItemChange(context, change);
+                }
             }
             return PilotCallResult.None;
         }

@@ -24,7 +24,8 @@ public sealed record CorporationStorageChange(
     CorporationOffice? Office,
     bool RentalChanged,
     IReadOnlyList<InventoryChange> Items,
-    bool MarketDelivery = false
+    bool MarketDelivery = false,
+    bool ContainerContents = false
 );
 
 public sealed record CorporationMemberDelivery(
@@ -34,6 +35,15 @@ public sealed record CorporationMemberDelivery(
     IReadOnlyList<long> ItemIds,
     int? Quantity,
     int SourceFlag
+);
+
+public sealed record CorporationHangarDelivery(
+    long SourceId,
+    long StationId,
+    int CorporationId,
+    IReadOnlyList<long> ItemIds,
+    int? Quantity,
+    int DestinationFlag
 );
 
 public interface ICorporationStorage
@@ -66,6 +76,7 @@ public interface ICorporationStorage
     bool CanObserve(long actorId, long officeId, int flag);
     IReadOnlyList<InventoryItem> Deliveries(long actorId);
     IReadOnlyList<InventoryChange> DeliverToMember(long actorId, CorporationMemberDelivery request);
+    IReadOnlyList<InventoryChange> DeliverToHangar(long actorId, CorporationHangarDelivery request);
 }
 
 public static class CorporationStorageRules
@@ -111,14 +122,19 @@ public static class CorporationStorageRules
         Has(member, station, headquarters, flag, CorporationRole.HangarCanTake1);
 
     public static bool CanTakeContainer(CorporationMemberAccess member, long station, int headquarters, int flag) =>
-        IsDivision(flag) && Has(member, station, headquarters, flag, CorporationRole.ContainerCanTake1);
+        Has(member, station, headquarters, flag, CorporationRole.ContainerCanTake1);
 
     private static bool Has(CorporationMemberAccess member, long station, int headquarters, int flag, CorporationRole first)
     {
         if (flag == GoalDeliveriesFlag)
         {
             return member.Roles.Has(
-                first == CorporationRole.HangarCanQuery1 ? CorporationRole.DeliveriesHangarQuery : CorporationRole.DeliveriesHangarTake
+                first switch
+                {
+                    CorporationRole.HangarCanQuery1 => CorporationRole.DeliveriesHangarQuery,
+                    CorporationRole.ContainerCanTake1 => CorporationRole.DeliveriesHangarContainerTake,
+                    _ => CorporationRole.DeliveriesHangarTake,
+                }
             );
         }
         if (!IsDivision(flag))

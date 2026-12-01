@@ -1,4 +1,5 @@
 using Eden.Data.World.Sovereignty;
+using Eden.Data.World.Structures;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
@@ -8,6 +9,7 @@ using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Sovereignty;
 using Eden.Gameplay.Structures;
 using Eden.Protocol.PilotSessions;
+using Eden.Protocol.Serialization;
 using Eden.World.Catalog;
 using Eden.World.Fittings;
 using Eden.World.Industry;
@@ -23,6 +25,63 @@ public sealed partial class CapitalTravelTests
     private const int Keepstar = 35834;
     private const int Helium = 16274;
     private const int NavigationCorporation = 98000001;
+
+    [Fact]
+    public void NativeUpwellDockingDenialsDistinguishRevokedAccessFromOversizeHull()
+    {
+        const int Astrahus = 35832;
+        using Fixture fixture = new(structures: true);
+        var original = fixture.Db.Store.FindPilot(1000001)!;
+        var homePoint = new SpacePosition(10_000_000, 0, 0);
+        var visitorPoint = new SpacePosition(20_000_000, 0, 0);
+        var smallPoint = new SpacePosition(30_000_000, 0, 0);
+        long home = fixture.AddUpwell(Keepstar, Jan, homePoint, original.CorpId);
+        long visitor = fixture.AddUpwell(Keepstar, Jan, visitorPoint, NavigationCorporation);
+        long small = fixture.AddUpwell(Astrahus, Jan, smallPoint, original.CorpId);
+        var docking = fixture.Db.Services.GetRequiredService<IStationDocking>();
+        fixture.Db.Store.SetPosition(original.ShipId, homePoint, Jan);
+        var docked = docking.Dock(original.PilotId, original.ShipId, home);
+        long ship = fixture.AssembleAndBoard(docked, Avatar);
+        SetVisitorAccess(true);
+        Assert.True(fixture.Structures.HasService(original.PilotId, visitor, StructureService.Docking));
+        SetVisitorAccess(false);
+
+        var rights = BlueRead.Fields(Denial(visitor, visitorPoint, shouldHaveAccess: false));
+        Assert.Equal("Docking access to this structure was denied.", BlueRead.Text(rights["reason"]));
+        var size = BlueRead.Fields(Denial(small, smallPoint, shouldHaveAccess: true));
+        var sizeReason = BlueRead.Tuple(size["reason"], 2);
+        Assert.Equal(101L, sizeReason[0]);
+        Assert.Equal("UI/Station/StationManagment/ShipTooLarge", BlueRead.Text(sizeReason[1]));
+
+        SetVisitorAccess(true);
+        fixture.Db.Store.SetPosition(ship, visitorPoint, Jan);
+        using Client retry = fixture.Select(1000001);
+        Assert.Same(PilotCallResult.Unsupported, retry.Call("structureDocking", "Dock", (long)JanStation, ship));
+        Assert.Same(PilotCallResult.None, retry.Call("structureDocking", "Dock", visitor, ship));
+        Assert.Equal(visitor, retry.Pilot.DockedLocationId);
+        Assert.Equal(visitor, fixture.Db.Store.FindPilot(1000001)!.DockedLocationId);
+
+        void SetVisitorAccess(bool allowed)
+        {
+            using var action = fixture.Live.Economy.Begin(new(systems: [Jan]));
+            action.Set<SavedStructure>().Find(visitor)!.PublicAccess = allowed;
+            action.Commit();
+        }
+
+        object? Denial(long structure, SpacePosition point, bool shouldHaveAccess)
+        {
+            fixture.Db.Store.SetPosition(ship, point, Jan);
+            using Client client = fixture.Select(1000001);
+            var before = client.Pilot;
+            var access = Assert.IsType<PilotCallResult.Success>(client.Call("structureSettings", "CharacterHasService", structure, 1L));
+            Assert.Equal(shouldHaveAccess, access.Reply.ToBlue());
+            var error = Assert.IsType<PilotCallResult.NamedFailure>(client.Call("structureDocking", "Dock", structure, ship));
+            Assert.Equal("DockingRequestDenied", error.Name);
+            Assert.Equal(before, client.Pilot);
+            Assert.Equal(before.Position, fixture.Db.Store.FindPilot(1000001)!.Position);
+            return BlueMarshal.Decode(BlueMarshal.Encode(error.Values));
+        }
+    }
 
     [Fact]
     public async Task AvatarBridgesRapierThenJumpsAndDocksAtKeepstar()

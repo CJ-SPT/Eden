@@ -38,7 +38,7 @@ internal sealed class InventoryTransfers(
     IIncursionCargo? incursionCargo = null
 )
 {
-    internal PilotCallResult Move(PilotCallContext context, string service, InventoryMoveRequest request)
+    internal PilotCallResult Move(PilotCallContext context, string service, InventoryMoveRequest request, string? passwordBinding = null)
     {
         var ids = request.ItemIds;
         long source = request.SourceId;
@@ -275,13 +275,21 @@ internal sealed class InventoryTransfers(
         }
         catch (CargoContainerPasswordRequiredException error)
         {
-            return CargoContainerHandler.PasswordRequired(error);
+            return containerHandler?.TransferPasswordRequired(context, passwordBinding ?? service, error)
+                ?? CargoContainerHandler.PasswordRequired(error);
         }
         catch (InvalidDataException error)
         {
             return new PilotCallResult.Failure(error.Message);
         }
     }
+
+    internal PilotCallResult EnterContainerPassword(
+        PilotCallContext context,
+        string service,
+        object?[] args,
+        Dictionary<string, object?>? keywords
+    ) => containerHandler?.EnterTransferPassword(context, service, args, keywords) ?? PilotCallResult.Unsupported;
 
     private IReadOnlyList<InventoryChange> TransferItems(
         PilotCallContext context,

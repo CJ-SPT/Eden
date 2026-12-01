@@ -120,7 +120,7 @@ public sealed class ItemSpawningTests
     }
 
     [Fact]
-    public void InvalidCommandsUnknownTypesAndOverflowLeaveInventoryUnchanged()
+    public void InvalidCommandsLeaveInventoryUnchangedAndFullStacksGetSeparateOutput()
     {
         using Fixture f = new();
         f.Reject($"/createitem {f.Context.Pilot.Home.TypeId}");
@@ -145,13 +145,23 @@ public sealed class ItemSpawningTests
         {
             f.Reject(command);
         }
+        long fullStack;
         using (WorldDbContext world = new(f.Db.Path))
         {
             var stack = world.Set<OwnedItem>().Single(i => i.OwnerId == PilotId && i.TypeId == MinerType);
+            fullStack = stack.Id;
             stack.Quantity = int.MaxValue;
             world.SaveChanges();
         }
-        f.Reject($"/create {MinerType} 1");
+        long separateStack = f.Create($"/create {MinerType} 1");
+        Assert.NotEqual(fullStack, separateStack);
+        var hangar = f.Inventory.List(PilotId, f.Context.Pilot.StationId);
+        Assert.Equal(int.MaxValue, Assert.Single(hangar, item => item.Id == fullStack).Quantity);
+        Assert.Equal(1, Assert.Single(hangar, item => item.Id == separateStack).Quantity);
+        var inserted = Assert.IsType<ItemChanged>(Assert.Single(f.Context.Notifications));
+        Assert.Equal(separateStack, inserted.Item.Id);
+        Assert.Equal(0, inserted.Previous[InventoryColumn.StackSize]);
+        f.Context.Notifications.Clear();
         string before = f.Items();
         Assert.Throws<InvalidDataException>(() =>
             f

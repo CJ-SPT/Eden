@@ -31,6 +31,19 @@ internal sealed record StationItemBits(DockedPilot Pilot) : BlueModel
         new object?[] { Pilot.StationOwnerId, Pilot.DockedLocationId, Pilot.OperationId, Pilot.StationTypeId };
 }
 
+internal sealed record StructureDockingDenialValues(DockingDenial Reason, string Message) : BlueModel
+{
+    // Build 3662168 structureDocking.Dock exempts this native UE_LOC tuple from refreshing cached docking access.
+    private const int LocalizationLabel = 101;
+    private const string ShipTooLargeLabel = "UI/Station/StationManagment/ShipTooLarge";
+
+    public override object ToBlue() =>
+        new Dictionary<string, object?>
+        {
+            ["reason"] = Reason == DockingDenial.ShipTooLarge ? new object?[] { LocalizationLabel, ShipTooLargeLabel } : Message,
+        };
+}
+
 internal sealed record StationGuest(long CharacterId, int CorporationId, int? AllianceId = null) : BlueModel
 {
     public override object ToBlue() => new object?[] { CharacterId, CorporationId, AllianceId, null };

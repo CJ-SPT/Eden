@@ -16,16 +16,19 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Recovering vacant hulls into a Ship Maintenance Bay](#recovering-vacant-hulls-into-a-ship-maintenance-bay)
 - [In-space ejection and boarding](#in-space-ejection-and-boarding)
 - [Native dockable item, fitted-module and recovery fee reads](#native-dockable-item-fitted-module-and-recovery-fee-reads)
+- [Delivered asset safety and ship contents previews](#delivered-asset-safety-and-ship-contents-previews)
 - [Ship insurance cancellation deadline](#ship-insurance-cancellation-deadline)
 - [Corporation Market Delivery withdrawal](#corporation-market-delivery-withdrawal)
 - [Crystal damage in inventory](#crystal-damage-in-inventory)
 - [Fitted ship repackaging](#fitted-ship-repackaging)
+- [Confirmed rigged ship repackaging](#confirmed-rigged-ship-repackaging)
 - [Inactive ship transfers and move-rule audit, November 15, 2026](#inactive-ship-transfers-and-move-rule-audit-november-15-2026)
 
 - [Container stacking and fitting, November 15, 2026](#container-stacking-and-fitting-november-15-2026)
 
 - [Container item context menus, November 15, 2026](#container-item-context-menus-november-15-2026)
 - [Resident cargo container access, November 15, 2026](#resident-cargo-container-access-november-15-2026)
+- [Audited cargo containers and corporation custody](#audited-cargo-containers-and-corporation-custody)
 - [Cargo container assembly and personal asset worth](#cargo-container-assembly-and-personal-asset-worth)
 - [Criminal loot and lawful recovery, November 14, 2026](#criminal-loot-and-lawful-recovery-november-14-2026)
 - [NPC wreck ownership from damage](#npc-wreck-ownership-from-damage)
@@ -401,6 +404,44 @@ real. The existing Carbon row descriptor supplies the incoming item ID layout. [
 The focused tests cover nested item locations, forged row fields, foreign ownership, undocking, fitted-module state changes
 and matching a read-only safety quote to the charge at recovery. [Validation record](compatibility.md#routes-backed-by-existing-eden-operations)
 
+## Delivered asset safety and ship contents previews
+
+The native **Asset Safety Deliveries** tree lists delivered personal and corporation wraps using `List(flag=36)` on
+the station hangar or Upwell inventory. An unfiltered hangar read also includes the wraps because the client records
+which flags it has already cached. A pilot must be docked at the destination, and corporation wraps require current
+Director authority. Committed delivery queues `OnItemChange` for the local inventory cache and `OnAssetSafetyDelivered`
+for the pending asset views. Schema 261 updates existing delivered wrap rows to flag 36 using the saved wrap's identity,
+owner and destination. Corporation division flags inside the wrap are preserved. Older direct corporation Hangar rows
+appear under Corporation Deliveries in the recovery tree.
+
+Personal Assets counts a delivered personal wrap at its destination and includes the wrap and its owned contents in
+search. Pending wraps remain in the Safety tab until delivery. **View Contents** uses
+`invbroker.GetContainerContents(shipID, dockableID)` for an assembled hull in personal storage or a locally accessible
+corporation office division. The station, owner and current division query rights are enforced by World. The three-argument
+remote fitting read still checks the supplied solar-system ID, and both reads show loaded rounds in their fitted module slots.
+
+Build **3662168** sources include `invControllers.py:1111–1134`, `invCache.py:506–531,1136–1166`,
+`treeData.py:580–622`, `assetsWindow.py:420–449,715–769`, `eveAssets/assetSearching.py:15–55`,
+`itemCheckers.py:933–943`, and `containerContentWindow.py:63–89`. The stock archive SHA-256 prefix is `37fb2af4fa0e`.
+EVE.js **261108.1** `structureAssetSafetyState.js` (`349e08bc458e`) and `invBrokerService.js` (`8cec4112de1b`)
+corroborate the delivery flag and stored-contents lookups. The existing inventory DBRow adapters carry the replies and
+notifications. [CCP asset safety](https://support.eveonline.com/hc/en-us/articles/208289365-Asset-Safety) ·
+[EVE University assets](https://wiki.eveuniversity.org/Managing_Your_Assets) ·
+[Carbon Blue PyRowSet.cpp at fcbf0c2](https://github.com/carbonengine/blue/blob/fcbf0c2e7f092568adb82edb7b8fb97df75ad4ae/src/PyRowSet.cpp)
+
+**Automated validation.** The initial exact filter passed three cases in 19.59 seconds after a 13.83-second build. It
+selected `NativeAssetDeliveriesListsLocalWrapsAndMigratesLegacyFlags` and
+`NativeGhostFittingReadsTheOwnedRemoteShipAndItsLoadedCharges`. These cover NPC and Upwell binding, manual and monitored
+delivery notifications, pending and delivered asset search, migration of personal and corporation flags, and remote
+ship contents with loaded ammunition. `NativeViewContentsChecksTheCurrentCorporationHullDivision` passed in 8.68 seconds
+after a 14.92-second build. It checks live division rights before and after revocation. See the
+[feature audit](../feature-audit-3662168.md#inventory-docking-and-assets-update-december-1-2026) for combined validation.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Open Asset Safety Deliveries at the destination as the owner or a Director, then open
+the wrap from the inventory tree. Use View Contents from a remote Personal Assets listing.
+
 ## Corporation Market Delivery withdrawal
 
 The stock client's **Deliver corp stuff to → Myself / Corporation member** action can withdraw a stack from
@@ -696,6 +737,63 @@ FullyQualifiedName~CargoContainerAssemblyTests|FullyQualifiedName~CorporationSto
 
 **Optional maintainer checks.** On the updated server, rename and reopen a station container; set both
 passwords and retrieve them; verify the native content preview and password prompt in a fresh login.
+
+## Audited cargo containers and corporation custody
+
+Audit-log secure containers record assembly, renaming, password changes, successful and failed password entry,
+configuration, explicit lock and unlock, and automatic locking on deposit. Entries store the actor, location, time,
+operation, result, and the native action arguments. Password activity records the password type. Schema **260** adds
+the history to the resident container settings projection and retains existing names, passwords, and configuration.
+
+The audit window sends bound `ALSCLogGet(fromDate, fromLogID, forward)`. The response is a native rowset with
+`logID`, `inventoryMgrLocationID`, `locationID`, `flagID`, `actionID`, `arg1`, `arg2`, `logDate`, `actorID`, and
+`status`. The pinned viewer expects **50** rows per page and starts at cursor 1. Later pages use exclusive cursors
+in either direction. The configuration bit for viewing audit history prompts for the general password.
+
+Local inventory bindings move whole or partial stacks between containers, Item Hangar, eligible holds, and corporation
+office divisions. Division query permits deposits. Reading and withdrawing contents also require division take rights.
+Moving the complete assembled container uses the distinct Container Take role. A whole-container transfer changes ownership of its contents in the
+same transaction as the root. Installed, locked corporation blueprints, escrowed assets, and foreign descendants
+reject the selection. Transfer notifications expose corporation container rows only to local members with current
+division rights and any required password. Deposits into deployed containers retain the depositing pilot's item ownership.
+Assembled containers cannot be placed inside other containers.
+
+Build **3662168** `invControllers.py:194–251,1549–1615` sends native `Add` and carries the actual source inventory ID.
+`invCache.py:1447–1490` handles password challenges by calling `EnterPassword` on the same destination binding and
+retrying the move. Eden authenticates the container named by the challenge before retry, including when the source
+and destination use different passwords. `invControllers.py:129–133,1797–1810` selects the Upwell structure binding
+for Item Hangar, so that binding keeps the same challenge target when it delegates to the personal hangar backend.
+The movement transaction validates the full batch before publishing changes.
+
+`invItemFunctions.py:511–572` sends `repackagingSvc.RepackageItems` with a dockable-keyed dictionary of item/location
+tuples. Empty containers can be repackaged in Item Hangar or an authorized corporate division. Repackaging clears
+the singleton name, passwords, configuration, and expired history. The audit window, repackaging, and trash use the
+same retention boundary. A log entry expires at **21 days**. Recent audit history raises native `CanNotRepackageALSC`
+for repackaging and prevents trashing. Reprocessing takes packaged stacks and uses the ordinary facility and material
+requirements. A denied repackaging attempt leaves the recorded deadline intact.
+
+Pinned sources are `AuditLogSecureContainerLogViewer.py:32–175`, `appConst.py:43–57`, `invControllers.py`,
+`invCache.py`, and `invItemFunctions.py` in the original archive with SHA-256 prefix `37fb2af4fa0e`.
+EVE.js **261108.1** `secureContainers.js:54–67,476–491,595–683` (`e0231ff9a9fe`),
+`invBrokerService.js:1178–1190,1735–1781` (`8cec4112de1b`), and
+`repackagingSupport.js:65–101,350–480,564–589,683–718` (`455afce0f95d`) supply comparisons for the row fields,
+actions, retention, and permissions. The pinned viewer establishes the page size.
+[EVE University Containers](https://wiki.eveuniversity.org/Containers) ·
+[EVE University Corporation Roles](https://wiki.eveuniversity.org/Managing_corporation_members#Hangar_Access_(Headquarters)) ·
+[CCP Retribution notes](https://www.eveonline.com/news/view/patch-notes-for-retribution-1)
+
+**Automated validation.** The final exact method filter passed **7 of 7** cases in **16.19 seconds** after a
+warning-free **21.09-second** build. It selected `NativeContainerAuditPagesHistoryAndRedactsPasswordsAcrossCheckpoint`,
+`AuditHistoryMigrationRetainsVersion259ContainerSettings`, `NativeContainerRepackagingResetsInstanceStateAtTheExactAuditExpiry`,
+`NativeContainerTransferRetriesAuthorizeEachPasswordAndRejectMixedLockedBatches`,
+`NativeStructureHangarTransferRetriesPasswordOnTheBoundStructureInventory`,
+`NativeCorporateContainerTransfersSeparateContentsFromWholeContainerAuthority`, and
+`DeployedStandardContainerKeepsDepositOwnershipAndUsesContainerLootRights`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Open **View Audit Log** on a password-protected Station Container. Move a filled
+corporation container with the Container Take role and verify that its stacks keep their identities.
 
 ## Cargo container assembly and personal asset worth
 
@@ -1247,6 +1345,27 @@ In build **3662168**, `invItemFunctions.RepackageItems` confirms the ordinary re
 **Live acceptance.** Not performed; agent client testing is disabled.
 
 **Optional maintainer check.** Repackage a spare hull carrying a fitted and loaded module, then inspect the packaged hull, offline module and restored charges in Item Hangar.
+
+### Confirmed rigged ship repackaging
+
+Repackaging an eligible inactive hull offloads fittings, loaded charges, cargo and owned stored ships into the local
+hangar. A rigged hull that would lose its rigs returns `ConfirmRepackageSomethingWithUpgrades` before any part of the
+selection commits. The native client can then resend the same station-keyed batch with `destroyable=True`. The confirmed
+transaction packages the hull, removes its ordinary fitted rigs and voids its insurance. Strategic cruiser rigs are
+recoverable. Replaying a completed confirmation leaves the resulting inventory unchanged.
+
+Build **3662168** `invItemFunctions.py:543–584` sends the original item/location tuples and the confirmation keyword.
+EVE.js **261108.1** `repackagingSupport.js:497–518,608–647` (`455afce0f95d`) supplies the whole-batch confirmation and
+cargo offload comparison. Eden uses the existing resident unfit and inventory transfer path for the confirmed changes.
+[EVE University repackaging](https://wiki.eveuniversity.org/Assembly_and_Repackaging) ·
+[Strategic Cruiser rig rules](https://wiki.eveuniversity.org/Strategic_Cruisers)
+
+**Automated validation.** The focused `NativeRepackagingReturnsFittedModulesAndChargesAcrossCheckpoint` test exercises
+the confirmation and rollback, fitted module and charge recovery, rig deletion, cargo, replay and checkpoint reopen.
+It and `NativeStackAndRepackageFormsValidateTheirWireShapeAndPublishChanges` passed in 8.49 seconds after a 6.68-second
+build. The feature audit records the combined validation.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
 
 ## Personal Assets window (November 8, 2026)
 

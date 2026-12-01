@@ -4,6 +4,7 @@ using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Structures;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Ammunition;
 using Eden.Protocol.Corporations;
@@ -28,7 +29,8 @@ internal sealed class InventoryHandler(
     ICorporationStorage corporationStorage,
     Eden.Gameplay.Structures.IPilotStructures structures,
     IPilotShipSharing? sharing = null,
-    IPilotShipMaintenance? maintenance = null
+    IPilotShipMaintenance? maintenance = null,
+    IPilotAssetSafety? safety = null
 ) : IPilotCallHandler, ISelectedPilotCallHandler
 {
     internal const string ShipInventoryPrefix = "@ship:";
@@ -38,12 +40,9 @@ internal sealed class InventoryHandler(
 
     private static InventoryRow Item(InventoryItem item) => InventoryRow.From(item);
 
-    internal static bool ListsStructureDeliveries(object?[] args, Dictionary<string, object?>? keywords)
-    {
-        // Build 3662168 invCacheContainer.List forwards its flag as a keyword to the bound inventory.
-        const long flag = (long)InventoryFlag.StructureDeliveries;
-        return args is [flag] || args.Length == 0 && Equals(keywords?.GetValueOrDefault("flag"), flag);
-    }
+    // Build 3662168 invCacheContainer.List normally forwards the requested flag as a keyword.
+    internal static long? ListFlag(object?[] args, Dictionary<string, object?>? keywords) =>
+        (args.Length == 0 ? keywords?.GetValueOrDefault("flag") : args[0]) as long?;
 
     private BlueList<InventoryRow> List(DockedPilot pilot, string service, long? flag)
     {
@@ -57,9 +56,18 @@ internal sealed class InventoryHandler(
         {
             result.AddRange(fleet.Ships(pilot.PilotId, pilot.DockedLocationId).Select(Item));
         }
+        if (service == "@hangar" && safety is not null && flag is (null or (long)InventoryFlag.AssetSafety))
+        {
+            result.AddRange(safety.LocalDeliveries(pilot.PilotId, location).Select(Item));
+            if (flag is not null)
+            {
+                return new(result);
+            }
+        }
         result.AddRange(
             ShipItems(pilot, location, flag is null or (long)InventoryFlag.ShipMaintenanceBay)
                 .Where(i => flag is null || i.FlagId == flag)
+                .Where(i => service != "@hangar" || safety is null || i.FlagId != (int)InventoryFlag.AssetSafety)
                 .Select(Item)
         );
         return new(result);
@@ -196,16 +204,23 @@ internal sealed class InventoryHandler(
 
     private PilotCallResult PreviewDockedShip(DockedPilot pilot, object?[] args, Dictionary<string, object?>? keywords)
     {
-        // Build 3662168 fittingSvc.FittingDictForRemoteShip passes ship, dockable location and solar system.
-        if (args is not [long shipId, long dockableId, long systemId] || systemId is <= 0 or > int.MaxValue || keywords is { Count: > 0 })
+        // Build 3662168 View Contents passes ship and dockable; the remote fitting view adds its solar system.
+        if (
+            args is not [long shipId, long dockableId, ..]
+            || shipId <= 0
+            || dockableId <= 0
+            || args.Length == 3 && args[2] is not (long and > 0 and <= int.MaxValue)
+            || keywords is { Count: > 0 }
+        )
         {
             return new PilotCallResult.Failure("Invalid docked ship fitting request.");
         }
         try
         {
-            return new BlueList<InventoryRow>(
-                inventory.PreviewDockedShip(pilot.PilotId, shipId, dockableId, (int)systemId).Select(Item).ToArray()
-            );
+            int? systemId = args.Length == 3 ? (int)(long)args[2]! : null;
+            return inventory.PreviewDockedShip(pilot.PilotId, shipId, dockableId, systemId) is { } items
+                ? new BlueList<InventoryRow>(items.Select(Item).ToArray())
+                : PilotCallResult.Unsupported;
         }
         catch (InvalidDataException error)
         {
@@ -371,6 +386,23 @@ internal sealed class InventoryHandler(
         }
     }
 
+    private PilotCallResult CheckDockedFitting(long pilotId, Dictionary<string, object?>? keywords)
+    {
+        if (keywords is { Count: > 0 })
+        {
+            return new PilotCallResult.Failure("The fitting service check does not accept keyword arguments.");
+        }
+        try
+        {
+            fitting.CheckDockedService(pilotId);
+            return PilotCallResult.None;
+        }
+        catch (InvalidDataException error)
+        {
+            return new PilotCallResult.Failure(error.Message);
+        }
+    }
+
     public PilotCallResult Call(
         PilotCallContext context,
         string service,
@@ -389,6 +421,10 @@ internal sealed class InventoryHandler(
     {
         var pilot = context.Pilot;
         long container = ShipContainer(service, pilot);
+        if (method == "EnterPassword" && (service == "@hangar" || container != 0 || SharedShipContainer(service) > 0))
+        {
+            return transfers.EnterContainerPassword(context, service, args, keywords);
+        }
         if (SharedShipContainer(service) is > 0 and var shared)
         {
             if (method is "Add" or "MultiAdd")
@@ -551,9 +587,9 @@ internal sealed class InventoryHandler(
             ("invbroker", "SplitStack") => SplitFromWire(context, args, keywords),
             ("invbroker", "GetDamageForCrystals") => CrystalDamage(pilot, args, keywords),
             ("invbroker", "IsMyItemAtDockableLocation") => IsMyItemAtDockableLocation(pilot, args, keywords),
-            ("invbroker", "GetContainerContents") when args.Length == 3 => PreviewDockedShip(pilot, args, keywords),
+            ("invbroker", "GetContainerContents") when args.Length is 2 or 3 => PreviewDockedShip(pilot, args, keywords),
             ("corpStationMgr", "DoStandingCheckForStationService") when pilot.Position is null && args is [(long)StationService.Fitting] =>
-                PilotCallResult.None,
+                CheckDockedFitting(pilot.PilotId, keywords),
             ("corpFittingMgr", "GetCommunityFittings") => BlueEmpty.IndexedDictionary,
             ("invbroker", "GetInventory")
                 when pilot.Position is null
@@ -602,12 +638,8 @@ internal sealed class InventoryHandler(
                 $"{Eden.Protocol.Contracts.CourierPackageHandler.InventoryPrefix}{id}",
                 PilotBindingLifetime.Location
             ),
-            ("@hangar", "List") when ListsStructureDeliveries(args, keywords) => List(
-                pilot,
-                service,
-                (long)InventoryFlag.StructureDeliveries
-            ),
-            ("@hangar" or "@ship", "List") => List(pilot, service, args.FirstOrDefault() as long?),
+            ("@hangar", "List") => List(pilot, service, ListFlag(args, keywords)),
+            ("@ship", "List") => List(pilot, service, args.FirstOrDefault() as long?),
             ("@ship", "GetAvailableTurretSlots") => AvailableTurrets(pilot, pilot.ShipId, args, keywords),
             ("@pilot", "List") => BlueEmpty.List,
             ("@hangar" or "@ship", "Add" or "MultiAdd") => MoveFromWire(context, service, method, args, keywords),

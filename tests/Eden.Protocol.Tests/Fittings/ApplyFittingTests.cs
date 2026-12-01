@@ -80,12 +80,18 @@ public sealed class ApplyFittingTests
         Assert.Equal((fixture.Gun, remoteShip, magazine.FlagId), (module.Id, module.LocationId, module.FlagId));
         Assert.Equal((remoteShip, magazine.FlagId, magazine.Quantity), (charge.LocationId, charge.FlagId, charge.Quantity));
         Assert.NotEmpty(BlueMarshal.Encode(contents));
+        var preview = Assert.IsType<PilotCallResult.Success>(
+            router.Call(context, "invbroker", "GetContainerContents", new object?[] { remoteShip, (long)remoteStation }, _ => { })
+        );
+        Assert.Equal(BlueMarshal.Encode(contents), BlueMarshal.Encode(preview.Reply));
         foreach (
             var args in new object?[][]
             {
                 [foreignShip, (long)remoteStation, (long)remoteSystem],
                 [remoteShip, pilot.DockedLocationId, (long)remoteSystem],
                 [remoteShip, (long)remoteStation, (long)pilot.SystemId],
+                [foreignShip, (long)remoteStation],
+                [remoteShip, pilot.DockedLocationId],
             }
         )
         {

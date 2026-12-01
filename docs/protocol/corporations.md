@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Native corporation asset deliveries](#native-corporation-asset-deliveries)
 - [Corporate invite, wallet recipient and aggression lookups](#corporate-invite-wallet-recipient-and-aggression-lookups)
 - [Corporation and alliance UI audit](#corporation-and-alliance-ui-audit)
 - [Corporation office asset search](#corporation-office-asset-search)
@@ -64,6 +65,42 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Corporation window voting-capability startup correction](#corporation-window-voting-capability-startup-correction)
 - [Player corporation applications and membership](#player-corporation-applications-and-membership)
 - [Player corporations: creation foundation](#player-corporations-creation-foundation)
+
+## Native corporation asset deliveries
+
+At NPC stations, **Deliver corp stuff to → Corporation Hangar** moves whole stacks or a selected quantity from
+Market Deliveries or a local office division into the corporation's active office. The menu includes the Projects
+division. The actor needs permission to take from the source. Corporation members can receive items and inactive
+assembled ships in their personal Item Hangar at the same station while elsewhere or offline.
+
+A whole transfer retains the item ID. A container keeps its contents and lock flags, and an inactive hull retains
+its name, fittings and eligible cargo. An ownership change transfers the tree together and voids the former hull's
+insurance. A divided stack keeps its research, runs, volume, and weapon-crystal wear on both resulting rows. Mixed
+source buckets, unavailable assets, foreign or reserved descendants, and unauthorized withdrawals fail atomically.
+An assembled container in an office additionally requires Container Take. The corporation asset reports include
+assembled hulls recovered from asset safety into Market Deliveries.
+
+Build **3662168** `itemCheckers.py:327–332` (`a64c492cf41d`) and `menusvc.py:263–284` (`8cfb42a501b7`) expose these
+actions at NPC stations. `invItemFunctions.py:243–255,302–378` (`600516591b4a`) verifies one source bucket and sends
+the bound `invbroker.DeliverToCorpHangar(fromID, stationID, [itemID, ...], qtyOrNone, ownerID, destinationFlag)` or
+`DeliverToCorpMember(memberID, stationID, [itemID, ...], qtyOrNone, ownerID, sourceFlag)`. The client ignores both
+results. The original archive has SHA-256 prefix `37fb2af4fa0e`. `inventorycommon/const.py:233–247` and
+`appConst.py:375–398` identify the Projects flag and its separate roles. EVE.js **261108.1**, build **3396210**,
+routes both operations in `corporationDelivery.js:55–356,385–664` (`604f4904a84a`).
+[CCP corporation roles](https://support.eveonline.com/hc/en-us/articles/203217712-Roles-Listing) ·
+[EVE University corporation logistics](https://wiki.eveuniversity.org/Corporation_logistics)
+
+**Automated validation.** The five-case exact ownership and delivery filter passed in 13.46 seconds after a
+24.31-second build with zero warnings or errors. `BoundHangarDeliveryMovesMarketAndLocalOfficeItemsAtomicallyAcrossCheckpoint`
+exercises the bound source and destination coordinates, role changes, atomic rejection, notification and checkpoint.
+`NativeMemberDeliveryKeepsOccupiedContainerAndInactiveHullIdentityAcrossCheckpoint` checks custody, recipient
+notifications, rollback and restart. `CorporationRecoveryPreservesDivisionsAndUsesOnlyItsMasterWallet` also verifies
+the assembled hull's Market Deliveries listing, search and withdrawal after safety recovery.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Deliver a Market Deliveries stack into an office division and deliver a fitted
+inactive hull from that division to a corporation member. Check that the original hull and cargo appear in Item Hangar.
 
 ## Corporate invite, wallet recipient and aggression lookups
 

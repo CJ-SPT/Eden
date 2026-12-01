@@ -50,12 +50,17 @@ internal sealed class AssetSafetyHandler(IPilotAssetSafety safety, TimeProvider 
                     context.Notifications.Add(new AssetSafetyCreated(wrap.OwnerId, wrap.SystemId, wrap.StructureId));
                 }
             }
-            foreach (long delivered in _pending.Values.Where(w => !pending.ContainsKey(w.Id)).Select(w => w.OwnerId).Distinct())
+            var delivered = _pending.Values.Where(w => !pending.ContainsKey(w.Id)).ToArray();
+            foreach (long ownerId in delivered.Select(w => w.OwnerId).Distinct())
             {
-                if (!context.Notifications.OfType<AssetSafetyDelivered>().Any(n => n.OwnerId == delivered))
+                if (!context.Notifications.OfType<AssetSafetyDelivered>().Any(n => n.OwnerId == ownerId))
                 {
-                    context.Notifications.Add(new AssetSafetyDelivered(delivered));
+                    context.Notifications.Add(new AssetSafetyDelivered(ownerId));
                 }
+            }
+            if (delivered.Length != 0)
+            {
+                NotifyLocalDeliveries(context, delivered.Select(wrap => wrap.Id).ToHashSet());
             }
         }
         _owner = owner;
@@ -63,6 +68,21 @@ internal sealed class AssetSafetyHandler(IPilotAssetSafety safety, TimeProvider 
         _personalRevision = safety.Revision(pilot.PilotId);
         _corporationRevision = director ? safety.Revision(pilot.CorpId) : 0;
         _deadline = pending.Values.Select(w => w.AutomaticAt).DefaultIfEmpty(long.MaxValue).Min();
+    }
+
+    private void NotifyLocalDeliveries(PilotCallContext context, IReadOnlySet<long> ids)
+    {
+        if (context.Pilot.Position is not null)
+        {
+            return;
+        }
+        foreach (var item in safety.LocalDeliveries(context.Pilot.PilotId, context.Pilot.DockedLocationId))
+        {
+            if (ids.Contains(item.Id) && !context.Notifications.OfType<ItemChanged>().Any(change => change.Item.Id == item.Id))
+            {
+                InventoryChangesWire.NotifyItemChange(context, new(item, null));
+            }
+        }
     }
 
     public PilotCallResult Call(
@@ -121,7 +141,13 @@ internal sealed class AssetSafetyHandler(IPilotAssetSafety safety, TimeProvider 
                     }
                     return safety.QuoteRecoveryFee(pilot, container, ids.Cast<long>().ToArray()) / (double)MarketDefinitions.CentsPerIsk;
                 }
-                if (keywords is { Count: > 0 } || args.Length > 1 || args.Length == 1 && args[0] is not (null or long))
+                object? flag = args.Length == 0 ? keywords?.GetValueOrDefault("flag") : args[0];
+                if (
+                    args.Length > 1
+                    || flag is not (null or long)
+                    || keywords is { Count: > 0 }
+                        && (method != "List" || args.Length != 0 || keywords.Count != 1 || !keywords.ContainsKey("flag"))
+                )
                 {
                     throw new InvalidDataException("Invalid safety inventory arguments.");
                 }
@@ -129,10 +155,7 @@ internal sealed class AssetSafetyHandler(IPilotAssetSafety safety, TimeProvider 
                 return method switch
                 {
                     "List" => new BlueList<InventoryRow>(
-                        contents
-                            .Items.Where(item => args.Length == 0 || args[0] is null || Equals(args[0], (long)item.FlagId))
-                            .Select(InventoryRow.From)
-                            .ToArray()
+                        contents.Items.Where(item => flag is null || Equals(flag, (long)item.FlagId)).Select(InventoryRow.From).ToArray()
                     ),
                     "GetSelfInvItem" when args.Length == 0 => InventoryRow.From(contents.Wrap),
                     "GetCapacity" => new CargoContainerCapacity(0, contents.Items.Sum(item => item.Volume * item.Quantity)),
@@ -163,6 +186,10 @@ internal sealed class AssetSafetyHandler(IPilotAssetSafety safety, TimeProvider 
                 }
                 var delivered = safety.Deliver(pilot, wrap, (int)system, destination);
                 context.Notifications.Add(new AssetSafetyDelivered(delivered.OwnerId));
+                if (destination == context.Pilot.DockedLocationId)
+                {
+                    NotifyLocalDeliveries(context, new HashSet<long> { wrap });
+                }
                 return PilotCallResult.None;
             }
             if (keywords is { Count: > 0 })

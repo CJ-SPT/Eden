@@ -1883,7 +1883,19 @@ internal sealed partial class FlightSession(
                 }
                 if (docking is not null)
                 {
-                    Pilot = docking.Dock(Pilot.PilotId, ship, station);
+                    switch (docking.RequestDock(Pilot.PilotId, ship, station))
+                    {
+                        case DockingAttempt.Docked docked:
+                            Pilot = docked.Pilot;
+                            break;
+                        case DockingAttempt.Denied failure:
+                            return new PilotCallResult.NamedFailure(
+                                "DockingRequestDenied",
+                                new StructureDockingDenialValues(failure.Reason, failure.Message)
+                            );
+                        default:
+                            throw new InvalidOperationException("Unknown docking result.");
+                    }
                 }
                 else
                 {

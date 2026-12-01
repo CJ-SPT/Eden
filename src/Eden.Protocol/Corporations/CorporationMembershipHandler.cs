@@ -67,14 +67,11 @@ internal sealed partial class CorporationHandler
                 }
                 else if (ownCorporation && local)
                 {
+                    Dictionary<long, bool> containerVisibility = [];
                     foreach (var item in stored.Items)
                     {
-                        bool beforeVisible =
-                            item.Previous is { } old
-                            && old.LocationId == office.Id
-                            && storage.CanObserve(context.Pilot.PilotId, office.Id, old.FlagId);
-                        bool afterVisible =
-                            item.Item.LocationId == office.Id && storage.CanObserve(context.Pilot.PilotId, office.Id, item.Item.FlagId);
+                        bool beforeVisible = item.Previous is { } old && Visible(old);
+                        bool afterVisible = Visible(item.Item);
                         if (afterVisible)
                         {
                             InventoryChangesWire.NotifyItemChange(context, beforeVisible ? item : item with { Previous = null });
@@ -83,6 +80,24 @@ internal sealed partial class CorporationHandler
                         {
                             InventoryChangesWire.NotifyItemChange(context, new(item.Previous! with { Quantity = 0 }, item.Previous));
                         }
+                    }
+
+                    bool Visible(Eden.Gameplay.Inventory.InventoryItem item)
+                    {
+                        if (item.LocationId == office.Id)
+                        {
+                            return storage.CanObserve(context.Pilot.PilotId, office.Id, item.FlagId);
+                        }
+                        if (!stored.ContainerContents || item.OwnerId != office.CorporationId)
+                        {
+                            return false;
+                        }
+                        if (!containerVisibility.TryGetValue(item.LocationId, out bool visible))
+                        {
+                            visible = containers.CanObserveContents(context, item.LocationId);
+                            containerVisibility.Add(item.LocationId, visible);
+                        }
+                        return visible;
                     }
                 }
             }

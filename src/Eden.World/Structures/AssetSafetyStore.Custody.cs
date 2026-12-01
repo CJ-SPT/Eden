@@ -47,15 +47,20 @@ internal sealed partial class AssetSafetyStore
                 && (
                     owner != structure.CorporationId
                     || i.FlagId == (int)InventoryFlag.Hangar
-                    || CorporationStorageRules.IsDivision(i.FlagId)
+                    || i.FlagId == CorporationStorageRules.MarketDeliveriesFlag
+                    || CorporationStorageRules.IsHangarFlag(i.FlagId)
                 )
             )
             .Concat(officeItems)
             .ToArray();
         var ships = world
-            .Filter<Ship>(s => s.OwnerId == owner && s.StructureId == structure.Id && s.StoredInId == null)
+            .Filter<Ship>(s => s.OwnerId == owner && s.StructureId == structure.Id)
             .AsEnumerable()
-            .Where(s => s.Position is null && !world.Pilots.Any(p => p.ActiveShipId == s.Id))
+            .Where(s =>
+                s.Position is null
+                && (s.StoredInId is null || ShipStoragePersistence.InStructureDeliveries(s) || ShipStoragePersistence.InMarketDeliveries(s))
+                && !world.Pilots.Any(p => p.ActiveShipId == s.Id)
+            )
             .Concat(office is null ? [] : OfficeShips(world, office))
             .ToArray();
         return MoveAssets(world, catalog, structure, owner, now, eject, items, ships, allowEmpty);
@@ -320,9 +325,7 @@ internal sealed partial class AssetSafetyStore
                 TypeId = AssetSafetyRules.WrapTypeId,
                 OwnerId = wrap.OwnerId,
                 LocationId = destination,
-                FlagId = world.Pilots.Find(wrap.OwnerId) is not null
-                    ? (int)InventoryFlag.Hangar
-                    : CorporationStorageRules.MarketDeliveriesFlag,
+                FlagId = (int)InventoryFlag.AssetSafety,
                 Quantity = 1,
                 Singleton = true,
             }
@@ -367,6 +370,22 @@ internal sealed partial class AssetSafetyStore
                     )
                     .OrderBy(i => i.Id)
                     .ToArray();
+                if (wrapId == wrap.Id && wrap.OwnerId != pilotId)
+                {
+                    // The native tree indexes these flags into corporation divisions. Legacy direct structure Hangar rows
+                    // have no division, so show them under Corporation Deliveries.
+                    for (int index = 0; index < items.Length; index++)
+                    {
+                        var item = items[index];
+                        if (
+                            !CorporationStorageRules.IsHangarFlag(item.FlagId)
+                            && item.FlagId is not (CorporationStorageRules.MarketDeliveriesFlag or (int)InventoryFlag.StructureDeliveries)
+                        )
+                        {
+                            items[index] = item with { FlagId = CorporationStorageRules.MarketDeliveriesFlag };
+                        }
+                    }
+                }
                 return new AssetSafetyContents(PilotInventoryStore.Read(catalog, root), items);
             }
         );

@@ -51,9 +51,13 @@ internal sealed class PilotRepairStore(WorldDatabase database) : IPilotRepair
             return new(structure.CorporationId);
         }
         var station = catalog.RequireStation(checked((int)stationId));
-        if (!StationCapabilities.Has(catalog, station.OperationId, StationService.Repair))
+        if (!StationCapabilities.HasRepair(catalog, station.SolarSystemId, station.OperationId))
         {
             throw new InvalidDataException("This station does not provide repair facilities.");
+        }
+        if (!StationCapabilities.MeetsStanding(world, catalog, pilot.Id, station, StationService.Repair))
+        {
+            throw new InvalidDataException("Your standings are too low to use this NPC repair facility.");
         }
         return new(station.OwnerId);
     }

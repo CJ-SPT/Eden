@@ -21,7 +21,7 @@ internal sealed class CorporationDeliveriesHandler(ICorporationStorage storage) 
     {
         bool bind =
             service == "invbroker" && method == "GetInventory" && args is [(long)CorporationStorageRules.MarketDeliveriesContainer, ..];
-        bool deliver = service == "invbroker" && method == "DeliverToCorpMember";
+        bool deliver = service == "invbroker" && method is "DeliverToCorpMember" or "DeliverToCorpHangar";
         if (!bind && !deliver && service != DeliveriesService)
         {
             return PilotCallResult.Unsupported;
@@ -32,29 +32,29 @@ internal sealed class CorporationDeliveriesHandler(ICorporationStorage storage) 
             {
                 if (
                     keywords is { Count: > 0 }
-                    || args is not [long recipient, long station, List<object?> items, var quantity, long corporation, long sourceFlag]
-                    || recipient <= 0
+                    || args is not [long first, long station, List<object?> items, var quantity, long corporation, long deliveryFlag]
+                    || first <= 0
                     || station <= 0
                     || corporation is <= 0 or > int.MaxValue
-                    || sourceFlag is < 0 or > int.MaxValue
+                    || deliveryFlag is < 0 or > int.MaxValue
                     || quantity is not (null or long and > 0 and <= int.MaxValue)
-                    || items.Any(value => value is not (long and > 0))
                 )
                 {
-                    throw new InvalidDataException("Choose local Market Deliveries and a corporation member.");
+                    throw new InvalidDataException("Choose local corporation assets and a delivery destination.");
                 }
                 long actor = context.Pilot.PilotId;
-                var changes = storage.DeliverToMember(
-                    actor,
-                    new(
-                        recipient,
-                        station,
-                        (int)corporation,
-                        items.Cast<long>().ToArray(),
-                        quantity is long count ? (int)count : null,
-                        (int)sourceFlag
-                    )
-                );
+                var ids = BlueRead.PositiveIds(items, "item IDs");
+                int? count = quantity is long selected ? (int)selected : null;
+                if (method == "DeliverToCorpHangar")
+                {
+                    CorporationStorageHandler.NotifyItems(
+                        context,
+                        storage.DeliverToHangar(actor, new(first, station, (int)corporation, ids, count, (int)deliveryFlag))
+                    );
+                    return PilotCallResult.None;
+                }
+                long recipient = first;
+                var changes = storage.DeliverToMember(actor, new(recipient, station, (int)corporation, ids, count, (int)deliveryFlag));
                 if (recipient == actor)
                 {
                     CorporationStorageHandler.NotifyItems(context, changes);

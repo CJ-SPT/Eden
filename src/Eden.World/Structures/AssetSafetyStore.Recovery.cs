@@ -169,7 +169,7 @@ internal sealed partial class AssetSafetyStore
         {
             if (world.Ships.Find(before.Id) is { } hull)
             {
-                hull.StoredInId = division || cargo ? destinationId : null;
+                hull.StoredInId = division || deliveries || cargo ? destinationId : null;
                 hull.StorageFlagId = request.FlagId;
                 if (!cargo)
                 {

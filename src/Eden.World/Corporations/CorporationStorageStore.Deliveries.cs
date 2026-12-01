@@ -1,13 +1,16 @@
 using System.Text.Json;
+using Eden.Data.World.Characters;
 using Eden.Data.World.Corporations;
 using Eden.Data.World.Inventory;
 using Eden.Gameplay.Contracts;
 using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Structures;
 using Eden.World.Catalog;
 using Eden.World.Industry;
 using Eden.World.Inventory;
 using Eden.World.Runtime;
+using Eden.World.Runtime.Economy;
 
 namespace Eden.World.Corporations;
 
@@ -26,120 +29,70 @@ internal sealed partial class CorporationStorageStore
             {
                 throw new InvalidDataException("Corporation deliveries query authority is required.");
             }
-            return PilotInventoryStore
-                .List(world, catalog, corporation.Id, station)
-                .Where(item => item.FlagId == CorporationStorageRules.MarketDeliveriesFlag)
-                .ToArray();
+            return ReadMarketDeliveries(world, catalog, corporation.Id, station);
         });
+    }
+
+    private static IReadOnlyList<InventoryItem> ReadMarketDeliveries(
+        WorldAction world,
+        CatalogDbContext catalog,
+        int corporation,
+        long station
+    )
+    {
+        const int flag = CorporationStorageRules.MarketDeliveriesFlag;
+        var stacks = world
+            .Filter<OwnedItem>(i => i.OwnerId == corporation && i.LocationId == station && i.FlagId == flag && i.Quantity > 0)
+            .AsEnumerable()
+            .Select(i => PilotInventoryStore.Read(catalog, i));
+        var hulls = world
+            .Filter<Ship>(s => s.OwnerId == corporation && s.StoredInId == station && s.StorageFlagId == flag)
+            .AsEnumerable()
+            .Where(ShipStoragePersistence.InMarketDeliveries)
+            .Select(s => PilotFleetStore.Read(catalog, s));
+        return stacks.Concat(hulls).OrderBy(item => item.Id).ToArray();
     }
 
     public IReadOnlyList<InventoryChange> DeliverToMember(long actorId, CorporationMemberDelivery request)
     {
         bool market = request.SourceFlag == CorporationStorageRules.MarketDeliveriesFlag;
-        if (
-            request.ItemIds.Count is 0 or > CorporationStorageRules.MaximumBatch
-            || request.ItemIds.Any(id => id <= 0)
-            || request.ItemIds.Distinct().Count() != request.ItemIds.Count
-            || request.Quantity is <= 0
-            || request.Quantity.HasValue && request.ItemIds.Count != 1
-            || !market && !CorporationStorageRules.IsDivision(request.SourceFlag)
-        )
+        CheckDeliverySelection(request.ItemIds, request.Quantity);
+        if (!market && !CorporationStorageRules.IsHangarFlag(request.SourceFlag))
         {
-            throw new InvalidDataException("Choose distinct corporate delivery items and a valid split quantity.");
+            throw new InvalidDataException("Choose assets in Market Deliveries or a corporation hangar division.");
         }
         var resident =
             LiveWorld.Find(database.Path) ?? throw new InvalidDataException("Corporation deliveries require an active resident world.");
         long now = market ? Now : AdvanceOfficeTime(actorId);
         using var world = resident.Economy.Begin(new(pilots: [actorId, request.RecipientId]));
         using CatalogDbContext catalog = new(database.CatalogPath);
-        long station = DockedStorageShip(world, catalog, actorId, now).DockedLocationId;
+        var docked = DockedStorageShip(world, catalog, actorId, now);
+        long station = docked.DockedLocationId;
         var corporation = CorporationRoleStore.Current(world, actorId);
         if (request.StationId != station || request.CorporationId != corporation.Id)
         {
             throw new InvalidDataException("Withdraw your corporation's assets from the station where you are docked.");
         }
         var access = CorporationRoleStore.Effective(world, actorId, corporation);
-        if (market && !CorporationStorageRules.CanTakeMarketDeliveries(access.Roles))
-        {
-            throw new InvalidDataException("Accountant or Trader authority is required to withdraw Market Deliveries.");
-        }
-        SavedCorporationOffice? office = null;
-        if (!market)
-        {
-            office = OfficeAt(world, corporation.Id, station);
-            if (
-                office is null
-                || !UpwellOfficeBillingStore.IsActive(world, office, now)
-                || !CorporationStorageRules.CanTake(access, station, corporation.StationId, request.SourceFlag)
-            )
-            {
-                throw new InvalidDataException("Hangar withdrawal authority is required for the local office division.");
-            }
-        }
-        if (world.Pilots.Find(request.RecipientId)?.CorporationId != corporation.Id)
+        var office = market ? null : RequireDeliveryOffice(world, corporation.Id, station, now);
+        if (
+            world.Pilots.Find(request.RecipientId)?.CorporationId != corporation.Id
+            || world.Set<SavedCharacterDeletion>().Find(request.RecipientId)?.DeletedAt is not null
+        )
         {
             throw new InvalidDataException("Deliver items to a current member of your corporation.");
         }
-        List<InventoryChange> changes = [];
-        foreach (long id in request.ItemIds)
-        {
-            var item = world.Set<OwnedItem>().Find(id);
-            if (
-                item is not { Quantity: > 0, Online: false }
-                || item.OwnerId != corporation.Id
-                || item.LocationId != (office?.Id ?? station)
-                || item.FlagId != request.SourceFlag
-                || item.TypeId == CourierRules.PackageType
-                || request.Quantity > item.Quantity
-                || PilotIndustryStore.IsInstalled(world, id)
-                || world.Filter<OwnedItem>(child => child.LocationId == id).Any()
-                || world.Filter<Ship>(child => child.StoredInId == id).Any()
-            )
-            {
-                throw new InvalidDataException("A requested asset is unavailable in the selected local corporation hangar.");
-            }
-            var before = PilotInventoryStore.Read(catalog, item);
-            if (
-                office is not null
-                && item.Singleton
-                && CargoContainerAssemblyRules.IsContainer(before)
-                && !CorporationStorageRules.CanTakeContainer(access, station, corporation.StationId, request.SourceFlag)
-            )
-            {
-                throw new InvalidDataException("Container withdrawal authority is required for the local office division.");
-            }
-            if (request.Quantity is int quantity && quantity < item.Quantity)
-            {
-                item.Quantity = InventoryStackRules.Split(before, quantity).Remainder;
-                changes.Add(new(PilotInventoryStore.Read(catalog, item), before));
-                item = world
-                    .Add(
-                        new OwnedItem
-                        {
-                            Id = InventoryPersistence.NextId(world),
-                            TypeId = item.TypeId,
-                            Quantity = quantity,
-                            OwnerId = request.RecipientId,
-                            LocationId = station,
-                            FlagId = (int)InventoryFlag.Hangar,
-                            BlueprintRuns = item.BlueprintRuns,
-                            MaterialEfficiency = item.MaterialEfficiency,
-                            TimeEfficiency = item.TimeEfficiency,
-                            VolumeOverride = item.VolumeOverride,
-                            CrystalDamage = item.CrystalDamage,
-                        }
-                    )
-                    .Entity;
-                changes.Add(new(PilotInventoryStore.Read(catalog, item), null));
-            }
-            else
-            {
-                item.OwnerId = request.RecipientId;
-                item.LocationId = station;
-                item.FlagId = (int)InventoryFlag.Hangar;
-                changes.Add(new(PilotInventoryStore.Read(catalog, item), before));
-            }
-        }
+        var changes = DeliverAssets(
+            world,
+            catalog,
+            corporation,
+            access,
+            docked,
+            new(office?.Id ?? station, request.SourceFlag),
+            new(request.RecipientId, station, (int)InventoryFlag.Hangar),
+            request.ItemIds,
+            request.Quantity
+        );
         if (office is not null)
         {
             Notify(world, new(actorId, Snapshot(world, catalog, office), false, changes));
@@ -163,4 +116,232 @@ internal sealed partial class CorporationStorageStore
         world.Commit();
         return changes;
     }
+
+    public IReadOnlyList<InventoryChange> DeliverToHangar(long actorId, CorporationHangarDelivery request)
+    {
+        CheckDeliverySelection(request.ItemIds, request.Quantity);
+        if (!CorporationStorageRules.IsHangarFlag(request.DestinationFlag))
+        {
+            throw new InvalidDataException("Choose a corporation hangar division.");
+        }
+        var resident =
+            LiveWorld.Find(database.Path) ?? throw new InvalidDataException("Corporation deliveries require an active resident world.");
+        long now = AdvanceOfficeTime(actorId);
+        using var world = resident.Economy.Begin(new(pilots: [actorId]));
+        using CatalogDbContext catalog = new(database.CatalogPath);
+        var docked = DockedStorageShip(world, catalog, actorId, now);
+        long station = docked.DockedLocationId;
+        var corporation = CorporationRoleStore.Current(world, actorId);
+        if (docked.StructureId is not null || request.StationId != station || request.CorporationId != corporation.Id)
+        {
+            throw new InvalidDataException("Deliver your corporation's assets while docked at their NPC station.");
+        }
+        var office = RequireDeliveryOffice(world, corporation.Id, station, now);
+        if (request.SourceId != station && request.SourceId != office.Id)
+        {
+            throw new InvalidDataException("Choose Market Deliveries or a division in your local office.");
+        }
+        int sourceFlag =
+            request.SourceId == station
+                ? CorporationStorageRules.MarketDeliveriesFlag
+                : ReadDeliveryAsset(world, catalog, request.ItemIds[0]).FlagId;
+        if (request.SourceId == office.Id && !CorporationStorageRules.IsHangarFlag(sourceFlag))
+        {
+            throw new InvalidDataException("Choose items in a corporation hangar division.");
+        }
+        var changes = DeliverAssets(
+            world,
+            catalog,
+            corporation,
+            CorporationRoleStore.Effective(world, actorId, corporation),
+            docked,
+            new(request.SourceId, sourceFlag),
+            new(corporation.Id, office.Id, request.DestinationFlag),
+            request.ItemIds,
+            request.Quantity
+        );
+        Notify(world, new(actorId, Snapshot(world, catalog, office), false, changes));
+        world.Commit();
+        return changes;
+    }
+
+    private static SavedCorporationOffice RequireDeliveryOffice(WorldAction world, int corporationId, long station, long now) =>
+        OfficeAt(world, corporationId, station) is { } office && UpwellOfficeBillingStore.IsActive(world, office, now)
+            ? office
+            : throw new InvalidDataException("Your corporation does not rent an active office here.");
+
+    private static void CheckDeliverySelection(IReadOnlyList<long> ids, int? quantity)
+    {
+        if (
+            ids.Count is 0 or > CorporationStorageRules.MaximumBatch
+            || ids.Any(id => id <= 0)
+            || ids.Distinct().Count() != ids.Count
+            || quantity is <= 0
+            || quantity.HasValue && ids.Count != 1
+        )
+        {
+            throw new InvalidDataException("Choose distinct corporate delivery items and a valid split quantity.");
+        }
+    }
+
+    private static InventoryItem ReadDeliveryAsset(WorldAction world, CatalogDbContext catalog, long id) =>
+        world.Set<OwnedItem>().Find(id) is { } item ? PilotInventoryStore.Read(catalog, item)
+        : world.Ships.Find(id) is { } ship ? PilotFleetStore.Read(catalog, ship)
+        : throw new InvalidDataException("A requested corporation asset is unavailable.");
+
+    private static IReadOnlyList<InventoryChange> DeliverAssets(
+        WorldAction world,
+        CatalogDbContext catalog,
+        SavedCorporation corporation,
+        CorporationMemberAccess access,
+        Ship docked,
+        DeliverySource source,
+        DeliveryDestination destination,
+        IReadOnlyList<long> ids,
+        int? quantity
+    )
+    {
+        long station = docked.DockedLocationId;
+        bool market = source.Flag == CorporationStorageRules.MarketDeliveriesFlag;
+        if (market && !CorporationStorageRules.CanTakeMarketDeliveries(access.Roles))
+        {
+            throw new InvalidDataException("Accountant or Trader authority is required to withdraw Market Deliveries.");
+        }
+        if (!market && !CorporationStorageRules.CanTake(access, station, corporation.StationId, source.Flag))
+        {
+            throw new InvalidDataException("Hangar withdrawal authority is required for the local office division.");
+        }
+        List<InventoryChange> changes = [];
+        foreach (long id in ids)
+        {
+            var before = ReadDeliveryAsset(world, catalog, id);
+            if (
+                before.OwnerId != corporation.Id
+                || before.LocationId != source.Location
+                || before.FlagId != source.Flag
+                || before is not { Quantity: > 0, Online: false }
+                || quantity > before.Quantity
+                || before.Singleton && quantity is not (null or 1)
+                || IsProtectedTransferAsset(world, before.Id, before.TypeId)
+            )
+            {
+                throw new InvalidDataException("A requested asset is unavailable in the selected local corporation hangar.");
+            }
+            if (
+                !market
+                && before.Singleton
+                && CargoContainerAssemblyRules.IsContainer(before)
+                && !CorporationStorageRules.CanTakeContainer(access, station, corporation.StationId, source.Flag)
+            )
+            {
+                throw new InvalidDataException("Container withdrawal authority is required for the local office division.");
+            }
+            var hull = world.Ships.Find(before.Id);
+            if (hull is not null && (hull.Position is not null || world.Pilots.Any(p => p.ActiveShipId == hull.Id)))
+            {
+                throw new InvalidDataException("Only inactive assembled ships are available for corporation delivery.");
+            }
+            var contents = ReadTransferContents(world, catalog, before);
+            if (quantity is int count && count < before.Quantity)
+            {
+                var item = world.Set<OwnedItem>().Find(before.Id)!;
+                item.Quantity = InventoryStackRules.Split(before, count).Remainder;
+                changes.Add(new(PilotInventoryStore.Read(catalog, item), before));
+                var split = world
+                    .Add(
+                        new OwnedItem
+                        {
+                            Id = InventoryPersistence.NextId(world),
+                            TypeId = item.TypeId,
+                            Quantity = count,
+                            OwnerId = destination.Owner,
+                            LocationId = destination.Location,
+                            FlagId = destination.Flag,
+                            BlueprintRuns = item.BlueprintRuns,
+                            MaterialEfficiency = item.MaterialEfficiency,
+                            TimeEfficiency = item.TimeEfficiency,
+                            VolumeOverride = item.VolumeOverride,
+                            CrystalDamage = item.CrystalDamage,
+                        }
+                    )
+                    .Entity;
+                changes.Add(new(PilotInventoryStore.Read(catalog, split), null));
+                continue;
+            }
+            if (source.Location == destination.Location && source.Flag == destination.Flag && before.OwnerId == destination.Owner)
+            {
+                continue;
+            }
+            foreach (var child in contents)
+            {
+                child.OwnerId = destination.Owner;
+            }
+            if (hull is not null)
+            {
+                var moved = MoveInactiveHull(
+                    world,
+                    hull,
+                    destination.Owner,
+                    destination.Location == station ? null : destination.Location,
+                    destination.Flag,
+                    docked.StationId,
+                    docked.StructureId
+                );
+                changes.Add(new(PilotFleetStore.Read(catalog, moved), before));
+            }
+            else
+            {
+                var item = world.Set<OwnedItem>().Find(before.Id)!;
+                item.OwnerId = destination.Owner;
+                item.LocationId = destination.Location;
+                item.FlagId = destination.Flag;
+                changes.Add(new(PilotInventoryStore.Read(catalog, item), before));
+            }
+        }
+        return changes;
+    }
+
+    internal static IReadOnlyList<OwnedItem> ReadTransferContents(WorldAction world, CatalogDbContext catalog, InventoryItem root)
+    {
+        List<OwnedItem> items = [];
+        HashSet<long> visited = [root.Id];
+        Queue<InventoryItem> parents = new([root]);
+        while (parents.TryDequeue(out var parent))
+        {
+            var children = world.ContainedInventoryIds(parent.Id);
+            bool container = parent.Singleton && CargoContainerAssemblyRules.IsContainer(parent);
+            bool hull = parent.Id == root.Id && parent.Singleton && parent.CategoryId == (int)InventoryCategory.Ship;
+            bool fitted = InventoryDefinitions.IsFittedSlot(parent.FlagId);
+            if (children.Count > 0 && !container && !hull && !fitted)
+            {
+                throw new InvalidDataException("This asset cannot contain transferable inventory.");
+            }
+            foreach (long id in children)
+            {
+                if (
+                    !visited.Add(id)
+                    || world.Set<OwnedItem>().Find(id) is not { Quantity: > 0 } child
+                    || child.OwnerId != root.OwnerId
+                    || IsProtectedTransferAsset(world, id, child.TypeId)
+                    || container
+                        && child.FlagId is not ((int)InventoryFlag.None or (int)InventoryFlag.Locked or (int)InventoryFlag.Unlocked)
+                )
+                {
+                    throw new InvalidDataException("The asset contains inventory that cannot be transferred.");
+                }
+                items.Add(child);
+                parents.Enqueue(PilotInventoryStore.Read(catalog, child));
+            }
+        }
+        return items;
+    }
+
+    internal static bool IsProtectedTransferAsset(WorldAction world, long id, int typeId) =>
+        typeId is CourierRules.PackageType or AssetSafetyRules.WrapTypeId
+        || world.Set<SavedCorporationBlueprintLock>().Find(id) is not null
+        || PilotIndustryStore.IsInstalled(world, id);
+
+    private readonly record struct DeliverySource(long Location, int Flag);
+
+    private readonly record struct DeliveryDestination(long Owner, long Location, int Flag);
 }

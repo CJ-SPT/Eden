@@ -369,6 +369,7 @@ public sealed class RepairTests
         f.Db.Store.SetPosition(f.Pilot.ShipId, null);
         using (CatalogDbContext catalog = new(new WorldDatabase(f.Db.Path).CatalogPath, writable: true))
         {
+            TestCatalog.SetSystemSecurity(catalog, f.Pilot.SystemId, 0.4);
             catalog.Database.ExecuteSqlRaw("UPDATE SourceRecord SET Data='{{\"services\":[17]}}' WHERE Dataset='client/stationoperations'");
         }
         Assert.Throws<InvalidDataException>(() => f.Run());
@@ -376,6 +377,64 @@ public sealed class RepairTests
         using WorldDbContext saved = new(f.Db.Path);
         Assert.Equal(100000, saved.Set<PilotWallet>().Single().Cents);
         Assert.Equal(10, saved.Set<ShipHealthState>().Single().ArmorDamage);
+    }
+
+    [Theory]
+    [InlineData(0.4499, false, false)]
+    [InlineData(0.4499, true, true)]
+    [InlineData(0.45, false, true)]
+    [InlineData(1, false, true)]
+    public void NativeNpcRepairUsesCatalogAndHighSecurityFallback(double security, bool catalogRepair, bool expected)
+    {
+        using Fixture f = new();
+        var pilot = f.Pilot;
+        var database = new WorldDatabase(f.Db.Path);
+        using (CatalogDbContext catalog = new(database.CatalogPath, writable: true))
+        {
+            TestCatalog.SetSystemSecurity(catalog, pilot.SystemId, security);
+            if (!catalogRepair)
+            {
+                catalog.Database.ExecuteSqlRaw(
+                    "UPDATE SourceRecord SET Data='{{\"services\":[17]}}' WHERE Dataset='client/stationoperations'"
+                );
+            }
+        }
+        using LiveWorld live = new(database, TimeProvider.System, _ => { });
+        using var scope = f.Db.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        var router = services.GetRequiredService<PilotCallRouter>();
+        using PilotCallContext context = new(
+            1000001,
+            pilot.Account,
+            [pilot],
+            services.GetRequiredService<Eden.Protocol.Flight.FlightSessionFactory>().Create,
+            2,
+            SignedSettings.Empty
+        );
+        context.Select(pilot);
+        var standing = Call("corpStationMgr", "DoStandingCheckForStationService", [(long)StationService.Repair]);
+        var ids = new List<object?> { pilot.ShipId };
+        var quote = Call("repairSvc", "GetRepairQuotes", [ids]);
+        var payment = Call("repairSvc", "RepairItemsInStation", [ids, 1000d]);
+        if (expected)
+        {
+            Assert.Same(PilotCallResult.None, standing);
+            Assert.IsType<PilotCallResult.Success>(quote);
+            Assert.Same(PilotCallResult.None, payment);
+            Assert.Single(f.Store.Payments(pilot.PilotId));
+        }
+        else
+        {
+            Assert.IsType<PilotCallResult.Failure>(standing);
+            Assert.IsType<PilotCallResult.Failure>(quote);
+            Assert.IsType<PilotCallResult.Failure>(payment);
+            Assert.Empty(f.Store.Payments(pilot.PilotId));
+            Assert.Equal(100000, live.Economy.Inspect(world => world.Set<PilotWallet>().Find(pilot.PilotId)!.Cents));
+            Assert.Equal(10, live.Economy.Inspect(world => world.Set<ShipHealthState>().Find(pilot.ShipId)!.ArmorDamage));
+        }
+
+        PilotCallResult Call(string service, string method, object?[] arguments) =>
+            router.Call(context, service, method, BlueMarshal.Decode(BlueMarshal.Encode(arguments)), _ => { });
     }
 
     [Fact]

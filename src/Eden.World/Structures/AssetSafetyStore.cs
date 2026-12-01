@@ -164,6 +164,50 @@ internal sealed partial class AssetSafetyStore(WorldDatabase database, TimeProvi
             }
         );
 
+    public IReadOnlyList<InventoryItem> LocalDeliveries(long pilotId, long dockableId)
+    {
+        if (LiveWorld.Find(database.Path) is not { } live)
+        {
+            return [];
+        }
+        using CatalogDbContext catalog = new(database.CatalogPath);
+        long now = Now;
+        var result = live.Economy.Inspect(world => Read(world, catalog, now, settle: false), new(pilots: [pilotId]));
+        return result ?? Execute(pilotId, (world, definitions, time) => Read(world, definitions, time, settle: true)!);
+
+        IReadOnlyList<InventoryItem>? Read(WorldAction world, CatalogDbContext definitions, long time, bool settle)
+        {
+            if (world.Pilots.Find(pilotId) is not { ActiveShip: { Position: null } ship } pilot || ship.DockedLocationId != dockableId)
+            {
+                return [];
+            }
+            long? corporation = CanManageCorporation(world, pilotId, pilot.CorporationId) ? pilot.CorporationId : null;
+            var wraps = OwnedWraps(pilotId).Concat(corporation is long owner ? OwnedWraps(owner) : []);
+            if (wraps.Any(wrap => wrap.NearestStationId == dockableId && AutomaticDeliveryDue(wrap, time)))
+            {
+                if (!settle)
+                {
+                    return null;
+                }
+                Advance(world, definitions, pilotId, time);
+                if (corporation is long corporationId)
+                {
+                    Advance(world, definitions, corporationId, time);
+                }
+                wraps = OwnedWraps(pilotId).Concat(corporation is long corp ? OwnedWraps(corp) : []);
+            }
+            return wraps
+                .Where(wrap => wrap.DestinationId == dockableId && wrap.DeliveredAt != null)
+                .OrderBy(wrap => wrap.Id)
+                .Select(wrap => world.Set<OwnedItem>().Find(wrap.Id))
+                .OfType<OwnedItem>()
+                .Select(item => PilotInventoryStore.Read(definitions, item))
+                .ToArray();
+
+            IEnumerable<SavedAssetSafety> OwnedWraps(long ownerId) => world.Filter<SavedAssetSafety>(wrap => wrap.OwnerId == ownerId);
+        }
+    }
+
     public AssetSafetyWrap? Move(long pilotId, int systemId, long structureId, bool corporation) =>
         Execute(
             pilotId,

@@ -20,6 +20,7 @@ internal sealed class CargoContainerHandler(ICargoContainers containers, IDeploy
     {
         internal FlightSession? Flight { get; set; }
         internal Dictionary<long, CargoContainerAccess> Passwords { get; } = [];
+        internal Dictionary<(string Service, CargoContainerPasswordType Type), long> TransferPasswordTargets { get; } = [];
     }
 
     private AccessCache Cache(PilotCallContext context)
@@ -28,12 +29,16 @@ internal sealed class CargoContainerHandler(ICargoContainers containers, IDeploy
         if (cache.Flight != context.ActiveFlight)
         {
             cache.Passwords.Clear();
+            cache.TransferPasswordTargets.Clear();
             cache.Flight = context.ActiveFlight;
         }
         return cache;
     }
 
     internal CargoContainerAccess Access(PilotCallContext context, long item) => Cache(context).Passwords.GetValueOrDefault(item) ?? new();
+
+    internal bool CanObserveContents(PilotCallContext context, long item) =>
+        containers.CanObserveContents(context.Pilot.PilotId, item, Access(context, item));
 
     private void Authorize(PilotCallContext context, long item, CargoContainerPasswordType type, string password)
     {
@@ -72,6 +77,10 @@ internal sealed class CargoContainerHandler(ICargoContainers containers, IDeploy
         }
         try
         {
+            if (method == "EnterPassword" && EnterTransferPassword(context, service, args, keywords) is { } transfer)
+            {
+                return transfer;
+            }
             bool inSpace = IsDeployed(id);
             if (inSpace)
             {
@@ -163,6 +172,11 @@ internal sealed class CargoContainerHandler(ICargoContainers containers, IDeploy
                 containers.Configure(pilot, id, (CargoContainerConfiguration)configuration, access);
                 return PilotCallResult.None;
             }
+            if (method == "ALSCLogGet" && args is [null or long and > 0, null or long and > 0, bool or 0L or 1L])
+            {
+                var page = new CargoContainerAuditPage((long?)args[0], (long?)args[1], args[2] is true or 1L);
+                return CargoContainerAuditRow.Rows(containers.AuditLog(pilot, id, page, access));
+            }
             if (method is "ALSCLockItems" or "ALSCUnlockItems" && args is [List<object?> ids] && ids.All(item => item is long))
             {
                 return Notify(context, containers.Lock(pilot, id, ids.Cast<long>().ToArray(), method == "ALSCLockItems", access));
@@ -202,7 +216,7 @@ internal sealed class CargoContainerHandler(ICargoContainers containers, IDeploy
         }
         catch (CargoContainerPasswordRequiredException error)
         {
-            return PasswordRequired(error);
+            return method is "Add" or "MultiAdd" ? TransferPasswordRequired(context, service, error) : PasswordRequired(error);
         }
         catch (CargoCapacityException error)
         {
@@ -219,6 +233,62 @@ internal sealed class CargoContainerHandler(ICargoContainers containers, IDeploy
     }
 
     internal bool IsDeployed(long id) => deployed?.HandlesDeployed(id) == true;
+
+    internal bool Handles(long id) => containers.Handles(id);
+
+    internal PilotCallResult MoveFrom(PilotCallContext context, long destination, InventoryMoveRequest request) =>
+        Notify(context, containers.Move(context.Pilot.PilotId, destination, request, Access(context, request.SourceId)));
+
+    internal PilotCallResult TransferPasswordRequired(
+        PilotCallContext context,
+        string service,
+        CargoContainerPasswordRequiredException error
+    )
+    {
+        // Build 3662168 invCache retries Add through EnterPassword on the destination binding.
+        Cache(context).TransferPasswordTargets[(service, error.Type)] = error.ItemId;
+        return PasswordRequired(error);
+    }
+
+    internal PilotCallResult? EnterTransferPassword(
+        PilotCallContext context,
+        string service,
+        object?[] args,
+        Dictionary<string, object?>? keywords
+    )
+    {
+        if (
+            args is not [long typeValue, string or byte[]]
+            || typeValue is not ((long)CargoContainerPasswordType.General or (long)CargoContainerPasswordType.Configuration)
+            || keywords is { Count: > 0 }
+        )
+        {
+            return null;
+        }
+        var type = (CargoContainerPasswordType)typeValue;
+        var key = (service, type);
+        var pending = Cache(context).TransferPasswordTargets;
+        if (!pending.TryGetValue(key, out long item))
+        {
+            return null;
+        }
+        try
+        {
+            if (IsDeployed(item))
+            {
+                CheckpointDeployedAccess(context);
+            }
+            string password = BlueMarshal.Text(args[1]);
+            containers.EnterPassword(context.Pilot.PilotId, item, type, password);
+            Authorize(context, item, type, password);
+            pending.Remove(key);
+            return PilotCallResult.None;
+        }
+        catch (InvalidDataException error)
+        {
+            return new PilotCallResult.Failure(error.Message);
+        }
+    }
 
     internal static void CheckpointDeployedAccess(PilotCallContext context)
     {
@@ -238,7 +308,7 @@ internal sealed class CargoContainerHandler(ICargoContainers containers, IDeploy
         bool inSpace
     )
     {
-        var changes = containers.Move(context.Pilot.PilotId, destination, request, access);
+        var changes = containers.Move(context.Pilot.PilotId, destination, request, access, Access(context, request.SourceId));
         if (inSpace && changes.Count > 0)
         {
             context.Flight.RefreshWrecks();
@@ -332,4 +402,39 @@ internal sealed record CargoContainerCapacity(double Capacity, double Used) : Bl
 {
     public override object ToBlue() =>
         new BlueInstance("utillib.KeyVal", new Dictionary<string, object?> { ["capacity"] = Capacity, ["used"] = Used });
+}
+
+internal sealed record CargoContainerAuditRow(CargoContainerAuditEntry Entry) : BlueModel
+{
+    private static readonly string[] Columns =
+    [
+        "logID",
+        "inventoryMgrLocationID",
+        "locationID",
+        "flagID",
+        "actionID",
+        "arg1",
+        "arg2",
+        "logDate",
+        "actorID",
+        "status",
+    ];
+
+    internal static CompatibilityRowset Rows(IReadOnlyList<CargoContainerAuditEntry> entries) =>
+        new(Columns, entries.Select(entry => new CargoContainerAuditRow(entry)).ToArray());
+
+    public override object ToBlue() =>
+        new List<object?>
+        {
+            Entry.Id,
+            Entry.DockableOrSystemId,
+            Entry.LocationId,
+            Entry.FlagId,
+            (int)Entry.Action,
+            Entry.Argument1,
+            Entry.Argument2,
+            Entry.Date,
+            Entry.ActorId,
+            Entry.Succeeded ? 1 : 0,
+        };
 }

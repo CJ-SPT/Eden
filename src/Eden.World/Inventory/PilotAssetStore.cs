@@ -24,8 +24,7 @@ internal sealed partial class PilotAssetStore(WorldDatabase database) : IPilotAs
         using var transaction = world.Database.BeginTransaction();
         using CatalogDbContext catalog = new(database.CatalogPath);
         CheckPilot(world, pilotId);
-        var items = AvailableItems(world, pilotId)
-            .Where(i => i.FlagId == (int)InventoryFlag.Hangar)
+        var items = DockedRootItems(AvailableItems(world, pilotId))
             .GroupBy(i => i.LocationId)
             .Select(g => new AssetCount(g.Key, g.Count()))
             .ToArray();
@@ -63,7 +62,7 @@ internal sealed partial class PilotAssetStore(WorldDatabase database) : IPilotAs
         var hulls = world.Ships.AsNoTracking().Include(s => s.Position).Where(s => s.OwnerId == pilotId && s.Position == null);
         if (!query.IncludeContainers)
         {
-            stacks = stacks.Where(i => i.FlagId == (int)InventoryFlag.Hangar);
+            stacks = DockedRootItems(stacks);
             hulls = hulls.Where(s => s.StoredInId == null);
         }
         if (query.StationId is long location && !query.IncludeContainers)

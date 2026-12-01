@@ -1,13 +1,16 @@
 using Eden.Data.World.Inventory;
+using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Notifications;
+using Eden.Gameplay.Structures;
 using Eden.Protocol.Docking;
 using Eden.Protocol.Flight;
 using Eden.Protocol.Notifications;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
+using Eden.Protocol.Tests.PilotSessions;
 using Eden.World.Catalog;
 using Eden.World.Runtime;
 using Eden.World.Storage;
@@ -19,6 +22,114 @@ namespace Eden.Protocol.Tests.Structures;
 
 public sealed class StructureDeliveryTests
 {
+    [Fact]
+    public async Task NativeUpwellDeliveryAcceptsLocalCorporationSourcesAndHoldsTheHullUntilItIsClaimed()
+    {
+        const long senderAccount = 1000001;
+        const long recipientAccount = 1000002;
+        const int division = CorporationStorageRules.FirstFlag;
+        using Fixture f = new(liveWorld: true);
+        var structure = f.Online();
+        var recipient = f.Db.Store.FindPilot(recipientAccount)!;
+        var services = f.Db.Services;
+        var dock = services.GetRequiredService<IStationDocking>();
+        dock.Dock(f.PilotId, f.ShipId, structure.Id);
+        services.GetRequiredService<IUpwellOfficeFees>().Save(f.PilotId, f.CorporationId, [new(0, 0)]);
+        var storage = services.GetRequiredService<ICorporationStorage>();
+        var office = storage.Rent(f.PilotId, storage.Quote(f.PilotId));
+        var live = services.GetRequiredService<LiveWorld>();
+        long hull;
+        long cargo;
+        long market;
+        using (var stock = live.Economy.Begin())
+        {
+            var currentShip = stock.Ships.Find(f.ShipId)!;
+            hull = stock.NextItemId();
+            stock.Add(
+                new Ship
+                {
+                    Id = hull,
+                    OwnerId = f.CorporationId,
+                    TypeId = currentShip.TypeId,
+                    StationId = currentShip.StationId,
+                    StructureId = structure.Id,
+                    StoredInId = office.Id,
+                    StorageFlagId = division,
+                    Name = "Supplied hull",
+                }
+            );
+            cargo = stock.NextItemId();
+            stock.Add(
+                new OwnedItem
+                {
+                    Id = cargo,
+                    OwnerId = f.CorporationId,
+                    TypeId = 35,
+                    LocationId = hull,
+                    FlagId = (int)InventoryFlag.Cargo,
+                    Quantity = 5,
+                }
+            );
+            market = stock.NextItemId();
+            stock.Add(
+                new OwnedItem
+                {
+                    Id = market,
+                    OwnerId = f.CorporationId,
+                    TypeId = 34,
+                    LocationId = structure.Id,
+                    FlagId = CorporationStorageRules.MarketDeliveriesFlag,
+                    Quantity = 10,
+                }
+            );
+            stock.Commit();
+        }
+        using (CorporationTestClient sender = new(f.Db, senderAccount))
+        {
+            Assert.Same(
+                PilotCallResult.None,
+                sender.CallService(
+                    "structureDeliveries",
+                    "Deliver",
+                    [structure.Id, recipient.PilotId, new List<object?> { hull, market, f.ShipId }]
+                )
+            );
+            Assert.Contains(sender.Context.Notifications.OfType<ItemChanged>(), change => change.Item.Id == hull);
+            Assert.Contains(sender.Context.Notifications.OfType<ItemChanged>(), change => change.Item.Id == market);
+        }
+        var assets = services.GetRequiredService<IPilotAssets>();
+        Assert.Equal(2, Assert.Single(assets.Locations(recipient.PilotId), location => location.StationId == structure.Id).ItemCount);
+        Assert.Equal("Supplied hull", Assert.Single(assets.StationItemNames(recipient.PilotId, new HashSet<long> { hull })).Name);
+        Assert.Empty(services.GetRequiredService<IPilotFleet>().Ships(recipient.PilotId, structure.Id));
+        f.Structures.SetAccess(f.PilotId, structure.Id, false, [new(recipient.PilotId, true)]);
+        await live.FlushAsync();
+        services.Dispose();
+        WorldInitialization.Initialize(new(f.Db.Path), f.Clock);
+        using var reopened = Eden.Server.ServerServices.Build(new(f.Db.Path), f.Clock, liveWorld: true);
+        var restored = reopened.GetRequiredService<LiveWorld>();
+        using (var placement = restored.Economy.Begin())
+        {
+            var ship = placement.Ships.Find(recipient.ShipId)!;
+            ship.StructureId = structure.Id;
+            placement.Commit();
+        }
+        var inventory = reopened.GetRequiredService<IPilotInventory>();
+        var deliveries = inventory.List(recipient.PilotId, structure.Id);
+        Assert.Equal(new[] { hull, market }, deliveries.Select(item => item.Id).Order());
+        Assert.All(deliveries, item => Assert.Equal((int)InventoryFlag.StructureDeliveries, item.FlagId));
+        Assert.Equal(cargo, Assert.Single(inventory.List(recipient.PilotId, hull)).Id);
+        Assert.Throws<InvalidDataException>(() =>
+            inventory.Move(recipient.PilotId, recipient.ShipId, new([hull], structure.Id, (int)InventoryFlag.Cargo, null))
+        );
+        var claim = inventory.Move(recipient.PilotId, structure.Id, new([hull, market], structure.Id, (int)InventoryFlag.Hangar, null));
+        Assert.Equal(2, claim.Count);
+        Assert.Equal(
+            hull,
+            Assert.Single(reopened.GetRequiredService<IPilotFleet>().Ships(recipient.PilotId, structure.Id), ship => ship.Id == hull).Id
+        );
+        Assert.Single(reopened.GetRequiredService<IPilotInbox>().Read(recipient.PilotId, new()));
+    }
+
     [Fact]
     public async Task NativeDeliverToPersistsPrivateCustodyAndNoticesThenAllowsClaimAfterRestart()
     {

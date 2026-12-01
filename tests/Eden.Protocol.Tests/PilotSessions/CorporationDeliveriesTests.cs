@@ -3,6 +3,7 @@ using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Inventory;
 using Eden.Protocol.Docking;
 using Eden.Protocol.PilotSessions;
+using Eden.Server;
 using Eden.World.Runtime;
 using Eden.World.Storage;
 using Microsoft.Extensions.DependencyInjection;
@@ -95,15 +96,7 @@ public sealed class CorporationDeliveriesTests
         const int containerType = 23;
         using TestWorld world = new(liveWorld: true);
         int corporation = CorporationAdministrationTests.CreateAndJoin(world);
-        var storage = world.Services.GetRequiredService<ICorporationStorage>();
-        long quote = storage.Quote(Ceo);
-        world
-            .Services.GetRequiredService<ICorporationWallet>()
-            .Transfer(
-                Ceo,
-                new(false, CorporationWalletRules.MasterKey, corporation, CorporationWalletRules.MasterKey, quote, "Office fee")
-            );
-        var office = storage.Rent(Ceo, quote);
+        var office = RentOffice(world, corporation);
         var live = world.Services.GetRequiredService<LiveWorld>();
         long stack = Grant(live, corporation, office.Id, division, 7);
         long wrongDivision = Grant(live, corporation, office.Id, division + 1, 1);
@@ -163,6 +156,180 @@ public sealed class CorporationDeliveriesTests
             world
                 .Services.GetRequiredService<ICorporationRoles>()
                 .UpdateMembers(Ceo, [new(Member, null, null, null, new(0, 0, (long)roles, 0, 0, 0, 0, 0), null, 0)]);
+    }
+
+    [Fact]
+    public async Task BoundHangarDeliveryMovesMarketAndLocalOfficeItemsAtomicallyAcrossCheckpoint()
+    {
+        const int first = CorporationStorageRules.FirstFlag;
+        const int second = first + 1;
+        const int projects = CorporationStorageRules.GoalDeliveriesFlag;
+        using TestWorld world = new(liveWorld: true);
+        int corporation = CorporationAdministrationTests.CreateAndJoin(world);
+        var office = RentOffice(world, corporation);
+        long station = office.StationId;
+        var live = world.Services.GetRequiredService<LiveWorld>();
+        long market = Grant(live, corporation, station, Flag, 7);
+        long wrongDivision = Grant(live, corporation, office.Id, first, 1);
+        long foreign = Grant(live, (int)Ceo, station, Flag, 1);
+        long split;
+        using (CorporationTestClient actor = new(world, 1000002))
+        using (CorporationTestClient observer = new(world, 1000001))
+        {
+            var bind = actor.CallService("invbroker", "MachoBindObject", [null, null]);
+            var bound = Assert.IsType<BoundPilotReply>(Assert.IsType<PilotCallResult.Success>(bind).Reply);
+            string service = Assert.IsType<string>(actor.Context.ResolveReference(bound.Reference.Id));
+            Assign(world, CorporationRole.JuniorAccountant);
+            Assert.IsType<PilotCallResult.Failure>(DeliverToHangar(station, station, [market], null, corporation, second));
+            Assign(world, CorporationRole.Trader);
+            Assert.IsType<PilotCallResult.Failure>(DeliverToHangar(station, station, [market, foreign], null, corporation, second));
+            Assert.IsType<PilotCallResult.Failure>(DeliverToHangar(station, station + 1, [market], null, corporation, second));
+            Assert.IsType<PilotCallResult.Failure>(DeliverToHangar(office.Id, station, [market], null, corporation, second));
+            Assert.IsType<PilotCallResult.Failure>(DeliverToHangar(station, station, [market], null, corporation + 1, second));
+            Assert.Empty(actor.Context.Notifications.OfType<ItemChanged>());
+            Assert.Equal(7, Read(live, market).Quantity);
+            Assert.Same(PilotCallResult.None, DeliverToHangar(station, station, [market], 3, corporation, second));
+            var deposited = Assert.Single(actor.Context.Notifications.OfType<ItemChanged>(), change => change.Item.LocationId == office.Id);
+            split = deposited.Item.Id;
+            Assert.NotEqual(market, split);
+            observer.Advance();
+            Assert.Contains(observer.Context.Notifications.OfType<ItemChanged>(), change => change.Item.Id == split);
+            var remainder = Read(live, market);
+            Assert.Equal(4, remainder.Quantity);
+            Assert.Equal(Flag, remainder.FlagId);
+
+            Assert.IsType<PilotCallResult.Failure>(DeliverToHangar(office.Id, station, [split], null, corporation, projects));
+            world
+                .Services.GetRequiredService<ICorporationRoles>()
+                .UpdateMembers(
+                    Ceo,
+                    [new(Member, null, null, null, new(0, 0, (long)CorporationRole.HangarCanTake2, 0, 0, 0, 0, 0), null, 0)]
+                );
+            Assert.IsType<PilotCallResult.Failure>(
+                DeliverToHangar(office.Id, station, [split, wrongDivision], null, corporation, projects)
+            );
+            Assert.Equal(second, Read(live, split).FlagId);
+            Assert.Same(PilotCallResult.None, DeliverToHangar(office.Id, station, [split], null, corporation, projects));
+
+            PilotCallResult DeliverToHangar(long source, long dockable, long[] ids, long? quantity, int owner, int flag) =>
+                actor.CallService(
+                    service,
+                    "DeliverToCorpHangar",
+                    [source, dockable, ids.Cast<object?>().ToList(), quantity, (long)owner, (long)flag]
+                );
+        }
+        await live.FlushAsync();
+        world.Services.Dispose();
+        using var reopened = ServerServices.Build(new(world.Path), liveWorld: true);
+        var saved = Read(reopened.GetRequiredService<LiveWorld>(), split);
+        Assert.Equal(corporation, saved.OwnerId);
+        Assert.Equal(office.Id, saved.LocationId);
+        Assert.Equal(projects, saved.FlagId);
+        Assert.Equal(3, saved.Quantity);
+        Assert.Equal(.5, saved.VolumeOverride);
+        Assert.Equal(.125, saved.CrystalDamage);
+    }
+
+    [Fact]
+    public async Task NativeMemberDeliveryKeepsOccupiedContainerAndInactiveHullIdentityAcrossCheckpoint()
+    {
+        const int division = CorporationStorageRules.FirstFlag;
+        const int containerType = 23;
+        const int hullType = 601;
+        using TestWorld world = new(liveWorld: true);
+        int corporation = CorporationAdministrationTests.CreateAndJoin(world);
+        var office = RentOffice(world, corporation);
+        var live = world.Services.GetRequiredService<LiveWorld>();
+        long container;
+        long hull;
+        using (var action = live.Economy.Begin())
+        {
+            container = action.NextItemId();
+            hull = action.NextItemId();
+            action.Add(
+                new OwnedItem
+                {
+                    Id = container,
+                    OwnerId = corporation,
+                    LocationId = office.Id,
+                    FlagId = division,
+                    TypeId = containerType,
+                    Singleton = true,
+                    Quantity = 1,
+                }
+            );
+            action.Add(
+                new Ship
+                {
+                    Id = hull,
+                    OwnerId = corporation,
+                    TypeId = hullType,
+                    Name = "Corporation delivery",
+                    StationId = checked((int)office.StationId),
+                    StoredInId = office.Id,
+                    StorageFlagId = division,
+                }
+            );
+            action.Commit();
+        }
+        long child = Grant(live, (int)Ceo, container, (int)InventoryFlag.Locked, 3);
+        long cargo = Grant(live, corporation, hull, (int)InventoryFlag.Cargo, 4);
+        using (CorporationTestClient actor = new(world, 1000001))
+        using (CorporationTestClient recipient = new(world, 1000002))
+        {
+            Assert.IsType<PilotCallResult.Failure>(
+                Deliver(actor, Member, office.StationId, [hull, container], null, corporation, division)
+            );
+            Assert.Empty(actor.Context.Notifications.OfType<ItemChanged>());
+            Assert.Equal(corporation, Read(live, cargo).OwnerId);
+            using (var action = live.Economy.Begin())
+            {
+                action.Set<OwnedItem>().Find(child)!.OwnerId = corporation;
+                action.Commit();
+            }
+            Assert.Same(PilotCallResult.None, Deliver(actor, Member, office.StationId, [hull, container], null, corporation, division));
+            recipient.Advance();
+            Assert.Equal(
+                new[] { container, hull },
+                recipient
+                    .Context.Notifications.OfType<ItemChanged>()
+                    .Where(change => change.Item.OwnerId == Member)
+                    .Select(change => change.Item.Id)
+                    .Order()
+            );
+            Assert.IsType<PilotCallResult.Failure>(
+                Deliver(actor, Member, office.StationId, [hull, container], null, corporation, division)
+            );
+        }
+        await live.FlushAsync();
+        world.Services.Dispose();
+        using var reopened = ServerServices.Build(new(world.Path), liveWorld: true);
+        var restored = reopened.GetRequiredService<LiveWorld>();
+        var ship = restored.Economy.Inspect(action => action.Ships.Find(hull)!);
+        Assert.Equal(Member, ship.OwnerId);
+        Assert.Equal(office.StationId, ship.DockedLocationId);
+        Assert.Equal("Corporation delivery", ship.Name);
+        Assert.Null(ship.StoredInId);
+        Assert.Equal(Member, Read(restored, cargo).OwnerId);
+        Assert.Equal(hull, Read(restored, cargo).LocationId);
+        Assert.Equal(Member, Read(restored, container).OwnerId);
+        Assert.Equal(office.StationId, Read(restored, container).LocationId);
+        Assert.Equal(Member, Read(restored, child).OwnerId);
+        Assert.Equal(container, Read(restored, child).LocationId);
+        Assert.Equal((int)InventoryFlag.Locked, Read(restored, child).FlagId);
+    }
+
+    private static CorporationOffice RentOffice(TestWorld world, int corporation)
+    {
+        var storage = world.Services.GetRequiredService<ICorporationStorage>();
+        long quote = storage.Quote(Ceo);
+        world
+            .Services.GetRequiredService<ICorporationWallet>()
+            .Transfer(
+                Ceo,
+                new(false, CorporationWalletRules.MasterKey, corporation, CorporationWalletRules.MasterKey, quote, "Office fee")
+            );
+        return storage.Rent(Ceo, quote);
     }
 
     private static PilotCallResult Deliver(

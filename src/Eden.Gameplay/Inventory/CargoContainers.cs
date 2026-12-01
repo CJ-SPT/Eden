@@ -26,6 +26,36 @@ public sealed record CargoContainerAccess(string? General = null, string? Config
 
 public sealed record CargoContainerContents(InventoryItem Item, IReadOnlyList<InventoryItem> Items, double Capacity);
 
+// Build 3662168 appConst.ALSCAction* and AuditLogSecureContainerLogViewer.
+public enum CargoContainerAuditAction
+{
+    Assemble = 1,
+    Repackage = 2,
+    SetName = 3,
+    Move = 4,
+    SetPassword = 5,
+    Add = 6,
+    Lock = 7,
+    Unlock = 8,
+    EnterPassword = 9,
+    Configure = 10,
+}
+
+public sealed record CargoContainerAuditEntry(
+    long Id,
+    long DockableOrSystemId,
+    long LocationId,
+    int FlagId,
+    CargoContainerAuditAction Action,
+    long Argument1,
+    long Argument2,
+    long Date,
+    long ActorId,
+    bool Succeeded
+);
+
+public sealed record CargoContainerAuditPage(long? FromDate, long? FromId, bool Forward);
+
 public interface IDeployedCargoContainers
 {
     bool HandlesDeployed(long id);
@@ -52,7 +82,15 @@ public interface ICargoContainers
     void EnterPassword(long pilotId, long itemId, CargoContainerPasswordType type, string password);
     CargoContainerConfiguration Configuration(long pilotId, long itemId, CargoContainerAccess access);
     void Configure(long pilotId, long itemId, CargoContainerConfiguration configuration, CargoContainerAccess access);
-    IReadOnlyList<InventoryChange> Move(long pilotId, long destination, InventoryMoveRequest request, CargoContainerAccess access);
+    IReadOnlyList<CargoContainerAuditEntry> AuditLog(long pilotId, long itemId, CargoContainerAuditPage page, CargoContainerAccess access);
+    IReadOnlyList<InventoryChange> Move(
+        long pilotId,
+        long destination,
+        InventoryMoveRequest request,
+        CargoContainerAccess access,
+        CargoContainerAccess? sourceAccess = null
+    );
+    bool CanObserveContents(long pilotId, long itemId, CargoContainerAccess access);
     IReadOnlyList<InventoryChange> StackAll(long pilotId, long itemId, int? flagId, CargoContainerAccess access);
     IReadOnlyList<InventoryChange> Merge(
         long pilotId,
@@ -63,10 +101,13 @@ public interface ICargoContainers
     IReadOnlyList<InventoryChange> Lock(long pilotId, long itemId, IReadOnlyList<long> ids, bool locked, CargoContainerAccess access);
 }
 
-public sealed class CargoContainerPasswordRequiredException(CargoContainerPasswordType type) : Exception
+public sealed class CargoContainerPasswordRequiredException(CargoContainerPasswordType type, long itemId) : Exception
 {
     public CargoContainerPasswordType Type { get; } = type;
+    public long ItemId { get; } = itemId;
 }
+
+public sealed class CargoContainerRecentAuditException : Exception;
 
 public static class CargoContainerRules
 {

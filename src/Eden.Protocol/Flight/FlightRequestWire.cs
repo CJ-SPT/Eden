@@ -1,4 +1,5 @@
 using Eden.Gameplay.Flight;
+using Eden.Gameplay.Structures;
 using Eden.Protocol.Serialization;
 
 namespace Eden.Protocol.Flight;
@@ -21,7 +22,14 @@ internal static class FlightRequestWire
         {
             return new FlightCommand.Undock(shipId);
         }
-        if (service == "structureDocking" && method == "Dock" && arguments is [long structureId, long activeShipId])
+        if (
+            service == "structureDocking"
+            && method == "Dock"
+            && arguments is [long structureId, long activeShipId]
+            && structureId >= StructureRules.FirstStructureId
+            && activeShipId > 0
+            && keywords is null or { Count: 0 }
+        )
         {
             return new FlightCommand.Dock(structureId, activeShipId);
         }

@@ -44,7 +44,7 @@ public static class PersonalAssetRules
             .Where(i =>
                 stations.Contains(i.LocationId)
                 && (
-                    i.FlagId == (int)InventoryFlag.Hangar
+                    i.FlagId is (int)InventoryFlag.Hangar or (int)InventoryFlag.AssetSafety
                     || i.FlagId == (int)InventoryFlag.StructureDeliveries && i.LocationId >= StructureRules.FirstStructureId
                 )
             )
@@ -56,10 +56,11 @@ public static class PersonalAssetRules
             Queue<InventoryItem> pending = new(selected.Where(IsContainer));
             while (pending.TryDequeue(out var container))
             {
+                bool wrap = container.TypeId == AssetSafetyRules.WrapTypeId;
                 foreach (var child in children[container.Id])
                 {
                     if (
-                        child.FlagId is not (ContainerContentsFlag or (int)InventoryFlag.Locked or (int)InventoryFlag.Unlocked)
+                        !wrap && child.FlagId is not (ContainerContentsFlag or (int)InventoryFlag.Locked or (int)InventoryFlag.Unlocked)
                         || !visited.Add(child.Id)
                     )
                     {
@@ -76,7 +77,8 @@ public static class PersonalAssetRules
         return selected.OrderBy(i => i.Id).ToArray();
     }
 
-    private static bool IsContainer(InventoryItem item) => item.Singleton && Enum.IsDefined((PersonalAssetContainerGroup)item.GroupId);
+    private static bool IsContainer(InventoryItem item) =>
+        item.Singleton && (item.TypeId == AssetSafetyRules.WrapTypeId || Enum.IsDefined((PersonalAssetContainerGroup)item.GroupId));
 
     public static IReadOnlyDictionary<int, long> DockedQuantities(
         IReadOnlyList<PersonalAssetHolding> holdings,

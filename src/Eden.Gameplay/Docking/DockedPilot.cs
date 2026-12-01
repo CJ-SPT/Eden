@@ -23,6 +23,24 @@ public interface IDockedWorld : IPilotLookup, IShipPositionStore;
 public interface IStationDocking
 {
     DockedPilot Dock(long pilotId, long shipId, long stationId);
+    DockingAttempt RequestDock(long pilotId, long shipId, long stationId);
+    bool HasDockingStanding(long pilotId, int stationId);
+}
+
+public abstract record DockingAttempt
+{
+    private DockingAttempt() { }
+
+    public sealed record Docked(DockedPilot Pilot) : DockingAttempt;
+
+    public sealed record Denied(DockingDenial Reason, string Message) : DockingAttempt;
+}
+
+public enum DockingDenial
+{
+    Access,
+    Unavailable,
+    ShipTooLarge,
 }
 
 public static class DockingDefinitions

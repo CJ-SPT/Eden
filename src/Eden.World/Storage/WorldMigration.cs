@@ -24,7 +24,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = Eden.World.Propulsion.CloakStabilizationSchema.Version;
+    internal const int CurrentVersion = StructureSchema.SafetyDeliveryFlagVersion;
 
     public static void Open(
         WorldDbContext world,
@@ -251,6 +251,14 @@ internal static class WorldMigration
         MiningPollutionSchema.Upgrade(world);
         Eden.World.Inventory.MutationSchema.Upgrade(world);
         Eden.World.Inventory.CargoContainerSchema.Upgrade(world);
+        if (version < CargoContainerSchema.AuditLogVersion)
+        {
+            CargoContainerSchema.UpgradeAuditLog(world);
+        }
+        if (version < StructureSchema.SafetyDeliveryFlagVersion)
+        {
+            StructureSchema.UpgradeSafetyDeliveryFlag(world);
+        }
         Eden.World.Exploration.AbyssalSchema.Upgrade(world);
         Eden.World.Mining.MiningSiteSchema.Upgrade(world);
         Eden.World.Propulsion.SpatialNavigationSchema.Upgrade(world);

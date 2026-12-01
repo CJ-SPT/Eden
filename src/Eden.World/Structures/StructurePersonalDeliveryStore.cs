@@ -1,13 +1,16 @@
 using Eden.Data.Catalog;
 using Eden.Data.World.Characters;
+using Eden.Data.World.Corporations;
 using Eden.Data.World.Inventory;
-using Eden.Gameplay.Contracts;
+using Eden.Gameplay.Corporations;
+using Eden.Gameplay.Docking;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Notifications;
 using Eden.Gameplay.Structures;
 using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
-using Eden.World.Industry;
+using Eden.World.Corporations;
+using Eden.World.Insurance;
 using Eden.World.Inventory;
 using Eden.World.Mail;
 using Eden.World.Runtime;
@@ -17,8 +20,12 @@ using Eden.World.Storage;
 namespace Eden.World.Structures;
 
 [Injectable]
-internal sealed class StructurePersonalDeliveryStore(WorldDatabase database, TimeProvider clock, InboxChangeSignal signal)
-    : IStructurePersonalDelivery
+internal sealed class StructurePersonalDeliveryStore(
+    WorldDatabase database,
+    TimeProvider clock,
+    InboxChangeSignal signal,
+    UpwellOfficeBillingStore officeBilling
+) : IStructurePersonalDelivery
 {
     // Build 3662168 evetypes.const.TYPE_LIST_SOULBOUND.
     private const int SoulboundTypeList = 142;
@@ -30,9 +37,10 @@ internal sealed class StructurePersonalDeliveryStore(WorldDatabase database, Tim
     public IReadOnlyList<InventoryChange> Deliver(long senderId, long recipientId, long structureId, IReadOnlyList<long> itemIds)
     {
         var live = LiveWorld.Find(database.Path) ?? throw new InvalidOperationException("Personal deliveries require the resident world.");
+        long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+        officeBilling.AdvanceForPilot(senderId, now);
         using var world = live.Economy.Begin(new(pilots: [senderId, recipientId]));
         using CatalogDbContext catalog = new(database.CatalogPath);
-        long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
         if (
             world.Pilots.Find(senderId) is not { } sender
             || sender.ActiveShip is not { Position: null, StoredInId: null } ship
@@ -55,37 +63,77 @@ internal sealed class StructurePersonalDeliveryStore(WorldDatabase database, Tim
         }
 
         var soulbound = catalog.Definition(s_soulbound, SoulboundTypeList);
+        var corporation = world.Set<SavedCorporation>().Find(sender.CorporationId) is { ClosedAt: null } current ? current : null;
+        var access = CorporationRoleStore.Effective(world, senderId, corporation);
+        var office =
+            corporation is not null && PilotStructureStore.ServiceAccess(world, catalog, structure, senderId)
+                ? world
+                    .Filter<SavedCorporationOffice>(o => o.StationId == structureId && o.CorporationId == corporation.Id)
+                    .AsEnumerable()
+                    .SingleOrDefault(o => UpwellOfficeBillingStore.IsActive(world, o, now))
+                : null;
         List<InventoryChange> changes = [];
         List<InventoryItem> accepted = [];
         foreach (long id in itemIds.Distinct())
         {
+            var stack = world.Set<OwnedItem>().Find(id);
+            var hull = stack is null ? world.Ships.Find(id) : null;
+            var root =
+                stack is not null ? PilotInventoryStore.Read(catalog, stack)
+                : hull is { Position: null } && !world.Pilots.Any(p => p.ActiveShipId == id) ? PilotFleetStore.Read(catalog, hull)
+                : null;
             if (
-                id <= 0
-                || world.Set<OwnedItem>().Find(id) is not { FlagId: (int)InventoryFlag.Hangar } root
-                || root.OwnerId != senderId
-                || root.LocationId != structureId
-                || ReadLeg(world, catalog, root, soulbound) is not { } items
+                root is not { Quantity: > 0, Online: false }
+                || root.GroupId == FleetDefinitions.CapsuleGroup
+                || !CanUseSource(root, senderId, structureId, corporation, access, office)
+                || ReadContents(world, catalog, root, soulbound) is not { } contents
             )
             {
                 continue;
             }
-            accepted.Add(items[0].Snapshot);
-            foreach (var (item, before) in items)
+            accepted.Add(root);
+            if (stack is not null)
             {
-                item.OwnerId = recipientId;
-                if (item.Id == id)
+                stack.OwnerId = recipientId;
+                stack.LocationId = structureId;
+                stack.FlagId = (int)InventoryFlag.StructureDeliveries;
+            }
+            else
+            {
+                hull!.OwnerId = recipientId;
+                hull.StructureId = structureId;
+                hull.StoredInId = structureId;
+                hull.StorageFlagId = (int)InventoryFlag.StructureDeliveries;
+                if (root.OwnerId != recipientId)
                 {
-                    item.FlagId = (int)InventoryFlag.StructureDeliveries;
+                    PilotInsuranceStore.VoidRemovedHull(world, hull.Id);
                 }
-                if (before.OwnerId != item.OwnerId || before.FlagId != item.FlagId)
+            }
+            changes.Add(
+                new(root with { OwnerId = recipientId, LocationId = structureId, FlagId = (int)InventoryFlag.StructureDeliveries }, root)
+            );
+            foreach (var child in contents)
+            {
+                if (child.OwnerId == recipientId)
                 {
-                    changes.Add(new(before with { OwnerId = item.OwnerId, FlagId = item.FlagId }, before));
+                    continue;
                 }
+                var before = PilotInventoryStore.Read(catalog, child);
+                child.OwnerId = recipientId;
+                changes.Add(new(before with { OwnerId = recipientId }, before));
             }
         }
 
         if (accepted.Count > 0)
         {
+            if (office is not null)
+            {
+                var fromOffice = changes.Where(change => change.Previous?.LocationId == office.Id).ToArray();
+                CorporationStorageStore.Notify(
+                    world,
+                    new(senderId, CorporationStorageStore.Snapshot(world, catalog, office), false, fromOffice)
+                );
+            }
             var quantities = accepted
                 .GroupBy(item => item.TypeId)
                 .OrderBy(group => group.Key)
@@ -105,50 +153,59 @@ internal sealed class StructurePersonalDeliveryStore(WorldDatabase database, Tim
         return changes;
     }
 
-    private static List<(OwnedItem Item, InventoryItem Snapshot)>? ReadLeg(
+    private static bool CanUseSource(
+        InventoryItem item,
+        long sender,
+        long structure,
+        SavedCorporation? corporation,
+        CorporationMemberAccess access,
+        SavedCorporationOffice? office
+    )
+    {
+        if (item.OwnerId == sender)
+        {
+            return item.LocationId == structure && item.FlagId == (int)InventoryFlag.Hangar;
+        }
+        if (corporation is null || item.OwnerId != corporation.Id)
+        {
+            return false;
+        }
+        if (item.LocationId == structure && item.FlagId == CorporationStorageRules.MarketDeliveriesFlag)
+        {
+            return CorporationStorageRules.CanTakeMarketDeliveries(access.Roles);
+        }
+        return office is not null
+            && item.LocationId == office.Id
+            && CorporationStorageRules.CanTake(access, structure, corporation.StationId, item.FlagId)
+            && (
+                !item.Singleton
+                || !CargoContainerAssemblyRules.IsContainer(item)
+                || CorporationStorageRules.CanTakeContainer(access, structure, corporation.StationId, item.FlagId)
+            );
+    }
+
+    private static IReadOnlyList<OwnedItem>? ReadContents(
         WorldAction world,
         CatalogDbContext catalog,
-        OwnedItem root,
+        InventoryItem root,
         InventoryTypeList? soulbound
     )
     {
-        List<(OwnedItem, InventoryItem)> items = [];
-        HashSet<long> visited = [];
-        Queue<OwnedItem> pending = new([root]);
-        while (pending.TryDequeue(out var item))
+        if (CorporationStorageStore.IsProtectedTransferAsset(world, root.Id, root.TypeId) || !IsDeliverableType(root.TypeId))
         {
-            if (
-                !visited.Add(item.Id)
-                || item.OwnerId != root.OwnerId
-                || item.Quantity <= 0
-                || item.TypeId is CourierRules.PackageType or AssetSafetyRules.WrapTypeId
-                || catalog.FittingType(item.TypeId) is not { } type
-                || soulbound?.Contains(item.TypeId, type.GroupId, type.CategoryId) == true
-                || PilotIndustryStore.IsInstalled(world, item.Id)
-            )
-            {
-                return null;
-            }
-            var snapshot = PilotInventoryStore.Read(catalog, item);
-            items.Add((item, snapshot));
-            var children = world.ContainedInventoryIds(item.Id);
-            if (children.Count != 0 && (!item.Singleton || item.Quantity != 1 || !CargoContainerAssemblyRules.IsContainer(snapshot)))
-            {
-                return null;
-            }
-            // Discover children without inventory filters so escrow and unsupported assembled hulls reject this entire leg.
-            foreach (long id in children)
-            {
-                if (
-                    world.Set<OwnedItem>().Find(id)
-                    is not { FlagId: (int)InventoryFlag.None or (int)InventoryFlag.Locked or (int)InventoryFlag.Unlocked } child
-                )
-                {
-                    return null;
-                }
-                pending.Enqueue(child);
-            }
+            return null;
         }
-        return items;
+        try
+        {
+            var contents = CorporationStorageStore.ReadTransferContents(world, catalog, root);
+            return contents.All(item => IsDeliverableType(item.TypeId)) ? contents : null;
+        }
+        catch (InvalidDataException)
+        {
+            return null;
+        }
+
+        bool IsDeliverableType(int typeId) =>
+            catalog.FittingType(typeId) is { } type && soulbound?.Contains(typeId, type.GroupId, type.CategoryId) != true;
     }
 }
