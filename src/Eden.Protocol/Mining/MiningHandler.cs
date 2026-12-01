@@ -6,14 +6,26 @@ using Eden.Gameplay.Mining;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Ammunition;
 using Eden.Protocol.Docking;
+using Eden.Protocol.Gateway;
+using Eden.Protocol.Gateway.GoalContributions;
+using Eden.Protocol.Gateway.Goals;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 using Eden.Protocol.Targeting;
+using Google.Protobuf;
+using Google.Protobuf.WellKnownTypes;
+using CharacterIdentifier = Eden.Protocol.Gateway.PublicCharacter.Identifier;
+using GoalIdentifier = Eden.Protocol.Gateway.Goals.Identifier;
 
 namespace Eden.Protocol.Mining;
 
 [Injectable(InjectionType.Scoped)]
-internal sealed class MiningHandler(TimeProvider clock, IPilotMining mining, TargetingHandler targeting) : IModuleEffectSource
+internal sealed class MiningHandler(
+    TimeProvider clock,
+    IPilotMining mining,
+    TargetingHandler targeting,
+    IGatewayNoticeBridge? noticeBridge = null
+) : IModuleEffectSource
 {
     private sealed record Cycle(
         long PilotId,
@@ -176,6 +188,41 @@ internal sealed class MiningHandler(TimeProvider clock, IPilotMining mining, Tar
         {
             // oreMinedNotificationAdapter in build 3662168 uses these exact keys.
             context.Notifications.Add(new OreMined(result, cycle.Target, cycle.Laser.ItemId));
+        }
+        foreach (var progress in result.GoalProgress ?? [])
+        {
+            noticeBridge?.Enqueue(
+                context.AccountId,
+                context.Pilot.PilotId,
+                new ProgressedNotice
+                {
+                    Goal = new GoalIdentifier { Uuid = ByteString.CopyFrom(progress.GoalId.ToByteArray(bigEndian: true)) },
+                    CurrentProgress = progress.CurrentProgress,
+                }
+            );
+            noticeBridge?.Enqueue(
+                context.AccountId,
+                context.Pilot.PilotId,
+                new ContributedNotice
+                {
+                    Timestamp = Timestamp.FromDateTimeOffset(clock.GetUtcNow()),
+                    Contributor = new CharacterIdentifier { Sequential = checked((ulong)context.Pilot.PilotId) },
+                    Goal = new GoalIdentifier { Uuid = ByteString.CopyFrom(progress.GoalId.ToByteArray(bigEndian: true)) },
+                    PreviousProgress = progress.PreviousContributorProgress,
+                    CurrentProgress = progress.CurrentContributorProgress,
+                }
+            );
+            if (progress.Completed)
+            {
+                noticeBridge?.Enqueue(
+                    context.AccountId,
+                    context.Pilot.PilotId,
+                    new CompletedNotice
+                    {
+                        Goal = new GoalIdentifier { Uuid = ByteString.CopyFrom(progress.GoalId.ToByteArray(bigEndian: true)) },
+                    }
+                );
+            }
         }
         return result;
     }

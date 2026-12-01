@@ -45,6 +45,15 @@ public sealed record CorporationGoal(
     Dictionary<long, ulong>? Contributors = null
 );
 
+public sealed record CorporationGoalProgressUpdate(
+    Guid GoalId,
+    ulong PreviousProgress,
+    ulong CurrentProgress,
+    ulong PreviousContributorProgress,
+    ulong CurrentContributorProgress,
+    bool Completed
+);
+
 public interface ICorporationGoals
 {
     IReadOnlyList<CorporationGoal> List(CorporationGoalOwner owner, bool includeInactive, uint? state);

@@ -18,7 +18,7 @@ internal static class CorporationMiningGoalProgress
     private const int MinedOreSelectorField = 25;
     private const int LastKnownSelectorField = 38;
 
-    internal static IReadOnlyList<(Guid GoalId, ulong NewProgress, bool Completed)> Record(
+    internal static IReadOnlyList<CorporationGoalProgressUpdate> Record(
         WorldAction world,
         long pilotId,
         int corporationId,
@@ -46,7 +46,7 @@ internal static class CorporationMiningGoalProgress
         );
     }
 
-    internal static IReadOnlyList<(Guid GoalId, ulong NewProgress, bool Completed)> Record(
+    internal static IReadOnlyList<CorporationGoalProgressUpdate> Record(
         WorldDbContext world,
         long pilotId,
         int corporationId,
@@ -74,7 +74,7 @@ internal static class CorporationMiningGoalProgress
         );
     }
 
-    private static IReadOnlyList<(Guid GoalId, ulong NewProgress, bool Completed)> Record(
+    private static IReadOnlyList<CorporationGoalProgressUpdate> Record(
         IEnumerable<SavedCorporationGoal> rows,
         long pilotId,
         int corporationId,
@@ -90,7 +90,7 @@ internal static class CorporationMiningGoalProgress
             return [];
         }
 
-        var progressed = new List<(Guid GoalId, ulong NewProgress, bool Completed)>();
+        List<CorporationGoalProgressUpdate> progressed = [];
 
         foreach (SavedCorporationGoal row in rows)
         {
@@ -114,9 +114,10 @@ internal static class CorporationMiningGoalProgress
             bool completed = progress >= goal.DesiredProgress;
 
             var contributors = new Dictionary<long, ulong>(goal.Contributors ?? new Dictionary<long, ulong>());
-            contributors[pilotId] = contributors.TryGetValue(pilotId, out ulong existing)
-                ? existing + quantity
-                : quantity;
+            ulong previousContributorProgress = contributors.GetValueOrDefault(pilotId);
+            ulong contributorProgress =
+                quantity > ulong.MaxValue - previousContributorProgress ? ulong.MaxValue : previousContributorProgress + quantity;
+            contributors[pilotId] = contributorProgress;
 
             row.Write(
                 goal with
@@ -124,11 +125,11 @@ internal static class CorporationMiningGoalProgress
                     CurrentProgress = progress,
                     State = completed ? CorporationGoalState.Completed : CorporationGoalState.Active,
                     FinishedAt = completed ? now : null,
-                    Contributors = contributors
+                    Contributors = contributors,
                 }
             );
 
-            progressed.Add((goal.Id, progress, completed));
+            progressed.Add(new(goal.Id, goal.CurrentProgress, progress, previousContributorProgress, contributorProgress, completed));
         }
 
         return progressed;

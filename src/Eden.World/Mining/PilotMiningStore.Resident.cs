@@ -8,6 +8,7 @@ using Eden.Gameplay.Ammunition;
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Configuration;
+using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
@@ -379,9 +380,10 @@ internal sealed partial class PilotMiningStore
             );
         }
         asteroid.Quantity -= (long)extracted + collected.Residue;
+        IReadOnlyList<CorporationGoalProgressUpdate> goalProgress = [];
         if (extracted + bonus > 0)
         {
-            CorporationMiningGoalProgress.Record(
+            goalProgress = CorporationMiningGoalProgress.Record(
                 world,
                 pilot.Id,
                 pilot.CorporationId,
@@ -443,7 +445,8 @@ internal sealed partial class PilotMiningStore
             depleted,
             collected.CargoFull,
             crystalState,
-            new(capacity, capacity - available + (extracted + bonus) * oreVolume)
+            new(capacity, capacity - available + (extracted + bonus) * oreVolume),
+            goalProgress
         );
     }
 
