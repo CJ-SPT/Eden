@@ -16,6 +16,7 @@ using Eden.Gameplay.Fleets;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Ships;
+using Eden.Gameplay.Structures;
 using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
 using Eden.World.Characters;
@@ -47,8 +48,9 @@ internal sealed partial class PilotDroneStore(
     PilotLossSettlement losses,
     ICooperativeFleets fleets,
     Eden.Gameplay.Repair.IRemoteRepairEvents repairEvents,
-    ICapacitorEvents capacitorEvents
-) : IPilotDrones, IPilotFighterOrders
+    ICapacitorEvents capacitorEvents,
+    IPilotStructureTargeting structureTargeting
+) : IPilotDrones, IPilotFighterOrders, IStandupFighterCombat
 {
     private const int ProbabilityResolution = 1_000_000;
 
@@ -354,7 +356,8 @@ internal sealed partial class PilotDroneStore(
                 || world.Set<OwnedItem>().Find(d.ItemId) is not { } item
                 || FighterDeckRules.IsTube(item.FlagId) != fighter
                 || (order == DroneOrder.Reconnect ? d.ControllerShipId != 0 : d.ControllerShipId != pilot.ActiveShipId)
-                || Position(position).DistanceTo(new(d.X, d.Y, d.Z)) > droneRange
+                || !fighter && Position(position).DistanceTo(new(d.X, d.Y, d.Z)) > droneRange
+                || fighter && order != DroneOrder.ReturnToBay && IsRecallWarping(d)
             )
         )
         {
@@ -462,6 +465,10 @@ internal sealed partial class PilotDroneStore(
         foreach (var entry in selected)
         {
             var drone = entry!;
+            if (fighter && order == DroneOrder.ReturnToBay && drone.Activity == DroneActivity.ReturningToBay)
+            {
+                continue;
+            }
             if (order == DroneOrder.Abandon)
             {
                 Release(drone);
@@ -648,21 +655,31 @@ internal sealed partial class PilotDroneStore(
             )
         ?? SettleAdvance(pilotId, now, stamp);
 
-    private TransactionParticipants AdvanceParticipants(WorldAction world, long pilot, long now, IReadOnlyCollection<long>? endpoints)
+    private TransactionParticipants AdvanceParticipants(
+        WorldAction world,
+        long pilot,
+        long now,
+        IReadOnlyCollection<long>? endpoints,
+        long? standup = null
+    )
     {
         var owner = world.Pilots.Find(pilot) ?? throw new InvalidDataException("Choose an existing pilot.");
-        long ship = owner.ActiveShipId;
+        long ship = standup ?? owner.ActiveShipId;
         var candidates = new HashSet<long>(endpoints ?? []);
         if (endpoints is null)
         {
-            var drones = world.Filter<WorldDrone>(row => row.PilotId == pilot && row.ControllerShipId != 0).ToArray();
+            var drones = world
+                .Filter<WorldDrone>(row =>
+                    row.PilotId == pilot && (standup == null ? row.ControllerShipId != 0 : row.ControllerShipId == ship)
+                )
+                .ToArray();
             candidates.UnionWith(drones.Select(row => row.TargetId));
             foreach (long delegateShip in drones.Select(row => row.DelegateShipId).Where(id => id > 0).Distinct())
             {
                 var triggers = DroneCombatPersistence.Read(world, delegateShip);
                 candidates.UnionWith([delegateShip, triggers.Offensive.OtherId, triggers.Incoming.OtherId]);
             }
-            if (Settings(world, pilot).Aggressive)
+            if (standup is null && Settings(world, pilot).Aggressive)
             {
                 candidates.UnionWith(world.Filter<NpcAggression>(row => row.TargetShipId == ship).Select(row => row.NpcId));
                 candidates.UnionWith(
@@ -697,7 +714,7 @@ internal sealed partial class PilotDroneStore(
         }
         using CatalogDbContext catalog = new(database.CatalogPath);
         return new(
-            systems: [CurrentSystem(catalog, owner)],
+            systems: [standup is null ? CurrentSystem(catalog, owner) : world.Set<SavedStructure>().Find(ship)!.SystemId],
             pilots: pilots,
             ships: ships,
             resources: npcs.Select(id => new SimulationResource(SharedSimulationResource.Npc, id))
@@ -709,42 +726,68 @@ internal sealed partial class PilotDroneStore(
         long now,
         int stamp,
         IReadOnlyDictionary<long, double>? rolls = null,
-        IReadOnlyCollection<long>? endpoints = null
+        IReadOnlyCollection<long>? endpoints = null,
+        StructureControlToken? standup = null,
+        IReadOnlySet<long>? structureLocks = null
     )
     {
-        using WorldActionScope transaction = new(database, select: world => AdvanceParticipants(world, pilotId, now, endpoints));
+        using WorldActionScope transaction = new(
+            database,
+            select: world => AdvanceParticipants(world, pilotId, now, endpoints, standup?.StructureId)
+        );
         var world = transaction.World;
         using CatalogDbContext catalog = new(database.CatalogPath);
         var pilot = world.Pilots.Find(pilotId) ?? throw new InvalidDataException("Choose an existing pilot.");
         var ship = pilot.ActiveShip;
-        int systemId = CurrentSystem(catalog, pilot);
+        var host = standup is null ? null : RequireStandupHost(world, catalog, standup, attack: false);
+        long hostId = host?.Id ?? ship.Id;
+        int hostType = host?.TypeId ?? ship.TypeId;
+        SpacePosition? source =
+            host is not null ? StructureCombatTargets.Position(host)
+            : ship.Position is { } shipPosition ? Position(shipPosition)
+            : null;
+        int systemId = host?.SystemId ?? CurrentSystem(catalog, pilot);
         List<InventoryChange> changes = [];
         List<DroneHit> hits = [];
         List<PilotDamage> pilotHits = [];
-        bool protection = Eden.World.Flight.PilotCapitalTravelStore.ProtectedIndustry(world, ship.Id, now);
+        bool protection = host is null
+            ? Eden.World.Flight.PilotCapitalTravelStore.ProtectedIndustry(world, ship.Id, now)
+            : !StructureTargetingRules.Active(host.HasCore, host.State);
         var settings = Settings(world, pilotId);
-        var shipAttributes = PilotFittingStore.ShipAttributes(world, catalog, pilot);
-        var snapshot = world.CachedFittingSnapshot(pilotId, ship.Id, world.FitRevision(pilotId));
-        var fitting = snapshot is null ? FittingCalculation.Read(world, catalog, pilot) : null;
-        int allowedCount = checked((int)(snapshot?.DroneControlLimit ?? DroneCatalog.ControlLimit(fitting!)));
-        bool sourceDestroyed = PilotHealthStore.Read(world, ship.Id, ShipHealth.DefenseFrom(shipAttributes), now).Remaining.Destroyed;
+        var shipAttributes = host is null ? PilotFittingStore.ShipAttributes(world, catalog, pilot) : catalog.FittingAttributes(hostType);
+        var snapshot = host is null ? world.CachedFittingSnapshot(pilotId, ship.Id, world.FitRevision(pilotId)) : null;
+        var fitting = host is null && snapshot is null ? FittingCalculation.Read(world, catalog, pilot) : null;
+        int allowedCount = host is null ? checked((int)(snapshot?.DroneControlLimit ?? DroneCatalog.ControlLimit(fitting!))) : 0;
+        bool sourceDestroyed =
+            host is null && PilotHealthStore.Read(world, ship.Id, ShipHealth.DefenseFrom(shipAttributes), now).Remaining.Destroyed;
         double allowedBandwidth = shipAttributes.GetValueOrDefault(DogmaAttributeId.DroneBandwidth);
-        double controlRange = snapshot?.DroneControlDistance ?? fitting!.Graph.Read(pilotId, DogmaAttributeId.DroneControlDistance);
+        double controlRange = host is null
+            ? snapshot?.DroneControlDistance ?? fitting!.Graph.Read(pilotId, DogmaAttributeId.DroneControlDistance)
+            : 0;
         int controlledCount = 0;
         double controlledBandwidth = 0;
         bool released = false;
         double incursionDamage = IncursionSystemEffectStore.WeaponDamage(world, systemId, now);
-        bool supportsDrones = DroneRules.SupportsHull(ship.TypeId);
-        bool supportsFighters = FighterDeckRules.Supports(catalog.RequireItem(ship.TypeId).GroupId, ship.TypeId);
+        bool supportsDrones = host is null && DroneRules.SupportsHull(ship.TypeId);
+        bool supportsFighters = host is not null || FighterDeckRules.Supports(catalog.RequireItem(ship.TypeId).GroupId, ship.TypeId);
         foreach (
             var drone in world
                 .Set<WorldDrone>()
-                .Where(d => d.PilotId == pilotId && d.ControllerShipId != 0 && d.SystemId != null)
+                .Where(d =>
+                    d.PilotId == pilotId
+                    && d.ControllerShipId != 0
+                    && d.SystemId != null
+                    && (standup == null || d.ControllerShipId == hostId)
+                )
                 .OrderBy(d => d.ItemId)
                 .ToArray()
         )
         {
-            if (drone.ControllerShipId != ship.Id && world.Set<SavedStructure>().Find(drone.ControllerShipId) is not null)
+            if (
+                host is not null
+                    ? drone.Activity == DroneActivity.ReturningToBay
+                    : drone.ControllerShipId != ship.Id && world.Set<SavedStructure>().Find(drone.ControllerShipId) is not null
+            )
             {
                 // The structure's recovery clock owns the squadron after the gunner undocks.
                 continue;
@@ -752,29 +795,42 @@ internal sealed partial class PilotDroneStore(
             bool fighterTube =
                 world.Set<OwnedItem>().Find(drone.ItemId) is { } controlledItem && FighterDeckRules.IsTube(controlledItem.FlagId);
             if (
-                ship.Position is not { } source
+                source is not { } origin
                 || !(fighterTube ? supportsFighters : supportsDrones)
                 || sourceDestroyed
-                || drone.ControllerShipId != ship.Id
+                || drone.ControllerShipId != hostId
                 || systemId != drone.SystemId
-                || Position(source).DistanceTo(new(drone.X, drone.Y, drone.Z)) > DroneRules.ShutdownDistance
+                || !fighterTube && origin.DistanceTo(new(drone.X, drone.Y, drone.Z)) > DroneRules.ShutdownDistance
             )
             {
-                Release(drone);
+                if (host is null)
+                {
+                    Release(drone);
+                }
+                else
+                {
+                    Abandon(world, drone);
+                }
                 released = true;
                 continue;
             }
             if (fighterTube)
             {
                 AdvanceFighterTackle(world, catalog, drone, now);
-                CompleteFighterMicroJump(world, drone, now);
+                if (host is null)
+                {
+                    CompleteFighterMicroJump(world, drone, now);
+                }
             }
             var contact = Contact(world, catalog, drone, now);
             var profile = contact.Profile;
             bool qualified = true;
             try
             {
-                PilotSkillReader.CheckRequirements(world, catalog, pilotId, profile.TypeId);
+                if (host is null)
+                {
+                    PilotSkillReader.CheckRequirements(world, catalog, pilotId, profile.TypeId);
+                }
             }
             catch (InvalidDataException)
             {
@@ -792,7 +848,7 @@ internal sealed partial class PilotDroneStore(
                 controlledCount++;
                 controlledBandwidth += profile.Bandwidth;
             }
-            var anchor = AdvanceDelegation(world, catalog, pilot, drone, contact, systemId, now);
+            var anchor = host is null ? AdvanceDelegation(world, catalog, pilot, drone, contact, systemId, now) : null;
             contact = contact with
             {
                 Activity = drone.Activity,
@@ -803,6 +859,34 @@ internal sealed partial class PilotDroneStore(
             {
                 continue;
             }
+            if (fighter && AdvanceFighterMovement(world, catalog, drone, contact, now))
+            {
+                continue;
+            }
+            if (
+                profile.Sacrifice is not null
+                && AdvanceFighterSacrifice(world, catalog, pilot, drone, contact, now, stamp, host, structureLocks, protection)
+            )
+            {
+                continue;
+            }
+            if (host is not null && drone.Activity == DroneActivity.Fighting)
+            {
+                try
+                {
+                    if (protection || structureLocks?.Contains(drone.TargetId) != true)
+                    {
+                        throw new InvalidDataException("The structure no longer has a target lock.");
+                    }
+                    _ = ResolveFighterAbilityTarget(world, catalog, pilot, drone.TargetId, systemId, now, host);
+                }
+                catch (InvalidDataException)
+                {
+                    CancelWork(world, drone, preserveTackle: true);
+                    drone.Activity = DroneActivity.Idle;
+                    drone.TargetId = hostId;
+                }
+            }
             if (profile.Utility is { } utility)
             {
                 RequireResident();
@@ -810,10 +894,10 @@ internal sealed partial class PilotDroneStore(
                 {
                     CancelWork(world, drone);
                     drone.Activity = DroneActivity.Idle;
-                    drone.TargetId = ship.Id;
+                    drone.TargetId = hostId;
                     continue;
                 }
-                if (AdvanceWork(world, catalog, pilot, drone, contact, controlRange, now, stamp, changes))
+                if (AdvanceWork(world, catalog, pilot, drone, contact, controlRange, now, stamp, changes, host))
                 {
                     continue;
                 }
@@ -844,7 +928,7 @@ internal sealed partial class PilotDroneStore(
                         && n.Navigation != NpcNavigationState.Warping
                     )
                     .AsEnumerable()
-                    .Where(n => Position(source).DistanceTo(NpcMotion.Position(n)) <= controlRange)
+                    .Where(n => origin.DistanceTo(NpcMotion.Position(n)) <= controlRange)
                     .Select(n => n.Id)
                     .Concat(AutomaticTargets(world, catalog, pilot, drone.CommandedAt, systemId, controlRange, now))
                     .Order()
@@ -872,8 +956,7 @@ internal sealed partial class PilotDroneStore(
                     || npc.Navigation == NpcNavigationState.Warping
                     || npc.SystemId != drone.SystemId
                     || !MilitiaHubStore.CanAttack(world, npc, pilot)
-                    || drone.DelegationMode != DroneDelegationMode.None
-                        && Position(source).DistanceTo(NpcMotion.Position(npc)) > controlRange
+                    || drone.DelegationMode != DroneDelegationMode.None && origin.DistanceTo(NpcMotion.Position(npc)) > controlRange
                 )
             )
             {
@@ -884,11 +967,14 @@ internal sealed partial class PilotDroneStore(
             {
                 try
                 {
-                    StructureCombatTargets.Check(world, catalog, structure, now, pilotId);
+                    if (host is null)
+                    {
+                        StructureCombatTargets.Check(world, catalog, structure, now, pilotId);
+                    }
                     if (
                         structure.SystemId != systemId
                         || drone.DelegationMode != DroneDelegationMode.None
-                            && Position(source).DistanceTo(StructureCombatTargets.Position(structure))
+                            && origin.DistanceTo(StructureCombatTargets.Position(structure))
                                 - StructureCatalog.Require(catalog, structure.TypeId).Radius
                                 > controlRange
                     )
@@ -913,13 +999,13 @@ internal sealed partial class PilotDroneStore(
             if (
                 drone.DelegationMode != DroneDelegationMode.None
                 && victimContact is not null
-                && Position(source).DistanceTo(victimContact.Position) > controlRange
+                && origin.DistanceTo(victimContact.Position) > controlRange
             )
             {
                 victimContact = null;
             }
             AggressionDecision? decision = null;
-            if (victimContact is not null || companion is not null)
+            if (host is null && (victimContact is not null || companion is not null))
             {
                 try
                 {
@@ -934,18 +1020,18 @@ internal sealed partial class PilotDroneStore(
             if (npc is null && structure is null && companion is null && victimContact is null && drone.Activity == DroneActivity.Fighting)
             {
                 drone.Activity = DroneActivity.Idle;
-                drone.TargetId = anchor?.ShipId ?? ship.Id;
+                drone.TargetId = anchor?.ShipId ?? hostId;
             }
             var target =
                 companion is not null ? companion.Contact.Position
                 : structure is not null ? StructureCombatTargets.Position(structure)
-                : npc is null ? victimContact?.Position ?? anchor?.Position ?? Position(source)
+                : npc is null ? victimContact?.Position ?? anchor?.Position ?? origin
                 : NpcMotion.Position(npc);
             float radius =
                 companion?.Contact.Profile.Radius
                 ?? (float)(
                     catalog
-                        .FittingType(structure?.TypeId ?? npc?.TypeId ?? (victimContact is null ? ship.TypeId : victim!.ActiveShip.TypeId))
+                        .FittingType(structure?.TypeId ?? npc?.TypeId ?? (victimContact is null ? hostType : victim!.ActiveShip.TypeId))
                         ?.Radius
                     ?? 0
                 );
@@ -960,9 +1046,14 @@ internal sealed partial class PilotDroneStore(
             {
                 drone.Activity = DroneActivity.Idle;
             }
+            if (fighter && AdvanceRecallWarp(world, drone, contact, target, radius, now))
+            {
+                continue;
+            }
+            double recoveryRange = fighter ? FighterDeckRules.RecoveryRange : DroneRules.RecallRange;
             if (
                 drone.Activity == DroneActivity.ReturningToBay
-                && contact.Position.DistanceTo(target) - radius - profile.Radius <= DroneRules.RecallRange
+                && contact.Position.DistanceTo(target) - radius - profile.Radius <= recoveryRange
             )
             {
                 double available =
@@ -976,6 +1067,10 @@ internal sealed partial class PilotDroneStore(
                     if (!fighter)
                     {
                         item.FlagId = (int)InventoryFlag.DroneBay;
+                    }
+                    else
+                    {
+                        PilotFighterDeckStore.StartRefuelling(world, catalog, drone, item.TypeId, now);
                     }
                     Stow(world, drone);
                     changes.Add(new(PilotInventoryStore.Read(catalog, item), previous));
@@ -998,9 +1093,16 @@ internal sealed partial class PilotDroneStore(
             );
             (drone.X, drone.Y, drone.Z) = (contact.Position.X, contact.Position.Y, contact.Position.Z);
             (drone.VelocityX, drone.VelocityY, drone.VelocityZ) = (contact.Velocity.X, contact.Velocity.Y, contact.Velocity.Z);
-            if (contact.Position.DistanceTo(Position(source)) > DroneRules.ShutdownDistance)
+            if (!fighter && contact.Position.DistanceTo(origin) > DroneRules.ShutdownDistance)
             {
-                Release(drone);
+                if (host is null)
+                {
+                    Release(drone);
+                }
+                else
+                {
+                    Abandon(world, drone);
+                }
                 released = true;
                 continue;
             }
@@ -1056,42 +1158,59 @@ internal sealed partial class PilotDroneStore(
                 damage = damage.Scale(incursionDamage);
             }
             drone.ReadyAt = checked(now + (long)Math.Ceiling(profile.CycleMilliseconds * TimeSpan.TicksPerMillisecond));
+            if (host is not null)
+            {
+                StandupAggression(world, catalog, pilot, host, drone.TargetId, companion?.Owner ?? victim, npc, now, drone.ReadyAt);
+            }
             DroneHit hit;
             if (companion is not null)
             {
-                CrimewatchPersistence.Player(world, catalog, pilot.Id, companion.Owner.Id, systemId, decision!, now, drone.ReadyAt);
+                if (host is null)
+                {
+                    CrimewatchPersistence.Player(world, catalog, pilot.Id, companion.Owner.Id, systemId, decision!, now, drone.ReadyAt);
+                }
                 var result = SmartbombStore.DamageDrone(world, companion.Row, companion.Contact, damage, now);
                 hit = new(drone.ItemId, profile.TypeId, companion.Row.ItemId, result.Applied, damage, result.Health, quality);
             }
             else if (structure is not null)
             {
-                StructureCombatTargets.Aggress(world, pilotId, structure.Id, systemId, now, drone.ReadyAt);
-                var attacker = PilotInteractionHistoryStore.Player(world, pilot, pilot.ActiveShipId, profile.TypeId);
+                if (host is null)
+                {
+                    StructureCombatTargets.Aggress(world, pilotId, structure.Id, systemId, now, drone.ReadyAt);
+                }
+                var attacker = FighterAttacker(world, pilot, profile.TypeId, host);
                 var result = StructureCombatTargets.Apply(world, catalog, structure, damage, now, attacker);
                 hit = new(drone.ItemId, profile.TypeId, structure.Id, result.Applied, damage, result.Health, quality);
             }
             else if (npc is null)
             {
-                CrimewatchPersistence.Player(world, catalog, pilot.Id, victim!.Id, systemId, decision!, now, drone.ReadyAt);
+                if (host is null)
+                {
+                    CrimewatchPersistence.Player(world, catalog, pilot.Id, victim!.Id, systemId, decision!, now, drone.ReadyAt);
+                }
                 var impact = ApplyPilotDamage(
                     world,
                     catalog,
                     pilot,
-                    victim,
+                    victim!,
                     drone,
                     profile,
                     attributes,
                     damage,
                     now,
-                    fighter ? null : quality
+                    fighter ? null : quality,
+                    host
                 );
                 pilotHits.Add(impact.Damage);
                 hit = impact.Hit;
             }
             else
             {
-                var result = NpcDamagePersistence.Apply(world, catalog, npc, pilot, ship.Id, attributes, damage, now, profile.TypeId);
-                CrimewatchPersistence.Npc(world, pilot.Id, systemId, drone.ReadyAt);
+                var result = ApplyFighterNpcDamage(world, catalog, pilot, npc, attributes, damage, now, profile.TypeId, host);
+                if (host is null)
+                {
+                    CrimewatchPersistence.Npc(world, pilot.Id, systemId, drone.ReadyAt);
+                }
                 hit = new(drone.ItemId, profile.TypeId, npc.Id, result.Applied, damage, result.Health, quality);
             }
             drone.ShotAt = now;
@@ -1112,23 +1231,28 @@ internal sealed partial class PilotDroneStore(
         return new(changes, hits, released);
     }
 
-    private static void Stow(WorldAction world, WorldDrone drone)
+    internal static void Stow(WorldAction world, WorldDrone drone)
     {
         drone.SystemId = null;
         Release(drone);
+        LoseCompanionTargets(world, drone.ItemId);
+    }
+
+    private static void LoseCompanionTargets(WorldAction world, long itemId)
+    {
         if (world is not EconomyTransaction resident)
         {
             return;
         }
-        world.AfterCommit(() => world.TargetLocks?.RemoveShip(drone.ItemId));
-        if (resident.MissileHistory(drone.ItemId) is null)
+        world.AfterCommit(() => world.TargetLocks?.RemoveShip(itemId));
+        if (resident.MissileHistory(itemId) is null)
         {
             return;
         }
-        // A singleton can leave the bay with the same item ID before the next flight tick.
+        // A recovered or warping companion can return with the same ID before the next flight tick.
         foreach (
             var row in world.Filter<WorldMissile>(m =>
-                m.TargetId == drone.ItemId && m.TargetKind == MissileTargetKind.Drone && m.Status == MissileFlightStatus.Flying
+                m.TargetId == itemId && m.TargetKind == MissileTargetKind.Drone && m.Status == MissileFlightStatus.Flying
             )
         )
         {
@@ -1165,8 +1289,14 @@ internal sealed partial class PilotDroneStore(
     {
         foreach (var drone in world.Filter<WorldDrone>(d => d.PilotId == pilotId && d.ControllerShipId == shipId))
         {
+            bool retainFighter =
+                disconnecting && world.Set<OwnedItem>().Find(drone.ItemId) is { } item && FighterDeckRules.IsTube(item.FlagId);
+            if (retainFighter && drone.Activity == DroneActivity.ReturningToBay)
+            {
+                continue;
+            }
             Abandon(world, drone);
-            if (disconnecting && world.Set<OwnedItem>().Find(drone.ItemId) is { } item && FighterDeckRules.IsTube(item.FlagId))
+            if (retainFighter)
             {
                 drone.ControllerShipId = shipId;
                 drone.TargetId = shipId;

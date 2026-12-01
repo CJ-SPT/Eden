@@ -20,6 +20,7 @@ using Eden.World.Drones;
 using Eden.World.Flight;
 using Eden.World.Inventory;
 using Eden.World.Propulsion;
+using Eden.World.Sovereignty;
 using Eden.World.Thermal;
 using Microsoft.EntityFrameworkCore;
 
@@ -237,6 +238,7 @@ internal static class ShipContentAudit
         var roles = capabilities
             .GroupBy(effect => effect.Capability)
             .ToDictionary(group => group.Key, group => bonuses && group.All(effect => effect.Operational));
+        bool capitalServices = admitted && CapitalTravelRules.RestrictedCapital(type.GroupId);
         foreach (var role in HullBonusRules.DeferredRoles(type.Id, hullClass))
         {
             roles[role] =
@@ -248,6 +250,10 @@ internal static class ShipContentAudit
                     || role == HullCapability.ShipModes
                         && hullClass == HullClass.Marauder
                         && CapitalModeCatalog.Supported(catalog, CapitalModeRules.BastionOne)
+                    || role == HullCapability.CynosuralFields
+                        && hullClass == HullClass.BlackOps
+                        && roles.GetValueOrDefault(role)
+                        && CanFit(CapitalTravelRules.CovertGenerator)
                     || role == HullCapability.MicroJumpDrives
                         && (CanUseMicroJumpDrive(LargeMicroJumpDrive) || CanUseMicroJumpDrive(MediumMicroJumpDrive))
                     || role == HullCapability.MicroJumpFields
@@ -264,13 +270,23 @@ internal static class ShipContentAudit
             roles[HullCapability.ShipModes] = admitted && TacticalStanceCatalog.Supports(catalog, type.Id);
         }
         var attributes = catalog.FittingAttributes(type.Id);
+        // These capital modifiers belong to the specialized operation owners, outside the passive hull graph.
+        if (capitalServices && roles.ContainsKey(HullCapability.Entosis))
+        {
+            roles[HullCapability.Entosis] = attributes.GetValueOrDefault(EntosisCatalog.DurationMultiplier) > 0;
+        }
+        if (capitalServices && roles.ContainsKey(HullCapability.IndustrialCores))
+        {
+            roles[HullCapability.IndustrialCores] =
+                CapitalModeCatalog.Supported(catalog, CapitalModeRules.IndustrialCoreOne) && CanFit(CapitalModeRules.IndustrialCoreOne);
+        }
         if (attributes.GetValueOrDefault(DogmaAttributeId.DroneCapacity) > 0)
         {
             roles[HullCapability.CombatDrones] =
                 DroneRules.SupportsHull(type.Id) && (!roles.TryGetValue(HullCapability.CombatDrones, out bool implemented) || implemented);
         }
-        AddBay(DogmaAttributeId.ShipMaintenanceBayCapacity, HullCapability.FleetRefitting);
-        AddBay(DogmaAttributeId.FleetHangarCapacity, HullCapability.FleetAccess);
+        AddBay(DogmaAttributeId.ShipMaintenanceBayCapacity, HullCapability.FleetRefitting, capitalServices);
+        AddBay(DogmaAttributeId.FleetHangarCapacity, HullCapability.FleetAccess, capitalServices);
         AddBay(DogmaAttributeId.FrigateEscapeBayCapacity, HullCapability.FrigateEscapeRecovery, admitted);
         foreach (var (role, implemented) in roles.OrderBy(pair => pair.Key))
         {
@@ -288,15 +304,16 @@ internal static class ShipContentAudit
                     )
                 );
             }
-            checks.Add(
-                new(
-                    ContentOperation.Role,
-                    implemented,
-                    ShipContentRoadmap.ForRole(role),
-                    "HullCatalog.Capabilities / HullBonusRules.DeferredRoles / DroneRules.SupportsHull / catalog bay attributes",
-                    role
-                )
-            );
+            string evidence = role switch
+            {
+                HullCapability.Entosis when capitalServices => "PilotEntosisStore uses the pinned capital duration and assistance rules.",
+                HullCapability.IndustrialCores when capitalServices => "CapitalModeCatalog and PilotCapitalTravelStore paid fuel cycle.",
+                HullCapability.CynosuralFields when hullClass == HullClass.BlackOps => "Pinned covert cyno fitting and module duration.",
+                HullCapability.FleetRefitting when capitalServices => "PilotShipSharingStore uses the ship maintenance bay capacity.",
+                HullCapability.FleetAccess when capitalServices => "PilotShipSharingStore uses the fleet hangar capacity.",
+                _ => "HullCatalog.Capabilities / HullBonusRules.DeferredRoles / DroneRules.SupportsHull / catalog bay attributes",
+            };
+            checks.Add(new(ContentOperation.Role, implemented, ShipContentRoadmap.ForRole(role), evidence, role));
         }
         if (bonuses)
         {
@@ -305,8 +322,11 @@ internal static class ShipContentAudit
         return admitted;
 
         bool CanUseMicroJumpDrive(int drive) =>
-            SpatialModuleCatalog.Supported(catalog, drive, SpatialModuleRules.MicroJumpGroup)
-            && InventoryDefinitions.CanFitShip(catalog.FittingAttributes(drive), type.Id, type.GroupId);
+            SpatialModuleCatalog.Supported(catalog, drive, SpatialModuleRules.MicroJumpGroup) && CanFit(drive);
+
+        bool CanFit(int module) =>
+            catalog.FittingType(module) is not null
+            && InventoryDefinitions.CanFitShip(catalog.FittingAttributes(module), type.Id, type.GroupId);
 
         void AddBay(DogmaAttributeId attribute, HullCapability role, bool implemented = false)
         {

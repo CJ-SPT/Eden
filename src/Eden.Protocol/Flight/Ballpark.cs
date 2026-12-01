@@ -88,7 +88,7 @@ internal static partial class Ballpark
         }
         foreach (var drone in drones ?? [])
         {
-            items.Add(WriteDrone(writer, drone));
+            items.Add(WriteDrone(writer, drone, stamp));
         }
         foreach (var probe in moonProbes ?? [])
         {

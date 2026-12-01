@@ -28,6 +28,10 @@ internal sealed class FlightDroneScene(SharedSpace space, TimeProvider clock, IP
         {
             MobilityEffect(drone, true);
         }
+        foreach (var drone in Contacts.Where(d => d.RecallWarp is not null))
+        {
+            WarpEffect(drone.Id, true);
+        }
     }
 
     private DroneContact[] ReadDrones(FlightSceneContext context) =>
@@ -55,6 +59,10 @@ internal sealed class FlightDroneScene(SharedSpace space, TimeProvider clock, IP
             {
                 update(new DestinyCommand.DroneStateChanged(new(departed, Removed: true)));
             }
+            if (departed.RecallWarp is not null)
+            {
+                WarpEffect(departed.Id, false);
+            }
             update(new DestinyCommand.RemoveBall(departed.Id, drones?.WasDestroyed(departed.Id) == true));
         }
         var added = current.ExceptBy(Contacts.Select(d => d.Id), d => d.Id).ToArray();
@@ -66,6 +74,17 @@ internal sealed class FlightDroneScene(SharedSpace space, TimeProvider clock, IP
         foreach (var drone in current)
         {
             var old = previous.GetValueOrDefault(drone.Id);
+            bool warping = drone.RecallWarp is not null;
+            bool wasWarping = old?.RecallWarp is not null;
+            if (warping != wasWarping)
+            {
+                if (old is not null)
+                {
+                    // Restore the server's warp phase and position directly instead of asking the client to align.
+                    update(new DestinyCommand.AddBalls(Ballpark.AddDrones([drone], space.Stamp(clock))));
+                }
+                WarpEffect(drone.Id, warping);
+            }
             if (old?.Delegation?.Mode != drone.Delegation?.Mode || old?.Delegation?.PilotId != drone.Delegation?.PilotId)
             {
                 update(new DestinyCommand.DroneActivityChanged(drone.Id, drone.Delegation));
@@ -87,12 +106,17 @@ internal sealed class FlightDroneScene(SharedSpace space, TimeProvider clock, IP
                 update(new DestinyCommand.OnSlimItemChange(drone.Id, new DroneSlimItem(drone)));
             }
             if (
-                old is null
-                || old.TargetId != drone.TargetId
-                || (old.Activity == DroneActivity.ReturningToBay) != (drone.Activity == DroneActivity.ReturningToBay)
-                || old.ShipId != drone.ShipId
-                || old.Orbiting != drone.Orbiting
-                || old.SpeedLimit != drone.SpeedLimit
+                !warping
+                && !wasWarping
+                && (
+                    old is null
+                    || old.TargetId != drone.TargetId
+                    || (old.Activity == DroneActivity.ReturningToBay) != (drone.Activity == DroneActivity.ReturningToBay)
+                    || old.ShipId != drone.ShipId
+                    || old.Orbiting != drone.Orbiting
+                    || old.SpeedLimit != drone.SpeedLimit
+                    || old.Movement != drone.Movement
+                )
             )
             {
                 if (drone.ShipId != 0 && drone.Profile.Kind == CombatDroneKind.Sentry)
@@ -101,16 +125,22 @@ internal sealed class FlightDroneScene(SharedSpace space, TimeProvider clock, IP
                     update(new DestinyCommand.SetSpeedFraction(drone.Id, 0));
                     update(new DestinyCommand.Stop(drone.Id));
                 }
+                else if (drone.Movement is { Point: { } point })
+                {
+                    update(new DestinyCommand.SetMaxSpeed(drone.Id, drone.Profile.MaximumSpeed));
+                    update(new DestinyCommand.SetSpeedFraction(drone.Id, 1));
+                    update(new DestinyCommand.GotoPoint(drone.Id, point.X, point.Y, point.Z));
+                }
                 else if (drone.TargetId != 0 && drone.ShipId != 0)
                 {
                     update(new DestinyCommand.SetMaxSpeed(drone.Id, drone.SpeedLimit));
                     update(new DestinyCommand.SetSpeedFraction(drone.Id, 1));
                     update(
                         new DestinyCommand.Follow(
-                            drone.Orbiting ? NavigationMode.Orbit : NavigationMode.Follow,
+                            drone.NavigationOrbits ? NavigationMode.Orbit : NavigationMode.Follow,
                             drone.Id,
                             drone.TargetId,
-                            drone.Activity == DroneActivity.ReturningToBay ? 0 : drone.Profile.OrbitRange
+                            drone.NavigationRange
                         )
                     );
                 }
@@ -119,6 +149,7 @@ internal sealed class FlightDroneScene(SharedSpace space, TimeProvider clock, IP
                     // Anchor a newly released drone once at its final authoritative position.
                     update(new DestinyCommand.SetBallPosition(drone.Id, drone.Position.X, drone.Position.Y, drone.Position.Z));
                     update(new DestinyCommand.SetBallVelocity(drone.Id, 0, 0, 0));
+                    update(new DestinyCommand.SetSpeedFraction(drone.Id, 0));
                     update(new DestinyCommand.Stop(drone.Id));
                 }
             }
@@ -171,6 +202,9 @@ internal sealed class FlightDroneScene(SharedSpace space, TimeProvider clock, IP
         }
         Contacts = current;
     }
+
+    private void WarpEffect(long id, bool active) =>
+        update(new DestinyCommand.SpecialEffect(id, null, null, null, null, "effects.Warping", false, active, true));
 
     private void MobilityEffect(DroneContact drone, bool active)
     {

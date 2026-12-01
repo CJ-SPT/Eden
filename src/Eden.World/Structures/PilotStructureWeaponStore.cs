@@ -449,7 +449,7 @@ internal sealed partial class PilotStructureWeaponStore(
         );
     }
 
-    private static Pilot? CheckTarget(WorldAction world, CatalogDbContext catalog, SavedStructure source, StructureTarget target, long now)
+    internal static Pilot? CheckTarget(WorldAction world, CatalogDbContext catalog, SavedStructure source, StructureTarget target, long now)
     {
         double security = CrimewatchPersistence.Security(catalog, source.SystemId);
         bool retaliation = StructureCombatTargets.Hostile(world, target.Id, source.Id, now);
@@ -467,7 +467,12 @@ internal sealed partial class PilotStructureWeaponStore(
             var victim = drone is null
                 ? world.Filter<Pilot>(pilot => pilot.ActiveShipId == target.Id).Single()
                 : world.Pilots.Find(drone.PilotId);
-            if (victim is null || drone is not null && drone.ControllerShipId != victim.ActiveShipId)
+            if (
+                victim is null
+                || drone is not null
+                    && drone.ControllerShipId != victim.ActiveShipId
+                    && (victim.ActiveShip.StructureId != drone.ControllerShipId || world.Structure(drone.ControllerShipId) is null)
+            )
             {
                 // Uncontrolled drones carry no active controller's retaliation rights or combat timers.
                 StructureWeaponRules.CheckPlayer(security, CrimewatchFlag.None, false, false);

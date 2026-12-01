@@ -160,6 +160,11 @@ internal sealed partial class LiveWorld : IDisposable
         bool resident = residentMarketLocations is not null;
         if (!resident)
         {
+            var securityFits = changes.Where(change => change.Table == "WorldPilotSecurity" && !change.Projection);
+            if (securityFits.Any())
+            {
+                changes = [.. changes, .. securityFits.Select(change => change with { Table = "WorldFitRevision" })];
+            }
             Economy.Observe(changes);
         }
         if (changes.Any(change => change.Projection))

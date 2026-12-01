@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Eden.Data.World.Combat;
+using Eden.Gameplay.Drones;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Propulsion;
 using Eden.Gameplay.Structures;
@@ -78,11 +79,29 @@ internal sealed class ResidentStructureControl(
     TimeProvider clock
 ) : IStructureControlLease
 {
+    private const int MaximumFighterReports = 256;
     private readonly Lock _gate = new();
+    private readonly Queue<DroneHit> _fighterHits = new();
     public StructureControlToken Token { get; } = token;
     internal ImmutableDictionary<long, StructureTargetLock> Targets { get; set; } = ImmutableDictionary<long, StructureTargetLock>.Empty;
     internal ImmutableDictionary<long, StructureWeaponCycle> Weapons { get; set; } = ImmutableDictionary<long, StructureWeaponCycle>.Empty;
     internal long LockRevision { get; set; }
+
+    internal void ReportFighterHit(DroneHit hit)
+    {
+        if (_fighterHits.Count == MaximumFighterReports)
+        {
+            _fighterHits.Dequeue();
+        }
+        _fighterHits.Enqueue(hit);
+    }
+
+    internal IReadOnlyList<DroneHit> TakeFighterHits()
+    {
+        var hits = _fighterHits.ToArray();
+        _fighterHits.Clear();
+        return hits;
+    }
 
     internal T WithActive<T>(Func<T> action)
     {

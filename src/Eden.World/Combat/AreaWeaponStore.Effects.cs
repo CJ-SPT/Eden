@@ -158,12 +158,13 @@ internal sealed partial class AreaWeaponStore
         int weapon,
         DamageVector damage,
         long now,
-        List<PilotDamage> notifications
+        List<PilotDamage> notifications,
+        Eden.Gameplay.Characters.CombatParty? paidAttacker = null
     )
     {
         var defense = ShipHealth.DefenseFrom(target.Attributes);
         var hit = PilotHealthStore.Apply(world, target.Id, defense, damage, now);
-        var attacker = PilotInteractionHistoryStore.Player(world, source, row.SourceShipId, weapon);
+        var attacker = paidAttacker ?? PilotInteractionHistoryStore.Player(world, source, row.SourceShipId, weapon);
         PilotInteractionHistoryStore.Damage(world, target.Id, attacker, hit.Applied);
         var loss = hit.Remaining.Destroyed
             ? losses.Apply(world, catalog, victim, target.Id, row.SystemId, victim.ActiveShip.Position!, now, attacker)
@@ -203,6 +204,10 @@ internal sealed partial class AreaWeaponStore
         var bomb = flight.Bomb!;
         var center = flight.Position(flight.ResolvesAt);
         var source = world.Pilots.Find(row.PilotId)!;
+        var structure =
+            flight.Module.Effect == DogmaEffect.FighterBombLaunch
+                ? world.Set<Eden.Data.World.Structures.SavedStructure>().Find(row.SourceShipId)
+                : null;
         SmartbombStore.DamageInterdictionProbes(
             world,
             catalog,
@@ -235,7 +240,19 @@ internal sealed partial class AreaWeaponStore
             {
                 continue;
             }
-            Aggression(world, catalog, source, row.SourceShipId, flight.Module.TypeId, target, row.SystemId, now, now);
+            if (structure is not null)
+            {
+                var victim = target.Pilot ?? (target.Drone is { } droneTarget ? world.Pilots.Find(droneTarget.PilotId) : null);
+                if (victim?.Id == source.Id || target.Npc?.Role == NpcRole.Concord || world.TetherProtected(target.Id, now))
+                {
+                    continue;
+                }
+                PilotDroneStore.StandupAggression(world, catalog, source, structure, target.Id, victim, target.Npc, now, now);
+            }
+            else
+            {
+                Aggression(world, catalog, source, row.SourceShipId, flight.Module.TypeId, target, row.SystemId, now, now);
+            }
             double signature = target.Attributes.GetValueOrDefault(DogmaAttributeId.SignatureRadius);
             double factor = AreaWeaponRules.SignatureFactor(signature, bomb.SignatureResolution);
             var damage = bomb.Damage.Scale(factor);
@@ -258,7 +275,8 @@ internal sealed partial class AreaWeaponStore
                     target.Attributes,
                     damage,
                     now,
-                    flight.Module.TypeId
+                    flight.Module.TypeId,
+                    sourceParty: flight.Attacker
                 );
                 destroyedNpc |= hit.Destroyed;
             }
@@ -268,7 +286,7 @@ internal sealed partial class AreaWeaponStore
             }
             else if (target.Pilot is { } victim)
             {
-                HitPilot(world, catalog, row, source, target, victim, flight.Module.TypeId, damage, now, notifications);
+                HitPilot(world, catalog, row, source, target, victim, flight.Module.TypeId, damage, now, notifications, flight.Attacker);
             }
         }
         foreach (var other in world.Filter<SavedAreaWeapon>(other => other.SystemId == row.SystemId && other.Id != row.Id).ToArray())

@@ -86,6 +86,8 @@ internal sealed partial class PilotDroneStore
             SquadronSize = profile.FighterGroup == 0 ? 0 : item.Quantity,
             WorkEffect = workEffect,
             Mobility = profile.Mobility is null ? null : ReadWork(drone).FighterMobility,
+            Movement = profile.FighterGroup == 0 || drone.ControllerShipId == 0 ? null : ReadWork(drone).FighterMovement,
+            RecallWarp = profile.FighterGroup == 0 || drone.ControllerShipId == 0 ? null : ReadRecallWarp(drone),
         };
         if (now is long at)
         {

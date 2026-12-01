@@ -261,13 +261,23 @@ internal sealed partial class PilotTackleStore(WorldDatabase database, TimeProvi
                 item is not null
                 && catalog.FittingType(item.TypeId)?.CategoryId is (int)InventoryCategory.Drone or (int)InventoryCategory.Fighter;
             bool valid = row.SourceStructureId is long structure
-                ? row.ExpiresAt > now
-                    && world.TargetLocks?.Contains(structure, row.TargetId) == true
-                    && world.Set<Eden.Data.World.Structures.SavedStructure>().Find(structure) is { } deployed
-                    && Eden.Gameplay.Structures.StructureTargetingRules.Active(deployed.HasCore, deployed.State)
-                    && item is { Online: true }
-                    && item.LocationId == structure
-                    && item.OwnerId == deployed.CorporationId
+                ? droneEffect
+                    ? Eden.World.Drones.PilotDroneStore.ActiveStandupEffect(
+                        world,
+                        row.ModuleId,
+                        structure,
+                        row.TargetId,
+                        row.SystemId,
+                        row.ExpiresAt,
+                        now
+                    )
+                    : row.ExpiresAt > now
+                        && world.TargetLocks?.Contains(structure, row.TargetId) == true
+                        && world.Set<Eden.Data.World.Structures.SavedStructure>().Find(structure) is { } deployed
+                        && Eden.Gameplay.Structures.StructureTargetingRules.Active(deployed.HasCore, deployed.State)
+                        && item is { Online: true }
+                        && item.LocationId == structure
+                        && item.OwnerId == deployed.CorporationId
                 : row.SourceShipId is long sourceShip
                     && source.ActiveShipId == sourceShip
                     && source.ActiveShip.Position is not null

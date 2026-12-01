@@ -2,6 +2,8 @@ using Eden.Data.World.Characters;
 using Eden.Data.World.Combat;
 using Eden.Data.World.Drones;
 using Eden.Data.World.Inventory;
+using Eden.Data.World.Structures;
+using Eden.Gameplay.Characters;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
@@ -102,6 +104,7 @@ internal sealed partial class PilotDroneStore
             world.Set<WorldDrone>().Find(id) is not { } row
             || row.SystemId != system
             || row.PilotId == source.Id
+            || IsRecallWarping(row)
             || world.Set<OwnedItem>().Find(row.ItemId) is null
             || world.Pilots.Find(row.PilotId) is not { } owner
         )
@@ -114,6 +117,12 @@ internal sealed partial class PilotDroneStore
 
     private sealed record PendingDroneDamage(DroneHit Hit, PilotDamage Damage);
 
+    private static CombatParty FighterAttacker(WorldAction world, Pilot pilot, int weapon, SavedStructure? source)
+    {
+        var party = PilotInteractionHistoryStore.Player(world, pilot, source?.Id ?? pilot.ActiveShipId, weapon);
+        return source is null ? party : party with { ShipTypeId = source.TypeId, CorporationId = source.CorporationId };
+    }
+
     private PendingDroneDamage ApplyPilotDamage(
         WorldAction world,
         CatalogDbContext catalog,
@@ -124,14 +133,16 @@ internal sealed partial class PilotDroneStore
         IReadOnlyDictionary<DogmaAttributeId, double> attributes,
         DamageVector damage,
         long now,
-        double? shotQuality = null
+        double? shotQuality = null,
+        SavedStructure? sourceStructure = null
     )
     {
         long shipId = victim.ActiveShipId;
         var defense = ShipHealth.DefenseFrom(attributes);
         var result = PilotHealthStore.Apply(world, shipId, defense, damage, now);
-        DroneCombatPersistence.Incoming(world, shipId, source.ActiveShipId, now);
-        var party = PilotInteractionHistoryStore.Player(world, source, source.ActiveShipId, profile.TypeId);
+        long attackerShip = sourceStructure?.Id ?? source.ActiveShipId;
+        DroneCombatPersistence.Incoming(world, shipId, attackerShip, now);
+        var party = FighterAttacker(world, source, profile.TypeId, sourceStructure);
         PilotInteractionHistoryStore.Damage(world, shipId, party, result.Applied);
         var loss = result.Remaining.Destroyed
             ? losses.Apply(world, catalog, victim, shipId, drone.SystemId!.Value, victim.ActiveShip.Position!, now, party)
@@ -148,7 +159,7 @@ internal sealed partial class PilotDroneStore
             new(
                 victim.Id,
                 source.Id,
-                source.ActiveShipId,
+                attackerShip,
                 health,
                 damage,
                 result.Applied,

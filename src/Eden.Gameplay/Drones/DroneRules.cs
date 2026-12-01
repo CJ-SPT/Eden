@@ -67,7 +67,8 @@ public static class DroneRules
         BuildContentPolicy.Current.DroneHullTypes.Contains(typeId)
         || Eden.Gameplay.Ships.HullSupportRules.IsTechTwoSubcapital(typeId)
         || Eden.Gameplay.Ships.HullSupportRules.IsStrategicCruiser(typeId)
-        || Eden.Gameplay.Ships.HullSupportRules.IsCarrier(typeId);
+        || Eden.Gameplay.Ships.HullSupportRules.IsCarrier(typeId)
+        || Eden.Gameplay.Ships.HullSupportRules.IsForceAuxiliary(typeId);
 
     public static bool SupportsOwnerSkill(int skill) =>
         (DroneSkill)skill
@@ -232,7 +233,15 @@ public static class DroneRules
         };
     }
 
-    public static DroneContact Move(DroneContact drone, SpacePosition target, float targetRadius, bool orbit, int stamp, double seconds)
+    public static DroneContact Move(
+        DroneContact drone,
+        SpacePosition target,
+        float targetRadius,
+        bool orbit,
+        int stamp,
+        double seconds,
+        double? commandRange = null
+    )
     {
         drone = Eden.Gameplay.Exploration.AbyssalDroneEnvironment.Refresh(drone);
         var profile = drone.Profile;
@@ -240,11 +249,15 @@ public static class DroneRules
         {
             return drone with { Velocity = SpacePosition.Zero, SpeedLimit = 0, Orbiting = false };
         }
-        double range = orbit ? profile.OrbitRange : 0;
+        double range = commandRange ?? (orbit ? profile.OrbitRange : 0);
         double centerRange = range + targetRadius + profile.Radius;
         double distance = drone.Position.DistanceTo(target);
         bool orbiting = orbit && distance <= centerRange + profile.Optimal;
         float speed = orbiting ? profile.OrbitSpeed : profile.MaximumSpeed;
+        if (commandRange is not null && !orbit && distance <= centerRange)
+        {
+            return drone with { Velocity = SpacePosition.Zero, SpeedLimit = speed, Orbiting = false };
+        }
         var direction = orbiting
             ? OrbitCourse.Direction(drone.Id, stamp, drone.Position, target, centerRange)
             : (target - drone.Position).Unit;
@@ -254,6 +267,11 @@ public static class DroneRules
         var desired = direction * speed;
         var velocity = desired + (drone.Velocity - desired) * decay;
         var position = drone.Position + desired * seconds + (drone.Velocity - desired) * (inertia * (1 - decay));
+        if (commandRange is not null && !orbit && (position - target).Dot(direction) >= -centerRange)
+        {
+            position = target - direction * centerRange;
+            velocity = SpacePosition.Zero;
+        }
         return Eden.Gameplay.Exploration.AbyssalDroneEnvironment.Refresh(
             drone with
             {

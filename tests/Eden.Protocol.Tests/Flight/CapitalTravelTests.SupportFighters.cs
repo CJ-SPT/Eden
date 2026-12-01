@@ -1,4 +1,7 @@
+using System.Globalization;
+using Eden.Data.Catalog;
 using Eden.Data.World.Combat;
+using Eden.Gameplay.Drones;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Propulsion;
@@ -13,6 +16,47 @@ namespace Eden.Protocol.Tests.Flight;
 
 public sealed partial class CapitalTravelTests
 {
+    [Fact]
+    public void EveryPublishedFighterProfileResolvesItsPinnedAbilities()
+    {
+        using Fixture fixture = new(Archon, Helium);
+        using CatalogDbContext catalog = new(new WorldDatabase(fixture.Db.Path).CatalogPath);
+        var types = catalog.Set<ItemType>().Where(type => type.Group.CategoryId == (int)InventoryCategory.Fighter).ToArray();
+        Assert.Equal(94, types.Length);
+        int standup = 0;
+        foreach (var type in types)
+        {
+            var attributes = catalog.FittingAttributes(type.Id);
+            if (FighterDeckRules.StandupClass(attributes) is not null)
+            {
+                standup++;
+            }
+            else
+            {
+                Assert.NotNull(FighterDeckRules.Class(attributes));
+            }
+            var abilities = catalog.Read(CatalogData.Client.Fighterabilitiesbytype, type.Id.ToString(CultureInfo.InvariantCulture));
+            Assert.NotNull(abilities);
+            var profile = DroneCatalog.Profile(catalog, type.Id);
+            Assert.Equal(abilities.AbilitySlot1?.AbilityID, (int?)profile.Mobility?.Kind);
+            var support = abilities.AbilitySlot0?.AbilityID switch
+            {
+                2 => UtilityDroneKind.Webifying,
+                10 => UtilityDroneKind.WarpDisrupting,
+                11 => UtilityDroneKind.Neutralizing,
+                12 => UtilityDroneKind.Jamming,
+                _ => (UtilityDroneKind?)null,
+            };
+            Assert.Equal(support, profile.Utility?.Kind);
+            Assert.Equal(support is null, profile.FighterAttack is not null);
+            Assert.Equal(abilities.AbilitySlot2?.AbilityID == 7, profile.Bomb is not null);
+            Assert.Equal(abilities.AbilitySlot2?.AbilityID == 16, profile.Tackle is not null);
+            Assert.Equal(abilities.AbilitySlot2?.AbilityID == 38, profile.Sacrifice is not null);
+            Assert.Equal(abilities.AbilitySlot2 is { Charges: not null, AbilityID: not 7 }, profile.Salvo is not null);
+        }
+        Assert.Equal(41, standup);
+    }
+
     [Theory]
     [InlineData(40346, DogmaEffect.WarpDisruptor, 3, 0)]
     [InlineData(40347, DogmaEffect.StasisWebifier, 0, -30)]

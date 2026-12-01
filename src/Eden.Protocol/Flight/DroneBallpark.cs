@@ -14,18 +14,21 @@ internal static partial class Ballpark
         writer.Write((byte)0);
         writer.Write(stamp);
         var contacts = drones.ToArray();
-        var slims = contacts.Select(d => WriteDrone(writer, d)).ToArray();
+        var slims = contacts.Select(d => WriteDrone(writer, d, stamp)).ToArray();
         return new(stream.ToArray(), slims, contacts.ToDictionary(d => d.Id, d => d.Health.DamageState()));
     }
 
-    private static SlimItem WriteDrone(BinaryWriter writer, DroneContact drone)
+    private static SlimItem WriteDrone(BinaryWriter writer, DroneContact drone, int stamp)
     {
         var profile = drone.Profile;
         // Sentries keep their controller/state rows without a Follow/Orbit motion target.
         bool following = drone.ShipId != 0 && drone.TargetId != 0 && profile.Kind != CombatDroneKind.Sentry;
+        var point = drone.Movement?.Point;
         var mode =
-            !following ? NavigationMode.Stop
-            : drone.Orbiting ? NavigationMode.Orbit
+            drone.RecallWarp is not null ? NavigationMode.Warp
+            : point is not null ? NavigationMode.Goto
+            : !following ? NavigationMode.Stop
+            : drone.NavigationOrbits ? NavigationMode.Orbit
             : NavigationMode.Follow;
         WriteBallHeader(
             writer,
@@ -33,7 +36,11 @@ internal static partial class Ballpark
             (byte)mode,
             profile.Radius,
             drone.Position,
-            (byte)(DestinyBallFlags.Free | DestinyBallFlags.Interactive | DestinyBallFlags.Massive)
+            (byte)(
+                DestinyBallFlags.Free
+                | DestinyBallFlags.Interactive
+                | (drone.RecallWarp is null ? DestinyBallFlags.Massive : DestinyBallFlags.None)
+            )
         );
         writer.Write(profile.Mass);
         writer.Write((byte)0);
@@ -43,12 +50,24 @@ internal static partial class Ballpark
         writer.Write(drone.SpeedLimit);
         WritePosition(writer, drone.Velocity);
         writer.Write(profile.Agility);
-        writer.Write(following ? 1f : 0f);
+        writer.Write(following || point is not null || drone.RecallWarp is not null ? 1f : 0f);
         writer.Write((sbyte)-1);
-        if (following)
+        if (drone.RecallWarp is { } warp)
+        {
+            WritePosition(writer, warp.Destination);
+            writer.Write(stamp + warp.StartStamp);
+            writer.Write(warp.Distance);
+            writer.Write(0d);
+            writer.Write((long)warp.WireFactor);
+        }
+        else if (point is not null)
+        {
+            WritePosition(writer, point.Position());
+        }
+        else if (following)
         {
             writer.Write(drone.TargetId);
-            writer.Write((float)(drone.Activity == DroneActivity.ReturningToBay ? 0 : profile.OrbitRange));
+            writer.Write((float)drone.NavigationRange);
         }
         return new DroneSlimItem(drone);
     }

@@ -4,6 +4,7 @@ using System.Data;
 using System.Globalization;
 using Eden.Data.Catalog;
 using Eden.Data.World.Characters;
+using Eden.Data.World.Combat;
 using Eden.Data.World.Fittings;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Propulsion;
@@ -68,6 +69,10 @@ internal sealed partial record FittingCalculation
         var hullAttributes = PilotFittingStore.ReadAttributes(catalog, ship.TypeId).ToDictionary();
         hullAttributes[DogmaAttributeId.Mass] = hull.Mass ?? 0;
         hullAttributes[DogmaAttributeId.CargoCapacity] = hull.Capacity ?? 0;
+        if (hullAttributes.ContainsKey(DogmaAttributeId.PilotSecurityStatus))
+        {
+            hullAttributes[DogmaAttributeId.PilotSecurityStatus] = world.Set<SavedSecurityStatus>().Find(pilot.Id)?.Value ?? 0;
+        }
         var items = proposedModules ?? world.FittedItems(pilot.Id, ship.Id);
         var moduleAttributes = items.ToDictionary(i => i.Id, i => MutaplasmidStore.Attributes(world, catalog, i.Id, i.TypeId));
         Dictionary<long, CatalogSubsystem>? subsystems = null;

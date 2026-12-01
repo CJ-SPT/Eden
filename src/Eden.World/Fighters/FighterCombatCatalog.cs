@@ -3,6 +3,7 @@ using Eden.Gameplay.Combat;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Drones;
 using Eden.Gameplay.Flight;
+using Eden.World.Catalog;
 
 namespace Eden.World.Fighters;
 
@@ -18,6 +19,7 @@ internal static class FighterCombatCatalog
     private const int HeavyLongRangeRole = 5;
 
     internal static DroneProfile Profile(
+        CatalogDbContext catalog,
         CatalogItemDefinition type,
         ClientTypes? source,
         IReadOnlyDictionary<DogmaAttributeId, double> values
@@ -27,7 +29,7 @@ internal static class FighterCombatCatalog
         var fighterClass = FighterDeckRules.Class(values) ?? FighterDeckRules.StandupClass(values);
         if (fighterClass == FighterClass.Support)
         {
-            return FighterSupportCatalog.Profile(type, source, values);
+            return FighterSupportCatalog.Profile(catalog, type, source, values);
         }
         double role = Value(DogmaAttributeId.FighterSquadronRole);
         bool superiority = fighterClass == FighterClass.Light && role == SpaceSuperiorityRole;

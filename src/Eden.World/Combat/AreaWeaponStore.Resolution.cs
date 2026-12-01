@@ -123,7 +123,7 @@ internal sealed partial class AreaWeaponStore
         foreach (var drone in world.Filter<WorldDrone>(row => row.SystemId == system))
         {
             var item = world.Set<OwnedItem>().Find(drone.ItemId);
-            if (item is null)
+            if (item is null || PilotDroneStore.IsRecallWarping(drone))
             {
                 continue;
             }

@@ -1,6 +1,7 @@
 using Eden.Data.World.Drones;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
+using Eden.Gameplay.Drones;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Ships;
@@ -15,6 +16,29 @@ namespace Eden.Protocol.Tests.Flight;
 
 public sealed partial class CapitalTravelTests
 {
+    [Theory]
+    [InlineData(23757, 37599, 1.05)] // Archon and Cenobite
+    [InlineData(23915, 40345, 1.05)] // Chimera and Scarab
+    [InlineData(23911, 40346, 1.05)] // Thanatos and Siren
+    [InlineData(24483, 40347, 1.05)] // Nidhoggur and Dromi
+    [InlineData(92822, 37599, 1.5)] // Salvation and Cenobite
+    [InlineData(92823, 40345, 1.5)] // Simurgh and Scarab
+    [InlineData(92824, 40346, 1.5)] // Gaia and Siren
+    [InlineData(92825, 40347, 1.5)] // Ymir and Dromi
+    public void CarrierSupportFightersUseRacialAbilityAndOrbitRangeBonuses(int hull, int fighter, double multiplier)
+    {
+        using Fixture fixture = new(hull, driveFuel: 0);
+        using CatalogDbContext catalog = new(new WorldDatabase(fixture.Db.Path).CatalogPath);
+        var pilot = fixture.Db.Store.FindPilot(1000001)!;
+        var stock = DroneCatalog.Profile(catalog, fighter);
+        var fitted = fixture.Db.Services.GetRequiredService<IPilotDrones>().Profile(pilot.PilotId, fighter);
+
+        Assert.NotNull(fitted);
+        Assert.Equal(stock.Utility!.Range * multiplier, fitted.Utility!.Range, 6);
+        Assert.Equal(stock.OrbitRange * multiplier, fitted.OrbitRange, 6);
+        Assert.Equal(stock.Utility.Falloff, fitted.Utility.Falloff);
+    }
+
     [Fact]
     public async Task CommandCarriersAssembleAndSalvationLaunchesBoostedSupportFightersAndUsesAStandardBeacon()
     {

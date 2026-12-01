@@ -3,6 +3,7 @@ using Eden.Data.World.Characters;
 using Eden.Data.World.Combat;
 using Eden.Data.World.Drones;
 using Eden.Data.World.Inventory;
+using Eden.Data.World.Structures;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Drones;
 using Eden.Gameplay.Flight;
@@ -26,7 +27,8 @@ internal sealed partial class PilotDroneStore
         FighterTackle tackle,
         FighterAbilityTarget? target,
         int system,
-        long now
+        long now,
+        SavedStructure? source
     )
     {
         if (target is null)
@@ -39,7 +41,7 @@ internal sealed partial class PilotDroneStore
             return;
         }
         if (
-            target.Companion is not { } companion
+            target.Companion is null
             || row.Activity == DroneActivity.ReturningToBay
             || work.FighterTackle?.EndsAt > now
             || !PlayerEwarRules.CanTarget(PlayerEwarStore.Active(world, row.ItemId), target.Id)
@@ -67,7 +69,7 @@ internal sealed partial class PilotDroneStore
         );
         var effect = new ElectronicWarfareContact(
             pilot.Id,
-            pilot.ActiveShipId,
+            row.ControllerShipId,
             module,
             new(target.Id, TackleTargetKind.Drone),
             power,
@@ -86,7 +88,7 @@ internal sealed partial class PilotDroneStore
                 ContactJson = JsonSerializer.Serialize(effect),
             }
         );
-        CrimewatchPersistence.Player(world, catalog, pilot.Id, companion.Owner.Id, system, target.Decision!, now, ends);
+        RecordFighterAggression(world, catalog, pilot, target, system, now, ends, source);
         WriteWork(row, work with { FighterTackle = new(target.Id, now, ends) });
     }
 
@@ -111,7 +113,7 @@ internal sealed partial class PilotDroneStore
         var contact = effect.Contact();
         if (
             source is { Activity: not DroneActivity.ReturningToBay }
-            && source.ControllerShipId == effect.SourceShipId
+            && source.ControllerShipId == contact.SourceShipId
             && ReadWork(source).FighterTackle is { } active
             && active.TargetId == effect.TargetId
             && active.Active(now)

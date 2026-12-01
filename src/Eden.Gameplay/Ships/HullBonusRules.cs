@@ -206,9 +206,6 @@ public sealed record HullEffectCapability(int EffectId, HullCapability Capabilit
 
 public static class HullBonusRules
 {
-    // Build 3662168 CONCORD hull effect 6868 selects this character standing-gain attribute.
-    private const int FastTalkPercentageAttribute = 359;
-
     // These role fittings have no modifierInfo entries in the pinned hull effects.
     public static IReadOnlyList<HullCapability> DeferredRoles(int typeId, HullClass hullClass = HullClass.Unclassified)
     {
@@ -254,7 +251,7 @@ public static class HullBonusRules
             {
                 ModifierDomain.Ship or ModifierDomain.Item => HullCapability.HullAttributes,
                 ModifierDomain.Character when target.Attribute == DogmaAttributeId.ModuleRepairRate => HullCapability.Overheating,
-                ModifierDomain.Character when (int)target.Attribute == FastTalkPercentageAttribute => HullCapability.SecurityStatus,
+                ModifierDomain.Character when target.Attribute == DogmaAttributeId.FastTalkPercentage => HullCapability.SecurityStatus,
                 ModifierDomain.Character
                     when target.Attribute is DogmaAttributeId.DroneControlDistance or DogmaAttributeId.MaxActiveDrones =>
                     HullCapability.CombatDrones,
@@ -456,6 +453,8 @@ public static class HullBonusRules
                 or HullCapability.HullAttributes
                 or HullCapability.Turrets
                 or HullCapability.Missiles
+                or HullCapability.Smartbombs
+                or HullCapability.SecurityStatus
                 or HullCapability.Disintegrators
                 or HullCapability.VortonProjectors
                 or HullCapability.OreMining

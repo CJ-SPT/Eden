@@ -151,6 +151,12 @@ internal sealed partial class LiveCombatRuntime
                 Delegation = DroneDelegationPersistence.Read(saved),
                 WorkEffect = PilotDroneStore.WorkEffect(saved, current.Contact.Profile),
                 Mobility = current.Contact.Profile.Mobility is null ? null : PilotDroneStore.ReadWork(saved).FighterMobility,
+                Movement =
+                    current.Contact.Profile.FighterGroup == 0 || saved.ControllerShipId == 0
+                        ? null
+                        : PilotDroneStore.ReadWork(saved).FighterMovement,
+                RecallWarp =
+                    current.Contact.Profile.FighterGroup == 0 || saved.ControllerShipId == 0 ? null : PilotDroneStore.ReadRecallWarp(saved),
             },
             UpdatedAt = saved.UpdatedAt,
             ReadyAt = saved.ReadyAt,
