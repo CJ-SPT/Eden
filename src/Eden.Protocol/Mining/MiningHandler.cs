@@ -177,6 +177,10 @@ internal sealed class MiningHandler(TimeProvider clock, IPilotMining mining, Tar
             // oreMinedNotificationAdapter in build 3662168 uses these exact keys.
             context.Notifications.Add(new OreMined(result, cycle.Target, cycle.Laser.ItemId));
         }
+        foreach (var (goalId, newProgress) in result.GoalProgress)
+        {
+            context.Notifications.Add(new GoalProgressChanged(goalId, newProgress));
+        }
         return result;
     }
 

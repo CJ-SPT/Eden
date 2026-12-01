@@ -1,3 +1,4 @@
+using System;
 using Eden.Gameplay.Mining;
 using Eden.Protocol.PilotSessions;
 
@@ -18,6 +19,18 @@ internal sealed record OreMined(MiningYield Yield, long AsteroidId, long ModuleI
                 ["amountCritBonus"] = Yield.CriticalBonus,
                 ["itemID"] = AsteroidId,
                 ["moduleItemID"] = ModuleId,
+            },
+        ];
+}
+
+internal sealed record GoalProgressChanged(Guid GoalId, ulong NewProgress) : PilotNotification("OnGoalProgressAdded")
+{
+    public override object?[] Arguments =>
+        [
+            new Dictionary<string, object?>
+            {
+                ["goalId"] = GoalId.ToByteArray(),
+                ["progress"] = NewProgress,
             },
         ];
 }
