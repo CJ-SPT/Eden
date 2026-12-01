@@ -458,6 +458,10 @@ internal sealed record ShipSlimItem(ShipContact Ship) : SlimItem
         fields["allianceID"] = pilot.AllianceId;
         fields["warFactionID"] = (int?)pilot.WarFaction;
         fields["dirtTime"] = Ship.DirtTime;
+        if (Ship.TacticalStance is { } stance)
+        {
+            fields["shipStance"] = new object?[] { (int)stance.Previous, stance.SwitchedAt, (int)stance.Current };
+        }
         if (Ship.SelfDestructTime is long deadline)
         {
             fields["selfDestructTime"] = deadline;

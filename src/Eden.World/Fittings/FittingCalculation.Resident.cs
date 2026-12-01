@@ -51,7 +51,8 @@ internal sealed partial record FittingCalculation
         Ship? ship = null,
         int? ownerTypeId = null,
         IReadOnlySet<long>? overloadedModules = null,
-        OwnedItem[]? proposedModules = null
+        OwnedItem[]? proposedModules = null,
+        IReadOnlyDictionary<DogmaAttributeId, double>? ownerItemAttributes = null
     )
     {
         // A paid-cycle owner supplies its explicit overload selection. Neither
@@ -69,6 +70,25 @@ internal sealed partial record FittingCalculation
         hullAttributes[DogmaAttributeId.CargoCapacity] = hull.Capacity ?? 0;
         var items = proposedModules ?? world.FittedItems(pilot.Id, ship.Id);
         var moduleAttributes = items.ToDictionary(i => i.Id, i => MutaplasmidStore.Attributes(world, catalog, i.Id, i.TypeId));
+        Dictionary<long, CatalogSubsystem>? subsystems = null;
+        if (hull.GroupId == (int)HullClass.StrategicCruiser)
+        {
+            subsystems = [];
+            HashSet<int> subsystemSlots = [];
+            foreach (var item in items.Where(item => InventoryDefinitions.IsSubsystemSlot(item.FlagId)))
+            {
+                var part = SubsystemCatalog.Read(catalog, item.TypeId);
+                if (part?.Fitting.HullTypeId != ship.TypeId || part.Fitting.Slot != item.FlagId || !subsystemSlots.Add(item.FlagId))
+                {
+                    throw new InvalidDataException("A fitted subsystem is incompatible with this strategic cruiser.");
+                }
+                subsystems.Add(item.Id, part);
+                foreach (var (target, source) in StrategicCruiserRules.LayoutModifiers)
+                {
+                    hullAttributes[target] = hullAttributes.GetValueOrDefault(target) + moduleAttributes[item.Id].GetValueOrDefault(source);
+                }
+            }
+        }
         var modules = items
             .Select(i => new FittingLocation(
                 i,
@@ -127,7 +147,7 @@ internal sealed partial record FittingCalculation
         FittingLocation[] ownerTargets = charges;
         if (ownerTypeId is int ownerType)
         {
-            var ownerAttributes = PilotFittingStore.ReadAttributes(catalog, ownerType);
+            var ownerAttributes = ownerItemAttributes ?? PilotFittingStore.ReadAttributes(catalog, ownerType);
             nodes.Add(new(OwnerTargetId, ownerAttributes));
             ownerTargets =
             [
@@ -143,6 +163,14 @@ internal sealed partial record FittingCalculation
             ];
         }
         List<DogmaModifier> modifiers = [];
+        if (TacticalStanceRules.Supports(ship.TypeId))
+        {
+            var stance = PilotTacticalStanceStore.Current(ship, PilotTacticalStanceStore.HiddenModifier(world, ship));
+            foreach (var (modifier, value) in TacticalStanceCatalog.Modifiers(catalog, ship.TypeId, stance))
+            {
+                Add(ship.Id, modifier, exempt: false, value: value);
+            }
+        }
         foreach (var charge in charges.Where(c => c.GroupId is MiningCrystalRules.Group or MiningCrystalRules.MercoxitGroup))
         {
             var parent = modules.Single(m => m.Item.Id == charge.Item.LocationId);
@@ -247,7 +275,13 @@ internal sealed partial record FittingCalculation
                 )
             );
         }
-        var activeModules = world.Set<ActiveFittedModule>().Where(a => a.ShipId == ship.Id).ToDictionary(a => a.ModuleId, a => a.ExpiresAt);
+        var activeRows = world
+            .Filter<ActiveFittedModule>(a => a.ShipId == ship.Id)
+            .AsEnumerable()
+            .Where(a => a.Reactive is null || a.ExpiresAt > 0)
+            .ToArray();
+        var activeModules = activeRows.ToDictionary(a => a.ModuleId, a => a.Reactive is { Overloaded: false } ? 0 : a.ExpiresAt);
+        var reactiveArmor = activeRows.Where(a => a.Reactive is not null).ToDictionary(a => a.ModuleId, a => a.Reactive!.Resonance);
         var incoming = world
             .Set<WorldTackle>()
             .Where(t => t.TargetId == ship.Id && t.TargetKind == TackleTargetKind.Ship)
@@ -310,6 +344,14 @@ internal sealed partial record FittingCalculation
         }
         foreach (var module in modules)
         {
+            if (subsystems?.GetValueOrDefault(module.Item.Id) is { } subsystem)
+            {
+                foreach (var modifier in subsystem.Modifiers)
+                {
+                    Add(module.Item.Id, modifier, true);
+                }
+                continue;
+            }
             if (
                 module.Item.Online
                 && module.GroupId is CapitalModeRules.Group or CapitalModeRules.CloneVatGroup
@@ -326,6 +368,19 @@ internal sealed partial record FittingCalculation
                         !CapitalModeCatalog.SharesStackingPenalty(type, modifier),
                         bastion && CapitalModeCatalog.ModifiesMissileVelocity(modifier) ? IsNotRapidHeavyCharge : null
                     );
+                }
+            }
+            if (
+                subsystems is not null
+                && module.Item.TypeId == CapitalTravelRules.CovertGenerator
+                && FittingCatalog.Effects(catalog, module.Item.TypeId).Contains(DogmaEffect.CovertCloakCpu)
+            )
+            {
+                foreach (
+                    var modifier in PassiveCatalog.Modifiers(catalog, module.Item.TypeId).Where(m => m.Phase == PassiveEffectPhase.Fitted)
+                )
+                {
+                    Add(module.Item.Id, modifier, true);
                 }
             }
             if (SpatialModuleCatalog.Supported(catalog, module.Item.TypeId, module.GroupId))
@@ -501,6 +556,10 @@ internal sealed partial record FittingCalculation
                 {
                     Add(module.Item.Id, modifier, false);
                 }
+                if (reactiveArmor.TryGetValue(module.Item.Id, out var armor))
+                {
+                    modifiers.AddRange(HardenerCatalog.ReactiveModifiers(ship.Id, module.Item.Id, armor));
+                }
             }
             if (module.Item.Online && MicrowarpdriveCatalog.Supported(catalog, module.Item.TypeId, module.GroupId))
             {
@@ -570,7 +629,11 @@ internal sealed partial record FittingCalculation
             .Concat([(int)MiningSkill.GasHarvesting, (int)MiningSkill.IceHarvesting])
             .Concat([Eden.Gameplay.Exploration.HackingRules.HackingSkill, Eden.Gameplay.Exploration.HackingRules.ArchaeologySkill])
             .Concat(Enum.GetValues<ElectronicWarfareSkill>().Select(s => (int)s))
-            .Concat(modules.Any(m => HardenerDefinitions.IsFlex(m.GroupId)) ? [HardenerDefinitions.ResistancePhasingSkill] : [])
+            .Concat(
+                modules.Any(m => HardenerDefinitions.BenefitsFromResistancePhasing(m.GroupId))
+                    ? [HardenerDefinitions.ResistancePhasingSkill]
+                    : []
+            )
             .Concat(hullSkills)
             .Concat(
                 hull.GroupId is (int)HullClass.Titan or (int)HullClass.CapitalIndustrial

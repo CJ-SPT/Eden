@@ -30,7 +30,7 @@ public sealed class FittingCapabilityRulesTests
     }
 
     [Fact]
-    public void CurrentCohortsPreserveThe235TypeAdmissionBoundary()
+    public void CurrentCohortsKeepLegacyTechOneAdmissionsAndIncludePublishedCapitals()
     {
         using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Eden.Protocol.Tests.Fixtures.TechOneHulls.json")!;
         using var document = JsonDocument.Parse(stream);
@@ -46,12 +46,14 @@ public sealed class FittingCapabilityRulesTests
             ))
             .ToArray();
         Assert.Equal(275, hulls.Length);
-        Assert.Equal(235, hulls.Count(HullSupportRules.CanAssemble));
+        var original = BuildContentPolicy
+            .Current.Hulls.Cohorts.Where(cohort =>
+                cohort.TechLevel == 1 && cohort.Cohort is HullCohort.Special or HullCohort.Small or HullCohort.Combat or HullCohort.Utility
+            )
+            .ToArray();
+        Assert.Equal(235, hulls.Count(hull => HullSupportRules.CanAssemble(hull, original)));
+        Assert.Equal(273, hulls.Count(HullSupportRules.CanAssemble));
         Assert.All(hulls, hull => Assert.Equal(TechOneHullRules.CanAssemble(hull), HullSupportRules.CanAssemble(hull)));
-        Assert.All(
-            BuildContentPolicy.Current.Hulls.Cohorts.Where(c => c.Cohort != HullCohort.TechTwoSubcapital),
-            cohort => Assert.Equal(1, cohort.TechLevel)
-        );
     }
 
     [Fact]

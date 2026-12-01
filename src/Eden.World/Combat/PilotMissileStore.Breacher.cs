@@ -11,6 +11,7 @@ using Eden.World.Catalog;
 using Eden.World.Characters;
 using Eden.World.Combat.Npcs;
 using Eden.World.Fittings;
+using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
 using Eden.World.Skills;
 
@@ -18,6 +19,37 @@ namespace Eden.World.Combat;
 
 internal sealed partial class PilotMissileStore
 {
+    public IReadOnlyList<BreacherApplication> BreacherApplications(int systemId)
+    {
+        // The shared resident snapshot gives each observer the same committed application state.
+        return LiveReadModels.Find(database.Path) is { } resident && resident.HasPilotMissiles(systemId)
+            ? resident.BreacherApplications(systemId, Read)
+            : [];
+
+        IReadOnlyList<BreacherApplication> Read() =>
+            LiveWorld
+                .Find(database.Path)!
+                .Economy.Inspect(world =>
+                    Array.AsReadOnly(
+                        world
+                            .Filter<WorldMissile>(row => row.SystemId == systemId && row.Status == MissileFlightStatus.Attached)
+                            .OrderBy(row => row.Id)
+                            .AsEnumerable()
+                            .Select(row => (Row: row, Pod: row.Payload().Breacher!))
+                            .Select(effect => new BreacherApplication(
+                                effect.Row.PilotId,
+                                effect.Row.TargetId,
+                                effect.Row.LauncherTypeId,
+                                effect.Row.ExpiresAt,
+                                effect.Pod.MaximumDamage,
+                                effect.Pod.MaximumPercent,
+                                effect.Pod.Applying
+                            ))
+                            .ToArray()
+                    )
+                );
+    }
+
     private static (
         IReadOnlyDictionary<DogmaAttributeId, double> Launcher,
         IReadOnlyDictionary<DogmaAttributeId, double> Charge
@@ -64,7 +96,7 @@ internal sealed partial class PilotMissileStore
             && other.ModuleId == row.ModuleId
             && other.ExpiresAt >= time
         );
-        long? attachedAt = previous?.Payload().Breacher?.AttachedAt;
+        var previousPod = previous?.Payload().Breacher;
         if (previous is not null)
         {
             previous.Status = MissileFlightStatus.Impact;
@@ -74,7 +106,12 @@ internal sealed partial class PilotMissileStore
         row.UpdatedAt = previous?.UpdatedAt ?? time;
         row.ExpiresAt = checked(time + (long)Math.Ceiling(pod.DurationMilliseconds * TimeSpan.TicksPerMillisecond));
         row.EndedAt = null;
-        row.Save(payload with { Breacher = pod with { AttachedAt = attachedAt ?? time } });
+        row.Save(
+            payload with
+            {
+                Breacher = pod with { AttachedAt = previousPod?.AttachedAt ?? time, Applying = previousPod?.Applying == true },
+            }
+        );
     }
 
     private bool AdvanceBreacher(
@@ -153,6 +190,18 @@ internal sealed partial class PilotMissileStore
                 foreach (var effect in eligible.Where(effect => effect.Row.UpdatedAt < at && effect.Payload.Breacher!.AttachedAt < at))
                 {
                     effect.Row.UpdatedAt = at;
+                }
+                for (int index = 0; index < effects.Length; index++)
+                {
+                    var effect = effects[index];
+                    var pod = effect.Payload.Breacher!;
+                    bool applying = effect.Row.Id == row.Id;
+                    if (effect.Row.Status == MissileFlightStatus.Attached && pod.Applying != applying)
+                    {
+                        var changed = effect.Payload with { Breacher = pod with { Applying = applying } };
+                        effect.Row.Save(changed);
+                        effects[index] = (effect.Row, changed);
+                    }
                 }
                 if (victim is not null)
                 {

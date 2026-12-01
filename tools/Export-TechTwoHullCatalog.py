@@ -9,7 +9,7 @@ GROUPS = {324, 358, 380, 540, 541, 543, 830, 831, 832, 833, 834, 893, 894, 898, 
 BUILD = 3662168
 
 
-def export(catalog_path, output):
+def export(catalog_path, output, tactical_modes=False):
     if catalog_path.resolve() == output.resolve():
         raise ValueError('The output must not overwrite the source catalog')
     with sqlite3.connect(catalog_path.resolve().as_uri() + '?mode=ro', uri=True) as catalog:
@@ -21,14 +21,23 @@ def export(catalog_path, output):
         if record('sde/_sde', '"sde"').get('buildNumber') != BUILD:
             raise ValueError('Expected the pinned build-3662168 catalog')
         cohort = []
-        for type_id, group_id in catalog.execute('SELECT Id,GroupId FROM ItemType ORDER BY Id'):
-            source = record('client/types', type_id) if group_id in GROUPS else {}
-            if source.get('published') == 1 and source.get('techLevel') == 2:
-                cohort.append(type_id)
-        if len(cohort) != 130:
-            raise ValueError('Expected 130 published T2 subcapital hulls')
-        # Include existing fitting, drone, mining and cloak consumers; no new modules are admitted.
-        pending = set(cohort) | {601, 561, 499, 215, 210, 34, 434, 399, 1183, 4383, 11370, 47254, 17482, 18068, 17938, 2488, 580, 20280, 33400}
+        if tactical_modes:
+            cohort = [
+                t for t, in catalog.execute('SELECT Id FROM ItemType WHERE GroupId=1305 OR Id=89807 ORDER BY Id')
+                if record('client/types', t).get('published') == 1
+            ]
+            mode_types = {t for t, in catalog.execute('SELECT Id FROM ItemType WHERE GroupId=1306 ORDER BY Id')}
+            if len(cohort) != 6 or len(mode_types) != 18:
+                raise ValueError('Expected six mode hulls and their 18 tactical stance modifiers')
+            pending = set(cohort) | mode_types | {601, 434, 499, 561, 215}
+        else:
+            for type_id, group_id in catalog.execute('SELECT Id,GroupId FROM ItemType ORDER BY Id'):
+                source = record('client/types', type_id) if group_id in GROUPS else {}
+                if source.get('published') == 1 and source.get('techLevel') == 2:
+                    cohort.append(type_id)
+            if len(cohort) != 130:
+                raise ValueError('Expected 130 published T2 subcapital hulls')
+            pending = set(cohort) | {601, 561, 499, 215, 210, 34, 434, 399, 1183, 4383, 11370, 47254, 17482, 18068, 17938, 2488, 580, 20280, 33400}
         types, records, attributes, effects = [], {}, {306, 560, 619, 973, 552}, set()
         while pending:
             type_id = min(pending)
@@ -68,13 +77,24 @@ def export(catalog_path, output):
         data = dict(build=BUILD, types=sorted(types, key=lambda t: t['id']),
                     records=[dict(dataset=d, key=k, data=v) for (d, k), v in sorted(records.items())])
         output.parent.mkdir(parents=True, exist_ok=True)
-        output.write_text(json.dumps(data, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
+        lines = json.dumps(data, indent=None if tactical_modes else 2, ensure_ascii=False)
+        if tactical_modes:
+            lines = (
+                '{"build":3662168,\n"types":[\n'
+                + ',\n'.join(json.dumps(t, ensure_ascii=False, separators=(',', ':')) for t in data['types'])
+                + '\n],\n"records":[\n'
+                + ',\n'.join(json.dumps(r, ensure_ascii=False, separators=(',', ':')) for r in data['records'])
+                + '\n]}'
+            )
+        output.write_text(lines + '\n', encoding='utf-8')
         print('Exported', len(cohort), 'hulls;', len(types), 'total types to', output)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--catalog', required=True, type=Path)
-    parser.add_argument('--output', type=Path, default=Path('tests/Eden.Protocol.Tests/Fixtures/TechTwoHullCatalog.json'))
+    parser.add_argument('--output', type=Path)
+    parser.add_argument('--tactical-modes', action='store_true')
     args = parser.parse_args()
-    export(args.catalog, args.output)
+    name = 'TacticalStanceCatalog.json' if args.tactical_modes else 'TechTwoHullCatalog.json'
+    export(args.catalog, args.output or Path('tests/Eden.Protocol.Tests/Fixtures') / name, args.tactical_modes)

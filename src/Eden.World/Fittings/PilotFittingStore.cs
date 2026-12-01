@@ -181,8 +181,12 @@ internal sealed partial class PilotFittingStore(WorldDatabase database, TimeProv
         if (LiveWorld.Find(database.Path) is null)
         {
             long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
-            world.Set<ActiveFittedModule>().Where(m => m.ExpiresAt > 0 && m.ExpiresAt <= now).ExecuteDelete();
-            world.Set<Eden.Data.World.Fleets.WorldCommandBurst>().Where(b => b.ExpiresAt <= now).ExecuteDelete();
+            world.Database.ExecuteSql(
+                $"""
+                DELETE FROM WorldActiveModule WHERE ExpiresAt>0 AND ExpiresAt<={now};
+                DELETE FROM WorldCommandBurst WHERE ExpiresAt<={now};
+                """
+            );
         }
     }
 

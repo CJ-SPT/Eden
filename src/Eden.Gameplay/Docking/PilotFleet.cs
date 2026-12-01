@@ -21,7 +21,7 @@ public interface IPilotFleet
     InventoryItem? Find(long pilotId, long shipId);
     string Name(long pilotId, long shipId);
     string RenameDockedShip(long pilotId, long shipId, string name);
-    ShipAssembly Assemble(long pilotId, IReadOnlyList<long> itemIds, string? name);
+    ShipAssembly Assemble(long pilotId, IReadOnlyList<long> itemIds, string? name, IReadOnlyList<long>? subsystemIds = null);
     ShipBoarding Leave(long pilotId, long expectedShipId);
     ShipBoarding Board(long pilotId, long shipId, long previousShipId);
     ShipBoarding RecoverCorvette(long pilotId, long previousShipId, long stationId);

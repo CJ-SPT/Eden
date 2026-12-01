@@ -15,6 +15,7 @@ using Eden.Gameplay.Loot;
 using Eden.Gameplay.Mining;
 using Eden.Gameplay.Propulsion;
 using Eden.Gameplay.Repair;
+using Eden.Gameplay.Ships;
 using Eden.Protocol.Agents;
 using Eden.Protocol.Combat;
 using Eden.Protocol.Docking;
@@ -729,7 +730,8 @@ internal sealed partial class FlightSession(
             DestinationPoint: _navigation.DestinationPoint,
             SelfDestructTime: SelfDestructTime,
             ShipcasterDestination: _travel.Gate?.Destination is { Shipcaster: not null } departure ? departure.System.Id : null,
-            UndockProtectionUntil: _undockProtectionUntil
+            UndockProtectionUntil: _undockProtectionUntil,
+            TacticalStance: Pilot.Ship.TacticalStance
         );
 
     public void RefreshFitting(IReadOnlyDictionary<DogmaAttributeId, double> attributes)
@@ -801,7 +803,22 @@ internal sealed partial class FlightSession(
         PublishContact();
     }
 
-    public void RefreshModules(IReadOnlyList<InventoryItem> items) => ModuleEffects.RefreshModules(items);
+    public void RefreshModules(IReadOnlyList<InventoryItem> items)
+    {
+        var previous = ModuleEffects.Modules;
+        ModuleEffects.RefreshModules(items);
+        if (
+            InBallpark
+            && !_destroying
+            && Pilot.ShipGroupId == (int)HullClass.StrategicCruiser
+            && !(previous ?? []).SequenceEqual(ModuleEffects.Modules ?? [])
+        )
+        {
+            var contact = CreateContact();
+            Update(new DestinyCommand.OnSlimItemChange(Pilot.ShipId, new ShipSlimItem(contact)));
+            space.Publish(contact);
+        }
+    }
 
     public void SetWeaponEffect(WeaponContact effect, bool active)
     {

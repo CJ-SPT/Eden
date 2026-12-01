@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Eden.Gameplay.Combat;
 using Eden.Gameplay.Fittings;
 using Eden.Gameplay.Inventory;
 using Microsoft.EntityFrameworkCore;
@@ -9,12 +10,18 @@ namespace Eden.Data.World.Fittings;
 // world initialization. Capacitor and paid cooldowns remain durable.
 public sealed class ActiveFittedModule
 {
+    public const long ExpiredReactiveCycle = -1;
+
     public long ModuleId { get; set; }
     public long ShipId { get; set; }
 
     // Zero retains the connection-owned lifecycle of ordinary repeating modules.
     public long ExpiresAt { get; set; }
+
+    public ReactiveArmorCycle? Reactive { get; set; }
 }
+
+public sealed record ReactiveArmorCycle(DamageVector Resonance, DamageVector Received, bool Overloaded);
 
 public sealed class SavedFittingRecord
 {

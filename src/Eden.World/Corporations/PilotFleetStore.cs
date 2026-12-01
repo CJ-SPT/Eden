@@ -9,6 +9,7 @@ using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Ships;
 using Eden.Gameplay.Structures;
 using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
@@ -16,6 +17,7 @@ using Eden.World.Characters;
 using Eden.World.Combat;
 using Eden.World.Docking;
 using Eden.World.Fittings;
+using Eden.World.Flight;
 using Eden.World.Inventory;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
@@ -141,12 +143,12 @@ internal sealed class PilotFleetStore(WorldDatabase database, SqliteWorld lookup
         return target.Name;
     }
 
-    public ShipAssembly Assemble(long pilotId, IReadOnlyList<long> itemIds, string? name)
+    public ShipAssembly Assemble(long pilotId, IReadOnlyList<long> itemIds, string? name, IReadOnlyList<long>? subsystemIds = null)
     {
         using WorldActionScope transaction = new(database, new(pilots: [pilotId], ships: itemIds));
         var world = transaction.World;
         using CatalogDbContext catalog = new(database.CatalogPath);
-        var result = Assemble(world, catalog, pilotId, itemIds, name);
+        var result = Assemble(world, catalog, pilotId, itemIds, name, subsystemIds);
         transaction.Commit();
         return result;
     }
@@ -156,7 +158,9 @@ internal sealed class PilotFleetStore(WorldDatabase database, SqliteWorld lookup
         CatalogDbContext catalog,
         long pilotId,
         IReadOnlyList<long> itemIds,
-        string? name
+        string? name,
+        IReadOnlyList<long>? subsystemIds = null,
+        bool deferSubsystems = false
     )
     {
         var pilot = world.Filter<Pilot>(p => p.Id == pilotId).Single();
@@ -166,6 +170,12 @@ internal sealed class PilotFleetStore(WorldDatabase database, SqliteWorld lookup
             || itemIds.Distinct().Count() != itemIds.Count
             || name?.Length > FleetDefinitions.MaximumShipNameLength
             || name?.Any(char.IsControl) == true
+            || subsystemIds is { Count: > 0 }
+                && (
+                    itemIds.Count != 1
+                    || subsystemIds.Count != StrategicCruiserRules.RequiredSubsystems
+                    || subsystemIds.Distinct().Count() != subsystemIds.Count
+                )
         )
         {
             throw new InvalidDataException("Assemble distinct packaged ships in your current station hangar with a valid name.");
@@ -206,6 +216,11 @@ internal sealed class PilotFleetStore(WorldDatabase database, SqliteWorld lookup
             {
                 throw new InvalidDataException("This hull is not supported for assembly yet.");
             }
+            bool strategic = type.GroupId == (int)HullClass.StrategicCruiser;
+            if (!deferSubsystems && strategic != (subsystemIds is { Count: > 0 }))
+            {
+                throw new InvalidDataException("A strategic cruiser requires exactly four compatible subsystems for assembly.");
+            }
             if (
                 CapitalTravelRules.Supercapital(type.GroupId)
                 && (
@@ -235,10 +250,36 @@ internal sealed class PilotFleetStore(WorldDatabase database, SqliteWorld lookup
                 nextId++;
             }
             changes.Add(new(Read(catalog, ship), previous));
+            if (PilotTacticalStanceStore.EnsureDefault(world, catalog, ship, nextId) is { } mode)
+            {
+                changes.Add(mode);
+                nextId++;
+            }
             ships.Add(ship.Id);
+            if (strategic && subsystemIds is { Count: > 0 })
+            {
+                var selected = subsystemIds.Select(RequireSubsystem).ToArray();
+                changes.AddRange(SubsystemFitting.Install(world, catalog, pilot, ship, selected, replace: false));
+                SubsystemFitting.RequireComplete(world, catalog, ship);
+            }
         }
         world.SaveChanges();
         return new(ships, changes);
+
+        (OwnedItem Item, int Flag) RequireSubsystem(long id)
+        {
+            var item = world.Set<OwnedItem>().Find(id);
+            if (
+                item is null
+                || item.OwnerId != pilotId
+                || item.LocationId != pilot.ActiveShip.DockedLocationId
+                || item.FlagId != (int)InventoryFlag.Hangar
+            )
+            {
+                throw new InvalidDataException("Choose owned subsystems in your current personal hangar.");
+            }
+            return (item, (int)InventoryFlag.AutoFit);
+        }
     }
 
     internal static (Ship Hull, InventoryChange? Remainder, InventoryItem? Previous) AssembleHull(
@@ -382,11 +423,16 @@ internal sealed class PilotFleetStore(WorldDatabase database, SqliteWorld lookup
             throw new InvalidDataException("Board an assembled ship you own at your current docked station.");
         }
         PilotSkillReader.CheckRequirements(world, catalog, pilotId, ship.TypeId);
+        SubsystemFitting.RequireComplete(world, catalog, ship);
         if (pilot.ActiveShipId != shipId)
         {
             PilotTaskTrackingStore.Record(world, catalog, pilotId, now, TaskEvents.Boarded);
         }
         List<InventoryChange> changes = [];
+        if (PilotTacticalStanceStore.EnsureDefault(world, catalog, ship) is { } mode)
+        {
+            changes.Add(mode);
+        }
         AdoptShip(world, catalog, pilot, ship, changes);
         return changes;
     }

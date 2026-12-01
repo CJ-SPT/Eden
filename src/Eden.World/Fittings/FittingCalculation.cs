@@ -27,6 +27,7 @@ using Eden.World.Combat.Npcs;
 using Eden.World.Combat.Weapons;
 using Eden.World.Defenses;
 using Eden.World.Fleets;
+using Eden.World.Flight;
 using Eden.World.Inventory;
 using Eden.World.Mining;
 using Eden.World.Propulsion;
@@ -59,6 +60,7 @@ internal sealed partial record FittingCalculation(
 
     internal IReadOnlyList<FittedResourceUsage> ResourceUsage(CatalogDbContext catalog) =>
         Modules
+            .Where(module => !InventoryDefinitions.IsSubsystemSlot(module.Item.FlagId))
             .Select(module => new FittedResourceUsage(
                 module.Item.FlagId,
                 module.Item.Online,
@@ -180,6 +182,20 @@ internal sealed partial record FittingCalculation(
             ];
         }
         List<DogmaModifier> modifiers = [];
+        if (TacticalStanceRules.Supports(ship.TypeId))
+        {
+            var hidden = PilotTacticalStanceStore.HiddenModifier(world.Set<OwnedItem>(), ship);
+            foreach (
+                var (modifier, value) in TacticalStanceCatalog.Modifiers(
+                    catalog,
+                    ship.TypeId,
+                    PilotTacticalStanceStore.Current(ship, hidden)
+                )
+            )
+            {
+                Add(ship.Id, modifier, exempt: false, value);
+            }
+        }
         foreach (var charge in charges.Where(c => c.GroupId is MiningCrystalRules.Group or MiningCrystalRules.MercoxitGroup))
         {
             var parent = modules.Single(m => m.Item.Id == charge.Item.LocationId);
@@ -284,7 +300,12 @@ internal sealed partial record FittingCalculation(
                 )
             );
         }
-        var activeModules = world.Set<ActiveFittedModule>().Where(a => a.ShipId == ship.Id).ToDictionary(a => a.ModuleId, a => a.ExpiresAt);
+        var activeRows = world
+            .Set<ActiveFittedModule>()
+            .Where(a => a.ShipId == ship.Id && (a.Reactive == null || a.ExpiresAt > 0))
+            .ToArray();
+        var activeModules = activeRows.ToDictionary(a => a.ModuleId, a => a.Reactive is { Overloaded: false } ? 0 : a.ExpiresAt);
+        var reactiveArmor = activeRows.Where(a => a.Reactive is not null).ToDictionary(a => a.ModuleId, a => a.Reactive!.Resonance);
         var incoming = world
             .Set<WorldTackle>()
             .Where(t => t.TargetId == ship.Id && t.TargetKind == TackleTargetKind.Ship)
@@ -520,6 +541,10 @@ internal sealed partial record FittingCalculation(
                 {
                     Add(module.Item.Id, modifier, false);
                 }
+                if (reactiveArmor.TryGetValue(module.Item.Id, out var armor))
+                {
+                    modifiers.AddRange(HardenerCatalog.ReactiveModifiers(ship.Id, module.Item.Id, armor));
+                }
             }
             if (module.Item.Online && MicrowarpdriveCatalog.Supported(catalog, module.Item.TypeId, module.GroupId))
             {
@@ -583,7 +608,11 @@ internal sealed partial record FittingCalculation(
             .Concat([(int)MiningSkill.GasHarvesting, (int)MiningSkill.IceHarvesting])
             .Concat([Eden.Gameplay.Exploration.HackingRules.HackingSkill, Eden.Gameplay.Exploration.HackingRules.ArchaeologySkill])
             .Concat(Enum.GetValues<ElectronicWarfareSkill>().Select(s => (int)s))
-            .Concat(modules.Any(m => HardenerDefinitions.IsFlex(m.GroupId)) ? [HardenerDefinitions.ResistancePhasingSkill] : [])
+            .Concat(
+                modules.Any(m => HardenerDefinitions.BenefitsFromResistancePhasing(m.GroupId))
+                    ? [HardenerDefinitions.ResistancePhasingSkill]
+                    : []
+            )
             .Concat(hullSkills)
             .Concat(Enum.GetValues<RemoteRepairSkill>().Select(s => (int)s))
             .Concat(Enum.GetValues<Eden.Gameplay.Information.InformationSkill>().Select(s => (int)s))

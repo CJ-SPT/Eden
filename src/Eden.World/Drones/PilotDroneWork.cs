@@ -119,7 +119,7 @@ internal sealed partial class PilotDroneStore
     )
     {
         var profiles = drones
-            .Select(d => DroneCatalog.Skilled(world, catalog, pilot.Id, world.Set<OwnedItem>().Find(d!.ItemId)!.TypeId))
+            .Select(d => DroneCatalog.Skilled(world, catalog, pilot.Id, world.Set<OwnedItem>().Find(d!.ItemId)!))
             .ToArray();
         if (profiles.Any(profile => profile.Utility is not null))
         {
@@ -181,7 +181,7 @@ internal sealed partial class PilotDroneStore
     private static void CollectInterruptedMining(WorldAction world, CatalogDbContext catalog, Pilot pilot, WorldDrone drone, long now)
     {
         var work = ReadWork(drone);
-        var profile = DroneCatalog.Skilled(world, catalog, pilot.Id, world.Set<OwnedItem>().Find(drone.ItemId)!.TypeId).Utility;
+        var profile = DroneCatalog.Skilled(world, catalog, pilot.Id, world.Set<OwnedItem>().Find(drone.ItemId)!).Utility;
         if (profile?.Mining != true || work.StartedAt == 0 || work.Returning || work.DueAt <= work.StartedAt)
         {
             return;

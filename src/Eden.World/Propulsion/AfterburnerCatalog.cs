@@ -28,7 +28,7 @@ internal static class AfterburnerCatalog
         if (
             type?.Published != 1
             || type.MetaGroupID == AbyssalMetaGroup
-            || InventoryDefinitions.RequiresSpecificShip(PilotFittingStore.ReadAttributes(catalog, typeId))
+            || !PropulsionDefinitions.HasSupportedHullRestrictions(PilotFittingStore.ReadAttributes(catalog, typeId))
         )
         {
             return false;

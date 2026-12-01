@@ -95,7 +95,7 @@ public sealed class AssaultDamageControlRuleTests
     }
 
     [Fact]
-    public void CoverageCompletesSixProfilesForAdmittedT2ConsumersAndKeepsReactiveProfilesEvidenceBlocked()
+    public void CoverageCompletesSixAssaultAndBothReactiveProfiles()
     {
         using Fixture f = new();
         using CatalogDbContext catalog = new(f.Path);
@@ -115,9 +115,10 @@ public sealed class AssaultDamageControlRuleTests
         foreach (int reactive in new[] { 4403, 88709 })
         {
             var entry = Assert.Single(report.Entries, e => e.TypeId == reactive);
-            Assert.False(entry.Admitted);
-            Assert.Equal(ContentSupportState.EvidenceBlocked, entry.State);
-            Assert.Contains(entry.Issues, i => i.Milestone == ShipContentMilestone.AdvancedDefenses);
+            Assert.True(entry.Admitted);
+            Assert.Equal(ContentSupportState.Complete, entry.State);
+            Assert.Contains(entry.Checks, c => c.Implemented && c.Milestone == ShipContentMilestone.AdvancedDefenses);
+            Assert.Contains(entry.Checks, c => c.Implemented && c.Operation == ContentOperation.Overheating);
         }
     }
 

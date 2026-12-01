@@ -19,6 +19,7 @@ using Eden.World.Combat.Npcs;
 using Eden.World.Docking;
 using Eden.World.Drones;
 using Eden.World.FactionWarfare;
+using Eden.World.Flight;
 using Eden.World.Insurance;
 using Eden.World.Inventory;
 using Eden.World.Loot;
@@ -49,6 +50,10 @@ internal static partial class ShipLossPersistence
         Eden.World.Agents.PilotMissionStore.CareerNpcShipLoss(world, catalog, pilot, npcId);
         PilotDroneStore.Release(world, pilotId, shipId);
         var old = pilot.ActiveShip;
+        if (PilotTacticalStanceStore.HiddenModifier(world, old) is { } stance)
+        {
+            world.Remove(stance);
+        }
         bool concordLoss = npcId is long sourceNpc && world.Set<WorldNpc>().Find(sourceNpc)?.Role == NpcRole.Concord;
         var moduleIds = world.Set<OwnedItem>().Where(i => i.LocationId == shipId && i.OwnerId == pilotId).Select(i => i.Id).ToArray();
         var items = world

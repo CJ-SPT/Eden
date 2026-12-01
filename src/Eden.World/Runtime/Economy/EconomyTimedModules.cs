@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Eden.Data.World.Docking;
+using Eden.Data.World.Fittings;
 using Eden.Data.World.Inventory;
 using Eden.World.Runtime.Combat;
 
@@ -13,6 +14,9 @@ internal sealed partial class ResidentEconomy
     private readonly ConcurrentDictionary<int, SortedSet<(long Expires, long Module)>> _moduleSystemDeadlines = new();
     private readonly Dictionary<long, TimedModuleEntry> _timedEntries = [];
     private readonly Dictionary<long, HashSet<long>> _timedShips = [];
+    private readonly ConcurrentDictionary<long, long> _reactiveShips = new();
+
+    internal long? ReactiveHardener(long ship) => _reactiveShips.TryGetValue(ship, out long module) ? module : null;
 
     private void ClearTimedModules()
     {
@@ -20,6 +24,7 @@ internal sealed partial class ResidentEconomy
         _moduleSystemDeadlines.Clear();
         _timedEntries.Clear();
         _timedShips.Clear();
+        _reactiveShips.Clear();
     }
 
     private void ReindexLoadedTimedModules()
@@ -53,9 +58,17 @@ internal sealed partial class ResidentEconomy
         {
             return;
         }
+        if (before?.Reactive is not null && before != after && before.ExpiresAt == after?.ExpiresAt && before.ShipId == after.ShipId)
+        {
+            return;
+        }
         long module = after?.ModuleId ?? before!.ModuleId;
         if (_timedEntries.Remove(module, out var previous))
         {
+            if (previous.State.Reactive is not null)
+            {
+                _reactiveShips.TryRemove(new(previous.State.ShipId, module));
+            }
             var key = (previous.State.ExpiresAt, module);
             _moduleDeadlines.Remove(key);
             var deadlines = _moduleSystemDeadlines[previous.System];
@@ -82,6 +95,10 @@ internal sealed partial class ResidentEconomy
             ?? 0;
         var next = (after.ExpiresAt, module);
         _timedEntries[module] = new(after, system);
+        if (after.Reactive is not null)
+        {
+            _reactiveShips[after.ShipId] = module;
+        }
         _moduleDeadlines.Add(next);
         if (!_moduleSystemDeadlines.TryGetValue(system, out var bySystem))
         {
@@ -117,4 +134,14 @@ internal sealed partial class ResidentEconomy
             }
         }
     }
+}
+
+internal sealed partial class EconomyTransaction
+{
+    internal ActiveFittedModule? ActiveReactiveHardener(long ship, long now) =>
+        store.ReactiveHardener(ship) is long id
+        && Set<ActiveFittedModule>().Find(id) is { Reactive: not null } hardener
+        && hardener.ExpiresAt > now
+            ? hardener
+            : null;
 }

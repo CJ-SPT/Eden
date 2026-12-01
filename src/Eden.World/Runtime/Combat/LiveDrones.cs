@@ -330,6 +330,11 @@ internal sealed partial class LiveCombatRuntime
             }
             if (playerShip is not null)
             {
+                // The resident health transaction records the per-type armor damage for the next hardener cycle.
+                if (owner.Economy.ReactiveHardener(playerShip.ShipId) is not null)
+                {
+                    return Settle();
+                }
                 var applied = CombatDamage.Apply(playerShip.Health.At(now), playerShip.Health.Defense, damage, playerShip.ShipId, now);
                 if (applied.Remaining.Destroyed)
                 {

@@ -157,6 +157,15 @@ internal sealed partial class PilotPropulsionStore(WorldDatabase database, IPilo
             : null;
         var item = PilotInventoryStore.Read(catalog, module);
         var attributes = ModuleAttributes(world, catalog, pilotId, item, calculation);
+        if (InventoryDefinitions.RequiresSpecificShip(attributes))
+        {
+            var hull = catalog.RequireItem(pilot.ActiveShip.TypeId);
+            if (!InventoryDefinitions.CanFitShip(attributes, hull.Id, hull.GroupId))
+            {
+                throw new InvalidDataException("This propulsion module requires a compatible capital hull.");
+            }
+            PilotCapitalTravelStore.RequireMobile(world, catalog, pilotId, pilot.ActiveShipId, now);
+        }
         if (attributes.GetValueOrDefault(DogmaAttributeId.ActivationBlocked) > 0)
         {
             throw new InvalidDataException("A warp scrambler is blocking the microwarpdrive.");

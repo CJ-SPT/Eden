@@ -16,6 +16,8 @@ public enum HullCohort
     Carrier,
     CapitalIndustrial,
     Supercapital,
+    StrategicCruiser,
+    TacticalDestroyer,
 }
 
 public sealed record HullAdmissionCohort(int TechLevel, HullCohort Cohort, ImmutableHashSet<int> Classes, ImmutableHashSet<int> Types);
@@ -36,6 +38,9 @@ public static class HullSupportRules
 
     public static bool IsTechTwoSubcapital(int typeId) =>
         BuildContentPolicy.Current.Hulls.Cohorts.Any(c => c.Cohort == HullCohort.TechTwoSubcapital && c.Types.Contains(typeId));
+
+    public static bool IsStrategicCruiser(int typeId) =>
+        BuildContentPolicy.Current.Hulls.Cohorts.Any(c => c.Cohort == HullCohort.StrategicCruiser && c.Types.Contains(typeId));
 
     public static bool IsClass(HullClass hullClass, HullCohort cohort, int techLevel) =>
         BuildContentPolicy.Current.Hulls.Cohorts.Any(entry =>

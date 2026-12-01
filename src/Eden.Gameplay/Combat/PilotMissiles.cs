@@ -61,6 +61,7 @@ public interface IPilotMissiles
     ) => [Launch(pilotId, moduleId, targetId, lockedTargets, motion, now)];
     void Advance(int systemId, long now);
     IReadOnlyList<MissileContact> List(int systemId);
+    IReadOnlyList<BreacherApplication> BreacherApplications(int systemId) => [];
     bool Impacted(long projectileId);
     IReadOnlyList<MissileImpact> TakeImpacts(long pilotId);
     void Cancel(long pilotId, long shipId);

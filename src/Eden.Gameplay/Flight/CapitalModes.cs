@@ -26,6 +26,8 @@ public static class CapitalModeRules
     public const int Group = 515;
     public const int SiegeOne = 20280;
     public const int SiegeTwo = 4292;
+    public const int AbyssalSiege = 56313;
+    public const int StrategosSiege = 88266;
     public const int TriageOne = 27951;
     public const int TriageTwo = 4294;
     public const int IndustrialCoreOne = 28583;
@@ -54,6 +56,8 @@ public static class CapitalModeRules
         [
             SiegeOne,
             SiegeTwo,
+            AbyssalSiege,
+            StrategosSiege,
             TriageOne,
             TriageTwo,
             IndustrialCoreOne,
@@ -74,7 +78,7 @@ public static class CapitalModeRules
     public static DogmaEffect? Effect(int type) =>
         type switch
         {
-            SiegeOne or SiegeTwo => DogmaEffect.CapitalSiege,
+            SiegeOne or SiegeTwo or AbyssalSiege or StrategosSiege => DogmaEffect.CapitalSiege,
             TriageOne or TriageTwo => DogmaEffect.CapitalTriage,
             IndustrialCoreOne or IndustrialCoreTwo => DogmaEffect.CapitalIndustrialCore,
             CloneVat => DogmaEffect.CloneJumpAccepting,

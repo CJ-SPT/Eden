@@ -97,6 +97,12 @@ internal sealed class LiveTimedModules(LiveWorld owner, int? system = null)
         {
             if (action.Set<ActiveFittedModule>().Find(id) is { ExpiresAt: > 0 } module && module.ExpiresAt <= now)
             {
+                if (module.Reactive is not null)
+                {
+                    // The next funded repeat needs the previous tally, but the old modifiers end at their paid deadline.
+                    module.ExpiresAt = ActiveFittedModule.ExpiredReactiveCycle;
+                    continue;
+                }
                 action.Remove(module);
                 if (
                     action.Set<Eden.Data.World.Sovereignty.SavedEntosisCycle>().Find(id) is { Stopping: true } entosis

@@ -53,7 +53,7 @@ internal sealed partial class PilotDroneStore
             {
                 throw new InvalidDataException("Only uncontrolled drones in your current system can be scooped.");
             }
-            var profile = DroneCatalog.Profile(catalog, item.TypeId);
+            var profile = DroneCatalog.Profile(world, catalog, item);
             if (profile.Utility is not null)
             {
                 RequireResident();

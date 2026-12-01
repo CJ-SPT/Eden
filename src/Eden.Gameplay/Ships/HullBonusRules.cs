@@ -253,6 +253,7 @@ public static class HullBonusRules
             ModifierSelector.Item => target.Domain switch
             {
                 ModifierDomain.Ship or ModifierDomain.Item => HullCapability.HullAttributes,
+                ModifierDomain.Character when target.Attribute == DogmaAttributeId.ModuleRepairRate => HullCapability.Overheating,
                 ModifierDomain.Character when (int)target.Attribute == FastTalkPercentageAttribute => HullCapability.SecurityStatus,
                 ModifierDomain.Character
                     when target.Attribute is DogmaAttributeId.DroneControlDistance or DogmaAttributeId.MaxActiveDrones =>

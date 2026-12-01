@@ -2,6 +2,7 @@ using Eden.Gameplay.Corporations;
 using Eden.Gameplay.FactionWarfare;
 using Eden.Gameplay.Fleets;
 using Eden.Gameplay.Flight;
+using Eden.Gameplay.Ships;
 
 namespace Eden.Gameplay.Docking;
 
@@ -72,7 +73,8 @@ public sealed record PilotShip(
     double CargoCapacity,
     int TurretSlots,
     FlightProperties Flight,
-    HullProperties Hull
+    HullProperties Hull,
+    TacticalStanceState? TacticalStance = null
 );
 
 public sealed record PilotStation(

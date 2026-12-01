@@ -92,6 +92,8 @@ internal static class PassiveCatalogFixture
 
     internal static void LoadAbyssal(string path) => Load(path, "AbyssalCatalog.json", null);
 
+    internal static void LoadExpandedMutations(string path) => Load(path, "ExpandedMutationCatalog.json", null);
+
     internal static void LoadIncursions(string path) => Load(path, "IncursionCatalog.json", null);
 
     internal static void LoadIncursionSecurity(string path) => Load(path, "IncursionSecurityCatalog.json", null);
@@ -108,9 +110,15 @@ internal static class PassiveCatalogFixture
 
     internal static void LoadTechTwoHulls(string path, int? hull = null) => Load(path, "TechTwoHullCatalog.json", null, hullType: hull);
 
+    internal static void LoadTacticalStances(string path) => Load(path, "TacticalStanceCatalog.json", null);
+
+    internal static void LoadStrategicCruisers(string path) => Load(path, "StrategicCruiserCatalog.json", null);
+
     internal static void LoadSpatialModules(string path) => Load(path, "SpatialModuleCatalog.json", null);
 
     internal static void LoadCapitalTravel(string path) => Load(path, "CapitalTravelCatalog.json", null);
+
+    internal static void LoadCapitalPropulsionMutations(string path) => Load(path, "CapitalPropulsionMutations.json", null);
 
     internal static void LoadAssaultDamageControls(string path) => Load(path, "AssaultDamageControlCatalog.json", null);
 

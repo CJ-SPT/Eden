@@ -58,6 +58,21 @@ public sealed class DogmaGraphTests
     }
 
     [Fact]
+    public void PostDivisorsDiminishSeparatelyFromPostMultipliers()
+    {
+        var attribute = DogmaAttributeId.ArmorEmResonance;
+        DogmaNode[] nodes = [new(1, new Dictionary<DogmaAttributeId, double> { [attribute] = 1 })];
+        DogmaModifier[] modifiers =
+        [
+            new(1, attribute, DogmaOperation.PostDivide, new DogmaValue.Constant(1.25)),
+            new(1, attribute, DogmaOperation.PostDivide, new DogmaValue.Constant(1 / .9)),
+            new(1, attribute, DogmaOperation.PostMultiply, new DogmaValue.Constant(.5)),
+        ];
+        Dictionary<DogmaAttributeId, DogmaAttributeDefinition> definitions = new() { [attribute] = new(attribute, 1, false) };
+        Assert.Equal(.5 * .8 * (1 - .1 * .8691199808003975), new DogmaGraph(nodes, modifiers, definitions).Read(1, attribute), 12);
+    }
+
+    [Fact]
     public void PreAssignmentReplacesTheBaseBeforeAdditionAndPercentModifiers()
     {
         var attribute = DogmaAttributeId.DamageMultiplier;

@@ -22,14 +22,14 @@ internal static partial class DroneCatalog
         var utilityEffects = effects.Where(e => e != DogmaEffect.LaserFired).ToArray();
         if (
             source.Published != 1
-            || source.MetaGroupID == AbyssalMetaGroup
+            || MutationCatalog.IsResult(catalog, typeId) && MutationCatalog.BaseType(catalog, typeId) == typeId
             || InventoryDefinitions.RequiresSpecificShip(attributes)
             || utilityEffects.Length != 1
             || effects.Count != (hybrid ? 2 : 1)
             || FittingCatalog.DefaultEffect(catalog, typeId) != (hybrid ? DogmaEffect.LaserFired : utilityEffects[0])
         )
         {
-            throw new InvalidDataException("Only verified static utility and mining drones can launch.");
+            throw new InvalidDataException("Only supported utility and mining drones can launch.");
         }
         var utility = UtilityDroneRules.Define(utilityEffects[0], attributes);
         bool workerMotion = utility.Mining || utility.Kind == UtilityDroneKind.Salvaging;

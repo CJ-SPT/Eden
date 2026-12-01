@@ -105,6 +105,7 @@ internal abstract class WorldAction
                 && (
                     (i.FlagId >= (int)InventoryFlag.LowSlot0 && i.FlagId <= (int)InventoryFlag.HighSlot7)
                     || (i.FlagId >= (int)InventoryFlag.RigSlot0 && i.FlagId <= (int)InventoryFlag.RigSlot2)
+                    || (i.FlagId >= (int)InventoryFlag.SubsystemSlot0 && i.FlagId <= (int)InventoryFlag.SubsystemSlot3)
                 )
             )
             .ToArray();

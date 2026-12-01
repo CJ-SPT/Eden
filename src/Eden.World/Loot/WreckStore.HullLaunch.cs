@@ -15,6 +15,7 @@ using Eden.World.Combat;
 using Eden.World.Corporations;
 using Eden.World.Docking;
 using Eden.World.Fittings;
+using Eden.World.Flight;
 using Eden.World.Inventory;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
@@ -77,9 +78,14 @@ internal sealed partial class WreckStore
             var (target, remainder, before) = ReleaseHull(world, catalog, pilot, source, sourceId, targetId);
             target.StoredInId = null;
             target.StorageFlagId = (int)InventoryFlag.Hangar;
+            var stance = PilotTacticalStanceStore.EnsureDefault(world, catalog, target);
             VacantShipMotion.CreateVacancy(world, catalog, target, new(system, launch, SpacePosition.Zero), now);
             InventoryChange change = new(PilotFleetStore.Read(catalog, target), before);
             changes = remainder is null ? [change] : [remainder, change];
+            if (stance is not null)
+            {
+                changes = [.. changes, stance];
+            }
         }
         if (theft)
         {

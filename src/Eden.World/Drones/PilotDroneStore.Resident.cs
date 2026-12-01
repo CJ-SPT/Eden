@@ -36,7 +36,7 @@ internal sealed partial class PilotDroneStore
     internal static DroneContact Contact(WorldAction world, CatalogDbContext catalog, WorldDrone drone, long? now = null)
     {
         var item = world.Set<OwnedItem>().Find(drone.ItemId)!;
-        var profile = DroneCatalog.Skilled(world, catalog, drone.PilotId, item.TypeId, drone.ControllerShipId);
+        var profile = DroneCatalog.Skilled(world, catalog, drone.PilotId, item, drone.ControllerShipId);
         var effects = PlayerEwarStore.Active(world, drone.ItemId);
         if (
             now is long deadline

@@ -3,6 +3,7 @@ using Eden.Data.World.Inventory;
 using Eden.Data.World.Thermal;
 using Eden.Gameplay.Fittings;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Ships;
 using Eden.World.Catalog;
 using Eden.World.Inventory;
 using Eden.World.Runtime.Economy;
@@ -28,7 +29,11 @@ internal sealed partial class PilotFittingStore
 
         var modules = PilotInventoryStore
             .List(world, catalog, pilotId, shipId)
-            .Where(item => InventoryDefinitions.IsFittedSlot(item.FlagId) && !InventoryDefinitions.IsRigSlot(item.FlagId))
+            .Where(item =>
+                InventoryDefinitions.IsFittedSlot(item.FlagId)
+                && !InventoryDefinitions.IsRigSlot(item.FlagId)
+                && !InventoryDefinitions.IsSubsystemSlot(item.FlagId)
+            )
             .ToArray();
         if (modules.Length == 0)
         {
@@ -88,6 +93,19 @@ internal sealed partial class PilotFittingStore
     {
         long pilotId = pilot.Id;
         CheckFittingService(world, catalog, ship, pilotId);
+        bool strategic = SubsystemFitting.IsStrategicCruiser(catalog, ship);
+        var subsystemSlots = request.Slots.Where(slot => InventoryDefinitions.IsSubsystemSlot(slot.FlagId)).ToArray();
+        if (
+            subsystemSlots.Length > 0
+            && (
+                !strategic
+                || subsystemSlots.Length != StrategicCruiserRules.RequiredSubsystems
+                || subsystemSlots.Select(slot => slot.FlagId).Distinct().Count() != StrategicCruiserRules.RequiredSubsystems
+            )
+        )
+        {
+            throw new InvalidDataException("Apply a strategic cruiser fitting with all four subsystem slots.");
+        }
 
         long source = request.SourceId;
         long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
@@ -112,7 +130,7 @@ internal sealed partial class PilotFittingStore
         {
             bool rig = InventoryDefinitions.IsRigSlot(slot.FlagId);
             var current = rack.GetValueOrDefault(slot.FlagId);
-            if (current?.TypeId == slot.TypeId || rig && (!request.FitRigs || current is not null))
+            if (current?.TypeId == slot.TypeId || rig && (!request.FitRigs || current is not null && !strategic))
             {
                 continue;
             }
@@ -124,6 +142,10 @@ internal sealed partial class PilotFittingStore
             }
             available[id]--;
             placements.Add(new(slot.FlagId, id, current?.Id));
+        }
+        if (subsystemSlots.Any(slot => missing.ContainsKey(slot.TypeId)))
+        {
+            throw new InvalidDataException("Find all missing strategic cruiser subsystems before applying this fitting.");
         }
 
         Dictionary<long, InventoryItem?> before = [];
@@ -147,7 +169,7 @@ internal sealed partial class PilotFittingStore
                 );
             }
             List<OwnedItem> fitted = [];
-            foreach (var placement in placements)
+            foreach (var placement in placements.OrderBy(placement => !InventoryDefinitions.IsSubsystemSlot(placement.FlagId)))
             {
                 var changes = Fit(
                     world,
@@ -161,7 +183,7 @@ internal sealed partial class PilotFittingStore
                     fittingShip: ship
                 );
                 Track(changes);
-                if (!InventoryDefinitions.IsRigSlot(placement.FlagId))
+                if (!InventoryDefinitions.IsRigSlot(placement.FlagId) && !InventoryDefinitions.IsSubsystemSlot(placement.FlagId))
                 {
                     var module = changes.Single(change => change.Item.FlagId == placement.FlagId).Item;
                     fitted.Add(world.Set<OwnedItem>().Find(module.Id)!);

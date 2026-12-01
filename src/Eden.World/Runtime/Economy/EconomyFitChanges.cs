@@ -140,6 +140,18 @@ internal sealed partial class EconomyTransaction
             // Extending the same paid tackle changes the deadline. The fitted graph consumes only its target and modifiers.
             return [];
         }
+        else if (
+            before is ActiveFittedModule { Reactive: { } previousReactive } oldHardener
+            && after is ActiveFittedModule { Reactive: { } currentReactive } newHardener
+            && oldHardener.ShipId == newHardener.ShipId
+            && oldHardener.ExpiresAt == newHardener.ExpiresAt
+            && previousReactive.Overloaded == currentReactive.Overloaded
+            && previousReactive.Resonance == currentReactive.Resonance
+        )
+        {
+            // The current damage tally only affects the next paid cycle.
+            return [];
+        }
         else if (before is Ship || after is Ship)
         {
             var previous = before as Ship;
@@ -180,17 +192,15 @@ internal sealed partial class EconomyTransaction
                 return;
             }
             var parent = Set<OwnedItem>().Find(item.LocationId) ?? store.Peek<OwnedItem>(item.LocationId);
-            if (Fitted(item.FlagId) || parent is not null && Fitted(parent.FlagId))
+            if (
+                InventoryDefinitions.IsFittedSlot(item.FlagId)
+                || item.FlagId == (int)InventoryFlag.HiddenModifiers && Eden.Gameplay.Ships.TacticalStanceRules.IsModifier(item.TypeId)
+                || parent is not null && InventoryDefinitions.IsFittedSlot(parent.FlagId)
+            )
             {
                 pilots.Add(item.OwnerId);
             }
         }
-
-        static bool Fitted(int flag) =>
-            InventoryDefinitions.IsLowSlot(flag)
-            || InventoryDefinitions.IsMediumSlot(flag)
-            || InventoryDefinitions.IsHighSlot(flag)
-            || InventoryDefinitions.IsRigSlot(flag);
 
         void Ship(long id)
         {

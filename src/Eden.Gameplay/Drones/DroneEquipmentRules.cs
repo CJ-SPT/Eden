@@ -37,15 +37,19 @@ public static class DroneEquipmentRules
                     or DogmaAttributeId.FighterMissilesRange
                     or DogmaAttributeId.FighterMissilesExplosionRadius
                     or DogmaAttributeId.FighterMissilesExplosionVelocity
+                    or DogmaAttributeId.FighterMissilesDuration
                     or DogmaAttributeId.FighterTurretOptimal
                     or DogmaAttributeId.FighterTurretFalloff
+                    or DogmaAttributeId.FighterTurretDuration
                     or DogmaAttributeId.FighterTurretDamageMultiplier
                     or DogmaAttributeId.FighterTurretTracking
+                    or DogmaAttributeId.FighterAttackMissileDuration
                     or DogmaAttributeId.FighterAttackMissileDamageMultiplier
                     or DogmaAttributeId.FighterAttackMissileOptimal
                     or DogmaAttributeId.FighterAttackMissileFalloff
                     or DogmaAttributeId.FighterAttackMissileExplosionRadius
-                    or DogmaAttributeId.FighterAttackMissileExplosionVelocity,
+                    or DogmaAttributeId.FighterAttackMissileExplosionVelocity
+                    or DogmaAttributeId.ShieldRechargeTime,
             _ => false,
         };
 }

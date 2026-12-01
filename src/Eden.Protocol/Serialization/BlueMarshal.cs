@@ -30,6 +30,7 @@ internal sealed record BlueNewObject(string Name, object? State)
     internal const string IndustryLocationClass = "industry.job.Location";
     internal const string ContractClass = "contracts.contractStruct.ContractStruct";
     internal const string StructureHangarClass = "structures.structureHangarViewState.StructureHangarViewState";
+    internal const string DotApplicationClass = "dotWeapons.common.dotAppInfo.DotApplicationInfo";
     internal const string RowClass = "carbon.common.script.sys.row.Row";
 }
 

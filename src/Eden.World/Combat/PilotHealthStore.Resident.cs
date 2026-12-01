@@ -1,4 +1,5 @@
 using Eden.Data.World.Combat;
+using Eden.Data.World.Fittings;
 using Eden.Data.World.Repair;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Repair;
@@ -74,18 +75,35 @@ internal sealed partial class PilotHealthStore
         {
             return new(current.Remaining, 0);
         }
-        var result = CombatDamage.Apply(
-            current.Remaining,
-            bypassResistances ? CombatDamage.WithoutResistances(defense) : defense,
-            damage,
-            shipId,
-            now
-        );
+        var appliedDefense = bypassResistances ? CombatDamage.WithoutResistances(defense) : defense;
+        var reactive = (world as EconomyTransaction)?.ActiveReactiveHardener(shipId, now);
+        var result = reactive is null
+            ? CombatDamage.Apply(current.Remaining, appliedDefense, damage, shipId, now)
+            : ApplyReactive(reactive);
         var saved = world.Set<ShipHealthState>().Find(shipId) ?? world.Set<ShipHealthState>().Add(new() { ShipId = shipId }).Entity;
         saved.ShieldCharge = result.Remaining.Shield;
         saved.ArmorDamage = defense.Armor - result.Remaining.Armor;
         saved.StructureDamage = defense.Structure - result.Remaining.Structure;
         saved.UpdatedAt = Math.Max(now, saved.UpdatedAt);
         return result;
+
+        DamageResult ApplyReactive(ActiveFittedModule module)
+        {
+            var hit = CombatDamage.ApplyWithArmorDamage(current.Remaining, appliedDefense, damage, shipId, now, out var absorbed);
+            if (absorbed.Total > 0 && module.Reactive is { } state)
+            {
+                var received = state.Received;
+                module.Reactive = state with
+                {
+                    Received = new(
+                        received.Em + absorbed.Em,
+                        received.Explosive + absorbed.Explosive,
+                        received.Kinetic + absorbed.Kinetic,
+                        received.Thermal + absorbed.Thermal
+                    ),
+                };
+            }
+            return hit;
+        }
     }
 }

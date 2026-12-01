@@ -67,6 +67,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Abyssal Deadspace
 
+- [Per-item mutation coverage](protocol/abyssal.md#per-item-mutation-coverage)
 - [Cooperative admission and exact trace expiry](protocol/abyssal.md#cooperative-admission-and-exact-trace-expiry)
 
 ### Agent missions and research
@@ -485,6 +486,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Anomaly asteroid rotation crash, November 11, 2026](protocol/combat.md#anomaly-asteroid-rotation-crash--november-11-2026)
 - [Combat-site layout corrections, November 9, 2026](protocol/combat.md#combat-site-layout-corrections--november-9-2026)
 - [Advanced weapons, November 12, 2026](protocol/combat.md#advanced-weapons-november-12-2026)
+- [Breacher application status](protocol/combat.md#breacher-application-status)
 - [Smartbombs, November 12, 2026](protocol/combat.md#smartbombs-november-12-2026)
 - [CONCORD overview color during attacks, November 9, 2026](protocol/combat.md#concord-overview-color-during-attacks--november-9-2026)
 - [CONCORD criminal response, November 9, 2026](protocol/combat.md#concord-criminal-response--november-9-2026)
@@ -676,6 +678,9 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Fitting and module families
 
+- [Tactical ship modes](protocol/fitting.md#tactical-ship-modes)
+- [Strategic cruiser subsystems](protocol/fitting.md#strategic-cruiser-subsystems)
+- [Capital propulsion and Abyssal siege](protocol/fitting.md#capital-propulsion-and-abyssal-siege)
 - [Fitting workflow audit](protocol/fitting.md#fitting-workflow-audit)
 - [Capacitor booster cycle and reload HUD](protocol/fitting.md#capacitor-booster-cycle-and-reload-hud)
 - [Remote fit preview and fitting receipts](protocol/fitting.md#remote-fit-preview-and-fitting-receipts)
@@ -685,6 +690,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Strip fitting from a docked ship](protocol/fitting.md#strip-fitting-from-a-docked-ship)
 - [Festival and Display Launchers](protocol/combat.md#festival-and-display-launchers)
 - [Capital Flex Armor and Shield Hardeners](protocol/fitting.md#capital-flex-armor-and-shield-hardeners)
+- [Reactive armor hardeners](protocol/fitting.md#reactive-armor-hardeners)
 - [Dragging loaded charges between fitting slots](protocol/fitting.md#dragging-loaded-charges-between-fitting-slots)
 - [Module online state in space](protocol/fitting.md#module-online-state-in-space)
 - [Trained skills in fitting simulation](protocol/fitting.md#trained-skills-in-fitting-simulation)

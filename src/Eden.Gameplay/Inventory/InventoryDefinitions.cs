@@ -66,6 +66,8 @@ public enum InventoryFlag
     RigSlot1 = 93,
     RigSlot2 = 94,
     SubsystemSlot0 = 125,
+    SubsystemSlot1 = 126,
+    SubsystemSlot2 = 127,
     SubsystemSlot3 = 128,
     FuelBay = 133,
     GeneralMiningHold = 134,
@@ -251,6 +253,7 @@ public enum DogmaEffect
     CapacitorCapacityMultiply = 58,
     ActiveShieldResistance = 5230,
     ActiveArmorResistance = 5231,
+    AdaptiveArmorHardener = 4928,
     LauncherFitted = 40,
     TurretFitted = 42,
     Microwarpdrive = 6730,
@@ -353,7 +356,10 @@ public static class InventoryDefinitions
 
     public static bool IsRigSlot(int flag) => flag is >= (int)InventoryFlag.RigSlot0 and <= (int)InventoryFlag.RigSlot2;
 
-    public static bool IsFittedSlot(int flag) => IsLowSlot(flag) || IsHighSlot(flag) || IsMediumSlot(flag) || IsRigSlot(flag);
+    public static bool IsSubsystemSlot(int flag) => flag is >= (int)InventoryFlag.SubsystemSlot0 and <= (int)InventoryFlag.SubsystemSlot3;
+
+    public static bool IsFittedSlot(int flag) =>
+        IsLowSlot(flag) || IsHighSlot(flag) || IsMediumSlot(flag) || IsRigSlot(flag) || IsSubsystemSlot(flag);
 
     public static readonly (DogmaAttributeId Skill, DogmaAttributeId Level)[] RequiredSkills =
     [

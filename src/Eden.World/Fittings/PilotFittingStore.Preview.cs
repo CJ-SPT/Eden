@@ -2,6 +2,7 @@ using Eden.Data.World.Inventory;
 using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Ships;
 using Eden.World.Catalog;
 using Eden.World.Runtime.Economy;
 
@@ -37,15 +38,20 @@ internal sealed partial class PilotFittingStore
                         FlagId = slot.FlagId,
                         Quantity = 1,
                         Singleton = true,
-                        Online = !InventoryDefinitions.IsRigSlot(slot.FlagId) && kit.OnlineSlots.Contains(slot.FlagId),
+                        Online =
+                            !InventoryDefinitions.IsRigSlot(slot.FlagId)
+                            && !InventoryDefinitions.IsSubsystemSlot(slot.FlagId)
+                            && kit.OnlineSlots.Contains(slot.FlagId),
                     }
             )
             .ToArray();
 
         try
         {
-            var definitions = modules.Select(module => FittingCatalog.Definition(catalog, module.TypeId)).ToArray();
-            if (definitions.Any(definition => definition is null))
+            if (
+                SubsystemFitting.IsStrategicCruiser(catalog, ship)
+                && modules.Count(module => InventoryDefinitions.IsSubsystemSlot(module.FlagId)) != StrategicCruiserRules.RequiredSubsystems
+            )
             {
                 return false;
             }
@@ -55,10 +61,17 @@ internal sealed partial class PilotFittingStore
             var hull = calculation.Graph.Attributes(ship.Id);
             var capacity = HullFittingCapacity.Read(hull);
             double calibrationUsed = 0;
-            for (int index = 0; index < modules.Length; index++)
+            foreach (var module in modules)
             {
-                var module = modules[index];
-                var definition = definitions[index]!;
+                if (InventoryDefinitions.IsSubsystemSlot(module.FlagId))
+                {
+                    continue;
+                }
+                var definition = FittingCatalog.Definition(catalog, module.TypeId);
+                if (definition is null)
+                {
+                    return false;
+                }
                 CheckHull(catalog, module.TypeId, ship.TypeId);
                 if (module.FlagId < definition.FirstFlag || module.FlagId >= definition.FirstFlag + capacity.Slots(definition.Rack))
                 {

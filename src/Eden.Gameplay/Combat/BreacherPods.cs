@@ -2,9 +2,21 @@ namespace Eden.Gameplay.Combat;
 
 public sealed record BreacherPayload(double DurationMilliseconds, double MaximumDamage, double MaximumPercent, long? AttachedAt = null)
 {
+    public bool Applying { get; init; }
+
     public double Damage(HullDefense defense, double resistance = 1) =>
         Math.Min(MaximumDamage, (defense.Shield + defense.Armor + defense.Structure) * MaximumPercent / 100) * resistance;
 }
+
+public sealed record BreacherApplication(
+    long AttackerId,
+    long TargetId,
+    int LauncherTypeId,
+    long ExpiresAt,
+    double MaximumDamage,
+    double MaximumPercent,
+    bool Applying
+);
 
 public enum BreacherSkill
 {

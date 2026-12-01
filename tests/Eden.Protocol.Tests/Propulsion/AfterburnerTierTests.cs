@@ -62,7 +62,7 @@ public sealed class AfterburnerTierTests
     }
 
     [Fact]
-    public void AllSixtyFourUnrestrictedStaticProfilesUseTheirOwnValidMassAndThrust()
+    public void StaticAfterburnerProfilesUseTheirOwnValidMassAndThrust()
     {
         using Fixture f = new();
         PassiveCatalogFixture.LoadActiveTiers(f.CatalogPath);
@@ -75,7 +75,7 @@ public sealed class AfterburnerTierTests
             .ToArray();
         var supported = types.Where(type => AfterburnerCatalog.Supported(catalog, type.Id, type.GroupId)).ToArray();
         Assert.Equal(74, types.Length);
-        Assert.Equal(64, supported.Length);
+        Assert.Equal(70, supported.Length);
         var basis = f.Db.Store.FindPilot(1000001)!.Flight;
         Assert.All(
             supported,

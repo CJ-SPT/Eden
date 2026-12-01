@@ -4,7 +4,10 @@ using Eden.Data.World.Inventory;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Flight;
+using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Ships;
 using Eden.World.Catalog;
+using Eden.World.Flight;
 using Eden.World.Runtime.Economy;
 
 namespace Eden.World.Docking;
@@ -47,7 +50,7 @@ internal static class VacantShipMotion
                 VelocityZ = departure.Velocity.Z,
             }
         );
-        return CreateContact(catalog, ship, departure.Position, departure.Velocity);
+        return CreateContact(world, catalog, ship, departure.Position, departure.Velocity);
     }
 
     internal static VacantShipAnchor[] ReadSystem(WorldAction world, CatalogDbContext catalog, int system) =>
@@ -65,6 +68,7 @@ internal static class VacantShipMotion
         && !world.Filter<Pilot>(pilot => pilot.ActiveShipId == vacant.ShipId).Any()
             ? new(
                 CreateContact(
+                    world,
                     catalog,
                     ship,
                     new(position.X, position.Y, position.Z),
@@ -74,7 +78,13 @@ internal static class VacantShipMotion
             )
             : null;
 
-    internal static VacantShipContact CreateContact(CatalogDbContext catalog, Ship ship, SpacePosition position, SpacePosition velocity)
+    private static VacantShipContact CreateContact(
+        WorldAction world,
+        CatalogDbContext catalog,
+        Ship ship,
+        SpacePosition position,
+        SpacePosition velocity
+    )
     {
         var type = catalog.RequireItem(ship.TypeId);
         var attributes = catalog.FittingAttributes(ship.TypeId);
@@ -87,7 +97,28 @@ internal static class VacantShipMotion
             attributes.GetValueOrDefault(DogmaAttributeId.BaseWarpSpeed)
                 * attributes.GetValueOrDefault(DogmaAttributeId.WarpSpeedMultiplier)
         );
-        return new(ship.Id, ship.TypeId, type.GroupId, type.CategoryId, ship.Name, position, velocity, flight, ship.OwnerId);
+        var stance = PilotTacticalStanceStore.Snapshot(world.Set<OwnedItem>(), ship);
+        var subsystems =
+            type.GroupId == (int)HullClass.StrategicCruiser
+                ? world
+                    .FittedItems(ship.OwnerId, ship.Id)
+                    .Where(item => InventoryDefinitions.IsSubsystemSlot(item.FlagId))
+                    .Select(item => new FittedSubsystem(item.Id, item.TypeId, item.FlagId))
+                    .ToArray()
+                : null;
+        return new(
+            ship.Id,
+            ship.TypeId,
+            type.GroupId,
+            type.CategoryId,
+            ship.Name,
+            position,
+            velocity,
+            flight,
+            ship.OwnerId,
+            stance,
+            subsystems
+        );
     }
 
     internal static CollisionMotion[] Prepare(

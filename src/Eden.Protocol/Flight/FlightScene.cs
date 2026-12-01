@@ -9,6 +9,7 @@ using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Loot;
 using Eden.Gameplay.Mining;
 using Eden.Gameplay.Propulsion;
+using Eden.Gameplay.Ships;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Targeting;
 using ZLinq;
@@ -67,6 +68,7 @@ internal sealed class FlightScene(
     private IReadOnlyList<StaticSpaceObject> _structures = [];
     private WreckContact[] _wrecks = [];
     private MissileContact[] _missiles = [];
+    private readonly Dictionary<long, BreacherApplication[]> _breacherApplications = [];
     private readonly Dictionary<long, MoonSurveyProbeBall> _moonSurveyProbes = [];
     private DoomsdayFieldContact[] _doomsdayFields = [];
 
@@ -138,6 +140,7 @@ internal sealed class FlightScene(
             update(new DestinyCommand.AttackIndicator(missile.SourceShipId, missile.Id, missile.TargetId, false));
         }
         _missiles = [];
+        _breacherApplications.Clear();
     }
 
     internal void LeaveSpace()
@@ -330,6 +333,38 @@ internal sealed class FlightScene(
             }
         }
         _missiles = current;
+        RefreshBreacherApplications(context);
+    }
+
+    private void RefreshBreacherApplications(FlightSceneContext context)
+    {
+        if (missiles is null || context.Observer is not null)
+        {
+            return;
+        }
+        long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+        var entries = missiles.BreacherApplications(context.Pilot.SystemId);
+        if (entries.Count == 0 && _breacherApplications.Count == 0)
+        {
+            return;
+        }
+        var applications = entries
+            .Where(entry => entry.ExpiresAt > now && (entry.TargetId == context.EntityId || entry.AttackerId == context.Pilot.PilotId))
+            .GroupBy(entry => entry.TargetId)
+            .ToDictionary(group => group.Key, group => group.ToArray());
+        foreach (long target in _breacherApplications.Keys.Except(applications.Keys).ToArray())
+        {
+            _breacherApplications.Remove(target);
+            update(new DestinyCommand.DotVictimUpdated(target, []));
+        }
+        foreach (var (target, current) in applications)
+        {
+            if (!_breacherApplications.TryGetValue(target, out var previous) || !previous.SequenceEqual(current))
+            {
+                _breacherApplications[target] = current;
+                update(new DestinyCommand.DotVictimUpdated(target, current));
+            }
+        }
     }
 
     internal StaticSpaceObject? FixedApproachTarget(long id)
@@ -945,6 +980,8 @@ internal sealed class FlightScene(
                 ),
             };
         send(new(stamp, new DestinyCommand.SetState(snapshot)));
+        _breacherApplications.Clear();
+        RefreshBreacherApplications(context);
         foreach (var body in visible)
         {
             ReplayAnchoring(body, now);
@@ -1135,11 +1172,13 @@ internal sealed class FlightScene(
             }
             if (
                 ship.DirtTime != previous.DirtTime
+                || ship.TacticalStance != previous.TacticalStance
                 || selfDestructChanged
                 || ship.Pilot.CorpId != previous.Pilot.CorpId
                 || ship.Pilot.AllianceId != previous.Pilot.AllianceId
                 || ship.Pilot.WarFaction != previous.Pilot.WarFaction
                 || !(ship.Compression ?? []).SequenceEqual(previous.Compression ?? [])
+                || ship.Pilot.ShipGroupId == (int)HullClass.StrategicCruiser && !(ship.Modules ?? []).SequenceEqual(previous.Modules ?? [])
             )
             {
                 update(new DestinyCommand.OnSlimItemChange(ship.Pilot.ShipId, new ShipSlimItem(ship)));

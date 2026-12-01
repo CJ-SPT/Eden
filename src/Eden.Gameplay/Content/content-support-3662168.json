@@ -91,6 +91,18 @@
         "types": []
       },
       {
+        "techLevel": 3,
+        "cohort": "StrategicCruiser",
+        "classes": [],
+        "types": [29984, 29986, 29988, 29990]
+      },
+      {
+        "techLevel": 3,
+        "cohort": "TacticalDestroyer",
+        "classes": [],
+        "types": [34317, 34562, 34828, 35683, 89808]
+      },
+      {
         "techLevel": 2,
         "cohort": "TechTwoSubcapital",
         "classes": [],

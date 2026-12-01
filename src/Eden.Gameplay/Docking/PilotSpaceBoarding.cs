@@ -1,6 +1,7 @@
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Insurance;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Ships;
 
 namespace Eden.Gameplay.Docking;
 
@@ -15,7 +16,9 @@ public sealed record VacantShipContact(
     SpacePosition Position,
     SpacePosition Velocity,
     FlightProperties Flight,
-    long OwnerId
+    long OwnerId,
+    TacticalStanceState? TacticalStance = null,
+    IReadOnlyList<FittedSubsystem>? Subsystems = null
 );
 
 public sealed record SpaceBoardingResult(

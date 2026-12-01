@@ -147,22 +147,17 @@ internal sealed class FleetHandler(
                 }
                 return PilotCallResult.None;
             }
-            if (
-                method == "AssembleShip"
-                && args is [List<object?> items]
-                && items.All(i => i is long)
-                && keywords?.GetValueOrDefault("subSystems") is null
-            )
+            if (method == "AssembleShip")
             {
-                object? nameValue = keywords?.GetValueOrDefault("name");
-                string? name =
-                    nameValue is null ? null
-                    : nameValue is string or byte[] ? BlueMarshal.Text(nameValue)
-                    : throw new InvalidDataException("Invalid ship name.");
-                var result = fleet.Assemble(context.Pilot.PilotId, items.Cast<long>().ToArray(), name);
+                var request = ShipAssemblyRequest.Read(args, keywords);
+                var result = fleet.Assemble(context.Pilot.PilotId, request.Items, request.Name, request.Subsystems);
                 foreach (var change in result.Changes)
                 {
                     InventoryChangesWire.NotifyItemChange(context, change);
+                }
+                if (request.Single)
+                {
+                    return result.ShipIds.Single();
                 }
                 return new BlueList<long>(result.ShipIds);
             }

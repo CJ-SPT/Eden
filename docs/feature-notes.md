@@ -708,10 +708,19 @@ target's ship and combat state intact. [Festival and Display Launchers](protocol
   [Module online state](protocol/fitting.md#module-online-state-in-space) ·
   [Fitting simulation](protocol/fitting.md#trained-skills-in-fitting-simulation) ·
   [Fitting records](protocol/fitting.md) · [World settings](world-configuration.md#fitting)
+- **Tech III fitting.** Assemble and refit strategic cruisers with four racial subsystems. Tactical destroyers and the
+  Anhinga can switch between defense, propulsion, and sharpshooter modes in flight.
+  [Strategic cruiser subsystems](protocol/fitting.md#strategic-cruiser-subsystems) ·
+  [Tactical ship modes](protocol/fitting.md#tactical-ship-modes)
+- **Abyssal equipment.** Roll compatible modules and drones in a personal hangar. The resulting item's damage,
+  defense, navigation, mining, or fitting attributes follow the item through inventory and deployment.
+  [Per-item mutation coverage](protocol/abyssal.md#per-item-mutation-coverage)
 - **Weapons and defense.** Use supported hybrid, projectile and energy turrets, missiles, drones, smartbombs, and local or remote
   repairs. Scripts, ammunition, crystals, skills and hull bonuses affect their supported equipment. Native overload controls
   apply paid heat and module damage. Nanite paste repairs supported module damage.
   [Weapon and module records](protocol/fitting.md) ·
+  [Reactive armor hardeners](protocol/fitting.md#reactive-armor-hardeners) ·
+  [Breacher application status](protocol/combat.md#breacher-application-status) ·
   [Overheating](protocol/fitting.md#complete-overheating-and-native-controls-november-8-2026)
 - **Marauders.** Bastion Module I and its faction variants stop propulsion and apply the catalog's weapon, repair and resistance
   modifiers during their 60-second cycles. The weapons timer continues for 60 seconds after the cycle ends.

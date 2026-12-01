@@ -135,6 +135,26 @@ public static class CombatDamage
         long targetId,
         long time,
         out DamageVector excess
+    ) => Apply(current, defense, incoming, targetId, time, false, out excess, out _);
+
+    public static DamageResult ApplyWithArmorDamage(
+        HullDamage current,
+        HullDefense defense,
+        DamageVector incoming,
+        long targetId,
+        long time,
+        out DamageVector armorDamage
+    ) => Apply(current, defense, incoming, targetId, time, true, out _, out armorDamage);
+
+    private static DamageResult Apply(
+        HullDamage current,
+        HullDefense defense,
+        DamageVector incoming,
+        long targetId,
+        long time,
+        bool measureArmor,
+        out DamageVector excess,
+        out DamageVector armorDamage
     )
     {
         if (
@@ -153,7 +173,8 @@ public static class CombatDamage
         }
         double applied = 0;
         var remaining = incoming;
-        double Layer(double health, double capacity, DamageVector resonance)
+        var absorbedArmor = DamageVector.None;
+        double Layer(double health, double capacity, DamageVector resonance, bool measure = false)
         {
             health = Math.Min(health, capacity);
             if (health <= 0)
@@ -167,10 +188,20 @@ public static class CombatDamage
                 return health;
             }
             double absorbed = Math.Min(health, damage);
+            double fraction = absorbed / damage;
             applied += absorbed;
+            if (measure)
+            {
+                absorbedArmor = new(
+                    remaining.Em * resonance.Em * fraction,
+                    remaining.Explosive * resonance.Explosive * fraction,
+                    remaining.Kinetic * resonance.Kinetic * fraction,
+                    remaining.Thermal * resonance.Thermal * fraction
+                );
+            }
             // Carry the unspent original damage mixture into the next layer. Do
             // not apply the previous layer's resistances to overflow a second time.
-            remaining = remaining.Scale(1 - absorbed / damage);
+            remaining = remaining.Scale(1 - fraction);
             return Math.Max(0, health - absorbed);
         }
         // The skill and catalog establish the threshold. Below it Eden uses the
@@ -197,9 +228,10 @@ public static class CombatDamage
                 remaining.Thermal + incoming.Thermal * bypass
             );
         }
-        double armor = Layer(current.Armor, defense.Armor, defense.ArmorResonance);
+        double armor = Layer(current.Armor, defense.Armor, defense.ArmorResonance, measureArmor);
         double structure = Layer(current.Structure, defense.Structure, defense.StructureResonance);
         excess = remaining;
+        armorDamage = absorbedArmor;
         return new(new(shield, armor, structure), applied);
     }
 }

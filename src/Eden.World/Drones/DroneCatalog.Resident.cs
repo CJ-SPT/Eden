@@ -1,4 +1,5 @@
 using Eden.Data.Catalog;
+using Eden.Data.World.Inventory;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Drones;
@@ -17,15 +18,30 @@ namespace Eden.World.Drones;
 
 internal static partial class DroneCatalog
 {
+    internal static DroneProfile Profile(WorldAction world, CatalogDbContext catalog, OwnedItem item) =>
+        MutationCatalog.IsResult(catalog, item.TypeId)
+            ? Profile(catalog, item.TypeId, MutaplasmidStore.Attributes(world, catalog, item.Id, item.TypeId))
+            : Profile(catalog, item.TypeId);
+
+    internal static DroneProfile Skilled(
+        WorldAction world,
+        CatalogDbContext catalog,
+        long pilotId,
+        OwnedItem item,
+        long? controller = null
+    ) => Skilled(world, catalog, pilotId, item.TypeId, controller, item.Id);
+
     internal static DroneProfile Skilled(
         WorldAction world,
         CatalogDbContext catalog,
         long pilotId,
         int typeId,
-        long? controllerShipId = null
+        long? controllerShipId = null,
+        long? itemId = null
     )
     {
-        var attributes = catalog.FittingAttributes(typeId);
+        bool dynamic = itemId is not null && MutationCatalog.IsResult(catalog, typeId);
+        var attributes = dynamic ? MutaplasmidStore.Attributes(world, catalog, itemId!.Value, typeId) : catalog.FittingAttributes(typeId);
         if (FighterDeckRules.StandupClass(attributes) is not null)
         {
             return Profile(catalog, typeId);
@@ -35,9 +51,9 @@ internal static partial class DroneCatalog
         long shipId = controllerShipId ?? pilot.ActiveShipId;
         if (shipId == 0)
         {
-            return DroneRules.ApplySkills(Profile(catalog, typeId), Skills(world, catalog, pilotId), required);
+            return DroneRules.ApplySkills(Profile(catalog, typeId, dynamic ? attributes : null), Skills(world, catalog, pilotId), required);
         }
-        var key = new FitCacheKey(pilotId, shipId, -typeId);
+        var key = new FitCacheKey(pilotId, shipId, dynamic ? itemId!.Value : -typeId);
         string? revision = world.FitRevision(pilotId);
         var fitted = world.CachedFit(key, revision);
         if (fitted is null)
@@ -50,7 +66,14 @@ internal static partial class DroneCatalog
             }
             else
             {
-                var calculation = FittingCalculation.Read(world, catalog, pilot, ship, typeId);
+                var calculation = FittingCalculation.Read(
+                    world,
+                    catalog,
+                    pilot,
+                    ship,
+                    typeId,
+                    ownerItemAttributes: dynamic ? attributes : null
+                );
                 fitted = calculation.Graph.Attributes(FittingCalculation.OwnerTargetId);
                 if (catalog.RequireItem(typeId).GroupId == UtilityDroneRules.MiningGroup)
                 {

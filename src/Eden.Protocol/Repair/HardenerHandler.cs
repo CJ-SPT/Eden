@@ -1,3 +1,4 @@
+using Eden.Gameplay.Combat;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Inventory;
@@ -94,7 +95,9 @@ internal sealed class HardenerHandler(TimeProvider clock, IPilotHardening harden
     {
         long started = clock.GetTimestamp();
         long now = Now();
-        var result = hardening.Activate(context.Pilot.PilotId, module, effect, now);
+        var result = previous is null
+            ? hardening.Activate(context.Pilot.PilotId, module, effect, now)
+            : hardening.Repeat(context.Pilot.PilotId, module, effect, now);
         Cycle cycle = new(context.Pilot.PilotId, context.Pilot.ShipId, result.Module, started, now, repeats);
         _cycles[module] = cycle;
         if (previous is null)
@@ -106,7 +109,7 @@ internal sealed class HardenerHandler(TimeProvider clock, IPilotHardening harden
             context.Flight.SetHardenerEffect(Contact(previous), false);
         }
         context.Flight.SetHardenerEffect(Contact(cycle), true);
-        NotifyAttributes(context, cycle, result.ShipAttributes, result.Capacitor);
+        NotifyAttributes(context, cycle, result.ShipAttributes, result.Capacitor, result.ArmorResonance);
     }
 
     private void Stop(PilotCallContext context, Cycle cycle)
@@ -115,14 +118,15 @@ internal sealed class HardenerHandler(TimeProvider clock, IPilotHardening harden
         _cycles.Remove(cycle.Module.ItemId);
         context.Flight.SetHardenerEffect(Contact(cycle), false);
         NotifyEffect(context, cycle, false);
-        NotifyAttributes(context, cycle, attributes);
+        NotifyAttributes(context, cycle, attributes, moduleResonance: cycle.Module.InitialArmorResonance);
     }
 
     private void NotifyAttributes(
         PilotCallContext context,
         Cycle cycle,
         IReadOnlyDictionary<DogmaAttributeId, double> attributes,
-        double? capacitor = null
+        double? capacitor = null,
+        DamageVector? moduleResonance = null
     )
     {
         List<ModuleAttributeChange> changes = ResistanceAttributes
@@ -132,6 +136,20 @@ internal sealed class HardenerHandler(TimeProvider clock, IPilotHardening harden
         if (capacitor is { } charge)
         {
             changes.Add(Change(DogmaAttributeId.CapacitorCharge, charge));
+        }
+        if (moduleResonance is { } resonance)
+        {
+            changes.AddRange(
+                ReactiveArmorHardenerRules
+                    .Attributes(resonance)
+                    .Select(value => new ModuleAttributeChange(
+                        cycle.PilotId,
+                        new DogmaItemKey.Item(cycle.Module.ItemId),
+                        value.Attribute,
+                        Now(),
+                        value.Resonance
+                    ))
+            );
         }
         if (changes.Count > 0)
         {
@@ -171,6 +189,7 @@ internal sealed class HardenerHandler(TimeProvider clock, IPilotHardening harden
         {
             HardenerWireDefinitions.ShieldEffectName => DogmaEffect.ActiveShieldResistance,
             HardenerWireDefinitions.ArmorEffectName => DogmaEffect.ActiveArmorResistance,
+            HardenerWireDefinitions.ReactiveArmorEffectName => DogmaEffect.AdaptiveArmorHardener,
             _ => null,
         };
         if (requested is null)

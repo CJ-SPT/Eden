@@ -23,12 +23,15 @@ namespace Eden.World.Repair;
 internal sealed class PilotHardenerStore(WorldDatabase database, TimeProvider clock) : IPilotHardening
 {
     public HardenerActivation Activate(long pilotId, long moduleId, DogmaEffect effect, long now) =>
-        Activate(pilotId, moduleId, effect, now, false);
+        Activate(pilotId, moduleId, effect, now, overloaded: false, repeat: false);
+
+    public HardenerActivation Repeat(long pilotId, long moduleId, DogmaEffect effect, long now) =>
+        Activate(pilotId, moduleId, effect, now, overloaded: false, repeat: true);
 
     internal HardenerActivation ActivateOverloaded(long pilotId, long moduleId, DogmaEffect effect, long now) =>
-        Activate(pilotId, moduleId, effect, now, true);
+        Activate(pilotId, moduleId, effect, now, overloaded: true, repeat: false);
 
-    private HardenerActivation Activate(long pilotId, long moduleId, DogmaEffect effect, long now, bool overloaded)
+    private HardenerActivation Activate(long pilotId, long moduleId, DogmaEffect effect, long now, bool overloaded, bool repeat)
     {
         using WorldActionScope transaction = new(database, new(pilots: [pilotId]));
         var world = transaction.World;
@@ -64,6 +67,18 @@ internal sealed class PilotHardenerStore(WorldDatabase database, TimeProvider cl
             }
             PilotFittingStore.CheckHull(catalog, module.TypeId, pilot.ActiveShip.TypeId);
         }
+        bool reactive = group == HardenerDefinitions.ReactiveArmorGroup;
+        if (reactive)
+        {
+            if (world is not EconomyTransaction resident)
+            {
+                throw new InvalidOperationException("Reactive armor hardeners require the resident world.");
+            }
+            if (resident.ActiveReactiveHardener(pilot.ActiveShipId, now) is { } other && other.ModuleId != moduleId)
+            {
+                throw new InvalidDataException("A reactive armor hardener is already active on this ship.");
+            }
+        }
         PilotSkillReader.CheckRequirements(world, catalog, pilotId, module.TypeId);
         NaniteRepairPersistence.RequireAvailable(world, catalog, module.Id, now);
         var calculation = overloaded
@@ -77,6 +92,13 @@ internal sealed class PilotHardenerStore(WorldDatabase database, TimeProvider cl
             calculation
         );
         var hardener = HardenerDefinitions.Define(moduleId, module.TypeId, group, attributes);
+        if (reactive)
+        {
+            hardener = hardener with
+            {
+                InitialArmorResonance = ReactiveArmorHardenerRules.Resonances(PilotFittingStore.ReadAttributes(catalog, module.TypeId)),
+            };
+        }
         var cooldown = world.Set<ModuleCooldown>().Find(moduleId);
         if (cooldown is not null && now < cooldown.ReadyAt)
         {
@@ -94,7 +116,19 @@ internal sealed class PilotHardenerStore(WorldDatabase database, TimeProvider cl
         cooldown ??= world.Set<ModuleCooldown>().Add(new() { ModuleId = moduleId }).Entity;
         cooldown.Kind = ModuleCooldownKind.Cycle;
         cooldown.ReadyAt = checked(now + (long)Math.Ceiling(hardener.DurationMilliseconds * TimeSpan.TicksPerMillisecond));
-        active.ExpiresAt = overloaded ? cooldown.ReadyAt : 0;
+        active.ExpiresAt = overloaded || reactive ? cooldown.ReadyAt : 0;
+        if (hardener.InitialArmorResonance is { } initial)
+        {
+            var next =
+                repeat && active.Reactive is { } previous
+                    ? ReactiveArmorHardenerRules.Shift(
+                        previous.Resonance,
+                        previous.Received,
+                        attributes[DogmaAttributeId.ResistanceShiftAmount]
+                    )
+                    : initial;
+            active.Reactive = new(next, DamageVector.None, overloaded);
+        }
         var heat = calculation is null
             ? null
             : ShipHeatPersistence.BeginPaidCycle(world, catalog, calculation, moduleId, now, cooldown.ReadyAt);
@@ -105,7 +139,7 @@ internal sealed class PilotHardenerStore(WorldDatabase database, TimeProvider cl
         {
             WorldConnections.PublishHeat(world, pilotId, pilot.ActiveShipId, heat);
         }
-        return new(hardener, capacitor, updated);
+        return new(hardener, capacitor, updated, active.Reactive?.Resonance);
     }
 
     public IReadOnlyDictionary<DogmaAttributeId, double> Stop(long pilotId, long shipId, long moduleId)
@@ -121,7 +155,7 @@ internal sealed class PilotHardenerStore(WorldDatabase database, TimeProvider cl
         var active = world.Set<ActiveFittedModule>().SingleOrDefault(a => a.ModuleId == moduleId && a.ShipId == shipId);
         if (active is not null)
         {
-            if (active.ExpiresAt > 0)
+            if (active.ExpiresAt > 0 && (active.Reactive?.Overloaded ?? true))
             {
                 ShipHeatPersistence.CancelSource(world, pilotId, shipId, moduleId, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
             }
