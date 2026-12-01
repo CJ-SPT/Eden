@@ -60,7 +60,8 @@ public sealed record AreaWeaponFlight(
     HullDamage? Health = null,
     bool Active = false,
     SpacePosition? EndPoint = null,
-    double SourceRadius = 0
+    double SourceRadius = 0,
+    Eden.Gameplay.Characters.CombatParty? Attacker = null
 )
 {
     public SpacePosition Position(long now) =>

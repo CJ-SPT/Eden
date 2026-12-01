@@ -143,7 +143,11 @@ public sealed partial class StandupFighterTests
         Assert.IsType<PilotCallResult.Success>(Call("fighterMgr", "RecallFightersToTubes", [new object?[] { squadron.SquadronId }]));
         Assert.Equal(DroneActivity.ReturningToBay, Contact().Activity);
         Tick();
-        Assert.Equal(squadron.SquadronId, Assert.Single(deck.Read(pilot.PilotId, structure.Id).Tubes).SquadronId);
+        var landed = Assert.Single(deck.Read(pilot.PilotId, structure.Id).Tubes);
+        Assert.Equal(squadron.SquadronId, landed.SquadronId);
+        Assert.Equal(new FighterRefuelCycle(fixture.Clock.Now, fixture.Clock.Now + TimeSpan.FromSeconds(5).Ticks), landed.Refuelling);
+        Assert.IsType<PilotCallResult.Failure>(Call("fighterMgr", "LaunchFightersFromTubes", [new object?[] { (long)tube }]));
+        fixture.Clock.AdvanceWallTime(TimeSpan.FromSeconds(5));
         Assert.IsType<PilotCallResult.Success>(Call("fighterMgr", "LaunchFightersFromTubes", [new object?[] { (long)tube }]));
         using (var action = world.Economy.Begin(new(systems: [pilot.SystemId])))
         {
@@ -215,6 +219,7 @@ public sealed partial class StandupFighterTests
         Assert.Same(PilotCallResult.None, Move(siren, InventoryFlag.FighterBay));
         Assert.Same(PilotCallResult.None, Move(extra, InventoryFlag.FighterBay));
         Assert.Same(PilotCallResult.None, Move(heavy, InventoryFlag.FighterBay));
+        Assert.IsType<PilotCallResult.Failure>(Call(inventory, "ListFighterBay", []));
         int tube = FighterDeckRules.FirstTube;
         Assert.False(Loaded(templar, tube));
         Assert.Same(PilotCallResult.None, Call("structureControl", "TakeControl", [structure.Id]));
@@ -227,6 +232,10 @@ public sealed partial class StandupFighterTests
         Assert.False(Loaded(extra, tube + 2));
         Assert.False(Loaded(heavy, tube + 2));
         Assert.False(Loaded(templar, tube + 3));
+        var bay = Assert.IsType<PilotCallResult.Success>(Call(inventory, "ListFighterBay", []));
+        var byFlag = Assert.IsType<PilotCallResult.Success>(Call(inventory, "List", [(long)InventoryFlag.FighterBay]));
+        Assert.Equal(BlueMarshal.Encode(byFlag.Reply), BlueMarshal.Encode(bay.Reply));
+        Assert.IsType<PilotCallResult.Failure>(Call(inventory, "ListFighterBay", [(long)InventoryFlag.Cargo]));
         var state = Assert
             .IsType<FighterDeckReply>(Assert.IsType<PilotCallResult.Success>(Call("fighterMgr", "GetFightersForShip", [])).Reply)
             .State;

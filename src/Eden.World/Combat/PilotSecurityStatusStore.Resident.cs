@@ -102,6 +102,7 @@ internal sealed partial class PilotSecurityStatusStore
             level,
             mutator
         );
+        reward = WithHullBonus(catalog, pilot.ActiveShip.TypeId, reward);
         double gain = SecurityStatusRules.Apply(current, reward).After - current;
         if (gain <= 0)
         {

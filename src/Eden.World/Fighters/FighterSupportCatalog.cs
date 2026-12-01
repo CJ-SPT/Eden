@@ -1,32 +1,36 @@
+using System.Globalization;
 using Eden.Data.Catalog;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Drones;
 using Eden.Gameplay.Inventory;
+using Eden.World.Catalog;
 
 namespace Eden.World.Fighters;
 
 internal static class FighterSupportCatalog
 {
     private const int SupportRole = 3;
-    private const int CenobiteOne = 37599;
-    private const int CenobiteTwo = 40568;
-    private const int ScarabOne = 40345;
-    private const int ScarabTwo = 40569;
-    private const int SirenOne = 40346;
-    private const int SirenTwo = 40570;
-    private const int DromiOne = 40347;
-    private const int DromiTwo = 40571;
-    private const int StandupSirenOne = 47037;
-    private const int StandupCenobiteOne = 47131;
-    private const int StandupScarabOne = 47132;
-    private const int StandupDromiOne = 47133;
-    private const int StandupCenobiteTwo = 47134;
-    private const int StandupScarabTwo = 47135;
-    private const int StandupSirenTwo = 47136;
-    private const int StandupDromiTwo = 47137;
+
+    private enum SupportAbility
+    {
+        Web = 2,
+        WarpDisruption = 10,
+        Neutralization = 11,
+        Jamming = 12,
+    }
+
+    private static readonly CatalogDefinition<SupportAbility?> s_ability = new(
+        "fighter-support-ability",
+        (catalog, type) =>
+            (SupportAbility?)
+                catalog
+                    .Read(CatalogData.Client.Fighterabilitiesbytype, type.ToString(CultureInfo.InvariantCulture))
+                    ?.AbilitySlot0?.AbilityID
+    );
 
     internal static DroneProfile Profile(
+        CatalogDbContext catalog,
         CatalogItemDefinition type,
         ClientTypes? source,
         IReadOnlyDictionary<DogmaAttributeId, double> values
@@ -42,29 +46,29 @@ internal static class FighterSupportCatalog
         {
             throw new InvalidDataException("Invalid support fighter catalog data.");
         }
-        var support = type.Id switch
+        var support = catalog.Definition(s_ability, type.Id) switch
         {
-            CenobiteOne or CenobiteTwo or StandupCenobiteOne or StandupCenobiteTwo => Active(
+            SupportAbility.Neutralization => Active(
                 UtilityDroneKind.Neutralizing,
                 DogmaAttributeId.FighterNeutralizeOptimal,
                 DogmaAttributeId.FighterNeutralizeDuration,
                 DogmaAttributeId.FighterNeutralizeAmount,
                 DogmaAttributeId.FighterNeutralizeFalloff
             ),
-            SirenOne or SirenTwo or StandupSirenOne or StandupSirenTwo => Active(
+            SupportAbility.WarpDisruption => Active(
                 UtilityDroneKind.WarpDisrupting,
                 DogmaAttributeId.FighterDisruptRange,
                 DogmaAttributeId.FighterDisruptDuration,
                 DogmaAttributeId.FighterDisruptStrength
             ),
-            DromiOne or DromiTwo or StandupDromiOne or StandupDromiTwo => Active(
+            SupportAbility.Web => Active(
                 UtilityDroneKind.Webifying,
                 DogmaAttributeId.FighterWebRange,
                 DogmaAttributeId.FighterWebDuration,
                 DogmaAttributeId.FighterWebStrength,
                 DogmaAttributeId.FighterWebFalloff
             ),
-            ScarabOne or ScarabTwo or StandupScarabOne or StandupScarabTwo => Jam(),
+            SupportAbility.Jamming => Jam(),
             _ => throw new InvalidDataException("Unsupported support fighter ability."),
         };
         float speed = (float)Positive(DogmaAttributeId.MaxVelocity);

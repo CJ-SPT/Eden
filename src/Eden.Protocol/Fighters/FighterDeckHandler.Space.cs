@@ -1,6 +1,9 @@
 using Eden.Gameplay.Drones;
 using Eden.Gameplay.Flight;
+using Eden.Gameplay.Inventory;
+using Eden.Protocol.Combat;
 using Eden.Protocol.Docking;
+using Eden.Protocol.Flight;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 
@@ -12,27 +15,17 @@ internal sealed partial class FighterDeckHandler
     private long _seenShip;
     private long Now => clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
 
-    internal bool MicroJumpDue(PilotCallContext context) =>
+    internal bool FighterMotionDue(PilotCallContext context) =>
         context.Selected
         && _seenShip == context.Pilot.ShipId
-        && _seen.Any(squadron => squadron.Mobility is { Destination: not null } jump && jump.EndsAt <= Now);
+        && _seen.Any(squadron =>
+            squadron.RecallWarpEndsAt <= Now || squadron.Mobility is { Destination: not null } jump && jump.EndsAt <= Now
+        );
 
     private PilotCallResult Command(PilotCallContext context, string method, object?[] args)
     {
         var flight = context.Flight;
         long? structure = context.ControlledStructureId;
-        if (
-            structure is not null
-            && method is not ("LaunchFightersFromTubes" or "RecallFightersToTubes")
-            && !(
-                method is "CmdActivateAbilitySlots" or "CmdDeactivateAbilitySlots"
-                && args.Length >= 2
-                && Equals(args[1], (long)FighterMobilityRules.Slot)
-            )
-        )
-        {
-            return PilotCallResult.Unsupported;
-        }
         if (structure is null && (!flight.CanTarget || flight.PreparingWarp || flight.MicroJumpSpooling))
         {
             return new PilotCallResult.Failure("Use fighter commands from your active ship outside warp.");
@@ -64,19 +57,13 @@ internal sealed partial class FighterDeckHandler
                 return new BlueMap<long, object?>(recall.ToDictionary(id => id, _ => (object?)null));
             case ("CmdActivateAbilitySlots", [var fighters, 0L, long target]):
                 var attacking = ReadSelection(fighters);
-                targeting.Advance(context);
-                HashSet<long> locks = targeting.IsLocked(target) ? [target] : [];
-                orders.OrderFighters(pilot.PilotId, attacking, DroneOrder.Engage, target, locks, Now);
-                foreach (long id in attacking)
-                {
-                    context.NotificationsBeforeFlight.Add(new FighterAttackStarted(id, Now));
-                }
+                OrderAttack(context, attacking, target);
                 Advance(context);
                 flight.RefreshDrones();
                 return new BlueMap<long, object?>(attacking.ToDictionary(id => id, _ => (object?)null));
             case ("CmdDeactivateAbilitySlots", [var fighters, 0L]):
                 var stopping = ReadSelection(fighters);
-                orders.OrderFighters(pilot.PilotId, stopping, DroneOrder.Orbit, null, new HashSet<long>(), Now);
+                OrderAttack(context, stopping, null);
                 Advance(context);
                 flight.RefreshDrones();
                 return new BlueMap<long, object?>(stopping.ToDictionary(id => id, _ => (object?)null));
@@ -94,28 +81,48 @@ internal sealed partial class FighterDeckHandler
                 return new BlueMap<long, object?>(jumping.ToDictionary(id => id, _ => (object?)null));
             case ("CmdActivateAbilitySlots", [var fighters, (long)FighterDeckRules.SecondarySlot, long salvoTarget]):
                 var firing = ReadSelection(fighters);
-                targeting.Advance(context);
-                orders.SetSecondaryAbility(pilot.PilotId, pilot.ShipId, firing, salvoTarget, targeting.IsLocked(salvoTarget), Now);
+                SetSecondaryAbility(context, firing, salvoTarget);
                 Advance(context);
                 flight.RefreshDrones();
                 return new BlueMap<long, object?>(firing.ToDictionary(id => id, _ => (object?)null));
             case ("CmdActivateAbilitySlots", [var fighters, (long)FighterDeckRules.SecondarySlot, var aim]):
                 var bombing = ReadSelection(fighters);
-                orders.SetSecondaryAbility(pilot.PilotId, pilot.ShipId, bombing, null, false, Now, ReadPoint(aim));
+                SetSecondaryAbility(context, bombing, null, ReadPoint(aim));
                 Advance(context);
                 flight.RefreshMissiles();
                 return new BlueMap<long, object?>(bombing.ToDictionary(id => id, _ => (object?)null));
             case ("CmdDeactivateAbilitySlots", [var fighters, (long)FighterDeckRules.SecondarySlot]):
                 var ceasing = ReadSelection(fighters);
-                orders.SetSecondaryAbility(pilot.PilotId, pilot.ShipId, ceasing, null, false, Now);
+                SetSecondaryAbility(context, ceasing, null);
                 Advance(context);
                 return new BlueMap<long, object?>(ceasing.ToDictionary(id => id, _ => (object?)null));
-            case ("ExecuteMovementCommandOnFighters", [var fighters, var instruction, long home, _])
-                when BlueMarshal.Text(instruction) == "ORBIT" && home == pilot.ShipId:
-                orders.OrderFighters(pilot.PilotId, ReadSelection(fighters), DroneOrder.Orbit, null, new HashSet<long>(), Now);
+            case ("ExecuteMovementCommandOnFighters", [var fighters, var instruction, .. var destination]):
+                deck.Move(
+                    pilot.PilotId,
+                    structure ?? pilot.ShipId,
+                    ReadSelection(fighters),
+                    ReadMovement(instruction, destination),
+                    Now,
+                    context.StructureControl?.Token
+                );
                 Advance(context);
                 flight.RefreshDrones();
                 return PilotCallResult.None;
+            case ("CmdAbandonFighter", [long squadron]) when squadron > 0:
+                bool abandoned = deck.Abandon(pilot.PilotId, structure ?? pilot.ShipId, squadron, Now, context.StructureControl?.Token);
+                Advance(context);
+                flight.RefreshDrones();
+                return abandoned;
+            case ("CmdScoopAbandonedFighterFromSpace", [long squadron, long destination])
+                when structure is null && squadron > 0 && destination is >= int.MinValue and <= int.MaxValue:
+                if (deck.Recover(pilot.PilotId, pilot.ShipId, squadron, (InventoryFlag)destination, Now) is not { } recovered)
+                {
+                    return false;
+                }
+                InventoryChangesWire.NotifyItemChange(context, recovered, beforeFlight: true);
+                SafeLogoffHandler.Cancel(context, SafeLogoffBlocker.CargoScooped);
+                flight.RefreshDrones();
+                return true;
             default:
                 return PilotCallResult.Unsupported;
         }
@@ -123,6 +130,60 @@ internal sealed partial class FighterDeckHandler
         flight.RefreshDrones();
         return BlueEmpty.Dictionary;
     }
+
+    private void OrderAttack(PilotCallContext context, IReadOnlyList<long> squadrons, long? target)
+    {
+        long now = Now;
+        if (context.StructureControl?.Token is { } token)
+        {
+            var started = RequireStandupCombat().OrderAttack(token, squadrons, target, now);
+            foreach (var activation in started)
+            {
+                context.NotificationsBeforeFlight.Add(
+                    new FighterAttackStarted(activation.SquadronId, now, activation.DurationMilliseconds)
+                );
+            }
+            return;
+        }
+        if (target is not null)
+        {
+            targeting.Advance(context);
+        }
+        HashSet<long> locks = target is long id && targeting.IsLocked(id) ? [id] : [];
+        orders.OrderFighters(context.Pilot.PilotId, squadrons, target is null ? DroneOrder.Orbit : DroneOrder.Engage, target, locks, now);
+        if (target is not null)
+        {
+            foreach (long squadron in squadrons)
+            {
+                context.NotificationsBeforeFlight.Add(new FighterAttackStarted(squadron, now));
+            }
+        }
+    }
+
+    private void SetSecondaryAbility(PilotCallContext context, IReadOnlyList<long> squadrons, long? target, SpacePosition? point = null)
+    {
+        if (context.StructureControl?.Token is { } token)
+        {
+            RequireStandupCombat().SetSecondaryAbility(token, squadrons, target, Now, point);
+            return;
+        }
+        if (target is not null)
+        {
+            targeting.Advance(context);
+        }
+        orders.SetSecondaryAbility(
+            context.Pilot.PilotId,
+            context.Pilot.ShipId,
+            squadrons,
+            target,
+            target is long id && targeting.IsLocked(id),
+            Now,
+            point
+        );
+    }
+
+    private IStandupFighterCombat RequireStandupCombat() =>
+        standupCombat ?? throw new InvalidDataException("Structure fighter commands are unavailable.");
 
     private void SetMobility(PilotCallContext context, IReadOnlyList<long> squadrons, bool activate, SpacePosition? destination = null)
     {
@@ -151,10 +212,29 @@ internal sealed partial class FighterDeckHandler
         {
             _seen = [];
             _seenShip = 0;
+            UpdateRefuelling(context, 0, []);
             return;
         }
         var pilot = context.Pilot;
         long host = context.ControlledStructureId ?? pilot.ShipId;
+        if (context.StructureControl?.Token is { } token && standupCombat is not null)
+        {
+            var hits = standupCombat.TakeHits(token);
+            foreach (var hit in hits)
+            {
+                context.NotificationsBeforeFlight.Add(
+                    new DamageMessageNotification(
+                        new OutgoingCombatMessage(hit.Applied, CombatMessages.HitQuality(hit.Quality), hit.TargetId, hit.TypeId, hit.Damage)
+                    )
+                );
+                context.Flight.NotifyHealth(hit.Health);
+            }
+            if (hits.Count > 0)
+            {
+                context.Flight.RefreshNpcs();
+                context.Flight.RefreshWrecks();
+            }
+        }
         if (_seenShip != host)
         {
             _seen = [];
@@ -163,6 +243,7 @@ internal sealed partial class FighterDeckHandler
         var snapshot = deck.Read(pilot.PilotId, host);
         if (_seen.SequenceEqual(snapshot.Squadrons))
         {
+            UpdateRefuelling(context, host, snapshot.Tubes);
             return;
         }
         var present = snapshot.Squadrons.ToDictionary(squad => squad.SquadronId);
@@ -185,15 +266,26 @@ internal sealed partial class FighterDeckHandler
             {
                 context.NotificationsBeforeFlight.Add(new FighterSecondaryEnded(squad.SquadronId));
             }
+            if (squad.Sacrifice is not null && present.GetValueOrDefault(squad.SquadronId)?.Sacrifice is null)
+            {
+                context.NotificationsBeforeFlight.Add(new FighterSecondaryEnded(squad.SquadronId));
+            }
             if (!present.ContainsKey(squad.SquadronId))
             {
-                context.NotificationsBeforeFlight.Add(new FighterRemoved(squad));
                 var landed = snapshot.Tubes.SingleOrDefault(tube => tube.SquadronId == squad.SquadronId);
+                if (landed is not null)
+                {
+                    context.NotificationsBeforeFlight.Add(new FighterTubeStatus(squad.Flag, "LANDING"));
+                }
+                context.NotificationsBeforeFlight.Add(new FighterRemoved(squad));
                 if (landed is not null)
                 {
                     context.NotificationsBeforeFlight.Add(new FighterTubeContent(landed));
                 }
-                context.NotificationsBeforeFlight.Add(new FighterTubeStatus(squad.Flag, landed is null ? "EMPTY" : "READY"));
+                if (landed?.Refuelling is null)
+                {
+                    context.NotificationsBeforeFlight.Add(new FighterTubeStatus(squad.Flag, landed is null ? "EMPTY" : "READY"));
+                }
             }
         }
         foreach (var squad in snapshot.Squadrons)
@@ -219,6 +311,10 @@ internal sealed partial class FighterDeckHandler
             {
                 context.NotificationsBeforeFlight.Add(new FighterTackleStarted(squad.SquadronId, tackle));
             }
+            if (squad.Sacrifice is { } sacrifice && old?.Sacrifice != sacrifice)
+            {
+                context.NotificationsBeforeFlight.Add(new FighterSacrificeStarted(squad.SquadronId, sacrifice));
+            }
             if (old is null || (old.Activity == DroneActivity.ReturningToBay) != (squad.Activity == DroneActivity.ReturningToBay))
             {
                 context.NotificationsBeforeFlight.Add(
@@ -227,6 +323,7 @@ internal sealed partial class FighterDeckHandler
             }
         }
         _seen = snapshot.Squadrons.ToArray();
+        UpdateRefuelling(context, host, snapshot.Tubes);
     }
 
     private static long[] ReadSelection(object? value)
@@ -247,6 +344,35 @@ internal sealed partial class FighterDeckHandler
         }
         return selected;
     }
+
+    private static FighterMovement ReadMovement(object? instruction, object?[] args) =>
+        (BlueMarshal.Text(instruction), args) switch
+        {
+            ("STOP", []) => new(FighterMovementKind.Stop),
+            ("GOTO_POINT", [var point]) => new(FighterMovementKind.GoToPoint, Point: ReadMovementPoint(point)),
+            ("ORBIT", [long target, var distance]) => new(
+                FighterMovementKind.Orbit,
+                target,
+                ReadDistance(distance, FighterDeckRules.DefaultOrbitRange)
+            ),
+            ("FOLLOW", [long target, var distance]) => new(FighterMovementKind.Follow, target, ReadDistance(distance)),
+            _ => throw new InvalidDataException("Choose a valid fighter movement command."),
+        };
+
+    private static FighterMovementPoint ReadMovementPoint(object? raw)
+    {
+        var point = ReadPoint(raw);
+        return new(point.X, point.Y, point.Z);
+    }
+
+    private static double ReadDistance(object? raw, double defaultRange = 0) =>
+        raw switch
+        {
+            null => defaultRange,
+            double distance when double.IsFinite(distance) && distance >= 0 => distance,
+            long distance when distance >= 0 => distance,
+            _ => throw new InvalidDataException("Choose a nonnegative fighter movement distance."),
+        };
 
     private static SpacePosition ReadPoint(object? raw)
     {
@@ -279,9 +405,10 @@ internal sealed record FighterCountChanged(FighterInSpace Squadron) : PilotNotif
     public override object?[] Arguments => [Squadron.SquadronId, Squadron.Count];
 }
 
-internal sealed record FighterAttackStarted(long Squadron, long Start) : PilotNotification("OnFighterAbilitySlotActivated")
+internal sealed record FighterAttackStarted(long Squadron, long Start, int DurationMilliseconds = 5000)
+    : PilotNotification("OnFighterAbilitySlotActivated")
 {
-    public override object?[] Arguments => [Squadron, 0, null, Start, 5000, null];
+    public override object?[] Arguments => [Squadron, 0, null, Start, DurationMilliseconds, null];
 }
 
 internal sealed record FighterAttackEnded(long Squadron) : PilotNotification("OnFighterAbilitySlotDeactivated")
@@ -354,6 +481,20 @@ internal sealed record FighterSecondaryEnded(long Squadron) : PilotNotification(
 }
 
 internal sealed record FighterTackleStarted(long Squadron, FighterTackleCycle Cycle) : PilotNotification("OnFighterAbilitySlotActivated")
+{
+    public override object?[] Arguments =>
+        [
+            Squadron,
+            FighterDeckRules.SecondarySlot,
+            null,
+            Cycle.StartedAt,
+            (Cycle.EndsAt - Cycle.StartedAt) / TimeSpan.TicksPerMillisecond,
+            null,
+        ];
+}
+
+internal sealed record FighterSacrificeStarted(long Squadron, FighterSacrificeCycle Cycle)
+    : PilotNotification("OnFighterAbilitySlotActivated")
 {
     public override object?[] Arguments =>
         [

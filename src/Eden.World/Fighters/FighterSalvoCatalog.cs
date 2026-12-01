@@ -8,9 +8,11 @@ namespace Eden.World.Fighters;
 
 internal static class FighterSalvoCatalog
 {
-    // Build 3662168 abilities Torpedo Salvo and Heavy Rocket Salvo both use effect 6431.
-    private const int TorpedoSalvo = 19;
-    private const int HeavyRocketSalvo = 33;
+    // Build 3662168 racial torpedo salvos (18–21) and heavy rocket salvos (33–36) use effect 6431.
+    private const int FirstTorpedoSalvo = 18;
+    private const int LastTorpedoSalvo = 21;
+    private const int FirstHeavyRocketSalvo = 33;
+    private const int LastHeavyRocketSalvo = 36;
     private static readonly CatalogDefinition<Charges?> s_slots = new("fighter-salvo", Load);
 
     private sealed record Charges(int Count, double RearmMilliseconds);
@@ -21,7 +23,7 @@ internal static class FighterSalvoCatalog
         return
             slot
                 is {
-                    AbilityID: TorpedoSalvo or HeavyRocketSalvo,
+                    AbilityID: >= FirstTorpedoSalvo and <= LastTorpedoSalvo or >= FirstHeavyRocketSalvo and <= LastHeavyRocketSalvo,
                     Charges: { ChargeCount: > 0 and long count, RearmTimeSeconds: > 0 and double seconds }
                 }
             ? new(checked((int)count), seconds * 1000)

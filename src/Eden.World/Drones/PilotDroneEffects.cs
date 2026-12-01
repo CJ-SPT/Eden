@@ -5,12 +5,14 @@ using Eden.Data.World.Combat.Npcs;
 using Eden.Data.World.Drones;
 using Eden.Data.World.Fittings;
 using Eden.Data.World.Propulsion;
+using Eden.Data.World.Structures;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Drones;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Propulsion;
+using Eden.Gameplay.Structures;
 using Eden.World.Catalog;
 using Eden.World.Combat;
 using Eden.World.Combat.Npcs;
@@ -27,7 +29,8 @@ internal sealed partial class PilotDroneStore
         Pilot pilot,
         WorldDrone drone,
         DroneContact contact,
-        long now
+        long now,
+        SavedStructure? sourceStructure
     )
     {
         var profile = contact.Profile.Utility!;
@@ -62,7 +65,7 @@ internal sealed partial class PilotDroneStore
         AggressionDecision? decision = null;
         try
         {
-            if (victim is not null)
+            if (victim is not null && sourceStructure is null)
             {
                 decision = CrimewatchPersistence.CheckPlayer(world, catalog, pilot, victim, drone.SystemId!.Value, now);
             }
@@ -107,6 +110,7 @@ internal sealed partial class PilotDroneStore
                 {
                     ModuleId = drone.ItemId,
                     PilotId = pilot.Id,
+                    // The persistence key is the gunner's hull. Visual and lock effects originate at the squadron.
                     SourceShipId = pilot.ActiveShipId,
                     SystemId = drone.SystemId!.Value,
                     TargetId = drone.TargetId,
@@ -123,7 +127,8 @@ internal sealed partial class PilotDroneStore
                 {
                     ModuleId = drone.ItemId,
                     PilotId = pilot.Id,
-                    SourceShipId = pilot.ActiveShipId,
+                    SourceShipId = sourceStructure is null ? drone.ControllerShipId : null,
+                    SourceStructureId = sourceStructure?.Id,
                     TypeId = contact.Profile.TypeId,
                     SystemId = drone.SystemId!.Value,
                     TargetId = drone.TargetId,
@@ -154,7 +159,11 @@ internal sealed partial class PilotDroneStore
             energy.UpdatedAt = now;
             world.AfterCommit(() => capacitorEvents.Publish(new(victim!.Id, victim.ActiveShipId)));
         }
-        if (validNpc)
+        if (sourceStructure is not null)
+        {
+            StandupAggression(world, catalog, pilot, sourceStructure, drone.TargetId, victim, validNpc ? npc : null, now, end);
+        }
+        else if (validNpc)
         {
             CrimewatchPersistence.Npc(world, pilot.Id, drone.SystemId!.Value, end);
             NpcHostility.Record(world, catalog, npc!, pilot.ActiveShipId, now);
@@ -176,4 +185,18 @@ internal sealed partial class PilotDroneStore
         && drone.SystemId == system
         && drone.TargetId == target
         && drone.Activity == DroneActivity.Fighting;
+
+    internal static bool ActiveStandupEffect(
+        WorldAction world,
+        long droneId,
+        long structure,
+        long target,
+        int system,
+        long expires,
+        long now
+    ) =>
+        world.Set<SavedStructure>().Find(structure) is { } source
+        && StructureTargetingRules.Active(source.HasCore, source.State)
+        && world.TargetLocks?.Contains(structure, target) == true
+        && ActiveEffect(world, droneId, structure, target, system, expires, now);
 }

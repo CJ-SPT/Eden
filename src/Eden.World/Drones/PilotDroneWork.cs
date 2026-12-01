@@ -309,7 +309,8 @@ internal sealed partial class PilotDroneStore
         double controlRange,
         long now,
         int stamp,
-        List<InventoryChange> changes
+        List<InventoryChange> changes,
+        Eden.Data.World.Structures.SavedStructure? sourceStructure = null
     )
     {
         var profile = contact.Profile.Utility!;
@@ -317,7 +318,7 @@ internal sealed partial class PilotDroneStore
         {
             if (drone.Activity == DroneActivity.Fighting)
             {
-                AdvanceOffensiveWork(world, catalog, pilot, drone, contact, now);
+                AdvanceOffensiveWork(world, catalog, pilot, drone, contact, now, sourceStructure);
             }
             else
             {

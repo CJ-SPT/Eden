@@ -130,6 +130,7 @@ internal sealed class SmartbombStore(
             if (
                 world.Set<WorldDrone>().Find(id) is not { } row
                 || row.SystemId != system
+                || PilotDroneStore.IsRecallWarping(row)
                 || world.Set<OwnedItem>().Find(id) is not { } droneItem
                 || !Near(new(row.X, row.Y, row.Z), catalog.RequireItem(droneItem.TypeId).Radius ?? 0)
             )

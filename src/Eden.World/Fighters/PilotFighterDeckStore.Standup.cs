@@ -38,7 +38,7 @@ internal sealed partial class PilotFighterDeckStore
             return new([], []);
         }
         return new(
-            TubeItems(world, structure.CorporationId, structureId).OrderBy(item => item.FlagId).Select(Tube).ToArray(),
+            ReadTubes(world, structure.CorporationId, structureId),
             Deployed(world, pilotId, structureId, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc()).ToArray()
         );
     }

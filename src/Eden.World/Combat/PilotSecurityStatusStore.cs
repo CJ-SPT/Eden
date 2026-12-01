@@ -108,6 +108,8 @@ internal sealed partial class PilotSecurityStatusStore(WorldDatabase database, T
             level,
             mutator
         );
+        var ship = pilot.ActiveShip ?? world.Ships.Find(pilot.ActiveShipId);
+        reward = WithHullBonus(catalog, ship?.TypeId, reward);
         double gain = SecurityStatusRules.Apply(current, reward).After - current;
         if (gain <= 0)
         {
@@ -130,6 +132,15 @@ internal sealed partial class PilotSecurityStatusStore(WorldDatabase database, T
         pending.CorporationId = npc.CorporationId;
         pending.Fraction = reward.Fraction;
         pending.Maximum = reward.Maximum;
+    }
+
+    private static SecurityReward WithHullBonus(CatalogDbContext catalog, int? hullType, SecurityReward reward)
+    {
+        // Pinned effect 6868 multiplies the character's Fast Talk percentage by the active hull's CONCORD role bonus.
+        double bonus = hullType is int type
+            ? catalog.FittingAttributes(type).GetValueOrDefault(DogmaAttributeId.ConcordSecurityGainPercent)
+            : 0;
+        return reward with { Fraction = reward.Fraction * (1 + bonus / SecurityStatusRules.Percent) };
     }
 
     private static bool Settle(WorldDbContext world, long pilotId, long now)

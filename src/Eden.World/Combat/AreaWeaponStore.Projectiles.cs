@@ -1,5 +1,6 @@
 using Eden.Data.World.Characters;
 using Eden.Data.World.Combat;
+using Eden.Gameplay.Characters;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Drones;
@@ -15,7 +16,7 @@ internal sealed partial class AreaWeaponStore
 {
     internal static void LaunchFighterBomb(
         WorldAction world,
-        Pilot pilot,
+        CombatParty party,
         DroneContact source,
         FighterBomb weapon,
         SpacePosition heading,
@@ -44,8 +45,8 @@ internal sealed partial class AreaWeaponStore
         var projectile = new SavedAreaWeapon
         {
             Id = world.Next("SavedAreaWeapon", AreaWeaponRules.FirstFlightId),
-            PilotId = pilot.Id,
-            SourceShipId = pilot.ActiveShipId,
+            PilotId = party.CharacterId!.Value,
+            SourceShipId = party.EntityId,
             ModuleId = source.Id,
             SystemId = system,
         };
@@ -59,11 +60,12 @@ internal sealed partial class AreaWeaponStore
                 source.Position,
                 now,
                 AreaWeaponRules.Deadline(now, bomb.Lifetime),
-                Health: bomb.Defense.Undamaged
+                Health: bomb.Defense.Undamaged,
+                Attacker: party
             )
         );
         world.Add(projectile);
-        var timer = CrimewatchPersistence.State(world, pilot.Id);
+        var timer = CrimewatchPersistence.State(world, projectile.PilotId);
         timer.SystemId = system;
         var timers = timer.Timers();
         timer.Apply(timers with { Weapons = CrimewatchRules.Extend(timers.Weapons, end, CrimewatchRules.WeaponsDuration) });

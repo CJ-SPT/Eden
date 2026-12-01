@@ -16,7 +16,12 @@ public sealed partial class WorldDbContext
 
     internal string? FitRevision(long pilotId)
     {
-        if (_residentFits is null || Database.CurrentTransaction is null || ChangeTracker.HasChanges())
+        if (
+            _residentFits is null
+            || Database.CurrentTransaction is null
+            || ChangeTracker.HasChanges()
+            || WorldConnections.HasChanges(this, "WorldPilotSecurity")
+        )
         {
             return null;
         }

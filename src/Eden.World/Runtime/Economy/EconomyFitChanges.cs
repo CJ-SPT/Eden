@@ -32,6 +32,7 @@ internal sealed partial class EconomyTransaction
         typeof(SavedBooster),
         typeof(SavedImplantState),
         typeof(Pilot),
+        typeof(SavedSecurityStatus),
         typeof(ActiveFittedModule),
         typeof(SavedMutatedItem),
         typeof(SavedModuleCondition),
@@ -238,6 +239,9 @@ internal sealed partial class EconomyTransaction
                     break;
                 case Pilot pilot:
                     pilots.Add(pilot.Id);
+                    break;
+                case SavedSecurityStatus status:
+                    pilots.Add(status.PilotId);
                     break;
                 case ActiveFittedModule active:
                     Ship(active.ShipId);

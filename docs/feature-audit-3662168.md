@@ -21,8 +21,9 @@ Subsequent updates revise the scores for
 [flight and navigation](#flight-and-navigation-update-december-1-2026),
 [inventory, docking, and assets](#inventory-docking-and-assets-update-december-1-2026),
 [Star Map, bookmarks, and Agency](#star-map-bookmarks-and-agency-update-december-1-2026),
-[combat, ship loss, and Crimewatch](#combat-ship-loss-and-crimewatch-update), and
-[Fitting and Dogma](#fitting-and-dogma-update-december-1-2026). The measured inventories and other scores refer
+[combat, ship loss, and Crimewatch](#combat-ship-loss-and-crimewatch-update),
+[Fitting and Dogma](#fitting-and-dogma-update-december-1-2026), and
+[Capitals and fighters](#capitals-and-fighters-update-december-1-2026). The measured inventories and other scores refer
 to the original audit revision.
 
 ## Pilot, ship, and combat
@@ -36,7 +37,7 @@ to the original audit revision.
 | Inventory, docking, and assets | **100%** | Hangars and specialized holds, stack transfers, assembly and confirmed repackaging, audited containers and anchoring, boarding and wreck custody, corporation and Upwell deliveries, asset search and valuation, and asset safety recovery. | Eden-hosted scope complete. [December 1 validation](#inventory-docking-and-assets-update-december-1-2026) · [Inventory protocol](protocol/inventory.md) |
 | Fitting and Dogma | **100%** | Fitting budgets, skills and hull bonuses, modifier stacking, rigs, charges and weapon groups, saved fits and Multifit, heat and nanite repair, strategic cruiser subsystems, tactical ship modes, reactive hardeners, specialized weapons, and per-item module and drone mutations. | Eden-hosted scope complete. [December 1 validation and scope](#fitting-and-dogma-update-december-1-2026) · [Fitting](protocol/fitting.md) |
 | Combat, ship loss, and Crimewatch | **100%** | Targeting, turrets and missiles, drones, repairs and logistics, EWAR and tackle, launched and anchored interdiction, stasis webification probes, safety and aggression timers, native duels, kill rights, CONCORD squad reuse and sentries, ship and pod loss, insurance, escape bays, and kill reports. | Eden-hosted scope complete. [Validation and scope](#combat-ship-loss-and-crimewatch-update) · [Combat](protocol/combat.md) · [Interdiction](protocol/interdiction.md) |
-| Capitals and fighters | **80%** | Cynos, bridges and conduits, jump freighters, Black Ops, dread and FAX roles, carrier and supercarrier fighters, Titan weapons, Rorqual services, fleet hangars, refitting, maintenance bays, and clone vats. | Some specialist hull and fighter effects and parts of Standup fighter combat. Dedicated capital tests exercise roles outside the general equipment exporter's checks. [Capital logistics](protocol/capital-logistics.md) |
+| Capitals and fighters | **100%** | Cynos, bridges and conduits, jump freighters, Black Ops, dread and FAX roles, carrier and supercarrier fighters, Titan weapons, Rorqual services, fleet hangars, refitting, maintenance bays, clone vats, and the published ship and Standup fighter abilities and lifecycle. | Eden-hosted scope complete. [December 1 validation and scope](#capitals-and-fighters-update-december-1-2026) · [Capital logistics](protocol/capital-logistics.md) |
 
 ## Activities, PvE, and production
 
@@ -62,7 +63,7 @@ to the original audit revision.
 | Chat, mail, and social tools | **85%** | TLS XMPP Local, organization, private and help channels, persistent mail and mailing lists, contacts, watchlists, inboxes, calendars, notepad, and personal communication charges. | Persistent custom chat rooms, archives or offline chat, broader moderation, and paid mailing-list communications. [Social services](protocol/social.md) |
 | Fleets | **75%** | Hierarchy and invitations, Finder adverts and approval, roster, warp and regroup, target tags, watchlists, command bursts, and eligible shared loot and rewards. | Persistent fleets and adverts, reconnect grace, offline invitations, saved setups, and formations. [Fleet workflows](protocol/fleets.md) |
 | Corporations, alliances, and wars | **85%** | Recruitment, roles, titles, shares and votes, offices and impound, wallet and asset administration, alliance governance and billing, wars, War HQs, allies, reports, and persistent manual corporation goals. | Automatic goal contributions and payouts, freelance jobs, and some administrative controls. [Corporations](corporations.md) · [Alliances and wars](protocol/alliances.md) · [Corporation goals](protocol/compatibility.md) · [CCP project scope](https://support.eveonline.com/hc/en-us/articles/9583433729308-Corporation-Projects) |
-| Upwell structures | **80%** | Deployment, cores, fuel, access, docking and tether, repair, reinforcement and destruction, gunnery and Standup launch and recall, asset safety, industry, clone services, corporation offices, and deliveries. | Upwell markets, broader service profiles and ownership transfer, some Standup attack and area weapons, full anchoring restrictions, and legacy POS gameplay. [Structures](protocol/structures.md) · [Current profile editor](../src/Eden.Protocol/Structures/StructureHandler.cs) |
+| Upwell structures | **80%** | Deployment, cores, fuel, access, docking and tether, repair, reinforcement and destruction, gunnery and Standup fighter combat, asset safety, industry, clone services, corporation offices, and deliveries. | Upwell markets, broader service profiles and ownership transfer, some Standup area weapons, full anchoring restrictions, and legacy POS gameplay. [Structures](protocol/structures.md) · [Current profile editor](../src/Eden.Protocol/Structures/StructureHandler.cs) |
 | Nullsec sovereignty | **85%** | Hubs, paid Entosis, capture and command-node campaigns, ADM and capital systems, custody and dissolution, power, workforce and reagent upgrades, navigation infrastructure, and Skyhook owner harvesting. | Skyhook theft, transfer and broader combat workflow, plus full stability-generator effects. [Sovereignty](protocol/sovereignty.md) · [Skyhook tests](../tests/Eden.Protocol.Tests/Sovereignty/SovereigntyResourceBoundaryTests.cs) |
 
 ## Client features and emulator platform
@@ -518,3 +519,65 @@ Not performed; agent client testing is disabled.
 - Swap strategic cruiser subsystems at a mobile fitting service and inspect the ship from a second client.
 - Change tactical modes in flight and compare the HUD cooldown and observer ship model.
 - Apply a Breacher pod and compare pending, active, and expired status on both clients.
+
+## Capitals and fighters update, December 1, 2026
+
+This update uses client build **3662168** and Eden baseline `46cef363`. The score covers hosted capital travel,
+combat and shipboard services, including the 56 published capital and Black Ops hulls and the ship and Standup
+fighter decks. Market, blueprint and encounter supply continue to use the acquisition and production measures above.
+
+- **Specialist hulls.** Force auxiliaries use their drone bays and bandwidth. The Zirnitra pays its smartbomb capacitor
+  discount. Marshal and Python fitting bonuses follow committed security status, and the Marshal grants its security
+  gain bonus. Carrier racial modifiers apply to support fighter ability and orbit ranges. The installed-catalog exporter
+  classifies all 56 scoped hulls as complete. [Specialist hull traits](protocol/capital-logistics.md#specialist-capital-hull-traits)
+- **Published fighter abilities.** The pinned catalog has **53 ship** and **41 Standup** fighter profiles. The ability
+  check exercises every profile, including Navy support effects, all eight charged salvo variants, and both Shadows'
+  True Sacrifice. Standup attack and support effects use the structure's active control lease and locks. Damage and
+  squadron changes publish through the resident combat and fighter owners.
+  [Published fighter abilities](protocol/capital-logistics.md#published-fighter-abilities) ·
+  [Standup fighter combat](protocol/structures.md#standup-fighter-combat)
+- **Fighter lifecycle.** Native movement calls cover orbit, follow, stop and point targeting. Abandonment releases the
+  tube, and a nearby ship can recover the surviving stack. Long-range recall and refuelling retain their deadlines
+  across world reopening. An Upwell gunner can list the corporation's fighter bay from an empty launch tube.
+  [Movement, recovery, and refuelling](protocol/capital-logistics.md#fighter-movement-recovery-and-refuelling) ·
+  [Fighter bay menu](protocol/capital-logistics.md#ship-fighter-bay-menu)
+
+### Automated validation
+
+The installed catalog fingerprint was `45BBDCA5C79ECA0353BF05854CDE25042DA02CA3D4607C34BAFE10693C33B2EA`.
+The export admitted and marked complete all **56 of 56** scoped hulls. The expanded capital fixture reproduced
+byte-for-byte with SHA-256 `C4CED85DE700173C244C347A6AA58C2A1CE39F6A948AE6303C0FA47426CF8C40`. All ten traced
+`fighterMgr` pairs classified as handler candidates. [Hull exporter](../src/Eden.World/Fittings/ShipContentAudit.cs) ·
+[Fixture exporter](../tools/Export-CapitalTravelCatalog.py) · [Pinned client inventory](client-routes/README.md)
+
+The four exact movement, abandonment, published profiles and Standup stock checks passed in **13.32 seconds** after a
+**15.40-second** build. The three exact long-recall and refuelling checks passed in **15.14 seconds** after a
+**15.24-second** build. All **14** Standup cases passed in **30.39 seconds** after a **13.20-second** build.
+[Fighter command cases](../tests/Eden.Protocol.Tests/Flight/CapitalTravelTests.FighterCommands.cs) ·
+[Recall and scramble case](../tests/Eden.Protocol.Tests/Flight/CapitalTravelTests.FighterRecallWarp.cs) ·
+[Refuelling case](../tests/Eden.Protocol.Tests/Flight/CapitalTravelTests.FighterRefuelling.cs) ·
+[Standup combat cases](../tests/Eden.Protocol.Tests/Structures/StandupFighterTests.Combat.cs)
+
+The final solution build passed in **14.86 seconds** with zero warnings or errors. The combined affected filter passed
+**708 of 708** in **454.28 seconds** after a **1.54-second** feature build. It included the opt-in Standard market Rhea
+replay, which passed in **13.03 seconds** with the captured market snapshot. There were zero skips. The filter joined
+the following suffixes with `FullyQualifiedName~Eden.Protocol.Tests.`.
+
+| Area | Filter suffixes |
+| --- | --- |
+| Capital and structure workflows | `Flight.CapitalTravelTests.`, `Structures.StandupFighterTests.`, `Structures.StructureControlTests.`, `Structures.StructureTargetingTests.`, `Structures.StructureAttackTests.`, `Structures.StructureWeapon`, `Structures.StructurePointDefenseTests.`, `Propulsion.CapitalPropulsionMutationTests.` |
+| Drone, missile and EWAR dependencies | `Combat.ResidentDroneTests.`, `Combat.PilotDroneTests.`, `Combat.DroneRecoveryTests.`, `Combat.DroneDelegation`, `Combat.DroneSynchronizationTests.`, `Combat.UtilityDrone`, `Combat.PilotMissileTests.`, `Combat.PlayerEwar`, `Combat.AreaWeapon`, `Combat.SmartbombTests.` |
+| Fitting and persistence | `Combat.FittingSnapshotTests.`, `Persistence.SecurityStatus`, `Persistence.ShipContentCoverageTests.`, `Persistence.WorldMigrationTests.`, `PilotSessions.SecurityStatusServiceTests.` |
+
+The catalog, formatting-policy and client route Python suites passed **9**, **9** and **20** cases. `Format.ps1 -Check`
+passed across **3,622** files in a tracked-source snapshot in **39.06 seconds**. The workspace also contains archived
+package XML under `.artifacts`. Documentation links, anchors and `git diff --check` passed.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+- Recall a distant fighter and inspect its warp, landing and refuelling from the carrier.
+- Use Standup attacks from an Upwell structure and compare the gunner's and observer's updates.

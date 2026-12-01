@@ -291,7 +291,7 @@ internal sealed partial class FlightSession(
         return new(
             space.SmartbombShips(Pilot),
             VisibleNpcs.Where(npc => npc.Warp is null).Select(npc => npc.Id).ToArray(),
-            VisibleDrones.Select(drone => drone.Id).ToArray(),
+            VisibleDrones.Where(drone => drone.RecallWarp is null).Select(drone => drone.Id).ToArray(),
             VisibleMissiles.Select(missile => missile.Id).ToArray(),
             Scene.Objects
         );
@@ -305,7 +305,7 @@ internal sealed partial class FlightSession(
             WeaponActivation.Vorton,
             Ships: space.SmartbombShips(Pilot, includeCloaked: false),
             Npcs: VisibleNpcs.Where(npc => npc.Warp is null).Select(npc => npc.Id).ToArray(),
-            Drones: VisibleDrones.Select(drone => drone.Id).ToArray()
+            Drones: VisibleDrones.Where(drone => drone.RecallWarp is null).Select(drone => drone.Id).ToArray()
         );
     }
 

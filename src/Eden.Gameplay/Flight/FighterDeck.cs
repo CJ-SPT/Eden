@@ -13,15 +13,37 @@ public enum FighterClass
     Heavy,
 }
 
-public sealed record FighterTube(int Flag, long SquadronId, int TypeId, int Count);
+public enum FighterMovementKind
+{
+    Stop,
+    Orbit,
+    Follow,
+    GoToPoint,
+}
+
+public sealed record FighterMovementPoint(double X, double Y, double Z)
+{
+    public SpacePosition Position() => new(X, Y, Z);
+}
+
+public sealed record FighterMovement(FighterMovementKind Kind, long TargetId = 0, double Range = 0, FighterMovementPoint? Point = null);
+
+public sealed record FighterRefuelCycle(long StartedAt, long EndsAt);
+
+public sealed record FighterTube(int Flag, long SquadronId, int TypeId, int Count)
+{
+    public FighterRefuelCycle? Refuelling { get; init; }
+}
 
 public sealed record FighterInSpace(int Flag, long SquadronId, int TypeId, int Count, DroneActivity Activity)
 {
+    public long? RecallWarpEndsAt { get; init; }
     public FighterMobilityCycle? Mobility { get; init; }
     public bool MobilityActive { get; init; }
     public FighterSalvoCycle? Salvo { get; init; }
     public bool SalvoActive { get; init; }
     public FighterTackleCycle? Tackle { get; init; }
+    public FighterSacrificeCycle? Sacrifice { get; init; }
 }
 
 public sealed record FighterDeckSnapshot(IReadOnlyList<FighterTube> Tubes, IReadOnlyList<FighterInSpace> Squadrons);
@@ -36,6 +58,9 @@ public interface IPilotFighterDeck
     IReadOnlyList<FighterLaunch> Launch(long pilotId, long shipId, IReadOnlyList<int> flags, long now);
     FighterTubeChange Load(long pilotId, long shipId, long stackId, int flag);
     FighterTubeChange Unload(long pilotId, long shipId, int flag);
+    void Move(long pilotId, long hostId, IReadOnlyList<long> squadrons, FighterMovement movement, long now, StructureControlToken? token);
+    bool Abandon(long pilotId, long hostId, long squadron, long now, StructureControlToken? token);
+    InventoryChange? Recover(long pilotId, long shipId, long squadron, InventoryFlag hold, long now);
     void SetMobility(long pilotId, long shipId, IReadOnlyList<long> squadrons, bool activate, long now, SpacePosition? destination = null);
 }
 
@@ -76,12 +101,37 @@ public interface IStandupFighterFlight
     void AdvanceReturns(long now);
 }
 
+public interface IStandupFighterCombat
+{
+    IReadOnlyList<FighterPrimaryActivation> OrderAttack(
+        StructureControlToken token,
+        IReadOnlyList<long> squadrons,
+        long? targetId,
+        long now
+    );
+    void SetSecondaryAbility(
+        StructureControlToken token,
+        IReadOnlyList<long> squadrons,
+        long? targetId,
+        long now,
+        SpacePosition? point = null
+    );
+    void AdvanceCombat(long now);
+    IReadOnlyList<DroneHit> TakeHits(StructureControlToken token);
+}
+
+public sealed record FighterPrimaryActivation(long SquadronId, int DurationMilliseconds);
+
 public static class FighterDeckRules
 {
     // Build 3662168 inventory flags, from the client inventory constants.
     public const int FirstTube = 159;
     public const int MaximumTubes = 5;
     public const int SecondarySlot = 2;
+    public const double DefaultOrbitRange = 1_500;
+
+    // EVE.js fighterRuntime.js uses 5 km between the surfaces for recovery.
+    public const double RecoveryRange = 5_000;
     public const int Caiman = 45647;
     public const int Komodo = 45649;
 
@@ -106,8 +156,13 @@ public static class FighterDeckRules
                 is DogmaAttributeId.ShieldCapacity
                     or DogmaAttributeId.MaxVelocity
                     or DogmaAttributeId.FighterNeutralizeAmount
+                    or DogmaAttributeId.FighterNeutralizeOptimal
                     or DogmaAttributeId.FighterWebStrength
+                    or DogmaAttributeId.FighterWebRange
+                    or DogmaAttributeId.FighterDisruptRange
                     or DogmaAttributeId.FighterAfterburnerSpeed
+                    or DogmaAttributeId.FighterEcmOptimal
+                    or DogmaAttributeId.FighterSquadronOrbitRange
                     or DogmaAttributeId.FighterEcmRadar
                     or DogmaAttributeId.FighterEcmLadar
                     or DogmaAttributeId.FighterEcmGravimetric

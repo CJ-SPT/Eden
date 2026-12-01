@@ -426,15 +426,15 @@ The recipient's items and inbox notification persist across restarts. Claiming a
 Gunners can fit Standup defenses, load ammunition and scripts, lock from the structure's own sensors, fire defensive
 missiles, neutralize capacitor, slow ships, jam sensors and disrupt warp. Target painters increase the target's signature
 radius, remote sensor dampeners reduce lock range and scan resolution, and weapon disruptors impair turrets and missiles at once.
-Loading the Standup scrambling script also blocks
-microwarpdrives and micro jump drives. Standup fighters can launch and recall, including after the gunner
-releases control. The structure audit tracks the remaining defensive effects, service-specific access and fees,
+Loading the Standup scrambling script also blocks microwarpdrives and micro jump drives. Standup squadrons can use
+their attacks and support effects. Recall continues after the gunner releases control. The structure audit tracks
+the remaining defensive effects, service-specific access and fees,
 player markets, and specialized hull behavior.
 [Standup ECM](protocol/structures.md#standup-variable-spectrum-ecm) ·
 [Painters and dampeners](protocol/structures.md#standup-target-painters-and-sensor-dampeners) ·
 [Standup Weapon Disruptors](protocol/structures.md#standup-weapon-disruptors) ·
 [Standup Point Defense Batteries](protocol/structures.md#standup-point-defense-batteries) ·
-[Standup fighter mobility](protocol/structures.md#standup-fighter-mobility) ·
+[Standup fighter combat](protocol/structures.md#standup-fighter-combat) ·
 [Structure gameplay and gap audit](protocol/structures.md#structures-gap-audit)
 
 Standup Point Defense Batteries fire an untargeted flak pulse around eligible large or extra-large Upwell structures.
@@ -755,8 +755,10 @@ target's ship and combat state intact. [Festival and Display Launchers](protocol
   [Cargo scan immunity](protocol/information.md#cargo-scan-immunity)
 - **Capital and Upwell roles.** Supported capitals have ship-specific jump, fighter, fleet hangar, maintenance, refitting and clone
   services. Capital Flex Armor and Shield Hardeners support all nine published variants and their resistance scripts.
-  An empty ship launch tube's menu lists fighter bay stacks. Upwell gunners can lock targets and launch and recall Standup
-  fighter squadrons. [Ship fighter bay menu](protocol/capital-logistics.md#ship-fighter-bay-menu)
+  Ship and Standup fighter decks support their published attacks, support effects and secondary abilities. Controllers
+  can move, recall and refuel squadrons, and recover abandoned fighters into an eligible ship hold.
+  [Fighter abilities](protocol/capital-logistics.md#published-fighter-abilities) ·
+  [Fighter deck lifecycle](protocol/capital-logistics.md#fighter-movement-recovery-and-refuelling) ·
   [Capital logistics](protocol/capital-logistics.md) · [Capital Flex hardeners](protocol/fitting.md#capital-flex-armor-and-shield-hardeners) ·
   [Upwell structures](protocol/structures.md)
 

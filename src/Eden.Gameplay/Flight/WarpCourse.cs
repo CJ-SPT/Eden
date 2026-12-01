@@ -38,6 +38,9 @@ public sealed class WarpCourse
     private readonly double _cruiseTime;
 
     public WarpCourse(SpacePosition origin, SpacePosition destination, int startStamp, FlightProperties hull, double entrySpeed)
+        : this(origin, destination, startStamp, hull.WarpSpeed, entrySpeed) { }
+
+    public WarpCourse(SpacePosition origin, SpacePosition destination, int startStamp, double warpSpeed, double entrySpeed)
     {
         _origin = origin;
         Destination = destination;
@@ -45,7 +48,7 @@ public sealed class WarpCourse
         Distance = origin.DistanceTo(destination);
         _direction = (destination - origin).Unit;
         _entrySpeed = entrySpeed;
-        WireFactor = Math.Max(1, (int)Math.Round(hull.WarpSpeed * 1000));
+        WireFactor = Math.Max(1, (int)Math.Round(warpSpeed * 1000));
         _acceleration = WireFactor / 1000.0;
         _braking = Math.Min(WireFactor / 3000.0, 2);
         _peak = Math.Min(_acceleration * 149_597_870_700, (Distance + 1) / (1 / _acceleration + 1 / _braking));
@@ -63,9 +66,11 @@ public sealed class WarpCourse
     public double DurationSeconds(double exitSpeed) =>
         Math.Max(0, _accelerationTime + _cruiseTime + Math.Log(_peak / exitSpeed) / _braking);
 
-    public (SpacePosition Position, SpacePosition Velocity, bool Exited) Sample(int stamp, double exitSpeed)
+    public (SpacePosition Position, SpacePosition Velocity, bool Exited) Sample(int stamp, double exitSpeed) =>
+        SampleElapsed(stamp - StartStamp, exitSpeed);
+
+    public (SpacePosition Position, SpacePosition Velocity, bool Exited) SampleElapsed(double time, double exitSpeed)
     {
-        double time = stamp - StartStamp;
         double distance;
         double speed;
         bool exited = false;
