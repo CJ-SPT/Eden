@@ -1,5 +1,8 @@
 using System.Collections.Concurrent;
+using Eden.Data.Catalog.Mining;
 using Eden.Data.World.Sovereignty;
+using Eden.Gameplay.Exploration;
+using Eden.Gameplay.Mining;
 using Eden.Gameplay.Sovereignty;
 using Eden.World.Catalog;
 using Eden.World.Runtime;
@@ -7,7 +10,7 @@ using Eden.World.Runtime.Economy;
 
 namespace Eden.World.Sovereignty;
 
-internal sealed record SovereigntyOreEffect(int UpgradeTypeId, int OreTypeId, int NameId, int Tier);
+internal sealed record SovereigntyOreEffect(int UpgradeTypeId, int OreTypeId, int DungeonId, int NameId, int Difficulty, int Tier);
 
 internal sealed record SovereigntySiteEffects(int Minor, int Major, int Drones, int Exploration, IReadOnlyList<SovereigntyOreEffect> Ores)
 {
@@ -17,6 +20,29 @@ internal sealed record SovereigntySiteEffects(int Minor, int Major, int Drones, 
 internal static class SovereigntySites
 {
     private static readonly ConcurrentDictionary<(string World, int System), long> s_versions = new();
+    private static readonly CatalogDefinition<SovereigntyOreEffect?> s_ore = new(
+        "sovereignty-ore-dungeon",
+        (catalog, upgrade) =>
+        {
+            if (
+                !SovereigntyOreDungeons.TryGet(upgrade, out var profile)
+                || catalog.Read(CatalogData.Client.Dungeons, (long)profile.DungeonId)
+                    is not {
+                        ArchetypeID: MiningSiteRules.OreArchetype,
+                        EntryTypeID: CombatAnomalyRules.AnomalyTypeId,
+                        DungeonNameID: > 0 and var name,
+                        Difficulty: > 0 and var difficulty,
+                    }
+            )
+            {
+                return null;
+            }
+            return new(upgrade, profile.OreTypeId, profile.DungeonId, checked((int)name), checked((int)difficulty), profile.Tier);
+        }
+    );
+
+    internal static SovereigntyOreEffect? Ore(CatalogDbContext catalog, int upgradeTypeId) =>
+        SovereigntyOreDungeons.TryGet(upgradeTypeId, out _) ? catalog.Definition(s_ore, upgradeTypeId) : null;
 
     internal static long Version(string world, int system) => s_versions.GetValueOrDefault((world, system));
 
@@ -68,29 +94,10 @@ internal static class SovereigntySites
                     exploration = tier;
                     break;
                 default:
-                    string? ore = definition.ExclusiveGroup switch
+                    if (Ore(catalog, definition.TypeId) is { } ore)
                     {
-                        "Mining_A" => "Veldspar",
-                        "Mining_B" => "Mordunium",
-                        "Mining_C" => "Kylixium",
-                        "Mining_D" => "Griemeer",
-                        "Mining_E" => "Nocxite",
-                        "Mining_F" => "Hezorime",
-                        "Mining_G" => "Ueganite",
-                        _ => null,
-                    };
-                    if (ore is null)
-                    {
-                        break;
+                        ores.Add(ore);
                     }
-                    var type = catalog.Definitions.Items.Values.Single(row => row.Name == ore);
-                    int name = checked(
-                        (int)(
-                            catalog.Require(CatalogData.Client.Types, (long)type.Id).TypeNameID
-                            ?? throw new InvalidDataException("The upgrade ore has no native name.")
-                        )
-                    );
-                    ores.Add(new(definition.TypeId, type.Id, name, tier));
                     break;
             }
         }

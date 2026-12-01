@@ -13,7 +13,7 @@ using Eden.World.Storage;
 namespace Eden.World.Exploration;
 
 [Injectable(InjectionType.Singleton)]
-internal sealed class AgencyDirectory(WorldDatabase database) : IAgencyDirectory
+internal sealed partial class AgencyDirectory(WorldDatabase database) : IAgencyDirectory
 {
     private static readonly CatalogDefinition<FrozenDictionary<int, int>> s_iceSystems = new("agency-ice-systems", LoadIceSystems);
 

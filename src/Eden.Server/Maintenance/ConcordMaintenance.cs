@@ -1,5 +1,6 @@
 using Eden.Gameplay.Agents;
 using Eden.Gameplay.Combat;
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.FactionWarfare;
 using Eden.Gameplay.Flight;
 using Eden.Infrastructure.Diagnostics;
@@ -18,7 +19,8 @@ internal sealed class ConcordMaintenance(
     IMilitiaComplexSimulation? militiaComplexes = null,
     IPilotOperationScope? operations = null,
     IMissionReinforcements? reinforcements = null,
-    IMobileObservatoryMaintenance? observatories = null
+    IMobileObservatoryMaintenance? observatories = null,
+    IAgencyActivitySimulation? agencyActivities = null
 ) : IDisposable
 {
     private Task _loop = Task.CompletedTask;
@@ -55,6 +57,7 @@ internal sealed class ConcordMaintenance(
         }
         militiaComplexes?.Tick(now);
         observatories?.Advance(now);
+        agencyActivities?.Advance(now);
     }
 
     private async Task Run(PeriodicTimer timer)

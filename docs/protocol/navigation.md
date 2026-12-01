@@ -10,6 +10,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 - [Current vacant hull positions for movement and cloaking](#current-vacant-hull-positions-for-movement-and-cloaking)
 - [Vacant hull collisions](#vacant-hull-collisions)
+- [Triglavian and EDENCOM victory systems](#triglavian-and-edencom-victory-systems)
 - [DED Agents Report](#ded-agents-report)
 - [DED Deadspace Report](#ded-deadspace-report)
 - [Corporation Asset Safety map](#corporation-asset-safety-map)
@@ -166,6 +167,37 @@ NuGet XML files under `.artifacts`.
 
 **Optional maintainer checks.** Bump a vacant fitted hull while a second client watches, then board it and verify
 that the pilot takes control at the bumped position.
+
+## Triglavian and EDENCOM victory systems
+
+The Star Map's invasion-result filters now list 28 Triglavian Minor Victory systems, 53 EDENCOM Fortresses,
+and 84 EDENCOM Minor Victory systems from the pinned geography. The three selected-pilot reads return
+sorted lists of solar-system IDs. Devana travel filaments use the same Triglavian roster.
+
+Build **3662168** `maps/mapSvc.py` lines 501–514 makes the three calls without arguments and concatenates
+the two EDENCOM lists for avoidance. The matching `mapFilterTriglavianMinorVictories.py`,
+`mapFilterEDENCOMFortress.py`, and `mapFilterEDENCOMMinorVictories.py` use the IDs as map markers.
+`clientPathfinderService.py` lines 253–257 passes them to the pathfinder, and `stargate/client/jump_checks.py`
+lines 78–98 uses them for standing-dependent jump warnings. The stock `code.ccp` dump was decoded with
+uncompyle6 3.9.3 from SHA-256 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+
+The rosters match EVE.js **261108.1** `mapService.js` lines 101–130 and 552–568
+(SHA-256 prefix `6c06a8e47c57`). All 165 unique IDs resolve in the build 3662168 catalog.
+[EVE University invasion outcomes](https://wiki.eveuniversity.org/Triglavian_Invasion)
+
+**Automated validation.**
+`FullyQualifiedName=Eden.Protocol.Tests.Maps.MapNavigationTests.NativeVictoryOverlaysReturnCatalogSystemsAsLists`
+passed after a 24.61-second build and 12.13 seconds in the feature runner. The test checks admitted systems,
+decoded lists, selection and request validation, and zero SQL commands, connections, and fitting rebuilds on warm reads.
+The combined filter passed all 101 cases after a 23.69-second build and 81.82 seconds in the feature runner.
+It selected `Maps`, `BookmarkServiceTests`, `SharedBookmarkServiceTests`, `PilotBookmarksTests`, `SharedBookmarksTests`,
+`TravelFilamentTests`, `DedAgentsReportReturnsLocalizedUniquePublicSitesOrNone`,
+`FullyResolvedSignatureBookmarksUseNativeArgumentsAndPersistCoordinates`, and
+`UnresolvedUnknownRemoteAndMalformedScanResultsCannotRevealCoordinates`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Inspect all three Star Map filters and toggle the corresponding route avoidance options.
 
 ## DED Agents Report
 

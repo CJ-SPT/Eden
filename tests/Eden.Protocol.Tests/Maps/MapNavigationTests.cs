@@ -29,6 +29,61 @@ namespace Eden.Protocol.Tests.Maps;
 public sealed partial class MapNavigationTests
 {
     [Fact]
+    public void NativeVictoryOverlaysReturnCatalogSystemsAsLists()
+    {
+        using TestWorld world = new(liveWorld: true);
+        using (CatalogDbContext catalog = new(new WorldDatabase(world.Path).CatalogPath, writable: true))
+        {
+            catalog.Database.ExecuteSqlRaw(
+                """
+                INSERT INTO SolarSystem(Id, Name, ConstellationId) VALUES
+                    (30000163, 'Akora', 20000020),
+                    (30000205, 'Obe', 20000020),
+                    (30000004, 'Jark', 20000020),
+                    (30000012, 'Asabona', 20000020);
+                """
+            );
+        }
+
+        using CorporationTestClient client = new(world, 1000001);
+        (string Method, long[] Systems)[] calls =
+        [
+            ("GetTriglavianMinorVictorySystems", [30000163L, 30000205L]),
+            ("GetEdencomFortressSystems", [30000004L]),
+            ("GetEdencomMinorVictorySystems", [30000012L]),
+        ];
+        foreach (var (method, systems) in calls)
+        {
+            Assert.Equal(systems, Reply(method));
+            Assert.IsType<PilotCallResult.Failure>(client.CallService("map", method, [30000142L]));
+            Assert.IsType<PilotCallResult.Failure>(client.CallService("map", method, [], new() { ["systemID"] = 30000142L }));
+        }
+        using (var metrics = SessionPerformance.Begin("warm victory system lists", _ => { }, force: true)!)
+        {
+            foreach (var (method, systems) in calls)
+            {
+                Assert.Equal(systems, Reply(method));
+            }
+            Assert.Equal(0, metrics.Commands);
+            Assert.Equal(0, metrics.Connections);
+            Assert.Equal(0, metrics.FittingCalculations);
+        }
+
+        client.Context.LogOff();
+        foreach (var (method, _) in calls)
+        {
+            Assert.Same(PilotCallResult.Unsupported, client.CallService("map", method, []));
+        }
+
+        IEnumerable<long> Reply(string method)
+        {
+            var success = Assert.IsType<PilotCallResult.Success>(client.CallService("map", method, [], new() { ["machoVersion"] = 1L }));
+            var list = Assert.IsType<List<object?>>(BlueMarshal.Decode(BlueMarshal.Encode(success.Reply)));
+            return list.Select(id => Assert.IsType<long>(id));
+        }
+    }
+
+    [Fact]
     public void NativeDeadspaceComplexReportUsesNoneForTheEmptyPublicDirectory()
     {
         using TestWorld world = new();

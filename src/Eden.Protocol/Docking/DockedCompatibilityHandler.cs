@@ -109,7 +109,6 @@ internal sealed class DockedCompatibilityHandler(
             ("shipCosmeticsMgr", "GetEnabledCosmetics") => BlueEmpty.Dictionary,
             ("stationSvc", "GetStationItemBits") => new StationItemBits(pilot),
             ("air_npe", "get_air_npe_state") => 0,
-            ("map", "GetTriglavianMinorVictorySystems" or "GetEdencomFortressSystems" or "GetEdencomMinorVictorySystems") => BlueEmpty.List,
             ("operationsManager", "can_character_play_the_tutorial") => false,
             ("standingMgr", "GetNPCNPCStandings") => Rows(["fromID", "toID", "standing"]),
 

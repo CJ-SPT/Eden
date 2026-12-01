@@ -6,6 +6,7 @@ using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Maps;
 using Eden.World.Catalog;
+using Eden.World.Maps;
 
 namespace Eden.World.Flight;
 
@@ -56,40 +57,9 @@ internal static class TravelFilamentCatalog
 
     private static readonly ConditionalWeakTable<CatalogProvider, DestinationIndex> s_indexes = new();
 
-    // CCP's Triglavian Space conduit classifications and the EDI 28-system Minor Victory roster.
+    // CCP's Triglavian Space conduit classifications.
     private static readonly HashSet<int> s_home = [30001372, 30002702, 30003504];
     private static readonly HashSet<int> s_border = [30000192, 30001381, 30010141, 30020141, 30040141, 30045328];
-    private static readonly HashSet<string> s_minorVictory = new(StringComparer.Ordinal)
-    {
-        "Actee",
-        "Akora",
-        "Aldik",
-        "Arraron",
-        "Atgur",
-        "Athounon",
-        "Carrou",
-        "Gammel",
-        "Hikkoken",
-        "Hirri",
-        "Inaya",
-        "Kulelen",
-        "Litiura",
-        "Manjonakko",
-        "Netsalakka",
-        "Nonni",
-        "Obe",
-        "Onanam",
-        "Ordat",
-        "Oshaima",
-        "Ossa",
-        "Pakkonen",
-        "Piekura",
-        "Reitsato",
-        "Sotrenzur",
-        "Taisy",
-        "Vaajaita",
-        "Vaaralen",
-    };
 
     internal static FilamentDefinition Read(CatalogDbContext catalog, int typeId, long pilotId)
     {
@@ -230,7 +200,7 @@ internal static class TravelFilamentCatalog
                 FilamentDestination.Border => _pochven.Where(s => s_border.Contains(s.Id)).Select(s => s.Id),
                 FilamentDestination.Internal => _pochven.Where(s => !s_border.Contains(s.Id) && !s_home.Contains(s.Id)).Select(s => s.Id),
                 FilamentDestination.Home => _pochven.Where(s => s_home.Contains(s.Id)).Select(s => s.Id),
-                FilamentDestination.Devana => _known.Where(s => s_minorVictory.Contains(s.Name)).Select(s => s.Id),
+                FilamentDestination.Devana => MapVictorySystemStore.Read(catalog, MapVictoryKind.TriglavianMinorVictory),
                 FilamentDestination.Extraction => _known
                     .Where(s =>
                         origin is not null

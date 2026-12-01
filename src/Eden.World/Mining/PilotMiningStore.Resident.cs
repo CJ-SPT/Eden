@@ -421,6 +421,7 @@ internal sealed partial class PilotMiningStore
         else if (depleted)
         {
             MiningSiteStore.Collected(world, asteroid.Id, now);
+            CombatAnomalyStore.AgencyIceDepleted(world, asteroid.Id, now);
             world.SaveChanges();
         }
         return new(

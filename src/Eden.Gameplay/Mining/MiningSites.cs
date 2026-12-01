@@ -18,6 +18,7 @@ public interface IMiningSites
 public static class MiningSiteRules
 {
     public const int GasArchetype = 30;
+    public const int OreArchetype = 27;
     public const int IceArchetype = 28;
     public const int GasStrengthAttribute = 209;
     public const int OreStrengthAttribute = 211;

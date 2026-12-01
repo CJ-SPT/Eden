@@ -64,6 +64,10 @@ internal sealed partial class MiningSiteStore
         {
             var upgrade = upgrades.SingleOrDefault(row => row.UpgradeTypeId == type);
             var site = latest.TryGetValue(type, out long prior) ? action.Set<SavedMiningSite>().Find(prior) : null;
+            if (site is { ReplaceAt: null } && site.ExpiresAt <= now)
+            {
+                Retire(action, site, site.ExpiresAt);
+            }
             if (site is null || site.ReplaceAt <= now)
             {
                 if (upgrade is null)
@@ -83,6 +87,7 @@ internal sealed partial class MiningSiteStore
                             Id = id,
                             SystemId = system,
                             Family = MiningFamily.Ore,
+                            // The saved slot identity predates the public dungeon mapping. Preserve it for existing worlds.
                             DungeonId = type,
                             X = anchor.X + offset,
                             Y = anchor.Y + offset,
@@ -92,11 +97,11 @@ internal sealed partial class MiningSiteStore
                     )
                     .Entity;
                 var profile = new MiningSiteDefinition(
-                    type,
+                    upgrade.DungeonId,
                     upgrade.NameId,
                     "Sovereignty ore deposit",
                     MiningFamily.Ore,
-                    upgrade.Tier,
+                    upgrade.Difficulty,
                     [],
                     Enumerable
                         .Range(0, RocksPerTier * upgrade.Tier)
@@ -127,41 +132,28 @@ internal sealed partial class MiningSiteStore
                 }
                 continue;
             }
-            int oreName =
-                upgrade?.NameId
-                ?? checked(
-                    (int)(
-                        catalog
-                            .Require(
-                                CatalogData.Client.Types,
-                                (long)
-                                    action
-                                        .Filter<SavedMiningDeposit>(row => row.SiteId == site.Id)
-                                        .Select(row => row.Id)
-                                        .Select(id => action.Set<WorldAsteroid>().Find(id)!.TypeId)
-                                        .First()
-                            )
-                            .TypeNameID
-                        ?? 0
-                    )
-                );
-            contacts.Add(
-                new(
-                    site.Id,
-                    ScannerTargetIds.FromMiningSequence(site.Id - MiningSiteRules.FirstSiteId),
-                    system,
-                    type,
-                    oreName,
-                    upgrade?.Tier ?? 1,
-                    new(site.X, site.Y, site.Z),
-                    true,
-                    [],
-                    FactionId: 0,
-                    Mining: MiningFamily.Ore
-                )
-            );
+            if ((upgrade ?? SovereigntySites.Ore(catalog, type)) is { } ore)
+            {
+                deadline = Math.Min(deadline, site.ExpiresAt);
+                contacts.Add(SovereigntyContact(site, ore));
+            }
         }
         action.Commit();
         return new(deadline, contacts.ToArray());
     }
+
+    internal static CombatAnomaly SovereigntyContact(SavedMiningSite site, SovereigntyOreEffect ore) =>
+        new(
+            site.Id,
+            ScannerTargetIds.FromMiningSequence(site.Id - MiningSiteRules.FirstSiteId),
+            site.SystemId,
+            ore.DungeonId,
+            ore.NameId,
+            ore.Difficulty,
+            new(site.X, site.Y, site.Z),
+            true,
+            [],
+            FactionId: 0,
+            Mining: MiningFamily.Ore
+        );
 }

@@ -21,12 +21,18 @@ internal sealed record AnomalySiteInfo(CombatAnomaly Site) : BlueModel
                 ["dungeonID"] = Site.DungeonId,
                 ["archetypeID"] =
                     Site.ArchetypeId
-                    ?? (Site.Mining == MiningFamily.Ice ? MiningSiteRules.IceArchetype : CombatAnomalyRules.CombatSiteArchetypeId),
+                    ?? Site.Mining switch
+                    {
+                        MiningFamily.Ice => MiningSiteRules.IceArchetype,
+                        MiningFamily.Ore => MiningSiteRules.OreArchetype,
+                        _ => CombatAnomalyRules.CombatSiteArchetypeId,
+                    },
                 ["dungeonNameID"] = Site.NameId,
                 ["factionID"] = Site.FactionId,
-                // The native Surroundings menu indexes its icons by this attribute. Ice uses the Ore group.
-                ["scanStrengthAttribute"] =
-                    Site.Mining == MiningFamily.Ice ? MiningSiteRules.OreStrengthAttribute : CombatAnomalyRules.CombatStrengthAttribute,
+                // The native Surroundings menu indexes its icons by this attribute. Ore and ice share the Ore group.
+                ["scanStrengthAttribute"] = Site.Mining is MiningFamily.Ore or MiningFamily.Ice
+                    ? MiningSiteRules.OreStrengthAttribute
+                    : CombatAnomalyRules.CombatStrengthAttribute,
                 ["allowedTypes"] = null,
             }
         );

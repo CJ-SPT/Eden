@@ -2,6 +2,101 @@
 
 [Documentation index](../README.md) / [Protocol index](../protocol.md)
 
+## Hosted public activities
+
+The Homefront, Pirate Insurgency, Ice Heist, and Triglavian tracker replies group active sites by solar system.
+Each `util.KeyVal` contains the saved instance and site ID, catalog dungeon and localized name IDs, archetype,
+entry type, faction, difficulty, and position tuple. The current system's sensor-suite result supplies the
+scanner target for warp. The directory and scanner use one saved identity, and the ordinary combat-anomaly
+directory omits these specialist archetypes.
+
+| Tracker reply | Eden-hosted sites |
+| --- | --- |
+| `GetHomefrontSiteInstances` | Traffic Stop in Jita, Amarr, Rens, and Dodixie. Defeat a hauler and its escorts. |
+| `GetPirateInsurgencyInstances` | Angel and Guristas Open Outpost Raids plus the matching Ice Heists in the two empire warzones. |
+| `GetPirateInsurgencyIceHeistInstances` | The same Ice Heist instances in Kourmonen and Heydieles. Clear the defenders and exhaust the ice deposit in either order. |
+| `GetTriglavianSiteInstances` | Incipient Drone Swarms in Nalvula and Archee in Pochven. Both systems meet the stock client's Triglavian faction check. |
+
+Resident maintenance creates the sites and schedules replacements ten minutes after completion. The directory
+reads committed state without generating encounters. Arrival starts combat and exposes the heist deposit.
+Completion removes the site from the directory and scanner, and checkpoints preserve the site and its replacement deadline.
+Disabling the server's Pirates population stops new generations. Active sites remain discoverable until cleared.
+
+Eden supplies its own encounter grids, defenders and objectives using six build-pinned discovery identities.
+The Homefront fleet variants, retail pirate campaign and FOB progress, and other Pochven activities remain
+tracked under their gameplay categories. The Ice Heist dashboard draws campaign markers only after a visible
+campaign supplies covered systems and progress. These hosted Ice Heists appear in the Pirate Insurgency site list
+and scanner. The native in-room objective tracker is outside this directory workflow.
+
+Inert inspection covered 16 modules from the original build **3662168** `code.ccp`
+(SHA-256 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`).
+`evedungeons/client/anomalyTracker.pyj` requests the grouped collections. Its local source is
+`sensorsuite/overlay/anomalies.pyj`, which updates on full state and anomaly deltas. The Agency's
+`contentPieces/siteContentPiece.pyj` uses the local sensor-suite row for warp and its scan menu.
+`contentProviders/contentProviderPirateInsurgenceSystems.pyj` constructs standalone cards from the dungeon tracker.
+`pirateinsurgency/client/dashboard/map.pyj` restricts dashboard markers to visible campaign systems.
+
+The reference snapshot's `dungeonInstanceCacheMgrService.js` confirms the grouped fields and archetypes
+**65**, **70**, **74** and **78**. Its SHA-256 is recorded in the original directories milestone below.
+The six client dungeon identities were confirmed in `client/dungeons` (SHA-256
+`d0f9de6837f335593633254273eb17ab30c321ce4a81f5f92dc041759f309307`). The same catalog supplied anchors for all
+ten placements, wreck bindings for all seven defender types, and both heist ice types.
+[The Agency](https://wiki.eveuniversity.org/The_Agency) ·
+[CCP Homefront Operations](https://support.eveonline.com/hc/en-us/articles/9188830559004-Homefront-Operations) ·
+[CCP Pirate Insurgencies](https://support.eveonline.com/hc/en-us/articles/11159823457052-Pirate-Insurgencies-and-Aligning-with-Pirates)
+
+**Automated validation.** The two exact method filters below passed all three cases in 21.21 seconds after a
+warning-free 31.05-second build. The tests check marshaled directory replies, shared scanner identity and native
+warp dispatch, both Ice Heist completion orders, and exact replacement across checkpoint reopen.
+
+```text
+FullyQualifiedName=Eden.Protocol.Tests.Exploration.AgencyTests.PublicActivityProvidersShareLiveScannerIdentitiesAndReadWithoutDatabaseWork
+FullyQualifiedName=Eden.Protocol.Tests.Exploration.AgencyTests.IceHeistRequiresMiningAndDefeatingDefendersBeforeItsPersistedReplacement
+```
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Open a Homefront card and warp from its local scanner result. Compare a retired
+Ice Heist in the Agency with the scanner after completion.
+
+## Sovereignty ore discovery
+
+`GetOreAnomalyInstances()` returns the newest active, materialized deposit for each prospecting-array slot as
+a system-to-list dictionary. The scanner and Agency use the same instance ID, target ID, coordinates, dungeon,
+localized name, and difficulty. Build 3662168 resolves ore tags and descriptions from the static dungeon ID.
+Each of the 21 published array types maps to the matching Small, standard or Large ore deposit in the catalog.
+The saved array type continues to identify the slot across checkpoints. The array tier still governs the
+existing Eden rock count and quantity, and the deposit's catalog difficulty governs the native display.
+
+`GetOreAnomaliesCount()` includes materialized deposits and eligible slots awaiting initial generation or a
+replacement whose deadline has arrived. `GetOreAnomaliesCountInRange()` uses the same counts and limits results
+to five stargate jumps from the selected pilot, including the pilot's current system. Existing deposits stay
+visible after their upgrade goes offline. Depleted deposits disappear, and only online upgrades advertise a
+replacement at the ten-minute deadline. The directory reads committed resident state, excludes static belts,
+and leaves generation to the mining lifecycle. Its snapshot invalidates on mining-site and upgrade changes.
+
+The preserved build-3662168 `anomalyTracker.pyj` calls all three routes without service arguments and resolves
+local scan results against the ore-anomaly archetype **27**. Its Agency content pieces use `dungeonID` for ore
+types and descriptions and `targetID` for local warp. The 21 bindings were checked against the pinned
+`sde/sovereigntyUpgrades`, `sde/dungeons`, and `client/dungeons` rows, including the expected base ore in each
+dungeon. The catalog source SHA-256 prefixes are `674cb3ac2142`, `1db870b67760`, and `d0f9de6837f3`,
+respectively. EVE.js 261108.1 `dungeonInstanceCacheMgrService.js`, fingerprinted below, supplies the five-jump range
+and corroborates the collection shapes. [The Agency](https://wiki.eveuniversity.org/The_Agency) ·
+[Sovereignty](https://wiki.eveuniversity.org/Sovereignty)
+
+**Automated validation.** The exact filter
+`FullyQualifiedName=Eden.Protocol.Tests.Exploration.AgencyOreTests.OreDirectoryTracksCommittedSitesAndExactReplacementWithoutMaterializingOnRead`
+passed in 13.85 seconds after a warning-free 7.61-second build. The test checks the five-jump boundary, native
+wire identities, visibility after offlining, exact depletion and replacement, and checkpoint reopen. Warm
+reads issued zero SQL commands, opened zero connections, and ran zero fitting calculations.
+The same case and the two `SovereigntySiteUpgradeTests` then passed in 17.69 seconds after a warning-free
+15.52-second build with the pinned Veldspar deposit row in the shared sovereignty fixture.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Open Ore Anomalies from a system with an active prospecting array and compare
+the Agency's local warp target with the scanner entry.
+
 ## Agents and Missions browsing and actions — November 15, 2026
 
 The Agents & Missions milestone covers the native Agency and Agent Finder using Eden's existing mission systems.

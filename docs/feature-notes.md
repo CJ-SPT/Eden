@@ -347,6 +347,15 @@ The Star Map's **DED Agents Report** shows Eden's public agent sites with their 
 The **DED Deadspace Report** opens with an empty public directory. Eden's DED encounters use probes and escalations.
 [DED Deadspace Report](protocol/navigation.md#ded-deadspace-report)
 
+The Star Map shows the pinned Triglavian Minor Victory, EDENCOM Fortress, and EDENCOM Minor Victory systems.
+The client also uses those lists for route avoidance and gate warnings.
+[Victory systems](protocol/navigation.md#triglavian-and-edencom-victory-systems)
+
+The Agency and scanner list hosted Homefront Traffic Stop, Pirate Open Outpost Raid and Ice Heist sites.
+Pochven has two hosted Incipient Drone Swarms. The Agency ore directory shows sovereignty prospecting deposits,
+with a five-jump count around the pilot.
+[Hosted activities](protocol/agency.md#hosted-public-activities) · [Sovereignty ore discovery](protocol/agency.md#sovereignty-ore-discovery)
+
 The corporation **Asset Safety** map filter shows pending and delivered wrap locations for authorized members.
 [Corporation Asset Safety map](protocol/navigation.md#corporation-asset-safety-map)
 

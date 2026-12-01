@@ -7,8 +7,12 @@ using Eden.Protocol.Serialization;
 namespace Eden.Protocol.Exploration;
 
 [Injectable]
-internal sealed class AgencyHandler(IAgencyDirectory directory, TimeProvider clock, IMilitiaComplexes? complexes = null)
-    : ISelectedPilotCallHandler
+internal sealed class AgencyHandler(
+    IAgencyDirectory directory,
+    TimeProvider clock,
+    IMilitiaComplexes? complexes = null,
+    IAgencyActivities? activities = null
+) : ISelectedPilotCallHandler
 {
     public PilotCallResult Call(
         PilotCallContext context,
@@ -57,15 +61,24 @@ internal sealed class AgencyHandler(IAgencyDirectory directory, TimeProvider clo
             "GetFactionWarfareInstances" when complexes?.Directory(now) is { Count: > 0 } militia => new AnomalyDirectory(militia),
             "GetFactionWarfareBattlefieldInstances" when complexes?.Directory(now, battlefields: true) is { Count: > 0 } fields =>
                 new AnomalyDirectory(fields),
+            "GetHomefrontSiteInstances" => ActivityDirectory(AgencyActivityKind.Homefront),
+            "GetPirateInsurgencyInstances" => ActivityDirectory(AgencyActivityKind.PirateInsurgency),
+            "GetPirateInsurgencyIceHeistInstances" => ActivityDirectory(AgencyActivityKind.PirateIceHeist),
+            "GetTriglavianSiteInstances" => ActivityDirectory(AgencyActivityKind.Triglavian),
             "GetSignatureInstances" => new AgencyCounts(directory.Signatures(now)),
             "GetIceBeltInstances" => new AnomalyDirectory(directory.Ice(now).Known),
             "GetIceBeltsCount" => new AgencyCounts(directory.Ice(now).Available),
+            "GetOreAnomalyInstances" => new AnomalyDirectory(directory.Ore(now).Known),
+            "GetOreAnomaliesCount" => new AgencyCounts(directory.Ore(now).Available),
+            "GetOreAnomaliesCountInRange" => new AgencyCounts(directory.OreInRange(context.Pilot.SystemId, now)),
             "GetDynamicResourceSettings" => new AgencyEssSettings(),
             "get_content_data" => BlueEmpty.List,
             // Preserve the native collection shape of dormant providers.
             _ => BlueEmpty.IndexedDictionary,
         };
     }
+
+    private AgencyActivityDirectory ActivityDirectory(AgencyActivityKind kind) => new(activities?.Directory(kind) ?? []);
 }
 
 internal sealed record AgencyCounts(IReadOnlyList<AgencySystemCount> Systems) : BlueModel
