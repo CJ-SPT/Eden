@@ -66,6 +66,7 @@ public static class DroneRules
     public static bool SupportsHull(int typeId) =>
         BuildContentPolicy.Current.DroneHullTypes.Contains(typeId)
         || Eden.Gameplay.Ships.HullSupportRules.IsTechTwoSubcapital(typeId)
+        || Eden.Gameplay.Ships.HullSupportRules.IsStrategicCruiser(typeId)
         || Eden.Gameplay.Ships.HullSupportRules.IsCarrier(typeId);
 
     public static bool SupportsOwnerSkill(int skill) =>

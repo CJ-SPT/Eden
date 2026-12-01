@@ -22,6 +22,14 @@ internal sealed partial class LiveReadModels
         "WorldMissile"
     );
 
+    private readonly ResidentSnapshot<int, IReadOnlyList<BreacherApplication>> _breacherApplications = new(
+        "resident.breacherApplications",
+        "WorldMissile"
+    );
+
+    internal IReadOnlyList<BreacherApplication> BreacherApplications(int system, Func<IReadOnlyList<BreacherApplication>> load) =>
+        Read(_breacherApplications, system, load);
+
     internal sealed record NpcHostileAttempt(long SourceId, long StartedAt);
 
     internal bool HasNpcEwar(long ship) => ResidentNpcTarget(ship).HasRows;
@@ -185,6 +193,7 @@ internal sealed partial class LiveReadModels
         _capacitorOnline.Observe(changes, (key, change) => change.Table == "WorldContractEscrow" || key.Module == change.Id);
         _signatureSuppression.Observe(changes, (key, change) => change.Table == "WorldContractEscrow" || key.Module == change.Id);
         _missileContacts.Observe(changes);
+        _breacherApplications.Observe(changes);
         _activeCores.Observe(changes);
         _ewarOnline.Observe(changes, (key, change) => change.Table == "WorldContractEscrow" || key.Module == change.Id);
         _remoteRepairOnline.Observe(changes, (key, change) => change.Table == "WorldContractEscrow" || key.Module == change.Id);
@@ -202,6 +211,7 @@ internal sealed partial class LiveReadModels
         _capacitorOnline.Clear();
         _signatureSuppression.Clear();
         _missileContacts.Clear();
+        _breacherApplications.Clear();
         _activeCores.Clear();
         _ewarOnline.Clear();
         _remoteRepairOnline.Clear();

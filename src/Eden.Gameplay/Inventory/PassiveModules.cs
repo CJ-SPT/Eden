@@ -67,6 +67,7 @@ public enum PassiveModuleGroup
     ShieldBoostAmplifier = 338,
     AuxiliaryPowerCore = 339,
     BallisticControl = 367,
+    FighterSupportUnit = 407,
     MiningUpgrade = 546,
     DroneNavigationComputer = 644,
     DroneDamageAmplifier = 645,

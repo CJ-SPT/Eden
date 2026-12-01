@@ -1,10 +1,11 @@
 using System.Text.Json;
+using Eden.Data.World.Fittings;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
 
 namespace Eden.World.Runtime.Economy;
 
-internal sealed record EconomyActiveFittedModule(long ModuleId, long ExpiresAt, long ShipId);
+internal sealed record EconomyActiveFittedModule(long ModuleId, long ExpiresAt, long ShipId, ReactiveArmorCycle? Reactive);
 
 internal sealed partial class ResidentEconomy
 {
@@ -32,13 +33,14 @@ internal sealed partial class ResidentEconomy
                 world.Database.ExecuteSql(
                     $"""
                     INSERT INTO WorldActiveModule(
-                        ModuleId,ExpiresAt,ShipId
+                        ModuleId,ExpiresAt,ShipId,Reactive
                     )
                     SELECT
-                        json_extract(value,'$.ModuleId'),json_extract(value,'$.ExpiresAt'),json_extract(value,'$.ShipId')
+                        json_extract(value,'$.ModuleId'),json_extract(value,'$.ExpiresAt'),json_extract(value,'$.ShipId'),
+                        json_extract(value,'$.Reactive')
                     FROM json_each({values}) WHERE 1
                     ON CONFLICT(ModuleId) DO UPDATE SET
-                        ExpiresAt=excluded.ExpiresAt,ShipId=excluded.ShipId
+                        ExpiresAt=excluded.ExpiresAt,ShipId=excluded.ShipId,Reactive=excluded.Reactive
                     """
                 );
             }

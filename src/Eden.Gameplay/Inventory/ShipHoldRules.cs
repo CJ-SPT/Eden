@@ -209,6 +209,7 @@ public static class ShipHoldRules
             DogmaAttributeId.SpecialCorpseHoldCapacity,
             AllowedTypes: [HoldCargoType.CorpseMale, HoldCargoType.CorpseFemale]
         ),
+        new(InventoryFlag.SubsystemHold, DogmaAttributeId.SpecialSubsystemHoldCapacity, AllowedCategories: [InventoryCategory.Subsystem]),
         new(
             InventoryFlag.FrigateEscapeBay,
             DogmaAttributeId.FrigateEscapeBayCapacity,

@@ -1,6 +1,7 @@
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Ships;
 
 namespace Eden.Gameplay.Propulsion;
 
@@ -85,7 +86,30 @@ public static class PropulsionDefinitions
     private const int TechOne = 1;
     private const int TechTwo = 2;
 
+    // Build 3662168 uses the same hull selectors for every capital afterburner
+    // and microwarpdrive. Actual fitting still checks the module's selectors.
+    private static readonly int[] s_capitalGroups =
+    [
+        (int)HullClass.Carrier,
+        (int)HullClass.Dreadnought,
+        (int)HullClass.ForceAuxiliary,
+        (int)HullClass.Supercarrier,
+        (int)HullClass.Titan,
+        (int)HullClass.CapitalIndustrial,
+        (int)HullClass.LancerDreadnought,
+        (int)HullClass.CommandCarrier,
+    ];
+
+    public static bool HasSupportedHullRestrictions(IReadOnlyDictionary<DogmaAttributeId, double> attributes)
+    {
+        if (!InventoryDefinitions.RequiresSpecificShip(attributes))
+        {
+            return true;
+        }
+        var restrictions = ShipFittingRestrictions.Read(attributes);
+        return restrictions.Types.Count == 0 && restrictions.Groups.SetEquals(s_capitalGroups);
+    }
+
     public static bool IsSupportedMicrowarpdrive(IReadOnlyDictionary<DogmaAttributeId, double> attributes) =>
-        attributes.GetValueOrDefault(DogmaAttributeId.TechLevel) is TechOne or TechTwo
-        && !InventoryDefinitions.RequiresSpecificShip(attributes);
+        attributes.GetValueOrDefault(DogmaAttributeId.TechLevel) is TechOne or TechTwo && HasSupportedHullRestrictions(attributes);
 }

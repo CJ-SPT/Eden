@@ -219,6 +219,7 @@ internal sealed partial class PilotInventoryStore
         var sourceShip = InventoryShip(world, pilot, sourceId);
         var destinationShip = InventoryShip(world, pilot, destinationId);
         var ship = fittingShip ?? sourceShip ?? destinationShip ?? active;
+        preserveRigs |= sourceShip is not null && SubsystemFitting.IsStrategicCruiser(catalog, sourceShip);
         if (fittingShip is not null)
         {
             PilotFittingStore.RequireFittingShip(pilot, ship);
@@ -269,6 +270,7 @@ internal sealed partial class PilotInventoryStore
                         ? Enumerable.Contains(holdFlags, i.FlagId)
                             || (i.FlagId >= (int)InventoryFlag.LowSlot0 && i.FlagId <= (int)InventoryFlag.HighSlot7)
                             || (i.FlagId >= (int)InventoryFlag.RigSlot0 && i.FlagId <= (int)InventoryFlag.RigSlot2)
+                            || (i.FlagId >= (int)InventoryFlag.SubsystemSlot0 && i.FlagId <= (int)InventoryFlag.SubsystemSlot3)
                         : i.FlagId == sourceHangarFlag
                 )
             )
@@ -326,6 +328,10 @@ internal sealed partial class PilotInventoryStore
             return [];
         }
         var unfittedIds = items.Where(i => InventoryDefinitions.IsFittedSlot(i.FlagId)).Select(i => i.Id).ToArray();
+        if (mobileRefit && items.Any(item => InventoryDefinitions.IsSubsystemSlot(item.FlagId)))
+        {
+            throw new InvalidDataException("Exchange a strategic cruiser subsystem in space by fitting its replacement.");
+        }
         if (unfittedIds.Length > 0 && requiresFittingService)
         {
             PilotFittingStore.CheckFittingService(world, catalog, ship, pilotId);

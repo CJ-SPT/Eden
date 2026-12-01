@@ -18,6 +18,7 @@ using Eden.World.Catalog;
 using Eden.World.Defenses;
 using Eden.World.Drones;
 using Eden.World.Flight;
+using Eden.World.Inventory;
 using Eden.World.Propulsion;
 using Eden.World.Thermal;
 using Microsoft.EntityFrameworkCore;
@@ -31,6 +32,23 @@ internal static class ShipContentAudit
     private const int FormatVersion = 1;
     private const int AbyssalMetaGroup = 15;
     private const int OverloadEffectCategory = 5;
+    private const int LargeMicroJumpDrive = 4383;
+    private const int MediumMicroJumpDrive = 33915;
+    private static readonly CatalogDefinition<bool> s_weaponHulls = new(
+        "audited-weapon-hulls",
+        (catalog, weapon) =>
+        {
+            var restrictions = ShipFittingRestrictions.Read(catalog.FittingAttributes(weapon));
+            var group = catalog.RequireItem(weapon).GroupId;
+            IReadOnlySet<int> groups =
+                group == AreaWeaponRules.ProjectorGroup ? new HashSet<int> { (int)HullClass.Supercarrier } : restrictions.Groups;
+            return catalog.Definitions.Items.Values.Any(hull =>
+                hull.CategoryId == (int)InventoryCategory.Ship
+                && (groups.Contains(hull.GroupId) || restrictions.Types.Contains(hull.Id))
+                && HullCatalog.CanAssemble(catalog, hull, hull.CategoryId)
+            );
+        }
+    );
 
     internal static IReadOnlySet<InventoryCategory> Categories { get; } =
         new HashSet<InventoryCategory>
@@ -85,7 +103,7 @@ internal static class ShipContentAudit
             issues.Add(new(ContentSupportState.ExternalDependency, ShipContentMilestone.StaticCatalogClosure, ExternalReason(category)));
         }
         else if (
-            (source.MetaGroupID == AbyssalMetaGroup && Eden.World.Inventory.MutationCatalog.BaseType(catalog, type.Id) == type.Id)
+            (source.MetaGroupID == AbyssalMetaGroup && MutationCatalog.BaseType(catalog, type.Id) == type.Id)
             || roadmap.SpecialGroups.Contains(type.GroupId)
         )
         {
@@ -93,7 +111,7 @@ internal static class ShipContentAudit
                 new(
                     ContentSupportState.DeferredSpecial,
                     ShipContentMilestone.StaticCatalogClosure,
-                    "Unsupported mutation families or festival content are deferred."
+                    "No supported base item and matching effect program were found for this special profile."
                 )
             );
         }
@@ -133,25 +151,12 @@ internal static class ShipContentAudit
                     InventoryCategory.Module => Module(catalog, type, milestone!.Value, checks),
                     InventoryCategory.Charge => Charge(catalog, type, milestone!.Value, checks),
                     InventoryCategory.Drone => Drone(catalog, type, milestone!.Value, checks),
+                    InventoryCategory.Subsystem => Subsystem(catalog, type, milestone!.Value, checks),
                     _ => false,
                 };
-                const int reactiveArmorHardenerGroup = 1150;
-                if (category == InventoryCategory.Module && type.GroupId == reactiveArmorHardenerGroup)
-                {
-                    issues.Add(
-                        new(
-                            ContentSupportState.EvidenceBlocked,
-                            ShipContentMilestone.AdvancedDefenses,
-                            "Pinned reactive-hardener damage sampling and adaptation timing remain unverified; "
-                                + "fitting simulation is not server evidence."
-                        )
-                    );
-                }
                 if (checks.Count == 0)
                 {
-                    checks.Add(
-                        new(ContentOperation.Operation, false, milestone!.Value, "No production subsystem or fighter operation owner.")
-                    );
+                    checks.Add(new(ContentOperation.Operation, false, milestone!.Value, "No production operation owner for this profile."));
                 }
                 if (effects.Length != PassiveCatalog.Effects(catalog, type.Id).Count)
                 {
@@ -243,6 +248,8 @@ internal static class ShipContentAudit
                     || role == HullCapability.ShipModes
                         && hullClass == HullClass.Marauder
                         && CapitalModeCatalog.Supported(catalog, CapitalModeRules.BastionOne)
+                    || role == HullCapability.MicroJumpDrives
+                        && (CanUseMicroJumpDrive(LargeMicroJumpDrive) || CanUseMicroJumpDrive(MediumMicroJumpDrive))
                     || role == HullCapability.MicroJumpFields
                         && hullClass == HullClass.CommandDestroyer
                         && SpatialModuleCatalog.Supported(
@@ -251,6 +258,10 @@ internal static class ShipContentAudit
                             SpatialModuleRules.MicroJumpFieldGroup
                         )
                 );
+        }
+        if (TacticalStanceRules.Supports(type.Id))
+        {
+            roles[HullCapability.ShipModes] = admitted && TacticalStanceCatalog.Supports(catalog, type.Id);
         }
         var attributes = catalog.FittingAttributes(type.Id);
         if (attributes.GetValueOrDefault(DogmaAttributeId.DroneCapacity) > 0)
@@ -293,6 +304,10 @@ internal static class ShipContentAudit
         }
         return admitted;
 
+        bool CanUseMicroJumpDrive(int drive) =>
+            SpatialModuleCatalog.Supported(catalog, drive, SpatialModuleRules.MicroJumpGroup)
+            && InventoryDefinitions.CanFitShip(catalog.FittingAttributes(drive), type.Id, type.GroupId);
+
         void AddBay(DogmaAttributeId attribute, HullCapability role, bool implemented = false)
         {
             if (attributes.GetValueOrDefault(attribute) > 0)
@@ -327,10 +342,9 @@ internal static class ShipContentAudit
             checks.Add(
                 new(
                     ContentOperation.ConsumerCoverage,
-                    false,
+                    catalog.Definition(s_weaponHulls, type.Id),
                     ShipContentMilestone.Supercapitals,
-                    "Paid projector programs and native point targeting are implemented; "
-                        + "eligible supercarrier hull admission remains unavailable."
+                    "Paid projector programs, native point targeting and an admitted eligible supercarrier."
                 )
             );
         }
@@ -363,6 +377,7 @@ internal static class ShipContentAudit
                     or HardenerDefinitions.CapitalShieldGroup
                     or HardenerDefinitions.CapitalArmorGroup =>
                         "Paid overload modifies active resistances until the hardener stops or its deadline expires.",
+                    HardenerDefinitions.ReactiveArmorGroup => "Each paid reactive cycle uses the native overload duration and rack heat.",
                     _ when SupportModuleDefinitions.Effect(type.GroupId) is not null =>
                         "The paid local support cycle applies overload to the active fitting graph until stop or expiry.",
                     _ when MissileDefinitions.LauncherGroups.Contains(type.GroupId) =>
@@ -398,9 +413,9 @@ internal static class ShipContentAudit
             checks.Add(
                 new(
                     ContentOperation.ConsumerCoverage,
-                    false,
+                    catalog.Definition(s_weaponHulls, type.Id),
                     ShipContentMilestone.CapitalModes,
-                    "Fitting and firing are implemented. Eligible dreadnought hulls await capital hull admission."
+                    "Fitting and firing are implemented on admitted hulls matching the pinned type and group restrictions."
                 )
             );
         }
@@ -558,17 +573,35 @@ internal static class ShipContentAudit
         checks.Add(
             new(ContentOperation.Operation, admitted, milestone, "DroneCatalog.Profile; launch still requires an admitted drone hull.")
         );
-        if (UtilityDroneRules.RequiresRorqual(type.Id))
+        if (UtilityDroneRules.RequiresRorqual(MutationCatalog.BaseType(catalog, type.Id)))
         {
+            var hull = catalog.FittingType(UtilityDroneRules.Rorqual);
             checks.Add(
                 new(
                     ContentOperation.ConsumerCoverage,
-                    false,
+                    hull is not null && HullCatalog.CanAssemble(catalog, hull, hull.CategoryId),
                     ShipContentMilestone.IndustrialCommand,
-                    "The static profile is verified; launch requires the separately deferred Rorqual hull."
+                    "The drone launches only from an admitted Rorqual."
                 )
             );
         }
+        return admitted;
+    }
+
+    private static bool Subsystem(
+        CatalogDbContext catalog,
+        ItemType type,
+        ShipContentMilestone milestone,
+        List<ContentCapabilityCheck> checks
+    )
+    {
+        var part = SubsystemCatalog.Read(catalog, type.Id);
+        var hull = part is null ? null : catalog.FittingType(part.Fitting.HullTypeId);
+        bool admitted = hull is not null && HullCatalog.CanAssemble(catalog, hull, hull.CategoryId);
+        checks.Add(new(ContentOperation.Fitting, admitted, milestone, "SubsystemCatalog verifies matching hull and subsystem flag."));
+        checks.Add(
+            new(ContentOperation.Operation, admitted, milestone, "Resident fitting applies the equipped subsystem's Dogma effects.")
+        );
         return admitted;
     }
 

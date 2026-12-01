@@ -8,7 +8,9 @@ using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Ships;
 using Eden.Protocol.Docking;
 using Eden.Protocol.PilotSessions;
+using Eden.World.Catalog;
 using Eden.World.Fittings;
+using Eden.World.Storage;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Eden.Protocol.Tests.Flight;
@@ -74,6 +76,66 @@ public sealed partial class CapitalTravelTests
             ShipResources.SetCapacitor(action, ship, amount, fixture.Clock.Now);
             action.Commit();
         }
+    }
+
+    [Fact]
+    public async Task StrategicCruiserSwapsSubsystemAtMobileFittingServiceAndRefreshesSlimItems()
+    {
+        const int legion = 29986;
+        const int covert = 45586;
+        const int plating = 45587;
+        int[] components = [covert, 45598, 45610, 45622];
+        using Fixture fixture = new(UtilityDroneRules.Rorqual, Oxygen, extendCatalog: PassiveCatalogFixture.LoadStrategicCruisers);
+        var hostPilot = fixture.Db.Store.FindPilot(1000001)!;
+        var guestPilot = fixture.Db.Store.FindPilot(1000002)!;
+        fixture.Db.Store.SetPosition(guestPilot.ShipId, null);
+        guestPilot = fixture.Db.Store.FindPilot(1000002)!;
+        using CatalogDbContext catalog = new(new WorldDatabase(fixture.Db.Path).CatalogPath);
+        fixture.Train(guestPilot.PilotId, HullCatalog.Skills(catalog, legion).Select(skill => (skill, 5)).ToArray());
+        var fleet = fixture.Db.Services.GetRequiredService<Eden.Gameplay.Docking.IPilotFleet>();
+        long hull = fixture.Grant(guestPilot.PilotId, guestPilot.DockedLocationId, InventoryFlag.Hangar, legion, 1);
+        long[] parts = components
+            .Select(type => fixture.Grant(guestPilot.PilotId, guestPilot.DockedLocationId, InventoryFlag.Hangar, type, 1))
+            .ToArray();
+        long assembled = Assert.Single(fleet.Assemble(guestPilot.PilotId, [hull], null, parts).ShipIds);
+        _ = fleet.Board(guestPilot.PilotId, assembled, guestPilot.ShipId);
+        long replacement = fixture.Grant(guestPilot.PilotId, assembled, InventoryFlag.SubsystemHold, plating, 1);
+        var point = new SpacePosition(10_000_000, 0, 0);
+        fixture.Db.Store.SetPosition(hostPilot.ShipId, point, Jan);
+        fixture.Db.Store.SetPosition(assembled, point + new SpacePosition(10_000, 0, 0), Jan);
+        using Client host = fixture.Select(1000001);
+        using Client guest = fixture.Select(1000002);
+        fixture.Join(guest);
+        Assert.IsType<PilotCallResult.Failure>(Swap());
+        Assert.Equal((int)InventoryFlag.SubsystemHold, Item(replacement).FlagId);
+
+        var nearby = point + new SpacePosition(6000, 0, 0);
+        fixture.Db.Store.SetPosition(assembled, nearby, Jan);
+        fixture.Db.Services.GetRequiredService<IPilotCombatPresence>().Displace(Jan, assembled, nearby);
+        guest.Context.Flight.Checkpoint();
+        host.Context.Flight.Snapshot();
+        Assert.Same(PilotCallResult.None, Swap());
+        Assert.Equal((int)InventoryFlag.SubsystemSlot0 + 1, Item(replacement).FlagId);
+        Assert.Equal((int)InventoryFlag.SubsystemHold, Item(parts[0]).FlagId);
+        Assert.Equal(
+            7,
+            fixture.Db.Services.GetRequiredService<IPilotFitting>().ShipAttributes(guestPilot.PilotId)[DogmaAttributeId.HighSlots]
+        );
+        fixture.Clock.Milliseconds += 1000;
+        await guest.TickAsync();
+        await host.TickAsync();
+        Assert.Contains(guest.Packets, packet => ContainsText(packet, "OnSlimItemChange"));
+        Assert.Contains(host.Packets, packet => ContainsText(packet, "OnSlimItemChange"));
+
+        InventoryItem Item(long id) => Assert.Single(fixture.Inventory.List(guestPilot.PilotId, assembled), item => item.Id == id);
+        PilotCallResult Swap() =>
+            guest.CallWithKeywords(
+                "@ship",
+                "Add",
+                new() { ["flag"] = (long)InventoryFlag.SubsystemSlot0 + 1, ["qty"] = 1L },
+                replacement,
+                assembled
+            );
     }
 
     [Fact]

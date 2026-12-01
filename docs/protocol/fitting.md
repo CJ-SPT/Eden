@@ -2,6 +2,73 @@
 
 [Documentation](../README.md) / [Protocol index](../protocol.md)
 
+## Tactical ship modes
+
+Confessor, Svipul, Jackdaw, Hecate, Skua, and Anhinga use the three build-3662168 ship modes. Assembly installs
+the first mode as a hidden inventory item. The resident world replaces that item and records the next allowed
+switch in one commit. The normal cooldown is 10 seconds and Skua's is 2 seconds. Selecting the current mode
+leaves the cooldown alone. Boarding, docking, and a checkpoint reopen retain the selected mode. Existing ships
+without a saved modifier use the first mode.
+
+`shipStanceMgr.SetShipStance(shipID, stanceID)` returns the previous mode ID. The owner receives the hidden
+inventory changes and `OnStanceActive(shipID, stanceID)`. The owner and observers receive the slim field
+`shipStance = (oldStanceID, switchTime, newStanceID)`. The shared fitting graph applies the pinned mode
+programs to the hull, fitted modules, and loaded charges. Post-division and post-multiplication stay in their
+own stacking groups, as in the pinned `dogma/attributes/stackingNurfedAttribute.pyj`. The fitting transition preserves settled shield and
+capacitor state. Modules already in a paid cycle use their new module statistics when the next cycle begins.
+
+The verified original `code.ccp` SHA-256 is
+`37FB2AF4FA0EC5C8FA320F34CD28C8B7DBF4917418336B38CBA20A7860DB0368`.
+`shipmode/data.pyj`, `shipmode/notifier.pyj`, and the in-flight stance UI establish the six hull mappings,
+the active event, and the slim field. The pinned catalog provides attribute 1985 and the 18 mode programs.
+The EVE.js 261108.1 `shipStanceRuntime.js` reference (SHA-256 prefix `BD4BF289B07E`) corroborates the previous-mode
+reply and hidden inventory flow. Eden reuses its shared fitting graph and existing Destiny slim updates.
+[Tactical Destroyers](https://wiki.eveuniversity.org/T3D) · [Skua](https://wiki.eveuniversity.org/Skua) ·
+[Carbon Destiny Ballpark](https://github.com/carbonengine/destiny/blob/27ee40b38a563d29054b32f64c3ebc87fabaec1f/src/Ballpark.cpp)
+
+**Automated validation.** The exact methods `EveryPinnedStanceHullAssemblesAndCompilesThreeModes`,
+`NativeStancesRefreshDogmaAndKeepTheExactLockoutAcrossCheckpoint`, and
+`PostDivisorsDiminishSeparatelyFromPostMultipliers` passed all three cases in 9.76 seconds after a
+13.75-second build with zero warnings or errors. The tests exercise native argument, reply, notification,
+and slim item shapes, trained fitting attributes, and the precise saved cooldown boundary.
+`tools/Export-TechTwoHullCatalog.py --tactical-modes` reproduced the catalog fixture byte-for-byte.
+[Tactical stance tests](../../tests/Eden.Protocol.Tests/Persistence/TacticalStanceTests.cs)
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Switch modes on a tactical destroyer and inspect the HUD and a nearby observer's ship model.
+
+## Strategic cruiser subsystems
+
+Legion, Tengu, Proteus, and Loki each accept one racial subsystem in each of the core, defensive, offensive,
+and propulsion slots. Assembly validates all four owned inputs before creating the assembled hull. The
+resident fitting graph applies the subsystem layout, hardpoints, resource capacity, role modifiers, and earned
+skill bonuses. Active and saved fits use the resulting layout. A pilot can exchange parts at a fitting service,
+store spares in the subsystem bay, and remove strategic cruiser rigs intact. Boarding and departure require all
+four slots. Fitting changes and the underlying subsystem identities survive a checkpoint.
+
+Build 3662168 `invItemFunctions.AssembleShip` sends a scalar hull ID and the `subSystems` list from
+`assembleModularShip`. `clientDogmaLocation.TryFit` uses inventory `Add` for a named subsystem flag.
+`fittingSvc.LoadFitting` includes those flags in replacement fits. The pinned catalog uses attributes 1366 and
+1380 for the slot and compatible hull, attributes 1368, 1369, and 1374–1376 for the layout, and attribute 2675
+for the subsystem bay. The original archive hash is recorded above.
+
+The EVE.js 261108.1 reference uses `liveFittingState.js` (SHA-256 prefix `604FC96B1E57`) and
+`shipService.js` (`C34C3573C11C`) for part compatibility and complete-hull checks.
+[CCP strategic cruiser refitting](https://www.eveonline.com/fr/news/view/a-tale-of-two-reasonable-things) ·
+[EVE University Strategic Cruisers](https://wiki.eveuniversity.org/Strategic_Cruiser)
+
+## Capital propulsion and Abyssal siege
+
+The build-3662168 10000MN afterburners and 50000MN microwarpdrives use the regular paid propulsion and overload
+programs. The catalog restricts them to eight capital hull groups. The same checks apply to the two Abyssal
+results, which use their rolled attributes when a pilot fits, onlines, or activates the drive. Capital mobility
+locks also apply at activation. The standard siege program accepts the published Strategos and Abyssal modules.
+Fuel cost and cycle deadlines use the existing siege lifecycle. The active graph consumes the Abyssal module's
+own repair, weapon, and fitting rolls.
+[Afterburner evidence](#fitting-expansion-milestone-12-afterburner-tier-validation) ·
+[Capital ship modes](capital-logistics.md) · [Mutation bounds](abyssal.md#per-item-mutation-coverage)
+
 ## Fitting workflow audit
 
 The follow-up audit started at Eden `a65c5408`. It covered client refreshes, applying saved fittings, removing fitted
@@ -2087,6 +2154,51 @@ Development began with the exact six-profile lifecycle method before expanding t
 **Live acceptance:** Not performed; agent client testing is disabled.
 
 **Optional maintainer checks:** After eligible T2 hull admission, optionally check the native resistance/cooldown display and burst graphics. Automated event verification does not establish rendering.
+
+## Reactive armor hardeners
+
+Build 3662168 publishes the Reactive Armor Hardener (4403) and the Xarasier Reactive Armor Hardener (88709).
+Both occupy a low slot and share the catalog's one-per-group fitting limit. The first paid cycle starts at the
+catalog's four equal armor resonances of 0.85 and 0.84 respectively. The base cycles cost 42 GJ over 10 seconds and
+28 GJ over 8 seconds. Resistance Phasing applies its catalog cost and duration modifiers. The native overload program
+shortens the funded cycle and generates rack heat through the existing overload owner.
+
+Each cycle records the effective EM, explosive, kinetic and thermal damage absorbed by armor. Shield absorption and
+structure damage leave the sample unchanged. A funded repeat ranks the completed sample, redistributes resistance from
+the lowest-ranked channels toward the highest-ranked channels, and starts a fresh sample. The catalog six-point shift
+limits each donor, and a single recipient can receive the combined donations. An empty sample preserves the current
+distribution. At the paid deadline the old bonus ends, while a repeat can use that cycle's sample. Stopping or restarting
+clears the distribution. The live module's four values feed the fitting graph and native tooltip notifications.
+
+The pinned `adaptiveHardener.pyj` applies four armor resonance pre-multipliers, placing them in the same stacking group as
+Damage Controls. The native effect is `adaptiveArmorHardener` (4928) with observer graphic `effects.ArmorHardening`.
+The pinned client leaves damage sampling and redistribution to the server. Eden follows the behavior described by local
+EVE.js 261108.1 `reactiveArmorHardenerRuntime.js` (SHA-256 prefix `64f316c12e68`) and `activeShipModifiers.js`
+(`260739f3c320`), including reading the absorbed armor mix and using channel order to resolve ties.
+[EVE University tanking](https://wiki.eveuniversity.org/Tanking) ·
+[EVE University stacking penalties](https://wiki.eveuniversity.org/Stacking_penalties) ·
+[EOS resistance model](https://github.com/pyfa-org/eos/blob/c2cc80fd3b1951ac44be3702d59e5047cc7fa494/eos/sim/reactive_armor_hardener.py)
+
+### Automated validation
+
+The exact `ReactiveArmorHardenerTests` lifecycle and redistribution methods and the exact
+`AssaultDamageControlRuleTests.CoverageCompletesSixAssaultAndBothReactiveProfiles` method passed four cases in 14.59 seconds.
+The separate exact overload, stacking and checkpoint test passed in 10.59 seconds. The warmed armor-hit and subsequent fitting
+read used zero SQL commands, connections and fitting calculations. The two exact fitting-cache and fallback-expiry checks
+passed in 8.32 seconds after batching the existing expiry queries into a single SQL command. The cache check reproduced
+10 warm commands against a budget of nine on unmodified `34f2bd48`.
+
+The adjacent hardener, active defense, fitting snapshot and overload fitting selection passed 145 of 146 cases in 53.71 seconds.
+`SignatureSuppressionOperationTests.AnUnrelatedResidentTransactionCannotPublishAnExpiredDefenseToAnotherSystem` failed the
+same owner-wait assertion in a separate run on `34f2bd48`.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+Take a few cycles of single-type armor damage with a reactive hardener active and check the shifted values in its tooltip.
 
 ## Overheating calculation foundation, November 7, 2026
 

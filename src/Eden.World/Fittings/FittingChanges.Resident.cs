@@ -80,6 +80,14 @@ internal static partial class FittingChanges
             changed.Add(new(PilotInventoryStore.Read(catalog, candidate.Item), previous));
         }
         double used = InventoryPersistence.UsedVolume(world, catalog, pilot.Id, ship.Id, (int)InventoryFlag.Cargo);
+        if (
+            SubsystemFitting.IsStrategicCruiser(catalog, ship)
+            && InventoryPersistence.UsedVolume(world, catalog, pilot.Id, ship.Id, (int)InventoryFlag.DroneBay)
+                > attributes.GetValueOrDefault(DogmaAttributeId.DroneCapacity) + InventoryDefinitions.ResourceTolerance
+        )
+        {
+            throw new InvalidDataException("Remove drones before reducing this strategic cruiser's drone bay capacity.");
+        }
         var old = before.Resources;
         var resized = FittingResourceRules.Resize(old, attributes, used);
         DogmaAttributeId[] resources =

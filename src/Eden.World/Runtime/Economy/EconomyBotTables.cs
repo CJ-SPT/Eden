@@ -2277,16 +2277,25 @@ internal sealed partial class ResidentEconomy
             new EconomyTable<Eden.Data.World.Fittings.ActiveFittedModule, EconomyActiveFittedModule>(
                 "WorldActiveModule",
                 row => new(row.ModuleId),
-                row => new(row.ModuleId, row.ExpiresAt, row.ShipId),
+                row => new(row.ModuleId, row.ExpiresAt, row.ShipId, row.Reactive),
                 state => new Eden.Data.World.Fittings.ActiveFittedModule
                 {
                     ModuleId = state.ModuleId,
                     ExpiresAt = state.ExpiresAt,
                     ShipId = state.ShipId,
+                    Reactive = state.Reactive,
                 },
                 ProjectActiveFittedModule,
-                "ModuleId,ExpiresAt,ShipId",
-                reader => new(reader.GetInt64(1), reader.GetInt64(2), reader.GetInt64(3)),
+                "ModuleId,ExpiresAt,ShipId,Reactive",
+                reader =>
+                    new(
+                        reader.GetInt64(1),
+                        reader.GetInt64(2),
+                        reader.GetInt64(3),
+                        reader.IsDBNull(4)
+                            ? null
+                            : System.Text.Json.JsonSerializer.Deserialize<Eden.Data.World.Fittings.ReactiveArmorCycle>(reader.GetString(4))
+                    ),
                 state => new(state.ModuleId),
                 changed: TimedModuleChanged,
                 indexes: [new("ModuleId", row => row.ModuleId), new("ShipId", row => row.ShipId)],

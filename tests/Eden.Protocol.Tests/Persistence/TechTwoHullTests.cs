@@ -61,7 +61,7 @@ public sealed class TechTwoHullTests
         {
             Assert.True(Assert.Single(entries, e => e.TypeId == type).Admitted);
         }
-        Assert.False(HullSupportRules.CanAssemble(new(29984, InventoryCategory.Ship, true, 3, HullClass.StrategicCruiser)));
+        Assert.False(HullSupportRules.CanAssemble(new(29984, InventoryCategory.Ship, true, 2, HullClass.StrategicCruiser)));
         Assert.True(HullSupportRules.CanAssemble(new(28844, InventoryCategory.Ship, true, 2, HullClass.JumpFreighter)));
     }
 

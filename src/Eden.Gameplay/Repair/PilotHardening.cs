@@ -1,3 +1,4 @@
+using Eden.Gameplay.Combat;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
@@ -5,13 +6,26 @@ using Eden.Gameplay.Ships;
 
 namespace Eden.Gameplay.Repair;
 
-public sealed record Hardener(long ItemId, int TypeId, DogmaEffect Effect, double DurationMilliseconds, double CapacitorNeed);
+public sealed record Hardener(
+    long ItemId,
+    int TypeId,
+    DogmaEffect Effect,
+    double DurationMilliseconds,
+    double CapacitorNeed,
+    DamageVector? InitialArmorResonance = null
+);
 
-public sealed record HardenerActivation(Hardener Module, double Capacitor, IReadOnlyDictionary<DogmaAttributeId, double> ShipAttributes);
+public sealed record HardenerActivation(
+    Hardener Module,
+    double Capacitor,
+    IReadOnlyDictionary<DogmaAttributeId, double> ShipAttributes,
+    DamageVector? ArmorResonance = null
+);
 
 public interface IPilotHardening
 {
     HardenerActivation Activate(long pilotId, long moduleId, DogmaEffect effect, long now);
+    HardenerActivation Repeat(long pilotId, long moduleId, DogmaEffect effect, long now);
     IReadOnlyDictionary<DogmaAttributeId, double> Stop(long pilotId, long shipId, long moduleId);
 }
 
@@ -19,6 +33,7 @@ public static class HardenerDefinitions
 {
     public const int ShieldGroup = 77;
     public const int ArmorGroup = 328;
+    public const int ReactiveArmorGroup = 1150;
     public const int CapitalArmorGroup = 1699;
     public const int CapitalShieldGroup = 1700;
     public const int ArmorScriptGroup = 1701;
@@ -33,10 +48,13 @@ public static class HardenerDefinitions
         {
             ShieldGroup or CapitalShieldGroup => DogmaEffect.ActiveShieldResistance,
             ArmorGroup or CapitalArmorGroup => DogmaEffect.ActiveArmorResistance,
+            ReactiveArmorGroup => DogmaEffect.AdaptiveArmorHardener,
             _ => null,
         };
 
     public static bool IsFlex(int group) => group is CapitalArmorGroup or CapitalShieldGroup;
+
+    public static bool BenefitsFromResistancePhasing(int group) => IsFlex(group) || group == ReactiveArmorGroup;
 
     // The armor module description restricts it to capitals. Shield profiles also declare a more specific list.
     public static bool CanFitHull(int group, int hullGroup) =>

@@ -565,7 +565,7 @@ Breacher launchers accept size-matched pods and use single activations. A pod tr
 eligible target. Attached pods share a per-target one-second damage cadence. Only the strongest application contributes to
 each tick, and its capped damage bypasses the target's ordinary resistances. Breach Control costs capacitor, expends the
 module's condition on use and reduces Breacher damage by 90% during its paid 120-second interval. The server applies and
-reports damage through the combat paths. A dedicated attached-pod status indicator is still open.
+reports damage through the combat paths. The native HUD shows pending and applying pods.
 
 Five rapid torpedo launchers and 22 high-angle turret variants reuse the missile and turret paths with catalog hardpoint,
 ammunition and hull restrictions. These profiles and the three capital disintegrators depend on capital hull admission.
@@ -601,6 +601,20 @@ Dreadnought and Lancer Dreadnought group restrictions. The four Lux energy weapo
 
 **Automated validation.** The three updated tier methods passed their exact filters. The energy, hybrid,
 projectile and advanced weapon classes passed 120 cases.
+
+### Breacher application status
+
+Build 3662168 `michelle.OnDotVictimUpdated` passes the target ID and a Python set of
+`dotWeapons.common.dotAppInfo.DotApplicationInfo` instances to `IncomingDotTracker`. The records carry the attacker,
+launcher, target, expiration, damage cap, normalized hitpoint ratio, and activity value. The pinned
+`dotWeapons/common/dotConst.pyj` gives pending applications value 1 and the current winner value 2.
+
+Eden projects committed attachments into the attacker's and victim's Destiny updates. Prime and later frames show
+the same paid application, switch the status when the winning pod changes, and clear the entry when it expires.
+The status reuses the missile owner and its per-system resident snapshot. The staged original client archive
+SHA-256 is `37FB2AF4FA0EC5C8FA320F34CD28C8B7DBF4917418336B38CBA20A7860DB0368`. EVE.js 261108.1
+`breacherPods.js` (SHA-256 prefix `1ADC5B076D2B`) corroborates persistent impact and expiration ordering.
+[CCP Revenant expansion notes](https://www.eveonline.com/ja/news/view/revenant-expansion-notes)
 
 ## Smartbombs, November 12, 2026
 

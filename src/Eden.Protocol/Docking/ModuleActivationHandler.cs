@@ -241,12 +241,9 @@ internal sealed class ModuleActivationHandler(
             or LocalRepairWireDefinitions.HullEffectName
             or LocalRepairWireDefinitions.AncillaryEffectName => repairs.Call(context, service, method, args),
             CapacitorBoosterHandler.EffectName => capacitorBoosters.Call(context, service, method, args),
-            HardenerWireDefinitions.ShieldEffectName or HardenerWireDefinitions.ArmorEffectName => hardeners.Call(
-                context,
-                service,
-                method,
-                args
-            ),
+            HardenerWireDefinitions.ShieldEffectName
+            or HardenerWireDefinitions.ArmorEffectName
+            or HardenerWireDefinitions.ReactiveArmorEffectName => hardeners.Call(context, service, method, args),
             PropulsionWireDefinitions.EffectName or PropulsionWireDefinitions.MicrowarpdriveEffectName => propulsion.Call(
                 context,
                 service,

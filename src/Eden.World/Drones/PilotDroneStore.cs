@@ -175,12 +175,15 @@ internal sealed partial class PilotDroneStore(
                 if (UtilityDroneRules.Group(catalog.RequireItem(item.TypeId).GroupId))
                 {
                     RequireResident();
-                    if (UtilityDroneRules.RequiresRorqual(item.TypeId) && ship.TypeId != UtilityDroneRules.Rorqual)
+                    if (
+                        UtilityDroneRules.RequiresRorqual(MutationCatalog.BaseType(catalog, item.TypeId))
+                        && ship.TypeId != UtilityDroneRules.Rorqual
+                    )
                     {
                         throw new InvalidDataException("Excavator and Pluto drones require a Rorqual.");
                     }
                 }
-                return (Item: item, Request: request, Profile: DroneCatalog.Skilled(world, catalog, pilotId, item.TypeId));
+                return (Item: item, Request: request, Profile: DroneCatalog.Skilled(world, catalog, pilotId, item));
             })
             .ToArray();
         var active = world
@@ -464,8 +467,8 @@ internal sealed partial class PilotDroneStore(
                 Release(drone);
                 continue;
             }
-            int typeId = world.Set<OwnedItem>().Find(drone.ItemId)!.TypeId;
-            PilotSkillReader.CheckRequirements(world, catalog, pilotId, typeId);
+            var item = world.Set<OwnedItem>().Find(drone.ItemId)!;
+            PilotSkillReader.CheckRequirements(world, catalog, pilotId, item.TypeId);
             if (order is DroneOrder.Orbit or DroneOrder.ReturnToBay)
             {
                 CollectInterruptedMining(world, catalog, pilot, drone, now);
@@ -500,7 +503,7 @@ internal sealed partial class PilotDroneStore(
                 _ => DroneActivity.Idle,
             };
             drone.Orbiting = false;
-            var profile = DroneCatalog.Skilled(world, catalog, pilotId, typeId);
+            var profile = DroneCatalog.Skilled(world, catalog, pilotId, item);
             if (workOrder)
             {
                 drone.Activity = UtilityDroneRules.Activity(profile.Utility!.Kind);
@@ -517,13 +520,10 @@ internal sealed partial class PilotDroneStore(
 
     internal static DroneContact Contact(WorldDbContext world, CatalogDbContext catalog, WorldDrone drone)
     {
-        var profile = DroneCatalog.Skilled(
-            world,
-            catalog,
-            drone.PilotId,
-            world.Set<OwnedItem>().Find(drone.ItemId)!.TypeId,
-            drone.ControllerShipId
-        );
+        var item = world.Set<OwnedItem>().Find(drone.ItemId)!;
+        var profile = MutationCatalog.IsResult(catalog, item.TypeId)
+            ? DroneCatalog.Skilled(new SqlWorldAction(world), catalog, drone.PilotId, item, drone.ControllerShipId)
+            : DroneCatalog.Skilled(world, catalog, drone.PilotId, item.TypeId, drone.ControllerShipId);
         profile = AreaWeaponRules.ApplyDroneEffects(profile, PlayerEwarStore.Active(world, drone.ItemId));
         return new(
             drone.ItemId,
@@ -626,7 +626,7 @@ internal sealed partial class PilotDroneStore(
                         {
                             return Contact(world, catalog, saved).Health;
                         }
-                        var defense = ShipHealth.DefenseFrom(catalog.FittingAttributes(i.TypeId));
+                        var defense = ShipHealth.DefenseFrom(MutaplasmidStore.Attributes(world, catalog, i.Id, i.TypeId));
                         return new ShipHealth(i.Id, defense, defense.Undamaged);
                     }
                 );

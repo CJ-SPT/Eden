@@ -1,3 +1,4 @@
+using Eden.Gameplay.Combat;
 using Eden.Gameplay.Drones;
 using Eden.Gameplay.Fleets;
 using Eden.Gameplay.Flight;
@@ -204,6 +205,36 @@ internal abstract record DestinyCommand(string Name) : BlueModel
     internal sealed record DbuffUpdated(long Id, IReadOnlyList<CommandBurstBoost> Boosts) : DestinyCommand("OnDbuffUpdated")
     {
         protected override object?[] Arguments => [Id, DbuffEntry.List(Boosts)];
+    }
+
+    internal sealed record DotVictimUpdated(long Id, IReadOnlyList<BreacherApplication> Applications) : DestinyCommand("OnDotVictimUpdated")
+    {
+        protected override object?[] Arguments =>
+            [
+                Id,
+                new BlueConstructor(
+                    "__builtin__.set",
+                    [Applications.Select(entry => (object?)new ApplicationWire(entry).ToBlue()).ToList()]
+                ),
+            ];
+
+        private sealed record ApplicationWire(BreacherApplication Application) : BlueModel
+        {
+            public override object ToBlue() =>
+                new BlueNewObject(
+                    BlueNewObject.DotApplicationClass,
+                    new Dictionary<string, object?>
+                    {
+                        ["_attackerID"] = Application.AttackerId,
+                        ["_targetID"] = Application.TargetId,
+                        ["_weaponTypeID"] = Application.LauncherTypeId,
+                        ["_expiryTime"] = Application.ExpiresAt,
+                        ["_maxDamage"] = Application.MaximumDamage,
+                        ["_maxHPNormalizedRatio"] = Application.MaximumPercent / 100,
+                        ["_activityState"] = Application.Applying ? 2 : 1,
+                    }
+                );
+        }
     }
 
     internal sealed record CommandBurstVisual(

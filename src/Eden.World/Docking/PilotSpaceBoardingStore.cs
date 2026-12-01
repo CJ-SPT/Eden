@@ -165,6 +165,7 @@ internal sealed class PilotSpaceBoardingStore(
             throw new InvalidDataException("Another ship is targeting this hull.");
         }
         PilotSkillReader.CheckRequirements(world, catalog, pilotId, target.TypeId);
+        SubsystemFitting.RequireComplete(world, catalog, target);
         var stored = EscapeBayShips(world, targetShipId);
         // Build 3662168 message 561451 requires skills for the frigate already in the target's escape bay.
         foreach (var frigate in stored)

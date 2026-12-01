@@ -8,6 +8,7 @@ public enum DogmaOperation
     PreMultiply = 0,
     Add = 2,
     PostMultiply = 4,
+    PostDivide = 5,
     PostPercent = 6,
     PostAssignment = 7,
 }
@@ -171,6 +172,7 @@ public sealed class DogmaGraph
                     break;
                 case DogmaOperation.PreMultiply:
                 case DogmaOperation.PostMultiply:
+                case DogmaOperation.PostDivide:
                 case DogmaOperation.PostPercent:
                     value = Multiply(value, modifiers, stackable);
                     break;
@@ -187,7 +189,12 @@ public sealed class DogmaGraph
         foreach (var modifier in modifiers)
         {
             double source = Read(modifier.Source);
-            double factor = modifiers.Key == DogmaOperation.PostPercent ? 1 + source / Percent : source;
+            double factor = modifiers.Key switch
+            {
+                DogmaOperation.PostPercent => 1 + source / Percent,
+                DogmaOperation.PostDivide => 1 / source,
+                _ => source,
+            };
             if (stackable || modifier.ExemptFromStacking)
             {
                 product *= factor;

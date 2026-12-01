@@ -158,7 +158,8 @@ internal sealed record ShipContact(
     bool Vacant = false,
     long VacantOwnerId = 0,
     int? ShipcasterDestination = null,
-    long UndockProtectionUntil = 0
+    long UndockProtectionUntil = 0,
+    Eden.Gameplay.Ships.TacticalStanceState? TacticalStance = null
 )
 {
     internal static ShipContact FromVacant(VacantShipContact hull, int systemId, int stamp) =>
@@ -185,9 +186,11 @@ internal sealed record ShipContact(
             null,
             0,
             null,
+            Modules: hull.Subsystems?.Select(part => new FittedSpaceModule(part.ItemId, part.TypeId, part.Slot)).ToArray(),
             Stamp: stamp,
             Vacant: true,
-            VacantOwnerId: hull.OwnerId
+            VacantOwnerId: hull.OwnerId,
+            TacticalStance: hull.TacticalStance
         );
 
     // A remote client may only enter warp once the simulation has started the course.

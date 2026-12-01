@@ -1,5 +1,25 @@
 # Abyssal Deadspace
 
+## Per-item mutation coverage
+
+The docked mutation service accepts mapped combat, sentry, mining, ice-harvesting, and Excavator drone programs
+alongside supported fitted modules. A roll uses the selected source item's base for each rolled attribute. Static
+result attributes still supply the pinned requirements. Generic result types can serve multiple donors, including
+regular and specialist weapon upgrades with different original effect sets. Source, mapping, and result validation
+run before the resident transaction consumes either input.
+
+The same drone identity and rolls feed drone fitting, launching, combat and mining work, hull condition, recall,
+and subsequent checkpoint reopening. Two rolls of the same result type have separate fitting-cache keys. The
+result's launch restrictions still apply. Build 3662168 publishes combat and mining drone mutation mappings
+and a mutaplasmid for fighter support modules. The published drone results cover combat and resource drones.
+
+The final cache of a tier 2–6 run adds a seeded selection from published mutaplasmids with at least one admitted
+source and result. The pool and selection are Eden reward policy. The catalog sets the valid sources and attribute
+bounds. The existing webifier options also remain available. The original build archive and EVE.js
+`dynamicItemService.js` comparison are recorded in the persistent mutation milestone below.
+[CCP Into the Abyss patch notes](https://www.eveonline.com/ko/news/view/patch-notes-for-eve-online-into-the-abyss) ·
+[EVE University Abyssal modules](https://wiki.eveuniversity.org/Abyssal_modules)
+
 ## Cooperative admission and exact trace expiry
 
 When a fleetmate starts the pocket first, the trace owner's admission remains attached to the original run while

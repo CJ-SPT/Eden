@@ -241,6 +241,8 @@ internal sealed partial class PilotFittingStore
                     sourceId == ship.Id
                         ? i.FlagId == (int)InventoryFlag.Cargo
                             || (i.FlagId >= (int)InventoryFlag.LowSlot0 && i.FlagId <= (int)InventoryFlag.HighSlot7)
+                            || i.FlagId == (int)InventoryFlag.SubsystemHold
+                            || (i.FlagId >= (int)InventoryFlag.SubsystemSlot0 && i.FlagId <= (int)InventoryFlag.SubsystemSlot3)
                     : fromContainer ? i.FlagId == (int)InventoryFlag.None || i.FlagId == (int)InventoryFlag.Unlocked
                     : i.FlagId == (int)InventoryFlag.Hangar
                 )
@@ -253,7 +255,19 @@ internal sealed partial class PilotFittingStore
         }
         var checkpoint = batchCheckpoint ?? FittingChanges.Capture(world, catalog, pilot, now, ship);
         var before = PilotInventoryStore.List(world, catalog, pilotId, sourceId).ToDictionary(i => i.Id);
-        var capacity = checkpoint.Capacity;
+        var subsystems = items
+            .Where(item => catalog.FittingType(item.TypeId)?.CategoryId == (int)InventoryCategory.Subsystem)
+            .Select(item => (item, placements?.GetValueOrDefault(item.Id) ?? flagId))
+            .ToArray();
+        var subsystemChanges =
+            subsystems.Length > 0
+                ? SubsystemFitting.Install(world, catalog, pilot, ship, subsystems, replace: batchCheckpoint is null, inSpace: mobileRefit)
+                : [];
+        bool strategic = SubsystemFitting.IsStrategicCruiser(catalog, ship);
+        var capacity =
+            strategic && (subsystems.Length > 0 || batchCheckpoint is not null)
+                ? HullFittingCapacity.Read(FittingCalculation.Read(world, catalog, pilot, ship).Graph.Attributes(ship.Id))
+                : checkpoint.Capacity;
         var rack = world
             .Set<OwnedItem>()
             .Where(i =>
@@ -277,7 +291,7 @@ internal sealed partial class PilotFittingStore
             .ToList();
         long nextId = InventoryPersistence.NextId(world);
         List<(OwnedItem Item, InventoryItem? Previous)> changed = [];
-        foreach (var item in items)
+        foreach (var item in items.Where(item => !subsystems.Any(part => part.item.Id == item.Id)))
         {
             var (first, slots) = SlotsFor(item.TypeId);
             bool moving = InventoryDefinitions.IsFittedSlot(item.FlagId);
@@ -385,7 +399,9 @@ internal sealed partial class PilotFittingStore
             changed.Add((fitted, previous));
         }
         world.SaveChanges();
-        var result = changed.Select(c => new InventoryChange(PilotInventoryStore.Read(catalog, c.Item), c.Previous)).ToArray();
+        var result = subsystemChanges
+            .Concat(changed.Select(c => new InventoryChange(PilotInventoryStore.Read(catalog, c.Item), c.Previous)))
+            .ToArray();
         foreach (
             var change in result.Where(change =>
                 change.Item.LocationId == ship.Id
@@ -399,7 +415,7 @@ internal sealed partial class PilotFittingStore
         )
         {
             PilotTaskTrackingStore.Record(world, catalog, pilotId, now, TaskEvents.Fitted);
-            if (InventoryDefinitions.IsRigSlot(change.Item.FlagId))
+            if (InventoryDefinitions.IsRigSlot(change.Item.FlagId) || InventoryDefinitions.IsSubsystemSlot(change.Item.FlagId))
             {
                 continue;
             }
@@ -415,6 +431,16 @@ internal sealed partial class PilotFittingStore
             return result;
         }
         var cascaded = batchCheckpoint is null ? FittingChanges.Finish(world, catalog, pilot, checkpoint, now, ship) : [];
+        if (
+            mobileRefit
+            && subsystems.Length > 0
+            && cascaded.Any(change =>
+                world.Set<ActiveFittedModule>().Find(change.Item.Id) is { } effect && (effect.ExpiresAt == 0 || effect.ExpiresAt > now)
+            )
+        )
+        {
+            throw new InvalidDataException("Stop active modules that the replacement subsystem cannot support.");
+        }
         return result.Concat(cascaded).ToArray();
 
         (int First, int Count) SlotsFor(int typeId)
@@ -422,7 +448,7 @@ internal sealed partial class PilotFittingStore
             var definition =
                 FittingCatalog.Definition(catalog, typeId)
                 ?? throw new InvalidDataException("This module family or effect is not supported yet.");
-            if (mobileRefit && definition.Rack == ModuleRack.Rig)
+            if (mobileRefit && definition.Rack == ModuleRack.Rig && !strategic)
             {
                 throw new InvalidDataException("This fitting service supports high, medium and low power modules.");
             }

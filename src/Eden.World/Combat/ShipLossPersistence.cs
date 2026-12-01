@@ -17,6 +17,7 @@ using Eden.World.Combat.Npcs;
 using Eden.World.Corporations;
 using Eden.World.Docking;
 using Eden.World.Drones;
+using Eden.World.Flight;
 using Eden.World.Insurance;
 using Eden.World.Inventory;
 using Eden.World.Loot;
@@ -45,12 +46,19 @@ internal static partial class ShipLossPersistence
         var action = new SqlWorldAction(world);
         PilotDroneStore.Release(action, pilotId, shipId);
         var old = pilot.ActiveShip;
+        var stance = PilotTacticalStanceStore.HiddenModifier(world.Set<OwnedItem>(), old);
+        if (stance is not null)
+        {
+            world.Remove(stance);
+        }
         bool concordLoss = npcId is not null && world.Set<WorldNpc>().Find(npcId)?.Role == NpcRole.Concord;
         var moduleIds = world.Set<OwnedItem>().Where(i => i.LocationId == shipId && i.OwnerId == pilotId).Select(i => i.Id).ToArray();
         var items = world
             .Set<OwnedItem>()
             .Where(i => i.OwnerId == pilotId && (i.LocationId == shipId || moduleIds.Contains(i.LocationId)))
             .OrderBy(i => i.Id)
+            .AsEnumerable()
+            .Where(i => stance is null || i.Id != stance.Id)
             .ToArray();
         var storedShips = world.Ships.Where(s => s.OwnerId == pilotId && s.StoredInId == shipId).OrderBy(s => s.Id).ToArray();
         var escape = concordLoss ? null : LaunchEscapeFrigate(action, catalog, old, storedShips, system, position, now);

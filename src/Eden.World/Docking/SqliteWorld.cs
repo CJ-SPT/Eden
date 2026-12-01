@@ -4,6 +4,7 @@ using Eden.Data.World.Characters;
 using Eden.Data.World.Combat;
 using Eden.Data.World.Corporations;
 using Eden.Data.World.Docking;
+using Eden.Data.World.Inventory;
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
@@ -16,6 +17,7 @@ using Eden.World.Combat;
 using Eden.World.Combat.Npcs;
 using Eden.World.Corporations;
 using Eden.World.Fittings;
+using Eden.World.Flight;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
@@ -364,7 +366,8 @@ public sealed partial class SqliteWorld : IDockedWorld, IStationDocking, ISystem
                 fitted.GetValueOrDefault(DogmaAttributeId.CargoCapacity),
                 turretSlots,
                 flight,
-                hull
+                hull,
+                PilotTacticalStanceStore.Snapshot(world.Set<OwnedItem>(), ship)
             ),
             new(
                 station.Id,

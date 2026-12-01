@@ -14,7 +14,6 @@ namespace Eden.World.Drones;
 
 internal static partial class DroneCatalog
 {
-    private const int AbyssalMetaGroup = 15;
     private static readonly CatalogDefinition<DroneProfile> s_profile = new(
         "combat-drone",
         (catalog, typeId) => ReadProfile(catalog, typeId, null),
@@ -55,13 +54,13 @@ internal static partial class DroneCatalog
         if (
             type.GroupId != DroneRules.CombatDroneGroup
             || source?.Published != 1
-            || source.MetaGroupID == AbyssalMetaGroup
+            || MutationCatalog.IsResult(catalog, typeId) && MutationCatalog.BaseType(catalog, typeId) == typeId
             || InventoryDefinitions.RequiresSpecificShip(attributes)
             || !FittingCatalog.Effects(catalog, typeId).SetEquals([DogmaEffect.LaserFired])
             || FittingCatalog.DefaultEffect(catalog, typeId) != DogmaEffect.LaserFired
         )
         {
-            throw new InvalidDataException("Only supported static combat drones can launch.");
+            throw new InvalidDataException("Only supported combat drones can launch.");
         }
         var kind = DroneRules.Kind(bandwidth, required);
         double Positive(DogmaAttributeId id)

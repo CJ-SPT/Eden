@@ -20,8 +20,9 @@ Subsequent updates revise the scores for
 [skills and clones](#skills-and-clones-update-december-1-2026),
 [flight and navigation](#flight-and-navigation-update-december-1-2026),
 [inventory, docking, and assets](#inventory-docking-and-assets-update-december-1-2026),
-[Star Map, bookmarks, and Agency](#star-map-bookmarks-and-agency-update-december-1-2026), and
-[combat, ship loss, and Crimewatch](#combat-ship-loss-and-crimewatch-update). The measured inventories and other scores refer
+[Star Map, bookmarks, and Agency](#star-map-bookmarks-and-agency-update-december-1-2026),
+[combat, ship loss, and Crimewatch](#combat-ship-loss-and-crimewatch-update), and
+[Fitting and Dogma](#fitting-and-dogma-update-december-1-2026). The measured inventories and other scores refer
 to the original audit revision.
 
 ## Pilot, ship, and combat
@@ -33,7 +34,7 @@ to the original audit revision.
 | Flight and navigation | **100%** | Manual steering, align, approach, orbit, keep-at-range, warp, autopilot, stargate travel and cloak, docking and protected undocking, shared motion, compound fixed colliders, empire Warzone shipcasters, and all 33 published general travel filaments. | Eden-hosted scope complete. [December 1 validation](#flight-and-navigation-update-december-1-2026) · [Navigation](protocol/navigation.md) |
 | Star Map, bookmarks, and Agency | **100%** | Route planning, personal and shared bookmarks, folder access, population, jump and kill history, sovereignty and industry overlays, 165 victory-system markers, the DED Agents Report, and native discovery for agents, sovereignty ore, ice, Faction Warfare, Incursions, and hosted Homefront, Pirate Insurgency, Ice Heist, and Pochven sites. | Eden-hosted discovery scope complete. [December 1 validation and scope](#star-map-bookmarks-and-agency-update-december-1-2026) · [Map records](protocol/navigation.md) · [Agency records](protocol/agency.md) |
 | Inventory, docking, and assets | **100%** | Hangars and specialized holds, stack transfers, assembly and confirmed repackaging, audited containers and anchoring, boarding and wreck custody, corporation and Upwell deliveries, asset search and valuation, and asset safety recovery. | Eden-hosted scope complete. [December 1 validation](#inventory-docking-and-assets-update-december-1-2026) · [Inventory protocol](protocol/inventory.md) |
-| Fitting and Dogma | **85%** | Fitting budgets, skills and hull bonuses, modifier stacking, rigs, charges and weapon groups, online state, saved personal and shared fits, Multifit, overload, and nanite repair. | Strategic cruiser subsystems, tactical destroyer modes, some reactive hardeners and specialized weapons, and broader per-item mutation coverage. [Fitting](protocol/fitting.md) · [Exporter](../src/Eden.World/Fittings/ShipContentAudit.cs) |
+| Fitting and Dogma | **100%** | Fitting budgets, skills and hull bonuses, modifier stacking, rigs, charges and weapon groups, saved fits and Multifit, heat and nanite repair, strategic cruiser subsystems, tactical ship modes, reactive hardeners, specialized weapons, and per-item module and drone mutations. | Eden-hosted scope complete. [December 1 validation and scope](#fitting-and-dogma-update-december-1-2026) · [Fitting](protocol/fitting.md) |
 | Combat, ship loss, and Crimewatch | **100%** | Targeting, turrets and missiles, drones, repairs and logistics, EWAR and tackle, launched and anchored interdiction, stasis webification probes, safety and aggression timers, native duels, kill rights, CONCORD squad reuse and sentries, ship and pod loss, insurance, escape bays, and kill reports. | Eden-hosted scope complete. [Validation and scope](#combat-ship-loss-and-crimewatch-update) · [Combat](protocol/combat.md) · [Interdiction](protocol/interdiction.md) |
 | Capitals and fighters | **80%** | Cynos, bridges and conduits, jump freighters, Black Ops, dread and FAX roles, carrier and supercarrier fighters, Titan weapons, Rorqual services, fleet hangars, refitting, maintenance bays, and clone vats. | Some specialist hull and fighter effects and parts of Standup fighter combat. Dedicated capital tests exercise roles outside the general equipment exporter's checks. [Capital logistics](protocol/capital-logistics.md) |
 
@@ -452,3 +453,68 @@ Not performed; agent client testing is disabled.
 - Accept a duel with full safety and check both clients' limited-engagement timers.
 - Anchor and lift a mobile warp disruptor while a second client watches the forcefield.
 - Observe a local and a relocated CONCORD response from their destination grids.
+
+## Fitting and Dogma update, December 1, 2026
+
+- The four strategic cruisers use all 48 published subsystems. Fitting, assembly, saved fits, the subsystem bay,
+  intact rig removal, board and departure checks, and equipped model updates share the resident subsystem state.
+  In-space subsystem exchanges use Eden's existing mobile fitting services.
+  [Strategic cruiser subsystems](protocol/fitting.md#strategic-cruiser-subsystems)
+- Five tactical destroyers and the Anhinga use all 18 pinned mode programs. Selection changes their fitted attributes
+  and publishes the native mode to the pilot and observers. Mode and cooldown persist through checkpoint reopening.
+  [Tactical ship modes](protocol/fitting.md#tactical-ship-modes)
+- The Reactive Armor Hardener and Xarasier variant adapt to armor damage on paid cycles. The advanced weapon paths
+  include disintegrator spool, Vorton arcs, Breacher projectiles and their pending and active HUD status, and
+  Festival launchers. High-angle turrets, rapid torpedo launchers and capital disintegrators fit admitted hulls.
+  [Reactive armor hardeners](protocol/fitting.md#reactive-armor-hardeners) · [Advanced weapons](protocol/combat.md#advanced-weapons-november-12-2026)
+  · [Festival and Display Launchers](protocol/combat.md#festival-and-display-launchers)
+- Mutations keep the source-derived rolls for each item through fitting, flight, and checkpoint reopening. The tier 2–6
+  final-cache selection includes module and drone mutaplasmids. Capital drive and siege mutations feed the existing
+  paid propulsion and siege programs.
+  [Per-item mutations](protocol/abyssal.md#per-item-mutation-coverage) · [Capital profiles](protocol/fitting.md#capital-propulsion-and-abyssal-siege)
+
+The score covers hosted fitting operations and Dogma consumers for client build **3662168**. Mobile Depot deployment is
+outside the hosted fitting services. Capital and Standup fighter behavior retains its own coverage categories. The
+mutaplasmid pool uses Eden's reward policy, and the reactive-hardener allocator follows the documented armor-damage
+ordering. The installed-catalog export and test results below supplement the historical inventory totals above.
+
+### Automated validation
+
+The export used the installed build-3662168 catalog fingerprint `45BBDCA5C79ECA0353BF05854CDE25042DA02CA3D4607C34BAFE10693C33B2EA`
+and verified **6,079** published entries in **6.33 seconds**. The exporter marked the four strategic cruisers,
+all 48 subsystems, all six stance hulls, both reactive hardeners, both Festival launchers and all 40 Festival
+charges complete. It admitted both sides of all **1,027** published donor-to-result pairs covering **97**
+mutation result types. Of those results, **85** were complete and **12** retained separate fighter or NPC
+repair-suppression consumer gaps. [Production exporter](../src/Eden.World/Fittings/ShipContentAudit.cs)
+
+The broad affected selection passed **583 of 586** in **373.83 seconds**. The legacy hull-count assertion also failed
+on base `34f2bd48`. Its updated check preserves the original 235-hull cohort and verifies the current 273-hull boundary.
+The two exporter regressions exercised an unlisted Tech III hull and the legacy static drone fixtures. Explicit Tech III
+type lists and subsystem-aware drone admission resolved both. The exact follow-up passed **10 of 10** in **15.29 seconds**.
+The focused integration rerun passed **75 of 75** in **34.24 seconds**. The final exporter and spatial-module
+rerun passed **55 of 55** in **45.95 seconds** after a **12.37-second** solution build with zero warnings or errors.
+All three reruns had zero skips.
+
+The integration rerun joined these suffixes with `FullyQualifiedName~Eden.Protocol.Tests.`.
+
+| Area | Filter suffixes |
+| --- | --- |
+| Fitting, hulls and Dogma | `Persistence.FittingCapabilityRulesTests.`, `Persistence.ShipContentCoverageTests.`, `Persistence.TacticalStanceTests.`, `Fittings.StrategicCruiserTests.`, `Combat.FittingSnapshotTests.` |
+| Weapons, defense and refitting | `Combat.AdvancedWeaponTests.`, `Repair.ReactiveArmorHardenerTests.`, `Flight.CapitalTravelTests.StrategicCruiserSwapsSubsystemAtMobileFittingServiceAndRefreshesSlimItems`, `Flight.CapitalTravelTests.RevelationJumpsAndPaysForSiegeThroughCheckpointReopen` |
+| Mutation and hosting | `Exploration.ExpandedMutationTests.`, `Exploration.MutaplasmidTests.`, `Exploration.AbyssalTests.`, `Propulsion.CapitalPropulsionMutationTests.`, `Hosting.ServerServicesTests.` |
+
+The final exporter rerun selected `Persistence.ShipContentCoverageTests.`, `Persistence.TacticalStanceTests.` and
+`Propulsion.SpatialModuleOperationTests.` under the same namespace. The catalog and formatting-policy Python suites
+passed **8** and **9** cases. `Format.ps1 -Check` passed across **3,606** files in **38.18 seconds** in an isolated
+tracked-source snapshot. The local workspace also contains archived package XML under its ignored `.artifacts` directory.
+The diff check and all **28** added local documentation links and anchors passed.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+- Swap strategic cruiser subsystems at a mobile fitting service and inspect the ship from a second client.
+- Change tactical modes in flight and compare the HUD cooldown and observer ship model.
+- Apply a Breacher pod and compare pending, active, and expired status on both clients.

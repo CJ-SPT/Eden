@@ -543,6 +543,14 @@ public sealed partial class WorldDbContext(string path) : DbContext
         commandBursts.HasOne<Ship>().WithMany().HasForeignKey(b => b.ShipId).OnDelete(DeleteBehavior.Cascade);
         model.Entity<ActiveFittedModule>().ToTable("WorldActiveModule").HasKey(h => h.ModuleId);
         model.Entity<ActiveFittedModule>().Property(h => h.ExpiresAt).HasDefaultValue(0L);
+        model
+            .Entity<ActiveFittedModule>()
+            .Property(h => h.Reactive)
+            .HasConversion(
+                value => System.Text.Json.JsonSerializer.Serialize(value, (System.Text.Json.JsonSerializerOptions?)null),
+                value =>
+                    System.Text.Json.JsonSerializer.Deserialize<ReactiveArmorCycle>(value, (System.Text.Json.JsonSerializerOptions?)null)
+            );
         model.Entity<ActiveFittedModule>().HasIndex(h => h.ExpiresAt).HasFilter("ExpiresAt>0");
         model.Entity<ActiveFittedModule>().HasOne<OwnedItem>().WithMany().HasForeignKey(h => h.ModuleId);
         model.Entity<ActiveFittedModule>().HasOne<Ship>().WithMany().HasForeignKey(h => h.ShipId);

@@ -8,6 +8,7 @@ using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Ships;
 using Eden.World.Catalog;
 using Eden.World.Combat.Weapons;
+using Eden.World.Inventory;
 
 namespace Eden.World.Fittings;
 
@@ -19,7 +20,6 @@ internal static class PassiveCatalog
     private const int CloakVelocityOverride = 2102;
     private static readonly CatalogDefinition<ImmutableArray<ClientDogmaeffects>> s_effects = new("passive-effects", LoadEffects);
     private static readonly CatalogDefinition<ImmutableArray<PassiveModifier>> s_modifiers = new("passive-modifiers", LoadModifiers);
-    private const int AbyssalMetaGroup = 15;
     private const int SkillLevelEffect = 132;
 
     // Admit a profile only when every fitted/online effect can be evaluated.
@@ -31,7 +31,11 @@ internal static class PassiveCatalog
         }
         var type = catalog.Read(CatalogData.Client.Types, (long)typeId);
         var attributes = PilotFittingStore.ReadAttributes(catalog, typeId);
-        if (type?.Published != 1 || type.MetaGroupID == AbyssalMetaGroup || InventoryDefinitions.RequiresSpecificShip(attributes))
+        if (
+            type?.Published != 1
+            || MutationCatalog.IsResult(catalog, typeId) && MutationCatalog.BaseType(catalog, typeId) == typeId
+            || groupId != (int)PassiveModuleGroup.FighterSupportUnit && InventoryDefinitions.RequiresSpecificShip(attributes)
+        )
         {
             return false;
         }
@@ -82,7 +86,9 @@ internal static class PassiveCatalog
         long phase,
         bool rig = false,
         bool hull = false,
-        bool implant = false
+        bool implant = false,
+        bool subsystem = false,
+        bool tacticalStance = false
     )
     {
         ModifierDomain? domain = modifier.Domain switch
@@ -95,7 +101,7 @@ internal static class PassiveCatalog
         ModifierSelector? selector = modifier.Func switch
         {
             "ItemModifier" => ModifierSelector.Item,
-            "LocationModifier" when hull => ModifierSelector.Location,
+            "LocationModifier" when hull || subsystem => ModifierSelector.Location,
             "LocationGroupModifier" => ModifierSelector.Group,
             "LocationRequiredSkillModifier" => ModifierSelector.RequiredSkill,
             "OwnerRequiredSkillModifier" => ModifierSelector.OwnerRequiredSkill,
@@ -108,10 +114,12 @@ internal static class PassiveCatalog
             || modifier.ModifyingAttributeID is null
             || (
                 modifier.Operation is not (0 or 2 or 4 or 6)
+                && !(tacticalStance && modifier.Operation == (int)DogmaOperation.PostDivide)
                 && !(
                     modifier.Operation == (int)DogmaOperation.PostAssignment
                     && (
                         rig
+                        || subsystem
                         || hull
                             && (
                                 modifier.Func == "LocationRequiredSkillModifier"
@@ -151,6 +159,7 @@ internal static class PassiveCatalog
                 || (
                     !rig
                     && !implant
+                    && !subsystem
                     && !MissileDefinitions.SupportsOwnerSkill(ownerSkill)
                     && !(
                         ownerSkill == Eden.Gameplay.Combat.AreaWeaponRules.DefenderSkill

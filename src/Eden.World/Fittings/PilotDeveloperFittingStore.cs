@@ -90,6 +90,7 @@ internal sealed partial class PilotDeveloperFittingStore(WorldDatabase database,
                         var fitted in changed.Where(change =>
                             InventoryDefinitions.IsFittedSlot(change.Item.FlagId)
                             && !InventoryDefinitions.IsRigSlot(change.Item.FlagId)
+                            && !InventoryDefinitions.IsSubsystemSlot(change.Item.FlagId)
                             && change.Previous?.FlagId != change.Item.FlagId
                         )
                     )
@@ -161,7 +162,12 @@ internal sealed partial class PilotDeveloperFittingStore(WorldDatabase database,
             ship,
             (world, catalog, owner, now) =>
             {
-                foreach (var item in Fitted(world, pilot, ship).Where(row => !row.Online && !InventoryDefinitions.IsRigSlot(row.FlagId)))
+                foreach (
+                    var item in Fitted(world, pilot, ship)
+                        .Where(row =>
+                            !row.Online && !InventoryDefinitions.IsRigSlot(row.FlagId) && !InventoryDefinitions.IsSubsystemSlot(row.FlagId)
+                        )
+                )
                 {
                     PilotFittingStore.SetOnline(
                         world,

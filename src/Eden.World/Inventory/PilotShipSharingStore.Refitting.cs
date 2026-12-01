@@ -44,11 +44,12 @@ internal sealed partial class PilotShipSharingStore
         {
             return null;
         }
-        if (contents.Any(item => !Fitted(item) || InventoryDefinitions.IsRigSlot(item!.FlagId)))
+        using CatalogDbContext catalog = new(database.CatalogPath);
+        bool strategic = world.Ships.Find(shipId) is { } ship && SubsystemFitting.IsStrategicCruiser(catalog, ship);
+        if (contents.Any(item => !Fitted(item) || InventoryDefinitions.IsRigSlot(item!.FlagId) && !strategic))
         {
             throw new InvalidDataException("Move only high, medium or low power modules into cargo when refitting in space.");
         }
-        using CatalogDbContext catalog = new(database.CatalogPath);
         long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
         RequireRefit(world, catalog, pilotId, shipId, request.ItemIds, now);
         var changes = PilotInventoryStore.Move(world, catalog, pilotId, shipId, request, now, mobileRefit: true);

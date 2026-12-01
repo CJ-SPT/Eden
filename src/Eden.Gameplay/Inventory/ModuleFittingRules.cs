@@ -173,10 +173,11 @@ public static class ModuleFittingRules
                 HardenerDefinitions.ArmorGroup or HardenerDefinitions.CapitalArmorGroup => effects.Contains(
                     DogmaEffect.ActiveArmorResistance
                 ),
+                HardenerDefinitions.ReactiveArmorGroup => effects.Contains(DogmaEffect.AdaptiveArmorHardener),
                 PropulsionDefinitions.AfterburnerGroup => (
                     effects.Contains(DogmaEffect.Afterburner)
                     && !effects.Contains(DogmaEffect.Microwarpdrive)
-                    && !InventoryDefinitions.RequiresSpecificShip(attributes)
+                    && PropulsionDefinitions.HasSupportedHullRestrictions(attributes)
                 )
                     || (
                         effects.Contains(DogmaEffect.Microwarpdrive)

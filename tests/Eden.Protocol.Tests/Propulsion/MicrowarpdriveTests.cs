@@ -56,17 +56,17 @@ public sealed class MicrowarpdriveTests
     }
 
     [Fact]
-    public void AllSixtyTwoUnrestrictedStaticProfilesAreSupportedAcrossTiersWithoutEnablingMutationsOrManufacturing()
+    public void StaticMicrowarpdriveProfilesAreSupportedAcrossTiersWithoutEnablingManufacturing()
     {
         using Fixture f = new();
         using CatalogDbContext catalog = new(f.CatalogPath);
         var types = catalog.Set<ItemType>().Where(t => t.GroupId == PropulsionDefinitions.AfterburnerGroup).ToArray();
         var supported = types.Where(t => MicrowarpdriveCatalog.Supported(catalog, t.Id, t.GroupId)).ToArray();
-        Assert.Equal(62, supported.Length);
+        Assert.Equal(69, supported.Length);
         Assert.All(supported, type => Assert.Equal(ModuleRack.Medium, FittingCatalog.Definition(catalog, type.Id)!.Rack));
         Assert.NotNull(FittingCatalog.Definition(catalog, 440));
         Assert.Null(FittingCatalog.Definition(catalog, 47740)); // Abyssal modules need per-item mutated attributes.
-        Assert.Null(FittingCatalog.Definition(catalog, 41249)); // Ship-restricted capital modules are deferred.
+        Assert.NotNull(FittingCatalog.Definition(catalog, 41249));
         Assert.NotNull(FittingCatalog.Definition(catalog, 439));
         var products = f.Db.Services.GetRequiredService<Eden.Gameplay.Industry.IPilotIndustry>().ProductTypes();
         Assert.DoesNotContain((int)PropulsionModuleType.FiveMnMicrowarpdriveI, products);

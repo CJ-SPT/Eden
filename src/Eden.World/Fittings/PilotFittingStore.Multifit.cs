@@ -54,7 +54,7 @@ internal sealed partial class PilotFittingStore : IPilotMultifit
         for (int index = 0; index < request.Count; index++)
         {
             var package = packages[packageIndex];
-            var assembly = PilotFleetStore.Assemble(world, catalog, pilotId, [package.Id], request.Name);
+            var assembly = PilotFleetStore.Assemble(world, catalog, pilotId, [package.Id], request.Name, deferSubsystems: true);
             // The last package is replaced by a Ship row with the same identity.
             if (world.Set<OwnedItem>().Find(package.Id) is null)
             {
@@ -70,6 +70,7 @@ internal sealed partial class PilotFittingStore : IPilotMultifit
                 throw new InvalidDataException("The multifit inventory changed before the batch could be completed.");
             }
             Track(result.Changes);
+            SubsystemFitting.RequireComplete(world, catalog, ship);
             ships.Add(shipId);
         }
         transaction.Commit();

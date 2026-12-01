@@ -80,7 +80,10 @@ internal static class ProbeCatalog
             .Where(v => v > 0)
             .Select(v => checked((int)v))
             .ToHashSet();
-        var ship = Evaluate(Modifiers(HullCatalog.Modifiers(catalog, hullType), fitting.ShipId, true));
+        var subsystemModifiers = fitting
+            .Modules.Where(module => InventoryDefinitions.IsSubsystemSlot(module.Item.FlagId))
+            .SelectMany(module => Modifiers(SubsystemCatalog.Read(catalog, module.Item.TypeId)!.Modifiers, module.Item.Id, true));
+        var ship = Evaluate(Modifiers(HullCatalog.Modifiers(catalog, hullType), fitting.ShipId, true).Concat(subsystemModifiers));
         var modules = fitting
             .Modules.Where(m => m.Item.Online || InventoryDefinitions.IsRigSlot(m.Item.FlagId))
             .Where(m =>

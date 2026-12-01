@@ -261,15 +261,15 @@ internal sealed partial class AbyssalStore
                 ExpiresAt = run.ExpiresAt,
             }
         );
-        foreach (
-            var reward in AbyssalContent.Rewards(
-                run.Tier,
-                (AbyssalMode)run.Mode,
-                (AbyssalWeather)run.Weather,
-                npc.SpawnSlot / AbyssalRules.ObjectsPerRun,
-                run.Seed
-            )
-        )
+        int room = npc.SpawnSlot / AbyssalRules.ObjectsPerRun;
+        var mode = (AbyssalMode)run.Mode;
+        var rewards = AbyssalContent.Rewards(run.Tier, mode, (AbyssalWeather)run.Weather, room, run.Seed);
+        // Eden-authored supplemental loot selects only mutaplasmids with an operational source and result.
+        if (room == AbyssalRules.RoomCount - 1 && run.Tier >= 2 && MutationCatalog.AbyssalReward(catalog, run.Seed) is int mutator)
+        {
+            rewards = [.. rewards, new(mutator, AbyssalContent.Capacity(mode))];
+        }
+        foreach (var reward in rewards)
         {
             _ = catalog.RequireItem(reward.TypeId);
             world.Add(

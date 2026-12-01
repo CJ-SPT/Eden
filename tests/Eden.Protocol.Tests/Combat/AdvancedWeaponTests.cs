@@ -12,6 +12,8 @@ using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Fleets;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
+using Eden.Protocol.Flight;
+using Eden.Protocol.Serialization;
 using Eden.Protocol.Tests.Exploration;
 using Eden.World.Ammunition;
 using Eden.World.Catalog;
@@ -236,6 +238,7 @@ public sealed class AdvancedWeaponTests
         using var fixture = Prepare(85087);
         long module = MissileCombatTests.Load(fixture, PodLauncher, SmallPod);
         var npc = MissileCombatTests.Space(fixture, 500);
+        using LiveWorld live = new(new(fixture.Db.Path), fixture.Clock, _ => { });
         var launch = MissileCombatTests.Launch(fixture, module, npc.Id);
         Assert.False(launch.Launcher.Repeats);
         Assert.Equal(2, launch.Magazine.Quantity);
@@ -244,12 +247,47 @@ public sealed class AdvancedWeaponTests
         missiles.Advance(npc.SystemId, fixture.Clock.Now);
         Assert.Empty(missiles.List(npc.SystemId));
         Assert.Empty(missiles.TakeImpacts(fixture.PilotId));
+        var pending = Assert.Single(missiles.BreacherApplications(npc.SystemId));
+        Assert.False(pending.Applying);
+        Assert.Equal(fixture.PilotId, pending.AttackerId);
+        var pilot = fixture.Db.Store.FindPilot(1000001)!;
+        List<DestinyCommand> updates = [];
+        FlightScene scene = new(new(), fixture.Clock, [], new(updates.Add), updates.Add, _ => { }, null, null, null, missiles, null);
+        FlightSceneContext context = new(pilot, true, true, 1);
+        scene.RefreshMissiles(context);
+        AssertWire(Assert.Single(updates.OfType<DestinyCommand.DotVictimUpdated>()), 1);
+        updates.Clear();
         fixture.Clock.AdvanceWallTime(TimeSpan.FromSeconds(1));
         missiles.Advance(npc.SystemId, fixture.Clock.Now);
         var impact = Assert.Single(missiles.TakeImpacts(fixture.PilotId));
         Assert.Equal(200, impact.Applied, 6);
+        Assert.True(Assert.Single(missiles.BreacherApplications(npc.SystemId)).Applying);
+        scene.RefreshMissiles(context);
+        AssertWire(Assert.Single(updates.OfType<DestinyCommand.DotVictimUpdated>()), 2);
         missiles.Advance(npc.SystemId, fixture.Clock.Now);
         Assert.Empty(missiles.TakeImpacts(fixture.PilotId));
+        updates.Clear();
+        scene.RefreshMissiles(context);
+        Assert.Empty(updates);
+        fixture.Clock.AdvanceWallTime(TimeSpan.FromTicks(pending.ExpiresAt - fixture.Clock.Now));
+        scene.RefreshMissiles(context);
+        Assert.Empty(Assert.Single(updates.OfType<DestinyCommand.DotVictimUpdated>()).Applications);
+
+        void AssertWire(DestinyCommand.DotVictimUpdated update, int expectedActivity)
+        {
+            var tuple = Assert.IsType<object?[]>(update.ToBlue());
+            Assert.Equal("OnDotVictimUpdated", tuple[0]);
+            var args = Assert.IsType<object?[]>(tuple[1]);
+            Assert.Equal(npc.Id, args[0]);
+            var set = Assert.IsType<BlueConstructor>(args[1]);
+            Assert.Equal("__builtin__.set", set.Name);
+            var application = Assert.IsType<BlueNewObject>(Assert.Single(Assert.IsType<List<object?>>(Assert.Single(set.Arguments))));
+            Assert.Equal(BlueNewObject.DotApplicationClass, application.Name);
+            var state = Assert.IsType<Dictionary<string, object?>>(application.State);
+            Assert.Equal(expectedActivity, state["_activityState"]);
+            Assert.Equal(pending.ExpiresAt, state["_expiryTime"]);
+            Assert.NotEmpty(BlueMarshal.Encode(update));
+        }
     }
 
     [Fact]
