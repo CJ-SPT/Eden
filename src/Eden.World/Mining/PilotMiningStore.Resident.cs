@@ -381,6 +381,15 @@ internal sealed partial class PilotMiningStore
         asteroid.Quantity -= (long)extracted + collected.Residue;
         if (extracted + bonus > 0)
         {
+            CorporationMiningGoalProgress.Record(
+                world,
+                pilot.CorporationId,
+                asteroid.TypeId,
+                asteroid.SystemId,
+                laser.Family == MiningFamily.Gas,
+                checked((ulong)(extracted + bonus)),
+                now
+            );
             // Use the pinned reference quote, never player orders or the testing market price.
             var quote = MarketSnapshotCatalog.Quotes.GetValueOrDefault(asteroid.TypeId);
             decimal value = quote is null ? 0 : MarketValuationRules.EstimateIsk(quote.BuyCents, quote.SellCents) ?? 0;

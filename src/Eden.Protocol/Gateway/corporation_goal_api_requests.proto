@@ -45,3 +45,10 @@ message GetMineWithRewardsResponse {
   repeated eve_public.goal.Identifier identifiers = 1;
   eve_public.NextPage next_page = 2;
 }
+
+message GetContributorSummariesForGoalRequest {
+  eve_public.goal.Identifier goal = 1;
+  eve_public.Page page = 2;
+}
+
+message GetContributorSummariesForGoalResponse {}

@@ -22,6 +22,7 @@ using Eden.World.Characters;
 using Eden.World.Combat;
 using Eden.World.Fittings;
 using Eden.World.Inventory;
+using Eden.World.Corporations;
 using Eden.World.Market;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
@@ -414,6 +415,15 @@ internal sealed partial class PilotMiningStore(WorldDatabase database, TimeProvi
         asteroid.Quantity -= (long)extracted + collected.Residue;
         if (extracted + bonus > 0)
         {
+            CorporationMiningGoalProgress.Record(
+                world,
+                pilot.CorporationId,
+                asteroid.TypeId,
+                asteroid.SystemId,
+                laser.Family == MiningFamily.Gas,
+                checked((ulong)(extracted + bonus)),
+                now
+            );
             // Use the pinned reference quote, never player orders or the testing market price.
             var quote = MarketSnapshotCatalog.Quotes.GetValueOrDefault(asteroid.TypeId);
             decimal value = quote is null ? 0 : MarketValuationRules.EstimateIsk(quote.BuyCents, quote.SellCents) ?? 0;

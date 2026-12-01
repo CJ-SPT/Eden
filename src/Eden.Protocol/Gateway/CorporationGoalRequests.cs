@@ -49,6 +49,7 @@ internal static class CorporationGoalRequests
                 Api + "GetActiveRequest" => ReadActive(payload, owner, goals),
                 Api + "GetInactiveRequest" => ReadInactive(payload, owner, goals),
                 Api + "GetMineWithRewardsRequest" => ReadMineWithRewards(payload),
+                Api + "GetContributorSummariesForGoalRequest" => ReadContributorSummaries(payload),
                 GoalApi + "CreateRequest" => Create(payload, owner, goals, clock),
                 GoalApi + "GetRequest" => ReadGoal(payload, owner, goals),
                 GoalApi + "GetAllRequest" => ReadAllStates(payload, owner, goals),
@@ -84,6 +85,7 @@ internal static class CorporationGoalRequests
                 or Api + "GetActiveRequest"
                 or Api + "GetInactiveRequest"
                 or Api + "GetMineWithRewardsRequest"
+                or Api + "GetContributorSummariesForGoalRequest"
                 or GoalApi + "CreateRequest"
                 or GoalApi + "GetRequest"
                 or GoalApi + "GetAllRequest"
@@ -142,6 +144,12 @@ internal static class CorporationGoalRequests
     {
         _ = CorporationGoalTypes.GetMineWithRewardsRequest.Parser.ParseFrom(payload);
         return new(HttpStatusCode.OK, new CorporationGoalTypes.GetMineWithRewardsResponse());
+    }
+
+    private static GatewayReply ReadContributorSummaries(ByteString payload)
+    {
+        _ = CorporationGoalTypes.GetContributorSummariesForGoalRequest.Parser.ParseFrom(payload);
+        return new(HttpStatusCode.OK, new CorporationGoalTypes.GetContributorSummariesForGoalResponse());
     }
 
     private static GatewayReply Create(ByteString payload, CorporationGoalOwner owner, ICorporationGoals goals, TimeProvider clock)
