@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Eden.Data.World.Characters;
 using Eden.Data.World.Corporations;
 using Eden.Gameplay.Corporations;
 using Eden.World.Runtime.Economy;
@@ -36,6 +37,7 @@ internal static class CorporationMiningGoalProgress
 
         return Record(
             world.Filter<SavedCorporationGoal>(goal => goal.CorporationId == corporationId).AsEnumerable(),
+            () => MemberAccountIds(world.Pilots, world.Set<SavedCharacterDeletion>(), corporationId),
             pilotId,
             corporationId,
             oreTypeId,
@@ -64,6 +66,7 @@ internal static class CorporationMiningGoalProgress
 
         return Record(
             world.Set<SavedCorporationGoal>().Where(goal => goal.CorporationId == corporationId).AsEnumerable(),
+            () => MemberAccountIds(world.Pilots, world.Set<SavedCharacterDeletion>(), corporationId),
             pilotId,
             corporationId,
             oreTypeId,
@@ -76,6 +79,7 @@ internal static class CorporationMiningGoalProgress
 
     private static IReadOnlyList<CorporationGoalProgressUpdate> Record(
         IEnumerable<SavedCorporationGoal> rows,
+        Func<IReadOnlyList<long>> readMemberAccountIds,
         long pilotId,
         int corporationId,
         int oreTypeId,
@@ -91,6 +95,7 @@ internal static class CorporationMiningGoalProgress
         }
 
         List<CorporationGoalProgressUpdate> progressed = [];
+        IReadOnlyList<long>? memberAccountIds = null;
 
         foreach (SavedCorporationGoal row in rows)
         {
@@ -129,11 +134,38 @@ internal static class CorporationMiningGoalProgress
                 }
             );
 
-            progressed.Add(new(goal.Id, goal.CurrentProgress, progress, previousContributorProgress, contributorProgress, completed));
+            progressed.Add(
+                new(
+                    goal.Id,
+                    corporationId,
+                    goal.CurrentProgress,
+                    progress,
+                    previousContributorProgress,
+                    contributorProgress,
+                    completed,
+                    memberAccountIds ??= readMemberAccountIds()
+                )
+            );
         }
 
         return progressed;
     }
+
+    private static IReadOnlyList<long> MemberAccountIds(
+        IQueryable<Pilot> pilots,
+        IQueryable<SavedCharacterDeletion> deletions,
+        int corporationId
+    ) =>
+        pilots
+            .Where(pilot =>
+                pilot.CorporationId == corporationId
+                && pilot.AccountId > 0
+                && !deletions.Any(deletion => deletion.PilotId == pilot.Id && deletion.DeletedAt != null)
+            )
+            .Select(pilot => pilot.AccountId)
+            .Distinct()
+            .Order()
+            .ToArray();
 
     private static bool MatchesConfiguration(ImmutableArray<byte> configuration, bool gas)
     {

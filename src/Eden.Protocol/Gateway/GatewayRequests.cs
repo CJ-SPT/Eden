@@ -230,6 +230,13 @@ public sealed class GatewayRequests(
         return notices;
     }
 
+    public IDisposable RegisterNoticeStream(long accountId) => noticeBridge?.RegisterStream(accountId) ?? new EmptyNoticeRegistration();
+
+    private sealed class EmptyNoticeRegistration : IDisposable
+    {
+        public void Dispose() { }
+    }
+
     private void QueuePendingNotices(long accountId, IReadOnlyList<Notice> notices)
     {
         lock (_pendingNoticeGate)

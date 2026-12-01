@@ -88,6 +88,40 @@ public sealed class GatewayRequestsTests
     }
 
     [Fact]
+    public void CorporationGoalProgressNoticesReachActiveMemberAccounts()
+    {
+        using TestWorld world = new();
+        var bridge = world.Services.GetRequiredService<IGatewayNoticeBridge>();
+        var gateway = world.Services.GetRequiredService<GatewayRequests>();
+        const long ownerAccount = 1000001;
+        const long memberAccount = 1000002;
+        const long inactiveAccount = 1000003;
+        const int corporationId = 98000001;
+        using IDisposable memberStream = gateway.RegisterNoticeStream(memberAccount);
+
+        bridge.EnqueueCorporation(
+            ownerAccount,
+            [ownerAccount, memberAccount, inactiveAccount],
+            corporationId,
+            new ContributedNotice
+            {
+                Contributor = new() { Sequential = AllianceCreationTests.Ceo },
+                Goal = new() { Uuid = ByteString.CopyFrom(Guid.NewGuid().ToByteArray(bigEndian: true)) },
+                PreviousProgress = 12,
+                CurrentProgress = 42,
+            }
+        );
+
+        Notice ownerNotice = Assert.Single(gateway.DrainPendingNotices(ownerAccount));
+        Notice memberNotice = Assert.Single(gateway.DrainPendingNotices(memberAccount));
+        Assert.Equal(checked((uint)corporationId), ownerNotice.TargetGroup.Corporation);
+        Assert.Equal(checked((uint)corporationId), memberNotice.TargetGroup.Corporation);
+        Assert.Equal(0u, memberNotice.TargetGroup.Character);
+        Assert.Equal(42ul, memberNotice.Payload.Unpack<ContributedNotice>().CurrentProgress);
+        Assert.Empty(gateway.DrainPendingNotices(inactiveAccount));
+    }
+
+    [Fact]
     public void KnownUnimplementedAndUnknownClientRequestTypesKeepTheSameGatewayError()
     {
         using TestWorld world = new();

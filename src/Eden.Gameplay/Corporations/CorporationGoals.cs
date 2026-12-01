@@ -47,11 +47,13 @@ public sealed record CorporationGoal(
 
 public sealed record CorporationGoalProgressUpdate(
     Guid GoalId,
+    int CorporationId,
     ulong PreviousProgress,
     ulong CurrentProgress,
     ulong PreviousContributorProgress,
     ulong CurrentContributorProgress,
-    bool Completed
+    bool Completed,
+    IReadOnlyList<long> MemberAccountIds
 );
 
 public interface ICorporationGoals

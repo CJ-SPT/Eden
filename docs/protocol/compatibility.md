@@ -274,20 +274,33 @@ After syncing with `main`, the focused `GatewayRequestsTests` and `LocalDevelopm
 
 Mining settlement now queues gateway notices after the mining transaction commits. The existing gateway notice stream
 delivers `ProgressedNotice` for the corporation-wide total and `ContributedNotice` for the miner's personal contribution;
-completion also queues `CompletedNotice`. The bridge is bounded per account and drains notices in order on the next
-notice-stream poll. This uses the notification types already handled by the pinned client and avoids sending goal payloads
-over the game-connection notification channel. The contributor summary reads return the saved per-pilot totals when the
-client refreshes a goal.
+completion also queues `CompletedNotice`. These notices target the corporation, not only the miner's character. Mining
+captures distinct member account IDs in the same world transaction as the progress update, then queues the notice for the
+contributing account and other corporation members with an active gateway notice stream. Stream registration is released
+when the authenticated subscription ends. This keeps fan-out bounded to connected members; an offline member reads the
+current saved contributor summaries when opening or refreshing the page. The bridge retains its per-account queue limits
+and ordering, uses notice types handled by the pinned client, and avoids sending goal payloads over the game-connection
+notification channel. Build **3662168**'s generated `eve_public.public.proto` descriptor defines
+`Notice.TargetGroup.corporation` as field 5 (`uint32`), which is now represented in Eden's envelope schema.
 
-**Automated validation:** The full solution build passed with zero warnings or errors. The exact focused selection
+**Automated validation (December 1 follow-up).** The solution built with zero warnings or errors in 32.49 seconds.
+The filter `FullyQualifiedName~Eden.Protocol.Tests.Gateway.GatewayRequestsTests|FullyQualifiedName~Eden.Protocol.Tests.Mining.MiningTests`
+passed 106 cases in 66 seconds. The exact
+`FullyQualifiedName=Eden.Protocol.Tests.Gateway.GatewayTransportTests.LocalDevelopmentGatewayUsesBearerAccountForGoalAccess`
+test passed in 6 seconds. These verify the different-account mining notification, corporation audience, active-stream
+filtering, progress payload, gateway registration lifecycle, existing notice behavior and mining persistence.
+`Format.ps1 -Check` passed in 12.38 seconds.
+
+**Automated validation (November 29 milestone).** The full solution build passed with zero warnings or errors. The exact focused selection
 `FullyQualifiedName=Eden.Protocol.Tests.Gateway.GatewayRequestsTests.GameConnectionGoalNoticesReachTheAuthenticatedGatewayNoticeStream|FullyQualifiedName~Eden.Protocol.Tests.Sovereignty.SovereigntyActivityBoundaryTests|FullyQualifiedName~Eden.Protocol.Tests.Mining.MiningTests`
 passed 144 tests with zero skips. It verifies account-targeted notice enqueue/drain, payloads, ordering and queue clearing,
 alongside the affected mining and corporation-goal behavior.
 
-**Live acceptance:** Not performed for this bridge change; agent client testing is disabled.
+**Live acceptance:** Not performed; agent client testing is disabled.
 
-**Optional maintainer check:** Mine toward an active corporation mining goal while the gateway notice stream is connected,
-then verify the goal's overall and personal progress update without reopening the panel.
+**Optional maintainer check:** Open a corporation goal's Participants page in a second account with an active notice
+stream, mine toward that goal from another member account, and verify that both the overall progress and participant
+list update without reopening the page.
 
 ## Freelance project manager reads, November 29, 2026
 
