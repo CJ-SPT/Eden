@@ -1,6 +1,7 @@
 using Eden.Data.Catalog;
 using Eden.Data.World.Industry;
 using Eden.Data.World.Inventory;
+using Eden.Data.World.Structures;
 using Eden.Gameplay.Contracts;
 using Eden.Gameplay.Industry;
 using Eden.Gameplay.Inventory;
@@ -67,7 +68,10 @@ internal sealed partial class PilotAssetStore
             var items = world.Set<OwnedItem>();
             foreach (long id in itemIds)
             {
-                if (world.Ships.Find(id) is { Position: null, StoredInId: null } ship)
+                if (
+                    world.Ships.Find(id) is { Position: null } ship
+                    && (ship.StoredInId is null || ShipStoragePersistence.InStructureDeliveries(ship))
+                )
                 {
                     if (ship.OwnerId == pilotId && Location(world, catalog, ship.DockedLocationId) is not null)
                     {
@@ -78,16 +82,24 @@ internal sealed partial class PilotAssetStore
                 if (
                     items.Find(id) is { Singleton: true } item
                     && item.OwnerId == pilotId
-                    && (
-                        item.FlagId == (int)InventoryFlag.Hangar
-                        || item.FlagId == (int)InventoryFlag.StructureDeliveries && item.LocationId >= StructureRules.FirstStructureId
-                    )
-                    && catalog.FittingType(item.TypeId) is { } type
-                    && Enum.IsDefined((PersonalAssetContainerGroup)type.GroupId)
                     && Location(world, catalog, item.LocationId) is not null
                 )
                 {
-                    names.Add(new(item.Id, world.Set<SavedCargoContainer>().Find(item.Id)?.Name));
+                    if (item.FlagId == (int)InventoryFlag.AssetSafety && world.Set<SavedAssetSafety>().Find(id) is { } wrap)
+                    {
+                        names.Add(new(item.Id, wrap.Name));
+                    }
+                    else if (
+                        (
+                            item.FlagId == (int)InventoryFlag.Hangar
+                            || item.FlagId == (int)InventoryFlag.StructureDeliveries && item.LocationId >= StructureRules.FirstStructureId
+                        )
+                        && catalog.FittingType(item.TypeId) is { } type
+                        && Enum.IsDefined((PersonalAssetContainerGroup)type.GroupId)
+                    )
+                    {
+                        names.Add(new(item.Id, world.Set<SavedCargoContainer>().Find(item.Id)?.Name));
+                    }
                 }
             }
             return names;
@@ -105,7 +117,8 @@ internal sealed partial class PilotAssetStore
             .ToArray();
         // Include the active docked ship: the contract wizard subtracts it locally.
         var ships = world
-            .Ships.Where(s => s.OwnerId == pilotId && s.StoredInId == null && s.Position == null)
+            .Ships.Where(s => s.OwnerId == pilotId && s.Position == null)
+            .Where(s => s.StoredInId == null || s.StructureId == s.StoredInId && s.StorageFlagId == (int)InventoryFlag.StructureDeliveries)
             .GroupBy(s => s.StructureId ?? (long)s.StationId)
             .Select(g => new AssetCount(g.Key, g.Count()))
             .ToArray();
@@ -133,7 +146,9 @@ internal sealed partial class PilotAssetStore
         if (!query.IncludeContainers)
         {
             stacks = DockedRootItems(stacks);
-            hulls = hulls.Where(s => s.StoredInId == null);
+            hulls = hulls.Where(s =>
+                s.StoredInId == null || s.StructureId == s.StoredInId && s.StorageFlagId == (int)InventoryFlag.StructureDeliveries
+            );
         }
         if (query.StationId is long location && !query.IncludeContainers)
         {
@@ -163,6 +178,7 @@ internal sealed partial class PilotAssetStore
     private static IQueryable<OwnedItem> DockedRootItems(IQueryable<OwnedItem> items) =>
         items.Where(i =>
             i.FlagId == (int)InventoryFlag.Hangar
+            || i.FlagId == (int)InventoryFlag.AssetSafety
             || i.FlagId == (int)InventoryFlag.StructureDeliveries && i.LocationId >= StructureRules.FirstStructureId
         );
 

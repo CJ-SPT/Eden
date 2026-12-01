@@ -156,7 +156,27 @@ internal sealed partial class CorporationStorageStore
                 .Filter<OwnedItem>(row =>
                     row.OwnerId == corporationId && row.FlagId == CorporationStorageRules.MarketDeliveriesFlag && row.Quantity > 0
                 )
+                .Select(row => new
+                {
+                    row.LocationId,
+                    row.TypeId,
+                    row.Quantity,
+                })
                 .AsEnumerable()
+                .Concat(
+                    world
+                        .Filter<Ship>(row =>
+                            row.OwnerId == corporationId && row.StorageFlagId == CorporationStorageRules.MarketDeliveriesFlag
+                        )
+                        .AsEnumerable()
+                        .Where(ShipStoragePersistence.InMarketDeliveries)
+                        .Select(row => new
+                        {
+                            LocationId = row.DockedLocationId,
+                            row.TypeId,
+                            Quantity = 1,
+                        })
+                )
                 .Where(row => search is null || MatchesAssetSearch(catalog, search, row.TypeId, row.Quantity))
                 .GroupBy(row => row.LocationId)
                 .Select(group =>
@@ -187,17 +207,7 @@ internal sealed partial class CorporationStorageStore
             {
                 return [];
             }
-            return world
-                .Filter<OwnedItem>(row =>
-                    row.OwnerId == corporationId
-                    && row.LocationId == stationId
-                    && row.FlagId == CorporationStorageRules.MarketDeliveriesFlag
-                    && row.Quantity > 0
-                )
-                .OrderBy(row => row.Id)
-                .AsEnumerable()
-                .Select(row => PilotInventoryStore.Read(catalog, row))
-                .ToArray();
+            return ReadMarketDeliveries(world, catalog, corporationId, stationId);
         });
     }
 

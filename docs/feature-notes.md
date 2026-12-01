@@ -391,7 +391,9 @@ accepts a different hour for an individual deployment. [Corporation reinforcemen
 
 Ordinary targeted warp disruption prevents Upwell docking while its active strength exceeds the ship's warp core strength.
 Pilots can retry when the effect expires or their stabilizer ties the incoming strength.
-[Warp disruption and Upwell docking](protocol/structures.md#warp-disruption-and-upwell-docking)
+A denied request refreshes cached docking access in the overview. A ship-size denial preserves that access indication.
+[Warp disruption and Upwell docking](protocol/structures.md#warp-disruption-and-upwell-docking) ·
+[Native Upwell docking denials](protocol/structures.md#native-upwell-docking-denials)
 
 Pilots within range of a dockable Upwell structure can move eligible ship cargo into their personal Deliveries hangar
 from space. They can see the deposit in Personal Assets and move it into Item Hangar after docking.
@@ -401,9 +403,10 @@ Pilots can supply fuel blocks from space to an anchored Pharolux, Ansiblex or Te
 structure's corporation receives the fuel for its built-in service.
 [Cargo Deposit at FLEX navigation structures](protocol/structures.md#cargo-deposit-at-flex-navigation-structures)
 
-While docked at an Upwell structure, pilots can send eligible personal Item Hangar stacks to another pilot's Deliveries
-hangar. The recipient's items and inbox notification persist across restarts.
-[Personal Deliveries at Upwell structures](protocol/structures.md#personal-deliveries-at-upwell-structures)
+While docked at an Upwell structure, pilots can send eligible stacks, occupied containers and inactive assembled ships
+to another pilot's Deliveries hangar. Members with withdrawal authority can also deliver from corporation storage.
+The recipient's items and inbox notification persist across restarts. Claiming a delivered hull brings it into Ship Hangar.
+[Personal Deliveries at Upwell structures](protocol/structures.md#upwell-delivery-ownership-transfers)
 
 Gunners can fit Standup defenses, load ammunition and scripts, lock from the structure's own sensors, fire defensive
 missiles, neutralize capacitor, slow ships, jam sensors and disrupt warp. Target painters increase the target's signature
@@ -436,9 +439,32 @@ Inventory displays the saved wear of personally owned frequency and mining cryst
 [Crystal damage in inventory](protocol/inventory.md#crystal-damage-in-inventory)
 
 Pilots docked in a cored Upwell structure with repair access can use the native repair shop for free ship and module repairs.
-[Upwell repair shop](protocol/structures.md#native-upwell-repair-shop)
+NPC stations offer paid repairs throughout high security space and at catalogued facilities in lower-security systems.
+Pochven's catalog standings rules govern access to NPC docking, repair and fitting.
+[Upwell repair shop](protocol/structures.md#native-upwell-repair-shop) ·
+[NPC repair availability](protocol/structures.md#npc-repair-venue-availability)
 
-The native **Personal Assets** window now receives station counts, solar-system/type metadata and remote item lists. Its location filters, sorting and text/advanced search run in the pinned client over server-provided personal station assets. Search includes reachable cargo-container contents with their original locations and flags, while ship fittings/cargo, foreign ownership, installed blueprints, escrow and assets in space remain excluded. The active docked ship is included. Reads work from space and reflect committed ownership changes; the native client retains its existing five-minute caches. **Asset Safety** now supports resident personal/corporate wraps, timed delivery and paid recovery; wormhole/Pochven collection ejects public loot. See [asset safety and public structure loot](protocol/structures.md#asset-safety-and-public-structure-loot). Asset-worth reporting remains separate work. See [personal asset protocol support](protocol/inventory.md#personal-assets-window-november-8-2026); native presentation remains unverified.
+**Personal Assets** lists station and structure holdings from space and supports text and advanced search through reachable
+cargo containers and delivered personal safety wraps. **View Contents** shows cargo, fittings and loaded charges in an owned
+remote hull or an accessible local corporation hull. The native client retains its five-minute asset list caches.
+Estimated worth includes docked hulls, their fittings and contents, and tracks physical PLEX separately from the vault.
+[Personal Assets](protocol/inventory.md#personal-assets-window-november-8-2026) ·
+[Asset worth](protocol/inventory.md#cargo-container-assembly-and-personal-asset-worth)
+
+**Asset Safety Deliveries** shows local personal wraps and corporation wraps available to Directors. Recovery charges
+the saved destination's fee after timed delivery. Wormhole and Pochven collection ejects public loot.
+[Asset Safety delivery and previews](protocol/inventory.md#delivered-asset-safety-and-ship-contents-previews) ·
+[Asset safety and public structure loot](protocol/structures.md#asset-safety-and-public-structure-loot)
+
+At NPC stations, authorized members can move Market Deliveries into the office or deliver eligible corporation items and
+inactive fitted hulls directly to a member. Containers and hulls keep their contents when custody changes.
+[Native corporation asset deliveries](protocol/corporations.md#native-corporation-asset-deliveries)
+
+Audited containers retain their history across restarts. Corporation division rights control who may withdraw their
+contents or remove the entire container. An empty audited container can be repackaged after its recent entries expire.
+Confirmed ship repackaging returns eligible cargo and fittings and applies the hull's rig rules.
+[Audited containers](protocol/inventory.md#audited-cargo-containers-and-corporation-custody) ·
+[Confirmed ship repackaging](protocol/inventory.md#confirmed-rigged-ship-repackaging)
 
 Inventory stack division now supports Shift-drag within the same hangar or active ship hold, plus the native Divide Stack menu while docked. A 50-unit injector stack can become separate 49- and one-unit stacks without changing location or consuming extra capacity. Splits preserve metadata, update the native inventory cache and survive restarts. See the [stack division correction](protocol/inventory.md#native-inventory-stack-division); native presentation remains unverified.
 

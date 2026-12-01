@@ -124,13 +124,18 @@ public sealed class ProductionInventoryTests
         long module;
         long paste;
         long rigged;
+        long installedRig;
+        long ore;
+        long hidden;
         using (var world = live.Economy.Begin(TransactionParticipants.None))
         {
             ship = AddHull();
             rigged = AddHull();
             module = AddItem(ancillaryRepairer, ship, InventoryFlag.LowSlot0, quantity: 1, singleton: true, online: true);
             paste = AddItem(NaniteRepairRules.PasteType, module, InventoryFlag.Cargo, quantity: 6);
-            AddItem(rig, rigged, InventoryFlag.RigSlot0, quantity: 1, singleton: true);
+            installedRig = AddItem(rig, rigged, InventoryFlag.RigSlot0, quantity: 1, singleton: true);
+            ore = AddItem(34, rigged, InventoryFlag.Cargo, quantity: 25);
+            hidden = AddItem(rig, rigged, InventoryFlag.HiddenModifiers, quantity: 1, singleton: true);
             world.Commit();
 
             long AddHull()
@@ -174,22 +179,35 @@ public sealed class ProductionInventoryTests
             client.Refresh();
             var fleet = db.Services.GetRequiredService<IPilotFleet>();
             var inventory = db.Services.GetRequiredService<IPilotInventory>();
-            Assert.IsType<PilotCallResult.Failure>(Repackage(ship, rigged));
+            var confirmation = Assert.IsType<PilotCallResult.NamedFailure>(Repackage(false, ship, rigged));
+            Assert.Equal("ConfirmRepackageSomethingWithUpgrades", confirmation.Name);
             Assert.NotNull(fleet.Find(Owner, ship));
             Assert.Single(inventory.List(Owner, ship), row => row.Id == module && row.Online);
+            Assert.Contains(inventory.List(Owner, rigged), row => row.Id == installedRig);
             Assert.Empty(client.Context.Notifications.OfType<ItemChanged>());
 
-            Assert.Same(PilotCallResult.None, Repackage(ship));
+            Assert.Same(PilotCallResult.None, Repackage(true, ship, rigged));
             var updates = client.Context.Notifications.OfType<ItemChanged>().ToArray();
-            Assert.Equal(new[] { paste, module, ship }, updates.Select(update => update.Item.Id));
-            Assert.All(updates, update => Assert.Equal((long)Station, update.Item.LocationId));
+            Assert.Equal(new[] { paste, module, ship }, updates.Take(3).Select(update => update.Item.Id));
+            var destroyed = Assert.Single(updates, update => update.Item.Id == installedRig);
+            Assert.Equal((long)InventoryLocation.Graveyard, destroyed.Item.LocationId);
+            Assert.Equal((long)InventoryLocation.Graveyard, Assert.Single(updates, update => update.Item.Id == hidden).Item.LocationId);
+            Assert.All(
+                updates.Where(update => update.Item.Id != installedRig && update.Item.Id != hidden),
+                update => Assert.Equal((long)Station, update.Item.LocationId)
+            );
             Assert.Null(fleet.Find(Owner, ship));
+            Assert.Null(fleet.Find(Owner, rigged));
+            client.Context.Notifications.Clear();
+            Assert.Same(PilotCallResult.None, Repackage(true, ship, rigged));
+            Assert.Empty(client.Context.Notifications.OfType<ItemChanged>());
 
-            PilotCallResult Repackage(params long[] ids) =>
+            PilotCallResult Repackage(bool confirmed, params long[] ids) =>
                 client.Call(
                     "RepackageItems",
                     [new Dictionary<long, object?> { [Station] = ids.Select(id => (object?)new object?[] { id, (long)Station }).ToList() }],
-                    "repackagingSvc"
+                    "repackagingSvc",
+                    confirmed ? new() { ["destroyable"] = true } : null
                 );
         }
 
@@ -198,13 +216,16 @@ public sealed class ProductionInventoryTests
         using var reopened = ServerServices.Build(new(db.Path), clock, liveWorld: true);
         var saved = reopened.GetRequiredService<IPilotInventory>().List(Owner, Station);
         Assert.False(Assert.Single(saved, row => row.Id == ship).Singleton);
+        Assert.False(Assert.Single(saved, row => row.Id == rigged).Singleton);
+        Assert.Equal(25, Assert.Single(saved, row => row.Id == ore).Quantity);
+        Assert.DoesNotContain(saved, row => row.Id == installedRig || row.Id == hidden);
         var returnedModule = Assert.Single(saved, row => row.Id == module);
         Assert.True(returnedModule.Singleton);
         Assert.False(returnedModule.Online);
         Assert.Equal(6, Assert.Single(saved, row => row.Id == paste).Quantity);
         var repackaging = reopened.GetRequiredService<IPilotRepackaging>();
         Assert.Empty(repackaging.Repackage(Owner, Station, [new(ship, Station)]));
-        Assert.NotNull(reopened.GetRequiredService<IPilotFleet>().Find(Owner, rigged));
+        Assert.Null(reopened.GetRequiredService<IPilotFleet>().Find(Owner, rigged));
     }
 
     [Theory]
@@ -287,7 +308,7 @@ public sealed class ProductionInventoryTests
         Assert.Same(PilotCallResult.None, handler.Call(context, "repackagingSvc", "RepackageItems", [decoded]));
         Assert.False(f.Stack(Owner, 1317).Singleton);
         Assert.IsType<PilotCallResult.Failure>(
-            handler.Call(context, "repackagingSvc", "RepackageItems", [decoded], new() { ["destroyable"] = true })
+            handler.Call(context, "repackagingSvc", "RepackageItems", [decoded], new() { ["destroyable"] = "yes" })
         );
         Assert.IsType<PilotCallResult.Failure>(inventory.Call(context, "@hangar", "StackAll", [4L], new() { ["flag"] = 4L }));
     }

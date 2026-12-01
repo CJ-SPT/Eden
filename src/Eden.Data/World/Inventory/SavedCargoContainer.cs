@@ -11,4 +11,5 @@ public sealed class SavedCargoContainer
     public string? GeneralPassword { get; set; }
     public string? ConfigurationPassword { get; set; }
     public CargoContainerConfiguration Configuration { get; set; }
+    public string? AuditLogJson { get; set; }
 }

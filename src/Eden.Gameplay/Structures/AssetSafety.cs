@@ -36,6 +36,7 @@ public interface IPilotAssetSafety
     long Revision(long ownerId);
     bool Handles(long inventoryId);
     IReadOnlyList<AssetSafetyWrap> List(long pilotId, bool corporation);
+    IReadOnlyList<InventoryItem> LocalDeliveries(long pilotId, long dockableId);
     IReadOnlyList<CorporationAssetSafetyLocation> CorporationLocations(long pilotId, int corporationId);
     IReadOnlyList<CorporationAssetSafetyWrap> CorporationWraps(long pilotId, int corporationId, long locationId);
     IReadOnlyList<long> SearchCorporationWrapLocations(long pilotId, int corporationId, CorporationOfficeAssetSearch search);

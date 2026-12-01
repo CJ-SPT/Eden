@@ -7,6 +7,7 @@ using Eden.Data.World.Contracts;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Market;
 using Eden.Data.World.Skills;
+using Eden.Data.World.Structures;
 using Eden.Gameplay.Contracts;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Inventory;
@@ -148,6 +149,15 @@ internal sealed partial class PilotContractStore(WorldDatabase database, Contrac
         HashSet<long> escrowIds = [];
         foreach (var offer in draft.Items)
         {
+            if (
+                offer.Quantity == 1
+                && world.Set<SavedAssetSafety>().Find(offer.ItemId) is { DeliveredAt: not null } wrap
+                && wrap.OwnerId == pilotId
+                && wrap.DestinationId == draft.StationId
+            )
+            {
+                throw new InvalidDataException("Recover safety contents before contracting them.");
+            }
             if (!available.TryGetValue(offer.ItemId, out var root) || offer.Quantity > root.Quantity)
             {
                 throw new InvalidDataException("The offered items or quantities are unavailable.");

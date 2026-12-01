@@ -1,4 +1,5 @@
 using Eden.Data.World.Characters;
+using Eden.Data.World.Structures;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Flight;
@@ -17,7 +18,7 @@ namespace Eden.World.Docking;
 
 public sealed partial class SqliteWorld
 {
-    private DockedPilot DockStructure(WorldAction world, CatalogDbContext catalog, long pilotId, long shipId, long structureId)
+    private DockingAttempt DockStructure(WorldAction world, CatalogDbContext catalog, long pilotId, long shipId, long structureId)
     {
         long now = _clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
         Eden.World.Sovereignty.EntosisPersistence.RequireTravel(world, shipId, now);
@@ -25,7 +26,10 @@ public sealed partial class SqliteWorld
         AreaWeaponStore.RequireDoomsdayCooldownComplete(world, shipId, now);
         LanceDisruption.RequireTravel(world, shipId, now);
         Eden.World.Fleets.CommandBurstStore.RequirePhenomenaInactive(world, shipId, now);
-        var structure = PilotStructureStore.Require(world, structureId);
+        if (world.Set<SavedStructure>().Find(structureId) is not { State: not StructureState.Destroyed } structure)
+        {
+            return new DockingAttempt.Denied(DockingDenial.Unavailable, "The structure is unavailable.");
+        }
         PilotStructureStore.Advance(world, catalog, now, structure.SystemId);
         var pilot = world.Filter<Pilot>(p => p.Id == pilotId).Single();
         var profile = StructureCatalog.Require(catalog, structure.TypeId);
@@ -34,19 +38,35 @@ public sealed partial class SqliteWorld
         if (
             pilot.ActiveShipId != shipId
             || position is null
-            || !PilotStructureStore.Access(world, structure, pilotId)
-            || !StructureRules.CanDock(profile, structure.State, type.GroupId)
             || (position.SystemId ?? catalog.RequireStation(pilot.ActiveShip.StationId).SolarSystemId) != structure.SystemId
         )
         {
-            throw new InvalidDataException("Docking access, structure state or ship size prevents docking here.");
+            throw new InvalidDataException("Dock the active ship at a structure in its solar system.");
+        }
+        if (!PilotStructureStore.Access(world, structure, pilotId))
+        {
+            return new DockingAttempt.Denied(DockingDenial.Access, "Docking access to this structure was denied.");
+        }
+        if (!StructureRules.CanDock(profile, structure.State, 0))
+        {
+            return new DockingAttempt.Denied(DockingDenial.Unavailable, "Docking is unavailable at this structure.");
+        }
+        if (!StructureRules.CanDock(profile, structure.State, type.GroupId))
+        {
+            return new DockingAttempt.Denied(DockingDenial.ShipTooLarge, "This ship is too large to dock at this structure.");
         }
         if (PilotTackleStore.BlocksUpwellDocking(world, catalog, pilotId, shipId, structure.SystemId, now))
         {
             throw new InvalidDataException("Active warp disruption prevents docking at a player structure.");
         }
         CrimewatchPersistence.CheckTravel(world, catalog, pilot, CrimewatchTravel.Dock, now);
-        Eden.World.FactionWarfare.MilitiaEnlistmentStore.RequireDocking(world, pilot, structure.SystemId, type.GroupId);
+        if (!Eden.World.FactionWarfare.MilitiaEnlistmentStore.CanUseDocking(world, pilot, structure.SystemId, type.GroupId))
+        {
+            return new DockingAttempt.Denied(
+                DockingDenial.Access,
+                "Only capsules can dock or undock in this enemy-occupied warzone system."
+            );
+        }
         if (
             new SpacePosition(position.X, position.Y, position.Z).DistanceTo(new(structure.X, structure.Y, structure.Z))
             > profile.Radius + (type.Radius ?? 0) + DockingDefinitions.MaximumRange
@@ -59,7 +79,7 @@ public sealed partial class SqliteWorld
         world.Positions.Remove(position);
         ShipHeatPersistence.CancelForTravel(world, shipId);
         world.SaveChanges();
-        return FindPilot(world, pilot.AccountId, pilotId)!;
+        return new DockingAttempt.Docked(FindPilot(world, pilot.AccountId, pilotId)!);
     }
 
     private static DockedPilot StructurePilot(WorldDbContext world, CatalogDbContext catalog, DockedPilot pilot, long structureId) =>

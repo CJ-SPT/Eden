@@ -231,6 +231,12 @@ public sealed partial class AssetSafetyTests
                 .Create(f.PilotId, new(90000002, StationId, 1440, 0, 0, "Safety wrap", "", [new(wrap.Id, 1)], []))
         );
         Assert.Contains("safety", contractError.Message, StringComparison.OrdinalIgnoreCase);
+        var foreignContractError = Assert.Throws<InvalidDataException>(() =>
+            f
+                .Db.Services.GetRequiredService<IPilotContracts>()
+                .Create(90000002, new(f.PilotId, StationId, 1440, 0, 0, "Safety wrap", "", [new(wrap.Id, 1)], []))
+        );
+        Assert.DoesNotContain("safety", foreignContractError.Message, StringComparison.OrdinalIgnoreCase);
         using (WorldActionScope emptyWallet = Scope(f))
         {
             emptyWallet.World.Set<PilotWallet>().Find(f.PilotId)!.Cents = 0;
@@ -261,10 +267,23 @@ public sealed partial class AssetSafetyTests
         var structure = f.Online();
         int division = CorporationStorageRules.FirstFlag + 2;
         long ore = Item(f, structure.Id, 34, 100, flag: division);
+        long hull;
         using (WorldActionScope corporation = Scope(f))
         {
             corporation.World.Set<OwnedItem>().Find(ore)!.OwnerId = f.CorporationId;
             corporation.World.Set<SavedCorporation>().Find(f.CorporationId)!.BalanceCents = Budget;
+            hull = corporation.World.NextItemId();
+            corporation.World.Add(
+                new Ship
+                {
+                    Id = hull,
+                    OwnerId = f.CorporationId,
+                    TypeId = 601,
+                    StationId = StationId,
+                    StructureId = structure.Id,
+                    Name = "Safety delivery hull",
+                }
+            );
             corporation.Commit();
         }
         var safety = f.Db.Services.GetRequiredService<IPilotAssetSafety>();
@@ -275,7 +294,7 @@ public sealed partial class AssetSafetyTests
         f.Clock.AdvanceWallTime(TimeSpan.FromDays(5));
         safety.Deliver(f.PilotId, wrap.Id, Fixture.SystemId, StationId);
         Dock(f, StationId);
-        Assert.Equal(division, Assert.Single(safety.Inventory(f.PilotId, wrap.Id).Items).FlagId);
+        Assert.Equal(division, Assert.Single(safety.Inventory(f.PilotId, wrap.Id).Items, item => item.Id == ore).FlagId);
         var storage = f.Db.Services.GetRequiredService<ICorporationStorage>();
         var office = storage.Rent(f.PilotId, storage.Quote(f.PilotId));
         long balance;
@@ -285,8 +304,17 @@ public sealed partial class AssetSafetyTests
         }
         var changes = storage.Move(f.PilotId, office.Id, new([ore], wrap.Id, division, null));
         Assert.Contains(changes, c => c.Item.Id == ore && c.Item.OwnerId == f.CorporationId && c.Item.FlagId == division);
+        const int deliveries = CorporationStorageRules.MarketDeliveriesFlag;
+        var delivered = safety.Recover(f.PilotId, StationId, new([hull], wrap.Id, deliveries, null));
+        Assert.Contains(delivered.Changes, c => c.Item.Id == hull && c.Item.FlagId == deliveries && c.Item.Singleton);
+        Assert.Equal(hull, Assert.Single(storage.Deliveries(f.PilotId)).Id);
+        Assert.Equal(hull, Assert.Single(storage.DeliveryAssets(f.PilotId, f.CorporationId, StationId)).Id);
+        var ships = storage.DeliveryAssetLocations(f.PilotId, f.CorporationId, new((int)InventoryCategory.Ship, 0, 601, 1));
+        Assert.Equal(StationId, Assert.Single(ships).StationId);
+        storage.DeliverToMember(f.PilotId, new(f.PilotId, StationId, f.CorporationId, [hull], null, deliveries));
         using WorldActionScope result = Scope(f);
         Assert.Equal(office.Id, result.World.Set<OwnedItem>().Find(ore)!.LocationId);
+        Assert.Null(result.World.Ships.Find(hull)!.StoredInId);
         Assert.True(result.World.Set<SavedCorporation>().Find(f.CorporationId)!.BalanceCents < balance);
         Assert.Equal(Budget, result.World.Set<PilotWallet>().Find(f.PilotId)!.Cents);
     }

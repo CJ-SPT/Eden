@@ -405,12 +405,17 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
         }
         foreach (var item in source)
         {
+            bool container = item.Singleton && CargoContainerAssemblyRules.IsContainer(item);
             if (
                 (
                     fromOffice
                     && (
                         !CorporationStorageRules.CanQuery(access, station, corporation.StationId, item.FlagId)
-                        || !CorporationStorageRules.CanTake(access, station, corporation.StationId, item.FlagId)
+                        || !(
+                            container
+                                ? CorporationStorageRules.CanTakeContainer(access, station, corporation.StationId, item.FlagId)
+                                : CorporationStorageRules.CanTake(access, station, corporation.StationId, item.FlagId)
+                        )
                     )
                 )
                 || (
@@ -419,8 +424,7 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
                 )
                 || request.Quantity > item.Quantity
                 || (item.Singleton && request.Quantity is not null and not 1)
-                || item.TypeId == CourierRules.PackageType
-                || PilotIndustryStore.IsInstalled(world, item.Id)
+                || IsProtectedTransferAsset(world, item.Id, item.TypeId)
             )
             {
                 throw new InvalidDataException("The source asset, quantity or hangar withdrawal permission is unavailable.");
@@ -457,20 +461,7 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
                 {
                     throw new InvalidDataException("Only inactive ships without stored hulls can change corporation storage.");
                 }
-                var contents = ShipStoragePersistence.Contents(world, sourceOwner, hull.Id);
-                var contentIds = contents.Select(i => i.Id).ToArray();
-                if (
-                    contents.Any(i => i.TypeId == CourierRules.PackageType || PilotIndustryStore.IsInstalled(world, i.Id))
-                    || world
-                        .Set<OwnedItem>()
-                        .Any(i =>
-                            (i.LocationId == hull.Id || Enumerable.Contains(contentIds, i.LocationId))
-                            && (i.OwnerId != sourceOwner || !Enumerable.Contains(contentIds, i.Id))
-                        )
-                )
-                {
-                    throw new InvalidDataException("The ship contains assets that cannot be transferred.");
-                }
+                var contents = ReadTransferContents(world, catalog, before);
                 var moved = MoveInactiveHull(
                     world,
                     hull,
@@ -489,11 +480,11 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
             else
             {
                 var item = world.Set<OwnedItem>().Find(before.Id)!;
-                // Sealed contract packages and nested containers require their own ownership lifecycle.
-                if (world.Set<OwnedItem>().Any(i => i.LocationId == item.Id))
+                if (world.Ships.Any(ship => ship.StoredInId == item.Id))
                 {
-                    throw new InvalidDataException("Empty containers before transferring them to corporation storage.");
+                    throw new InvalidDataException("Choose containers without stored ships for corporation storage.");
                 }
+                var contents = ReadTransferContents(world, catalog, before);
                 int quantity = request.Quantity ?? item.Quantity;
                 if (quantity < item.Quantity)
                 {
@@ -510,6 +501,9 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
                                 FlagId = request.FlagId,
                                 Quantity = quantity,
                                 Singleton = item.Singleton,
+                                BlueprintRuns = item.BlueprintRuns,
+                                MaterialEfficiency = item.MaterialEfficiency,
+                                TimeEfficiency = item.TimeEfficiency,
                                 VolumeOverride = item.VolumeOverride,
                                 CrystalDamage = item.CrystalDamage,
                             }
@@ -519,6 +513,10 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
                 }
                 else
                 {
+                    foreach (var child in contents)
+                    {
+                        child.OwnerId = targetOwner;
+                    }
                     item.OwnerId = targetOwner;
                     item.LocationId = destinationId;
                     item.FlagId = request.FlagId;

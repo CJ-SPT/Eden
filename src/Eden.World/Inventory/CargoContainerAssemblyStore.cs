@@ -89,6 +89,14 @@ internal sealed class CargoContainerAssemblyStore(WorldDatabase database, TimePr
         }
 
         var assembled = AssembleOne(world, item);
+        CargoContainerStore.RecordAudit(
+            world,
+            catalog,
+            assembled,
+            pilotId,
+            clock.GetUtcNow().UtcDateTime.ToFileTimeUtc(),
+            new CargoContainerStore.AuditEvent(CargoContainerAuditAction.Assemble, assembled.OwnerId, assembled.TypeId)
+        );
         IReadOnlyList<InventoryChange> changes =
             assembled == item
                 ? [new(PilotInventoryStore.Read(catalog, item), before)]

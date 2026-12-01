@@ -102,6 +102,55 @@ public sealed partial class CorporationStorageTests
     }
 
     [Fact]
+    public void NativeViewContentsChecksTheCurrentCorporationHullDivision()
+    {
+        using TestWorld world = new(liveWorld: true);
+        int corporation = Prepare(world);
+        var office = Rent(world);
+        long hullId;
+        long cargoId;
+        using (var action = world.Services.GetRequiredService<Eden.World.Runtime.LiveWorld>().Economy.Begin())
+        {
+            hullId = action.NextItemId();
+            action.Add(
+                new Ship
+                {
+                    Id = hullId,
+                    OwnerId = corporation,
+                    TypeId = 601,
+                    StationId = StationId,
+                    Name = "Corporate hull",
+                    StoredInId = office.Id,
+                    StorageFlagId = FirstDivision,
+                }
+            );
+            cargoId = action.NextItemId();
+            action.Add(
+                new OwnedItem
+                {
+                    Id = cargoId,
+                    OwnerId = corporation,
+                    TypeId = InventoryDefinitions.CivilianMinerType,
+                    LocationId = hullId,
+                    FlagId = (int)InventoryFlag.Cargo,
+                    Quantity = 2,
+                }
+            );
+            action.Commit();
+        }
+        using CorporationTestClient member = new(world, 1000002);
+        Assert.IsType<PilotCallResult.Failure>(Contents());
+        Access(world, corporation, new(RolesAtHQ: (long)CorporationRole.HangarCanQuery1));
+        var reply = Assert.IsType<PilotCallResult.Success>(Contents());
+        var cargo = Assert.Single(Assert.IsType<BlueList<InventoryRow>>(reply.Reply).Items);
+        Assert.Equal((cargoId, (long)corporation, hullId, 2), (cargo.Id, cargo.OwnerId, cargo.LocationId, cargo.Quantity));
+        Access(world, corporation, new());
+        Assert.IsType<PilotCallResult.Failure>(Contents());
+
+        PilotCallResult Contents() => member.CallService("invbroker", "GetContainerContents", [hullId, (long)StationId]);
+    }
+
+    [Fact]
     public void ContainerPasswordsAndNamesRequireCurrentDivisionQueryAndEquipmentConfigurationRights()
     {
         using TestWorld world = new(liveWorld: true);
@@ -139,7 +188,8 @@ public sealed partial class CorporationStorageTests
         var containers = world.Services.GetRequiredService<ICargoContainers>();
         containers.Rename(Ceo, id, "Corporate supplies");
         Access(world, corporation, new(RolesAtHQ: (long)CorporationRole.HangarCanQuery1));
-        Assert.Equal(id, containers.Read(Member, id, new()).Item.Id);
+        Assert.Equal(id, containers.Read(Member, id, new(), includeContents: false).Item.Id);
+        Assert.Throws<InvalidDataException>(() => containers.Read(Member, id, new()));
         Assert.Throws<InvalidDataException>(() => containers.Rename(Member, id, "Unauthorized"));
         Assert.Throws<InvalidDataException>(() => containers.SetPassword(Member, id, CargoContainerPasswordType.General, null, "secret"));
         Assert.Throws<InvalidDataException>(() => containers.RetrievePassword(Member, id, CargoContainerPasswordType.General));

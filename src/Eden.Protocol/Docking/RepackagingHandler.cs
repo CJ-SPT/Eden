@@ -1,6 +1,7 @@
 using Eden.Gameplay.Inventory;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.PilotSessions;
+using Eden.Protocol.Serialization;
 
 namespace Eden.Protocol.Docking;
 
@@ -22,9 +23,10 @@ internal sealed class RepackagingHandler(IPilotRepackaging repackaging) : ISelec
         try
         {
             // Build 3662168 groups (itemID, locationID) tuples by station ID.
-            // Destructive rig/container confirmation forms remain unsupported.
+            // Destroyable confirms fitted rigs. Ordinary empty-container requests use the same tuple shape.
             if (
-                keywords is { Count: > 0 }
+                keywords?.Keys.Any(key => key != "destroyable") == true
+                || keywords?.ContainsKey("destroyable") == true && keywords["destroyable"] is not bool
                 || args is not [Dictionary<long, object?> stations]
                 || stations.Count != 1
                 || !stations.TryGetValue((long)context.Pilot.DockedLocationId, out var values)
@@ -40,11 +42,20 @@ internal sealed class RepackagingHandler(IPilotRepackaging repackaging) : ISelec
                         : throw new InvalidDataException("Invalid repackaging item.")
                 )
                 .ToArray();
-            foreach (var change in repackaging.Repackage(context.Pilot.PilotId, context.Pilot.DockedLocationId, items))
+            bool destroyable = keywords?.GetValueOrDefault("destroyable") is true;
+            foreach (var change in repackaging.Repackage(context.Pilot.PilotId, context.Pilot.DockedLocationId, items, destroyable))
             {
                 InventoryChangesWire.NotifyItemChange(context, change);
             }
             return PilotCallResult.None;
+        }
+        catch (RepackagingRigConfirmationException)
+        {
+            return new PilotCallResult.NamedFailure("ConfirmRepackageSomethingWithUpgrades", BlueEmpty.Dictionary);
+        }
+        catch (CargoContainerRecentAuditException)
+        {
+            return new PilotCallResult.NamedFailure("CanNotRepackageALSC", BlueEmpty.Dictionary);
         }
         catch (InvalidDataException error)
         {

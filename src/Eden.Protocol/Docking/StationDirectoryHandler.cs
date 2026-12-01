@@ -9,6 +9,7 @@ namespace Eden.Protocol.Docking;
 [Injectable]
 internal sealed class StationDirectoryHandler(
     IStationDirectory stations,
+    IStationDocking docking,
     Eden.Gameplay.Structures.IPilotStructures structures,
     IFactionWarzones warzones,
     ISovereignty sovereignty
@@ -48,6 +49,7 @@ internal sealed class StationDirectoryHandler(
             return serviceId == StructureDockingService
                 && locationId is > 0 and <= int.MaxValue
                 && stations.Read().Stations.FirstOrDefault(station => station.Id == locationId) is { } npcStation
+                && docking.HasDockingStanding(context.Pilot.PilotId, npcStation.Id)
                 && (
                     context.Pilot.Identity.WarFaction is not { } faction
                     || MilitiaRules.CanUseDocking(

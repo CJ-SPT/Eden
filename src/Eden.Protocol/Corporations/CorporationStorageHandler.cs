@@ -11,7 +11,7 @@ using Eden.Protocol.Serialization;
 namespace Eden.Protocol.Corporations;
 
 [Injectable]
-internal sealed class CorporationStorageHandler(ICorporationStorage storage) : ISelectedPilotCallHandler
+internal sealed class CorporationStorageHandler(ICorporationStorage storage, CargoContainerHandler containers) : ISelectedPilotCallHandler
 {
     internal const string InventoryPrefix = "@corporationOffice:";
     internal const string ManagerPrefix = "@officeManager:";
@@ -69,6 +69,10 @@ internal sealed class CorporationStorageHandler(ICorporationStorage storage) : I
                     throw new InvalidDataException("Invalid corporation office reference.");
                 }
                 var office = storage.Office(actor, officeId);
+                if (method == "EnterPassword")
+                {
+                    return containers.EnterTransferPassword(context, service, args, keywords) ?? PilotCallResult.Unsupported;
+                }
                 if (method is "Add" or "MultiAdd")
                 {
                     return Move(context, officeId, method, args, keywords);
@@ -213,6 +217,10 @@ internal sealed class CorporationStorageHandler(ICorporationStorage storage) : I
                 new CorporationOfficeAccessDeniedValues(error.StructureName)
             );
         }
+        catch (CargoContainerPasswordRequiredException error)
+        {
+            return containers.TransferPasswordRequired(context, service, error);
+        }
         catch (InvalidDataException error)
         {
             return new PilotCallResult.Failure(error.Message);
@@ -267,7 +275,12 @@ internal sealed class CorporationStorageHandler(ICorporationStorage storage) : I
             long q when q is > 0 and <= int.MaxValue => (int)q,
             _ => throw new InvalidDataException("Choose a positive transfer quantity."),
         };
-        NotifyItems(context, storage.Move(context.Pilot.PilotId, destination, new(ids, source, (int)flag, quantity)));
+        var request = new InventoryMoveRequest(ids, source, (int)flag, quantity);
+        if (containers.Handles(source))
+        {
+            return containers.MoveFrom(context, destination, request);
+        }
+        NotifyItems(context, storage.Move(context.Pilot.PilotId, destination, request));
         return PilotCallResult.None;
     }
 

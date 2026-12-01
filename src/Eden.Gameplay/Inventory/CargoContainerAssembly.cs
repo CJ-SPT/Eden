@@ -21,6 +21,9 @@ public static class CargoContainerAssemblyRules
     public static bool IsContainer(int typeId, int groupId) =>
         typeId != CourierRules.PackageType && Enum.IsDefined((PersonalAssetContainerGroup)groupId);
 
+    public static bool CanRepackage(InventoryItem item) =>
+        CanDeploy(item.TypeId, item.GroupId) || item.TypeId is StationContainer or StationVault or StationWarehouse;
+
     // Build 3662168 playerDeployedContainers, with EVE.js station-only and non-recoverable types excluded.
     public static bool CanDeploy(int typeId, int groupId) =>
         IsContainer(typeId, groupId)
@@ -28,6 +31,7 @@ public static class CargoContainerAssemblyRules
             is not (
                 JetcanRules.TypeId
                 or AssetSafetyRules.HangarContainerType
+                or AssetSafetyRules.WrapTypeId
                 or PlanetaryRules.LaunchContainerType
                 or StationContainer
                 or StationVault

@@ -19,6 +19,7 @@ internal sealed class StructureInventoryHandler(
     IPilotStructureFitting fitting,
     FittingOperations fittingOperations,
     IPilotStructureAmmunition ammunition,
+    IPilotAssetSafety safety,
     IStandupFighterInventory? fighterBay = null
 ) : ISelectedPilotCallHandler
 {
@@ -61,7 +62,16 @@ internal sealed class StructureInventoryHandler(
             {
                 return PilotCallResult.Unsupported;
             }
-            if (method == "List" && InventoryHandler.ListsStructureDeliveries(args, keywords))
+            if (method == "EnterPassword" && context.Pilot.InStructure && context.Pilot.DockedLocationId == id)
+            {
+                return transfers.EnterContainerPassword(context, service, args, keywords);
+            }
+            long? listFlag = method == "List" ? InventoryHandler.ListFlag(args, keywords) : null;
+            if (listFlag == (long)InventoryFlag.AssetSafety)
+            {
+                return new BlueList<InventoryRow>(safety.LocalDeliveries(context.Pilot.PilotId, id).Select(InventoryRow.From).ToArray());
+            }
+            if (listFlag == (long)InventoryFlag.StructureDeliveries)
             {
                 if (!context.Pilot.InStructure || context.Pilot.DockedLocationId != id)
                 {
@@ -82,6 +92,7 @@ internal sealed class StructureInventoryHandler(
                 // Keep the pilot's personal rows visible alongside the authorized corporation service bays.
                 items = items
                     .Concat(personalInventory.List(context.Pilot.PilotId, id))
+                    .Concat(listFlag is null && method == "List" ? safety.LocalDeliveries(context.Pilot.PilotId, id) : [])
                     .Concat(fleet.Ships(context.Pilot.PilotId, id))
                     .DistinctBy(item => item.Id)
                     .ToArray();
@@ -105,7 +116,8 @@ internal sealed class StructureInventoryHandler(
                 return transfers.Move(
                     context,
                     "@hangar",
-                    new(hangarItems.Cast<long>().ToArray(), hangarSource, (int)InventoryFlag.Hangar, amount)
+                    new(hangarItems.Cast<long>().ToArray(), hangarSource, (int)InventoryFlag.Hangar, amount),
+                    passwordBinding: service
                 );
             }
             if (
@@ -163,10 +175,10 @@ internal sealed class StructureInventoryHandler(
             {
                 throw new InvalidDataException("Install one structure item or fuel stack at a time.");
             }
-            if (method == "List" && args is [] or [long _])
+            if (method == "List" && args is [] or [null or long])
             {
                 return new BlueList<InventoryRow>(
-                    items.Where(i => args.Length == 0 || i.FlagId == (long)args[0]!).Select(InventoryRow.From).ToArray()
+                    items.Where(i => listFlag is null || i.FlagId == listFlag).Select(InventoryRow.From).ToArray()
                 );
             }
             if (method == "DestroyFitting" && args is [long rig] && keywords is not { Count: > 0 })
@@ -217,7 +229,7 @@ internal sealed class StructureInventoryHandler(
                 }
                 if (flag == (int)InventoryFlag.Hangar)
                 {
-                    return transfers.Move(context, "@hangar", new([item], transferSource, flag, quantity));
+                    return transfers.Move(context, "@hangar", new([item], transferSource, flag, quantity), passwordBinding: service);
                 }
                 var result = flag switch
                 {

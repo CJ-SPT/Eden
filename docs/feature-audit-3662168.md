@@ -15,9 +15,11 @@ client and Eden's documented goals for hosting and autonomous players.
 [Feature notes](feature-notes.md) ·
 [CCP gameplay reference](https://support.eveonline.com/hc/en-us/categories/200527101-Gameplay-Features)
 
-The [December 1 account lifecycle update](#accounts-and-character-lifecycle-update-december-1-2026) and
-[Skills and clones update](#skills-and-clones-update-december-1-2026) revise those categories. The measured inventories and
-other scores refer to the original audit revision.
+The December 1 updates revise the scores for
+[accounts and character lifecycle](#accounts-and-character-lifecycle-update-december-1-2026),
+[skills and clones](#skills-and-clones-update-december-1-2026), and
+[inventory, docking, and assets](#inventory-docking-and-assets-update-december-1-2026). The measured inventories and other
+scores refer to the original audit revision.
 
 ## Pilot, ship, and combat
 
@@ -27,7 +29,7 @@ other scores refer to the original audit revision.
 | Skills and clones | **100%** | Persistent training queues, Multiple Character Training, skill plans, books, remaps, free SP, extraction and injection, Expert Systems, cerebral accelerators, combat boosters with side effects, all 837 published physical-slot implants, home stations, and jump clones including Upwell and mobile bays. | Eden-hosted scope complete. [December 1 validation](#skills-and-clones-update-december-1-2026) · [Character progression](protocol/characters.md) |
 | Flight and navigation | **85%** | Manual steering, align, approach, orbit, keep-at-range, warp, autopilot, gate travel and cloak, docking, collisions, and shared space state. | Warzone shipcasters, general travel filaments, and approximations in collision geometry and movement. [Navigation](protocol/navigation.md) · [Shipcaster handler](../src/Eden.Protocol/FactionWarfare/ShipcasterDirectoryHandler.cs) |
 | Star Map, bookmarks, and Agency | **75%** | Route planning, shared bookmarks and access lists, population, jump and kill history, sovereignty and industry overlays, and listings for agents, ice, Faction Warfare, and Incursions. | Several Agency providers return empty results, including Homefront, Insurgencies, and Triglavian sites. The public DED report is empty and the ore directory omits playable sovereignty-generated sites. [Map records](protocol/navigation.md) · [Agency dispatch](../src/Eden.Protocol/Exploration/AgencyHandler.cs) |
-| Inventory, docking, and assets | **90%** | Hangars and specialized holds, transfers and stack operations, assembly and repackaging, containers and anchoring, boarding, jettison, wreck custody, asset search and valuation, corporation deliveries, and asset safety. | Some complex container and ownership-transfer cases are restricted. Service availability depends on the station or structure. [Inventory ownership](inventory-ownership.md) · [Asset records](protocol/inventory.md) |
+| Inventory, docking, and assets | **100%** | Hangars and specialized holds, stack transfers, assembly and confirmed repackaging, audited containers and anchoring, boarding and wreck custody, corporation and Upwell deliveries, asset search and valuation, and asset safety recovery. | Eden-hosted scope complete. [December 1 validation](#inventory-docking-and-assets-update-december-1-2026) · [Inventory protocol](protocol/inventory.md) |
 | Fitting and Dogma | **85%** | Fitting budgets, skills and hull bonuses, modifier stacking, rigs, charges and weapon groups, online state, saved personal and shared fits, Multifit, overload, and nanite repair. | Strategic cruiser subsystems, tactical destroyer modes, some reactive hardeners and specialized weapons, and broader per-item mutation coverage. [Fitting](protocol/fitting.md) · [Exporter](../src/Eden.World/Fittings/ShipContentAudit.cs) |
 | Combat, ship loss, and Crimewatch | **80%** | Targeting, turrets and missiles, drones, repairs and logistics, EWAR and tackle, safety and aggression timers, kill rights, CONCORD and sentries, ship and pod loss, insurance, escape bays, and kill reports. | Native duel challenges, some interdiction deployables, and retail CONCORD squad timing and pulling. [Combat](protocol/combat.md) · [Interdiction](protocol/interdiction.md) |
 | Capitals and fighters | **80%** | Cynos, bridges and conduits, jump freighters, Black Ops, dread and FAX roles, carrier and supercarrier fighters, Titan weapons, Rorqual services, fleet hangars, refitting, maintenance bays, and clone vats. | Some specialist hull and fighter effects and parts of Standup fighter combat. Dedicated capital tests exercise roles outside the general equipment exporter's checks. [Capital logistics](protocol/capital-logistics.md) |
@@ -222,3 +224,62 @@ Not performed; agent client testing is disabled.
 
 - Consume a combat booster and compare the fitting and Augmentations views before and after expiry.
 - Swap between clones with different hardwirings and open an Industry preview or reprocessing quote.
+
+## Inventory, docking, and assets update, December 1, 2026
+
+- Audit-log secure containers save and page their history, enforce password and disposal rules, and support transfers
+  through personal inventory and corporation offices. Division rights govern taking contents. The separate Container
+  Take role governs withdrawing a complete corporation container. Docked transfers preserve contents and lock state.
+  Confirmed rigged-ship repackaging returns eligible cargo and fittings, applies the rig rules and ends insurance.
+  [Audited containers](protocol/inventory.md#audited-cargo-containers-and-corporation-custody) ·
+  [Confirmed ship repackaging](protocol/inventory.md#confirmed-rigged-ship-repackaging)
+- NPC corporation deliveries move Market Deliveries into office divisions and transfer eligible stacks, occupied
+  containers and inactive fitted hulls to members. Upwell Deliveries accept authorized corporation sources and retain
+  a delivered hull's identity and contents until the recipient claims it. Delivered asset safety wraps appear in the
+  native recovery tree, and personal wraps and their contents are searchable. The native View Contents menu can inspect
+  owned remote hulls and authorized local corporation hulls.
+  [Corporation deliveries](protocol/corporations.md#native-corporation-asset-deliveries) ·
+  [Upwell deliveries](protocol/structures.md#upwell-delivery-ownership-transfers) ·
+  [Asset safety and previews](protocol/inventory.md#delivered-asset-safety-and-ship-contents-previews)
+- Upwell docking denials distinguish loss of access from an oversized hull. NPC repair follows the high-security
+  fallback at 754 stations whose catalog operation omits repair. Pochven NPC docking, repair and fitting enforce the
+  pinned standing requirements. Other venue-specific services follow their catalog, access and operating state.
+  [Upwell docking denials](protocol/structures.md#native-upwell-docking-denials) ·
+  [NPC service availability](protocol/structures.md#npc-repair-venue-availability)
+
+The score covers the Eden-hosted workflows in this category for build **3662168**. Assembled-container nesting is
+prohibited. Service access applies the station or structure's own rules. Saved schema **260** retains container audit
+history and schema **261** updates existing delivered wraps to the native inventory flag.
+
+### Automated validation
+
+The final solution build took **11.80 seconds** with zero warnings or errors. The affected selection passed
+**515 of 515 cases** in **281.39 seconds**. The filter combined the following `FullyQualifiedName~Eden.Protocol.Tests.`
+suffixes and the two exact flight methods.
+
+| Area | Filter suffixes |
+| --- | --- |
+| Containers, hangars and repackaging | `Inventory.CargoContainer`, `Inventory.ItemTrashTests`, `Inventory.ItemSpawningTests`, `Persistence.Inventory`, `Persistence.PilotInventoryTests`, `Persistence.InactiveShipInventoryTests`, `Persistence.ShipStorageTests`, `Industry.IndustryContainerTests`, `Industry.ProductionInventoryTests`, `Fittings.ApplyFittingTests` |
+| Assets, deliveries and persistence | `Inventory.PersonalAssetRulesTests`, `PilotSessions.PersonalAssetServiceTests`, `PilotSessions.ContractAssetServiceTests`, `PilotSessions.CorporationStorageTests`, `PilotSessions.CorporationDeliveriesTests`, `PilotSessions.CorporationHangarStartupTests`, `Structures.AssetSafetyTests`, `Structures.StructureDeliveryTests`, `Structures.StructureContainerTransferTests`, `Persistence.WorldMigrationTests` |
+| Docking, repair and space custody | `Docking.`, `Structures.StructureControlTests`, `Structures.StructureCargoDropoffTests`, `Repair.RepairTests`, `Loot.WreckTests.Deployed`, `Loot.WreckTests.Reusable`, `Loot.JettisonTests`, `Flight.StationUndockTests` |
+| Exact flight methods | `Flight.CapitalTravelTests.NativeUpwellDockingDenialsDistinguishRevokedAccessFromOversizeHull`, `Flight.CapitalTravelTests.AvatarBridgesRapierThenJumpsAndDocksAtKeepstar` |
+
+The first integration run exposed a deployed-container change that reassigned the depositor's stack to the container owner.
+The correction preserves the depositor's ownership. Two separate-stack assertions also failed on the starting revision
+`6b7402f4`. Those tests now verify the existing behavior when the original stack cannot hold the output. The baseline
+reproduction took **18.46 seconds**. The final exact integration of the follow-up changes passed **8 of 8 cases** in
+**16.81 seconds** after a **19.03-second** build.
+
+The stock MachoNet archive scan decoded **12,789 modules** with zero failures. The catalog, formatting-policy and route
+verifier suites passed **8**, **9** and **20** cases. `tools/Format.ps1 -Check` passed in **38.21 seconds**. The documentation
+link, anchor and diff checks passed. The protocol records link the pinned call sources and exact tests.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+- Open a password-protected corporation container, page its audit log, and withdraw a stack through the native prompt.
+- Deliver an inactive fitted hull through an Upwell Deliveries hangar and verify its contents after claiming it.
+- Open Asset Safety Deliveries at the destination and recover an item from a delivered wrap.

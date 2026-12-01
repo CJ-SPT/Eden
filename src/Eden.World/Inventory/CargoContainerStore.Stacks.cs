@@ -19,14 +19,15 @@ internal sealed partial class CargoContainerStore
         using CatalogDbContext catalog = new(database.CatalogPath);
         long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
         var container = Require(world, catalog, pilotId, itemId, deployedAt: now);
+        RequireContentsAccess(world, catalog, pilotId, container, now);
         RequireOpen(world, catalog, container, access);
-        if (container.OwnerId != pilotId)
+        if (container.OwnerId != pilotId && world.Set<SavedDeployedCargoContainer>().Find(itemId) is not null)
         {
             throw new InvalidDataException("Stack contents of your own container.");
         }
         var stacks = world
             .Set<OwnedItem>()
-            .Where(item => item.LocationId == itemId && item.OwnerId == pilotId && !item.Singleton && !item.Online)
+            .Where(item => item.LocationId == itemId && item.OwnerId == container.OwnerId && !item.Singleton && !item.Online)
             .OrderBy(item => item.Id)
             .ToArray()
             .Where(item => Unlocked(item) && (!flagId.HasValue || item.FlagId == flagId) && !PilotIndustryStore.IsInstalled(world, item.Id))
@@ -49,6 +50,7 @@ internal sealed partial class CargoContainerStore
         {
             RefreshAnchorLifetime(world.Set<SavedDeployedCargoContainer>().Find(itemId), now);
         }
+        NotifyContainerChanges(world, catalog, pilotId, container, now, changes);
         world.Commit();
         return changes;
     }
@@ -65,6 +67,7 @@ internal sealed partial class CargoContainerStore
         using CatalogDbContext catalog = new(database.CatalogPath);
         long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
         var container = Require(world, catalog, pilotId, itemId, deployedAt: now);
+        RequireContentsAccess(world, catalog, pilotId, container, now);
         RequireOpen(world, catalog, container, access);
         var ids = operations.SelectMany(operation => new[] { operation.SourceItemId, operation.TargetItemId }).Distinct();
         var items = ids.ToDictionary(
@@ -72,9 +75,12 @@ internal sealed partial class CargoContainerStore
             id => world.Set<OwnedItem>().Find(id) ?? throw new InvalidDataException("A selected stack is unavailable.")
         );
         if (
-            container.OwnerId != pilotId
+            container.OwnerId != pilotId && world.Set<SavedDeployedCargoContainer>().Find(itemId) is not null
             || items.Values.Any(item =>
-                item.OwnerId != pilotId || item.LocationId != itemId || !Unlocked(item) || PilotIndustryStore.IsInstalled(world, item.Id)
+                item.OwnerId != container.OwnerId
+                || item.LocationId != itemId
+                || !Unlocked(item)
+                || PilotIndustryStore.IsInstalled(world, item.Id)
             )
         )
         {
@@ -109,6 +115,7 @@ internal sealed partial class CargoContainerStore
         {
             RefreshAnchorLifetime(world.Set<SavedDeployedCargoContainer>().Find(itemId), now);
         }
+        NotifyContainerChanges(world, catalog, pilotId, container, now, changes);
         world.Commit();
         return changes;
     }

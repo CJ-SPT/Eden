@@ -54,6 +54,7 @@ internal sealed partial class CargoContainerStore(WorldDatabase database, TimePr
         {
             if (includeContents)
             {
+                RequireContentsAccess(world, catalog, pilotId, item, Now);
                 RequireOpen(world, catalog, item, access);
             }
             return new(
@@ -70,6 +71,7 @@ internal sealed partial class CargoContainerStore(WorldDatabase database, TimePr
             itemId,
             (world, catalog, item) =>
             {
+                RequireContentsAccess(world, catalog, pilotId, item, Now);
                 RequireOpen(world, catalog, item, access);
                 return new CargoContainerContents(
                     PilotInventoryStore.Read(catalog, item),
@@ -117,7 +119,11 @@ internal sealed partial class CargoContainerStore(WorldDatabase database, TimePr
         var item = RequireAccess(world, catalog, pilotId, itemId, administer: true);
         var settings = Settings(world, itemId);
         string result = CargoContainerRules.Name(name, catalog.RequireItem(item.TypeId).Name);
-        settings.Name = result;
+        if (settings.Name != result)
+        {
+            settings.Name = result;
+            RecordAudit(world, catalog, item, pilotId, Now, new AuditEvent(CargoContainerAuditAction.SetName));
+        }
         world.Commit();
         return result;
     }
@@ -153,6 +159,7 @@ internal sealed partial class CargoContainerStore(WorldDatabase database, TimePr
         {
             settings.ConfigurationPassword = newPassword;
         }
+        RecordAudit(world, catalog, item, pilotId, Now, new AuditEvent(CargoContainerAuditAction.SetPassword, (int)type));
         world.Commit();
     }
 
@@ -168,21 +175,29 @@ internal sealed partial class CargoContainerStore(WorldDatabase database, TimePr
             }
         );
 
-    public void EnterPassword(long pilotId, long itemId, CargoContainerPasswordType type, string password) =>
-        Inspect(
+    public void EnterPassword(long pilotId, long itemId, CargoContainerPasswordType type, string password)
+    {
+        using var world = Live.Economy.Begin(new(pilots: [pilotId]));
+        using CatalogDbContext catalog = new(database.CatalogPath);
+        long now = Now;
+        var item = Require(world, catalog, pilotId, itemId, deployedAt: now);
+        CheckPasswordTarget(catalog, item, type);
+        bool accepted = Password(world.Set<SavedCargoContainer>().Find(itemId), type) is not { } current || current == password;
+        RecordAudit(
+            world,
+            catalog,
+            item,
             pilotId,
-            itemId,
-            (world, catalog, item) =>
-            {
-                CheckPasswordTarget(catalog, item, type);
-                if (Password(world.Set<SavedCargoContainer>().Find(itemId), type) is { } current && current != password)
-                {
-                    // EnterPassword must raise on failure: the native wrapper retries the original call regardless of its return value.
-                    throw new InvalidDataException("The container password is incorrect.");
-                }
-                return true;
-            }
+            now,
+            new AuditEvent(CargoContainerAuditAction.EnterPassword, (int)type, Succeeded: accepted)
         );
+        world.Commit();
+        if (!accepted)
+        {
+            // The pinned wrapper retries the original call regardless of the EnterPassword reply value.
+            throw new InvalidDataException("The container password is incorrect.");
+        }
+    }
 
     public CargoContainerConfiguration Configuration(long pilotId, long itemId, CargoContainerAccess access) =>
         Inspect(
@@ -190,7 +205,6 @@ internal sealed partial class CargoContainerStore(WorldDatabase database, TimePr
             itemId,
             (world, catalog, item) =>
             {
-                RequireAccess(world, catalog, pilotId, itemId, administer: true);
                 CheckAuditContainer(catalog, item);
                 var settings = world.Set<SavedCargoContainer>().Find(itemId);
                 RequirePassword(settings, CargoContainerPasswordType.Configuration, access);
@@ -207,8 +221,50 @@ internal sealed partial class CargoContainerStore(WorldDatabase database, TimePr
         CheckAuditContainer(catalog, item);
         var settings = Settings(world, itemId);
         RequirePassword(settings, CargoContainerPasswordType.Configuration, access);
-        settings.Configuration = configuration;
+        if (settings.Configuration != configuration)
+        {
+            settings.Configuration = configuration;
+            RecordAudit(world, catalog, item, pilotId, Now, new AuditEvent(CargoContainerAuditAction.Configure));
+        }
         world.Commit();
+    }
+
+    private long Now => clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+
+    public bool CanObserveContents(long pilotId, long itemId, CargoContainerAccess access)
+    {
+        try
+        {
+            return Inspect(
+                pilotId,
+                itemId,
+                (world, catalog, item) =>
+                {
+                    RequireContentsAccess(world, catalog, pilotId, item, Now);
+                    RequireOpen(world, catalog, item, access);
+                    return true;
+                }
+            );
+        }
+        catch (Exception error) when (error is InvalidDataException or CargoContainerPasswordRequiredException)
+        {
+            return false;
+        }
+    }
+
+    private static void RequireContentsAccess(WorldAction world, CatalogDbContext catalog, long pilotId, OwnedItem item, long now)
+    {
+        if (item.OwnerId == pilotId || world.Set<SavedDeployedCargoContainer>().Find(item.Id) is not null)
+        {
+            return;
+        }
+        var office = CorporationStorageStore.LocalOffice(world, catalog, pilotId, item.LocationId, now);
+        var corporation = CorporationRoleStore.Current(world, pilotId);
+        var access = CorporationRoleStore.Effective(world, pilotId, corporation);
+        if (!CorporationStorageRules.CanTake(access, office.StationId, corporation.StationId, item.FlagId))
+        {
+            throw new InvalidDataException("Division withdrawal rights are required to access these corporation container contents.");
+        }
     }
 
     private T Inspect<T>(long pilotId, long itemId, Func<WorldAction, CatalogDbContext, OwnedItem, T> read, long? previewStation = null) =>
@@ -302,9 +358,9 @@ internal sealed partial class CargoContainerStore(WorldDatabase database, TimePr
 
     private static void RequirePassword(SavedCargoContainer? settings, CargoContainerPasswordType type, CargoContainerAccess access)
     {
-        if (Password(settings, type) is { } password && access.Password(type) != password)
+        if (settings is not null && Password(settings, type) is { } password && access.Password(type) != password)
         {
-            throw new CargoContainerPasswordRequiredException(type);
+            throw new CargoContainerPasswordRequiredException(type, settings.ItemId);
         }
     }
 

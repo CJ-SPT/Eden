@@ -8,6 +8,7 @@ using Eden.Gameplay.Characters;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Flight;
+using Eden.Gameplay.Inventory;
 using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
 using Eden.World.Characters;
@@ -150,16 +151,39 @@ public sealed partial class SqliteWorld : IDockedWorld, IStationDocking, ISystem
     private AccountProfile ReadAccountProfile(Account account) =>
         new(account.UserName, account.CreatedAt, account.GradeAt(_clock.GetUtcNow().UtcDateTime.ToFileTimeUtc()));
 
-    public DockedPilot Dock(long pilotId, long shipId, long stationId)
+    public DockedPilot Dock(long pilotId, long shipId, long stationId) => RequireDocked(RequestDock(pilotId, shipId, stationId));
+
+    public bool HasDockingStanding(long pilotId, int stationId)
+    {
+        using CatalogDbContext catalog = new(_database.CatalogPath);
+        return catalog.FindStation(stationId) is { } station
+            && WorldActionScope.Inspect(
+                _database,
+                world => StationCapabilities.MeetsStanding(world, catalog, pilotId, station, StationService.Docking)
+            );
+    }
+
+    private static DockedPilot RequireDocked(DockingAttempt attempt) =>
+        attempt switch
+        {
+            DockingAttempt.Docked docked => docked.Pilot,
+            DockingAttempt.Denied denied => throw new InvalidDataException(denied.Message),
+            _ => throw new InvalidOperationException("Unknown docking result."),
+        };
+
+    public DockingAttempt RequestDock(long pilotId, long shipId, long stationId)
     {
         if (stationId >= Eden.Gameplay.Structures.StructureRules.FirstStructureId)
         {
             using var scope = new WorldActionScope(_database, new(pilots: [pilotId], ships: [shipId]));
             using CatalogDbContext source = new(_database.CatalogPath);
-            var docked = DockStructure(scope.World, source, pilotId, shipId, stationId);
-            scope.Commit();
-            LiveWorld.Find(_database.Path)?.Heat.ClearSelection(pilotId, shipId);
-            return docked;
+            var attempt = DockStructure(scope.World, source, pilotId, shipId, stationId);
+            if (attempt is DockingAttempt.Docked)
+            {
+                scope.Commit();
+                LiveWorld.Find(_database.Path)?.Heat.ClearSelection(pilotId, shipId);
+            }
+            return attempt;
         }
         if (stationId is <= 0 or > int.MaxValue)
         {
@@ -172,7 +196,7 @@ public sealed partial class SqliteWorld : IDockedWorld, IStationDocking, ISystem
             var docked = Dock(action, source, pilotId, shipId, (int)stationId);
             action.Commit();
             live.Heat.ClearSelection(pilotId, shipId);
-            return docked;
+            return new DockingAttempt.Docked(docked);
         }
         using WorldDbContext world = new(_database.Path);
         using var transaction = world.Database.BeginTransaction();
@@ -180,7 +204,7 @@ public sealed partial class SqliteWorld : IDockedWorld, IStationDocking, ISystem
         var result = Dock(world, catalog, pilotId, shipId, checked((int)stationId));
         transaction.Commit();
         LiveWorld.Find(_database.Path)?.Heat.ClearSelection(pilotId, shipId);
-        return result;
+        return new DockingAttempt.Docked(result);
     }
 
     internal DockedPilot Dock(WorldDbContext world, CatalogDbContext catalog, long pilotId, long shipId, int stationId)
@@ -208,6 +232,7 @@ public sealed partial class SqliteWorld : IDockedWorld, IStationDocking, ISystem
         {
             throw new InvalidDataException("The station is outside docking range.");
         }
+        RequireDockingStanding(new SqlWorldAction(world), catalog, pilotId, destination);
         PilotTaskTrackingStore.Record(world, catalog, pilotId, _clock.GetUtcNow().UtcDateTime.ToFileTimeUtc(), TaskEvents.Docked);
         pilot.ActiveShip.StationId = stationId;
         pilot.ActiveShip.StructureId = null;
@@ -215,6 +240,14 @@ public sealed partial class SqliteWorld : IDockedWorld, IStationDocking, ISystem
         ShipHeatPersistence.CancelForTravel(world, shipId);
         world.SaveChanges();
         return FindPilot(world, pilot.AccountId, pilotId)!;
+    }
+
+    private static void RequireDockingStanding(WorldAction world, CatalogDbContext catalog, long pilotId, CatalogStationDefinition station)
+    {
+        if (!StationCapabilities.MeetsStanding(world, catalog, pilotId, station, StationService.Docking))
+        {
+            throw new InvalidDataException("Your standings are too low to dock at this NPC station.");
+        }
     }
 
     public IReadOnlyList<DockedPilot> ListPilots(long accountId)

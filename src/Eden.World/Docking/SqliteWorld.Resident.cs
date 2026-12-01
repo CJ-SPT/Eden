@@ -188,7 +188,7 @@ public sealed partial class SqliteWorld
         }
         if (locationId >= Eden.Gameplay.Structures.StructureRules.FirstStructureId)
         {
-            return DockStructure(world, catalog, pilotId, shipId, locationId);
+            return RequireDocked(DockStructure(world, catalog, pilotId, shipId, locationId));
         }
         if (locationId is <= 0 or > int.MaxValue)
         {
@@ -229,6 +229,7 @@ public sealed partial class SqliteWorld
             system,
             catalog.RequireItem(pilot.ActiveShip.TypeId).GroupId
         );
+        RequireDockingStanding(world, catalog, pilotId, destination);
         long dockedAt = _clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
         PilotProbeScanningStore.RecoverForTravel(world, catalog, pilotId, shipId, system, dockedAt);
         PilotTaskTrackingStore.Record(world, catalog, pilotId, dockedAt, TaskEvents.Docked);

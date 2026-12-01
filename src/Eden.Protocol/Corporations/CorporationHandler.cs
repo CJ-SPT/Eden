@@ -22,7 +22,8 @@ internal sealed partial class CorporationHandler(
     ICorporationStorage storage,
     IAllianceMembership allianceMembership,
     IAlliances alliances,
-    AllianceSocialMonitor allianceSocial
+    AllianceSocialMonitor allianceSocial,
+    CargoContainerHandler containers
 ) : ISelectedPilotCallHandler
 {
     private MilitiaAffiliation? _lastMilitia;

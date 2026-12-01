@@ -210,7 +210,7 @@ internal sealed partial class PilotFittingStore(WorldDatabase database, TimeProv
     {
         var pilot = world.Pilots.Include(p => p.ActiveShip).ThenInclude(s => s.Position).Single(p => p.Id == pilotId);
         var ship = pilot.ActiveShip;
-        CheckFittingService(world, ship, pilotId);
+        CheckFittingService(new SqlWorldAction(world), catalog, ship, pilotId);
         if (
             ship.Position is not null
             || (sourceId != ship.Id && sourceId != ship.DockedLocationId)
@@ -421,18 +421,6 @@ internal sealed partial class PilotFittingStore(WorldDatabase database, TimeProv
         }
     }
 
-    private static void CheckFittingService(WorldDbContext world, Ship ship, long pilotId)
-    {
-        if (ship.Position is null && ship.StructureId is long structureId)
-        {
-            var structure = Eden.World.Structures.PilotStructureStore.Require(world, structureId);
-            if (!structure.HasCore || !Eden.World.Structures.PilotStructureStore.Access(world, structure, pilotId))
-            {
-                throw new InvalidDataException("Ship fitting requires a quantum core and access to this structure.");
-            }
-        }
-    }
-
     public IReadOnlyList<InventoryChange> DestroyRig(long pilotId, long shipId, long itemId)
     {
         using WorldActionScope transaction = new(database, new(pilots: [pilotId], ships: [shipId]));
@@ -490,6 +478,7 @@ internal sealed partial class PilotFittingStore(WorldDatabase database, TimeProv
         {
             throw new InvalidDataException("Change module online state on your docked active ship.");
         }
+        CheckFittingService(new SqlWorldAction(world), catalog, pilot.ActiveShip, pilotId);
         var previous = PilotInventoryStore.List(world, catalog, pilotId, shipId).Single(i => i.Id == itemId);
         if (
             online

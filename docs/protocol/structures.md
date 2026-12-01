@@ -2,6 +2,75 @@
 
 [Protocol index](../protocol.md) Â· [Documentation index](../README.md)
 
+## Native Upwell docking denials
+
+When a structure denies docking access or cannot accept docking in its current lifecycle state, the native client receives
+`DockingRequestDenied` and can refresh the access shown by the overview and space brackets. A ship that exceeds the hull's
+docking limit gets the same error with a ship-size reason, so the client keeps its existing access indication.
+
+In pinned build **3662168**, `structureDocking.pyj` `StructureDocking.Dock.RequestDocking` passes the structure and active
+ship IDs and scatters `OnDockingRequestWasDenied` except for reason `(101, 'UI/Station/StationManagment/ShipTooLarge')`.
+`structureDirectory.pyj` `StructureDirectory.OnDockingRequestWasDenied` reloads the directory and refreshes brackets when the
+client previously considered the structure dockable. `carbon/common/lib/const.pyj` supplies `UE_LOC = 101`. Script archive
+SHA-256 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+EVE.js **261108.1** `structureDockingService.js` (SHA-256 prefix `cf5ff8d81684`) sends the same localized tuple for hull size
+and uses a plain reason string for denied access or unavailable docking.
+
+The resident owner checks access, lifecycle, hull size, militia restrictions, disruption and range before committing a dock.
+`structureDocking.Dock` accepts 64-bit Upwell IDs. Docking rights describe access to the venue independent of a particular
+hull's size. NPC service availability follows station operations from the catalog. Dockable Upwell hulls provide built-in
+hangars and use current structure state, core, fitted services and access when offering other services.
+[EVE University Upwell structure services](https://wiki.eveuniversity.org/Upwell_structures#Upwell_Structure_Services)
+
+**Automated validation.** `CapitalTravelTests.NativeUpwellDockingDenialsDistinguishRevokedAccessFromOversizeHull` passed
+with the seven station cases in the exact selection documented below.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Try docking with an oversized hull, then with a permitted hull after losing docking access.
+Check that the overview preserves the access indication for the oversized hull and refreshes the display for revoked access.
+
+## NPC repair venue availability
+
+NPC repair is available in every system with unrounded security of **0.45 or higher**, and at catalogued repair facilities
+in lower-security systems. In build **3662168**, `structuresCommon.pyj` `IsStationServiceAvailable` and `GetStationServices`
+apply the high-security fallback to service 13. `eveuniverse/security.pyj` `SecurityClassFromLevel` supplies the boundary.
+The map applies the same fallback in `mapFilterServices.pyj`, so the station directory's operation service masks preserve
+their catalog meaning. The pinned catalog has **754** NPC stations at or above the boundary whose operation omits service 13.
+
+Eden shares the same venue check across the standing check, repair quotes and paid settlement. EVE.js **261108.1**
+`station/repairService.js` (SHA-256 prefix `49912b2b21a9`) was compared for the quote dictionary and paid-transaction call.
+The pinned client and catalog determine venue availability.
+
+### NPC docking, repair, and fitting standings
+
+Docking, repair and fitting at an NPC station check the station owner and the system's faction against the pinned
+station-standing thresholds. Both current and required standings are rounded to two decimals. The populated restrictions
+in build 3662168 come from the Triglavian Collective's faction record. These three services require **−0.05** Triglavian
+standing, and the pinned client excludes that faction from social-skill modifiers. The docking-access read and dock
+transaction use the same rule. A pilot with access to the station hangar still needs qualifying standing to use its
+repair shop or fitting facilities.
+`evestations/standingsrestriction.pyj` `check_station_standings_restriction` and `_check_standings` define the owner checks,
+faction checks and comparison. `client/stationstandingsrestrictions` provides the thresholds for services **22**, **13**
+and **17**.
+[CCP Triglavian Space](https://support.eveonline.com/hc/en-us/articles/360017005339-Triglavian-Space) ·
+[EVE University Pochven standings](https://wiki.eveuniversity.org/Pochven#Standings)
+
+Fitting uses the current station's catalog operation. The pinned Bureau (Damaged), station **60004723**, omits fitting.
+An older local catalog with no operation data keeps its implicit fitting service. The fitting preflight and docked
+fitting changes share the same station authority.
+
+**Automated validation.** On `6b7402f4` plus the audit changes, `Test-Feature.ps1` passed all eight cases on the exact
+methods `NativeUpwellDockingDenialsDistinguishRevokedAccessFromOversizeHull`, `NativeNpcRepairUsesCatalogAndHighSecurityFallback`,
+`OwnershipLocationAndServiceFailuresRejectTheWholeBatch`, `NativeNpcDockingAndRepairUseTheCatalogFactionStandingBoundary`
+and `FittingServiceRequiresTheCurrentStationAndExpiresOnDeparture`. Build **1.28 seconds** with zero warnings or errors.
+The test command took **7.92 seconds**. The tests exercise the rounded standings boundary, native fitting preflight and
+authoritative application, repair operation and high-security boundaries, and the Blue docking error values.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Dock with negative standing that rounds to −0.05 in Pochven and open the fitting and repair shops.
+
 ## Corporation calendar events for moon extractions
 
 The refinery scheduler's **Add to Calendar** checkbox creates a corporation event at the exact time the moon chunk
@@ -205,7 +274,8 @@ items in Personal Assets and move them into Item Hangar after docking.
 
 The pinned formatter in `notifications/common/formatters/structures.pyj` reads notification type **199**, the structure and
 sender identifiers, and `(quantity, typeID)` pairs. A recipient already docked there receives inventory updates for the
-delivered items that are still in Deliveries. Corporation inventory sources and assembled ship transfers remain separate.
+delivered items that are still in Deliveries. The [ownership update](#upwell-delivery-ownership-transfers) adds
+corporation sources and assembled hulls.
 
 **Automated validation.** The exact
 `Eden.Protocol.Tests.Structures.StructureDeliveryTests.NativeDeliverToPersistsPrivateCustodyAndNoticesThenAllowsClaimAfterRestart`
@@ -225,6 +295,34 @@ FullyQualifiedName~Eden.Protocol.Tests.Structures.StructureDeliveryTests|FullyQu
 
 **Optional maintainer checks.** Dock at the same Upwell structure with two accounts. Send a stack using **Deliver to**, then
 confirm it appears in the recipient's Deliveries and notification inbox.
+
+## Upwell delivery ownership transfers
+
+**Deliver to** accepts the sender's local Item Hangar and authorized local corporation office and Market Deliveries
+assets. Whole inactive hulls can be sent from these inventories with their name, fittings, eligible cargo and ID.
+The recipient can see the hull in Personal Assets and Deliveries. Moving it to the local Item Hangar claims it and
+makes it available to board. Unclaimed hulls follow other deliveries into asset safety or public loot when the venue
+closes. The sender can still send to a recipient who is elsewhere or offline.
+
+Build **3662168** `itemCheckers.py:310–325` (`a64c492cf41d`) checks local personal and corporation sources and excludes
+active ships, capsules and soulbound items. `invItemFunctions.py:131–146` (`600516591b4a`) sends
+`structureDeliveries.Deliver(structureID, characterID, [itemID, ...])`. The original archive has SHA-256 prefix
+`37fb2af4fa0e`. EVE.js **261108.1** `structureDeliveriesService.js:166–227` (`ff6f7a64e11d`) supplies the personal
+delivery and notification comparison. Eden applies the pinned client's broader source selection, current corporate
+withdrawal rights and the resident ownership checks to each leg. A valid leg changes custody and saves its notice
+in one commit. An ineligible leg stays in place. [CCP Upwell quick facts](https://support.eveonline.com/hc/en-us/articles/209985225-Upwell-Structures-Quick-Facts) ·
+[EVE University managing assets](https://wiki.eveuniversity.org/Managing_Your_Assets)
+
+**Automated validation.** The five-case exact ownership filter passed in 13.46 seconds after a 24.31-second build
+with zero warnings or errors. `NativeUpwellDeliveryAcceptsLocalCorporationSourcesAndHoldsTheHullUntilItIsClaimed`
+covers corporation office and Market Deliveries sources, Personal Assets, startup validation and claim after reopen.
+`NativeDeliverToPersistsPrivateCustodyAndNoticesThenAllowsClaimAfterRestart` covers the personal source and native
+notification regression. The same filter exercised NPC corporation deliveries and corporation market recovery.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Send an inactive fitted hull from a corporation division and claim it from the
+recipient's Deliveries after docking. Check its name, fitting and cargo.
 
 ## Upwell completion program — November 16, 2026
 

@@ -1,10 +1,12 @@
 using System.Globalization;
 using Eden.Data.Catalog;
 using Eden.Data.World.Contracts;
+using Eden.Data.World.Corporations;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Structures;
 using Eden.Gameplay.Ammunition;
 using Eden.Gameplay.Combat;
+using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Ships;
@@ -59,38 +61,69 @@ internal sealed partial class PilotInventoryStore
         );
     }
 
-    public IReadOnlyList<InventoryItem> PreviewDockedShip(long pilotId, long shipId, long dockableId, int systemId)
+    public IReadOnlyList<InventoryItem>? PreviewDockedShip(long pilotId, long shipId, long dockableId, int? systemId = null)
     {
+        if (systemId is null && LiveWorld.Find(database.Path) is null)
+        {
+            return null;
+        }
         using CatalogDbContext catalog = new(database.CatalogPath);
-        return WorldActionScope.Inspect<IReadOnlyList<InventoryItem>>(
+        return WorldActionScope.Inspect<IReadOnlyList<InventoryItem>?>(
             database,
             world =>
             {
                 var ship = world.Ships.Find(shipId);
+                if (ship is null && systemId is null)
+                {
+                    return null; // The two-argument inventory route also serves cargo and safety containers.
+                }
                 if (
-                    ship is not { Position: null, StoredInId: null }
-                    || ship.OwnerId != pilotId
+                    ship is not { Position: null }
                     || ship.DockedLocationId != dockableId
                     || world.Set<SavedContractEscrow>().Find(shipId) is not null
                 )
                 {
-                    throw new InvalidDataException("Choose a ship in your personal Item Hangar at the requested location.");
+                    throw new InvalidDataException("Choose an accessible ship at the requested station or structure.");
                 }
-                int? actualSystem = ship.StructureId is long structure
-                    ? world.Set<SavedStructure>().Find(structure)?.SystemId
-                    : catalog.FindStation(ship.StationId)?.SolarSystemId;
-                if (actualSystem != systemId)
+                // Personal hangar hulls are visible remotely. Corporate previews require local division access.
+                if (ship.StoredInId is not null || ship.OwnerId != pilotId)
+                {
+                    if (
+                        systemId is not null
+                        || world.Pilots.Find(pilotId)?.CorporationId != ship.OwnerId
+                        || ship.StoredInId is not long officeId
+                        || world.Set<SavedCorporationOffice>().Find(officeId) is null
+                    )
+                    {
+                        throw new InvalidDataException("Choose an accessible ship at the requested station or structure.");
+                    }
+                    var office = CorporationStorageStore.LocalOffice(world, catalog, pilotId, officeId, clock.GetUtcNow().ToFileTime());
+                    var corporation = CorporationRoleStore.Current(world, pilotId);
+                    var access = CorporationRoleStore.Effective(world, pilotId, corporation);
+                    if (!CorporationStorageRules.CanQuery(access, office.StationId, corporation.StationId, ship.StorageFlagId))
+                    {
+                        throw new InvalidDataException("Corporation hangar query authority is required to preview this ship.");
+                    }
+                }
+                int? actualSystem = ship.StructureId switch
+                {
+                    null => catalog.FindStation(ship.StationId)?.SolarSystemId,
+                    long id when world.Structure(id) is { State: not Eden.Gameplay.Structures.StructureState.Destroyed } saved =>
+                        saved.SystemId,
+                    _ => null,
+                };
+                if (actualSystem is null || systemId is not null && actualSystem != systemId)
                 {
                     throw new InvalidDataException("The ship is not docked in the requested solar system.");
                 }
-                var contents = List(world, catalog, pilotId, shipId);
+                var contents = List(world, catalog, ship.OwnerId, shipId);
                 var slots = contents
                     .Where(item => InventoryDefinitions.IsFittedSlot(item.FlagId))
                     .ToDictionary(item => item.Id, item => item.FlagId);
                 var modules = slots.Keys.ToArray();
                 // The client builds a fitting from rows at ship scope, including charges in module slots.
                 var charges = world
-                    .Filter<OwnedItem>(item => item.OwnerId == pilotId && Enumerable.Contains(modules, item.LocationId))
+                    .Filter<OwnedItem>(item => item.OwnerId == ship.OwnerId && Enumerable.Contains(modules, item.LocationId))
                     .AsEnumerable()
                     .Select(item => Read(catalog, item))
                     .Where(item => item.CategoryId == (int)InventoryCategory.Charge)
@@ -168,7 +201,8 @@ internal sealed partial class PilotInventoryStore
         bool deferFittingChanges = false,
         Ship? fittingShip = null,
         bool mobileRefit = false,
-        bool preserveRigs = false
+        bool preserveRigs = false,
+        bool requiresFittingService = true
     )
     {
         var (itemIds, sourceId, flagId, quantity) = request;
@@ -199,9 +233,15 @@ internal sealed partial class PilotInventoryStore
             && active.StructureId.HasValue
             && flagId == (int)InventoryFlag.Hangar
             && itemIds.Count > 0
-            && world.Set<OwnedItem>().Find(itemIds[0]) is { FlagId: (int)InventoryFlag.StructureDeliveries } first
-            && first.OwnerId == pilotId
-            && first.LocationId == sourceId;
+            && (
+                world.Set<OwnedItem>().Find(itemIds[0]) is { FlagId: (int)InventoryFlag.StructureDeliveries } first
+                    && first.OwnerId == pilotId
+                    && first.LocationId == sourceId
+                || world.Ships.Find(itemIds[0]) is { } deliveredHull
+                    && deliveredHull.OwnerId == pilotId
+                    && deliveredHull.StructureId == sourceId
+                    && ShipStoragePersistence.InStructureDeliveries(deliveredHull)
+            );
         if (
             (active.Position is not null && !sameShipQuantityMove && !mobileRefit)
             || !(sourceHangar || sourceShip is not null)
@@ -240,7 +280,11 @@ internal sealed partial class PilotInventoryStore
             .AsEnumerable()
             .Where(s =>
                 s.Position is null
-                && (sourceShip is not null ? s.StoredInId == sourceId : s.StoredInId is null && s.DockedLocationId == sourceId)
+                && (
+                    sourceShip is not null ? s.StoredInId == sourceId
+                    : claimDelivery ? s.StructureId == sourceId && ShipStoragePersistence.InStructureDeliveries(s)
+                    : s.StoredInId is null && s.DockedLocationId == sourceId
+                )
             )
             .OrderBy(s => s.Id)
             .ToArray();
@@ -257,7 +301,7 @@ internal sealed partial class PilotInventoryStore
         {
             throw new InvalidDataException("Deliver or cancel the industry job before moving its blueprint.");
         }
-        if (sourceId == destinationId && destinationHangar && storedShips.Length > 0)
+        if (sourceId == destinationId && destinationHangar && storedShips.Length > 0 && !claimDelivery)
         {
             throw new InvalidDataException("Only packaged item stacks can be divided.");
         }
@@ -282,7 +326,7 @@ internal sealed partial class PilotInventoryStore
             return [];
         }
         var unfittedIds = items.Where(i => InventoryDefinitions.IsFittedSlot(i.FlagId)).Select(i => i.Id).ToArray();
-        if (unfittedIds.Length > 0)
+        if (unfittedIds.Length > 0 && requiresFittingService)
         {
             PilotFittingStore.CheckFittingService(world, catalog, ship, pilotId);
         }

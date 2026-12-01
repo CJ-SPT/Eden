@@ -14,6 +14,45 @@ namespace Eden.Protocol.Tests.Inventory;
 public sealed partial class CargoContainerAssemblyTests
 {
     [Fact]
+    public void NativeContainerTransferRetriesAuthorizeEachPasswordAndRejectMixedLockedBatches()
+    {
+        using Fixture f = new();
+        long source = f.Assembled();
+        long target = f.Assembled();
+        string sourceBinding = f.Open(source);
+        string targetBinding = f.Open(target);
+        Assert.Same(PilotCallResult.None, f.Service("SetPassword", [1L, null, "source-password"], sourceBinding));
+        Assert.Same(PilotCallResult.None, f.Service("SetPassword", [1L, null, "target-password"], targetBinding));
+        Assert.Same(PilotCallResult.None, f.Service("ALSCConfigSet", [(long)CargoContainerConfiguration.PasswordToOpen], sourceBinding));
+        Assert.Same(PilotCallResult.None, f.Service("ALSCConfigSet", [(long)CargoContainerConfiguration.PasswordToOpen], targetBinding));
+        long cargo = f.Add(InventoryDefinitions.CivilianMinerType, 3, source, flag: InventoryFlag.Unlocked);
+        long locked = f.Add(InventoryDefinitions.CivilianMinerType, 4, source, flag: InventoryFlag.Locked);
+        using var transfer = f.AnotherContext();
+        string destination = f.Open(target, transfer);
+        Assert.Equal("SCGeneralPasswordRequired", Assert.IsType<PilotCallResult.NamedFailure>(Move([cargo])).Name);
+        Assert.Same(PilotCallResult.None, f.Service("EnterPassword", [1L, "target-password"], destination, context: transfer));
+        Assert.Equal("SCGeneralPasswordRequired", Assert.IsType<PilotCallResult.NamedFailure>(Move([cargo])).Name);
+        Assert.IsType<PilotCallResult.Failure>(f.Service("EnterPassword", [1L, "target-password"], destination, context: transfer));
+        Assert.Same(PilotCallResult.None, f.Service("EnterPassword", [1L, "source-password"], destination, context: transfer));
+        Assert.IsType<PilotCallResult.Failure>(Move([cargo, locked]));
+        Assert.Empty(transfer.Notifications);
+        Assert.Empty(f.Items(target, InventoryDefinitions.CivilianMinerType));
+        Assert.Same(PilotCallResult.None, Move([cargo]));
+        Assert.Equal(cargo, Assert.Single(f.Items(target, InventoryDefinitions.CivilianMinerType)).Id);
+        Assert.Equal(locked, Assert.Single(f.Items(source, InventoryDefinitions.CivilianMinerType)).Id);
+
+        using var withdrawal = f.AnotherContext();
+        Assert.Equal(
+            "SCGeneralPasswordRequired",
+            Assert.IsType<PilotCallResult.NamedFailure>(f.Service("Add", [cargo, target], "@hangar", context: withdrawal)).Name
+        );
+        Assert.Same(PilotCallResult.None, f.Service("EnterPassword", [1L, "target-password"], "@hangar", context: withdrawal));
+        Assert.Same(PilotCallResult.None, f.Service("Add", [cargo, target], "@hangar", context: withdrawal));
+
+        PilotCallResult Move(List<object?> ids) => f.Service("MultiAdd", [ids, source], destination, context: transfer);
+    }
+
+    [Fact]
     public void ContainersInInactiveShipsOpenAndTransferThroughTheActualShipInventory()
     {
         using Fixture f = new();

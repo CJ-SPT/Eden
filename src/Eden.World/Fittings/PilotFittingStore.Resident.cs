@@ -21,6 +21,7 @@ using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
 using Eden.World.Characters;
 using Eden.World.Combat;
+using Eden.World.Docking;
 using Eden.World.Exploration;
 using Eden.World.Inventory;
 using Eden.World.Propulsion;
@@ -35,6 +36,20 @@ namespace Eden.World.Fittings;
 
 internal sealed partial class PilotFittingStore
 {
+    public void CheckDockedService(long pilotId)
+    {
+        using CatalogDbContext catalog = new(database.CatalogPath);
+        WorldActionScope.Inspect(
+            database,
+            world =>
+            {
+                var pilot = world.Pilots.Find(pilotId) ?? throw new InvalidDataException("Unknown pilot.");
+                RequireFittingShip(pilot, pilot.ActiveShip);
+                CheckFittingService(world, catalog, pilot.ActiveShip, pilotId);
+            }
+        );
+    }
+
     public int AvailableTurretSlots(long pilotId, long shipId)
     {
         using CatalogDbContext catalog = new(database.CatalogPath);
@@ -435,13 +450,27 @@ internal sealed partial class PilotFittingStore
 
     internal static void CheckFittingService(WorldAction world, CatalogDbContext catalog, Ship ship, long pilotId)
     {
-        if (ship.Position is null && ship.StructureId is long structureId)
+        if (ship.Position is not null)
+        {
+            return;
+        }
+        if (ship.StructureId is long structureId)
         {
             var structure = Eden.World.Structures.PilotStructureStore.Require(world, structureId);
             if (!structure.HasCore || !Eden.World.Structures.PilotStructureStore.ServiceAccess(world, catalog, structure, pilotId))
             {
                 throw new InvalidDataException("Ship fitting requires a quantum core and access to this structure.");
             }
+            return;
+        }
+        var station = catalog.RequireStation(ship.StationId);
+        if (!StationCapabilities.HasFitting(catalog, station.OperationId))
+        {
+            throw new InvalidDataException("This NPC station does not provide ship fitting facilities.");
+        }
+        if (!StationCapabilities.MeetsStanding(world, catalog, pilotId, station, StationService.Fitting))
+        {
+            throw new InvalidDataException("Your standings are too low to use these NPC fitting facilities.");
         }
     }
 
@@ -470,6 +499,10 @@ internal sealed partial class PilotFittingStore
         if (shipId != pilot.ActiveShipId || item is null || (pilot.ActiveShip.Position is null) != (mode == ModuleOnlineMode.Docked))
         {
             throw new InvalidDataException("Change online state only for modules fitted to your active ship.");
+        }
+        if (mode == ModuleOnlineMode.Docked)
+        {
+            CheckFittingService(world, catalog, pilot.ActiveShip, pilotId);
         }
         var previous = PilotInventoryStore.List(world, catalog, pilotId, shipId).Single(i => i.Id == itemId);
         if (

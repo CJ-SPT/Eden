@@ -128,11 +128,12 @@ public sealed partial class CargoContainerAssemblyTests
     {
         private readonly IServiceScope _scope;
         private readonly PilotCallRouter _router;
-        internal TestWorld Db { get; } = new(liveWorld: true);
+        internal TestWorld Db { get; }
         internal PilotCallContext Context { get; }
 
-        internal Fixture()
+        internal Fixture(TimeProvider? clock = null)
         {
+            Db = new(clock: clock, liveWorld: true);
             using (CatalogDbContext catalog = new(new WorldDatabase(Db.Path).CatalogPath, writable: true))
             {
                 catalog.Database.ExecuteSqlRaw(
