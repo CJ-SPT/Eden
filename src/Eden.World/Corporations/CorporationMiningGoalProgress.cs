@@ -124,7 +124,7 @@ internal static class CorporationMiningGoalProgress
                     CurrentProgress = progress,
                     State = completed ? CorporationGoalState.Completed : CorporationGoalState.Active,
                     FinishedAt = completed ? now : null,
-                    Contributors = contributors.ToImmutableDictionary()
+                    Contributors = contributors
                 }
             );
 

@@ -42,7 +42,7 @@ public sealed record CorporationGoal(
     double? Multiplier,
     CorporationGoalState State,
     long? FinishedAt,
-    IReadOnlyDictionary<long, ulong>? Contributors = null
+    Dictionary<long, ulong>? Contributors = null
 );
 
 public interface ICorporationGoals
