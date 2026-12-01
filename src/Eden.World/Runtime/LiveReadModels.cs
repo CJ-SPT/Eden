@@ -15,6 +15,7 @@ using Eden.Gameplay.Skills;
 using Eden.Gameplay.Thermal;
 using Eden.Infrastructure.Diagnostics;
 using Eden.World.Characters;
+using Eden.World.Exploration;
 using Eden.World.Inventory;
 using Eden.World.Loot;
 using Eden.World.Mail;
@@ -109,6 +110,11 @@ internal sealed partial class LiveReadModels(LiveWorld owner, WorldDatabase data
         "WorldSovereigntyUpgrade",
         "WorldSovereigntyClaim",
         "WorldSovereigntyMiningLink"
+    );
+    private readonly ResidentSnapshot<long, AgencyOreView> _agencyOre = new(
+        "resident.agencyOre",
+        "WorldMiningSite",
+        "WorldSovereigntyUpgrade"
     );
 
     private readonly ResidentSnapshot<int, JetcanView> _jetcans = new("resident.jetcans", "WorldJetcan", "WorldPilotSecurity");
@@ -253,6 +259,9 @@ internal sealed partial class LiveReadModels(LiveWorld owner, WorldDatabase data
 
     internal MiningSiteView MiningSites(int system, MiningFamily family, long catalog, long now, Func<MiningSiteView> load) =>
         Read(_miningSites, (system, family, catalog), load, now, view => view.Deadline);
+
+    internal AgencyOreView AgencyOre(long catalog, long now, Func<AgencyOreView> load) =>
+        Read(_agencyOre, catalog, load, now, view => view.Deadline);
 
     internal IReadOnlyList<WreckContact> Wrecks(int system, long now, Func<IReadOnlyList<WreckContact>> load) =>
         Read(
@@ -402,6 +411,7 @@ internal sealed partial class LiveReadModels(LiveWorld owner, WorldDatabase data
         ObserveDefenseProfiles(changes);
         _unfinishedMissiles.Observe(changes);
         _miningSites.Observe(changes);
+        _agencyOre.Observe(changes);
         ObserveStructures(changes);
         _droneControllers.Observe(changes);
         _corporationChangeHeads.Observe(changes);
@@ -445,6 +455,7 @@ internal sealed partial class LiveReadModels(LiveWorld owner, WorldDatabase data
         _autoMiningHolds.Clear();
         _unfinishedMissiles.Clear();
         _miningSites.Clear();
+        _agencyOre.Clear();
         _structures.Clear();
         _structureNames.Clear();
         _wrecks.Clear();

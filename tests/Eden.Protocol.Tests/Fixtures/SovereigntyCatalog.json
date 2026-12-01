@@ -6572,6 +6572,17 @@
   ],
   "records": [
     {
+      "dataset": "client/dungeons",
+      "key": 12245,
+      "data": {
+        "archetypeID": 27,
+        "difficulty": 1,
+        "dungeonID": 12245,
+        "dungeonNameID": 727020,
+        "entryTypeID": 28356
+      }
+    },
+    {
       "dataset": "client/dogmaeffects",
       "key": 10,
       "data": {

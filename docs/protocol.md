@@ -956,6 +956,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Positional flight controls](protocol/navigation.md#positional-flight-controls)
 
 - [Keyboard steering](protocol/navigation.md#keyboard-steering)
+- [Triglavian and EDENCOM victory systems](protocol/navigation.md#triglavian-and-edencom-victory-systems)
 - [DED Agents Report](protocol/navigation.md#ded-agents-report)
 - [DED Deadspace Report](protocol/navigation.md#ded-deadspace-report)
 - [Corporation Asset Safety map](protocol/navigation.md#corporation-asset-safety-map)
@@ -1299,6 +1300,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### The Agency
 
+- [Hosted public activities](protocol/agency.md#hosted-public-activities)
+- [Sovereignty ore discovery](protocol/agency.md#sovereignty-ore-discovery)
 - [The Agency](protocol/agency.md#native-agency-directories--november-10-2026)
 - [Agents & Missions browsing](protocol/agency.md#agents-and-missions-browsing-and-actions--november-15-2026)
 

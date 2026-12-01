@@ -15,7 +15,8 @@ internal enum MapHistoryStatId
 }
 
 [Injectable]
-internal sealed class MapNavigationHandler(IMapStatistics statistics, IMapAgentSites agentSites) : ISelectedPilotCallHandler
+internal sealed class MapNavigationHandler(IMapStatistics statistics, IMapAgentSites agentSites, IMapVictorySystems victorySystems)
+    : ISelectedPilotCallHandler
 {
     public PilotCallResult Call(
         PilotCallContext context,
@@ -31,6 +32,12 @@ internal sealed class MapNavigationHandler(IMapStatistics statistics, IMapAgentS
                 keywords is not { Count: > 0 } && args is [string or byte[], object?[] { Length: 3 }] && BlueMarshal.Text(args[0]) == "EVE"
                 ? new MapPopulationReply(statistics.Population())
                 : new PilotCallResult.Failure("Choose the EVE cluster statistics.");
+        }
+        if (service == "map" && VictoryKind(method) is { } kind)
+        {
+            return args.Length == 0 && keywords is not { Count: > 0 }
+                ? new BlueList<int>(victorySystems.Systems(kind))
+                : new PilotCallResult.Failure("Victory system information does not accept arguments.");
         }
         if (
             service != "map"
@@ -100,6 +107,15 @@ internal sealed class MapNavigationHandler(IMapStatistics statistics, IMapAgentS
         };
         return new MapHistoryReply(id, snapshot);
     }
+
+    private static MapVictoryKind? VictoryKind(string method) =>
+        method switch
+        {
+            "GetTriglavianMinorVictorySystems" => MapVictoryKind.TriglavianMinorVictory,
+            "GetEdencomFortressSystems" => MapVictoryKind.EdencomFortress,
+            "GetEdencomMinorVictorySystems" => MapVictoryKind.EdencomMinorVictory,
+            _ => null,
+        };
 }
 
 internal sealed record MapHistoryReply(MapHistoryStatId Statistic, MapHistorySnapshot Snapshot) : BlueModel

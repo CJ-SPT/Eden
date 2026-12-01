@@ -49,6 +49,7 @@ internal sealed class CapsuleerRatting(
                 && !s.Wormhole
                 && s.Exploration is null
                 && s.Mining is null
+                && s.ArchetypeId is null or CombatAnomalyRules.CombatSiteArchetypeId
                 && s.Difficulty <= 3
                 && !memory.Any(b => b.BeltId == s.Id && b.Until > elapsed)
             )

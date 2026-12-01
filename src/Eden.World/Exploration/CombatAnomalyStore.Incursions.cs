@@ -153,8 +153,10 @@ internal sealed partial class CombatAnomalyStore
 
     private static CombatAnomalyDefinition SiteDefinition(CatalogDbContext catalog, WorldCombatAnomaly site)
     {
-        var definition = site.IncursionTaleId.HasValue
-            ? IncursionDefinition(catalog, site)?.Encounter
+        var definition =
+            site.IncursionTaleId.HasValue ? IncursionDefinition(catalog, site)?.Encounter
+            : AgencyActivityCatalog.Manages(site.Slot)
+                ? AgencyActivityCatalog.Read(catalog).Profiles.GetValueOrDefault(site.DungeonId)?.Encounter
             : CombatAnomalyCatalog.Find(catalog, site.DungeonId);
         return definition ?? throw new InvalidDataException($"Anomaly definition {site.DungeonId} is missing.");
     }

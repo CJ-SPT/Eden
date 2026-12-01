@@ -24,7 +24,7 @@ internal sealed partial class CombatAnomalyStore(
     IWormholeTravel? wormholes = null,
     Eden.Gameplay.Sovereignty.ISovereigntyResources? sovereignty = null,
     MilitiaObjectiveStore? militiaObjectives = null
-) : ICombatAnomalies, IDedComplexTravel, IDedEscalations
+) : ICombatAnomalies, IDedComplexTravel, IDedEscalations, IAgencyActivities, IAgencyActivitySimulation
 {
     private sealed record SiteSlotIdentity(long Id, int Slot);
 
@@ -56,7 +56,12 @@ internal sealed partial class CombatAnomalyStore(
 
     private readonly ConcurrentDictionary<
         int,
-        (IReadOnlyList<CombatAnomaly> Combat, IReadOnlyList<CombatAnomaly> Mining, IReadOnlyList<CombatAnomaly> Combined)
+        (
+            IReadOnlyList<CombatAnomaly> Combat,
+            IReadOnlyList<CombatAnomaly> Mining,
+            IReadOnlyList<CombatAnomaly> Agency,
+            IReadOnlyList<CombatAnomaly> Combined
+        )
     > _anomalies = [];
 
     public IReadOnlyList<CombatAnomaly> List(int systemId, long now)
@@ -70,21 +75,23 @@ internal sealed partial class CombatAnomalyStore(
         using (database.EnterMovement())
         {
             var combat = ListCore(systemId, now, false);
-            if (mining is null)
+            var resources = mining?.Anomalies(systemId, now) ?? Array.Empty<CombatAnomaly>();
+            var agency = AgencySites()?.Systems.GetValueOrDefault(systemId) ?? Array.Empty<CombatAnomaly>();
+            if (resources.Count == 0 && agency.Count == 0)
             {
                 return combat;
             }
-            var resources = mining.Anomalies(systemId, now);
             if (
                 _anomalies.TryGetValue(systemId, out var view)
                 && ReferenceEquals(view.Combat, combat)
                 && ReferenceEquals(view.Mining, resources)
+                && ReferenceEquals(view.Agency, agency)
             )
             {
                 return view.Combined;
             }
-            var combined = combat.Concat(resources).ToArray();
-            _anomalies[systemId] = (combat, resources, combined);
+            var combined = combat.Concat(resources).Concat(agency).ToArray();
+            _anomalies[systemId] = (combat, resources, agency, combined);
             return combined;
         }
     }
@@ -226,6 +233,7 @@ internal sealed partial class CombatAnomalyStore(
                     && s.Slot != DedComplexRules.EscalationSlot
                     && s.IncursionTaleId == null
                     && s.Slot != SleeperRules.GuardedSiteSlot
+                    && (s.Slot < (int)AgencyActivitySlot.Homefront || s.Slot > (int)AgencyActivitySlot.Triglavian)
                 )
                 .Select(s => new SiteSlotIdentity(s.Id, s.Slot))
                 .AsEnumerable()
@@ -463,6 +471,7 @@ internal sealed partial class CombatAnomalyStore(
                 if (site.Wave < 0 && site.CompletedAt is null)
                 {
                     StartIncursionOre(world, catalog, site);
+                    StartAgencyActivity(world, catalog, site);
                     NextWave(world, catalog, site, now);
                 }
             }
@@ -510,7 +519,15 @@ internal sealed partial class CombatAnomalyStore(
             }
             int[] systems = WorldActionScope.Inspect(
                 database,
-                world => world.Filter<WorldCombatAnomaly>(s => s.IncursionTaleId == null).Select(s => s.SystemId).Distinct().ToArray()
+                world =>
+                    world
+                        .Filter<WorldCombatAnomaly>(s =>
+                            s.IncursionTaleId == null
+                            && (s.Slot < (int)AgencyActivitySlot.Homefront || s.Slot > (int)AgencyActivitySlot.Triglavian)
+                        )
+                        .Select(s => s.SystemId)
+                        .Distinct()
+                        .ToArray()
             );
             _directory = systems.Order().Select(id => new AnomalySystemSites(id, ListCore(id, now, false))).ToArray();
             _directoryDeadline = systems.Select(id => _views[(id, false)].Deadline).DefaultIfEmpty(long.MaxValue).Min();

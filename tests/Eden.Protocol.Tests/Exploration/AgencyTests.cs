@@ -17,7 +17,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Eden.Protocol.Tests.Exploration;
 
-public sealed class AgencyTests
+public sealed partial class AgencyTests
 {
     [Fact]
     public void IceDiscoveryKeepsUnknownFieldsSeparateAndTracksDepletionReplacementAndReopen()

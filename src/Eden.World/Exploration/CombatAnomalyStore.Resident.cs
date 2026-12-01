@@ -78,6 +78,7 @@ internal sealed partial class CombatAnomalyStore
         if (
             site.Wave >= definition.WavesFor(site.DefinitionVersion).Length - 1
             && PendingCargo(catalog, site) is null
+            && AgencyObjectiveComplete(world, site)
             && alive.Length == 0
             && !world.Set<WorldNpc>().Local.Any(n => n.EncounterId == site.Id && n.DestroyedAt is null && n.RetiredAt is null)
         )
@@ -93,6 +94,14 @@ internal sealed partial class CombatAnomalyStore
             if (site.CompletedAt.HasValue)
             {
                 FinishIncursionSite(world, catalog, site, now);
+            }
+            return;
+        }
+        if (AgencyActivityCatalog.Manages(site.Slot))
+        {
+            if (site.CompletedAt.HasValue)
+            {
+                Invalidate(world, AgencyActivityVersion);
             }
             return;
         }
@@ -164,7 +173,7 @@ internal sealed partial class CombatAnomalyStore
             .Where(n => n.EncounterId == site.Id && n.DestroyedAt == null && n.RetiredAt == null)
             .ToArray()
             .Any(n => n.DestroyedAt is null && n.RetiredAt is null);
-        if (!remaining)
+        if (!remaining && AgencyObjectiveComplete(world, site))
         {
             Complete(site, now);
         }

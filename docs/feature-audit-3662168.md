@@ -18,8 +18,9 @@ client and Eden's documented goals for hosting and autonomous players.
 The December 1 updates revise the scores for
 [accounts and character lifecycle](#accounts-and-character-lifecycle-update-december-1-2026),
 [skills and clones](#skills-and-clones-update-december-1-2026),
-[flight and navigation](#flight-and-navigation-update-december-1-2026), and
-[inventory, docking, and assets](#inventory-docking-and-assets-update-december-1-2026). The measured inventories and other
+[flight and navigation](#flight-and-navigation-update-december-1-2026),
+[inventory, docking, and assets](#inventory-docking-and-assets-update-december-1-2026), and
+[Star Map, bookmarks, and Agency](#star-map-bookmarks-and-agency-update-december-1-2026). The measured inventories and other
 scores refer to the original audit revision.
 
 ## Pilot, ship, and combat
@@ -29,7 +30,7 @@ scores refer to the original audit revision.
 | Accounts and character lifecycle | **100%** | Launcher registration, encrypted login, self-service password and session controls, character creation and selection, portraits and appearance editing, certificate-backed resculpts, biomass, language settings, safe logoff, return to selection, and PLEX-funded account entitlements. | Eden-hosted scope complete. [Account management](launcher.md#account-management-api) · [Appearance](protocol/characters.md#post-creation-character-appearance) · [Entitlements](protocol/characters.md#timed-omega-and-multiple-character-training) |
 | Skills and clones | **100%** | Persistent training queues, Multiple Character Training, skill plans, books, remaps, free SP, extraction and injection, Expert Systems, cerebral accelerators, combat boosters with side effects, all 837 published physical-slot implants, home stations, and jump clones including Upwell and mobile bays. | Eden-hosted scope complete. [December 1 validation](#skills-and-clones-update-december-1-2026) · [Character progression](protocol/characters.md) |
 | Flight and navigation | **100%** | Manual steering, align, approach, orbit, keep-at-range, warp, autopilot, stargate travel and cloak, docking and protected undocking, shared motion, compound fixed colliders, empire Warzone shipcasters, and all 33 published general travel filaments. | Eden-hosted scope complete. [December 1 validation](#flight-and-navigation-update-december-1-2026) · [Navigation](protocol/navigation.md) |
-| Star Map, bookmarks, and Agency | **75%** | Route planning, shared bookmarks and access lists, population, jump and kill history, sovereignty and industry overlays, and listings for agents, ice, Faction Warfare, and Incursions. | Several Agency providers return empty results, including Homefront, Insurgencies, and Triglavian sites. The public DED report is empty and the ore directory omits playable sovereignty-generated sites. [Map records](protocol/navigation.md) · [Agency dispatch](../src/Eden.Protocol/Exploration/AgencyHandler.cs) |
+| Star Map, bookmarks, and Agency | **100%** | Route planning, personal and shared bookmarks, folder access, population, jump and kill history, sovereignty and industry overlays, 165 victory-system markers, the DED Agents Report, and native discovery for agents, sovereignty ore, ice, Faction Warfare, Incursions, and hosted Homefront, Pirate Insurgency, Ice Heist, and Pochven sites. | Eden-hosted discovery scope complete. [December 1 validation and scope](#star-map-bookmarks-and-agency-update-december-1-2026) · [Map records](protocol/navigation.md) · [Agency records](protocol/agency.md) |
 | Inventory, docking, and assets | **100%** | Hangars and specialized holds, stack transfers, assembly and confirmed repackaging, audited containers and anchoring, boarding and wreck custody, corporation and Upwell deliveries, asset search and valuation, and asset safety recovery. | Eden-hosted scope complete. [December 1 validation](#inventory-docking-and-assets-update-december-1-2026) · [Inventory protocol](protocol/inventory.md) |
 | Fitting and Dogma | **85%** | Fitting budgets, skills and hull bonuses, modifier stacking, rigs, charges and weapon groups, online state, saved personal and shared fits, Multifit, overload, and nanite repair. | Strategic cruiser subsystems, tactical destroyer modes, some reactive hardeners and specialized weapons, and broader per-item mutation coverage. [Fitting](protocol/fitting.md) · [Exporter](../src/Eden.World/Fittings/ShipContentAudit.cs) |
 | Combat, ship loss, and Crimewatch | **80%** | Targeting, turrets and missiles, drones, repairs and logistics, EWAR and tackle, safety and aggression timers, kill rights, CONCORD and sentries, ship and pod loss, insurance, escape bays, and kill reports. | Native duel challenges, some interdiction deployables, and retail CONCORD squad timing and pulling. [Combat](protocol/combat.md) · [Interdiction](protocol/interdiction.md) |
@@ -40,13 +41,13 @@ scores refer to the original audit revision.
 | Category | Completion | Implemented | Main gaps |
 | --- | ---: | --- | --- |
 | Agents and missions | **34.4% of catalog** | **996 of 2,892** definitions admitted. Combat, courier, mining, Data Center, Paragon, R&D, and militia missions work, along with all 100 career agents and 227 epic-arc stages. | **1,896** blocked definitions. Major groups require additional lifecycles, verified NPC rosters and objective scripts, trade mechanics, chain bindings, or level-five encounter rules. Non-Data-Center COSMOS remains open. [Missions](missions.md) · [Definition audit](data/mission-support-3662168.csv) |
-| Known-space NPCs and combat sites | **65%** | Belt pirates, guards, convoys, mining fleets, Clone Soldiers, NPC weapons and EWAR, bounties and wrecks, **199** ordinary anomalies, and **52** DED layouts. Major Threat sites respond to sovereignty upgrades. | Many unrated and multi-stage expeditions, Homefront Operations, pirate strongholds, and Pochven or Triglavian combat activities. ESS and Dynamic Bounty System reads are compatibility responses. [Combat sites](protocol/combat.md) · [DED evidence](protocol/information.md) · [CCP Homefront scope](https://support.eveonline.com/hc/en-us/articles/9188830559004-Homefront-Operations) |
+| Known-space NPCs and combat sites | **65%** | Belt pirates, guards, convoys, mining fleets, Clone Soldiers, NPC weapons and EWAR, bounties and wrecks, **199** ordinary anomalies, and **52** DED layouts. Major Threat sites respond to sovereignty upgrades. | Many unrated and multi-stage expeditions, broader Homefront and Pochven encounter coverage, and pirate strongholds. ESS and Dynamic Bounty System reads are compatibility responses. [Combat sites](protocol/combat.md) · [DED evidence](protocol/information.md) · [CCP Homefront scope](https://support.eveonline.com/hc/en-us/articles/9188830559004-Homefront-Operations) |
 | Scanning, hacking, and exploration | **80%** | D-scan, ship and cargo scans, core and combat probes, probe recovery, scan-to-warp, moon surveys, data and relic hacking, loot, and **20** Ghost Site identities. | Simplified probe movement, reconstructed hacking distributions, and incomplete rare-site and defense coverage. [Information and exploration](protocol/information.md) |
 | Wormholes | **75%** | Persistent connections, transit mass and lifetime, polarization and collapse, class effects, and **57** ordinary Sleeper, guarded data and relic, and fullerite site definitions. | Special connections and exact static assignments, wormhole ore encounter population, and Drifter and capital escalations. [Wormholes](protocol/wormholes.md) |
 | Abyssal Deadspace | **80%** | All **35** filaments, five weather families, solo and cooperative runs, three-room progression, hazards, timeout and recovery, loot, and persistent mutations on supported item programs. | Limited geometry, enemy variety and drop distributions. Native loot supply centers on webifier mutaplasmids. Wider mutation families and Abyssal PvP variants remain open. [Abyssal tiers and mutations](protocol/abyssal.md) |
 | Sansha Incursions | **85%** | **15** site identities, rotating high-, low-, and nullsec focuses, objectives and gates, damage and logistics participation, ISK and banked LP, mothership rewards, an LP journal, and roaming Sansha. | Authored rooms, waves, loot and balance approximate retail. Some specialist weapon effects have narrower coverage. [Incursion campaigns](protocol/incursions.md#security-campaigns-and-system-effects) |
 | Empire Faction Warfare | **80%** | Both warzones, pilot and organization enlistment, frontline state, complexes, battlefields, Advantage, hub conquest, militia missions, rank and LP, bot patrols, and travel through the four empire shipcasters. | Limited mission and encounter variants, construction and combat damage for shipcaster beacons, and parts of reward and upgrade parity. Pirate Insurgency reads expose a zero-progress baseline. [Faction Warfare](protocol/faction-warfare.md) · [Compatibility records](protocol/compatibility.md) |
-| Mining, compression, and salvage | **80%** | Ore, ice, gas, Mercoxit, crystals and residue, renewable deposits and mining ledgers, mining drones and Excavators, moon extraction, refinery and Rorqual compression, tractors, and module and drone salvage. | Selective resource distributions, some fleet compression paths outside the Rorqual, Metenox harvesting, and incomplete native ore-site discovery. [Mining and economy](feature-notes.md#mining-industry-and-economy) · [Structures](protocol/structures.md) |
+| Mining, compression, and salvage | **80%** | Ore, ice, gas, Mercoxit, crystals and residue, renewable deposits and mining ledgers, mining drones and Excavators, moon extraction, refinery and Rorqual compression, tractors, and module and drone salvage. | Selective resource distributions, some fleet compression paths outside the Rorqual, Metenox harvesting, and the Bulwark reserve lifecycle. [Mining and economy](feature-notes.md#mining-industry-and-economy) · [Structures](protocol/structures.md) |
 | Industry and reprocessing | **80%** | Manufacturing, ME and TE research, copying, invention including ancient relics, reactions, reprocessing, remote personal jobs, and supercapital construction at qualifying Sotiyos. | Native corporation job management, complete input supply chains, and broader facility, rig and cost-index behavior. [Industry dispatch](../src/Eden.Protocol/Industry/IndustryHandler.cs) · [Production catalog](production-catalog.json) |
 | Planetary industry | **75%** | Persistent colonies, surveying, extraction, routing, processing across **68 schematics**, launches, Interbus customs transfers, and configurable tax. | Player-owned customs offices and their combat and tax policies, colony templates, and richer resource geography and depletion. [Planetary industry](protocol/planetary.md) · [CCP customs office scope](https://support.eveonline.com/hc/en-us/articles/203269921-Customs-Offices) |
 
@@ -337,3 +338,55 @@ Not performed; agent client testing is disabled.
 - Open a password-protected corporation container, page its audit log, and withdraw a stack through the native prompt.
 - Deliver an inactive fitted hull through an Upwell Deliveries hangar and verify its contents after claiming it.
 - Open Asset Safety Deliveries at the destination and recover an item from a delivered wrap.
+
+## Star Map, bookmarks, and Agency update, December 1, 2026
+
+- The Star Map shows the catalog-backed DED Agents Report and the **165** pinned Triglavian and EDENCOM victory
+  systems the client uses for overlays, route avoidance and warnings. Eden's **52** playable DED layouts use
+  probes and escalations. The public DED Deadspace Report returns the native response for an empty directory.
+  [Victory systems](protocol/navigation.md#triglavian-and-edencom-victory-systems) ·
+  [DED reports](protocol/navigation.md#ded-agents-report)
+- The bookmark checks cover personal folders, shared-folder subscriptions and access lists, bookmark creation from
+  scanner results, and saved warp coordinates after reopening the world.
+  [Navigation and bookmark records](protocol/navigation.md)
+- The Agency and scanner share identities for all **21** sovereignty ore prospecting array types. The ore counts
+  include available slots, with a five-jump filter from the selected pilot. Four specialist provider routes read
+  **six** hosted dungeon profiles across **ten** catalog systems. Heists require both defeating the defenders
+  and mining the deposit. Completed sites disappear and their replacement deadlines survive a checkpoint.
+  [Sovereignty ore discovery](protocol/agency.md#sovereignty-ore-discovery) ·
+  [Hosted public activities](protocol/agency.md#hosted-public-activities)
+
+The score covers the Eden-hosted discovery, map and bookmark workflows for build **3662168**. The hosted encounter
+profiles use Eden-authored combat and mining objectives. Broader Homefront and Pochven encounters, pirate FOBs
+and campaign dashboard markers, Bulwark reserve generation, and ESS and Dynamic Bounty gameplay remain open in
+the corresponding gameplay categories. The custom Agency feed has no active custom content.
+
+### Automated validation
+
+The exact hosted provider and Ice Heist filters passed all **3** cases after a warning-free **31.05-second** build
+and a **21.21-second** test invocation. The separate map, bookmark, DED and travel selection passed **101** cases
+in **81.82 seconds**. Ore and sovereignty lifecycle checks passed **3** cases in **17.69 seconds**.
+Warm map and Agency reads issued zero SQL commands, opened zero database connections and ran zero fitting calculations.
+
+The final solution build took **0.86 seconds** with zero warnings or errors. All **298** focused cases passed
+without skips in **217.21 seconds**. The selection joined the suffixes below with `FullyQualifiedName~Eden.Protocol.Tests.`.
+
+| Area | Filter suffixes |
+| --- | --- |
+| Map, bookmarks and travel | `Maps.`, `PilotSessions.BookmarkServiceTests`, `PilotSessions.SharedBookmarkServiceTests`, `Persistence.PilotBookmarksTests`, `Persistence.SharedBookmarksTests`, `Flight.TravelFilamentTests` |
+| Agency and scanning | `Exploration.AgencyTests`, `Exploration.AgencyOreTests`, `Agents.AgencyAgentTests`, `Exploration.ProbeScanningTests`, `Mining.IceMiningTests`, `Sovereignty.SovereigntySiteUpgradeTests` |
+| Encounters and integration | `Exploration.CombatAnomalyTests`, `Exploration.CombatAnomalyWorldTests`, `Exploration.IdleAnomalyFrameTests`, `Exploration.DedAndGhostSiteTests`, `Exploration.IncursionSiteTests`, `Capsuleers.RattingRulesTests`, `FactionWarfare.FactionWarzoneProtocolTests`, `FactionWarfare.MilitiaComplexTests`, `Hosting.ServerServicesTests` |
+
+The catalog and formatting policy suites passed **8** and **9** cases. Repository formatting passed in
+**42.09 seconds**, and the ordered build and validation took **267.08 seconds**. The five updated Markdown
+files passed UTF-8, local link, anchor and diff checks.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+- Open the three victory filters and DED Agents Report in the Star Map.
+- Compare a sovereignty ore card with its local scanner and warp target.
+- Clear an Ice Heist and check the Agency list and scanner as the site retires.
