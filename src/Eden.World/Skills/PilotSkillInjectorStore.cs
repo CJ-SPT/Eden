@@ -147,7 +147,7 @@ internal sealed class PilotSkillInjectorStore(WorldDatabase database, PilotTrain
             new(
                 Allocated(world, pilot.Id, queue, now),
                 PilotTrainingStore.ReadFreePoints(world, pilot.Id),
-                pilot.Account.CloneGrade,
+                pilot.Account.GradeAt(now),
                 status.AvailableUses,
                 status.NextAlphaInjection
             ),

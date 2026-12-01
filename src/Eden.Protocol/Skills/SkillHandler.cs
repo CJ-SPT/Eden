@@ -130,7 +130,11 @@ internal sealed class SkillHandler(
     public IReadOnlyList<SkillQueueRow> Advance(PilotCallContext context)
     {
         var state = training.Advance(context.Pilot.PilotId);
-        return Apply(context, state, state.ChangedSkills.Count > 0);
+        if (state.EntitlementPaused)
+        {
+            context.Notifications.Add(new SkillQueuePaused());
+        }
+        return Apply(context, state, state.ChangedSkills.Count > 0 || state.EntitlementPaused);
     }
 
     private PilotCallResult Pause(PilotCallContext context)
@@ -152,7 +156,9 @@ internal sealed class SkillHandler(
 
     internal IReadOnlyList<SkillQueueRow> Apply(PilotCallContext context, TrainingState state, bool notify, bool removed = false)
     {
-        context.NextSkillCompletion = state.Queue.FirstOrDefault()?.EndTime;
+        long? completion = state.Queue.FirstOrDefault()?.EndTime;
+        context.NextSkillCompletion =
+            state.EntitlementDeadline is long expiry && completion is long end ? Math.Min(expiry, end) : completion;
         if (state.ChangedSkills.Count > 0)
         {
             propulsion.RefreshNavigation(context);

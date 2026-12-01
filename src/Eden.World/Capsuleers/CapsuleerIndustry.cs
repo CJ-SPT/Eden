@@ -401,6 +401,7 @@ internal sealed partial class CapsuleerIndustry(
             pilot,
             operatorPilot.SystemId,
             IndustryMaterials.Calculate(recipe.Materials, Rules.ProductionRuns),
+            now,
             security
         );
         if (Fund(world, corporation, pilot, charge.TotalCents, now))

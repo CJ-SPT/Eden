@@ -217,6 +217,7 @@ internal sealed partial class CapsuleerIndustry
             pilot.SystemId,
             formula,
             MoonReactionRuns,
+            now,
             ManufacturingCatalog.Security(catalog, pilot.SystemId)
         );
         if (!Fund(world, corporation, pilot.PilotId, charge.TotalCents, now))

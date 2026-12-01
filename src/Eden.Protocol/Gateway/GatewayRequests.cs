@@ -30,7 +30,8 @@ public sealed class GatewayRequests(
     ShipSkinGateway? shipSkins = null,
     IPlexVault? plexVault = null,
     ICorporationAdministration? corporationAdministration = null,
-    ICorporationGoals? corporationGoals = null
+    ICorporationGoals? corporationGoals = null,
+    IAccountEntitlements? accountEntitlements = null
 )
 {
     internal const int PendingNoticeCapacity = 32;
@@ -109,7 +110,7 @@ public sealed class GatewayRequests(
             ?? StargateLockRequests.Read(type, payload)
             ?? StructurePaintworkRequests.Read(type, payload)
             ?? AchievementRewardRequests.Read(type, payload)
-            ?? UserLicenseRequests.Read(type, payload, authenticatedAccount, pilots)
+            ?? UserLicenseRequests.Read(type, payload, authenticatedAccount, pilots, accountEntitlements)
             ?? AchievementScoreRequests.Read(type, payload)
             ?? EmptyLoginReadRequests.Read(type, payload)
             ?? CharacterTitleRequests.Read(type, payload, request.AuthoritativeContext)
@@ -258,6 +259,9 @@ public sealed class GatewayRequests(
 
     public IReadOnlyList<Notice> ShipSkinNotices(long accountId, ShipSkinNoticeCursor cursor) =>
         shipSkins?.Notices(accountId, cursor) ?? [];
+
+    public Notice? UserLicenseNotice(long accountId, UserLicenseNoticeCursor cursor) =>
+        accountEntitlements is null ? null : UserLicenseRequests.Observe(accountId, cursor, accountEntitlements, clock);
 
     private long ReadPlex(long? authenticatedAccount) => authenticatedAccount is long account ? plexVault?.Balance(account) ?? 0 : 0;
 

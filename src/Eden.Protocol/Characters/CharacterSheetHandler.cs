@@ -32,12 +32,6 @@ internal sealed class CharacterSheetHandler(
     )
     {
         var pilot = context.Pilot;
-        if (service == "charMgr" && method == "GetPaperdollState")
-        {
-            return args is [] && keywords is not { Count: > 0 }
-                ? CharacterSelectionCard.NoRecustomization
-                : new PilotCallResult.Failure("Paperdoll state does not accept arguments.");
-        }
         if (service == "charMgr" && method == "GetCharacterCreationDate")
         {
             return args.Length == 0 && keywords is null or { Count: 0 }

@@ -1,0 +1,26 @@
+syntax = "proto3";
+package eve_public.user.license.api;
+option csharp_namespace = "Eden.Protocol.Gateway.UserLicenses.Api";
+
+import "user_license.proto";
+
+// Build 3662168 eve_public/user/license/api/notices.proto.
+message CreatedNotice {
+  .eve_public.user.license.Identifier identifier = 1;
+  .eve_public.user.license.Attributes license = 2;
+}
+
+message ActivatedNotice {
+  .eve_public.user.license.Identifier identifier = 1;
+  .eve_public.user.license.Attributes license = 2;
+}
+
+message ExpiryDateExtendedNotice {
+  .eve_public.user.license.Identifier identifier = 1;
+  .eve_public.user.license.Attributes license = 2;
+}
+
+message ExpiredNotice {
+  .eve_public.user.license.Identifier identifier = 1;
+  .eve_public.user.license.Attributes license = 2;
+}

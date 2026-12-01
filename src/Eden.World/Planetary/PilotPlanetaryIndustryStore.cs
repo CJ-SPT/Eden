@@ -29,9 +29,10 @@ internal sealed class PilotPlanetaryIndustryStore(WorldDatabase database, TimePr
 
     private long Now => clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
 
-    private static void RequireOmega(WorldAction world, long pilotId)
+    private static void RequireOmega(WorldAction world, long pilotId, long now)
     {
-        if (world.Filter<Pilot>(p => p.Id == pilotId).Select(p => p.Account.CloneGrade).Single() != AccountCloneGrade.Omega)
+        long account = world.Filter<Pilot>(p => p.Id == pilotId).Select(p => p.AccountId).Single();
+        if (world.Set<Account>().Find(account)?.GradeAt(now) != AccountCloneGrade.Omega)
         {
             throw new InvalidDataException("Planetary operations require an Omega pilot.");
         }
@@ -152,7 +153,7 @@ internal sealed class PilotPlanetaryIndustryStore(WorldDatabase database, TimePr
             database,
             world =>
             {
-                RequireOmega(world, pilotId);
+                RequireOmega(world, pilotId, Now);
                 var planet = PlanetaryCatalogReader.Planet(catalog, planetId);
                 PlanetarySurveySkills skills = new(
                     PilotSkillReader.Level(world, catalog, pilotId, PlanetaryRules.RemoteSensingSkill),
@@ -229,7 +230,7 @@ internal sealed class PilotPlanetaryIndustryStore(WorldDatabase database, TimePr
         var planet = PlanetaryCatalogReader.Planet(catalog, planetId);
         var definitions = PlanetaryCatalogReader.Read(catalog);
         var pilot = world.Filter<Pilot>(p => p.Id == pilotId).Single();
-        if (!planet.Colonizable || pilot.Account.CloneGrade != AccountCloneGrade.Omega)
+        if (!planet.Colonizable || pilot.Account.GradeAt(now) != AccountCloneGrade.Omega)
         {
             throw new InvalidDataException("Planetary colonies require an Omega pilot and a colonizable planet.");
         }
@@ -352,9 +353,10 @@ internal sealed class PilotPlanetaryIndustryStore(WorldDatabase database, TimePr
             database,
             world =>
             {
-                RequireOmega(world, pilotId);
+                long now = Now;
+                RequireOmega(world, pilotId, now);
                 var saved = world.Set<SavedPlanetaryColony>().Find(pilotId, planetId);
-                var colony = saved is null ? PlanetaryRules.Empty(pilotId, planetId, Now) : ReadState(saved);
+                var colony = saved is null ? PlanetaryRules.Empty(pilotId, planetId, now) : ReadState(saved);
                 var planet = PlanetaryCatalogReader.Planet(catalog, planetId);
                 var definitions = PlanetaryCatalogReader.Read(catalog);
                 if (PilotSkillReader.Level(world, catalog, pilotId, PlanetaryRules.RemoteSensingSkill) < 1)
@@ -405,7 +407,7 @@ internal sealed class PilotPlanetaryIndustryStore(WorldDatabase database, TimePr
             pilotId,
             (world, catalog, now) =>
             {
-                RequireOmega(world, pilotId);
+                RequireOmega(world, pilotId, now);
                 var saved = Require(world, pilotId, planetId);
                 var definitions = PlanetaryCatalogReader.Read(catalog);
                 var transfer = PlanetarySimulation.Transfer(
@@ -426,7 +428,7 @@ internal sealed class PilotPlanetaryIndustryStore(WorldDatabase database, TimePr
             pilotId,
             (world, catalog, now) =>
             {
-                RequireOmega(world, pilotId);
+                RequireOmega(world, pilotId, now);
                 var saved = Require(world, pilotId, planetId);
                 var definitions = PlanetaryCatalogReader.Read(catalog);
                 var colony = Advance(saved, definitions, now);
@@ -577,7 +579,7 @@ internal sealed class PilotPlanetaryIndustryStore(WorldDatabase database, TimePr
         double? quotedTaxRate = null
     )
     {
-        RequireOmega(world, pilotId);
+        RequireOmega(world, pilotId, now);
         PlanetaryOrbitStore.RequireOfficePresence(world, catalog, pilotId, officeId, now);
         double rate = PlanetaryRules.CustomsTaxRate(database.Settings.PlanetaryIndustry);
         if (quotedTaxRate is double quote && (!double.IsFinite(quote) || Math.Abs(quote - rate) > CustomsTaxQuoteTolerance))

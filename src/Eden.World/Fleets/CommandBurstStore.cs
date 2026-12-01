@@ -66,7 +66,7 @@ internal sealed partial class CommandBurstStore(WorldDatabase database, ICoopera
             throw new InvalidDataException("Use an online fitted command burst on your active ship in space.");
         }
         world.RequireUncloaked(shipId);
-        if (world.Set<Account>().Find(source.AccountId)?.CloneGrade != AccountCloneGrade.Omega)
+        if (world.Set<Account>().Find(source.AccountId)?.GradeAt(now) != AccountCloneGrade.Omega)
         {
             throw new InvalidDataException("Command bursts require an Omega clone.");
         }

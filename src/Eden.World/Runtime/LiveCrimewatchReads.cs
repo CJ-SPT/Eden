@@ -3,6 +3,8 @@ using Eden.World.Combat;
 
 namespace Eden.World.Runtime;
 
+internal sealed record CrimewatchRead(CrimewatchSnapshot Snapshot, long ValidUntil);
+
 internal sealed partial class LiveReadModels
 {
     private readonly ResidentSnapshot<int, ConcordSweep> _concordOffline = new(
@@ -30,7 +32,7 @@ internal sealed partial class LiveReadModels
 
     private readonly record struct CrimewatchKey(long PilotId, int SystemId);
 
-    private readonly ResidentSnapshot<CrimewatchKey, CrimewatchSnapshot> _crimewatch = new(
+    private readonly ResidentSnapshot<CrimewatchKey, CrimewatchRead> _crimewatch = new(
         "resident.crimewatch",
         "WorldCrimewatch",
         "WorldEngagement",
@@ -47,8 +49,8 @@ internal sealed partial class LiveReadModels
         "WorldTackle"
     );
 
-    internal CrimewatchSnapshot Crimewatch(long pilot, int system, Func<CrimewatchSnapshot> load) =>
-        Read(_crimewatch, new(pilot, system), load);
+    internal CrimewatchSnapshot Crimewatch(long pilot, int system, long now, Func<CrimewatchRead> load) =>
+        Read(_crimewatch, new(pilot, system), load, now, view => view.ValidUntil).Snapshot;
 
     internal IReadOnlyList<LoggedOffPilot> LoggedOff(int system, Func<IReadOnlyList<LoggedOffPilot>> load) =>
         Read(_loggedOff, system, load);

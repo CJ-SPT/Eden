@@ -47,7 +47,6 @@ internal sealed class DockedCompatibilityHandler(
             ),
             ("clientStatLogger", "LogString") => PilotCallResult.None,
             ("shipKillCounter", "GetItemKillCountPlayer") => 0,
-            ("userSvc", "GetMultiCharactersTrainingSlots") => BlueEmpty.Dictionary,
             ("config", "GetMultiLocationsEx") when args is [List<object?> ids] => LocationsWithAssetNames(
                 pilot.PilotId,
                 ids,

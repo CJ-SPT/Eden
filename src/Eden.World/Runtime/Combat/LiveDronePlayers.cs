@@ -29,7 +29,7 @@ internal sealed partial class LiveCombatRuntime
         long ShipId,
         int SystemId,
         bool Capsule,
-        bool Alpha,
+        long OmegaAvailableUntil,
         ShipSafetyLevel Safety,
         bool Outlaw,
         DroneLogoff? Logoff,
@@ -90,7 +90,7 @@ internal sealed partial class LiveCombatRuntime
                 new(
                     security,
                     source.Safety,
-                    source.Alpha,
+                    source.OmegaAvailableUntil <= now,
                     victim.Capsule,
                     DroneTimers(victim).Flag(now),
                     victim.Outlaw,

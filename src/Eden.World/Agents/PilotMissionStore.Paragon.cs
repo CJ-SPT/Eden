@@ -62,7 +62,7 @@ internal sealed partial class PilotMissionStore
                     Y = station.Y,
                     Z = station.Z,
                     LoyaltyPoints = (
-                        pilot.Account.CloneGrade == AccountCloneGrade.Omega ? authored.FixedLpRewardOmega : authored.FixedLpRewardAlpha
+                        pilot.Account.GradeAt(now) == AccountCloneGrade.Omega ? authored.FixedLpRewardOmega : authored.FixedLpRewardAlpha
                     )!.Value,
                 }
             )

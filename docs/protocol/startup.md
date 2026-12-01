@@ -8,6 +8,8 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Launcher account management](#launcher-account-management)
+- [Timed Omega at character selection](#timed-omega-at-character-selection)
 - [Client session language](#client-session-language)
 - [Location priming before character selection (November 15, 2026)](#location-priming-before-character-selection-november-15-2026)
 - [Startup reconciliation and catalog warm-up (November 15, 2026)](#startup-reconciliation-and-catalog-warm-up-november-15-2026)
@@ -31,6 +33,53 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Character logoff reset sequencing follow-up, November 29, 2026](#character-logoff-reset-sequencing-follow-up-november-29-2026)
 - [Safe logoff in space](#safe-logoff-in-space)
 - [Client-requested exit logging, November 4, 2026](#client-requested-exit-logging-november-4-2026)
+
+## Launcher account management
+
+Launcher API v1 exposes the signed-in account, live launcher session families, targeted and account-wide revocation,
+and password changes. The bearer token identifies the account on every operation. Session listings contain an independent
+ID for revocation and omit credential material. A missing, expired, revoked or foreign session ID returns the same result.
+Password verification and hashing run outside the resident world owner. On reentry the owner checks the bearer and saved
+credential again before committing the new hash and revoking all launcher sessions in the same change. The existing
+operator reset uses the same revocation rule. Successful mutations wait for the durable checkpoint.
+
+Build 3662168's `eve/common/script/util/urlUtil.pyj` uses `userSvc.GetUserToken` when constructing a retail web URL.
+Eden account management uses the launcher bearer contract. The native game handshake still consumes its own one-use
+launcher ticket, and the connection gate admits one game connection per account. The EVE.js 261108.1 reference places
+MachoNet login/logout in `services/login/authenticationService.js` and treats device-based Alpha multibox enforcement
+as an opt-in policy in `services/login/multiLoginBlockerService.js` (`3c352873cc77`).
+[Account management API](../launcher.md#account-management-api) · [CCP account recovery](https://support.eveonline.com/hc/en-us/articles/204217361-Account-Recovery)
+
+**Automated validation.** The exact account API and revocation-race filters passed both cases in 10.85 seconds,
+with a 17.37-second build and zero warnings or errors. They cover access-token ownership, selective and account-wide
+sign-out, unused ticket and refresh rejection, password checks, persistence after shutdown, and revocation during hashing.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.
+
+## Timed Omega at character selection
+
+Build 3662168's `characterSelection.pyj` calls `charUnboundMgr.GetCharOmegaDowngradeStatus` with no arguments in
+`CharacterSelection._HandleSubscriptionDowngradeStatus` at offset 9. The selector uses the reply's truthiness to show its
+lapsed-time banner. Eden reports true when the authenticated account reaches a saved Omega deadline. Alpha accounts
+without an Omega purchase and accounts with effective Omega report false.
+
+The public `eve_public.user.license.api.GetRequest` exposes the same timed entitlement and returns its exact expiry and
+last-change timestamps. Connected gateway consumers receive the pinned `CreatedNotice`, `ActivatedNotice`,
+`ExpiryDateExtendedNotice` and `ExpiredNotice`. The original archive's `eve_public/user/license/api/notices.proto`
+descriptor gives each notice an identifier at field 1 and license attributes at field 2. `UserLicenseSvc` in
+`user_licenses/client/user_license_svc.pyj` refreshes its account cache from the corresponding notice signals. Each
+authenticated notice stream has its own baseline and emits committed changes once per observed state transition.
+[In-game account offers](characters.md#in-game-new-eden-store-account-offers)
+
+**Automated validation.** `GatewayRequestsTests.TimedOmegaLicenseAndDowngradeWarningChangeAtTheSameDeadline` passed in
+6.58 seconds after a 1.28-second build. It covers purchase, renewal, expiry, reactivation, isolated account state, and
+agreement between the gateway license and native selector at the exact expiry tick.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Confirm the lapsed-time warning when reopening the selector on a timed account after expiry.
 
 ## Client session language
 

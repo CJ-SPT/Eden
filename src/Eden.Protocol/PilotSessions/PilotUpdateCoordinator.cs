@@ -108,10 +108,11 @@ internal sealed class PilotUpdateCoordinator(
     Eden.Protocol.Exploration.IncursionAgencyMonitor? incursionAgency = null,
     CorporationWarMonitor? corporationWars = null,
     Eden.Protocol.Exploration.ProbeScanningHandler? probes = null,
-    HomeStationMoveMonitor? homeStations = null
+    HomeStationMoveMonitor? homeStations = null,
+    AccountEntitlementMonitor? entitlements = null
 )
 {
-    public bool IsAccountMonitoring => redemption.IsMonitoring;
+    public bool IsAccountMonitoring => redemption.IsMonitoring || entitlements?.IsMonitoring == true;
     public bool IsMonitoring =>
         autoMining?.IsMonitoring == true
         || hacking?.IsMonitoring == true
@@ -290,6 +291,7 @@ internal sealed class PilotUpdateCoordinator(
         areaWeapons?.Advance(context);
         electronicWarfare.Advance(context);
         redemption.Advance(context);
+        entitlements?.Advance(context);
         using (SessionPerformance.Phase("update.targeting"))
         {
             targeting.Advance(context);

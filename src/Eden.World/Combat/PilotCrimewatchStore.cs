@@ -82,9 +82,10 @@ internal sealed class PilotCrimewatchStore(WorldDatabase database, TimeProvider 
 
     public CrimewatchSnapshot Read(long pilotId, int systemId)
     {
+        long now = Now;
         var state = LiveReadModels.Find(database.Path) is { } resident
-            ? resident.Crimewatch(pilotId, systemId, () => ReadSavedState(pilotId, systemId))
-            : ReadSavedState(pilotId, systemId);
+            ? resident.Crimewatch(pilotId, systemId, now, () => ReadSavedState(pilotId, systemId, now))
+            : ReadSavedState(pilotId, systemId, now).Snapshot;
         if (LiveCombatRuntime.Find(database.Path, pilotId)?.NpcTimer(pilotId) is { } npc)
         {
             state = state with
@@ -101,18 +102,18 @@ internal sealed class PilotCrimewatchStore(WorldDatabase database, TimeProvider 
         return LiveCombatRuntime.Find(database.Path, pilotId)?.DroneCrimewatch(pilotId, systemId, state) ?? state;
     }
 
-    private CrimewatchSnapshot ReadSavedState(long pilotId, int systemId)
+    private CrimewatchRead ReadSavedState(long pilotId, int systemId, long now)
     {
-        return LiveWorld.Execute(database.Path, () => ReadSavedStateOwned(pilotId, systemId), nameof(ReadSavedState));
+        return LiveWorld.Execute(database.Path, () => ReadSavedStateOwned(pilotId, systemId, now), nameof(ReadSavedState));
     }
 
-    private CrimewatchSnapshot ReadSavedStateOwned(long pilotId, int systemId)
+    private CrimewatchRead ReadSavedStateOwned(long pilotId, int systemId, long now)
     {
         using CatalogDbContext catalog = new(database.CatalogPath);
-        return WorldActionScope.Inspect(database, world => ReadSavedState(world, catalog, pilotId, systemId));
+        return WorldActionScope.Inspect(database, world => ReadSavedState(world, catalog, pilotId, systemId, now));
     }
 
-    private static CrimewatchSnapshot ReadSavedState(WorldAction world, CatalogDbContext catalog, long pilotId, int systemId)
+    private static CrimewatchRead ReadSavedState(WorldAction world, CatalogDbContext catalog, long pilotId, int systemId, long now)
     {
         var pilot = world.Pilots.Find(pilotId) ?? throw new InvalidDataException("Unknown crimewatch pilot.");
         var timers = world.Set<SavedCrimewatch>().Find(pilotId)?.Timers() ?? CrimewatchTimers.Empty;
@@ -130,14 +131,20 @@ internal sealed class PilotCrimewatchStore(WorldDatabase database, TimeProvider 
             .Select(s => new FlaggedPilot(s.PilotId, s.Timers()))
             .ToArray();
         var safety = pilot.SafetyLevel;
-        if (
-            world.Set<Account>().Find(pilot.AccountId)!.CloneGrade == AccountCloneGrade.Alpha
-            && CrimewatchPersistence.Security(catalog, systemId, false) >= CrimewatchRules.HighSecurity
-        )
+        long validUntil = long.MaxValue;
+        if (safety != ShipSafetyLevel.Full && CrimewatchPersistence.Security(catalog, systemId, false) >= CrimewatchRules.HighSecurity)
         {
-            safety = ShipSafetyLevel.Full;
+            var account = world.Set<Account>().Find(pilot.AccountId)!;
+            if (account.GradeAt(now) == AccountCloneGrade.Alpha)
+            {
+                safety = ShipSafetyLevel.Full;
+            }
+            else
+            {
+                validUntil = account.OmegaAvailableUntil;
+            }
         }
-        return new(safety, timers, engagements, flags);
+        return new(new(safety, timers, engagements, flags), validUntil);
     }
 
     public void CheckTravel(long pilotId, CrimewatchTravel action, int? destinationSystemId = null)

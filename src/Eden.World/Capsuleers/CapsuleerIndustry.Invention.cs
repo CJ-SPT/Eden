@@ -234,10 +234,20 @@ internal sealed partial class CapsuleerIndustry
             }
             long Fee(IndustryActivity job, int output) =>
                 PilotIndustryStore
-                    .ScienceCharge(world, catalog, pilot, system, route.SourceType, output, job, IndustryDefinitions.ScienceCostPercentage)
+                    .ScienceCharge(
+                        world,
+                        catalog,
+                        pilot,
+                        system,
+                        route.SourceType,
+                        output,
+                        job,
+                        now,
+                        IndustryDefinitions.ScienceCostPercentage
+                    )
                     .TotalCents;
             decimal manufacturingFee = EconomicStore
-                .Manufacturing(world, pilot, system, IndustryMaterials.Calculate(recipe.Materials, runs), security)
+                .Manufacturing(world, pilot, system, IndustryMaterials.Calculate(recipe.Materials, runs), now, security)
                 .TotalCents;
             long stageFee = Fee(activity, activity == IndustryActivity.Copying ? route.SourceType : route.OutputType);
             decimal Estimate(IReadOnlyDictionary<int, int> inputs) =>

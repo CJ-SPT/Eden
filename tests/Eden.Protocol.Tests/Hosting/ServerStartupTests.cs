@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Eden.Server;
 using Eden.Server.Administration;
+using Microsoft.Data.Sqlite;
 
 namespace Eden.Protocol.Tests.Hosting;
 
@@ -98,6 +99,20 @@ public sealed class ServerStartupTests
             string data = Path.Combine(directory.FullName, "Eden's data");
             string world = Path.Combine(data, "world.sqlite");
             string catalog = Path.Combine(data, "catalog.sqlite");
+            Directory.CreateDirectory(data);
+            // An absent world opens first-run setup. Use a saved world to exercise the missing catalog diagnostic.
+            using (
+                SqliteConnection connection = new(
+                    new SqliteConnectionStringBuilder { DataSource = world, Pooling = false }.ConnectionString
+                )
+            )
+            {
+                connection.Open();
+                using var command = connection.CreateCommand();
+                command.CommandText = "PRAGMA user_version=1";
+                command.ExecuteNonQuery();
+            }
+            byte[] savedWorld = await File.ReadAllBytesAsync(world);
             ProcessStartInfo start = new("dotnet")
             {
                 RedirectStandardInput = true,
@@ -105,10 +120,8 @@ public sealed class ServerStartupTests
                 RedirectStandardError = true,
                 UseShellExecute = false,
                 CreateNoWindow = true,
+                ArgumentList = { typeof(ServerServices).Assembly.Location, "--world", world, "--set-account-password", "Eden" },
             };
-            start.ArgumentList.Add(typeof(ServerServices).Assembly.Location);
-            start.ArgumentList.Add("--world");
-            start.ArgumentList.Add(world);
             using var process = Process.Start(start)!;
             var output = process.StandardOutput.ReadToEndAsync();
             var error = process.StandardError.ReadToEndAsync();
@@ -133,7 +146,7 @@ public sealed class ServerStartupTests
             Assert.DoesNotContain("Unhandled exception", diagnostic);
             Assert.DoesNotContain("Press any key", diagnostic);
             Assert.DoesNotContain("listening", await output);
-            Assert.False(File.Exists(world));
+            Assert.Equal(savedWorld, await File.ReadAllBytesAsync(world));
         }
         finally
         {

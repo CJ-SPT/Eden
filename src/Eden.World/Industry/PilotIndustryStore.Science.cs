@@ -45,10 +45,11 @@ internal sealed partial class PilotIndustryStore
     )
     {
         _ = ScienceRules.TimeAttribute(request.Activity);
-        AdvanceFacility(world, catalog, request.FacilityId, Now);
+        long now = Now;
+        AdvanceFacility(world, catalog, request.FacilityId, now);
         var station = supplyCorporation.HasValue
             ? CurrentStation(world, catalog, pilotId, request.FacilityId, StationService.Laboratory)
-            : JobStation(world, catalog, pilotId, request.FacilityId, request.Activity);
+            : JobStation(world, catalog, pilotId, request.FacilityId, now, request.Activity);
         Eden.World.Structures.StructureIndustry.RequireService(world, catalog, pilotId, request.FacilityId, request.Activity);
         var item =
             world.Set<OwnedItem>().SingleOrDefault(i => i.Id == request.BlueprintId && i.OwnerId == pilotId)
@@ -179,7 +180,6 @@ internal sealed partial class PilotIndustryStore
         {
             item = ReserveBlueprint(world, catalog, item, changes);
         }
-        long now = Now;
         var job = world
             .Add(
                 new IndustryJob
@@ -224,6 +224,7 @@ internal sealed partial class PilotIndustryStore
             item.TypeId,
             job.ProductTypeId,
             request.Activity,
+            now,
             plan.CostMultiplier
         );
         if (request.QuotedCharge is { } quoted && (quoted.CostCents != charge.CostCents || quoted.TaxCents != charge.TaxCents))
@@ -255,6 +256,7 @@ internal sealed partial class PilotIndustryStore
         int sourceBlueprint,
         int outputBlueprint,
         IndustryActivity activity,
+        long now,
         double multiplier
     )
     {
@@ -266,6 +268,7 @@ internal sealed partial class PilotIndustryStore
             system,
             value,
             activity,
+            now,
             security,
             Attributes(catalog, sourceBlueprint).GetValueOrDefault(DogmaAttributeId.IndustryJobCostMultiplier, 1)
         );

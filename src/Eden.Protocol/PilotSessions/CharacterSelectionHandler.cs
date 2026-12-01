@@ -16,6 +16,8 @@ internal sealed class CharacterSelectionHandler(
     IPilotSkillReader skills,
     IPilotTraining training,
     IPilotWalletReader wallet,
+    ICharacterAppearance appearance,
+    IAccountEntitlements entitlements,
     TimeProvider clock
 ) : IPilotCallHandler
 {
@@ -94,7 +96,10 @@ internal sealed class CharacterSelectionHandler(
                 CharacterNameWire.Code(creation.ValidateName(BlueMarshal.Text(name[0]))),
             ("charUnboundMgr", "GetCohortsForUser") => BlueEmpty.List,
             ("charUnboundMgr", "GetValidRandomName") => $"Eden {Guid.NewGuid().ToString("N")[..8]}",
-            ("charUnboundMgr", "GetCharOmegaDowngradeStatus") => BlueEmpty.Dictionary,
+            // CharacterSelection._HandleSubscriptionDowngradeStatus tests reply truthiness.
+            ("charUnboundMgr", "GetCharOmegaDowngradeStatus") => arguments is object?[] { Length: 0 } && keywords is not { Count: > 0 }
+                ? entitlements.Read(context.AccountId).OmegaLapsed
+                : new PilotCallResult.Failure("Omega downgrade status does not accept arguments."),
             ("charUnboundMgr", "GetCharacterLockType") => PilotCallResult.None,
             ("populationCap", "MachoResolveObject") => PilotLogin.NodeId,
             ("populationCap", "MachoBindObject") when context.Roster.Any(p => IsPilotLoadSlot(arguments, p.PilotId)) =>
@@ -172,7 +177,8 @@ internal sealed class CharacterSelectionHandler(
             active,
             queue.LastOrDefault()?.EndTime,
             wallet.Balance(pilot.PilotId),
-            deletion.Read(accountId, pilot.PilotId)?.ReadyAt
+            deletion.Read(accountId, pilot.PilotId)?.ReadyAt,
+            appearance.State(accountId, pilot.PilotId)
         );
     }
 }

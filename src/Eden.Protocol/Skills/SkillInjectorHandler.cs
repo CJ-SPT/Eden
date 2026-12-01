@@ -1,3 +1,4 @@
+using Eden.Gameplay.Characters;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Skills;
 using Eden.Infrastructure.Registration;
@@ -8,8 +9,12 @@ using Eden.Protocol.Serialization;
 namespace Eden.Protocol.Skills;
 
 [Injectable(InjectionType.Scoped)]
-internal sealed class SkillInjectorHandler(IPilotSkillInjectors injectors, FreeSkillPointHandler points, TimeProvider clock)
-    : ISelectedPilotCallHandler
+internal sealed class SkillInjectorHandler(
+    IPilotSkillInjectors injectors,
+    FreeSkillPointHandler points,
+    TimeProvider clock,
+    IAccountEntitlements entitlements
+) : ISelectedPilotCallHandler
 {
     private long? _pilot;
     private SkillInjectorStatus? _observed;
@@ -87,7 +92,7 @@ internal sealed class SkillInjectorHandler(IPilotSkillInjectors injectors, FreeS
         long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
         if (status.NextAlphaInjection > 0 && status.NextAlphaInjection <= now && status.NextAlphaInjection != _announcedDeadline)
         {
-            if (context.Pilot.Account.CloneGrade == AccountCloneGrade.Alpha)
+            if (entitlements.Read(context.AccountId).CloneGrade == AccountCloneGrade.Alpha)
             {
                 context.Notifications.Add(new AlphaInjectionAvailable());
             }

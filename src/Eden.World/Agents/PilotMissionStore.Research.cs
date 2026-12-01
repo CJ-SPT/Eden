@@ -72,8 +72,8 @@ internal sealed partial class PilotMissionStore
     internal static IReadOnlyList<ResearchField> ResearchFields(CatalogDbContext catalog, long agentId) =>
         catalog.Definition(s_researchFields, checked((int)agentId));
 
-    internal static bool HasResearchAccess(WorldAction world, CatalogDbContext catalog, Pilot pilot, CatalogAgent agent) =>
-        Access(world, catalog, pilot, agent).Allowed;
+    internal static bool HasResearchAccess(WorldAction world, CatalogDbContext catalog, Pilot pilot, CatalogAgent agent, long now) =>
+        Access(world, catalog, pilot, agent, now).Allowed;
 
     private static IReadOnlyList<ResearchField> LoadResearchFields(CatalogDbContext catalog, int agentId)
     {
@@ -92,16 +92,16 @@ internal sealed partial class PilotMissionStore
     public IReadOnlyList<ResearchField> Fields(long pilotId, long agentId) =>
         ResearchOperation(
             pilotId,
-            (world, catalog, pilot, _) =>
+            (world, catalog, pilot, now) =>
             {
                 var agent = ResearchAgent(agentId);
                 RequireStation(pilot, agent.StationId);
-                RequireAgentAccess(world, catalog, pilot, agent);
-                if (Skill(world, catalog, pilot, ResearchRules.Science) < 5)
+                RequireAgentAccess(world, catalog, pilot, agent, now);
+                if (Skill(world, catalog, pilot, ResearchRules.Science, now) < 5)
                 {
                     throw new InvalidDataException("Research requires Science V.");
                 }
-                return ResearchFields(catalog, agentId).Where(f => Skill(world, catalog, pilot, f.SkillId) >= agent.Level).ToArray();
+                return ResearchFields(catalog, agentId).Where(f => Skill(world, catalog, pilot, f.SkillId, now) >= agent.Level).ToArray();
             }
         );
 
@@ -116,7 +116,7 @@ internal sealed partial class PilotMissionStore
     {
         row.Points = ResearchRules.Accrue(row.Points, row.PointsPerDay, row.SettledAt, now);
         row.SettledAt = Math.Max(row.SettledAt, now);
-        row.PointsPerDay = ResearchRate(world, catalog, pilot, agent, row);
+        row.PointsPerDay = ResearchRate(world, catalog, pilot, agent, row, now);
         return new(row.Id, agent, row.SkillId, row.Points, row.PointsPerDay);
     }
 
@@ -125,13 +125,14 @@ internal sealed partial class PilotMissionStore
         CatalogDbContext catalog,
         Pilot pilot,
         CatalogAgent agent,
-        SavedResearchProject row
+        SavedResearchProject row,
+        long now
     ) =>
         ResearchRules.PointsPerDay(
             agent.Level,
-            Skill(world, catalog, pilot, row.SkillId),
-            Skill(world, catalog, pilot, MissionSocialSkill.Negotiation),
-            Access(world, catalog, pilot, agent).Agent
+            Skill(world, catalog, pilot, row.SkillId, now),
+            Skill(world, catalog, pilot, MissionSocialSkill.Negotiation, now),
+            Access(world, catalog, pilot, agent, now).Agent
         );
 
     public IReadOnlyList<ResearchProject> Research(long pilotId, long? agentId = null) =>
@@ -152,7 +153,7 @@ internal sealed partial class PilotMissionStore
                                 agentId.HasValue
                                 && world is EconomyTransaction
                                 && ResearchMissionCatalog.Supports(agent)
-                                && Access(world, catalog, pilot, agent).Allowed
+                                && Access(world, catalog, pilot, agent, now).Allowed
                                 && ResearchMissionAvailable(LatestResearchMission(world, pilotId, row.AgentId), now),
                         };
                     })
@@ -175,16 +176,16 @@ internal sealed partial class PilotMissionStore
     )
     {
         RequireStation(pilot, agent.StationId);
-        RequireAgentAccess(world, catalog, pilot, agent);
+        RequireAgentAccess(world, catalog, pilot, agent, now);
         if (
-            Skill(world, catalog, pilot, ResearchRules.Science) < 5
-            || Skill(world, catalog, pilot, skill) < agent.Level
+            Skill(world, catalog, pilot, ResearchRules.Science, now) < 5
+            || Skill(world, catalog, pilot, skill, now) < agent.Level
             || !ResearchFields(catalog, agent.Id).Any(field => field.SkillId == skill)
         )
         {
             throw new InvalidDataException("Train Science V and an offered science field to the agent's level.");
         }
-        int capacity = 1 + Skill(world, catalog, pilot, ResearchRules.ProjectManagement);
+        int capacity = 1 + Skill(world, catalog, pilot, ResearchRules.ProjectManagement, now);
         var projects = world.Filter<SavedResearchProject>(project => project.PilotId == pilot.Id);
         if (projects.Any(project => project.AgentId == agent.Id) || projects.Count() >= capacity)
         {

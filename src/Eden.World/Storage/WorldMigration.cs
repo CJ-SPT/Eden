@@ -24,7 +24,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = UpwellOfficeBillingSchema.NpcOfficeVersion;
+    internal const int CurrentVersion = AccountEntitlementSchema.Version;
 
     public static void Open(
         WorldDbContext world,
@@ -50,10 +50,19 @@ internal static class WorldMigration
         }
         // Every step receives the original version, even after historical PRAGMA writes.
         LegacyWorldMigration.Initialize(world, version);
+        if (version < AccountEntitlementSchema.Version)
+        {
+            AccountEntitlementSchema.UpgradeAccounts(world);
+        }
         // An approved setup can resume after the first migration transaction has already committed.
         InitialEconomyMigration.Initialize(world, version, setup is { NewWorld: true } && version != 0 ? null : economy, economics);
         Eden.World.Market.StandardMarketSchema.Upgrade(world);
         WorldVersions06To20.Apply(world, catalog, version);
+        CharacterAppearanceStore.Upgrade(world);
+        if (version < AccountEntitlementSchema.Version)
+        {
+            AccountEntitlementSchema.UpgradeQueue(world);
+        }
         if (version is >= 6 and < ScienceSchema.Version)
         {
             ScienceSchema.UpgradeInventory(world);

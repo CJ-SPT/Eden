@@ -20,6 +20,7 @@ public sealed class PilotSkill
 [PrimaryKey(nameof(PilotId), nameof(Position))]
 public sealed class QueuedLevel
 {
+    public long? EntitlementStopAt { get; set; }
     public long PilotId { get; set; }
     public int Position { get; set; }
     public int TypeId { get; set; }

@@ -36,7 +36,8 @@ internal sealed partial class PilotMarketStore
         CatalogDbContext catalog,
         Pilot pilot,
         CatalogStationDefinition station,
-        MarketSkill skill
+        MarketSkill skill,
+        long now
     )
     {
         if (!HasMarket(catalog, station))
@@ -55,7 +56,7 @@ internal sealed partial class PilotMarketStore
         // All four build 3662168 clone-grade profiles cap Marketing at II and omit Procurement and Daytrading.
         const int alphaMarketingLevel = 2;
         int level = PilotSkillReader.Level(world, catalog, pilot.Id, (int)skill);
-        if (world.Set<Account>().Find(pilot.AccountId)?.CloneGrade != AccountCloneGrade.Omega)
+        if (world.Set<Account>().Find(pilot.AccountId)?.GradeAt(now) != AccountCloneGrade.Omega)
         {
             level = skill == MarketSkill.Marketing ? Math.Min(level, alphaMarketingLevel) : 0;
         }

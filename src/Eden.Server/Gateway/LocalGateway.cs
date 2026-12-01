@@ -153,6 +153,7 @@ internal sealed class NoticeStream(GatewayRequests requests, IGatewayAuthenticat
         using PeriodicTimer timer = new(TimeSpan.FromSeconds(1));
         ShipSkinNoticeCursor skinNotices = new();
         PlexVaultNoticeCursor plexNotices = new();
+        UserLicenseNoticeCursor licenseNotices = new();
         string authorization = context.RequestHeaders.GetValue("authorization") ?? "";
         async Task Receive()
         {
@@ -160,6 +161,13 @@ internal sealed class NoticeStream(GatewayRequests requests, IGatewayAuthenticat
         }
         async Task Publish()
         {
+            using (operations?.Begin())
+            {
+                if (authentication.Account(authorization) is long account)
+                {
+                    _ = requests.UserLicenseNotice(account, licenseNotices);
+                }
+            }
             while (await timer.WaitForNextTickAsync(stopping.Token))
             {
                 using var operation = operations?.Begin();
@@ -167,6 +175,7 @@ internal sealed class NoticeStream(GatewayRequests requests, IGatewayAuthenticat
                 {
                     skinNotices = new();
                     plexNotices = new();
+                    licenseNotices = new();
                     continue;
                 }
                 foreach (
@@ -182,6 +191,10 @@ internal sealed class NoticeStream(GatewayRequests requests, IGatewayAuthenticat
                 if (requests.PlexBalanceNotice(account, plexNotices) is { } plexNotice)
                 {
                     await output.WriteAsync(plexNotice, stopping.Token);
+                }
+                if (requests.UserLicenseNotice(account, licenseNotices) is { } licenseNotice)
+                {
+                    await output.WriteAsync(licenseNotice, stopping.Token);
                 }
             }
         }

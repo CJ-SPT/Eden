@@ -17,7 +17,7 @@ using Eden.World.Storage;
 namespace Eden.World.Characters;
 
 [Injectable]
-internal sealed class PilotImplantStore(WorldDatabase database, PilotTrainingStore training) : IPilotImplants
+internal sealed class PilotImplantStore(WorldDatabase database, PilotTrainingStore training, TimeProvider clock) : IPilotImplants
 {
     internal static SavedPilotImplant[] ActiveImplants(WorldAction world, long pilotId)
     {
@@ -115,11 +115,11 @@ internal sealed class PilotImplantStore(WorldDatabase database, PilotTrainingSto
         return new(item.TypeId, checked((int)slot), characterAttribute, bonus);
     }
 
-    internal static void Requirements(WorldAction world, CatalogDbContext catalog, Pilot pilot, int typeId)
+    internal static void Requirements(WorldAction world, CatalogDbContext catalog, Pilot pilot, int typeId, long now)
     {
         var attributes = catalog.FittingAttributes(typeId);
         var alpha =
-            pilot.Account.CloneGrade == AccountCloneGrade.Alpha
+            pilot.Account.GradeAt(now) == AccountCloneGrade.Alpha
                 ? catalog
                     .Require(CatalogData.Client.Clonegrades, pilot.RaceId.ToString(CultureInfo.InvariantCulture))
                     .Skills!.Value.ToDictionary(s => s.TypeID!.Value, s => s.Level!.Value)
@@ -174,12 +174,13 @@ internal sealed class PilotImplantStore(WorldDatabase database, PilotTrainingSto
         var previous = PilotInventoryStore.Read(catalog, item);
         var profile = Profile(catalog, previous);
         ImplantRules.Check(profile, Read(world, pilotId).Implants);
+        long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
         var state = training.ChangeAttributes(
             world,
             pilotId,
             () =>
             {
-                Requirements(world, catalog, pilot, item.TypeId);
+                Requirements(world, catalog, pilot, item.TypeId, now);
                 var body =
                     world.Filter<SavedJumpClone>(c => c.PilotId == pilotId && c.Active).SingleOrDefault()
                     ?? world.Add(new SavedJumpClone { PilotId = pilotId, Active = true }).Entity;
@@ -201,7 +202,8 @@ internal sealed class PilotImplantStore(WorldDatabase database, PilotTrainingSto
                         Bonus = profile.Bonus,
                     }
                 );
-            }
+            },
+            effectiveTime: now
         );
         var snapshot = Read(world, pilotId);
         transaction.Commit();

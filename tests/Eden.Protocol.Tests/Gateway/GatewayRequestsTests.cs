@@ -7,8 +7,11 @@ using Eden.Protocol.Gateway.Plans;
 using Eden.Protocol.Gateway.PublicCharacter;
 using Eden.Protocol.Gateway.StargateLocks.Api;
 using Eden.Protocol.Gateway.StructurePaintwork.Api;
+using Eden.Protocol.PilotSessions;
+using Eden.Protocol.Serialization;
 using Eden.Protocol.Tests.Alliances;
 using Eden.Protocol.Tests.PilotSessions;
+using Eden.Protocol.Transport;
 using Eden.Server;
 using Eden.World.Runtime.Economy;
 using Google.Protobuf;
@@ -216,6 +219,89 @@ public sealed class GatewayRequestsTests
         Assert.Equal(400u, gateway.Handle(request, omegaAccount).StatusCode);
         request.Payload.Value = ByteString.CopyFrom(0xFF);
         Assert.Equal(400u, gateway.Handle(request, omegaAccount).StatusCode);
+    }
+
+    [Fact]
+    public void TimedOmegaLicenseAndDowngradeWarningChangeAtTheSameDeadline()
+    {
+        const long accountId = 1000001;
+        TestClock clock = new(new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero));
+        using TestWorld world = new(clock: clock, liveWorld: true);
+        DateTimeOffset start = clock.GetUtcNow();
+        var gateway = world.Services.GetRequiredService<GatewayRequests>();
+        var request = new Request
+        {
+            Payload = Any.Pack(new UserLicense.Api.GetRequest { License = new() { LicenseType = "eve_clonestate_omega" } }),
+        };
+        UserLicenseNoticeCursor cursor = new();
+        Assert.Null(gateway.UserLicenseNotice(accountId, cursor));
+        DateTimeOffset expiry = start.AddDays(30);
+        SetExpiry(start, expiry);
+        var created = gateway.UserLicenseNotice(accountId, cursor)!.Payload.Unpack<UserLicense.Api.CreatedNotice>();
+        Assert.Equal("eve_clonestate_omega", created.Identifier.LicenseType);
+        Assert.Equal(expiry.UtcDateTime, created.License.ExpiryDate.ToDateTime());
+        Assert.Null(gateway.UserLicenseNotice(accountId, cursor));
+
+        clock.UtcNow = start.AddDays(1);
+        expiry = expiry.AddDays(30);
+        SetExpiry(clock.UtcNow, expiry);
+        var extension = gateway.UserLicenseNotice(accountId, cursor)!.Payload.Unpack<UserLicense.Api.ExpiryDateExtendedNotice>();
+        Assert.Equal(expiry.UtcDateTime, extension.License.ExpiryDate.ToDateTime());
+        using var scope = world.Services.CreateScope();
+        var router = scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
+        var pilot = world.Store.FindPilot(accountId)!;
+        using PilotCallContext context = new(
+            accountId,
+            pilot.Account,
+            [pilot],
+            _ => throw new InvalidOperationException(),
+            42,
+            SignedSettings.Empty
+        );
+
+        clock.UtcNow = expiry.AddTicks(-1);
+        var current = gateway.Handle(request, accountId);
+        Assert.Equal(200u, current.StatusCode);
+        var license = current.Payload.Unpack<UserLicense.Api.GetResponse>().License;
+        Assert.Equal(expiry.UtcDateTime, license.ExpiryDate.ToDateTime());
+        Assert.Equal(start.AddDays(1).UtcDateTime, license.LastModified.ToDateTime());
+        Assert.False(Downgraded());
+        Assert.Equal(AccountCloneGrade.Omega, world.Store.ReadAccount(accountId).CloneGrade);
+        Assert.Equal(404u, gateway.Handle(request, 1000002).StatusCode);
+
+        clock.UtcNow = expiry;
+        Assert.Equal(404u, gateway.Handle(request, accountId).StatusCode);
+        Assert.True(Downgraded());
+        Assert.Equal(AccountCloneGrade.Alpha, world.Store.ReadAccount(accountId).CloneGrade);
+        var expired = gateway.UserLicenseNotice(accountId, cursor)!.Payload.Unpack<UserLicense.Api.ExpiredNotice>();
+        Assert.Equal("eve_clonestate_omega", expired.Identifier.LicenseType);
+        Assert.Null(gateway.UserLicenseNotice(accountId, cursor));
+        Assert.IsType<PilotCallResult.Failure>(ReadDowngrade(new object?[] { 1000002L }));
+
+        SetExpiry(clock.UtcNow, expiry.AddDays(30));
+        var reactivated = gateway.UserLicenseNotice(accountId, cursor)!.Payload.Unpack<UserLicense.Api.ActivatedNotice>();
+        Assert.Equal(expiry.AddDays(30).UtcDateTime, reactivated.License.ExpiryDate.ToDateTime());
+        Assert.False(Downgraded());
+        Assert.Null(gateway.UserLicenseNotice(1000002, cursor));
+
+        void SetExpiry(DateTimeOffset changed, DateTimeOffset ending)
+        {
+            using var setup = new WorldActionScope(new(world.Path));
+            var account = setup.World.Set<Account>().Find(accountId)!;
+            account.CloneGrade = AccountCloneGrade.Alpha;
+            account.OmegaChangedAt = changed.UtcDateTime.ToFileTimeUtc();
+            account.OmegaExpiresAt = ending.UtcDateTime.ToFileTimeUtc();
+            setup.Commit();
+        }
+
+        PilotCallResult ReadDowngrade(object?[] arguments) =>
+            router.Call(context, "charUnboundMgr", "GetCharOmegaDowngradeStatus", arguments, _ => { });
+
+        bool Downgraded()
+        {
+            var result = Assert.IsType<PilotCallResult.Success>(ReadDowngrade([]));
+            return Assert.IsType<bool>(BlueMarshal.Decode(BlueMarshal.Encode(result.Reply.ToBlue())));
+        }
     }
 
     [Fact]

@@ -1,17 +1,12 @@
+using Eden.Gameplay.Characters;
 using Eden.Gameplay.Docking;
 using Eden.Infrastructure.Registration;
 
 namespace Eden.Protocol.PilotSessions;
 
 [Injectable]
-internal sealed class SubscriptionHandler : IPilotCallHandler
+internal sealed class SubscriptionHandler(AccountEntitlementMonitor? monitor = null) : IPilotCallHandler
 {
-    // Build 3662168 PLEXPanel treats zero as Alpha and a nonzero FILETIME as an
-    // Omega expiry. Eden's saved Omega grade does not expire. The last UTC calendar
-    // day is a stable presentation value, within native date formatting bounds;
-    // it is not a saved subscription deadline and never changes the clone grade.
-    private static readonly long s_permanentOmegaExpiry = new DateTime(9999, 12, 31, 0, 0, 0, DateTimeKind.Utc).ToFileTimeUtc();
-
     public PilotCallResult Call(
         PilotCallContext context,
         string service,
@@ -20,7 +15,10 @@ internal sealed class SubscriptionHandler : IPilotCallHandler
         Dictionary<string, object?>? keywords
     )
     {
-        if ((service, method) is not (("subscriptionMgr", "GetSubscriptionTime") or ("loginRewardFacilities", "get_my_clone_grade")))
+        if (
+            (service, method)
+            is not (("subscriptionMgr", "GetSubscriptionTime" or "GetCloneGrade") or ("loginRewardFacilities", "get_my_clone_grade"))
+        )
         {
             return PilotCallResult.Unsupported;
         }
@@ -28,10 +26,19 @@ internal sealed class SubscriptionHandler : IPilotCallHandler
         {
             return new PilotCallResult.Failure("Subscription information does not accept arguments.");
         }
-        if (service == "loginRewardFacilities")
+        var state =
+            monitor?.Read(context)
+            ?? new AccountEntitlementState(
+                context.Account.CloneGrade,
+                context.Account.CloneGrade == AccountCloneGrade.Omega,
+                0,
+                0,
+                new Dictionary<int, long>()
+            );
+        if (method == "GetSubscriptionTime")
         {
-            return (int)context.Account.CloneGrade;
+            return AccountEntitlementMonitor.SubscriptionTime(state);
         }
-        return context.Account.CloneGrade == AccountCloneGrade.Omega ? s_permanentOmegaExpiry : 0L;
+        return (int)state.CloneGrade;
     }
 }

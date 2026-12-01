@@ -255,6 +255,7 @@ internal sealed partial class CapsuleerIndustry
             pilot.PilotId,
             pilot.SystemId,
             IndustryMaterials.Calculate(batch.Recipe.Materials, batch.Runs),
+            now,
             ManufacturingCatalog.Security(catalog, pilot.SystemId)
         );
         if (!Fund(world, corporation, pilot.PilotId, charge.TotalCents, now))

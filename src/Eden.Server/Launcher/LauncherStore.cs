@@ -266,10 +266,7 @@ internal sealed partial class LauncherStore(WorldDatabase database, TimeProvider
             }
             credential.NormalizedName = normalized;
             credential.PasswordHash = passwordHash;
-            foreach (var session in world.Filter<SavedLauncherSession>(row => row.AccountId == account))
-            {
-                session.Revoked = true;
-            }
+            RevokeSessions(world, account);
             return true;
         });
     }

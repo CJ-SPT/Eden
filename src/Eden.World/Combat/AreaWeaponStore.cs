@@ -141,7 +141,7 @@ internal sealed partial class AreaWeaponStore(
         bool oscillator = effect == DogmaEffect.DoomsdayOscillator;
         if (module.Kind == AreaWeaponKind.BurstJammer)
         {
-            bool alpha = world.Set<Account>().Find(pilot.AccountId)!.CloneGrade == AccountCloneGrade.Alpha;
+            bool alpha = world.Set<Account>().Find(pilot.AccountId)!.GradeAt(now) == AccountCloneGrade.Alpha;
             SmartbombRules.CheckSafety(security, pilot.SafetyLevel, alpha);
         }
         else if (

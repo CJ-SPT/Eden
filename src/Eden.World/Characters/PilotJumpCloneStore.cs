@@ -68,7 +68,7 @@ internal sealed partial class PilotJumpCloneStore(
         return station;
     }
 
-    private static JumpCloneSkills Skills(WorldAction world, CatalogDbContext catalog, Pilot pilot)
+    private static JumpCloneSkills Skills(WorldAction world, CatalogDbContext catalog, Pilot pilot, long now)
     {
         if (
             !world
@@ -88,7 +88,7 @@ internal sealed partial class PilotJumpCloneStore(
             return new(0, 0, 0, 0);
         }
         var alpha =
-            pilot.Account.CloneGrade == AccountCloneGrade.Alpha
+            pilot.Account.GradeAt(now) == AccountCloneGrade.Alpha
                 ? catalog
                     .Require(CatalogData.Client.Clonegrades, pilot.RaceId.ToString(CultureInfo.InvariantCulture))
                     .Skills!.Value.ToDictionary(s => s.TypeID!.Value, s => s.Level!.Value)
@@ -109,7 +109,10 @@ internal sealed partial class PilotJumpCloneStore(
     public JumpCloneSkills ReadCloneSkills(long pilotId)
     {
         using CatalogDbContext catalog = new(database.CatalogPath);
-        return WorldActionScope.Inspect(database, world => Skills(world, catalog, Pilot(world, pilotId)));
+        return WorldActionScope.Inspect(
+            database,
+            world => Skills(world, catalog, Pilot(world, pilotId), clock.GetUtcNow().UtcDateTime.ToFileTimeUtc())
+        );
     }
 
     public JumpCloneSnapshot Read(long pilotId) =>
@@ -166,9 +169,9 @@ internal sealed partial class PilotJumpCloneStore(
         return WorldActionScope.Inspect(database, world => CurrentFacility(world, catalog, Pilot(world, pilotId), install: false).FeeCents);
     }
 
-    private static int? InstallLimit(WorldAction world, CatalogDbContext catalog, Pilot pilot)
+    private static int? InstallLimit(WorldAction world, CatalogDbContext catalog, Pilot pilot, long now)
     {
-        int capacity = Skills(world, catalog, pilot).Capacity;
+        int capacity = Skills(world, catalog, pilot, now).Capacity;
         return world.Filter<SavedJumpClone>(c => c.PilotId == pilot.Id && !c.Active).Count() >= capacity ? capacity : null;
     }
 
@@ -181,7 +184,7 @@ internal sealed partial class PilotJumpCloneStore(
             {
                 var pilot = Pilot(world, pilotId);
                 _ = CurrentFacility(world, catalog, pilot, install: true);
-                return InstallLimit(world, catalog, pilot);
+                return InstallLimit(world, catalog, pilot, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
             }
         );
     }
@@ -239,7 +242,7 @@ internal sealed partial class PilotJumpCloneStore(
         }
         long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
         var station = CurrentFacility(world, catalog, pilot, install: true, settleAt: now);
-        if (InstallLimit(world, catalog, pilot) is not null)
+        if (InstallLimit(world, catalog, pilot, now) is not null)
         {
             throw new InvalidDataException("Your trained Infomorph skills and account status do not allow another jump clone.");
         }
@@ -353,7 +356,7 @@ internal sealed partial class PilotJumpCloneStore(
             JumpCloneRules.CheckLocation(destination.SystemId, destination.RegionId);
         }
         var timer = world.Set<SavedJumpCloneTimer>().Find(pilotId);
-        JumpCloneRules.CheckTimer(sameStation, timer?.Time, Skills(world, catalog, pilot), now);
+        JumpCloneRules.CheckTimer(sameStation, timer?.Time, Skills(world, catalog, pilot, now), now);
         var payment = Pay(world, pilot, source, JumpClonePaymentKind.Activation, quotedCents, now);
         var type =
             (

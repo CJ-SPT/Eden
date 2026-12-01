@@ -67,7 +67,7 @@ internal static partial class ConcordPersistence
             new(
                 CrimewatchPersistence.Security(catalog, npc.SystemId),
                 pilot.SafetyLevel,
-                world.Set<Account>().Find(pilot.AccountId)!.CloneGrade == AccountCloneGrade.Alpha,
+                world.Set<Account>().Find(pilot.AccountId)!.GradeAt(now) == AccountCloneGrade.Alpha,
                 false,
                 CrimewatchFlag.None,
                 false,

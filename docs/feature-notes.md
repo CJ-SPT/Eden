@@ -65,6 +65,17 @@ The linked protocol records contain scope, source revisions and validation for i
 
 The separate [Avalonia desktop launcher](https://github.com/CJ-SPT/Eden-Launcher) supports account registration and local/remote launching through API v1. New standard and developer accounts receive Omega clone status by default. See [launcher hosting](launcher.md) for server configuration, existing account passwords and developer invitations. The default launcher API address is `http://127.0.0.1:26002`.
 
+The launcher API lets signed-in players inspect their account, change their password, list launcher sessions, and sign out
+selected sessions or every session. Revocation covers access tokens, refresh tokens and unused game tickets.
+[Account management API](launcher.md#account-management-api)
+
+Docked pilots can save cosmetic and portrait edits. A body resculpt certificate unlocks a full appearance save.
+Appearance edits persist across reconnects and checkpoints. The in-game New Eden Store accepts vault PLEX for timed Omega,
+additional character training certificates and body resculpt certificates. Omega and paid training slots observe their saved deadlines.
+[Character appearance](protocol/characters.md#post-creation-character-appearance) ·
+[In-game account offers](protocol/characters.md#in-game-new-eden-store-account-offers) ·
+[Timed Omega and Multiple Character Training](protocol/characters.md#timed-omega-and-multiple-character-training)
+
 The native localization QA settings update now accepts its boolean flag before and after character selection and keeps it for the connection. See the [localization compatibility notes](protocol/compatibility.md#localization-qa-wrap-compatibility-november-5-2026).
 
 Eden uses the client's language preference at login and accepts changes from the native Language settings.
@@ -87,7 +98,8 @@ All **25 published learning implants**, catalog-supported hardwirings and implan
 Unallocated skill points now persist and can be applied through native individual-skill, selected-level and queue workflows. All **59** fixed SP reward types from the pinned client can be issued through the redeem queue and credited once to an owned pilot, without creating inventory. Previews preserve saved state; application retains elapsed training, enforces Alpha skill limits, and refreshes the queue and fitted-ship brain. Unallocated points count toward Alpha passive-training limits. Native rendering remains unverified. See the [skill point notes](protocol/characters.md#persistent-unallocated-skill-points).
 
 The account redeem queue supports administrator-issued inventory, fixed SP, currency, and Expert System rewards.
-Claiming an Expert System activates it directly on the recipient. Grants have optional expiry and survive restarts.
+Claiming an Expert System activates it directly on the recipient. Soulbound Multiple Pilot Training certificates open
+the account's training-slot dialog. Grants have optional expiry and survive restarts.
 Physical rewards support fixed stations and home-station delivery. Grant references prevent duplicate issuance, queue
 updates reach connected accounts, and the queue supports trash and reversal of intact redeemed stacks. Other activation
 rewards and blueprint metadata remain pending. [Redemption administration](development-client.md#issuing-account-redeem-rewards) ·

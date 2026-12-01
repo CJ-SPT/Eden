@@ -54,7 +54,8 @@ internal sealed partial class CapsuleerIndustry
         DockedPilot pilot,
         ReplacementPart[] missing,
         decimal budget,
-        CapsuleerOrganization organization
+        CapsuleerOrganization organization,
+        long now
     )
     {
         long id = pilot.PilotId;
@@ -90,7 +91,7 @@ internal sealed partial class CapsuleerIndustry
                 continue;
             }
             var baseMaterials = IndustryMaterials.Calculate(recipe.Materials, 1);
-            var charge = EconomicStore.Manufacturing(world, id, pilot.SystemId, baseMaterials, security);
+            var charge = EconomicStore.Manufacturing(world, id, pilot.SystemId, baseMaterials, now, security);
             if (charge.TotalCents > budget)
             {
                 continue;

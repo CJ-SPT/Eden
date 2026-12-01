@@ -66,7 +66,7 @@ internal sealed class SpaceLootRights(WorldDatabase database) : ISpaceLootRights
             false,
             CrimewatchPersistence.Security(catalog, system),
             pilot.SafetyLevel,
-            world.Set<Account>().Find(pilot.AccountId)!.CloneGrade == AccountCloneGrade.Alpha
+            world.Set<Account>().Find(pilot.AccountId)!.GradeAt(now) == AccountCloneGrade.Alpha
         );
 
     internal static void RecordTheft(WorldAction world, Pilot pilot, int system, long now)

@@ -2,6 +2,7 @@ using Eden.Data.Catalog;
 using Eden.Data.World.Characters;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Redemption;
+using Eden.Gameplay.Characters;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Redemption;
 using Eden.Gameplay.Skills;
@@ -61,7 +62,13 @@ internal sealed class AccountRedemptionStore(WorldDatabase database, TimeProvide
         }
         bool expert = ActivatesExpertSystem(catalog, grant.TypeId);
         CheckType(catalog, grant.TypeId, expert);
-        if ((SkillPointRewards.Amount(grant.TypeId) > 0 || CurrencyRewardRules.Kind(grant.TypeId).HasValue) && grant.StationId.HasValue)
+        if (
+            (
+                SkillPointRewards.Amount(grant.TypeId) > 0
+                || CurrencyRewardRules.Kind(grant.TypeId).HasValue
+                || grant.TypeId == AccountEntitlementRules.AccountBoundTrainingCertificateType
+            ) && grant.StationId.HasValue
+        )
         {
             throw new InvalidDataException("Automatic rewards have no fixed station.");
         }
@@ -161,6 +168,11 @@ internal sealed class AccountRedemptionStore(WorldDatabase database, TimeProvide
                 continue;
             }
             long reward = SkillPointRewards.Amount(token.TypeId);
+            if (token.TypeId == AccountEntitlementRules.AccountBoundTrainingCertificateType)
+            {
+                errors.Add(new(token.Id, token.TypeId, "Activate this certificate through Multiple Character Training."));
+                continue;
+            }
             if (CurrencyRewardRules.Kind(token.TypeId) is { } currency)
             {
                 CheckType(catalog, token.TypeId);
@@ -381,11 +393,23 @@ internal sealed class AccountRedemptionStore(WorldDatabase database, TimeProvide
     private static void CheckType(CatalogDbContext catalog, int id, bool expert = false)
     {
         var type = catalog.FittingType(id);
-        if (type is not null && (expert || SkillPointRewards.Amount(id) > 0 || CurrencyRewardRules.Kind(id).HasValue))
+        if (
+            type is not null
+            && (
+                expert
+                || SkillPointRewards.Amount(id) > 0
+                || CurrencyRewardRules.Kind(id).HasValue
+                || id == AccountEntitlementRules.AccountBoundTrainingCertificateType
+            )
+        )
         {
             return;
         }
-        if (type is null || !RedemptionRules.Deliverable((InventoryCategory)type.CategoryId))
+        if (
+            type is null
+            || !RedemptionRules.Deliverable((InventoryCategory)type.CategoryId)
+                && id is not (AccountEntitlementRules.CharacterResculptCertificateType or AccountEntitlementRules.TrainingCertificateType)
+        )
         {
             throw new InvalidDataException("This reward requires a redemption mechanic that is not implemented yet.");
         }

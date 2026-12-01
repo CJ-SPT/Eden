@@ -20,7 +20,7 @@ internal static partial class AssistancePersistence
             new(
                 CrimewatchPersistence.Security(catalog, system),
                 source.SafetyLevel,
-                world.Set<Account>().Find(source.AccountId)!.CloneGrade == AccountCloneGrade.Alpha,
+                world.Set<Account>().Find(source.AccountId)!.GradeAt(now) == AccountCloneGrade.Alpha,
                 timers.Flag(now),
                 (world.Set<SavedSecurityStatus>().Find(target.Id)?.Value ?? 0) <= CrimewatchRules.OutlawSecurity,
                 world.Set<SavedEngagement>().Any(e => (e.LowerPilotId == target.Id || e.HigherPilotId == target.Id) && e.ExpiresAt > now),

@@ -57,12 +57,13 @@ internal sealed partial class PilotMissionStore
         CatalogDbContext catalog,
         Pilot pilot,
         CatalogAgent agent,
-        SavedMission row
+        SavedMission row,
+        long now
     ) =>
         ResearchMissionCatalog.IsResearch(row.MissionId)
         && row.ClosedAt is null
         && FindResearchProject(world, pilot.Id, agent.Id) is { } project
-            ? ResearchRate(world, catalog, pilot, agent, project)
+            ? ResearchRate(world, catalog, pilot, agent, project, now)
             : null;
 
     private static double PayResearchMission(
@@ -89,7 +90,7 @@ internal sealed partial class PilotMissionStore
             mission.SystemId,
             standings
         );
-        project.PointsPerDay = ResearchRate(world, catalog, pilot, agent, project);
+        project.PointsPerDay = ResearchRate(world, catalog, pilot, agent, project, now);
         return settled.PointsPerDay;
     }
 

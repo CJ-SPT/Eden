@@ -45,7 +45,7 @@ internal static partial class CrimewatchPersistence
             new(
                 security,
                 source.SafetyLevel,
-                world.Set<Account>().Find(source.AccountId)!.CloneGrade == AccountCloneGrade.Alpha,
+                world.Set<Account>().Find(source.AccountId)!.GradeAt(now) == AccountCloneGrade.Alpha,
                 catalog.RequireItem(victim.ActiveShip.TypeId).GroupId == FleetDefinitions.CapsuleGroup,
                 target.Flag(now),
                 (world.Set<SavedSecurityStatus>().Find(victim.Id)?.Value ?? 0) <= CrimewatchRules.OutlawSecurity,

@@ -76,12 +76,13 @@ internal sealed partial class PilotMarketStore
             throw new InvalidDataException("The market order changed. Refresh before modifying it.");
         }
         PersonalMarketRules.Validate(order.Remaining, request.PriceCents, order.DurationDays);
-        if (Now < checked(order.Modified + TimeSpan.FromSeconds(PersonalMarketRules.ModificationSeconds).Ticks))
+        long now = Now;
+        if (now < checked(order.Modified + TimeSpan.FromSeconds(PersonalMarketRules.ModificationSeconds).Ticks))
         {
             throw new InvalidDataException("Wait five minutes before modifying this order.");
         }
         var station = Station(catalog, order.StationId);
-        RequireRemoteTradeRange(world, catalog, Pilot(world, pilotId), station, MarketSkill.Daytrading);
+        RequireRemoteTradeRange(world, catalog, Pilot(world, pilotId), station, MarketSkill.Daytrading, now);
         Seed(world, catalog, station, order.TypeId);
         Payment(
             world,
@@ -103,7 +104,7 @@ internal sealed partial class PilotMarketStore
             order.EscrowCents = escrow;
         }
         order.PriceCents = request.PriceCents;
-        order.Modified = Now;
+        order.Modified = now;
         // Reset price/time priority but preserve the original expiration deadline.
         // Issued remains the original client expiration anchor; Modified owns matching priority.
         List<InventoryChange> changes = [];

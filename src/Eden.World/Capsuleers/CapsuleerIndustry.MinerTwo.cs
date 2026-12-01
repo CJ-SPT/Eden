@@ -253,7 +253,7 @@ internal sealed partial class CapsuleerIndustry
             }
             foreach (var (type, quantityMissing) in missing.Where(part => manufacturingMaterials.ContainsKey(part.Key)))
             {
-                if (ProduceFactoryComponent(world, catalog, operatorPilot, corporation, hangar, type, quantityMissing) is bool changed)
+                if (ProduceFactoryComponent(world, catalog, operatorPilot, corporation, hangar, type, quantityMissing, now) is bool changed)
                 {
                     return changed;
                 }
@@ -294,6 +294,7 @@ internal sealed partial class CapsuleerIndustry
                 pilot,
                 system,
                 IndustryMaterials.Calculate(recipe.Manufacturing.Materials, runs),
+                now,
                 ManufacturingCatalog.Security(catalog, system)
             )
             .TotalCents;
@@ -380,7 +381,7 @@ internal sealed partial class CapsuleerIndustry
 
         long ScienceFee(IndustryActivity step, int result) =>
             PilotIndustryStore
-                .ScienceCharge(world, catalog, pilot, system, Rules.Original, result, step, IndustryDefinitions.ScienceCostPercentage)
+                .ScienceCharge(world, catalog, pilot, system, Rules.Original, result, step, now, IndustryDefinitions.ScienceCostPercentage)
                 .TotalCents;
 
         void AddRequired(IReadOnlyDictionary<int, int> materials)

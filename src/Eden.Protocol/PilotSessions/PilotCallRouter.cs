@@ -48,6 +48,7 @@ internal sealed class PilotCallContext(
     public AccountProfile Account { get; } = account;
     public IReadOnlyList<DockedPilot> Roster { get; set; } = roster;
     public FlightSession? ActiveFlight { get; private set; }
+    internal int? PendingResculptGender { get; set; }
     private SafeLogoffCountdown? _safeLogoff;
     private (long PilotId, int SystemId, IReadOnlyDictionary<long, CombatProbeScanResult> Contacts)? _combatProbeContacts;
     internal SafeLogoffCountdown? SafeLogoff
@@ -91,6 +92,7 @@ internal sealed class PilotCallContext(
         _combatProbeContacts = null;
         ReportedSkillTypes.Clear();
         ObserveExpertSystems(null);
+        PendingResculptGender = null;
         DestroyedShip = null;
         ActiveFlight = startFlight(pilot);
     }
@@ -146,6 +148,7 @@ internal sealed class PilotCallContext(
         ReleaseStructureControl();
         ActiveFlight?.Dispose();
         ActiveFlight = null;
+        PendingResculptGender = null;
         SafeLogoff = null;
         DestroyedShip = null;
         NextSkillCompletion = null;

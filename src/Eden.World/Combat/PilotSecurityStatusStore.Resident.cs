@@ -87,7 +87,7 @@ internal sealed partial class PilotSecurityStatusStore
         if (level > 0)
         {
             var account = world.Set<Account>().Find(pilot.AccountId)!;
-            if (account.CloneGrade == AccountCloneGrade.Alpha)
+            if (account.GradeAt(now) == AccountCloneGrade.Alpha)
             {
                 var alpha = catalog.Require(CatalogData.Client.Clonegrades, pilot.RaceId.ToString(CultureInfo.InvariantCulture));
                 int cap = checked((int)(alpha.Skills?.SingleOrDefault(s => s.TypeID == (int)SecuritySkill.FastTalk)?.Level ?? 0));

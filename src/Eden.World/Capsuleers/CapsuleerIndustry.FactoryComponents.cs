@@ -22,6 +22,7 @@ internal sealed partial class CapsuleerIndustry
         OwnedItem[] hangar,
         int product,
         int shortage,
+        long now,
         SavedCorporation? reprocessingSponsor = null
     )
     {
@@ -74,7 +75,7 @@ internal sealed partial class CapsuleerIndustry
             {
                 continue;
             }
-            var charge = EconomicStore.Manufacturing(world, pilot, factory.SystemId, baseMaterials, security);
+            var charge = EconomicStore.Manufacturing(world, pilot, factory.SystemId, baseMaterials, now, security);
             if ((decimal)charge.TotalCents + (original?.LimitPriceCents ?? 0) > corporation.BalanceCents)
             {
                 continue;

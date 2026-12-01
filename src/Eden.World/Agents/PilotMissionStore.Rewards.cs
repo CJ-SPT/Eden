@@ -103,9 +103,9 @@ internal sealed partial class PilotMissionStore
         var reward = MissionRules.Reward(
             level,
             profile.Definition.Difficulty,
-            Skill(world, catalog, pilot, MissionSocialSkill.Negotiation),
-            Skill(world, catalog, pilot, skill),
-            Skill(world, catalog, pilot, MissionSocialSkill.Social),
+            Skill(world, catalog, pilot, MissionSocialSkill.Negotiation, now),
+            Skill(world, catalog, pilot, skill, now),
+            Skill(world, catalog, pilot, MissionSocialSkill.Social, now),
             storyline
         );
         reward = WorldTuningRules.Mission(reward, world.Settings.Rewards);
@@ -119,7 +119,7 @@ internal sealed partial class PilotMissionStore
         }
         if (epic)
         {
-            int social = Skill(world, catalog, pilot, MissionSocialSkill.Social);
+            int social = Skill(world, catalog, pilot, MissionSocialSkill.Social, now);
             double fraction = (profile.ArcStandings?.Values.Sum() ?? 0) / 100 * (1 + social * 0.05);
             reward = reward with { IskCents = profile.ArcIsk, LoyaltyPoints = 0, FactionFraction = fraction };
         }

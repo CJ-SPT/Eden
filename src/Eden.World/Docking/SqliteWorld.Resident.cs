@@ -286,7 +286,7 @@ public sealed partial class SqliteWorld
                 pilot.Id,
                 pilot.Name,
                 pilot.CorporationId,
-                new(pilot.Account.UserName, pilot.Account.CreatedAt, pilot.Account.CloneGrade),
+                ReadAccountProfile(pilot.Account),
                 new(pilot.RaceId, pilot.BloodlineId, pilot.GenderId, pilot.AncestryId, pilot.SchoolId, pilot.CreatedAt),
                 CorporationRoles: corporationAccess.Roles.At(
                     ship.Position is null ? ship.DockedLocationId : null,

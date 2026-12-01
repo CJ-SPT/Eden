@@ -197,7 +197,7 @@ internal sealed partial class CapsuleerIndustry
                 return null;
             }
             long fee = EconomicStore
-                .Manufacturing(world, pilot, operatorPilot.SystemId, IndustryMaterials.Calculate(recipe.Materials, runs), security)
+                .Manufacturing(world, pilot, operatorPilot.SystemId, IndustryMaterials.Calculate(recipe.Materials, runs), now, security)
                 .TotalCents;
             decimal cash = fee + purchases.Sum(purchase => (decimal)purchase.LimitPriceCents * purchase.Quantity);
             decimal owned = materials.Sum(entry =>

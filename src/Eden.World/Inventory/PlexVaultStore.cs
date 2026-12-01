@@ -116,7 +116,7 @@ internal sealed class PlexVaultStore(WorldDatabase database, TimeProvider clock)
 
     private long Now => clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
 
-    internal static void Record(
+    internal static long Record(
         EconomyTransaction world,
         Pilot pilot,
         long balance,
@@ -125,19 +125,21 @@ internal sealed class PlexVaultStore(WorldDatabase database, TimeProvider clock)
         long now,
         long? otherPilotId = null
     ) =>
-        world.Add(
-            new SavedPlexVaultEntry
-            {
-                Id = world.Next(PlexVaultSchema.HistoryTable),
-                AccountId = pilot.AccountId,
-                PilotId = pilot.Id,
-                Kind = kind,
-                Amount = amount,
-                Balance = balance,
-                Time = now,
-                CounterpartyPilotId = otherPilotId,
-            }
-        );
+        world
+            .Add(
+                new SavedPlexVaultEntry
+                {
+                    Id = world.Next(PlexVaultSchema.HistoryTable),
+                    AccountId = pilot.AccountId,
+                    PilotId = pilot.Id,
+                    Kind = kind,
+                    Amount = amount,
+                    Balance = balance,
+                    Time = now,
+                    CounterpartyPilotId = otherPilotId,
+                }
+            )
+            .Entity.Id;
 
     private LiveWorld Resident() => LiveWorld.Find(database.Path) ?? throw new InvalidOperationException("A resident world is required.");
 }

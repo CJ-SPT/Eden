@@ -82,7 +82,7 @@ internal sealed partial class CapsuleerIndustry
             {
                 var agent = supplier.Agent;
                 int station = agent.StationId!.Value;
-                if (!reachable.Contains(agent.SystemId!.Value) || !PilotMissionStore.HasResearchAccess(world, catalog, pilot, agent))
+                if (!reachable.Contains(agent.SystemId!.Value) || !PilotMissionStore.HasResearchAccess(world, catalog, pilot, agent, now))
                 {
                     continue;
                 }
@@ -149,7 +149,7 @@ internal sealed partial class CapsuleerIndustry
             .FirstOrDefault(entry => entry.Agent.Id == source.AgentId && entry.Field.SkillId == source.SkillId);
         var shortage = shortages.FirstOrDefault(line => line.Need.TypeId == source.DatacoreTypeId);
         var pilot = world.Pilots.Find(courier.PilotId)!;
-        if (supplier is null || shortage is null || !PilotMissionStore.HasResearchAccess(world, catalog, pilot, supplier.Agent))
+        if (supplier is null || shortage is null || !PilotMissionStore.HasResearchAccess(world, catalog, pilot, supplier.Agent, now))
         {
             return null;
         }

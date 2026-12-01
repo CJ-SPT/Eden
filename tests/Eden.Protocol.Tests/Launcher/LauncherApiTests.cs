@@ -8,6 +8,7 @@ using Eden.Gameplay.Docking;
 using Eden.Protocol.Tests.Administration;
 using Eden.Server.Authentication;
 using Eden.Server.Launcher;
+using Eden.World.Runtime;
 using Eden.World.Storage;
 
 namespace Eden.Protocol.Tests.Launcher;
@@ -144,6 +145,90 @@ public sealed class LauncherApiTests
             response.EnsureSuccessStatusCode();
             return (await response.Content.ReadFromJsonAsync<LaunchReply>())!;
         }
+    }
+
+    [Fact]
+    public async Task AuthenticatedAccountManagementScopesSessionsAndPersistsPasswordChanges()
+    {
+        const string password = "original password";
+        const string replacement = "new password";
+        TestClock clock = new();
+        using TestWorld world = new(clock: clock, liveWorld: true);
+        WorldDatabase database = new(world.Path);
+        LauncherStore store = new(database, clock);
+        store.SetPassword("Eden", password);
+        store.SetPassword("Eden Wing", password);
+        var primary = store.SignIn(new("Eden", password, true));
+        var other = store.SignIn(new("Eden", password, true));
+        var foreign = store.SignIn(new("Eden Wing", password, true));
+        var foreignId = Assert.Single(store.ListSessions(foreign.AccessToken)).Id;
+        var otherTicket = await store.IssueTicketAsync(other.AccessToken);
+        LauncherOptions options = new() { ApiPort = AvailablePort() };
+        using var identity = new DevelopmentIdentity(clock, store, options);
+        await using var api = LauncherApi.Create(options, store, identity);
+        await api.StartAsync();
+        using HttpClient client = new() { BaseAddress = new Uri($"http://127.0.0.1:{options.ApiPort}/api/v1/") };
+
+        using var anonymous = await client.GetAsync("accounts/current");
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", primary.AccessToken);
+        var account = await client.GetFromJsonAsync<AccountDetailsReply>("accounts/current");
+        long createdAt = DateTimeOffset.FromFileTime(world.Store.ReadAccount(primary.AccountId).CreatedAt).ToUnixTimeSeconds();
+        Assert.Equal(new(primary.AccountId, "Eden", createdAt, false), account);
+
+        var sessions = (await client.GetFromJsonAsync<LauncherSessionReply[]>("sessions"))!;
+        Assert.Collection(
+            sessions,
+            session =>
+            {
+                Assert.True(session.Current);
+                Assert.Equal(primary.ExpiresAt, session.AccessExpiresAt);
+            },
+            session => Assert.False(session.Current)
+        );
+        Assert.DoesNotContain(sessions, session => session.Id == foreignId);
+        using var crossAccount = await client.DeleteAsync($"sessions/{foreignId}");
+        Assert.Equal(HttpStatusCode.NotFound, crossAccount.StatusCode);
+        using var revoked = await client.DeleteAsync($"sessions/{sessions[1].Id}");
+        Assert.Equal(HttpStatusCode.NoContent, revoked.StatusCode);
+        Assert.Null(await store.ConsumeTicketAsync(otherTicket.Ticket));
+        Assert.Throws<LauncherException>(() => store.Refresh(other.RefreshToken!));
+
+        using var wrong = await client.PutAsJsonAsync(
+            "accounts/current/password",
+            new ChangePasswordRequest("wrong password", replacement)
+        );
+        Assert.Equal(HttpStatusCode.Unauthorized, wrong.StatusCode);
+        using var invalid = await client.PutAsJsonAsync("accounts/current/password", new ChangePasswordRequest(password, "short"));
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        var sibling = store.SignIn(new("Eden", password, true));
+        var ticket = await store.IssueTicketAsync(sibling.AccessToken);
+        using var changed = await client.PutAsJsonAsync("accounts/current/password", new ChangePasswordRequest(password, replacement));
+        Assert.Equal(HttpStatusCode.NoContent, changed.StatusCode);
+        Assert.Equal("no-store", changed.Headers.CacheControl?.ToString());
+        Assert.Null(await store.ConsumeTicketAsync(ticket.Ticket));
+        using var signedOut = await client.GetAsync("accounts/current");
+        Assert.Equal(HttpStatusCode.Unauthorized, signedOut.StatusCode);
+        Assert.Throws<LauncherException>(() => store.Refresh(sibling.RefreshToken!));
+        Assert.Throws<LauncherException>(() => store.SignIn(new("Eden", password, false)));
+        Assert.Equal(foreign.AccountId, store.ReadAccount(foreign.AccessToken).AccountId);
+
+        var newSession = store.SignIn(new("Eden", replacement, true));
+        var newSibling = store.SignIn(new("Eden", replacement, true));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", newSession.AccessToken);
+        using var all = await client.DeleteAsync("sessions");
+        Assert.Equal(HttpStatusCode.NoContent, all.StatusCode);
+        await api.StopAsync();
+
+        world.Services.Dispose();
+        Assert.Null(LiveWorld.Find(database.Path));
+        var reopenedWorld = WorldInitialization.Open(database);
+        LauncherStore reopened = new(database, clock);
+        Assert.Single(reopenedWorld.ListPilots(primary.AccountId));
+        Assert.Throws<LauncherException>(() => reopened.Refresh(newSession.RefreshToken!));
+        Assert.Throws<LauncherException>(() => reopened.Refresh(newSibling.RefreshToken!));
+        Assert.Equal(primary.AccountId, reopened.SignIn(new("Eden", replacement, false)).AccountId);
+        Assert.Equal(foreign.AccountId, reopened.Refresh(foreign.RefreshToken!).AccountId);
     }
 
     [Fact]

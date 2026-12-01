@@ -164,7 +164,15 @@ internal static class TestCatalog
             INSERT INTO Region(Id,Name) VALUES (10000002,'The Forge');
             INSERT INTO Constellation(Id,RegionId,Name) VALUES (20000020,10000002,'Kimotoro');
             INSERT INTO SolarSystem(Id,ConstellationId,Name) VALUES (30000142,20000020,'Jita');
-            INSERT INTO ItemCategory(Id,Name) VALUES (6,'Ship'),(3,'Station');
+            INSERT INTO ItemCategory(Id,Name) VALUES (5,'Accessories'),(6,'Ship'),(3,'Station');
+            INSERT INTO ItemGroup(Id,Name,CategoryId) VALUES (1301,'Services',5);
+            INSERT INTO ItemType(Id,Name,GroupId) VALUES
+                (34132,'Pilot''s Body Resculpt Certificate',1301),
+                (34133,'Multiple Pilot Training Certificate',1301),
+                (63188,'Multiple Pilot Training',1301);
+            INSERT INTO SourceRecord VALUES ('client/types','34132','{{"volume":0.01,"published":1}}'),
+                ('client/types','34133','{{"volume":0.01,"published":1}}'),
+                ('client/types','63188','{{"volume":0.01,"published":0}}');
             INSERT INTO ItemCategory(Id,Name) VALUES (7,'Module');
             INSERT INTO ItemGroup(Id,Name,CategoryId) VALUES (54,'Mining Laser',7);
             INSERT INTO ItemType(Id,Name,GroupId) VALUES (3651,'Civilian Miner',54);

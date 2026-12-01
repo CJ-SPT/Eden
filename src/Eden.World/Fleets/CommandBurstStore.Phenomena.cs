@@ -80,7 +80,7 @@ internal sealed partial class CommandBurstStore
             throw new InvalidDataException("Use an online Phenomena Generator on its compatible Titan in space.");
         }
         world.RequireUncloaked(shipId);
-        if (world.Set<Account>().Find(source.AccountId)?.CloneGrade != AccountCloneGrade.Omega)
+        if (world.Set<Account>().Find(source.AccountId)?.GradeAt(now) != AccountCloneGrade.Omega)
         {
             throw new InvalidDataException("Phenomena Generators require an Omega clone.");
         }

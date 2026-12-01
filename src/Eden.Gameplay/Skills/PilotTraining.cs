@@ -56,7 +56,11 @@ public sealed record TrainingEntry(TrainingTarget Target, long StartPoints, long
 
 public sealed record TrainingEvent(long Time, int TypeId, long Points, int EventId);
 
-public sealed record TrainingState(IReadOnlyList<TrainingEntry> Queue, IReadOnlyList<int> ChangedSkills);
+public sealed record TrainingState(IReadOnlyList<TrainingEntry> Queue, IReadOnlyList<int> ChangedSkills)
+{
+    public long? EntitlementDeadline { get; init; }
+    public bool EntitlementPaused { get; init; }
+}
 
 public interface IPilotTraining
 {

@@ -17,6 +17,7 @@ internal static class PlexVaultLogRequests
     // Build 3662168 UI/PlexVault/Logs categories and summaries. The client resolves the character parameter.
     private const uint Inventory = 1021278;
     private const uint Trading = 1021780;
+    private const uint NewEdenStore = 1021275;
     private const uint Deposited = 1021300;
     private const uint Withdrawn = 1021301;
     private const uint SentInTrade = 1021857;
@@ -71,6 +72,7 @@ internal static class PlexVaultLogRequests
                 PlexVaultTransferKind.Deposit => Deposited,
                 PlexVaultTransferKind.TradeSent => SentInTrade,
                 PlexVaultTransferKind.TradeReceived => ReceivedInTrade,
+                PlexVaultTransferKind.EntitlementPurchase => NewEdenStore,
                 _ => Withdrawn,
             }
         );
@@ -81,7 +83,8 @@ internal static class PlexVaultLogRequests
             summary.Parameters.Add(new Parameter { Key = "otherCharacterID", Integer = other.Sequential });
         }
         InvoiceAttributes invoice = new() { Category = Label(Category(row)), SummaryMessage = summary };
-        bool fromActor = row.Kind is PlexVaultTransferKind.Deposit or PlexVaultTransferKind.TradeSent;
+        bool fromActor =
+            row.Kind is PlexVaultTransferKind.Deposit or PlexVaultTransferKind.TradeSent or PlexVaultTransferKind.EntitlementPurchase;
         if ((fromActor ? actor : other) is { } source)
         {
             invoice.SourceCharacter = source;
@@ -137,9 +140,12 @@ internal static class PlexVaultLogRequests
     }
 
     private static uint Category(PlexVaultEntry row) =>
-        row.Kind is PlexVaultTransferKind.MarketWithdrawal or PlexVaultTransferKind.TradeSent or PlexVaultTransferKind.TradeReceived
-            ? Trading
-            : Inventory;
+        row.Kind switch
+        {
+            PlexVaultTransferKind.MarketWithdrawal or PlexVaultTransferKind.TradeSent or PlexVaultTransferKind.TradeReceived => Trading,
+            PlexVaultTransferKind.EntitlementPurchase => NewEdenStore,
+            _ => Inventory,
+        };
 
     private static FormattedMessage Label(uint id) => new() { Identifier = new() { Sequential = id } };
 

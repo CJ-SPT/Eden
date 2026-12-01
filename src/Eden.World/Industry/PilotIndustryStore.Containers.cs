@@ -18,7 +18,7 @@ internal sealed partial class PilotIndustryStore
             database,
             world =>
             {
-                var station = JobStation(world, catalog, pilotId, stationId, activity);
+                var station = JobStation(world, catalog, pilotId, stationId, Now, activity);
                 List<IndustryInventoryLocation> locations =
                 [
                     new(stationId, station.TypeId, pilotId, (int)InventoryFlag.Hangar, station.SolarSystemId),

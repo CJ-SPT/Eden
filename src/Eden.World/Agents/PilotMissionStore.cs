@@ -46,19 +46,13 @@ internal sealed partial class PilotMissionStore(
         world.Pilots.Include(p => p.Account).Include(p => p.ActiveShip).ThenInclude(s => s.Position).SingleOrDefault(p => p.Id == id)
         ?? throw new InvalidDataException("Unknown mission pilot.");
 
-    private static int Skill(WorldDbContext world, CatalogDbContext catalog, Pilot pilot, MissionSocialSkill skill) =>
-        Skill(world, catalog, pilot, (int)skill);
+    private static int Skill(WorldAction world, CatalogDbContext catalog, Pilot pilot, MissionSocialSkill skill, long now) =>
+        Skill(world, catalog, pilot, (int)skill, now);
 
-    private static int Skill(WorldDbContext world, CatalogDbContext catalog, Pilot pilot, int skill) =>
-        Skill(new SqlWorldAction(world), catalog, pilot, skill);
-
-    private static int Skill(WorldAction world, CatalogDbContext catalog, Pilot pilot, MissionSocialSkill skill) =>
-        Skill(world, catalog, pilot, (int)skill);
-
-    private static int Skill(WorldAction world, CatalogDbContext catalog, Pilot pilot, int skill)
+    private static int Skill(WorldAction world, CatalogDbContext catalog, Pilot pilot, int skill, long now)
     {
         int level = PilotSkillReader.Level(world, catalog, pilot.Id, skill);
-        if (pilot.Account.CloneGrade == AccountCloneGrade.Alpha)
+        if (pilot.Account.GradeAt(now) == AccountCloneGrade.Alpha)
         {
             var alpha = catalog.Read(
                 CatalogData.Client.Clonegrades,
@@ -87,7 +81,7 @@ internal sealed partial class PilotMissionStore(
         {
             using WorldDbContext world = new(database.Path);
             using CatalogDbContext catalog = new(database.CatalogPath);
-            return Access(world, catalog, Pilot(world, pilotId), Agent(agentId));
+            return Access(new SqlWorldAction(world), catalog, Pilot(world, pilotId), Agent(agentId), Now);
         }
     }
 
@@ -185,10 +179,7 @@ internal sealed partial class PilotMissionStore(
         );
     }
 
-    private static AgentAccess Access(WorldDbContext world, CatalogDbContext catalog, Pilot pilot, CatalogAgent agent) =>
-        Access(new SqlWorldAction(world), catalog, pilot, agent);
-
-    private static AgentAccess Access(WorldAction world, CatalogDbContext catalog, Pilot pilot, CatalogAgent agent, long now = 0)
+    private static AgentAccess Access(WorldAction world, CatalogDbContext catalog, Pilot pilot, CatalogAgent agent, long now)
     {
         if (agent.Type == AgentType.Heraldry)
         {
@@ -244,9 +235,10 @@ internal sealed partial class PilotMissionStore(
                 or AgentStandingFaction.Triglavian
                 or AgentStandingFaction.Edencom
             );
-        int connections = Skill(world, catalog, pilot, MissionSocialSkill.Connections);
-        int diplomacy = Skill(world, catalog, pilot, MissionSocialSkill.Diplomacy);
-        int criminal = Skill(world, catalog, pilot, MissionSocialSkill.CriminalConnections);
+        int connections = Skill(world, catalog, pilot, MissionSocialSkill.Connections, now);
+        int diplomacy = Skill(world, catalog, pilot, MissionSocialSkill.Diplomacy, now);
+        int criminal = Skill(world, catalog, pilot, MissionSocialSkill.CriminalConnections, now);
+        bool omega = pilot.Account.GradeAt(now) == AccountCloneGrade.Omega;
         double Effective(long source) =>
             MissionRules.EffectiveStanding(
                 world.Set<SavedNpcStanding>().Find(pilot.Id, source)?.Value ?? 0,
@@ -263,7 +255,7 @@ internal sealed partial class PilotMissionStore(
                 Effective(agent.Id),
                 Effective(agent.CorporationId),
                 agent.FactionId is int epicFaction ? Effective(epicFaction) : 0,
-                pilot.Account.CloneGrade == AccountCloneGrade.Omega
+                omega
             );
             return EpicArcAccess(world, catalog, pilot, agent, entry, now);
         }
@@ -274,7 +266,7 @@ internal sealed partial class PilotMissionStore(
                 Effective(agent.Id),
                 Effective(agent.CorporationId),
                 agent.FactionId is int fixedFaction ? Effective(fixedFaction) : 0,
-                pilot.Account.CloneGrade == AccountCloneGrade.Omega
+                omega
             );
         }
         return agent.Type == AgentType.Research
@@ -283,14 +275,14 @@ internal sealed partial class PilotMissionStore(
                 Effective(agent.Id),
                 Effective(agent.CorporationId),
                 agent.FactionId is int researchFaction ? Effective(researchFaction) : 0,
-                pilot.Account.CloneGrade == AccountCloneGrade.Omega
+                omega
             )
             : MissionRules.Access(
                 agent.Level,
                 Effective(agent.Id),
                 Effective(agent.CorporationId),
                 agent.FactionId is int faction ? Effective(faction) : 0,
-                pilot.Account.CloneGrade == AccountCloneGrade.Omega
+                omega
             );
     }
 
@@ -868,10 +860,7 @@ internal sealed partial class PilotMissionStore(
         }
     }
 
-    private static void RequireAgentAccess(WorldDbContext world, CatalogDbContext catalog, Pilot pilot, CatalogAgent agent) =>
-        RequireAgentAccess(new SqlWorldAction(world), catalog, pilot, agent);
-
-    private static void RequireAgentAccess(WorldAction world, CatalogDbContext catalog, Pilot pilot, CatalogAgent agent, long now = 0)
+    private static void RequireAgentAccess(WorldAction world, CatalogDbContext catalog, Pilot pilot, CatalogAgent agent, long now)
     {
         var access = Access(world, catalog, pilot, agent, now);
         if (!access.Allowed)
@@ -1043,7 +1032,7 @@ internal sealed partial class PilotMissionStore(
             EpicArcStandingFactionId = profile.ArcStandings is { Count: 1 }
                 ? int.Parse(profile.ArcStandings.Keys.Single(), System.Globalization.CultureInfo.InvariantCulture)
                 : null,
-            ResearchPoints = ResearchMissionPoints(world, catalog, pilot, agent, row),
+            ResearchPoints = ResearchMissionPoints(world, catalog, pilot, agent, row, Now),
             Retrieval =
                 profile.Kind != MissionKind.Courier && profile.CargoType > 0
                     ? new(

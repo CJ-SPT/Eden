@@ -10,7 +10,7 @@ using Eden.World.Storage;
 namespace Eden.World.Combat;
 
 [Injectable]
-internal sealed class PilotSafetyStore(WorldDatabase database) : IPilotSafety
+internal sealed class PilotSafetyStore(WorldDatabase database, TimeProvider clock) : IPilotSafety
 {
     public ShipSafetyLevel Read(long pilotId) =>
         WorldActionScope.Inspect(
@@ -28,9 +28,10 @@ internal sealed class PilotSafetyStore(WorldDatabase database) : IPilotSafety
         var world = transaction.World;
         var pilot = world.Pilots.Find(pilotId) ?? throw new InvalidDataException("Unknown ship safety pilot.");
         using CatalogDbContext catalog = new(database.CatalogPath);
+        long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
         if (
             level != ShipSafetyLevel.Full
-            && world.Set<Account>().Find(pilot.AccountId)!.CloneGrade == AccountCloneGrade.Alpha
+            && world.Set<Account>().Find(pilot.AccountId)!.GradeAt(now) == AccountCloneGrade.Alpha
             && CrimewatchPersistence.Security(catalog, CrimewatchPersistence.System(catalog, pilot.ActiveShip), false)
                 >= CrimewatchRules.HighSecurity
         )

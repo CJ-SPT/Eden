@@ -685,6 +685,11 @@ public sealed partial class WorldDbContext(string path) : DbContext
         model.Entity<Account>().ToTable("WorldAccount");
         model.Entity<Account>().Property(a => a.CloneGrade).HasDefaultValue(AccountCloneGrade.Alpha);
         model.Entity<Account>().Property(a => a.PlexBalance).HasDefaultValue(0L);
+        model.Entity<Account>().Property(a => a.OmegaExpiresAt).HasDefaultValue(0L);
+        model.Entity<Account>().Property(a => a.OmegaChangedAt).HasDefaultValue(0L);
+        model.Entity<Account>().Property(a => a.FirstTrainingExpiresAt).HasDefaultValue(0L);
+        model.Entity<Account>().Property(a => a.SecondTrainingExpiresAt).HasDefaultValue(0L);
+        model.Entity<Account>().Property(a => a.MctSettledAt).HasDefaultValue(0L);
         PlexVaultSchema.Configure(model);
         model.Entity<Pilot>().ToTable("WorldPilot");
         model.Entity<Pilot>().Property(p => p.SafetyLevel).HasDefaultValue(ShipSafetyLevel.Full);

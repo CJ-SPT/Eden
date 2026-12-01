@@ -456,6 +456,7 @@ internal sealed partial class CapsuleerIndustry
                 stationStock,
                 needed.TypeId,
                 target,
+                now,
                 out var missing,
                 fuel,
                 harvest

@@ -38,7 +38,7 @@ internal sealed partial class LiveCombatRuntime
             shipId,
             CrimewatchPersistence.System(catalog, pilot.ActiveShip),
             catalog.RequireItem(pilot.ActiveShip.TypeId).GroupId == FleetDefinitions.CapsuleGroup,
-            world.Set<Account>().Find(pilot.AccountId)!.CloneGrade == AccountCloneGrade.Alpha,
+            world.Set<Account>().Find(pilot.AccountId)!.OmegaAvailableUntil,
             pilot.SafetyLevel,
             (world.Set<SavedSecurityStatus>().Find(pilot.Id)?.Value ?? 0) <= CrimewatchRules.OutlawSecurity,
             logoff is null ? null : new(logoff.ShipId, logoff.SystemId, logoff.ExpiresAt),

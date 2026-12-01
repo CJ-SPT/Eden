@@ -518,6 +518,37 @@ public sealed class CrimewatchTests
     }
 
     [Fact]
+    public void WarmCrimewatchSnapshotEnforcesAlphaSafetyAtTheExactOmegaExpiry()
+    {
+        using Fixture f = TackleTests.Prepare();
+        Security(f, .45);
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        long deadline = f.Clock.Now + TimeSpan.TicksPerSecond;
+        GrantOmega(deadline);
+        var safety = f.Db.Services.GetRequiredService<IPilotSafety>();
+        safety.Set(f.PilotId, ShipSafetyLevel.Disabled);
+        var crimewatch = Store(f);
+        Assert.Equal(ShipSafetyLevel.Disabled, crimewatch.Read(f.PilotId, SystemId).Safety);
+        f.Clock.AdvanceWallTime(TimeSpan.FromTicks(TimeSpan.TicksPerSecond - 1));
+        Assert.Equal(ShipSafetyLevel.Disabled, crimewatch.Read(f.PilotId, SystemId).Safety);
+        f.Clock.AdvanceWallTime(TimeSpan.FromTicks(1));
+        Assert.Equal(ShipSafetyLevel.Full, crimewatch.Read(f.PilotId, SystemId).Safety);
+        Assert.Throws<InvalidDataException>(() => safety.Set(f.PilotId, ShipSafetyLevel.Partial));
+        GrantOmega(deadline + TimeSpan.TicksPerSecond);
+        Assert.Equal(ShipSafetyLevel.Disabled, crimewatch.Read(f.PilotId, SystemId).Safety);
+
+        void GrantOmega(long until)
+        {
+            using var action = live.Economy.Begin(new(pilots: [f.PilotId]));
+            var pilot = action.Pilots.Find(f.PilotId)!;
+            var account = action.Set<Account>().Find(pilot.AccountId)!;
+            account.CloneGrade = AccountCloneGrade.Alpha;
+            account.OmegaExpiresAt = until;
+            action.Commit();
+        }
+    }
+
+    [Fact]
     public void NativeStatesAndNotificationsFollowActiveCountdownExpiryAndEngagementChangesExactlyOnce()
     {
         using Fixture f = TackleTests.Prepare(526);

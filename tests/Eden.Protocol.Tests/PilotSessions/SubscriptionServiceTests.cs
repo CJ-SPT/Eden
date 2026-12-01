@@ -1,6 +1,8 @@
 using Eden.Data.World.Characters;
+using Eden.Gameplay.Characters;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Flight;
+using Eden.Gameplay.Inventory;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 using Eden.Protocol.Transport;
@@ -14,10 +16,17 @@ public sealed class SubscriptionServiceTests
 {
     private static readonly string[] StoreMethods = ["get_offers", "get_products", "get_categories"];
 
-    [Fact]
-    public void StoreCatalogsAreUnavailableWithoutChangingSavedStateOrAcceptingPurchases()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void StoreCatalogsAdvertiseOnlyTheInGameAccountOffersBeforeAndAfterSelection(bool permanentOmega)
     {
-        using TestWorld world = new();
+        using TestWorld world = new(liveWorld: true);
+        using (var setup = new WorldActionScope(new(world.Path)))
+        {
+            setup.World.Set<Account>().Find(1000001L)!.CloneGrade = permanentOmega ? AccountCloneGrade.Omega : AccountCloneGrade.Alpha;
+            setup.Commit();
+        }
         var pilot = world.Store.FindPilot(1000001)!;
         using var scope = world.Services.CreateScope();
         var router = scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
@@ -33,7 +42,8 @@ public sealed class SubscriptionServiceTests
         {
             foreach (string method in StoreMethods)
             {
-                foreach (long storeId in new long[] { 4, 5, 9 })
+                Assert.Equal(3, Assert.IsType<List<object?>>(Decode(Call(method, new object?[] { 4L }))).Count);
+                foreach (long storeId in new long[] { 5, 9 })
                 {
                     Assert.Empty(Assert.IsType<List<object?>>(Decode(Call(method, new object?[] { storeId }))));
                 }
@@ -57,8 +67,35 @@ public sealed class SubscriptionServiceTests
                 }
                 Assert.IsType<PilotCallResult.Failure>(Call(method, new object?[] { 4L }, new() { ["accountID"] = 1000002L }));
             }
-            Assert.Same(PilotCallResult.Unsupported, Call("buy_offer", new object?[] { 4L }));
             Assert.Same(PilotCallResult.Unsupported, Call("unknown_store_method", new object?[] { 4L }));
+            var offers = Assert.IsType<List<object?>>(Decode(Call("get_offers", new object?[] { 4L })));
+            var categories = Assert.IsType<List<object?>>(Decode(Call("get_categories", new object?[] { 4L })));
+            var products = Assert.IsType<List<object?>>(Decode(Call("get_products", new object?[] { 4L })));
+            var omega = BlueRead.Fields(offers[0]);
+            var training = BlueRead.Fields(offers[1]);
+            var resculpt = BlueRead.Fields(offers[2]);
+            Assert.Equal(new long[] { 9200001, 9200002, 9200003 }, offers.Select(offer => BlueRead.Fields(offer)["id"]).Cast<long>());
+            Assert.Equal(new long[] { 500, 485, 100 }, offers.Select(offer => (long)OfferPrice(BlueRead.Fields(offer))["price"]!));
+            Assert.Equal("PLX", BlueRead.Text(OfferPrice(omega)["currency"]));
+            Assert.Equal(!permanentOmega, Assert.IsType<bool>(omega["canPurchase"]));
+            Assert.Equal(0L, OfferProduct(omega)["typeId"]);
+            Assert.Equal((long)AccountEntitlementRules.AccountBoundTrainingCertificateType, OfferProduct(training)["typeId"]);
+            Assert.Equal((long)AccountEntitlementRules.CharacterResculptCertificateType, OfferProduct(resculpt)["typeId"]);
+            Assert.Equal(
+                products.Select(product => BlueRead.Fields(product)["id"]),
+                offers.Select(offer => OfferProduct(BlueRead.Fields(offer))["id"])
+            );
+            var omegaCategory = BlueRead.Fields(categories[1]);
+            Assert.Equal(omegaCategory["id"], BlueRead.Fields(Assert.Single(Assert.IsType<List<object?>>(omega["categories"])))["id"]);
+            Assert.Equal("gametime", BlueRead.Text(Assert.Single(Assert.IsType<List<object?>>(omegaCategory["tags"]))));
+            Assert.Equal(BlueRead.Fields(categories[0])["id"], BlueRead.Fields(omegaCategory["parent"])["id"]);
+            Assert.Equal(
+                !permanentOmega,
+                Assert.IsType<bool>(BlueRead.Fields(Decode(Call("can_purchase_offer", new object?[] { "VEVC-9200001" })))["canPurchase"])
+            );
+            Assert.False(
+                Assert.IsType<bool>(BlueRead.Fields(Decode(Call("can_purchase_offer", new object?[] { "VEVC-10000" })))["canPurchase"])
+            );
             if (!context.Selected)
             {
                 context.Select(pilot);
@@ -69,6 +106,12 @@ public sealed class SubscriptionServiceTests
         Assert.Empty(context.Notifications);
         Assert.Empty(context.NotificationsBeforeFlight);
 
+        static Dictionary<string, object?> OfferPrice(Dictionary<string, object?> offer) =>
+            BlueRead.Fields(Assert.Single(Assert.IsType<List<object?>>(offer["offerPricings"])));
+
+        static Dictionary<string, object?> OfferProduct(Dictionary<string, object?> offer) =>
+            BlueRead.Fields(Assert.Single(Assert.IsType<List<object?>>(offer["products"])));
+
         PilotCallResult Call(string method, object? args, Dictionary<string, object?>? keywords = null) =>
             router.Call(
                 context,
@@ -78,6 +121,66 @@ public sealed class SubscriptionServiceTests
                 _ => { },
                 keywords ?? new() { ["machoVersion"] = 1L }
             );
+    }
+
+    [Fact]
+    public void NativeStorePurchaseUsesTheAuthenticatedPilotAndDebitsOnlySuccessfulOrders()
+    {
+        TestClock clock = new(new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero));
+        using TestWorld world = new(clock: clock, liveWorld: true);
+        using (var setup = new WorldActionScope(new(world.Path)))
+        {
+            setup.World.Set<Account>().Find(1000001L)!.PlexBalance = 600;
+            setup.World.Set<Account>().Find(1000002L)!.PlexBalance = 300;
+            setup.Commit();
+        }
+        var vault = world.Services.GetRequiredService<IPlexVault>();
+        var pilot = world.Store.FindPilot(1000001)!;
+        var other = world.Store.FindPilot(1000002)!;
+        using var scope = world.Services.CreateScope();
+        var router = scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
+        using PilotCallContext context = new(
+            1000001,
+            pilot.Account,
+            [pilot],
+            p => new(world.Store, p, clock, new(), world.Objects),
+            42,
+            SignedSettings.Empty
+        );
+
+        Dictionary<string, object?> nativeOptions = new()
+        {
+            ["from_character_id"] = pilot.PilotId,
+            ["to_character_id"] = null,
+            ["message"] = string.Empty,
+            ["is_game_time"] = false,
+            ["store_id"] = 4L,
+            ["machoVersion"] = 1L,
+        };
+        object?[] purchase = [9200002L, "PLX", 1L];
+        Assert.Same(PilotCallResult.Unsupported, Buy(purchase, nativeOptions));
+        context.Select(pilot);
+        Assert.IsType<PilotCallResult.Failure>(Buy(purchase, new(nativeOptions) { ["from_character_id"] = other.PilotId }));
+        Assert.IsType<PilotCallResult.Failure>(Buy(purchase, new(nativeOptions) { ["to_character_id"] = other.PilotId }));
+        Assert.IsType<PilotCallResult.Failure>(Buy(purchase, new(nativeOptions) { ["store_id"] = 9L }));
+        Assert.IsType<PilotCallResult.Failure>(Buy([9200002L, "ISK", 1L], nativeOptions));
+        Assert.IsType<PilotCallResult.Failure>(Buy([9200002L, "PLX", 0L], nativeOptions));
+        Assert.Same(PilotCallResult.None, Buy([100L, "PLX", 1L], nativeOptions));
+        Assert.Same(PilotCallResult.None, Buy([9200002L, "PLX", 2L], nativeOptions));
+        Assert.Equal(600, vault.Balance(1000001));
+
+        var receipt = BlueRead.Fields(Decode(Buy(purchase, nativeOptions)));
+        Assert.True(Assert.IsType<bool>(receipt["success"]));
+        Assert.Equal(485L, receipt["spent"]);
+        Assert.Equal(115L, receipt["balance"]);
+        Assert.Equal(pilot.PilotId, receipt["payer_character_id"]);
+        Assert.Equal(115, vault.Balance(1000001));
+        Assert.Equal(300, vault.Balance(1000002));
+        Assert.Same(PilotCallResult.None, Buy(purchase, nativeOptions));
+        Assert.Equal(115, vault.Balance(1000001));
+
+        PilotCallResult Buy(object?[] args, Dictionary<string, object?> keywords) =>
+            router.Call(context, "storeManager", "buy_offer", BlueMarshal.Decode(BlueMarshal.Encode(args)), _ => { }, keywords);
     }
 
     private static readonly string[] CheckoutMethods =
@@ -274,7 +377,7 @@ public sealed class SubscriptionServiceTests
         {
             AssertCheckoutReply(CheckoutMethods[index], replies[index + 5]);
         }
-        Assert.All(replies.Skip(8), reply => Assert.Empty(Assert.IsType<List<object?>>(reply)));
+        Assert.All(replies.Skip(8), reply => Assert.Equal(3, Assert.IsType<List<object?>>(reply).Count));
     }
 
     private static void AssertCheckoutReply(string method, object? reply)

@@ -75,7 +75,7 @@ internal sealed partial class PilotMissionStore
         {
             return source;
         }
-        if (!Access(world, catalog, pilot, agent).Allowed)
+        if (!Access(world, catalog, pilot, agent, now).Allowed)
         {
             return null;
         }

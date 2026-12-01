@@ -141,19 +141,14 @@ public sealed partial class SqliteWorld : IDockedWorld, IStationDocking, ISystem
     {
         if (LiveWorld.Find(_database.Path) is { } live)
         {
-            return live.Economy.Inspect(world =>
-                world.Set<Account>().Find(accountId) is { } account
-                    ? new AccountProfile(account.UserName, account.CreatedAt, account.CloneGrade)
-                    : null
-            );
+            return live.Economy.Inspect(world => world.Set<Account>().Find(accountId) is { } account ? ReadAccountProfile(account) : null);
         }
         using WorldDbContext world = new(_database.Path);
-        return world
-            .Set<Account>()
-            .Where(a => a.Id == accountId)
-            .Select(a => new AccountProfile(a.UserName, a.CreatedAt, a.CloneGrade))
-            .SingleOrDefault();
+        return world.Set<Account>().Find(accountId) is { } saved ? ReadAccountProfile(saved) : null;
     }
+
+    private AccountProfile ReadAccountProfile(Account account) =>
+        new(account.UserName, account.CreatedAt, account.GradeAt(_clock.GetUtcNow().UtcDateTime.ToFileTimeUtc()));
 
     public DockedPilot Dock(long pilotId, long shipId, long stationId)
     {
@@ -316,7 +311,7 @@ public sealed partial class SqliteWorld : IDockedWorld, IStationDocking, ISystem
                 pilot.Id,
                 pilot.Name,
                 pilot.CorporationId,
-                new(pilot.Account.UserName, pilot.Account.CreatedAt, pilot.Account.CloneGrade),
+                ReadAccountProfile(pilot.Account),
                 new(pilot.RaceId, pilot.BloodlineId, pilot.GenderId, pilot.AncestryId, pilot.SchoolId, pilot.CreatedAt),
                 CorporationRoles: corporationAccess.Roles.At(
                     ship.Position is null ? ship.DockedLocationId : null,

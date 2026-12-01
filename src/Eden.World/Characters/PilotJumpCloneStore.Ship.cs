@@ -118,7 +118,7 @@ internal sealed partial class PilotJumpCloneStore
         JumpCloneRules.CheckLocation(system, catalog.RequireSystem(system).RegionId);
         CrimewatchPersistence.CheckTravel(world, catalog, pilot, CrimewatchTravel.ChangeShip, now);
         var timer = world.Set<SavedJumpCloneTimer>().Find(pilotId);
-        JumpCloneRules.CheckTimer(false, timer?.Time, Skills(world, catalog, pilot), now);
+        JumpCloneRules.CheckTimer(false, timer?.Time, Skills(world, catalog, pilot, now), now);
         long balance = SettleVatFee(world, pilotId, host.Id, shipId, quotedCents, now, installation: false);
         var type = catalog.RequireItem(FleetDefinitions.CapsuleType);
         var arrival =
@@ -193,7 +193,7 @@ internal sealed partial class PilotJumpCloneStore
         }
         if (
             world.Filter<SavedJumpClone>(clone => clone.PilotId == guest.Id && !clone.Active).Count()
-            >= Skills(world, catalog, guest).Capacity
+            >= Skills(world, catalog, guest, now).Capacity
         )
         {
             throw new InvalidDataException("Your trained Infomorph skills and account status do not allow another jump clone.");

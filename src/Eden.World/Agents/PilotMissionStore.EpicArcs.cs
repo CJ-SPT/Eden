@@ -345,7 +345,7 @@ internal sealed partial class PilotMissionStore
         {
             return;
         }
-        int social = Skill(world, catalog, ResidentPilot(world, pilotId), MissionSocialSkill.Social);
+        int social = Skill(world, catalog, ResidentPilot(world, pilotId), MissionSocialSkill.Social, now);
         foreach (var standing in standings)
         {
             long faction = long.Parse(standing.Key, CultureInfo.InvariantCulture);

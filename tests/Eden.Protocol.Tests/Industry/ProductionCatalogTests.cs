@@ -428,7 +428,14 @@ public sealed class ProductionCatalogTests
             world.SaveChanges();
             EconomicStore.ReconcileIndustryPrices(world, catalog);
             Assert.All(request.QuotedMaterials.Keys, id => Assert.True(world.Set<SavedAdjustedPrice>().Find(id)!.PriceIsk > 0));
-            charge = EconomicStore.Manufacturing(world, f.PilotId, f.SystemId, request.QuotedMaterials, 1);
+            charge = EconomicStore.Manufacturing(
+                world,
+                f.PilotId,
+                f.SystemId,
+                request.QuotedMaterials,
+                f.Clock.GetUtcNow().ToFileTime(),
+                1
+            );
         }
         Assert.True(charge.TotalCents > 0);
         Assert.Throws<InvalidDataException>(() => f.Industry.Install(f.PilotId, request with { QuotedCharge = new(0, 0, 0) }));

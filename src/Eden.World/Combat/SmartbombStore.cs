@@ -71,7 +71,7 @@ internal sealed class SmartbombStore(
         }
         int system = CrimewatchPersistence.System(catalog, pilot.ActiveShip);
         double security = CrimewatchPersistence.Security(catalog, system);
-        bool alpha = world.Set<Account>().Find(pilot.AccountId)!.CloneGrade == AccountCloneGrade.Alpha;
+        bool alpha = world.Set<Account>().Find(pilot.AccountId)!.GradeAt(now) == AccountCloneGrade.Alpha;
         SmartbombRules.CheckSafety(security, pilot.SafetyLevel, alpha);
         var calculation = PilotOverloadStore.Selected(world, database.Path, pilotId, moduleId)
             ? FittingCalculation.Read(world, catalog, pilot, overloadedModules: new HashSet<long> { moduleId })

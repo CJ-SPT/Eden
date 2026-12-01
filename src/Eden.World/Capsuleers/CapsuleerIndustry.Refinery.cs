@@ -140,6 +140,7 @@ internal sealed partial class CapsuleerIndustry
             hangar,
             task.ItemTypeId,
             task.Quantity,
+            now,
             out var needs
         );
         if (needs.Length > 0)

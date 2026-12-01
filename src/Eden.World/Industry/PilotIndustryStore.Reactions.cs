@@ -39,6 +39,7 @@ internal sealed partial class PilotIndustryStore
         CatalogDbContext catalog,
         long pilotId,
         long stationId,
+        long now,
         bool requireOnlineReactor
     )
     {
@@ -72,7 +73,7 @@ internal sealed partial class PilotIndustryStore
         {
             // Build 3662168 omits Remote Reactions from all four Alpha skill lists.
             int level =
-                world.Set<Account>().Find(pilot.AccountId)?.CloneGrade == AccountCloneGrade.Omega
+                world.Set<Account>().Find(pilot.AccountId)?.GradeAt(now) == AccountCloneGrade.Omega
                     ? Level(world, catalog, pilotId, (int)IndustrySkill.RemoteReactions)
                     : 0;
             if (!WithinJobRange(catalog, system, station.SolarSystemId, level))
@@ -83,13 +84,22 @@ internal sealed partial class PilotIndustryStore
         return station;
     }
 
-    internal static ManufacturingCharge ReactionCharge(WorldAction world, long pilot, int system, int formula, int runs, double security) =>
+    internal static ManufacturingCharge ReactionCharge(
+        WorldAction world,
+        long pilot,
+        int system,
+        int formula,
+        int runs,
+        long now,
+        double security
+    ) =>
         EconomicStore.IndustryCharge(
             world,
             pilot,
             system,
             (double)EconomicStore.AdjustedPrice(world, formula) * runs,
             IndustryActivity.Reaction,
+            now,
             security
         );
 
@@ -105,7 +115,7 @@ internal sealed partial class PilotIndustryStore
         AdvanceFacility(world, catalog, request.FacilityId, now);
         var station = supplyCorporation.HasValue
             ? CurrentStation(world, catalog, pilotId, request.FacilityId, null)
-            : ReactionStation(world, catalog, pilotId, request.FacilityId, requireOnlineReactor: true);
+            : ReactionStation(world, catalog, pilotId, request.FacilityId, now, requireOnlineReactor: true);
         double security = ManufacturingCatalog.Security(catalog, station.SolarSystemId);
         var item = world.Set<OwnedItem>().Find(request.BlueprintId);
         var recipe = ReactionCatalog.Recipes(catalog).GetValueOrDefault(request.BlueprintTypeId);
@@ -150,7 +160,7 @@ internal sealed partial class PilotIndustryStore
         var plan = supplyCorporation.HasValue
             ? ReactionRules.Plan(request.Runs, recipe.Seconds, activeJobs, bonuses, recipe.Materials, facilityTime)
             : ReactionRules.Plan(request, recipe.Seconds, activeJobs, bonuses, recipe.Materials, facilityTime);
-        var charge = ReactionCharge(world, pilotId, station.SolarSystemId, item.TypeId, request.Runs, security);
+        var charge = ReactionCharge(world, pilotId, station.SolarSystemId, item.TypeId, request.Runs, now, security);
         if (request.QuotedCharge is { } quote && (quote.CostCents != charge.CostCents || quote.TaxCents != charge.TaxCents))
         {
             throw new InvalidDataException("Reaction price changed; reopen the formula to refresh the quote.");

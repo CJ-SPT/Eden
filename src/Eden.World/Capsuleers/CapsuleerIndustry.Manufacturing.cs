@@ -271,7 +271,7 @@ internal sealed partial class CapsuleerIndustry
             {
                 return null;
             }
-            var charge = EconomicStore.Manufacturing(world, pilot, operatorPilot.SystemId, baseMaterials, security);
+            var charge = EconomicStore.Manufacturing(world, pilot, operatorPilot.SystemId, baseMaterials, now, security);
             if (net <= charge.TotalCents)
             {
                 continue;

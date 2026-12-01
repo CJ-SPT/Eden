@@ -53,7 +53,18 @@ internal sealed partial class ResidentEconomy
     }
 }
 
-internal sealed record EconomyAccount(string UserName, long CreatedAt, long Id, AccountCloneGrade CloneGrade, long PlexBalance);
+internal sealed record EconomyAccount(
+    string UserName,
+    long CreatedAt,
+    long Id,
+    AccountCloneGrade CloneGrade,
+    long PlexBalance,
+    long OmegaExpiresAt,
+    long OmegaChangedAt,
+    long FirstTrainingExpiresAt,
+    long SecondTrainingExpiresAt,
+    long MctSettledAt
+);
 
 internal sealed partial class ResidentEconomy
 {
@@ -68,10 +79,14 @@ internal sealed partial class ResidentEconomy
             }
             world.Database.ExecuteSql(
                 $"""
-                INSERT INTO WorldAccount(Id,UserName,CreatedAt,CloneGrade,PlexBalance)
-                VALUES({row.Id},{row.UserName},{row.CreatedAt},{row.CloneGrade},{row.PlexBalance})
+                INSERT INTO WorldAccount(Id,UserName,CreatedAt,CloneGrade,PlexBalance,
+                    OmegaExpiresAt,OmegaChangedAt,FirstTrainingExpiresAt,SecondTrainingExpiresAt,MctSettledAt)
+                VALUES({row.Id},{row.UserName},{row.CreatedAt},{row.CloneGrade},{row.PlexBalance},
+                    {row.OmegaExpiresAt},{row.OmegaChangedAt},{row.FirstTrainingExpiresAt},{row.SecondTrainingExpiresAt},{row.MctSettledAt})
                 ON CONFLICT(Id) DO UPDATE SET UserName=excluded.UserName,CreatedAt=excluded.CreatedAt,
-                    CloneGrade=excluded.CloneGrade,PlexBalance=excluded.PlexBalance
+                    CloneGrade=excluded.CloneGrade,PlexBalance=excluded.PlexBalance,OmegaExpiresAt=excluded.OmegaExpiresAt,
+                    OmegaChangedAt=excluded.OmegaChangedAt,FirstTrainingExpiresAt=excluded.FirstTrainingExpiresAt,
+                    SecondTrainingExpiresAt=excluded.SecondTrainingExpiresAt,MctSettledAt=excluded.MctSettledAt
                 """
             );
         }
@@ -92,7 +107,8 @@ internal sealed record EconomyPilot(
     byte[]? Appearance,
     byte[]? Portrait,
     long ActiveShipId,
-    ShipSafetyLevel SafetyLevel
+    ShipSafetyLevel SafetyLevel,
+    long? PendingResculptCertificateId
 );
 
 internal sealed partial class ResidentEconomy
@@ -109,17 +125,19 @@ internal sealed partial class ResidentEconomy
                 world.Database.ExecuteSql(
                     $"""
                     INSERT INTO WorldPilot(Id,AccountId,Name,CorporationId,RaceId,BloodlineId,GenderId,AncestryId,SchoolId,
-                        CreatedAt,Appearance,Portrait,ActiveShipId,SafetyLevel)
+                        CreatedAt,Appearance,Portrait,ActiveShipId,SafetyLevel,PendingResculptCertificateId)
                     WITH payload(key,value) AS MATERIALIZED (SELECT key,jsonb(value) FROM json_each({values}))
                     SELECT json_extract(value,'$.Id'),json_extract(value,'$.AccountId'),json_extract(value,'$.Name'),
                         json_extract(value,'$.CorporationId'),json_extract(value,'$.RaceId'),json_extract(value,'$.BloodlineId'),
                         json_extract(value,'$.GenderId'),json_extract(value,'$.AncestryId'),json_extract(value,'$.SchoolId'),
-                        json_extract(value,'$.CreatedAt'),NULL,NULL,json_extract(value,'$.ActiveShipId'),json_extract(value,'$.SafetyLevel')
+                        json_extract(value,'$.CreatedAt'),NULL,NULL,json_extract(value,'$.ActiveShipId'),
+                        json_extract(value,'$.SafetyLevel'),json_extract(value,'$.PendingResculptCertificateId')
                     FROM payload WHERE 1 ORDER BY key
                     ON CONFLICT(Id) DO UPDATE SET AccountId=excluded.AccountId,Name=excluded.Name,CorporationId=excluded.CorporationId,
                         RaceId=excluded.RaceId,BloodlineId=excluded.BloodlineId,GenderId=excluded.GenderId,AncestryId=excluded.AncestryId,
                         SchoolId=excluded.SchoolId,CreatedAt=excluded.CreatedAt,Appearance=excluded.Appearance,Portrait=excluded.Portrait,
-                        ActiveShipId=excluded.ActiveShipId,SafetyLevel=excluded.SafetyLevel
+                        ActiveShipId=excluded.ActiveShipId,SafetyLevel=excluded.SafetyLevel,
+                        PendingResculptCertificateId=excluded.PendingResculptCertificateId
                     """
                 );
                 continue;
@@ -142,13 +160,15 @@ internal sealed partial class ResidentEconomy
             world.Database.ExecuteSql(
                 $"""
                 INSERT INTO WorldPilot(Id,AccountId,Name,CorporationId,RaceId,BloodlineId,GenderId,AncestryId,SchoolId,
-                    CreatedAt,Appearance,Portrait,ActiveShipId,SafetyLevel)
+                    CreatedAt,Appearance,Portrait,ActiveShipId,SafetyLevel,PendingResculptCertificateId)
                 VALUES({row.Id},{row.AccountId},{row.Name},{row.CorporationId},{row.RaceId},{row.BloodlineId},{row.GenderId},
-                    {row.AncestryId},{row.SchoolId},{row.CreatedAt},{row.Appearance},{row.Portrait},{row.ActiveShipId},{row.SafetyLevel})
+                    {row.AncestryId},{row.SchoolId},{row.CreatedAt},{row.Appearance},{row.Portrait},{row.ActiveShipId},{row.SafetyLevel},
+                    {row.PendingResculptCertificateId})
                 ON CONFLICT(Id) DO UPDATE SET AccountId=excluded.AccountId,Name=excluded.Name,CorporationId=excluded.CorporationId,
                     RaceId=excluded.RaceId,BloodlineId=excluded.BloodlineId,GenderId=excluded.GenderId,AncestryId=excluded.AncestryId,
                     SchoolId=excluded.SchoolId,CreatedAt=excluded.CreatedAt,Appearance=excluded.Appearance,Portrait=excluded.Portrait,
-                    ActiveShipId=excluded.ActiveShipId,SafetyLevel=excluded.SafetyLevel
+                    ActiveShipId=excluded.ActiveShipId,SafetyLevel=excluded.SafetyLevel,
+                    PendingResculptCertificateId=excluded.PendingResculptCertificateId
                 """
             );
         }
@@ -1060,7 +1080,19 @@ internal sealed partial class ResidentEconomy
             new EconomyTable<Account, EconomyAccount>(
                 "WorldAccount",
                 row => new(row.Id),
-                row => new(row.UserName, row.CreatedAt, row.Id, row.CloneGrade, row.PlexBalance),
+                row =>
+                    new(
+                        row.UserName,
+                        row.CreatedAt,
+                        row.Id,
+                        row.CloneGrade,
+                        row.PlexBalance,
+                        row.OmegaExpiresAt,
+                        row.OmegaChangedAt,
+                        row.FirstTrainingExpiresAt,
+                        row.SecondTrainingExpiresAt,
+                        row.MctSettledAt
+                    ),
                 state => new Account
                 {
                     UserName = state.UserName,
@@ -1068,16 +1100,27 @@ internal sealed partial class ResidentEconomy
                     Id = state.Id,
                     CloneGrade = state.CloneGrade,
                     PlexBalance = state.PlexBalance,
+                    OmegaExpiresAt = state.OmegaExpiresAt,
+                    OmegaChangedAt = state.OmegaChangedAt,
+                    FirstTrainingExpiresAt = state.FirstTrainingExpiresAt,
+                    SecondTrainingExpiresAt = state.SecondTrainingExpiresAt,
+                    MctSettledAt = state.MctSettledAt,
                 },
                 ProjectAccount,
-                "UserName,CreatedAt,Id,CloneGrade,PlexBalance",
+                "UserName,CreatedAt,Id,CloneGrade,PlexBalance,OmegaExpiresAt,OmegaChangedAt,FirstTrainingExpiresAt,SecondTrainingExpiresAt,"
+                    + "MctSettledAt",
                 reader =>
                     new(
                         reader.GetString(1),
                         reader.GetInt64(2),
                         reader.GetInt64(3),
                         (AccountCloneGrade)reader.GetInt32(4),
-                        reader.GetInt64(5)
+                        reader.GetInt64(5),
+                        reader.GetInt64(6),
+                        reader.GetInt64(7),
+                        reader.GetInt64(8),
+                        reader.GetInt64(9),
+                        reader.GetInt64(10)
                     ),
                 state => new(state.Id),
                 readOnly: false,
@@ -1104,7 +1147,8 @@ internal sealed partial class ResidentEconomy
                         row.Appearance?.ToArray(),
                         row.Portrait?.ToArray(),
                         row.ActiveShipId,
-                        row.SafetyLevel
+                        row.SafetyLevel,
+                        row.PendingResculptCertificateId
                     ),
                 state => new Pilot
                 {
@@ -1122,10 +1166,11 @@ internal sealed partial class ResidentEconomy
                     Portrait = state.Portrait?.ToArray(),
                     ActiveShipId = state.ActiveShipId,
                     SafetyLevel = state.SafetyLevel,
+                    PendingResculptCertificateId = state.PendingResculptCertificateId,
                 },
                 ProjectPilot,
                 "Id,AccountId,Name,CorporationId,RaceId,BloodlineId,GenderId,AncestryId,SchoolId,CreatedAt,Appearance,Portrait,"
-                    + "ActiveShipId,SafetyLevel",
+                    + "ActiveShipId,SafetyLevel,PendingResculptCertificateId",
                 reader =>
                     new(
                         reader.GetInt64(1),
@@ -1141,7 +1186,8 @@ internal sealed partial class ResidentEconomy
                         reader.IsDBNull(11) ? null : reader.GetFieldValue<byte[]>(11),
                         reader.IsDBNull(12) ? null : reader.GetFieldValue<byte[]>(12),
                         reader.GetInt64(13),
-                        (ShipSafetyLevel)reader.GetInt32(14)
+                        (ShipSafetyLevel)reader.GetInt32(14),
+                        reader.IsDBNull(15) ? null : reader.GetInt64(15)
                     ),
                 state => new(state.Id),
                 readOnly: false,

@@ -353,6 +353,9 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Characters and skills
 
+- [Post-creation character appearance](protocol/characters.md#post-creation-character-appearance)
+- [In-game New Eden Store account offers](protocol/characters.md#in-game-new-eden-store-account-offers)
+- [Timed Omega and Multiple Character Training](protocol/characters.md#timed-omega-and-multiple-character-training)
 - [Alpha skill queue activation errors](protocol/characters.md#alpha-skill-queue-activation-errors)
 
 - [Legacy owner and solar-system lookups](protocol/characters.md#legacy-owner-and-solar-system-lookups)
@@ -1235,6 +1238,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Startup and authentication
 
+- [Launcher account management](protocol/startup.md#launcher-account-management)
+- [Timed Omega at character selection](protocol/startup.md#timed-omega-at-character-selection)
 - [Client session language](protocol/startup.md#client-session-language)
 - [Launcher credential deadlines](protocol/startup.md#launcher-credential-deadlines)
 - [Login location priming](protocol/startup.md#location-priming-before-character-selection-november-15-2026)

@@ -32,7 +32,8 @@ internal sealed record EconomyQueuedLevel(
     long EndPoints,
     long? StartTime,
     long? EndTime,
-    string PeriodsJson
+    string PeriodsJson,
+    long? EntitlementStopAt
 );
 
 internal sealed record EconomyTrainingLog(long Id, long PilotId, long Time, int TypeId, long Points, int EventId);
@@ -188,7 +189,8 @@ internal sealed partial class ResidentEconomy
                         row.EndPoints,
                         row.StartTime,
                         row.EndTime,
-                        row.PeriodsJson
+                        row.PeriodsJson,
+                        row.EntitlementStopAt
                     ),
                 state => new QueuedLevel
                 {
@@ -201,9 +203,10 @@ internal sealed partial class ResidentEconomy
                     StartTime = state.StartTime,
                     EndTime = state.EndTime,
                     PeriodsJson = state.PeriodsJson,
+                    EntitlementStopAt = state.EntitlementStopAt,
                 },
                 ProjectQueuedLevel,
-                "PilotId,Position,TypeId,Level,StartPoints,EndPoints,StartTime,EndTime,PeriodsJson",
+                "PilotId,Position,TypeId,Level,StartPoints,EndPoints,StartTime,EndTime,PeriodsJson,EntitlementStopAt",
                 reader =>
                     new(
                         reader.GetInt64(1),
@@ -214,7 +217,8 @@ internal sealed partial class ResidentEconomy
                         reader.GetInt64(6),
                         reader.IsDBNull(7) ? null : reader.GetInt64(7),
                         reader.IsDBNull(8) ? null : reader.GetInt64(8),
-                        reader.GetString(9)
+                        reader.GetString(9),
+                        reader.IsDBNull(10) ? null : reader.GetInt64(10)
                     ),
                 state => new(state.PilotId, state.Position),
                 readOnly: false,
@@ -513,9 +517,10 @@ internal sealed partial class ResidentEconomy
             {
                 world.Database.ExecuteSql(
                     $"""
-                    INSERT INTO WorldSkillQueue(PilotId,Position,TypeId,Level,StartPoints,EndPoints,StartTime,EndTime,PeriodsJson)
+                    INSERT INTO WorldSkillQueue(PilotId,Position,TypeId,Level,StartPoints,EndPoints,
+                        StartTime,EndTime,PeriodsJson,EntitlementStopAt)
                     VALUES({row.PilotId},{row.Position},{row.TypeId},{row.Level},{row.StartPoints},
-                        {row.EndPoints},{row.StartTime},{row.EndTime},{row.PeriodsJson})
+                        {row.EndPoints},{row.StartTime},{row.EndTime},{row.PeriodsJson},{row.EntitlementStopAt})
                     ON CONFLICT(PilotId,Position) DO UPDATE SET
                         TypeId=excluded.TypeId,
                         Level=excluded.Level,
@@ -523,7 +528,8 @@ internal sealed partial class ResidentEconomy
                         EndPoints=excluded.EndPoints,
                         StartTime=excluded.StartTime,
                         EndTime=excluded.EndTime,
-                        PeriodsJson=excluded.PeriodsJson
+                        PeriodsJson=excluded.PeriodsJson,
+                        EntitlementStopAt=excluded.EntitlementStopAt
                     """
                 );
             }

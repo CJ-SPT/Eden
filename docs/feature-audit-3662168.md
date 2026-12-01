@@ -15,12 +15,15 @@ client and Eden's documented goals for hosting and autonomous players.
 [Feature notes](feature-notes.md) ·
 [CCP gameplay reference](https://support.eveonline.com/hc/en-us/categories/200527101-Gameplay-Features)
 
+The [December 1 account lifecycle update](#accounts-and-character-lifecycle-update-december-1-2026) revises that category.
+The measured inventories and other scores refer to the original audit revision.
+
 ## Pilot, ship, and combat
 
 | Category | Completion | Implemented | Main gaps |
 | --- | ---: | --- | --- |
-| Accounts and character lifecycle | **85%** | Launcher registration, encrypted login, character creation and selection, portraits, biomass, language settings, safe logoff, and return to selection. | Post-creation appearance editing and parts of account and entitlement management. [Startup](protocol/startup.md) · [Launcher](launcher.md#authentication) |
-| Skills and clones | **85%** | Persistent training queues, skill plans, books, remaps, free SP, extraction and injection, Expert Systems, learning boosters, supported implants and hardwirings, home stations, and jump clones including Upwell and mobile bays. | Combat boosters, unsupported implant modifier targets, and paid multiple-character training. [Character progression](protocol/characters.md) |
+| Accounts and character lifecycle | **100%** | Launcher registration, encrypted login, self-service password and session controls, character creation and selection, portraits and appearance editing, certificate-backed resculpts, biomass, language settings, safe logoff, return to selection, and PLEX-funded account entitlements. | Eden-hosted scope complete. [Account management](launcher.md#account-management-api) · [Appearance](protocol/characters.md#post-creation-character-appearance) · [Entitlements](protocol/characters.md#timed-omega-and-multiple-character-training) |
+| Skills and clones | **85%** | Persistent training queues, Multiple Character Training, skill plans, books, remaps, free SP, extraction and injection, Expert Systems, learning boosters, supported implants and hardwirings, home stations, and jump clones including Upwell and mobile bays. | Combat boosters and unsupported implant modifier targets. [Character progression](protocol/characters.md) |
 | Flight and navigation | **85%** | Manual steering, align, approach, orbit, keep-at-range, warp, autopilot, gate travel and cloak, docking, collisions, and shared space state. | Warzone shipcasters, general travel filaments, and approximations in collision geometry and movement. [Navigation](protocol/navigation.md) · [Shipcaster handler](../src/Eden.Protocol/FactionWarfare/ShipcasterDirectoryHandler.cs) |
 | Star Map, bookmarks, and Agency | **75%** | Route planning, shared bookmarks and access lists, population, jump and kill history, sovereignty and industry overlays, and listings for agents, ice, Faction Warfare, and Incursions. | Several Agency providers return empty results, including Homefront, Insurgencies, and Triglavian sites. The public DED report is empty and the ore directory omits playable sovereignty-generated sites. [Map records](protocol/navigation.md) · [Agency dispatch](../src/Eden.Protocol/Exploration/AgencyHandler.cs) |
 | Inventory, docking, and assets | **90%** | Hangars and specialized holds, transfers and stack operations, assembly and repackaging, containers and anchoring, boarding, jettison, wreck custody, asset search and valuation, corporation deliveries, and asset safety. | Some complex container and ownership-transfer cases are restricted. Service availability depends on the station or structure. [Inventory ownership](inventory-ownership.md) · [Asset records](protocol/inventory.md) |
@@ -59,9 +62,9 @@ client and Eden's documented goals for hosting and autonomous players.
 
 | Category | Completion | Implemented | Main gaps |
 | --- | ---: | --- | --- |
-| Cosmetics and character presentation | **35%** | First-party timed and permanent ship SKIN licenses, applying owned SKINs, ship dirt, portraits, medals, and corporation palette writes. | SKINR creation and sales, ship logo entitlements, structure paintwork, equipped character titles, and post-creation avatar edits. [Ship cosmetics](protocol/inventory.md) · [Character and entitlement records](protocol/characters.md) |
+| Cosmetics and character presentation | **35%** | First-party timed and permanent ship SKIN licenses, applying owned SKINs, ship dirt, portraits and post-creation avatar edits, medals, and corporation palette writes. | SKINR creation and sales, ship logo entitlements, structure paintwork, and equipped character titles. [Ship cosmetics](protocol/inventory.md) · [Character and entitlement records](protocol/characters.md) |
 | Guided onboarding, rewards, and live events | **15%** | Career agents provide a working introduction. Eden supports account redemption and basic read adapters for some reward windows. | The native AIR tutorial, tracked AIR Career Program goals and rewards, modern achievement claims, seasonal login campaigns, Project Discovery, and tournament administration. [Compatibility handler](../src/Eden.Protocol/Docking/DockedCompatibilityHandler.cs) · [CCP AIR Career Program](https://support.eveonline.com/hc/en-us/articles/5194673685148-AIR-Career-Program) |
-| Retail external services | **0%** | Eden provides its own launcher and administrator APIs. | Retail-compatible ESI and SSO, payment checkout, and a native petition backend. [Eden launcher API](launcher.md#authentication) · [Client service inventory](client-routes/README.md) · [CCP ESI](https://developers.eveonline.com/docs/services/esi/overview/) |
+| Retail external services | **0%** | Eden provides its own launcher and administrator APIs. | Retail-compatible ESI and SSO, payment checkout, retail account transfers, and a native petition backend. [Eden launcher API](launcher.md#authentication) · [Client service inventory](client-routes/README.md) · [CCP ESI](https://developers.eveonline.com/docs/services/esi/overview/) |
 | Autonomous capsuleers | **80%** | Persistent miners, haulers, ratters, explorers, salvagers, industrialists, PvP pilots, and militia patrols. Bots buy, fit and replace ships, move supplies, recruit, form alliances, and contest sovereignty. Eligible work can continue without connected players. | Income-funded replacement pacing needs separate measurement because refit funding is on by default. Broader fit and regional supply variety, unsupported systems, and sustained mixed-load validation remain open. [Population guide](capsuleer-population.md) · [World settings](world-configuration.md#autonomous-population) |
 | Catalog and content pipeline | **90%** | Build-pinned import and provenance checks, typed access to **442 datasets**, generated schemas, explicit content admission, and reproducible inventories. | Coverage reporting still misses some implemented fighter and structure roles. Catalog admission, obtainable supply, and runtime behavior need their own evidence. [Catalog adoption](catalog-adoption.md) · [Runtime audit](catalog-runtime-audit.json) |
 | World simulation and persistence | **85%** | Authoritative resident world, per-system ownership, transactional economy, migrations, detached checkpoints with retry and recovery, spatial scene filtering, fit caches, and performance diagnostics. | Single-host SQLite persistence. A crash can roll back to the last completed checkpoint. Sustained capacity under combined industry, fleet combat, and background simulation remains unverified. [Runtime architecture](architecture.md#resident-world-and-background-saves) · [Measurement limits](capsuleer-population.md#measurement-limits-and-future-work) |
@@ -123,3 +126,52 @@ Not performed; agent client testing is disabled.
 - Run a two-client economy loop from mining and manufacture through sale, refit, ship loss, and replacement, then reconnect after a checkpoint.
 - Run a cooperative Abyssal or Incursion site with two native clients and verify entry, objectives, settlement, and reconnect in the client.
 - Run a sustained dedicated-host workload with background industry, freight, and fleet combat, and record frame latency, scheduler backlog, and checkpoint time.
+
+## Accounts and character lifecycle update, December 1, 2026
+
+Eden's launcher API lets a signed-in account inspect its profile, change its password, and revoke launcher sessions and
+their outstanding tokens and tickets. The default native creator supports docked cosmetic and portrait saves with apparel
+and backdrop ownership checks. A redeemed resculpt certificate unlocks full body customization while preserving character
+identity. The native New Eden Store buys timed Omega, additional character training certificates and resculpt certificates
+with vault PLEX. Timed Omega and additional training persist across checkpoints and use their saved deadlines. When
+additional training capacity lapses, the account preserves the highest-SP eligible queues that still fit. Contract escrow
+protects held certificates from activation.
+
+Existing permanent Omega accounts retain their saved grade. Account management uses Eden's launcher API and operator
+password recovery. The supported creator path uses build 3662168's default settings. CCP web identity, cash checkout and
+retail character transfers are covered by the external-services row.
+[Launcher API](launcher.md#account-management-api) · [Character appearance](protocol/characters.md#post-creation-character-appearance) ·
+[Native store](protocol/characters.md#in-game-new-eden-store-account-offers) ·
+[Timed entitlements](protocol/characters.md#timed-omega-and-multiple-character-training)
+
+### Automated validation
+
+The final focused run passed **259 of 259 cases** in **39.31 seconds**, including pinned-client fixture checks. The solution
+built in **0.93 seconds** with zero warnings or errors. The final filter combined these selectors using `FullyQualifiedName~`.
+
+| Area | Selectors |
+| --- | --- |
+| Accounts, hosting and startup | `Eden.Protocol.Tests.Launcher.`, `Eden.Protocol.Tests.Hosting.`, `PilotLoginTests`, `LocalizationServiceTests`, `SafeLogoffTests` |
+| Characters and saved worlds | `CharacterAppearanceServiceTests`, `CharacterPortraitTests`, `CharacterCreationTests`, `CharacterDeletionTests`, `WorldMigrationTests` |
+| Entitlements and eligibility | `AccountEntitlementTests`, `TrainingCertificateEscrowTests`, `SubscriptionServiceTests`, `GatewayRequestsTests`, `CloneGradeTests`, `PilotTrainingTests`, `RedemptionServiceTests`, `PlexVaultTests`, `CrimewatchTests.WarmCrimewatchSnapshotEnforcesAlphaSafetyAtTheExactOmegaExpiry`, `PlanetaryIndustryTests.ResidentPlanetaryAccessUsesTimedOmegaUntilItsExactDeadline` |
+
+The pinned MachoNet and gateway classifiers completed with zero decode failures. All 16 inspected lifecycle RPCs had handler
+candidates. Exact tests exercised the account API, certificate custody, cosmetic and full appearance saves, license notices,
+and settlement across expiry and restart. Eight catalog-policy and nine formatting-policy tests passed.
+`tools/Format.ps1 -Check` passed in **42.09 seconds** in a clean checkout of the staged changes. The primary workspace's
+ignored artifact cache contains third-party XML that the formatter scans. The timed-Omega crimewatch method also passed
+after formatting in **9.09 seconds**. Documentation link, anchor and diff checks passed.
+
+An earlier 533-case run exposed a startup fixture that waited on first-run setup. The timeout reproduced on the baseline
+`e542fe50`. The updated test exercises the missing-catalog diagnostic for a saved world. The localization packet fixture
+now supplies the resident world required when a session tick runs between requests. Both corrected methods passed alone and
+in the final filter. The full .NET suite was outside this run.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+- Save a new portrait, complete a certificate-backed resculpt, then reconnect and compare the character portrait.
+- Use the PLEX Vault to buy and activate a training certificate and check the additional queue in Pilot's Services.

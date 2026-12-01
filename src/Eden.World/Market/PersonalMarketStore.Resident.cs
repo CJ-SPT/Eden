@@ -579,11 +579,12 @@ internal sealed partial class PilotMarketStore
         {
             if (world is EconomyTransaction && corporationId is null)
             {
-                RequireRemoteTradeRange(world, catalog, pilot, station, MarketSkill.Procurement);
+                long now = Now;
+                RequireRemoteTradeRange(world, catalog, pilot, station, MarketSkill.Procurement, now);
                 if (range != MarketDefinitions.StationRange && !DockedAt(pilot, station.Id))
                 {
                     int level =
-                        world.Set<Account>().Find(pilot.AccountId)?.CloneGrade == AccountCloneGrade.Omega
+                        world.Set<Account>().Find(pilot.AccountId)?.GradeAt(now) == AccountCloneGrade.Omega
                             ? PilotSkillReader.Level(world, catalog, pilotId, (int)MarketSkill.Visibility)
                             : 0;
                     if (range > PersonalMarketRules.RemoteTradeRange(level))
@@ -685,7 +686,7 @@ internal sealed partial class PilotMarketStore
         }
         if (world is EconomyTransaction)
         {
-            RequireRemoteTradeRange(world, catalog, pilot, station, MarketSkill.Marketing);
+            RequireRemoteTradeRange(world, catalog, pilot, station, MarketSkill.Marketing, Now);
         }
         else
         {

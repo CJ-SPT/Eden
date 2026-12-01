@@ -104,7 +104,8 @@ public sealed class CloneGradeTests
             1,
             SignedSettings.Empty
         );
-        var handler = db.Services.GetRequiredService<AccountCompatibilityHandler>();
+        using var scope = db.Services.CreateScope();
+        var handler = scope.ServiceProvider.GetRequiredService<SubscriptionHandler>();
         Assert.Equal(
             1,
             WireAssertions.Materialize(handler.Call(context, "subscriptionMgr", "GetCloneGrade", Array.Empty<object?>(), null))

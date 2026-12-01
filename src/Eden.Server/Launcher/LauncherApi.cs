@@ -142,8 +142,27 @@ internal static class LauncherApi
         );
         app.MapPost("/api/v1/accounts", (AccountRequest request) => readiness.RequireWorld().Accounts.Register(request))
             .RequireRateLimiting("register");
+        app.MapGet("/api/v1/accounts/current", (HttpContext context) => readiness.RequireWorld().Accounts.ReadAccount(Access(context)));
+        app.MapPut(
+                "/api/v1/accounts/current/password",
+                (ChangePasswordRequest request, HttpContext context) =>
+                {
+                    readiness.RequireWorld().Accounts.ChangePassword(Access(context), request);
+                    return Results.NoContent();
+                }
+            )
+            .RequireRateLimiting("sign-in");
         app.MapPost("/api/v1/sessions", (SignInRequest request) => readiness.RequireWorld().Accounts.SignIn(request))
             .RequireRateLimiting("sign-in");
+        app.MapGet("/api/v1/sessions", (HttpContext context) => readiness.RequireWorld().Accounts.ListSessions(Access(context)));
+        app.MapDelete(
+            "/api/v1/sessions",
+            (HttpContext context) =>
+            {
+                readiness.RequireWorld().Accounts.RevokeAllSessions(Access(context));
+                return Results.NoContent();
+            }
+        );
         app.MapPost("/api/v1/sessions/refresh", (RefreshRequest request) => readiness.RequireWorld().Accounts.Refresh(request.RefreshToken))
             .RequireRateLimiting("sign-in");
         app.MapDelete(
@@ -151,6 +170,14 @@ internal static class LauncherApi
             (HttpContext context) =>
             {
                 readiness.RequireWorld().Accounts.Revoke(Access(context));
+                return Results.NoContent();
+            }
+        );
+        app.MapDelete(
+            "/api/v1/sessions/{id}",
+            (string id, HttpContext context) =>
+            {
+                readiness.RequireWorld().Accounts.RevokeSession(Access(context), id);
                 return Results.NoContent();
             }
         );

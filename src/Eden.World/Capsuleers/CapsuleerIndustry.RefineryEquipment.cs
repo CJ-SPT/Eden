@@ -19,6 +19,7 @@ internal sealed partial class CapsuleerIndustry
         OwnedItem[] hangar,
         int type,
         int quantity,
+        long now,
         out FactorySupplyNeed[] needs,
         bool manufacture = false,
         IReadOnlySet<int>? harvest = null
@@ -64,7 +65,7 @@ internal sealed partial class CapsuleerIndustry
                     return null;
                 }
                 var sponsor = manufacture && product == type ? corporation : null;
-                if (ProduceFactoryComponent(world, catalog, factory, corporation, hangar, product, shortfall, sponsor) is bool changed)
+                if (ProduceFactoryComponent(world, catalog, factory, corporation, hangar, product, shortfall, now, sponsor) is bool changed)
                 {
                     return changed;
                 }

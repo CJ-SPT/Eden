@@ -93,7 +93,7 @@ internal sealed partial class CapsuleerIndustry
             {
                 return false;
             }
-            if (TryManufactureHuntReserve(world, catalog, pilot, missing, budget, organization))
+            if (TryManufactureHuntReserve(world, catalog, pilot, missing, budget, organization, now))
             {
                 return false;
             }

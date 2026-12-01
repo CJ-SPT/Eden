@@ -113,4 +113,32 @@ public sealed class PasswordConcurrencyTests
         Assert.Equal(0, saved.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM LauncherSession").AsEnumerable().Single());
         Assert.NotNull(store.SignIn(new("Changed pilot", Replacement, false)).AccessToken);
     }
+
+    [Fact]
+    public async Task RevokedSessionCannotCompleteAnInFlightPasswordChange()
+    {
+        using TestWorld world = new(liveWorld: true);
+        using PausedPasswords passwords = new();
+        LauncherStore store = new(new(world.Path), TimeProvider.System, passwords);
+        store.Register(new("Revoked pilot", Original));
+        var changing = store.SignIn(new("Revoked pilot", Original, true));
+        var revoking = store.SignIn(new("Revoked pilot", Original, true));
+        passwords.PauseVerify = true;
+        var change = Task.Run(() =>
+            Assert.Throws<LauncherException>(() => store.ChangePassword(changing.AccessToken, new(Original, Replacement)))
+        );
+        try
+        {
+            Assert.True(passwords.Entered.Wait(TimeSpan.FromSeconds(10)));
+            await Task.Run(() => store.RevokeAllSessions(revoking.AccessToken)).WaitAsync(TimeSpan.FromSeconds(2));
+        }
+        finally
+        {
+            passwords.Release.Set();
+            Assert.Equal("unauthorized", (await change).Code);
+        }
+        passwords.PauseVerify = false;
+        Assert.Equal(changing.AccountId, store.SignIn(new("Revoked pilot", Original, false)).AccountId);
+        Assert.Throws<LauncherException>(() => store.SignIn(new("Revoked pilot", Replacement, false)));
+    }
 }

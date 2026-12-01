@@ -42,7 +42,7 @@ internal static partial class AssistancePersistence
             new(
                 security,
                 source.SafetyLevel,
-                world.Set<Account>().Find(source.AccountId)!.CloneGrade == AccountCloneGrade.Alpha,
+                world.Set<Account>().Find(source.AccountId)!.GradeAt(now) == AccountCloneGrade.Alpha,
                 timers.Flag(now),
                 (world.Set<SavedSecurityStatus>().Find(target.Id)?.Value ?? 0) <= CrimewatchRules.OutlawSecurity,
                 security > 0 && IsThirdPartyEngagement(world, source.Id, target.Id, now),

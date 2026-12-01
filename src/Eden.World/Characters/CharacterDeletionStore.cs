@@ -72,6 +72,8 @@ internal sealed class CharacterDeletionStore(WorldDatabase database, TimeProvide
         long now = Now;
         CharacterDeletionRules.RequireReady(saved is null ? null : new(saved.ReadyAt, saved.DeletedAt), now);
         RequireSettled(world, pilotId);
+        // Eligibility at an elapsed deadline still includes this pilot's old queue.
+        PilotTrainingStore.ReconcileMultipleTraining(world, world.Set<Account>().Find(accountId)!, now);
         // Keep identities, ownership and historical references intact. The tombstone
         // permanently removes account access and releases the slot without reusing IDs.
         saved!.DeletedAt = now;

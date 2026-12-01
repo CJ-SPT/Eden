@@ -16,6 +16,7 @@ public enum PlexVaultTransferKind
     MarketWithdrawal = 3,
     TradeSent = 4,
     TradeReceived = 5,
+    EntitlementPurchase = 6,
 }
 
 public sealed record PlexVaultEntry(

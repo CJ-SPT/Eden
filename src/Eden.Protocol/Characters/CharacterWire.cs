@@ -290,14 +290,12 @@ internal sealed record CharacterSelectionCard(
     TrainingEntry? Active,
     long? QueueEnd,
     long BalanceCents,
-    long? DeleteReadyAt = null
+    long? DeleteReadyAt = null,
+    CharacterAppearanceState AppearanceState = CharacterAppearanceState.CosmeticEdits
 ) : BlueModel
 {
     // Existing selection-card placeholder; this is not a persisted logoff timestamp.
     private const long PlaceholderLogoffDate = 134000000000000000L;
-
-    // Build 3662168 paperdoll/common/state.pyj, State.no_recustomization.
-    internal const int NoRecustomization = 0;
 
     public override object ToBlue() =>
         new BlueInstance(
@@ -318,7 +316,7 @@ internal sealed record CharacterSelectionCard(
                 ["skillPoints"] = SkillPoints,
                 ["finishedSkills"] = 0,
                 ["unreadMailCount"] = 0,
-                ["paperdollState"] = NoRecustomization,
+                ["paperdollState"] = (int)AppearanceState,
                 ["lockTypeID"] = null,
                 ["deletePrepareDateTime"] = DeleteReadyAt,
                 ["logoffDate"] = PlaceholderLogoffDate,

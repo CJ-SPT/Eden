@@ -46,6 +46,7 @@ public enum InventoryFlag
 {
     AutoFit = 0,
     None = AutoFit,
+    Wardrobe = 3,
     Hangar = 4,
     Cargo = 5,
     LowSlot0 = 11,

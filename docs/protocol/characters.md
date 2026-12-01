@@ -8,8 +8,11 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [In-game New Eden Store account offers](#in-game-new-eden-store-account-offers)
+- [Timed Omega and Multiple Character Training](#timed-omega-and-multiple-character-training)
 - [Legacy owner and solar-system lookups](#legacy-owner-and-solar-system-lookups)
 - [Own appearance and QA account name](#own-appearance-and-qa-account-name)
+- [Post-creation character appearance](#post-creation-character-appearance)
 - [Fitting skill requirements](#fitting-skill-requirements)
 - [Pinned achievement rewards and account license gateway reads](#pinned-achievement-rewards-and-account-license-gateway-reads)
 - [Unclaimed achievement-reward read, November 29, 2026](#unclaimed-achievement-reward-read-november-29-2026)
@@ -80,7 +83,7 @@ Three calls expose the existing character appearance, recustomization state and 
 | Route | Build 3662168 behavior | Eden reply |
 | --- | --- | --- |
 | `paperDollServer.GetMyPaperDollData(characterID)` | `paperdoll/client/service.pyj` sends one character ID at offsets 98–104. Both character creation containers call the wrapper when restoring a character's customization. | The same native doll data used for portrait rendering. Before selection the ID must appear on the authenticated roster. After selection it must match the selected pilot. |
-| `charMgr.GetPaperdollState()` | `StationSvc.GetPaperdollStateCache` reads and caches the scalar at offsets 27–36. `paperdoll/common/state.pyj` defines `no_recustomization` as 0. | The selected pilot's existing selection-card value of 0. |
+| `charMgr.GetPaperdollState()` | `StationSvc.GetPaperdollStateCache` reads and caches the scalar at offsets 27–36. `paperdoll/common/state.pyj` defines the state values. | The selected pilot's current value, shared with its selection card. See [Post-creation character appearance](#post-creation-character-appearance). |
 | `userSvc.GetUserName(userID)` | `ConnectionLoopTest.Current` passes `session.userid` at offsets 24–33 and prefills the connection test's username field. | The QA caller's authenticated account name, available in both account and pilot phases when the supplied ID matches that account. |
 
 The [client RPC inventory](../client-routes/README.md) records the pinned archive hash. EVE.js **261108.1** uses the same
@@ -88,6 +91,54 @@ appearance data for its own-character and public portrait reads in `paperDollSer
 `f56fbca51bcc`). Its `charMgrService.js` confirms the recustomization status values (SHA-256 prefix `82731fcebb67`),
 and its `userService.js` confirms the account-name reply shape (SHA-256 prefix `ef2e6cded872`).
 [EVE University character creator](https://wiki.eveuniversity.org/Character_Creator)
+
+## Post-creation character appearance
+
+The docked character customization screen supports cosmetic and portrait edits. The limited save retains the original
+body and face sculpts and skin tone. A body resculpt certificate grants the full editor, which can also change gender.
+The editor preserves name, race and bloodline. The save resolves clothing and backdrop type IDs from the pinned
+`character_resources` and `character_portraitresources` catalog datasets, then checks the pilot's current item hangar
+and wardrobe under the World owner. [CCP character resculpting and clothing](https://support.eveonline.com/hc/en-us/articles/203267841-Character-Resculpting-and-Clothing)
+
+| Route | Pinned client evidence | Eden behavior |
+| --- | --- | --- |
+| `paperDollServer.UpdateExistingCharacterLimited(characterID, doll, portrait, dollExists)` | `CCSvc.UpdateExistingCharacterLimited` clears the sculpt list and submits the native doll and portrait records at offsets 49–64. | Validate the selected pilot and submitted records, restore the original base appearance, and save the new cosmetic and portrait data. An open resculpt remains available. |
+| `userSvc.ActivateCharacterReSculpt(itemID)` | `menuFunctions.ActivateCharacterReSculpt` sends the confirmed item ID at offset 73. `menucheckers/itemCheckers.pyj` accepts the two types in `inventorycommon/const.pyj`, 34132 and 89956. | Consume one certificate from the pilot's current item hangar or active ship cargo and publish the inventory and `OnCharacterHandler` cache updates. Retrying the same activation while the resculpt is open leaves the stack unchanged. |
+| `charUnboundMgr.UpdateCharacterGender(characterID, genderID)` and `paperDollServer.UpdateExistingCharacterFull(characterID, doll, portrait, dollExists, flush=True)` | `CCSvc.UpdateExistingCharacterFull` sends gender first, then the four positional fields and the `flush` keyword at offsets 12–21 and 57–78. | Stage the gender on the selected session. Commit gender, appearance, portrait and the used entitlement together; the client cache then returns to the cosmetic state. |
+| `charUnboundMgr.UpdateCharacterBloodline(characterID, bloodlineID)` | The alternate creation container passes the existing bloodline through `CCSvc.UpdateExistingCharacterBloodline` at offset 12. | Confirm the selected pilot's current bloodline. |
+
+`paperdoll/common/state.pyj` defines 0 for cosmetic editing and 1 for a resculpt. `GameUI.GoCharacterCreationCurrentCharacter`
+offers a resculpt for state 1 and otherwise opens the limited editor. `StationSvc.OnCharacterHandler` clears the cached state.
+The selection card uses the same persisted value across logoff and restart. The renderer continues reading the updated doll
+and portrait through the existing native replies.
+
+Build 3662168 defaults `enable_new_character_creation` to false in `ui/login/feature_flag.pyj`. The alternate container
+passes the existing bloodline, then invokes the full save helper without the gender argument that the pinned helper signature
+requires. Eden supports the default creator path and the alternate container's bloodline confirmation RPC.
+
+Inert source inspection used build **3662168**, archive SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. The skin tone uses color-location ID 5 from
+`res:/staticdata/character_colorlocations.fsdbinary`, MD5 `d6e1ad464d4b54899921c1dc6be7b71a`. EVE.js **261108.1**
+`paperDollServerService.js` and `characterResculpt.js` confirm the limited/full split and inventory/state flow
+(SHA-256 prefixes `f56fbca51bcc` and `2707d4164fba`). [Pinned route inventory](../client-routes/README.md) ·
+[EVE.js reference](https://github.com/evejs-emu/evejs)
+
+**Automated validation**
+
+`CharacterAppearanceServiceTests.NativeAppearanceSavesPreserveCosmeticRestrictionsAndSpendOneDurableResculpt`
+exercises selected-pilot routing, cross-character rejection, preservation of sculpts and skin tone, apparel/backdrop
+ownership, atomic gender and portrait saves, retry behavior, inventory notifications and checkpoint reopen.
+The two exact methods covering appearance and timed Omega safety passed. The build took 14.05 seconds and the test run
+took 8.54 seconds.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+In the docked customization screen, save a different portrait and cosmetic changes. Activate a body resculpt certificate,
+decline the offer once, then select the full editor and confirm the saved body and portrait after reconnecting.
 
 ## Fitting skill requirements
 
@@ -590,6 +641,104 @@ Gameplay references: [EVE University New Eden Store](https://wiki.eveuniversity.
 **Live acceptance.** Not performed; agent client testing is disabled. The screenshot establishes the original rejection only; Personalization rendering and preview behavior remain unverified.
 
 **Optional maintainer checks.** Restart the updated server and reopen Personalization > SKINs. Confirm the owned count is zero and the static catalog/filter controls load without the reported dialog.
+
+## In-game New Eden Store account offers
+
+The in-game catalog offers 30 days of Omega for 500 PLEX, a Multiple Character Training certificate for 485 PLEX,
+and a Pilot's Body Resculpt Certificate for 100 PLEX. Existing permanent Omega accounts see the timed offer as
+unavailable. A purchase uses the authenticated account's vault and the selected character. Omega applies immediately.
+The two certificates arrive in the account redemption queue. Code and real-money catalogs return empty lists;
+the Eden catalog accepts self-purchases in PLEX.
+[CCP New Eden Store](https://support.eveonline.com/hc/en-us/articles/203523702-New-Eden-Store) ·
+[CCP Multiple Character Training](https://support.eveonline.com/hc/en-us/articles/203411052-Multiple-Character-Training) ·
+[EVE University New Eden Store](https://wiki.eveuniversity.org/New_Eden_Store)
+
+Build **3662168** original `code.ccp` SHA-256 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`
+supplies the following layouts. The native PLEX Vault opens Omega by the `gametime` category tag and opens the
+training certificate offer by `typeSoulboundMultiTrainingToken` (63188) in `PlexVaultActions.BuyMultipleTraining`
+and `vault_actions.MultipleTrainingButton.OnClick`. The older Pilot's Services shortcut looks up its optional price
+tag using the tradeable type (34133). The purchase window shows the actual soulbound offer and its price.
+`resfileindex.txt` contains the three product artwork paths.
+
+| Route | Pinned evidence and reply |
+| --- | --- |
+| `storeManager.get_offers`, `get_products`, `get_categories` | `vgsClient.pyj` passes the store ID as one positional argument. `vgs/common/utils.pyj` decodes lists of dictionaries including nested price, product, and category entries for store 4. |
+| `storeManager.can_purchase_offer` | `CanPurchaseAnyOffers._can_purchase_offer` offset 27 supplies a `VEVC-` identifier and reads `canPurchase`. Eden recognizes the offered local numeric IDs and store keys. |
+| `storeManager.buy_offer` | `VgsClient.buy_offer` offset 12 supplies offer ID, currency and quantity followed by `from_character_id`, `to_character_id`, `message`, `is_game_time` and `store_id` keywords. A committed purchase returns a truthy receipt. A rejected sale returns None so the native store can show its purchase failure panel. |
+
+EVE.js **261108.1** `storeManagerService.js` (`498984a5adcf`) and the `newEdenStore` seed (`52bd2f4ffb5e`) corroborate
+the RPC shapes and provide the local offer IDs and reference prices. Eden uses the pinned soulbound MCT certificate so
+the PLEX Vault's native training action finds the offer. The client consumes ordinary Blue dictionaries and lists.
+[Carbon Blue Marshal.cpp](https://github.com/carbonengine/blue/blob/fcbf0c2e7f092568adb82edb7b8fb97df75ad4ae/src/Marshal.cpp)
+
+**Automated validation.** The exact `SubscriptionServiceTests.NativeStorePurchaseUsesTheAuthenticatedPilotAndDebitsOnlySuccessfulOrders`
+and `PlanetaryIndustryTests.ResidentPlanetaryAccessUsesTimedOmegaUntilItsExactDeadline` methods passed together through
+`tools/Test-Feature.ps1 -Filter`. The build took 7.01 seconds with zero warnings or errors, and 2 of 2 tests passed in
+7.84 seconds with no skips. The purchase cases check the pinned request, ownership, currency, rejection and the resulting
+vault balances. The planetary check uses a resident account and verifies access stops at the saved Omega deadline.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** From a selected pilot, open the PLEX Vault's Omega and additional-training actions.
+Buy a certificate on an account with funds, then reopen redemption and check the vault balance and certificate.
+
+## Timed Omega and Multiple Character Training
+
+The resident account stores Omega expiry and two optional training-slot expiries. Timed Omega starts immediately and
+renewal adds 30 days per term to the later of the current deadline and server time. The clone grade changes at the
+deadline. Existing permanent Omega accounts keep their saved grade. PLEX expenses, vault history, and their grants share
+one resident commit, including certificates deposited in account redemption. World schema 257 saves the expiry fields,
+the last processed training-slot deadline, and deferred per-pilot cutoffs. Pre-upgrade queues retain their running
+schedules and count toward shared capacity until stopped or finished.
+
+One ordinary queue is available per account. Activating a Multiple Pilot Training certificate adds 30 days to one of
+two additional slots. An unspecified slot fills the first available slot or extends the earlier expiry when both are
+active. Inventory certificate 34133 must be in the current hangar or active ship cargo. The store issues account-bound
+type 63188, which Redeem Service sends to the training dialog. The account may activate its unexpired certificates on
+any owned pilot, including from character selection. Selecting several certificates extends the positively identified
+slot once for the combined duration. When capacity falls, the account owner evaluates concurrently training pilots at
+the exact deadline and pauses only as many queues as needed, starting with the lowest trained skill-point total.
+Queue progress through the deadline counts toward the order. An unused ordinary slot keeps a surviving queue running.
+Paused queues retain completed levels, partial points and remaining targets, including while offline. Biomass settles
+elapsed training-slot deadlines before removing the pilot's queue.
+[CCP Multiple Character Training](https://support.eveonline.com/hc/en-us/articles/203411052-Multiple-Character-Training) ·
+[CCP concurrent training expiry rules](https://www.eveonline.com/news/view/multiple-character-training) ·
+[CCP Alpha clone features](https://support.eveonline.com/hc/en-us/articles/213811425-Alpha-Clones-and-Omega-Clone-lapsing-Quick-Facts) ·
+[EVE University Clone states](https://wiki.eveuniversity.org/Clone_states)
+
+| Native call | Arguments and reply |
+| --- | --- |
+| `subscriptionMgr.GetSubscriptionTime`, `GetCloneGrade`, `loginRewardFacilities.get_my_clone_grade` | No arguments. Returns the effective expiry FILETIME or zero, or the account's effective numeric clone grade. |
+| `userSvc.GetMultiCharactersTrainingSlots` | No arguments. Returns an integer-to-FILETIME dictionary for active additional slots. |
+| `userSvc.GetUpdatedMultiCharacterTraining` | One Boolean refresh flag. Returns a list of `(slotID, expiry)` tuples. |
+| `userSvc.InvalidateMultiCharacterTrainingCache` | Authenticated account ID. Acknowledges with Python None. |
+| `userSvc.ActivateMultiTraining` | Owned inventory item ID and optional `trainingID`. Returns the updated slot list. |
+| `userSvc.ActivateSoulboundMultiTraining` | Owned pilot ID, list of `(tokenID, None)` tuples, and optional `trainingID` and `useHomeStation`. Returns the updated slot list. |
+
+The scoped account monitor publishes `OnSubscriptionTimeUpdateServer(expiry)` and `OnMultipleCharactersTrainingUpdated()`
+after it observes a committed change. An observed lapse refreshes the active character's skill queue and the gateway
+reports the corresponding Omega license state.
+
+Build **3662168**, original `code.ccp` SHA-256 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`,
+establishes the request literals in `activateMultiTraining.pyj`, `skillQueueSvc.pyj`, `redeemsvc.pyj`, and `plexPanel.pyj`.
+The pinned catalog confirms that both certificate types belong to Services (group 1301, category 5). EVE.js **261108.1**
+`userService.js` (`ef2e6cded872`), `mctCertificateActivation.js` (`65eae66db261`) and `subscriptionMgrService.js`
+(`763bc3a2d4ae`) corroborate the active-slot dictionary, sorted tuple list, certificate identity and subscription reply.
+The native tuple/list and integral FILETIME shapes use the existing Blue codec.
+[Carbon Blue Marshal.cpp](https://github.com/carbonengine/blue/blob/fcbf0c2e7f092568adb82edb7b8fb97df75ad4ae/src/Marshal.cpp)
+
+**Automated validation.** The exact `AccountEntitlementTests.OmegaPurchasesRenewAndLapseAcrossCheckpointAtExactBoundary`
+filter passed in 7.04 seconds after an 11.62-second build. The isolated exact
+`AccountEntitlementTests.PurchasedCertificatesExpireWithoutStoppingQueuesThatFitRemainingCapacity` filter passed three
+cases in seven seconds after a 10.94-second build. Coverage includes renewal, checkpoint and offline lapse, the
+lowest-point rule, unused capacity, expiry before biomass, ownership isolation, and replay of a consumed redemption token.
+The combined exact filter for the three capacity cases and `TrainingCertificateEscrowTests.AnEscrowedCertificateCanOnlyBeActivatedAfterTheContractReleasesIt`
+passed all four in 8.49 seconds after a 17.21-second build.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Activate a redeemed training certificate and check the PLEX panel and a second character's
+skill queue. On a timed Omega account, check the native warning and paused queue after expiry.
 
 ## Pilot services subscription and checkout, November 8, 2026
 

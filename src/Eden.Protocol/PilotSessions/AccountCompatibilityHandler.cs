@@ -53,7 +53,6 @@ internal sealed class AccountCompatibilityHandler(
             ("shipCosmeticsMgr", "GetEnabledCosmetics") when !context.Selected => BlueEmpty.Dictionary,
             ("config", "GetBlackListedPlanets" or "GetOldStationData") => BlueEmpty.List,
             ("air_npe", "is_air_npe_enabled") => false,
-            ("subscriptionMgr", "GetCloneGrade") => (int)context.Account.CloneGrade,
             // Build 3662168's ConnectionLoopTest sends session.userid to prefill its account field.
             ("userSvc", "GetUserName") when (context.Roles & (long)PilotRole.QualityAssurance) != 0 => arguments
                 is object?[] { Length: 1 } args

@@ -52,12 +52,12 @@ internal sealed partial class PilotContractStore(WorldDatabase database, Contrac
 
     private static Pilot Pilot(WorldAction world, long id) => world.Pilots.Find(id) ?? throw new InvalidDataException("Unknown pilot.");
 
-    private static ContractSkills Skills(WorldAction world, CatalogDbContext catalog, Pilot pilot)
+    private static ContractSkills Skills(WorldAction world, CatalogDbContext catalog, Pilot pilot, long now)
     {
         var ids = Enum.GetValues<ContractSkill>().Select(s => (int)s).ToArray();
         bool trained = world.Set<PilotSkill>().Any(s => s.PilotId == pilot.Id && Enumerable.Contains(ids, s.TypeId) && s.Points > 0);
         var alpha =
-            trained && pilot.Account.CloneGrade == AccountCloneGrade.Alpha
+            trained && pilot.Account.GradeAt(now) == AccountCloneGrade.Alpha
                 ? catalog
                     .Require(CatalogData.Client.Clonegrades, pilot.RaceId.ToString(CultureInfo.InvariantCulture))
                     .Skills!.Value.ToDictionary(s => s.TypeID!.Value, s => s.Level!.Value)
@@ -96,7 +96,7 @@ internal sealed partial class PilotContractStore(WorldDatabase database, Contrac
         var destination = draft.Courier is { } courier
             ? catalog.FindStation(courier.DestinationStationId) ?? throw new InvalidDataException("Unknown courier destination station.")
             : null;
-        var skills = Skills(world, catalog, pilot);
+        var skills = Skills(world, catalog, pilot, now);
         // Expired contracts retain escrow for collection but release a creation slot.
         if (
             world

@@ -127,10 +127,10 @@ internal sealed class PilotBoosterStore(WorldDatabase database, PilotTrainingSto
         };
     }
 
-    private static int Biology(WorldAction world, CatalogDbContext catalog, Pilot pilot)
+    private static int Biology(WorldAction world, CatalogDbContext catalog, Pilot pilot, long now)
     {
         int level = PilotSkillReader.Level(world, catalog, pilot.Id, BoosterRules.BiologySkill);
-        if (pilot.Account.CloneGrade == AccountCloneGrade.Alpha)
+        if (pilot.Account.GradeAt(now) == AccountCloneGrade.Alpha)
         {
             var alpha = catalog.Require(CatalogData.Client.Clonegrades, pilot.RaceId.ToString(CultureInfo.InvariantCulture)).Skills!;
             level = Math.Min(level, checked((int)(alpha.Value.SingleOrDefault(s => s.TypeID == BoosterRules.BiologySkill)?.Level ?? 0)));
@@ -168,11 +168,11 @@ internal sealed class PilotBoosterStore(WorldDatabase database, PilotTrainingSto
             pilotId,
             () =>
             {
-                PilotImplantStore.Requirements(world, catalog, pilot, item.TypeId);
+                PilotImplantStore.Requirements(world, catalog, pilot, item.TypeId, now);
                 long expiry = BoosterRules.Expiry(
                     profile,
                     pilot.CreatedAt,
-                    Biology(world, catalog, pilot),
+                    Biology(world, catalog, pilot, now),
                     now,
                     Active(world, pilotId, now)
                 );

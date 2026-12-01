@@ -177,14 +177,16 @@ internal sealed class EconomicStore(WorldDatabase database) : IEconomicPrices
         long pilotId,
         int system,
         IReadOnlyDictionary<int, int> materials,
+        long now,
         double security = 0
-    ) => Manufacturing(new SqlWorldAction(world), pilotId, system, materials, security);
+    ) => Manufacturing(new SqlWorldAction(world), pilotId, system, materials, now, security);
 
     internal static ManufacturingCharge Manufacturing(
         WorldAction world,
         long pilotId,
         int system,
         IReadOnlyDictionary<int, int> materials,
+        long now,
         double security = 0
     )
     {
@@ -193,7 +195,7 @@ internal sealed class EconomicStore(WorldDatabase database) : IEconomicPrices
             return new(0, 0, 0);
         }
         long account = world.Filter<Pilot>(p => p.Id == pilotId).Select(p => p.AccountId).Single();
-        bool alpha = world.Set<Account>().Find(account)!.CloneGrade == AccountCloneGrade.Alpha;
+        bool alpha = world.Set<Account>().Find(account)!.GradeAt(now) == AccountCloneGrade.Alpha;
         return EconomicRules.ManufacturingFromClientValue(
             EconomicRules.ClientValue(
                 materials,
@@ -214,6 +216,7 @@ internal sealed class EconomicStore(WorldDatabase database) : IEconomicPrices
         int system,
         double value,
         IndustryActivity activity,
+        long now,
         double security,
         double blueprintCostMultiplier = 1
     )
@@ -223,7 +226,7 @@ internal sealed class EconomicStore(WorldDatabase database) : IEconomicPrices
             return new(0, 0, 0);
         }
         long account = world.Filter<Pilot>(p => p.Id == pilotId).Select(p => p.AccountId).Single();
-        bool alpha = world.Set<Account>().Find(account)!.CloneGrade == AccountCloneGrade.Alpha;
+        bool alpha = world.Set<Account>().Find(account)!.GradeAt(now) == AccountCloneGrade.Alpha;
         return EconomicRules.ManufacturingFromClientValue(
             value,
             (double)Index(world, system) * blueprintCostMultiplier,

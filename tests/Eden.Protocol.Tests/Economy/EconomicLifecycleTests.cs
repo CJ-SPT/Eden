@@ -259,7 +259,7 @@ public sealed class EconomicLifecycleTests
         ManufacturingCharge charge;
         using (WorldDbContext world = new(f.Db.Path))
         {
-            charge = EconomicStore.Manufacturing(world, Pilot, System, materials);
+            charge = EconomicStore.Manufacturing(world, Pilot, System, materials, f.Clock.GetUtcNow().ToFileTime());
         }
         long before = f.Market.Balance(Pilot);
         var inventory = f.Inventory.List(Pilot, Station);
@@ -480,7 +480,13 @@ public sealed class EconomicLifecycleTests
         ManufacturingCharge charge;
         using (WorldDbContext world = new(f.Db.Path))
         {
-            charge = EconomicStore.Manufacturing(world, Pilot, System, new Dictionary<int, int> { [34] = 27, [35] = 21 });
+            charge = EconomicStore.Manufacturing(
+                world,
+                Pilot,
+                System,
+                new Dictionary<int, int> { [34] = 27, [35] = 21 },
+                f.Clock.GetUtcNow().ToFileTime()
+            );
         }
         using var scope = f.Db.Services.CreateScope();
         using PilotCallContext context = new(

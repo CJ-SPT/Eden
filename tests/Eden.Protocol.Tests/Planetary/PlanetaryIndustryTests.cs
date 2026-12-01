@@ -17,6 +17,7 @@ using Eden.World.Catalog;
 using Eden.World.Loot;
 using Eden.World.Planetary;
 using Eden.World.Runtime;
+using Eden.World.Runtime.Economy;
 using Eden.World.Skills;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
@@ -527,6 +528,29 @@ public sealed class PlanetaryIndustryTests
         Assert.Throws<InvalidDataException>(() => industry.Update(f.PilotId, PlanetId, [new CreatePlanetaryPin(new(1, 1), Storage, 1, 1)]));
         industry.Abandon(f.PilotId, PlanetId);
         Assert.Empty(industry.List(f.PilotId));
+    }
+
+    [Fact]
+    public void ResidentPlanetaryAccessUsesTimedOmegaUntilItsExactDeadline()
+    {
+        using var f = Prepare();
+        var database = new WorldDatabase(f.Db.Path);
+        using LiveWorld live = new(database, f.Clock, _ => { });
+        using (WorldActionScope setup = new(database))
+        {
+            long accountId = setup.World.Pilots.Find(f.PilotId)!.AccountId;
+            var account = setup.World.Set<Account>().Find(accountId)!;
+            account.CloneGrade = AccountCloneGrade.Alpha;
+            account.OmegaExpiresAt = f.Clock.Now + TimeSpan.TicksPerSecond;
+            setup.Commit();
+        }
+        var industry = Industry(f);
+        Assert.NotEmpty(industry.ResourceField(f.PilotId, PlanetId, PlanetaryResources.AqueousLiquids, 30).Coefficients);
+        f.Clock.Seconds++;
+        var rejected = Assert.Throws<InvalidDataException>(() =>
+            industry.ResourceField(f.PilotId, PlanetId, PlanetaryResources.AqueousLiquids, 30)
+        );
+        Assert.Contains("require an Omega pilot", rejected.Message);
     }
 
     [Fact]

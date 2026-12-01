@@ -6,6 +6,8 @@ public sealed record SignInRequest(string UserName, string Password, bool Rememb
 
 public sealed record RefreshRequest(string RefreshToken);
 
+public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
+
 public sealed record LaunchRequest(
     int Build,
     string ManifestPrefix,
@@ -15,6 +17,10 @@ public sealed record LaunchRequest(
 );
 
 public sealed record AccountReply(long AccountId, string UserName, bool Developer = false);
+
+public sealed record AccountDetailsReply(long AccountId, string UserName, long CreatedAt, bool Developer);
+
+public sealed record LauncherSessionReply(string Id, long AccessExpiresAt, long ExpiresAt, bool Current);
 
 public sealed record SessionReply(
     long AccountId,

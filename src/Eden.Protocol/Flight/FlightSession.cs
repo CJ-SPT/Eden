@@ -184,6 +184,9 @@ internal sealed partial class FlightSession(
 
     internal void RenameShip(string name) => Pilot = Pilot with { Ship = Pilot.Ship with { Name = name } };
 
+    internal void UpdateGender(int gender) =>
+        Pilot = Pilot with { Identity = Pilot.Identity with { Profile = Pilot.Profile with { GenderId = gender } } };
+
     public List<StampedDestinyUpdate> Updates { get; } = [];
     internal List<PilotNotification> NotificationsBeforeFlight { get; } = [];
     public bool Moving => _navigation.Direction is not null || _navigation.Warp is not null || _navigation.Velocity != SpacePosition.Zero;

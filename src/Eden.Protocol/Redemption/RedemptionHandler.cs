@@ -1,3 +1,4 @@
+using Eden.Gameplay.Characters;
 using Eden.Gameplay.Market;
 using Eden.Gameplay.Redemption;
 using Eden.Gameplay.Skills;
@@ -145,7 +146,7 @@ internal sealed class RedemptionHandler(
         _nextPoll = checked(clock.GetUtcNow().UtcDateTime.ToFileTimeUtc() + TimeSpan.TicksPerSecond);
     }
 
-    private void Changed(PilotCallContext context)
+    internal void Changed(PilotCallContext context)
     {
         Observe(redemption.Read(context.AccountId));
         context.Notifications.Add(new RedeemingQueueUpdated());
@@ -207,9 +208,10 @@ internal sealed record RedeemTokenRow(RedeemToken Token) : BlueModel
                 ["stationID"] = Token.StationId,
                 ["dateTime"] = Token.CreatedAt,
                 ["expireDateTime"] = Token.ExpiresAt,
-                ["soulbound"] = Token.ActivatesExpertSystem,
+                ["soulbound"] = Token.ActivatesExpertSystem || Token.TypeId == AccountEntitlementRules.AccountBoundTrainingCertificateType,
                 ["isAutoInject"] =
                     Token.ActivatesExpertSystem
+                    || Token.TypeId == AccountEntitlementRules.AccountBoundTrainingCertificateType
                     || SkillPointRewards.Amount(Token.TypeId) > 0
                     || CurrencyRewardRules.Kind(Token.TypeId).HasValue,
                 ["blueprintInfo"] = null,

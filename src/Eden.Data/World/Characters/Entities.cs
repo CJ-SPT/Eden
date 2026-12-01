@@ -22,6 +22,16 @@ public sealed class Account
     public long Id { get; set; }
     public AccountCloneGrade CloneGrade { get; set; } = AccountCloneGrade.Alpha;
     public long PlexBalance { get; set; }
+    public long OmegaExpiresAt { get; set; }
+    public long OmegaChangedAt { get; set; }
+    public long FirstTrainingExpiresAt { get; set; }
+    public long SecondTrainingExpiresAt { get; set; }
+    public long MctSettledAt { get; set; }
+
+    public long OmegaAvailableUntil => CloneGrade == AccountCloneGrade.Omega ? long.MaxValue : OmegaExpiresAt;
+
+    public AccountCloneGrade GradeAt(long time) =>
+        CloneGrade == AccountCloneGrade.Omega || OmegaExpiresAt > time ? AccountCloneGrade.Omega : AccountCloneGrade.Alpha;
 }
 
 public sealed class Pilot
@@ -39,6 +49,7 @@ public sealed class Pilot
     public long CreatedAt { get; set; }
     public byte[]? Appearance { get; set; }
     public byte[]? Portrait { get; set; }
+    public long? PendingResculptCertificateId { get; set; }
     public long ActiveShipId { get; set; }
     public ShipSafetyLevel SafetyLevel { get; set; } = ShipSafetyLevel.Full;
     public Ship ActiveShip { get; set; } = null!;

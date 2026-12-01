@@ -12,6 +12,7 @@ The separate [Eden Launcher](https://github.com/CJ-SPT/Eden-Launcher) uses API v
 - [Remote hosting](#remote-hosting)
 - [CA certificate downloads](#ca-certificate-downloads)
 - [Authentication](#authentication)
+- [Account management API](#account-management-api)
 - [Native chat trust](#native-chat-trust)
 
 ## World setup
@@ -89,6 +90,24 @@ revocation still wait for durable checkpoints. See [login checkpoint isolation](
 The password hasher uses ASP.NET Core's versioned format with 210,000 iterations. Passwords contain 6–128 characters. Usernames contain 3–32 ASCII letters, digits, spaces, dots, underscores or hyphens and are unique without case distinctions. New standard and developer accounts are Omega and have three empty character slots. The server assigns the clone grade during registration; existing launcher builds use this default without an update. Registration does not change existing accounts' clone grades.
 
 API responses disable caching. Registration and authentication are rate limited. Manifest signing validates the exact pinned prefix and permits the chat bundle and active client package hashes to vary. Windows uses the local Windows key store. On Linux, Eden generates a process-local signing key and embeds the public verification key in each signed manifest. Legacy development tickets require Windows and explicit `--development-login` on the host and provisioning command, with loopback-only hosting.
+
+## Account management API
+
+These endpoints use the access token returned by `POST /api/v1/sessions`. Send it in the `Authorization: Bearer <token>` header.
+
+| Request | Result |
+| --- | --- |
+| `GET /api/v1/accounts/current` | Returns your account ID, canonical username, creation time and developer status. |
+| `GET /api/v1/sessions` | Lists your active launcher sessions with their IDs, access and session expiry times, and a flag for the calling session. |
+| `DELETE /api/v1/sessions/{id}` | Signs out the specified launcher session. Pass the ID from the session list. |
+| `DELETE /api/v1/sessions` | Signs out every launcher session for your account, including the caller. |
+| `PUT /api/v1/accounts/current/password` | Accepts `currentPassword` and `newPassword` in JSON, changes your password, and signs out every launcher session. |
+
+Times in these replies are Unix seconds. Successful changes return HTTP 204. Revocation invalidates outstanding access
+and refresh tokens and unused game tickets for the affected sessions. A game connection that already completed its
+handshake continues through the normal game logoff flow. Sign in with the new password after changing it. Your character
+roster and progress remain attached to the same account. A host operator can reset a forgotten password through the
+[existing-account command](#existing-accounts).
 
 ## Native chat trust
 

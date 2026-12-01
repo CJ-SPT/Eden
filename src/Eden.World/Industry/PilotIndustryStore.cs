@@ -179,6 +179,7 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
         CatalogDbContext catalog,
         long pilotId,
         long stationId,
+        long now,
         IndustryActivity? activity = null
     )
     {
@@ -192,7 +193,7 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
         };
         if (stationId >= StructureRules.FirstStructureId && activity is null or IndustryActivity.Reaction)
         {
-            return ReactionStation(world, catalog, pilotId, stationId, requireOnlineReactor: true);
+            return ReactionStation(world, catalog, pilotId, stationId, now, requireOnlineReactor: true);
         }
         if (world is not EconomyTransaction || stationId >= StructureRules.FirstStructureId || activity == IndustryActivity.Reaction)
         {
@@ -210,7 +211,7 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
         {
             // The pinned Alpha skill lists omit both NPC industry range skills.
             int rangeSkill = 0;
-            if (world.Set<Account>().Find(pilot.AccountId)?.CloneGrade == AccountCloneGrade.Omega)
+            if (world.Set<Account>().Find(pilot.AccountId)?.GradeAt(now) == AccountCloneGrade.Omega)
             {
                 int manufacturing =
                     service == StationService.Manufacturing || service is null && HasService(catalog, station)
@@ -504,7 +505,7 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
             database,
             world =>
             {
-                _ = JobStation(world, catalog, pilotId, stationId, activity);
+                _ = JobStation(world, catalog, pilotId, stationId, Now, activity);
                 var storage = Storage(world, catalog, pilotId, stationId, input);
                 return world
                     .Filter<OwnedItem>(i => i.OwnerId == pilotId && i.LocationId == storage.Id && !i.Singleton)
@@ -722,10 +723,11 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
         bool serverQuote = false
     )
     {
-        AdvanceFacility(world, catalog, request.FacilityId, Now);
+        long now = Now;
+        AdvanceFacility(world, catalog, request.FacilityId, now);
         var station = supplyCorporation.HasValue
             ? CurrentStation(world, catalog, pilotId, request.FacilityId)
-            : JobStation(world, catalog, pilotId, request.FacilityId, IndustryActivity.Manufacturing);
+            : JobStation(world, catalog, pilotId, request.FacilityId, now, IndustryActivity.Manufacturing);
         var item =
             world.Filter<OwnedItem>(i => i.Id == request.BlueprintId && i.OwnerId == pilotId).SingleOrDefault()
             ?? throw new InvalidDataException("The blueprint is unavailable or belongs to another pilot.");
@@ -791,7 +793,6 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
         List<InventoryChange> changes = [];
         ConsumeMaterials(world, catalog, pilotId, Storage(world, catalog, pilotId, request.FacilityId, request.Input), materials, changes);
         item = ReserveBlueprint(world, catalog, item, changes);
-        long now = Now;
         var job = world
             .Set<IndustryJob>()
             .Add(
@@ -829,7 +830,7 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
             throw new InvalidDataException("Missing catalog industry security classification.");
         }
         var baseMaterials = IndustryMaterials.Calculate(recipe.Materials, request.Runs);
-        var charge = EconomicStore.Manufacturing(world, pilotId, station.SolarSystemId, baseMaterials, security ?? 0);
+        var charge = EconomicStore.Manufacturing(world, pilotId, station.SolarSystemId, baseMaterials, now, security ?? 0);
         if (request.QuotedCharge is { } quoted && (quoted.CostCents != charge.CostCents || quoted.TaxCents != charge.TaxCents))
         {
             throw new InvalidDataException("Manufacturing price changed; reopen the blueprint to refresh the quote.");
@@ -912,10 +913,11 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
     internal IndustryResult Finish(WorldAction world, CatalogDbContext catalog, long pilotId, long jobId, int systemId, bool cancel)
     {
         var job = OwnedJob(world, pilotId, jobId);
-        AdvanceFacility(world, catalog, job.StationId, Now);
+        long now = Now;
+        AdvanceFacility(world, catalog, job.StationId, now);
         var station =
             job.Activity == IndustryActivity.Reaction && job.OutputCorporationId is null
-                ? ReactionStation(world, catalog, pilotId, job.StationId, requireOnlineReactor: false)
+                ? ReactionStation(world, catalog, pilotId, job.StationId, now, requireOnlineReactor: false)
             : world is EconomyTransaction && job.StationId < StructureRules.FirstStructureId ? NpcStation(catalog, job.StationId, null)
             : CurrentStation(world, catalog, pilotId, job.StationId, null);
         if (station.SolarSystemId != systemId)
@@ -927,7 +929,7 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
         {
             return new(ReadJob(world, catalog, job), []);
         }
-        if (!Active(job) || !cancel && !Ready(world, job, Now))
+        if (!Active(job) || !cancel && !Ready(world, job, now))
         {
             throw new InvalidDataException("This industry job cannot be completed yet.");
         }
@@ -988,10 +990,10 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
         // materials. A completed job delivers once, even after reconnect/retry.
         if (!cancel)
         {
-            job.EndTime = EndTime(world, job, Now);
+            job.EndTime = EndTime(world, job, now);
         }
         job.Status = status;
-        job.CompletedAt = Now;
+        job.CompletedAt = now;
         job.SuspendedAt = null;
         job.CapsuleerSuspendedTicks = null;
         if (!cancel && job.Activity == IndustryActivity.Manufacturing)

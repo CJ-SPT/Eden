@@ -37,6 +37,14 @@ internal sealed partial class PilotTrainingStore(WorldDatabase database, TimePro
     internal TrainingState QueueCareerLevel(WorldAction world, long pilot, TrainingTarget target, long now) =>
         UpdateCore(world, pilot, [target], true, false, null, null, false, now).Training;
 
+    internal void RefreshEntitlement(WorldAction world, long pilotId, long now)
+    {
+        if (world.Filter<QueuedLevel>(q => q.PilotId == pilotId && q.EndTime > now).Any())
+        {
+            ChangeAttributes(world, pilotId, () => { }, implantChange: false, effectiveTime: now);
+        }
+    }
+
     public TrainingState Advance(long pilotId) => Update(pilotId, null, false, false).Training;
 
     public TrainingState Save(long pilotId, IReadOnlyList<TrainingTarget> targets, bool activate) =>
@@ -136,9 +144,47 @@ internal sealed partial class PilotTrainingStore(WorldDatabase database, TimePro
         bool preview,
         long now,
         Action? changeAttributes = null,
-        bool implantChange = true
+        bool implantChange = true,
+        bool applyEntitlementDeadline = true
     )
     {
+        var saved = world.Filter<QueuedLevel>(q => q.PilotId == pilotId).OrderBy(q => q.Position).ToArray();
+        var head = saved.FirstOrDefault();
+        var account = head?.StartTime is not null || activate ? world.Pilots.Find(pilotId)?.Account : null;
+        if (applyEntitlementDeadline && account is not null)
+        {
+            ReconcileMultipleTraining(world, account, now);
+        }
+        long? deadline = account is not null && head is not null ? StopDeadline(account, head) : null;
+        if (applyEntitlementDeadline && deadline is long expiry && expiry <= now && saved.Any(entry => entry.EndTime > expiry))
+        {
+            var stopped = UpdateCore(world, pilotId, null, false, true, null, null, false, expiry, applyEntitlementDeadline: false);
+            if (targets is null && attributes is null && points is null && changeAttributes is null)
+            {
+                return stopped with { Training = stopped.Training with { EntitlementPaused = true } };
+            }
+            var updated = UpdateCore(
+                world,
+                pilotId,
+                targets,
+                activate,
+                pause,
+                attributes,
+                points,
+                preview,
+                now,
+                changeAttributes,
+                implantChange
+            );
+            return updated with
+            {
+                Training = updated.Training with
+                {
+                    ChangedSkills = stopped.Training.ChangedSkills.Concat(updated.Training.ChangedSkills).Distinct().ToArray(),
+                    EntitlementPaused = updated.Training.Queue.FirstOrDefault()?.StartTime is null,
+                },
+            };
+        }
         // A slower rate can make a previously accepted queue exceed the limit for new edits.
         bool checkHorizon = targets is not null;
         bool remapped = false;
@@ -157,7 +203,6 @@ internal sealed partial class PilotTrainingStore(WorldDatabase database, TimePro
                 (sheet ?? world.Add(new SavedCharacterSheet { PilotId = pilotId }).Entity).Apply(after);
             }
         }
-        var saved = world.Filter<QueuedLevel>(q => q.PilotId == pilotId).OrderBy(q => q.Position).ToArray();
         List<TrainingEntry> queue = [];
         HashSet<int> changed = [];
         bool alphaBudgetStopped = false;
@@ -294,6 +339,15 @@ internal sealed partial class PilotTrainingStore(WorldDatabase database, TimePro
                 checkHorizon
             );
             activate = queue.FirstOrDefault()?.StartTime is not null;
+            if (activate)
+            {
+                var owner = world.Pilots.Find(pilotId)!.Account;
+                if (owner.Id > 0 && saved.All(entry => entry.EndTime is null || entry.EndTime <= now))
+                {
+                    RequireTrainingCapacity(world, owner, pilotId, now);
+                }
+                account = owner;
+            }
             world.RemoveRange(world.Filter<QueuedLevel>(q => q.PilotId == pilotId).ToArray());
             world.SaveChanges();
             for (int i = 0; i < queue.Count; i++)
@@ -333,7 +387,18 @@ internal sealed partial class PilotTrainingStore(WorldDatabase database, TimePro
             }
         }
         world.SaveChanges();
-        return new(new(queue, changed.ToArray()), remapped, pointPlan, world.Set<SavedFreeSkillPoints>().Find(pilotId)?.Revision ?? 0);
+        return new(
+            new(queue, changed.ToArray())
+            {
+                EntitlementDeadline =
+                    account is not null && queue.FirstOrDefault()?.StartTime is long start
+                        ? Earlier(OmegaDeadline(account, start), PendingMultipleTrainingExpiry(account))
+                        : null,
+            },
+            remapped,
+            pointPlan,
+            world.Set<SavedFreeSkillPoints>().Find(pilotId)?.Revision ?? 0
+        );
     }
 
     private List<TrainingEntry> Plan(
@@ -420,7 +485,7 @@ internal sealed partial class PilotTrainingStore(WorldDatabase database, TimePro
                 };
             }
         );
-        var grade = pilot.Account.CloneGrade;
+        var grade = pilot.Account.GradeAt(now);
         return new(inputs, grade, ReadFreePoints(world, pilotId), database.Settings.Progression.TrainingSpeedMultiplier);
     }
 
