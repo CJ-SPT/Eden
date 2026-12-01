@@ -1,0 +1,125 @@
+# Eden emulator feature audit
+
+**November 30, 2026 · Client build 3662168 · Eden revision `8b1e1dbb`**
+
+Eden implements the core sandbox for solo play and small groups. Pilots can fit and fly ships, fight and lose them, run
+missions and exploration sites, mine and manufacture goods, trade, and organize into fleets, corporations, and alliances.
+Focused automated tests exercised several of those loops across checkpoints and restarts. The largest gaps are **mission
+and encounter breadth, corporation-scale industry and trade, and native client service coverage**.
+
+The audit uses the published revision because the local checkout was 18 commits behind. The estimated scores give full
+credit to working workflows, half credit to materially limited workflows, and zero credit to missing gameplay or
+compatibility-only replies. Catalog and protocol counts use the measured denominators shown. The scope follows the pinned
+client and Eden's documented goals for hosting and autonomous players.
+[Audited revision](https://github.com/CJ-SPT/Eden/commit/8b1e1dbb86b3fe921a3c8af1a0e0a951b4f23241) ·
+[Feature notes](feature-notes.md) ·
+[CCP gameplay reference](https://support.eveonline.com/hc/en-us/categories/200527101-Gameplay-Features)
+
+## Pilot, ship, and combat
+
+| Category | Completion | Implemented | Main gaps |
+| --- | ---: | --- | --- |
+| Accounts and character lifecycle | **85%** | Launcher registration, encrypted login, character creation and selection, portraits, biomass, language settings, safe logoff, and return to selection. | Post-creation appearance editing and parts of account and entitlement management. [Startup](protocol/startup.md) · [Launcher](launcher.md#authentication) |
+| Skills and clones | **85%** | Persistent training queues, skill plans, books, remaps, free SP, extraction and injection, Expert Systems, learning boosters, supported implants and hardwirings, home stations, and jump clones including Upwell and mobile bays. | Combat boosters, unsupported implant modifier targets, and paid multiple-character training. [Character progression](protocol/characters.md) |
+| Flight and navigation | **85%** | Manual steering, align, approach, orbit, keep-at-range, warp, autopilot, gate travel and cloak, docking, collisions, and shared space state. | Warzone shipcasters, general travel filaments, and approximations in collision geometry and movement. [Navigation](protocol/navigation.md) · [Shipcaster handler](../src/Eden.Protocol/FactionWarfare/ShipcasterDirectoryHandler.cs) |
+| Star Map, bookmarks, and Agency | **75%** | Route planning, shared bookmarks and access lists, population, jump and kill history, sovereignty and industry overlays, and listings for agents, ice, Faction Warfare, and Incursions. | Several Agency providers return empty results, including Homefront, Insurgencies, and Triglavian sites. The public DED report is empty and the ore directory omits playable sovereignty-generated sites. [Map records](protocol/navigation.md) · [Agency dispatch](../src/Eden.Protocol/Exploration/AgencyHandler.cs) |
+| Inventory, docking, and assets | **90%** | Hangars and specialized holds, transfers and stack operations, assembly and repackaging, containers and anchoring, boarding, jettison, wreck custody, asset search and valuation, corporation deliveries, and asset safety. | Some complex container and ownership-transfer cases are restricted. Service availability depends on the station or structure. [Inventory ownership](inventory-ownership.md) · [Asset records](protocol/inventory.md) |
+| Fitting and Dogma | **85%** | Fitting budgets, skills and hull bonuses, modifier stacking, rigs, charges and weapon groups, online state, saved personal and shared fits, Multifit, overload, and nanite repair. | Strategic cruiser subsystems, tactical destroyer modes, some reactive hardeners and specialized weapons, and broader per-item mutation coverage. [Fitting](protocol/fitting.md) · [Exporter](../src/Eden.World/Fittings/ShipContentAudit.cs) |
+| Combat, ship loss, and Crimewatch | **80%** | Targeting, turrets and missiles, drones, repairs and logistics, EWAR and tackle, safety and aggression timers, kill rights, CONCORD and sentries, ship and pod loss, insurance, escape bays, and kill reports. | Native duel challenges, some interdiction deployables, and retail CONCORD squad timing and pulling. [Combat](protocol/combat.md) · [Interdiction](protocol/interdiction.md) |
+| Capitals and fighters | **80%** | Cynos, bridges and conduits, jump freighters, Black Ops, dread and FAX roles, carrier and supercarrier fighters, Titan weapons, Rorqual services, fleet hangars, refitting, maintenance bays, and clone vats. | Some specialist hull and fighter effects and parts of Standup fighter combat. Dedicated capital tests exercise roles outside the general equipment exporter's checks. [Capital logistics](protocol/capital-logistics.md) |
+
+## Activities, PvE, and production
+
+| Category | Completion | Implemented | Main gaps |
+| --- | ---: | --- | --- |
+| Agents and missions | **34.4% of catalog** | **996 of 2,892** definitions admitted. Combat, courier, mining, Data Center, Paragon, R&D, and militia missions work, along with all 100 career agents and 227 epic-arc stages. | **1,896** blocked definitions. Major groups require additional lifecycles, verified NPC rosters and objective scripts, trade mechanics, chain bindings, or level-five encounter rules. Non-Data-Center COSMOS remains open. [Missions](missions.md) · [Definition audit](data/mission-support-3662168.csv) |
+| Known-space NPCs and combat sites | **65%** | Belt pirates, guards, convoys, mining fleets, Clone Soldiers, NPC weapons and EWAR, bounties and wrecks, **199** ordinary anomalies, and **52** DED layouts. Major Threat sites respond to sovereignty upgrades. | Many unrated and multi-stage expeditions, Homefront Operations, pirate strongholds, and Pochven or Triglavian combat activities. ESS and Dynamic Bounty System reads are compatibility responses. [Combat sites](protocol/combat.md) · [DED evidence](protocol/information.md) · [CCP Homefront scope](https://support.eveonline.com/hc/en-us/articles/9188830559004-Homefront-Operations) |
+| Scanning, hacking, and exploration | **80%** | D-scan, ship and cargo scans, core and combat probes, probe recovery, scan-to-warp, moon surveys, data and relic hacking, loot, and **20** Ghost Site identities. | Simplified probe movement, reconstructed hacking distributions, and incomplete rare-site and defense coverage. [Information and exploration](protocol/information.md) |
+| Wormholes | **75%** | Persistent connections, transit mass and lifetime, polarization and collapse, class effects, and **57** ordinary Sleeper, guarded data and relic, and fullerite site definitions. | Special connections and exact static assignments, wormhole ore encounter population, and Drifter and capital escalations. [Wormholes](protocol/wormholes.md) |
+| Abyssal Deadspace | **80%** | All **35** filaments, five weather families, solo and cooperative runs, three-room progression, hazards, timeout and recovery, loot, and persistent mutations on supported item programs. | Limited geometry, enemy variety and drop distributions. Native loot supply centers on webifier mutaplasmids. Wider mutation families and Abyssal PvP variants remain open. [Abyssal tiers and mutations](protocol/abyssal.md) |
+| Sansha Incursions | **85%** | **15** site identities, rotating high-, low-, and nullsec focuses, objectives and gates, damage and logistics participation, ISK and banked LP, mothership rewards, an LP journal, and roaming Sansha. | Authored rooms, waves, loot and balance approximate retail. Some specialist weapon effects have narrower coverage. [Incursion campaigns](protocol/incursions.md#security-campaigns-and-system-effects) |
+| Empire Faction Warfare | **80%** | Both warzones, pilot and organization enlistment, frontline state, complexes, battlefields, Advantage, hub conquest, militia missions, rank and LP, and bot patrols. | Limited mission and encounter variants, shipcaster travel, and parts of reward and upgrade parity. Pirate Insurgency reads expose a zero-progress baseline. [Faction Warfare](protocol/faction-warfare.md) · [Compatibility records](protocol/compatibility.md) |
+| Mining, compression, and salvage | **80%** | Ore, ice, gas, Mercoxit, crystals and residue, renewable deposits and mining ledgers, mining drones and Excavators, moon extraction, refinery and Rorqual compression, tractors, and module and drone salvage. | Selective resource distributions, some fleet compression paths outside the Rorqual, Metenox harvesting, and incomplete native ore-site discovery. [Mining and economy](feature-notes.md#mining-industry-and-economy) · [Structures](protocol/structures.md) |
+| Industry and reprocessing | **80%** | Manufacturing, ME and TE research, copying, invention including ancient relics, reactions, reprocessing, remote personal jobs, and supercapital construction at qualifying Sotiyos. | Native corporation job management, complete input supply chains, and broader facility, rig and cost-index behavior. [Industry dispatch](../src/Eden.Protocol/Industry/IndustryHandler.cs) · [Production catalog](production-catalog.json) |
+| Planetary industry | **75%** | Persistent colonies, surveying, extraction, routing, processing across **68 schematics**, launches, Interbus customs transfers, and configurable tax. | Player-owned customs offices and their combat and tax policies, colony templates, and richer resource geography and depletion. [Planetary industry](protocol/planetary.md) · [CCP customs office scope](https://support.eveonline.com/hc/en-us/articles/203269921-Customs-Offices) |
+
+## Economy, organizations, and territory
+
+| Category | Completion | Implemented | Main gaps |
+| --- | ---: | --- | --- |
+| Market, wallets, LP, and PLEX | **80%** | Regional NPC-station markets, personal resting orders, escrow, matching and expiry, remote trading, Multibuy, wallet journals and divisions, immediate corporation trades, LP stores, and the PLEX Vault. Bots use internal corporation order workflows. | Player-managed corporation resting orders, Upwell order books, full LP offer coverage, and HyperNet. [Market dispatch](../src/Eden.Protocol/Market/MarketHandler.cs) · [Corporation supply](../src/Eden.World/Market/PilotMarketStore.CorporationSupply.cs) · [CCP HyperNet scope](https://support.eveonline.com/hc/en-us/articles/360010743940-HyperNet-Relay) |
+| Contracts and direct trade | **70%** | Personal exchanges, auctions and courier contracts, search and notifications, bulk creation and cancellation, durable escrow, and docked trade in items, ISK and vault PLEX. | Corporate contracts, Upwell contracts, and courier subcontracting. [Contracts](protocol/contracts.md) · [Inventory and trade](protocol/inventory.md) |
+| Chat, mail, and social tools | **85%** | TLS XMPP Local, organization, private and help channels, persistent mail and mailing lists, contacts, watchlists, inboxes, calendars, notepad, and personal communication charges. | Persistent custom chat rooms, archives or offline chat, broader moderation, and paid mailing-list communications. [Social services](protocol/social.md) |
+| Fleets | **75%** | Hierarchy and invitations, Finder adverts and approval, roster, warp and regroup, target tags, watchlists, command bursts, and eligible shared loot and rewards. | Persistent fleets and adverts, reconnect grace, offline invitations, saved setups, and formations. [Fleet workflows](protocol/fleets.md) |
+| Corporations, alliances, and wars | **85%** | Recruitment, roles, titles, shares and votes, offices and impound, wallet and asset administration, alliance governance and billing, wars, War HQs, allies, reports, and persistent manual corporation goals. | Automatic goal contributions and payouts, freelance jobs, and some administrative controls. [Corporations](corporations.md) · [Alliances and wars](protocol/alliances.md) · [Corporation goals](protocol/compatibility.md) · [CCP project scope](https://support.eveonline.com/hc/en-us/articles/9583433729308-Corporation-Projects) |
+| Upwell structures | **80%** | Deployment, cores, fuel, access, docking and tether, repair, reinforcement and destruction, gunnery and Standup launch and recall, asset safety, industry, clone services, corporation offices, and deliveries. | Upwell markets, broader service profiles and ownership transfer, some Standup attack and area weapons, full anchoring restrictions, and legacy POS gameplay. [Structures](protocol/structures.md) · [Current profile editor](../src/Eden.Protocol/Structures/StructureHandler.cs) |
+| Nullsec sovereignty | **85%** | Hubs, paid Entosis, capture and command-node campaigns, ADM and capital systems, custody and dissolution, power, workforce and reagent upgrades, navigation infrastructure, and Skyhook owner harvesting. | Skyhook theft, transfer and broader combat workflow, plus full stability-generator effects. [Sovereignty](protocol/sovereignty.md) · [Skyhook tests](../tests/Eden.Protocol.Tests/Sovereignty/SovereigntyResourceBoundaryTests.cs) |
+
+## Client features and emulator platform
+
+| Category | Completion | Implemented | Main gaps |
+| --- | ---: | --- | --- |
+| Cosmetics and character presentation | **35%** | First-party timed and permanent ship SKIN licenses, applying owned SKINs, ship dirt, portraits, medals, and corporation palette writes. | SKINR creation and sales, ship logo entitlements, structure paintwork, equipped character titles, and post-creation avatar edits. [Ship cosmetics](protocol/inventory.md) · [Character and entitlement records](protocol/characters.md) |
+| Guided onboarding, rewards, and live events | **15%** | Career agents provide a working introduction. Eden supports account redemption and basic read adapters for some reward windows. | The native AIR tutorial, tracked AIR Career Program goals and rewards, modern achievement claims, seasonal login campaigns, Project Discovery, and tournament administration. [Compatibility handler](../src/Eden.Protocol/Docking/DockedCompatibilityHandler.cs) · [CCP AIR Career Program](https://support.eveonline.com/hc/en-us/articles/5194673685148-AIR-Career-Program) |
+| Retail external services | **0%** | Eden provides its own launcher and administrator APIs. | Retail-compatible ESI and SSO, payment checkout, and a native petition backend. [Eden launcher API](launcher.md#authentication) · [Client service inventory](client-routes/README.md) · [CCP ESI](https://developers.eveonline.com/docs/services/esi/overview/) |
+| Autonomous capsuleers | **80%** | Persistent miners, haulers, ratters, explorers, salvagers, industrialists, PvP pilots, and militia patrols. Bots buy, fit and replace ships, move supplies, recruit, form alliances, and contest sovereignty. Eligible work can continue without connected players. | Income-funded replacement pacing needs separate measurement because refit funding is on by default. Broader fit and regional supply variety, unsupported systems, and sustained mixed-load validation remain open. [Population guide](capsuleer-population.md) · [World settings](world-configuration.md#autonomous-population) |
+| Catalog and content pipeline | **90%** | Build-pinned import and provenance checks, typed access to **442 datasets**, generated schemas, explicit content admission, and reproducible inventories. | Coverage reporting still misses some implemented fighter and structure roles. Catalog admission, obtainable supply, and runtime behavior need their own evidence. [Catalog adoption](catalog-adoption.md) · [Runtime audit](catalog-runtime-audit.json) |
+| World simulation and persistence | **85%** | Authoritative resident world, per-system ownership, transactional economy, migrations, detached checkpoints with retry and recovery, spatial scene filtering, fit caches, and performance diagnostics. | Single-host SQLite persistence. A crash can roll back to the last completed checkpoint. Sustained capacity under combined industry, fleet combat, and background simulation remains unverified. [Runtime architecture](architecture.md#resident-world-and-background-saves) · [Measurement limits](capsuleer-population.md#measurement-limits-and-future-work) |
+| Hosting and administration | **80%** | Windows setup, Docker hosting, remote TLS and chat trust, authenticated administration, world tuning and revision history, diagnostics, population and killboard views, catalog browser, and world wipe with backup. | Live pause and resume, online recovery, and multi-node failover. Several settings activate on restart. [Docker hosting](docker.md) · [Administration and tuning](world-configuration.md) |
+| Modding and development tools | **75%** | Versioned packages, trusted server plugins, client extensions, persistent mod state, skill authoring, development commands, and working Regional Express and AutoMining examples. | Package activation depends on supported host and client builds. The plugin surface and native-client validation cover a limited set of extension workflows. [Modding](modding.md) |
+
+## Measured inventories
+
+| Measurement | Count | Coverage |
+| --- | ---: | ---: |
+| Ships admitted by the hull exporter | 415 / 426 | **97.4%** |
+| Ships marked complete | 252 / 426 | **59.2%** |
+| Modules marked complete | 3,733 / 3,984 | **93.7%** |
+| Charges marked complete | 958 / 1,017 | **94.2%** |
+| Drones marked complete | 142 / 154 | **92.2%** |
+| Mission definitions admitted | 996 / 2,892 | **34.4%** |
+| Published manufacturing definitions admitted | 4,049 / 4,078 | **99.3%** |
+| T2 products reachable in the milestone 5 supply model | 1,011 / 1,188 | **85.1%** |
+| MachoNet pairs with ordinary handler candidates | 912 / 1,364 | **66.9%** |
+| Statically referenced gateway request types with candidates | 73 / 234 | **31.2%** |
+| All packaged gateway request types with candidates | 77 / 295 | **26.1%** |
+
+The hull export classified **163** admitted hulls as partial. Its general equipment classifier misses some active fighter and
+Standup behavior exercised by dedicated source and tests. Production admission counts recipe definitions. The T2 supply
+graph measures reachability under its modeled inputs.
+[Ship exporter](../src/Eden.World/Fittings/ShipContentAudit.cs) · [Production definitions](production-catalog.json) ·
+[T2 supply model](tech-two-supply-audit.json)
+
+The MachoNet scan also found **37** compatibility-only pairs and **415** unmatched pairs, with **30** unresolved dynamic
+selectors. The gateway scan found **161** unmatched referenced types and **218** unmatched types across the packaged schemas.
+A source candidate can be a stub, a QA route, or a handler with limited argument coverage. These counts reclassify the
+checked-in pinned inventories against the audited source. The older totals in the linked inventories are historical.
+[MachoNet inventory](client-routes/README.md) · [Gateway inventory](client-routes/gateway.md)
+
+## Automated validation
+
+**36 of 36 focused cases passed** on `8b1e1dbb`. The three builds completed with zero warnings and errors in **39.40 seconds**
+combined. Test execution took **52.74 seconds** combined. Each test run used `tools/Test-Feature.ps1 -Filter` with the listed
+method selectors combined by OR, using `FullyQualifiedName~` before each selector.
+
+| Run | Passed | Build | Tests | Filter methods |
+| --- | ---: | ---: | ---: | --- |
+| Core | 11/11 | 36.45 s | 12.35 s | `GatewayTransportTests.LocalDevelopmentGatewayUsesBearerAccountForGoalAccess`, `GateCloakTests.GateArrivalCloaksTheShipUntilMovementOrTheExactDeadline`, `EconomicLifecycleTests.ThreePaidProductionAndTradeCyclesRemainPossibleAfterDepletionRenewalAndReopen`, `PassiveFittingTests.PreviouslyInstalledImplantKeepsSupportedEffectsWhenAnotherTargetIsUnavailable`, `AdministrationTests.AuthenticationProtectsEveryOperationAndRequiresLocalHostAndAntiforgery`, `DockedServicesTests.FittingServiceRequiresTheCurrentStationAndExpiresOnDeparture` |
+| World | 10/10 | 1.54 s | 25.77 s | `CareerMissionTests.SoldierOffersTheNextStageOnceAndSettlesTheMissionShipLossAcrossCheckpoint`, `ProbeScanningTests.LaunchScanResolveCombatRewardAndReplacementSurviveRestart`, `IncursionCampaignTests.SitePayoutAndDelayedLoyaltySurviveCheckpointAndSettleOnlyOnVictory`, `MilitiaHubTests.DefendingRepairsTheHubAndOneFinalBlowSchedulesAReopenedOccupationFlip`, `MoonExtractionTests.NativeMoonExtractionSchedulesAndCancelsALinkedCorporationCalendarEventAcrossReopen`, `SovereigntyAdmIntegrationTests.CampaignKeepsSourceAdmAcrossCapitalTransitionNodeLocationAndRestart`, `CapsuleerAllianceTests.FundedRivalsContestAnOwnedHubUnattendedAcrossRestart`, `PlanetaryIndustryTests.ResidentContactsInvalidateOnCommitAndCheckpointRetainsColonyProgress` |
+| Multiplayer | 15/15 | 1.41 s | 14.62 s | `CooperativeFleetTests.NativeFleetProxyCreatesEditsListsAndRemovesAdvertWithoutBoundReference`, `PilotLoginTests.RequiresBothLocalTicketAndChallengeProof`, `ContractServiceTests.NativeBulkCancellationReturnsPerContractResultsAndCheckpointsEscrowOnce`, `CapitalTravelTests.ConduitJumpPaysTheHostAndMovesOnlyEligibleConsentingFleetmates`, `XmppChatTests.NativeHelpDirectoryAndRoomsSupportCrossSystemChatOverTls`, `ConcordTests.CriminalAttackSpawnsNativeSquadAndDestroysOnlyTheOffenderOnceWithoutInsurance`, `GatewayRequestsTests.CorporationGoalsCanBeCreatedNotifiedReadAndPersistedWithManualProgress`, `AllianceIntegrationTests.AllianceBookmarkAndStructureGrantsRevokeImmediatelyWithSpecificExceptions` |
+
+The audit also reran both inventory source classifiers, counted admission rows in the mission CSV, and regenerated the
+ship and equipment export from the installed pinned catalog in **6.53 seconds**. Full regression, sustained load, and
+native-client presentation remain outside the evidence of this audit.
+[Focused test runner](../tools/Test-Feature.ps1) ·
+[MachoNet classifier](../tools/Audit-ClientRoutes.py) · [Gateway classifier](../tools/Audit-ClientGateway.py)
+
+## Live acceptance
+
+Not performed; agent client testing is disabled.
+
+## Optional maintainer checks
+
+- Run a two-client economy loop from mining and manufacture through sale, refit, ship loss, and replacement, then reconnect after a checkpoint.
+- Run a cooperative Abyssal or Incursion site with two native clients and verify entry, objectives, settlement, and reconnect in the client.
+- Run a sustained dedicated-host workload with background industry, freight, and fleet combat, and record frame latency, scheduler backlog, and checkpoint time.
