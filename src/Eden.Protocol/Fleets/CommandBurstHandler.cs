@@ -135,7 +135,11 @@ internal sealed class CommandBurstHandler(
     {
         long ship = context.Pilot.ShipId;
         bool hadBoosts = _ship == ship && _incoming.Count > 0;
-        var incoming = bursts.Incoming(ship, now);
+        var incoming = DbuffEntry.WithCloakStabilization(
+            bursts.Incoming(ship, now),
+            context.Flight.SpatialStatus.CloakStabilizedUntil,
+            now
+        );
         if (_ship == ship && _incoming.SequenceEqual(incoming))
         {
             return;

@@ -2831,7 +2831,9 @@ internal sealed partial class ResidentEconomy
                         row.VelocityY,
                         row.VelocityZ,
                         row.GateCloakUntil,
-                        row.FieldScrambledUntil
+                        row.FieldScrambledUntil,
+                        row.CloakStartedAt,
+                        row.CloakStabilizedUntil
                     ),
                 state => new Eden.Data.World.Propulsion.SpatialNavigationState
                 {
@@ -2839,6 +2841,8 @@ internal sealed partial class ResidentEconomy
                     CloakModuleId = state.CloakModuleId,
                     GateCloakUntil = state.GateCloakUntil,
                     FieldScrambledUntil = state.FieldScrambledUntil,
+                    CloakStartedAt = state.CloakStartedAt,
+                    CloakStabilizedUntil = state.CloakStabilizedUntil,
                     CloakReactivationMilliseconds = state.CloakReactivationMilliseconds,
                     CloakTargetingMilliseconds = state.CloakTargetingMilliseconds,
                     HeadingX = state.HeadingX,
@@ -2855,7 +2859,7 @@ internal sealed partial class ResidentEconomy
                 ProjectSpatialNavigationState,
                 "ShipId,CloakModuleId,CloakReactivationMilliseconds,CloakTargetingMilliseconds,HeadingX,HeadingY,"
                     + "HeadingZ,JumpEndsAt,JumpModuleId,JumpStartedAt,TargetingReadyAt,VelocityX,VelocityY,VelocityZ,"
-                    + "GateCloakUntil,FieldScrambledUntil",
+                    + "GateCloakUntil,FieldScrambledUntil,CloakStartedAt,CloakStabilizedUntil",
                 reader =>
                     new(
                         reader.GetInt64(1),
@@ -2873,7 +2877,9 @@ internal sealed partial class ResidentEconomy
                         reader.GetDouble(13),
                         reader.GetDouble(14),
                         reader.GetInt64(15),
-                        reader.GetInt64(16)
+                        reader.GetInt64(16),
+                        reader.GetInt64(17),
+                        reader.GetInt64(18)
                     ),
                 state => new(state.ShipId),
                 indexes:

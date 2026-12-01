@@ -53,7 +53,7 @@ internal sealed partial class FlightSession
                     .Concat(
                         travel
                             .Deployables(Pilot.SystemId)
-                            .Where(body => position.DistanceTo(body.Position) <= NpcEncounterDefinitions.VisibilityRange)
+                            .Where(body => body.IsGlobal || position.DistanceTo(body.Position) <= NpcEncounterDefinitions.VisibilityRange)
                     );
             }
             else

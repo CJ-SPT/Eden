@@ -77,6 +77,7 @@ internal abstract class WorldAction
     internal abstract void Remember(InstitutionalPreparation value);
     internal abstract WorldSettings Settings { get; }
     internal abstract string WorldPath { get; }
+    internal virtual long FittingTime => LiveWorld.Find(WorldPath)?.SimulationTime ?? DateTime.UtcNow.ToFileTimeUtc();
     internal abstract long ActiveTicks { get; }
     internal abstract long NextExpiry { get; }
 

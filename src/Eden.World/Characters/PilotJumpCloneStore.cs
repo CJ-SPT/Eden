@@ -314,6 +314,7 @@ internal sealed partial class PilotJumpCloneStore(
     internal static void ResetActive(WorldAction world, long pilotId)
     {
         world.RemoveRange(world.Filter<SavedJumpClone>(c => c.PilotId == pilotId && c.Active).ToArray());
+        PilotBoosterStore.RemoveForCloneChange(world, pilotId, capsuleDestroyed: true);
     }
 
     public JumpCloneTransfer Jump(long pilotId, long expectedShipId, long stationId, long cloneId, long quotedCents)
@@ -410,6 +411,7 @@ internal sealed partial class PilotJumpCloneStore(
                     ?? world.Add(new SavedJumpClone { PilotId = pilotId }).Entity;
                 outgoing.Active = false;
                 outgoing.LocationId = sourceStationId;
+                PilotBoosterStore.RemoveForCloneChange(world, pilotId, capsuleDestroyed: false);
                 // Release the filtered unique active-body key before activating the target.
                 world.SaveChanges();
                 incoming.Active = true;

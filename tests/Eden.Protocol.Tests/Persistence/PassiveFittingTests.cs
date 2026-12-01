@@ -336,20 +336,21 @@ public sealed class PassiveFittingTests
     [InlineData(900006)]
     [InlineData(900007)]
     [InlineData(900008)]
-    public void UnavailableImplantTargetsAreRejectedWithoutConsumingInventory(int typeId)
+    public void CharacterAndBoosterImplantTargetsAreAcceptedAndConsumeTheItem(int typeId)
     {
         using Fixture f = new();
         AddImplantProfiles(f.CatalogPath);
         long item = f.Grant(typeId);
 
-        Assert.Throws<InvalidDataException>(() => f.Db.Services.GetRequiredService<IPilotImplants>().Install(f.PilotId, item));
+        var installed = f.Db.Services.GetRequiredService<IPilotImplants>().Install(f.PilotId, item);
+        Assert.Equal(typeId, Assert.Single(installed.Snapshot.Implants).Profile.TypeId);
         using WorldDbContext world = new(f.Db.Path);
-        Assert.Equal(1, world.Set<OwnedItem>().Find(item)!.Quantity);
-        Assert.Empty(world.Set<SavedPilotImplant>());
+        Assert.Null(world.Set<OwnedItem>().Find(item));
+        Assert.Equal(item, Assert.Single(world.Set<SavedPilotImplant>()).ItemId);
     }
 
     [Fact]
-    public void PreviouslyInstalledImplantKeepsSupportedEffectsWhenAnotherTargetIsUnavailable()
+    public void PreviouslyInstalledImplantAppliesFittingAndCharacterEffectsTogether()
     {
         using Fixture f = new();
         AddImplantProfiles(f.CatalogPath);
@@ -375,6 +376,11 @@ public sealed class PassiveFittingTests
         Assert.Equal(basis * 1.1, f.Fitting.ModuleAttributes(f.PilotId, fitted)[DogmaAttributeId.MiningAmount], 8);
         using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
         Assert.Equal(basis * 1.1, f.Fitting.ModuleAttributes(f.PilotId, fitted)[DogmaAttributeId.MiningAmount], 8);
+        var implants = f.Db.Services.GetRequiredService<IPilotImplants>();
+        Assert.Contains(
+            implants.DogmaBonuses(f.PilotId),
+            bonus => bonus.TypeId == 900008 && bonus.Modifier.Attribute == DogmaAttributeId.ManufactureTimeMultiplier && bonus.Value == 10
+        );
     }
 
     private static void AddImplantProfiles(string catalogPath)

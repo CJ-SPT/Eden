@@ -29,6 +29,7 @@ internal sealed partial class EconomyTransaction
         typeof(Ship),
         typeof(PilotSkill),
         typeof(SavedExpertSystem),
+        typeof(SavedBooster),
         typeof(SavedImplantState),
         typeof(Pilot),
         typeof(ActiveFittedModule),
@@ -217,6 +218,9 @@ internal sealed partial class EconomyTransaction
                     break;
                 case SavedExpertSystem expert:
                     pilots.Add(expert.PilotId);
+                    break;
+                case SavedBooster booster when booster.DogmaJson is not null:
+                    pilots.Add(booster.PilotId);
                     break;
                 case SavedImplantState implants:
                     pilots.Add(implants.PilotId);

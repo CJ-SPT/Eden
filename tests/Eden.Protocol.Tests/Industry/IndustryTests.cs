@@ -37,6 +37,26 @@ namespace Eden.Protocol.Tests.Industry;
 
 public sealed class IndustryTests
 {
+    [Fact]
+    public void ManufacturingHardwiringChangesTheAuthoritativeQuoteAndLocksTheInstalledDeadline()
+    {
+        using Fixture f = new();
+        var pilot = f.Pilot;
+        long item = IndustryImplantTestData.Prepare(f.Db, pilot, IndustryImplantTestData.Manufacturing);
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        var implants = f.Db.Services.GetRequiredService<IPilotImplants>();
+        implants.Install(pilot.PilotId, item);
+
+        var request = f.Request();
+        Assert.Throws<InvalidDataException>(() => f.Store.Install(pilot.PilotId, request));
+        var job = f.Store.Install(pilot.PilotId, request with { QuotedSeconds = 276 }).Job;
+        implants.Destroy(pilot.PilotId, item);
+
+        Assert.Equal(276, job.DurationSeconds);
+        Assert.Equal(TimeSpan.FromSeconds(276).Ticks, job.EndTime - job.StartTime);
+        Assert.Equal(job.EndTime, Assert.Single(f.Store.Jobs(pilot.PilotId, includeCompleted: false)).EndTime);
+    }
+
     internal sealed class Fixture : IDisposable
     {
         public const long BlueprintId = InventoryDefinitions.FirstOwnedItemId + 100;

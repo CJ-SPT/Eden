@@ -5,6 +5,7 @@ using Eden.Gameplay.Agents;
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.FactionWarfare;
 using Eden.World.Catalog;
+using Eden.World.Characters;
 using Eden.World.FactionWarfare;
 using Eden.World.Runtime.Economy;
 
@@ -12,6 +13,34 @@ namespace Eden.World.Agents;
 
 internal sealed partial class PilotMissionStore
 {
+    public IReadOnlyDictionary<long, double> StandingGains(long pilotId, MissionOffer offer) =>
+        WorldActionScope.Inspect<IReadOnlyDictionary<long, double>>(
+            database,
+            world =>
+            {
+                double multiplier = AugmentationModifiers.StandingMultiplier(world, pilotId, Now);
+                var standings = world.Set<SavedNpcStanding>();
+                double Gain(long source, double fraction) =>
+                    (10 - (standings.Find(pilotId, source)?.Value ?? 0)) * fraction * (fraction > 0 ? multiplier : 1);
+
+                Dictionary<long, double> gains = [];
+                var agent = offer.Agent;
+                if (MissionStandingRules.GrantsAgentStandingOnCompletion(agent.Type))
+                {
+                    gains[agent.Id] = Gain(agent.Id, offer.Rewards.CorporationFraction);
+                }
+                gains[agent.CorporationId] = Gain(agent.CorporationId, offer.Rewards.CorporationFraction);
+                if (
+                    (offer.Storyline || offer.Rewards.FactionFraction > 0)
+                    && (offer.EpicArcStandingFactionId ?? agent.FactionId) is int faction
+                )
+                {
+                    gains[faction] = Gain(faction, offer.Rewards.FactionFraction);
+                }
+                return gains;
+            }
+        );
+
     private static bool HasDeclineWindow(CatalogDbContext catalog, AgentType type, int missionId) =>
         type is AgentType.Basic or AgentType.GenericStoryline or AgentType.Storyline or AgentType.FactionalWarfare
         || type == AgentType.EpicArc
@@ -223,6 +252,10 @@ internal sealed partial class PilotMissionStore
         }
         var standing = world.Set<SavedNpcStanding>().Find(pilotId, source);
         double before = standing?.Value ?? 0;
+        if (fraction > 0 && reason == StandingEvent.AgentMissionCompleted)
+        {
+            fraction *= AugmentationModifiers.StandingMultiplier(world, pilotId, now);
+        }
         double after = fraction > 0 ? MissionRules.Gain(before, fraction) : StandingRules.FactionLoss(before, -fraction);
         if (derivedCap is double cap)
         {

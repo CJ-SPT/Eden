@@ -30,6 +30,24 @@ namespace Eden.Protocol.Tests.Industry;
 
 public sealed partial class ScienceJobTests
 {
+    [Theory]
+    [InlineData(IndustryActivity.ResearchTime, IndustryImplantTestData.TimeResearch, 0, 100)]
+    [InlineData(IndustryActivity.ResearchMaterial, IndustryImplantTestData.MaterialResearch, 0, 100)]
+    [InlineData(IndustryActivity.Copying, IndustryImplantTestData.Copying, 1, 228)]
+    public void ScienceHardwiringsChangeTheirMatchingJobQuotes(IndustryActivity activity, int type, int licensed, int seconds)
+    {
+        using Fixture f = Create();
+        var pilot = f.Pilot;
+        long item = IndustryImplantTestData.Prepare(f.Db, pilot, type);
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        f.Db.Services.GetRequiredService<IPilotImplants>().Install(pilot.PilotId, item);
+
+        var request = Request(f, activity, licensed: licensed);
+        Assert.Throws<InvalidDataException>(() => f.Store.Install(pilot.PilotId, request));
+        var job = f.Store.Install(pilot.PilotId, request with { QuotedSeconds = seconds }).Job;
+        Assert.Equal(seconds, job.DurationSeconds);
+    }
+
     private sealed class FixedRandom(double value) : IIndustryRandom
     {
         public IReadOnlyList<double> Rolls(int count) => Enumerable.Repeat(value, count).ToArray();

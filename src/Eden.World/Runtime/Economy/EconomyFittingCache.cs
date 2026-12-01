@@ -12,11 +12,10 @@ internal sealed partial class ResidentEconomy
     internal string FitRevision(long pilot, long now)
     {
         long deadline = ExpertSkillDeadline(pilot, now);
+        long boosterDeadline = CombatBoosterDeadline(pilot, now);
         long revision = _pilotFits.GetValueOrDefault(pilot);
         long generation = _database.Catalog.Identity.Generation;
-        return deadline == long.MaxValue
-            ? $"resident:{_fitGeneration}:{revision}:{generation}:{pilot}"
-            : $"resident:{_fitGeneration}:{revision}:{generation}:{pilot}:{deadline}";
+        return $"resident:{_fitGeneration}:{revision}:{generation}:{pilot}:{deadline}:{boosterDeadline}";
     }
 
     internal string? PersistedFitRevision(long pilot)
@@ -37,11 +36,13 @@ internal sealed partial class ResidentEconomy
             else if (change.Table == "schema")
             {
                 _expertSkills.Clear();
+                _boosterDeadlines.Clear();
             }
         }
         foreach (long pilot in changes.Where(c => c.Table == "WorldFitRevision").Select(c => c.Id).Distinct())
         {
             _pilotFits[pilot] = _pilotFits.GetValueOrDefault(pilot) + 1;
+            _boosterDeadlines.TryRemove(pilot, out _);
         }
         if (
             changes.Any(c =>
@@ -77,7 +78,9 @@ internal sealed partial class EconomyTransaction
     }
 
     internal override string? FitRevision(long pilot) =>
-        previewCatalog is not null || PendingFitChanges() ? null : store.FitRevision(pilot, ExpertSkillTime);
+        previewCatalog is not null || PendingFitChanges() ? null : store.FitRevision(pilot, FittingTime);
+
+    internal override long FittingTime => owner is null ? base.FittingTime : ExpertSkillTime;
 
     internal override Dictionary<DogmaAttributeId, double>? CachedFit(FitCacheKey key, string? revision) =>
         revision is null ? null

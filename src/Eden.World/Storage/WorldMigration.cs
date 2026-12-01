@@ -24,7 +24,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = AccountEntitlementSchema.Version;
+    internal const int CurrentVersion = Eden.World.Propulsion.CloakStabilizationSchema.Version;
 
     public static void Open(
         WorldDbContext world,
@@ -81,6 +81,10 @@ internal static class WorldMigration
         {
             WorldVersions35To49.Apply(world, version);
             WorldVersions50To68.Apply(world, version);
+        }
+        if (version < CombatBoosterSchema.Version)
+        {
+            CombatBoosterSchema.Upgrade(world);
         }
         if (version < HomeStationSchema.RemoteOfficeVersion)
         {
@@ -251,6 +255,10 @@ internal static class WorldMigration
         Eden.World.Propulsion.SpatialNavigationSchema.Upgrade(world);
         ShipSharingSchema.Upgrade(world);
         Eden.World.Flight.CapitalTravelSchema.Upgrade(world);
+        if (version < Eden.World.Propulsion.CloakStabilizationSchema.Version)
+        {
+            Eden.World.Propulsion.CloakStabilizationSchema.Upgrade(world);
+        }
         InventoryLookupSchema.Upgrade(world);
         if (version < 138)
         {

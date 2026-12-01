@@ -8,6 +8,7 @@ internal sealed class LiveTimedModules(LiveWorld owner, int? system = null)
     internal void Expire(long now)
     {
         var economy = owner.Economy;
+        economy.ExpireCombatBoosters(system, now);
         var bursts = economy.DueCommandBursts(system, now);
         var modules = economy.DueModules(system, now);
         var structureTackles = economy.DueStructureTackles(system, now);

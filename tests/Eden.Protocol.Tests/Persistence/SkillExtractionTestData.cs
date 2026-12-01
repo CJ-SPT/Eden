@@ -20,14 +20,6 @@ internal static class SkillExtractionTestData
         var db = SkillInjectorTestData.Create(clock, clones: true);
         using CatalogDbContext catalog = new(new WorldDatabase(db.Path).CatalogPath, writable: true);
         catalog.Add(
-            new ItemGroup
-            {
-                Id = 1301,
-                CategoryId = 5,
-                Name = "Services",
-            }
-        );
-        catalog.Add(
             new ItemType
             {
                 Id = SkillExtractionRules.ExtractorType,

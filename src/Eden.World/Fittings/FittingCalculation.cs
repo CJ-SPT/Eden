@@ -7,7 +7,6 @@ using Eden.Data.World.Fittings;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Propulsion;
 using Eden.Data.World.Skills;
-using Eden.Gameplay.Characters;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Defenses;
 using Eden.Gameplay.Dogma;
@@ -32,6 +31,7 @@ using Eden.World.Inventory;
 using Eden.World.Mining;
 using Eden.World.Propulsion;
 using Eden.World.Repair;
+using Eden.World.Runtime.Economy;
 using Eden.World.Skills;
 using Eden.World.Storage;
 using Eden.World.Thermal;
@@ -141,29 +141,7 @@ internal sealed partial record FittingCalculation(
             ))
             .ToArray();
         var locations = modules.Concat(charges).ToArray();
-        var implants = PilotImplantStore
-            .ActiveImplants(world, pilot.Id)
-            .Where(i => catalog.FittingType(i.TypeId) is { } type && type.GroupId != ImplantRules.LearningGroup)
-            .ToArray();
-        var implantAttributes = implants
-            .Select(i => i.TypeId)
-            .Distinct()
-            .ToDictionary(id => id, id => PilotFittingStore.ReadAttributes(catalog, id));
-        var implantLocations = implants
-            .Select(i =>
-            {
-                var attributes = implantAttributes[i.TypeId];
-                return new FittingLocation(
-                    new OwnedItem { Id = i.ItemId, TypeId = i.TypeId },
-                    catalog.FittingType(i.TypeId)!.GroupId,
-                    InventoryDefinitions
-                        .RequiredSkills.Select(p => attributes.GetValueOrDefault(p.Skill))
-                        .Where(v => v > 0)
-                        .Select(v => checked((int)v))
-                        .ToHashSet()
-                );
-            })
-            .ToArray();
+        var implants = ImplantCatalog.ActiveSources(catalog, PilotImplantStore.ActiveImplants(world, pilot.Id));
         List<DogmaNode> nodes =
         [
             new(ship.Id, hullAttributes),
@@ -179,7 +157,7 @@ internal sealed partial record FittingCalculation(
         ];
         nodes.AddRange(loaded.Select(i => new DogmaNode(i.Id, chargeAttributes[i.TypeId])));
         nodes.AddRange(items.Select(i => new DogmaNode(i.Id, moduleAttributes[i.TypeId])));
-        nodes.AddRange(implants.Select(i => new DogmaNode(i.ItemId, implantAttributes[i.TypeId])));
+        nodes.AddRange(implants.Select(i => i.Node));
         // Pinned IsOwnerModifiable excludes fitted modules. Pilot-owner modifiers
         // select loaded ammunition and explicit deployed-drone/fighter profiles.
         // Including modules lets mixed weapon/drone upgrades modify their own source bonuses.
@@ -575,11 +553,20 @@ internal sealed partial record FittingCalculation(
         {
             Add(ship.Id, modifier, true);
         }
+        modifiers.AddRange(ImplantCatalog.SetModifiers(implants));
         foreach (var implant in implants)
         {
-            foreach (var modifier in ImplantCatalog.Modifiers(catalog, implant.TypeId))
+            foreach (var modifier in implant.Modifiers.Where(m => !ImplantCatalog.TargetsCharacterLocation(m)))
             {
-                Add(implant.ItemId, modifier, true);
+                Add(implant.Node.Id, modifier, true);
+            }
+        }
+        var boosterWorld = new SqlWorldAction(world);
+        foreach (var booster in PilotBoosterStore.ActiveDogma(boosterWorld, pilot.Id, boosterWorld.FittingTime))
+        {
+            foreach (var modifier in booster.Effects.Modifiers)
+            {
+                Add(booster.ItemId, modifier.Target, true, value: modifier.Value);
             }
         }
         List<(int Skill, PassiveModifier Modifier)> skillModifiers = [];
@@ -744,13 +731,14 @@ internal sealed partial record FittingCalculation(
             OverloadedModules = overloads,
         };
 
-        void Add(long source, PassiveModifier modifier, bool exempt)
+        void Add(long source, PassiveModifier modifier, bool exempt, double? value = null)
         {
             IEnumerable<long> targets = modifier.Selector switch
             {
-                ModifierSelector.Group => (modifier.Domain == ModifierDomain.Character ? implantLocations : locations)
-                    .Where(m => m.GroupId == modifier.SelectionId)
-                    .Select(m => m.Item.Id),
+                ModifierSelector.Group when modifier.Domain == ModifierDomain.Character => implants
+                    .Where(i => i.GroupId == modifier.SelectionId && i.Node.Attributes.ContainsKey(modifier.Attribute))
+                    .Select(i => i.Node.Id),
+                ModifierSelector.Group => locations.Where(m => m.GroupId == modifier.SelectionId).Select(m => m.Item.Id),
                 ModifierSelector.RequiredSkill => locations
                     .Where(m => modifier.SelectionId is int skill && m.RequiredSkills.Contains(skill))
                     .Select(m => m.Item.Id),
@@ -770,9 +758,10 @@ internal sealed partial record FittingCalculation(
             };
             foreach (long target in targets)
             {
-                modifiers.Add(
-                    new(target, modifier.Attribute, modifier.Operation, new DogmaValue.Attribute(source, modifier.SourceAttribute), exempt)
-                );
+                DogmaValue amount = value is double raw
+                    ? new DogmaValue.Constant(raw)
+                    : new DogmaValue.Attribute(source, modifier.SourceAttribute);
+                modifiers.Add(new(target, modifier.Attribute, modifier.Operation, amount, exempt));
             }
         }
     }

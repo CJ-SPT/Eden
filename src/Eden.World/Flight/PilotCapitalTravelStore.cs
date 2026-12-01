@@ -47,7 +47,7 @@ internal sealed partial class PilotCapitalTravelStore(
     ICapitalInventoryEvents inventoryEvents,
     IConduitArrivalEvents conduitArrivals,
     IPilotCombatPresence presence
-) : IPilotCapitalTravel, IPilotShipCompression
+) : IPilotCapitalTravel, IPilotShipCompression, IMobileObservatoryMaintenance
 {
     private sealed record JumpPlan(
         Pilot Pilot,

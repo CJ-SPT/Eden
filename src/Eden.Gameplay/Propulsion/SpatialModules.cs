@@ -18,6 +18,7 @@ public sealed record SpatialModule(
 {
     public bool Cloak => SpatialModuleRules.IsCloak(Effect);
     public MicroJumpField? Field { get; init; }
+    public long CloakStabilizationTicks { get; init; }
     public bool WarpSafe => Effect == DogmaEffect.CovertCloaking;
 }
 
@@ -38,6 +39,8 @@ public sealed record SpatialStatus(
     long FieldScrambledUntil = 0
 )
 {
+    public long CloakStabilizedUntil { get; init; }
+
     public bool GateCloaked(long now) => GateCloakUntil > now;
 
     public bool Cloaked(long now) => CloakModuleId != 0 || GateCloaked(now);
@@ -132,6 +135,8 @@ public static class SpatialModuleRules
             throw new InvalidDataException("Unsupported spatial module effect.");
         }
         bool cloak = IsCloak(effect);
+        // The catalog stores 3118 in seconds, unlike the other cloak timers.
+        double stabilization = cloak ? attributes.GetValueOrDefault(DogmaAttributeId.CloakStabilizationDuration) : 0;
         SpatialModule module = new(
             item,
             type,
@@ -151,6 +156,7 @@ public static class SpatialModuleRules
             module.TargetingDelayMilliseconds,
             module.VelocityMultiplier,
             module.SignatureBonus,
+            stabilization,
         ];
         double distance = Distance(type, attributes);
         if (
@@ -161,6 +167,7 @@ public static class SpatialModuleRules
         {
             throw new InvalidDataException("Invalid spatial module attributes.");
         }
+        module = module with { CloakStabilizationTicks = checked((long)Math.Ceiling(stabilization * TimeSpan.TicksPerSecond)) };
         if (IsField(effect))
         {
             double radius = attributes.GetValueOrDefault(DogmaAttributeId.MicroJumpFieldRadius);

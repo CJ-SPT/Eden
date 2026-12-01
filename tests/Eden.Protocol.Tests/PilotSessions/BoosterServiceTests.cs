@@ -1,17 +1,62 @@
 using Eden.Gameplay.Dogma;
+using Eden.Gameplay.Inventory;
 using Eden.Protocol.Characters;
 using Eden.Protocol.Docking;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 using Eden.Protocol.Skills;
+using Eden.Protocol.Tests.Fixtures;
 using Eden.Protocol.Tests.Persistence;
 using Eden.World.Runtime;
+using Eden.World.Storage;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Eden.Protocol.Tests.PilotSessions;
 
 public sealed class BoosterServiceTests
 {
+    [Fact]
+    public void NativeCombatBoosterUpdatesBrainShipAndBoosterCacheOnConsumeAndExpiry()
+    {
+        const int overclocker = 46004;
+        var clock = CalendarTestData.Clock();
+        using var db = BoosterTestData.Create(clock);
+        WorldDatabase database = new(db.Path);
+        PassiveCatalogFixture.LoadCombatBoosters(database.CatalogPath, new HashSet<int> { overclocker });
+        long item = BoosterTestData.Item(db, overclocker);
+        using LiveWorld live = new(database, clock, _ => { });
+        using CourierServiceTests.Client client = new(db, clock, 1000001);
+        client.Refresh();
+        double velocity = db.Services.GetRequiredService<IPilotFitting>().ShipAttributes(BoosterTestData.Pilot)[
+            DogmaAttributeId.MaxVelocity
+        ];
+        client.Context.Notifications.Clear();
+        Assert.Null(Reply(client.Call("UseBooster", [item, HomeStationTestData.Origin], "dogmaIM")));
+        Assert.Single(client.Context.Notifications.OfType<ServerBoostersChanged>());
+        long gainedVersion = Assert.Single(client.Context.Notifications.OfType<ServerBrainUpdated>()).Brain.Version;
+        Assert.Equal(velocity * 1.03, VelocityUpdate(), 8);
+        var fields = Fields(Assert.Single(Map(Reply(client.Call("GetBoosters", [], "@skills")))).Value);
+        Assert.Equal((long)overclocker, fields["boosterTypeID"]);
+        Assert.Empty(Assert.IsType<List<object?>>(fields["sideEffectIDs"]));
+
+        client.Context.Notifications.Clear();
+        clock.AdvanceWallTime(TimeSpan.FromHours(1));
+        client.Advance();
+        Assert.Single(client.Context.Notifications.OfType<ServerBoostersChanged>());
+        Assert.True(Assert.Single(client.Context.Notifications.OfType<ServerBrainUpdated>()).Brain.Version > gainedVersion);
+        Assert.Equal(velocity, VelocityUpdate(), 8);
+        Assert.Empty(Map(Reply(client.Call("GetBoosters", [], "@skills"))));
+
+        double VelocityUpdate() =>
+            client
+                .Context.Notifications.OfType<ModuleAttributesChanged>()
+                .SelectMany(n => n.Changes)
+                .Where(c => c.Item == new DogmaItemKey.Item(client.Context.Pilot.ShipId) && c.Attribute == DogmaAttributeId.MaxVelocity)
+                .Select(c => c.Value)
+                .Distinct()
+                .Single();
+    }
+
     [Fact]
     public void NativeConsumptionAndReadsRefreshAttributesBoosterCacheAndThePredictedQueue()
     {

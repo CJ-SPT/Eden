@@ -13,6 +13,7 @@ using Eden.Gameplay.Flight;
 using Eden.Gameplay.Market;
 using Eden.Gameplay.Notifications;
 using Eden.World.Catalog;
+using Eden.World.Characters;
 using Eden.World.FactionWarfare;
 using Eden.World.Mail;
 using Eden.World.Runtime;
@@ -437,7 +438,8 @@ internal sealed partial class PilotMissionStore
             );
             if (mission.FactionFraction > 0)
             {
-                ApplyStorylineDerivedStandings(world, catalog, agent, mission, faction, mission.FactionFraction, now, standings);
+                double directFraction = mission.FactionFraction * AugmentationModifiers.StandingMultiplier(world, pilot.Id, now);
+                ApplyStorylineDerivedStandings(world, catalog, agent, mission, faction, directFraction, now, standings);
             }
         }
         if (agent.Type == AgentType.EpicArc)

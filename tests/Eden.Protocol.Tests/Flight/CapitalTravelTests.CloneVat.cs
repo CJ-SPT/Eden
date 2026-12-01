@@ -1,4 +1,5 @@
 using Eden.Data.World.Characters;
+using Eden.Data.World.Inventory;
 using Eden.Data.World.Market;
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.Docking;
@@ -8,6 +9,7 @@ using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Protocol.Docking;
 using Eden.Protocol.PilotSessions;
+using Eden.Protocol.Tests.Fixtures;
 using Eden.World.Catalog;
 using Eden.World.Combat;
 using Eden.World.Storage;
@@ -23,6 +25,12 @@ public sealed partial class CapitalTravelTests
     public async Task InstalledRorqualCloneSurvivesRestartUntilUsedOrHostDestroyed(bool destroyHost)
     {
         using Fixture fixture = new(UtilityDroneRules.Rorqual, Oxygen);
+        const int overclocker = 46004;
+        const int glamourex = 64724;
+        PassiveCatalogFixture.LoadCombatBoosters(
+            new WorldDatabase(fixture.Db.Path).CatalogPath,
+            new HashSet<int> { overclocker, glamourex }
+        );
         long vat = fixture.FitCapitalModule(CapitalModeRules.CloneVat);
         fixture.PutInCapitalCargo(LiquidOzone, 2);
         var owner = fixture.Db.Store.FindPilot(1000001)!;
@@ -73,11 +81,16 @@ public sealed partial class CapitalTravelTests
         fixture.Db.Store.SetPosition(guest.ShipId, null);
         var pod = fixture.Db.Services.GetRequiredService<IPilotFleet>().Leave(guest.PilotId, guest.ShipId).Pilot;
         Assert.Equal(Jita, pod.SystemId);
+        var boosters = fixture.Db.Services.GetRequiredService<IPilotBoosters>();
+        boosters.Consume(guest.PilotId, GrantBooster(overclocker, pod.StationId), pod.StationId);
+        boosters.Consume(guest.PilotId, GrantBooster(glamourex, pod.StationId), pod.StationId);
         await fixture.Live.FlushAsync();
         fixture.Reopen(restart: true);
         Assert.Equal(body, Assert.Single(Clones()));
         using Client hostAfterRestart = fixture.Select(1000001);
         using Client traveler = fixture.Select(1000002);
+        Assert.IsType<PilotCallResult.Success>(traveler.Call("@skills", "GetBoosters"));
+        Assert.Equal(2, boosters.Read(guest.PilotId).Boosters.Count);
         if (destroyHost)
         {
             hostAfterRestart.Dispose();
@@ -101,6 +114,7 @@ public sealed partial class CapitalTravelTests
             }
             Assert.IsType<PilotCallResult.Failure>(Jump(true));
             Assert.Equal(2 * fee, Balance(guest.PilotId));
+            Assert.Equal(2, boosters.Read(guest.PilotId).Boosters.Count);
             traveler.Dispose();
             await fixture.Live.FlushAsync();
             fixture.Reopen(restart: true);
@@ -121,6 +135,9 @@ public sealed partial class CapitalTravelTests
         Assert.InRange(traveler.Pilot.Position!.DistanceTo(origin), 5000, 10_000);
         Assert.Equal(fee, Balance(guest.PilotId));
         Assert.Equal(pod.StationId, Assert.Single(Clones()).StationId);
+        Assert.Equal(glamourex, Assert.Single(boosters.Read(guest.PilotId).Boosters).TypeId);
+        await traveler.TickAsync();
+        Assert.Contains(traveler.Packets, packet => ContainsText(packet, "OnServerBoostersChanged"));
         Assert.IsType<PilotCallResult.Failure>(Jump(true));
 
         PilotCallResult Offer() => host.Call("jumpCloneSvc", "OfferShipCloneInstallation", guest.PilotId);
@@ -128,6 +145,24 @@ public sealed partial class CapitalTravelTests
         PilotCallResult Jump(bool confirm) => traveler.Call("jumpCloneSvc", "CloneJump", owner.ShipId, body.Id, 900_000d, confirm);
         IReadOnlyList<JumpClone> Clones() => fixture.Db.Services.GetRequiredService<IPilotJumpClones>().Read(guest.PilotId).Clones;
         long Balance(long pilot) => fixture.Live.Economy.Inspect(world => world.Set<PilotWallet>().Find(pilot)?.Cents ?? 0);
+        long GrantBooster(int typeId, long station)
+        {
+            using var world = fixture.Live.Economy.Begin(new(pilots: [guest.PilotId]));
+            long id = world.NextItemId();
+            world.Add(
+                new OwnedItem
+                {
+                    Id = id,
+                    TypeId = typeId,
+                    OwnerId = guest.PilotId,
+                    LocationId = station,
+                    FlagId = (int)InventoryFlag.Hangar,
+                    Quantity = 1,
+                }
+            );
+            world.Commit();
+            return id;
+        }
         void FundGuest(long cents)
         {
             using var world = fixture.Live.Economy.Begin(new(pilots: [guest.PilotId]));

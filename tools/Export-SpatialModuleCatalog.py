@@ -1,4 +1,4 @@
-"""Export build-3662168 cloaks, subcapital micro-jump modules and fitting inputs from the read-only catalog."""
+"""Export build-3662168 cloaks, subcapital micro-jump modules and their spatial inputs from the read-only catalog."""
 import argparse
 import json
 from pathlib import Path
@@ -7,6 +7,7 @@ import sqlite3
 
 GROUPS = {330, 1189, 1533}
 BUILD = 3662168
+OBSERVATORY = 58904
 
 
 def export(catalog_path, output):
@@ -28,8 +29,9 @@ def export(catalog_path, output):
         if len(cohort) != 19:
             raise ValueError('Expected 14 published cloaks, four standard micro-jump drives and one micro-jump field generator')
         # Include cloak/MJD skills, eligible hulls, a rejected frigate and an MWD.
-        pending = set(cohort) | {601, 638, 587, 16227, 33468, 11579, 4385, 434}
+        pending = set(cohort) | {601, 638, 587, 16227, 33468, 11579, 4385, 434, OBSERVATORY}
         types, records, attributes, effects = [], {}, {306, 560, 619, 973, 552}, set()
+        records['client/spacecomponentsbytype', OBSERVATORY] = record('client/spacecomponentsbytype', OBSERVATORY)
         while pending:
             type_id = min(pending)
             pending.remove(type_id)

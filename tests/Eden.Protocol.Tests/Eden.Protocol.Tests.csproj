@@ -76,6 +76,8 @@
     <ProjectReference Include="../../src/Eden.Server/Eden.Server.csproj" />
     <EmbeddedResource Include="Fixtures/LegacyWorldV3.sql" />
     <EmbeddedResource Include="Fixtures/PassiveCatalog.json" />
+    <EmbeddedResource Include="Fixtures/ImplantCatalog.json" />
+    <EmbeddedResource Include="Fixtures/CombatBoosterCatalog.json" />
     <EmbeddedResource Include="Fixtures/AbyssalCatalog.json" />
     <EmbeddedResource Include="Fixtures/IncursionCatalog.json" />
     <EmbeddedResource Include="Fixtures/IncursionSecurityCatalog.json" />

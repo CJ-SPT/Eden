@@ -15,15 +15,16 @@ client and Eden's documented goals for hosting and autonomous players.
 [Feature notes](feature-notes.md) ·
 [CCP gameplay reference](https://support.eveonline.com/hc/en-us/categories/200527101-Gameplay-Features)
 
-The [December 1 account lifecycle update](#accounts-and-character-lifecycle-update-december-1-2026) revises that category.
-The measured inventories and other scores refer to the original audit revision.
+The [December 1 account lifecycle update](#accounts-and-character-lifecycle-update-december-1-2026) and
+[Skills and clones update](#skills-and-clones-update-december-1-2026) revise those categories. The measured inventories and
+other scores refer to the original audit revision.
 
 ## Pilot, ship, and combat
 
 | Category | Completion | Implemented | Main gaps |
 | --- | ---: | --- | --- |
 | Accounts and character lifecycle | **100%** | Launcher registration, encrypted login, self-service password and session controls, character creation and selection, portraits and appearance editing, certificate-backed resculpts, biomass, language settings, safe logoff, return to selection, and PLEX-funded account entitlements. | Eden-hosted scope complete. [Account management](launcher.md#account-management-api) · [Appearance](protocol/characters.md#post-creation-character-appearance) · [Entitlements](protocol/characters.md#timed-omega-and-multiple-character-training) |
-| Skills and clones | **85%** | Persistent training queues, Multiple Character Training, skill plans, books, remaps, free SP, extraction and injection, Expert Systems, learning boosters, supported implants and hardwirings, home stations, and jump clones including Upwell and mobile bays. | Combat boosters and unsupported implant modifier targets. [Character progression](protocol/characters.md) |
+| Skills and clones | **100%** | Persistent training queues, Multiple Character Training, skill plans, books, remaps, free SP, extraction and injection, Expert Systems, cerebral accelerators, combat boosters with side effects, all 837 published physical-slot implants, home stations, and jump clones including Upwell and mobile bays. | Eden-hosted scope complete. [December 1 validation](#skills-and-clones-update-december-1-2026) · [Character progression](protocol/characters.md) |
 | Flight and navigation | **85%** | Manual steering, align, approach, orbit, keep-at-range, warp, autopilot, gate travel and cloak, docking, collisions, and shared space state. | Warzone shipcasters, general travel filaments, and approximations in collision geometry and movement. [Navigation](protocol/navigation.md) · [Shipcaster handler](../src/Eden.Protocol/FactionWarfare/ShipcasterDirectoryHandler.cs) |
 | Star Map, bookmarks, and Agency | **75%** | Route planning, shared bookmarks and access lists, population, jump and kill history, sovereignty and industry overlays, and listings for agents, ice, Faction Warfare, and Incursions. | Several Agency providers return empty results, including Homefront, Insurgencies, and Triglavian sites. The public DED report is empty and the ore directory omits playable sovereignty-generated sites. [Map records](protocol/navigation.md) · [Agency dispatch](../src/Eden.Protocol/Exploration/AgencyHandler.cs) |
 | Inventory, docking, and assets | **90%** | Hangars and specialized holds, transfers and stack operations, assembly and repackaging, containers and anchoring, boarding, jettison, wreck custody, asset search and valuation, corporation deliveries, and asset safety. | Some complex container and ownership-transfer cases are restricted. Service availability depends on the station or structure. [Inventory ownership](inventory-ownership.md) · [Asset records](protocol/inventory.md) |
@@ -175,3 +176,49 @@ Not performed; agent client testing is disabled.
 
 - Save a new portrait, complete a certificate-backed resculpt, then reconnect and compare the character portrait.
 - Use the PLEX Vault to buy and activate a training certificate and check the additional queue in Pilot's Services.
+
+## Skills and clones update, December 1, 2026
+
+Eden now consumes combat boosters through the native inventory action, applies their bonuses and rolled side effects,
+and persists the result through checkpoints and reconnects. Booster slots reopen at their exact expiry. Biology,
+Neurotoxin skills and Alchemist hardwirings affect consumption. Clone transfers and capsule destruction use the pinned
+retention flags. Glamourex affects standing rewards at turn-in, and Veilguard extends cloak stabilization against Mobile
+Observatory pings. [Combat booster and implant protocol](protocol/characters.md#combat-boosters-and-implant-modifiers) ·
+[Mobile Observatory and cloak stabilization](protocol/navigation.md#mobile-observatory-and-cloak-stabilization)
+
+The build 3662168 catalog audit admits all **837** published physical-slot implants and loads all **307** effect-bearing
+combat and mixed booster profiles, including **235** Tranquility records. Existing training, fitting, production and
+refining calculations use the active clone's effects. The score covers Eden-hosted progression and augmentation
+mechanics. The protocol record identifies regional and expired boosters, the Golden Pod cosmetic and the Tactical
+Capsuleer Recloner enabler.
+
+### Automated validation
+
+The final solution build took **0.88 seconds** with zero warnings or errors. The focused selection passed
+**758 of 758 cases** in **332.89 seconds**. The filter combined the selectors below with `FullyQualifiedName~`.
+
+| Area | Selectors |
+| --- | --- |
+| Boosters, implants and Brain | `BoosterTests`, `BoosterTimingTests`, `BoosterMutationTests`, `BoosterServiceTests`, `PinnedImplantTests`, `ImplantTests`, `PassiveFittingTests`, `ImplantServiceTests`, `PilotBrainTests` |
+| Training, extraction, injection and entitlements | `PilotTrainingTests`, `FreeSkillPointTests`, `SkillInjectorTests`, `SkillInjectorLifecycleTests`, `SkillInjectorServiceTests`, `SkillExtractionTests`, `SkillExtractionLifecycleTests`, `SkillExtractionServiceTests`, `PlanetarySkillExtractionTests`, `CloneGradeTests`, `AccountEntitlementTests` |
+| Clone transfer, capsule loss and saved worlds | `JumpCloneTests`, `JumpCloneServiceTests`, `HomeStationTests`, `HomeStationServiceTests`, `CapsuleCombatTests`, `WorldMigrationTests`, `CapitalTravelTests.InstalledRorqualClone`, `CapitalTravelTests.RorqualCloneVat` |
+| Production and standing | `IndustryTests`, `ScienceJobTests`, `ReprocessingTests`, `MissionStandingTests`, `MilitiaProgressionTests` |
+| Space and resident dependencies | `SpatialModuleTests`, `SpatialModuleProtocolTests`, `SpatialModuleOperationTests`, `GateCloakTests`, `CommandBurstTests`, `CapitalTravelTests.MobileCyno`, `CapitalTravelTests.BlackOpsJumpsToCovertCyno`, `CapitalTravelTests.CovertMobileBeacon`, `CapitalTravelTests.TurretDamagePersistsAndDestructionRetiresFleetDeployable`, `ResidentReadTests.WarmMonitoringAndEmptySceneActivityReadNoSqlAndOpenNoConnections` |
+
+The first combined run found stale full-stack expectations and a duplicate Services group in the extraction fixture.
+Exact reproductions on the starting revision `9f0eef89` confirmed the existing failures. The revised cases exercise the
+existing separate-stack output behavior and reuse the shared catalog group. All nine corrected cases passed in
+**12.23 seconds** before the final combined run.
+
+Both Python policy suites passed, with **8 catalog** and **9 formatting** cases. `tools/Format.ps1 -Check` passed in
+**42.83 seconds** on the staged source in an isolated checkout. Catalog fixtures regenerated byte-for-byte.
+Documentation link and diff checks passed. Validation used focused .NET selections.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+- Consume a combat booster and compare the fitting and Augmentations views before and after expiry.
+- Swap between clones with different hardwirings and open an Industry preview or reprocessing quote.

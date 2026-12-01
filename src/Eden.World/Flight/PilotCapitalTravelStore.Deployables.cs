@@ -1,10 +1,13 @@
 using Eden.Data.Catalog;
 using Eden.Data.World.Flight;
 using Eden.Data.World.Inventory;
+using Eden.Data.World.Structures;
 using Eden.Gameplay.Combat;
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Ships;
+using Eden.Gameplay.Structures;
 using Eden.World.Catalog;
 using Eden.World.Combat.Npcs;
 using Eden.World.Fittings;
@@ -32,7 +35,10 @@ internal sealed partial class PilotCapitalTravelStore
         double StationGateSeparation,
         double TowerSeparation,
         double EssSeparation,
-        double InhibitionRange
+        double InhibitionRange,
+        long DecloakInterval,
+        double DecloakProbability,
+        int MaximumPerSystem
     );
 
     private const int StationGroup = 15;
@@ -104,12 +110,21 @@ internal sealed partial class PilotCapitalTravelStore
             }
             if (item.FlagId != (int)InventoryFlag.Cargo)
             {
-                throw new InvalidDataException("Choose a supported mobile cynosural deployable from your active ship's cargo.");
+                throw new InvalidDataException("Choose a supported mobile deployable from your active ship's cargo.");
             }
             var profile = catalog.Definition(s_mobileProfiles, item.TypeId);
             if (space?.SecurityStatus is not double security || security > profile.MaximumSecurity)
             {
                 throw new InvalidDataException("This deployable requires eligible low-security or null-security space.");
+            }
+            bool observatory = item.TypeId == MobileObservatoryRules.TypeId;
+            if (observatory && (WormholeRules.IsWormholeSystem(system) || AbyssalRules.IsSystem(system)))
+            {
+                throw new InvalidDataException("A Mobile Observatory cannot deploy in wormhole or Abyssal space.");
+            }
+            if (observatory && existing.Count(row => row.TypeId == item.TypeId) >= profile.MaximumPerSystem)
+            {
+                throw new InvalidDataException("The system already has its maximum number of Mobile Observatories.");
             }
             PilotSkillReader.CheckRequirements(world, catalog, pilotId, item.TypeId);
             var point = origin + direction * profile.LaunchRange;
@@ -133,7 +148,13 @@ internal sealed partial class PilotCapitalTravelStore
                 existing.Any(row =>
                     (row.TypeId == item.TypeId || profile.FieldType.HasValue && MobileFieldType(row.TypeId).HasValue)
                     && point.DistanceTo(MobilePosition(row)) < profile.GroupSeparation
-                ) || geometry.Any(body => MobileObstructed(profile, point, body))
+                )
+                || geometry.Any(body => MobileObstructed(profile, point, body, observatory))
+                || observatory
+                    && world
+                        .Filter<SavedStructure>(row => row.SystemId == system && row.State != StructureState.Destroyed)
+                        .AsEnumerable()
+                        .Any(row => point.DistanceTo(new(row.X, row.Y, row.Z)) < profile.StationGateSeparation)
             )
             {
                 throw new InvalidDataException("This position is too close to another object for deployment.");
@@ -148,6 +169,7 @@ internal sealed partial class PilotCapitalTravelStore
                 TypeId = item.TypeId,
                 OnlineAt = checked(now + profile.Activation),
                 ExpiresAt = checked(now + profile.Lifetime),
+                NextDecloakPingAt = observatory ? checked(now + profile.Activation) : 0,
                 X = point.X,
                 Y = point.Y,
                 Z = point.Z,
@@ -162,7 +184,7 @@ internal sealed partial class PilotCapitalTravelStore
     }
 
     private static bool IsMobileDeployable(int typeId) =>
-        typeId == CapitalTravelRules.MobileInhibitor || MobileFieldType(typeId) is not null;
+        typeId is CapitalTravelRules.MobileInhibitor or MobileObservatoryRules.TypeId || MobileFieldType(typeId) is not null;
 
     public IReadOnlyList<StaticSpaceObject> Deployables(int systemId)
     {
@@ -190,15 +212,18 @@ internal sealed partial class PilotCapitalTravelStore
                             profile.Radius
                         )
                         {
-                            IsGlobal = false,
+                            IsGlobal = row.TypeId == MobileObservatoryRules.TypeId,
                             Name = profile.Name,
-                            CynoDeployable = new(
+                            CynoDeployable = new CynoDeployableActivation(
                                 row.OnlineAt <= now,
                                 row.OnlineAt,
                                 row.ExpiresAt,
                                 new(row.Id, defense, MobileHealth(row, defense, now)),
                                 row.DamagedAt
-                            ),
+                            )
+                            {
+                                NextDecloakPingAt = row.NextDecloakPingAt,
+                            },
                         };
                     })
                     .ToArray(),
@@ -266,7 +291,7 @@ internal sealed partial class PilotCapitalTravelStore
         return false;
     }
 
-    private static bool MobileObstructed(MobileCynoProfile profile, SpacePosition position, StaticSpaceObject body)
+    private static bool MobileObstructed(MobileCynoProfile profile, SpacePosition position, StaticSpaceObject body, bool observatory)
     {
         double clear = body.GroupId switch
         {
@@ -275,7 +300,8 @@ internal sealed partial class PilotCapitalTravelStore
             LegacyEssGroup or EssGroup => profile.EssSeparation,
             _ => 0,
         };
-        return position.DistanceTo(body.Position) < (body.Solid ? body.Radius + profile.Radius : 0) + clear;
+        double collision = body.Solid ? body.Radius + profile.Radius : 0;
+        return position.DistanceTo(body.Position) < (observatory ? Math.Max(clear, collision) : collision + clear);
     }
 
     private static bool MobileBeaconActive(SavedCynoDeployable row, long now) =>
@@ -335,6 +361,13 @@ internal sealed partial class PilotCapitalTravelStore
         {
             throw new InvalidDataException("The mobile cynosural deployable has an invalid activation or lifetime.");
         }
+        long decloakInterval = checked((long)(Read("decloakEmitter", "interval") * TimeSpan.TicksPerSecond));
+        double decloakProbability = Read("decloakEmitter", "decloakProbability");
+        int limit = checked((int)Read("deploy", "maxPerSolarSystem"));
+        if (typeId == MobileObservatoryRules.TypeId && (decloakInterval <= 0 || decloakProbability is <= 0 or > 1 || limit <= 0))
+        {
+            throw new InvalidDataException("The Mobile Observatory has invalid decloak parameters.");
+        }
         return new(
             type.GroupId,
             type.Name,
@@ -348,7 +381,10 @@ internal sealed partial class PilotCapitalTravelStore
             Read("deploy", "minDistanceFromStargatesAndStations"),
             Read("deploy", "minDistanceFromControlTower"),
             Read("deploy", "minDistanceFromESS"),
-            Read("cynoInhibitor", "range")
+            Read("cynoInhibitor", "range"),
+            decloakInterval,
+            decloakProbability,
+            limit
         );
     }
 }

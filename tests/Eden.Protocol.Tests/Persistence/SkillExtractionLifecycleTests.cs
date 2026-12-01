@@ -5,6 +5,7 @@ using Eden.Gameplay.Docking;
 using Eden.Gameplay.Skills;
 using Eden.World.Characters;
 using Eden.World.Inventory;
+using Eden.World.Runtime;
 using Eden.World.Skills;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
@@ -54,21 +55,23 @@ public sealed class SkillExtractionLifecycleTests
     }
 
     [Fact]
-    public void OutputOverflowRollsBackRemovalAndExtractorConsumption()
+    public void FullOutputStackReceivesASeparateInjectorAndRecordsOneExtraction()
     {
         var clock = SkillInjectorTestData.Clock();
         using var db = SkillExtractionTestData.Create(clock);
         long item = SkillExtractionTestData.Item(db);
-        long output = SkillInjectorTestData.Item(db, quantity: int.MaxValue);
-        Assert.Throws<OverflowException>(() =>
-            SkillExtractionTestData.Store(db).Extract(SkillExtractionTestData.Pilot, item, SkillExtractionTestData.Request())
-        );
+        long fullStack = SkillInjectorTestData.Item(db, quantity: int.MaxValue);
+        using LiveWorld live = new(new(db.Path), clock, _ => { });
+        SkillExtractionTestData.Store(db).Extract(SkillExtractionTestData.Pilot, item, SkillExtractionTestData.Request());
+        live.Economy.Flush();
         using WorldDbContext saved = new(db.Path);
-        Assert.Equal(1, saved.Set<OwnedItem>().Find(item)!.Quantity);
-        Assert.Equal(int.MaxValue, saved.Set<OwnedItem>().Find(output)!.Quantity);
-        Assert.Equal(8_000_000, saved.Set<PilotSkill>().Find(SkillExtractionTestData.Pilot, SkillExtractionTestData.Filler)!.Points);
-        Assert.Empty(saved.Set<TrainingLog>());
-        Assert.Empty(saved.Set<SavedSkillExtraction>());
+        Assert.Null(saved.Set<OwnedItem>().Find(item));
+        Assert.Equal(int.MaxValue, saved.Set<OwnedItem>().Find(fullStack)!.Quantity);
+        var output = Assert.Single(saved.Set<OwnedItem>().Where(i => i.TypeId == (int)SkillInjectorType.Large && i.Id != fullStack));
+        Assert.Equal(1, output.Quantity);
+        Assert.Equal(7_500_000, saved.Set<PilotSkill>().Find(SkillExtractionTestData.Pilot, SkillExtractionTestData.Filler)!.Points);
+        Assert.Single(saved.Set<TrainingLog>());
+        Assert.Single(saved.Set<SavedSkillExtraction>());
     }
 
     [Fact]

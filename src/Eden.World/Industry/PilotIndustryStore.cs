@@ -595,6 +595,20 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
         return result.ToArray();
     }
 
+    private static IndustryCharacterBonus[] JobBonuses(
+        WorldAction world,
+        CatalogDbContext catalog,
+        long pilotId,
+        DogmaAttributeId attribute,
+        long now
+    ) =>
+        [
+            .. Bonuses(world, catalog, pilotId),
+            .. AugmentationModifiers
+                .PercentModifiers(world, catalog, pilotId, attribute, now)
+                .Select(value => new IndustryCharacterBonus(null, attribute, value, false)),
+        ];
+
     public IReadOnlyList<IndustryCharacterBonus> CharacterBonuses(long pilotId)
     {
         using CatalogDbContext catalog = new(database.CatalogPath);
@@ -772,7 +786,7 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
                     j.PilotId == pilotId && j.Status == IndustryJobStatus.Installed && j.Activity == IndustryActivity.Manufacturing
                 )
                 .Count(),
-            Bonuses(world, catalog, pilotId),
+            JobBonuses(world, catalog, pilotId, DogmaAttributeId.ManufactureTimeMultiplier, now),
             recipe
                 .Skills.Select(skill => new ManufacturingSkillTimeBonus(
                     Attributes(catalog, skill.TypeId).GetValueOrDefault(DogmaAttributeId.ManufactureTimePerLevel),

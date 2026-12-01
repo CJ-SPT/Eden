@@ -660,7 +660,7 @@ internal sealed class FlightScene(
                 && changed.CynoDeployable is { } after
             )
             {
-                if (before.Active != after.Active)
+                if (before.Active != after.Active || before.NextDecloakPingAt != after.NextDecloakPingAt)
                 {
                     update(new DestinyCommand.OnSlimItemChange(changed.Id, new StaticSlimItem(changed)));
                 }
@@ -837,7 +837,11 @@ internal sealed class FlightScene(
             )
             : Ballpark.Snapshot(own, stamp, visible, peers, Npcs.Contacts, _wrecks, _missiles, Drones.Contacts, MoonSurveyProbes(now)) with
             {
-                Boosts = commandBursts?.Incoming(own.Pilot.ShipId, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc()),
+                Boosts = DbuffEntry.WithCloakStabilization(
+                    commandBursts?.Incoming(own.Pilot.ShipId, now) ?? [],
+                    space.SpatialStatus(own.Pilot.ShipId).CloakStabilizedUntil,
+                    now
+                ),
             };
         send(new(stamp, new DestinyCommand.SetState(snapshot)));
         Drones.ReplayActivities();

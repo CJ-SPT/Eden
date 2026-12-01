@@ -2074,6 +2074,34 @@
       ]
     },
     {
+      "id": 11584,
+      "name": "Anchoring",
+      "groupId": 1545,
+      "groupName": "Structure Management",
+      "categoryId": 16,
+      "mass": 0.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 180,
+          "value": 166.0
+        },
+        {
+          "id": 181,
+          "value": 164.0
+        },
+        {
+          "id": 275,
+          "value": 3.0
+        },
+        {
+          "id": 280,
+          "value": 0.0
+        }
+      ]
+    },
+    {
       "id": 14234,
       "name": "Dread Guristas Cloaking Device",
       "groupId": 330,
@@ -3826,6 +3854,34 @@
       ]
     },
     {
+      "id": 33538,
+      "name": "Mobile Structure Wreck",
+      "groupId": 186,
+      "groupName": "Wreck",
+      "categoryId": 2,
+      "mass": 10000.0,
+      "radius": 14.0,
+      "capacity": 27500.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 1000.0
+        },
+        {
+          "id": 525,
+          "value": 1.0
+        },
+        {
+          "id": 552,
+          "value": 5000.0
+        },
+        {
+          "id": 901,
+          "value": 30.0
+        }
+      ]
+    },
+    {
       "id": 33915,
       "name": "Medium Micro Jump Drive",
       "groupId": 1189,
@@ -4022,6 +4078,82 @@
         {
           "id": 2832,
           "value": 24.0
+        }
+      ]
+    },
+    {
+      "id": 58904,
+      "name": "Mobile Observatory",
+      "groupId": 4107,
+      "groupName": "Mobile Observatory",
+      "categoryId": 22,
+      "mass": 10000.0,
+      "radius": 100.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 20000.0
+        },
+        {
+          "id": 182,
+          "value": 11584.0
+        },
+        {
+          "id": 208,
+          "value": 20.0
+        },
+        {
+          "id": 209,
+          "value": 20.0
+        },
+        {
+          "id": 210,
+          "value": 20.0
+        },
+        {
+          "id": 211,
+          "value": 20.0
+        },
+        {
+          "id": 263,
+          "value": 5000.0
+        },
+        {
+          "id": 265,
+          "value": 5000.0
+        },
+        {
+          "id": 277,
+          "value": 3.0
+        },
+        {
+          "id": 422,
+          "value": 1.0
+        },
+        {
+          "id": 479,
+          "value": 2400000.0
+        },
+        {
+          "id": 484,
+          "value": 0.75
+        },
+        {
+          "id": 524,
+          "value": 0.75
+        },
+        {
+          "id": 525,
+          "value": 1.0
+        },
+        {
+          "id": 552,
+          "value": 400.0
+        },
+        {
+          "id": 633,
+          "value": 1.0
         }
       ]
     },
@@ -10635,6 +10767,50 @@
       }
     },
     {
+      "dataset": "client/spacecomponentsbytype",
+      "key": 58904,
+      "data": {
+        "activate": {
+          "durationSeconds": 600
+        },
+        "deploy": {
+          "minDistanceFromControlTower": 100000.0,
+          "disallowInVoidSpace": 0,
+          "maxSecurityLevel": 0.44999998807907104,
+          "minDistanceFromESS": 1000000.0,
+          "maxPerSolarSystem": 10,
+          "disallowIfCynoBlocked": 0,
+          "requiresFleet": 0,
+          "disallowInWarpDisruptedDungeon": 1,
+          "minDistanceFromStargatesAndStations": 1000000.0,
+          "requiresAlliance": 0,
+          "disallowInTriglavianSpace": 0,
+          "isForPlayerOwnableSpace": 0,
+          "disallowInAbyssSpace": 1,
+          "disallowInWormholeSpace": 1,
+          "minDistanceFromOwnGroup": 10000.0,
+          "deployAtRange": 1250.0,
+          "flagAsSuspectWhenDeployed": 0,
+          "launchForOwnCorp": 0
+        },
+        "decay": {
+          "durationSeconds": 6030,
+          "enableInteractionExtensions": 1
+        },
+        "decloakEmitter": {
+          "decloakProbability": 0.4000000059604645,
+          "interval": 600
+        },
+        "dogmatic": {
+          "isPersisted": 1
+        },
+        "physics": {
+          "canKeepBubbleAlive": 0,
+          "isAlwaysGlobal": 1
+        }
+      }
+    },
+    {
       "dataset": "client/typedogma",
       "key": 434,
       "data": {
@@ -13004,6 +13180,36 @@
     },
     {
       "dataset": "client/typedogma",
+      "key": 11584,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 180,
+            "value": 166.0
+          },
+          {
+            "attributeID": 181,
+            "value": 164.0
+          },
+          {
+            "attributeID": 275,
+            "value": 3.0
+          },
+          {
+            "attributeID": 280,
+            "value": 0.0
+          }
+        ],
+        "dogmaEffects": [
+          {
+            "effectID": 132,
+            "isDefault": 1
+          }
+        ]
+      }
+    },
+    {
+      "dataset": "client/typedogma",
       "key": 14234,
       "data": {
         "dogmaAttributes": [
@@ -14979,6 +15185,31 @@
     },
     {
       "dataset": "client/typedogma",
+      "key": 33538,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 525,
+            "value": 1.0
+          },
+          {
+            "attributeID": 552,
+            "value": 5000.0
+          },
+          {
+            "attributeID": 901,
+            "value": 30.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
       "key": 33915,
       "data": {
         "dogmaAttributes": [
@@ -15195,6 +15426,79 @@
             "isDefault": 1
           }
         ]
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 58904,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 20000.0
+          },
+          {
+            "attributeID": 182,
+            "value": 11584.0
+          },
+          {
+            "attributeID": 208,
+            "value": 20.0
+          },
+          {
+            "attributeID": 209,
+            "value": 20.0
+          },
+          {
+            "attributeID": 210,
+            "value": 20.0
+          },
+          {
+            "attributeID": 211,
+            "value": 20.0
+          },
+          {
+            "attributeID": 263,
+            "value": 5000.0
+          },
+          {
+            "attributeID": 265,
+            "value": 5000.0
+          },
+          {
+            "attributeID": 277,
+            "value": 3.0
+          },
+          {
+            "attributeID": 422,
+            "value": 1.0
+          },
+          {
+            "attributeID": 479,
+            "value": 2400000.0
+          },
+          {
+            "attributeID": 484,
+            "value": 0.75
+          },
+          {
+            "attributeID": 524,
+            "value": 0.75
+          },
+          {
+            "attributeID": 525,
+            "value": 1.0
+          },
+          {
+            "attributeID": 552,
+            "value": 400.0
+          },
+          {
+            "attributeID": 633,
+            "value": 1.0
+          }
+        ],
+        "dogmaEffects": []
       }
     },
     {
@@ -15902,6 +16206,25 @@
     },
     {
       "dataset": "client/types",
+      "key": 11584,
+      "data": {
+        "descriptionID": 87991,
+        "typeID": 11584,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 77572,
+        "iconID": 33,
+        "published": 1,
+        "marketGroupID": 2152,
+        "volume": 0.01,
+        "mass": 0.0,
+        "basePrice": 75000.0,
+        "portionSize": 1,
+        "groupID": 1545
+      }
+    },
+    {
+      "dataset": "client/types",
       "key": 14234,
       "data": {
         "descriptionID": 91442,
@@ -16356,6 +16679,24 @@
     },
     {
       "dataset": "client/types",
+      "key": 33538,
+      "data": {
+        "descriptionID": 292462,
+        "typeID": 33538,
+        "graphicID": 3117,
+        "capacity": 27500.0,
+        "typeNameID": 292461,
+        "published": 0,
+        "radius": 14.0,
+        "volume": 27500.0,
+        "mass": 10000.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 186
+      }
+    },
+    {
+      "dataset": "client/types",
       "key": 33915,
       "data": {
         "descriptionID": 295553,
@@ -16396,6 +16737,29 @@
         "portionSize": 1,
         "techLevel": 1,
         "groupID": 1533
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 58904,
+      "data": {
+        "descriptionID": 580885,
+        "typeID": 58904,
+        "graphicID": 25008,
+        "capacity": 0.0,
+        "metaLevel": 1,
+        "isDynamicType": 0,
+        "typeNameID": 580884,
+        "published": 1,
+        "radius": 100.0,
+        "marketGroupID": 2771,
+        "volume": 100.0,
+        "wreckTypeID": 33538,
+        "mass": 10000.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "techLevel": 1,
+        "groupID": 4107
       }
     },
     {

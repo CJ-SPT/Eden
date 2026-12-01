@@ -1,0 +1,171 @@
+using Eden.Data.Catalog;
+using Eden.Data.World.Characters;
+using Eden.Data.World.Skills;
+using Eden.Gameplay.Characters;
+using Eden.Gameplay.Dogma;
+using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Skills;
+using Eden.Protocol.Characters;
+using Eden.Protocol.Serialization;
+using Eden.Protocol.Tests.Fixtures;
+using Eden.World.Catalog;
+using Eden.World.Characters;
+using Eden.World.Runtime;
+using Eden.World.Skills;
+using Eden.World.Storage;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Eden.Protocol.Tests.Persistence;
+
+public sealed class CombatBoosterTests
+{
+    private const int StandardBluePill = 9950;
+    private const int SynthBluePill = 28670;
+    private const int BiologyImplant = 27148;
+    private const int ControlImplant = 25546;
+    private const int RecoveryImplant = 25548;
+    private const int WisdomOfGheinok = 78358;
+
+    [Fact]
+    public void PublishedCatalogLoadsEveryEffectBearingCombatBooster()
+    {
+        using var db = BoosterTestData.Create(CalendarTestData.Clock());
+        string path = new WorldDatabase(db.Path).CatalogPath;
+        PassiveCatalogFixture.LoadCombatBoosters(path);
+        using CatalogDbContext catalog = new(path);
+        int[] types = catalog.Set<ItemType>().Where(t => t.GroupId == BoosterRules.Group).Select(t => t.Id).ToArray();
+        Assert.Equal(500, types.Length);
+        var effects = types.Select(type => CombatBoosterCatalog.Effects(catalog, type)).Where(e => !e.IsEmpty).ToArray();
+        Assert.Equal(307, effects.Length);
+        Assert.Equal(144, effects.SelectMany(e => e).Select(e => e.Id).Distinct().Count());
+    }
+
+    [Fact]
+    public void Version257MigrationRetainsExistingLearningBoosterAndDeadline()
+    {
+        using var db = BoosterTestData.Create(CalendarTestData.Clock());
+        var before = Assert.Single(BoosterTestData.Consume(db, BoosterTestData.Item(db)).Snapshot.Boosters);
+        using (WorldDbContext sql = new(db.Path))
+        {
+            sql.Database.ExecuteSqlRaw("ALTER TABLE WorldBooster DROP COLUMN DogmaJson; PRAGMA user_version=257");
+        }
+        WorldInitialization.Open(db.Path);
+        var after = Assert.Single(BoosterTestData.Store(db).Read(BoosterTestData.Pilot).Boosters);
+        Assert.Equal(before, after);
+        using WorldDbContext saved = new(db.Path);
+        Assert.Equal(WorldMigration.CurrentVersion, saved.Database.SqlQueryRaw<int>("PRAGMA user_version").AsEnumerable().Single());
+    }
+
+    [Fact]
+    public void BluePillRollsEachPenaltyWithEffectiveSkillsAndImplantsAndExpiresFromWarmResidentFitting()
+    {
+        var clock = CalendarTestData.Clock();
+        using var db = BoosterTestData.Create(clock);
+        WorldDatabase database = new(db.Path);
+        PassiveCatalogFixture.LoadCombatBoosters(
+            database.CatalogPath,
+            new HashSet<int> { StandardBluePill, SynthBluePill, BoosterRules.NeurotoxinRecoverySkill, BoosterRules.NeurotoxinControlSkill }
+        );
+        PassiveCatalogFixture.LoadImplants(database.CatalogPath, new HashSet<int> { BiologyImplant, ControlImplant, RecoveryImplant });
+        using (WorldDbContext sql = new(db.Path))
+        {
+            foreach (var (type, rank) in new[] { (BoosterRules.NeurotoxinRecoverySkill, 5), (BoosterRules.NeurotoxinControlSkill, 2) })
+            {
+                sql.Add(
+                    new PilotSkill
+                    {
+                        PilotId = BoosterTestData.Pilot,
+                        TypeId = type,
+                        Points = TrainedSkill.PointsForLevel(rank, 5),
+                    }
+                );
+            }
+            sql.SaveChanges();
+        }
+        long bluePill = BoosterTestData.Item(db, StandardBluePill, quantity: 2);
+        long nextBooster = BoosterTestData.Item(db, SynthBluePill);
+        using LiveWorld live = new(database, clock, _ => { });
+        foreach (int type in new[] { BiologyImplant, ControlImplant, RecoveryImplant })
+        {
+            ImplantTestData.Store(db).Install(BoosterTestData.Pilot, ImplantTestData.Item(db, type));
+        }
+        var fitting = db.Services.GetRequiredService<IPilotFitting>();
+        double Capacity(DogmaAttributeId attribute) => fitting.ShipAttributes(BoosterTestData.Pilot)[attribute];
+        double shield = Capacity(DogmaAttributeId.ShieldCapacity);
+        double capacitor = Capacity(DogmaAttributeId.CapacitorCapacity);
+        // Recovery V and the implant lower each independent 20% roll to 14.25%.
+        Roll roll = new(.14, .145, .13, .16);
+        PilotBoosterStore store = new(database, db.Services.GetRequiredService<PilotTrainingStore>(), clock, roll);
+        var activated = store.Consume(BoosterTestData.Pilot, bluePill, HomeStationTestData.Origin);
+        var active = Assert.Single(activated.Snapshot.Boosters);
+        Assert.Equal([2737, 2745], active.Effects!.SideEffectIds.AsEnumerable());
+        var encoded = Assert.IsType<BlueInstance>(BlueMarshal.Decode(BlueMarshal.Encode(new BoosterInfo(active))));
+        var fields = Assert.IsType<Dictionary<string, object?>>(encoded.State);
+        Assert.Equal([2737L, 2745L], Assert.IsType<List<object?>>(fields["sideEffectIDs"]).Cast<long>());
+        Assert.Equal(4, roll.Count);
+        Assert.Equal(1, activated.Change.Item.Quantity);
+        Assert.NotEqual(bluePill, active.ItemId);
+        Assert.Equal(clock.Now + TimeSpan.FromMinutes(66).Ticks, active.ExpiresAt);
+        Assert.DoesNotContain(activated.Snapshot.Boosters, booster => booster.Bonus > 0);
+        Assert.Equal(shield * .8575, Capacity(DogmaAttributeId.ShieldCapacity), 8);
+        Assert.Equal(capacitor * .8575, Capacity(DogmaAttributeId.CapacitorCapacity), 8);
+        Assert.Throws<InvalidDataException>(() => store.Consume(BoosterTestData.Pilot, nextBooster, HomeStationTestData.Origin));
+        Assert.Equal(4, roll.Count);
+
+        live.Economy.Flush();
+        using (WorldDbContext sql = new(db.Path))
+        {
+            var saved = sql.Set<SavedBooster>().Find(active.ItemId)!.Effects()!;
+            Assert.Equal([2737, 2745], saved.SideEffectIds.AsEnumerable());
+        }
+        clock.AdvanceWallTime(TimeSpan.FromMinutes(66) - TimeSpan.FromTicks(1));
+        Assert.Equal(shield * .8575, Capacity(DogmaAttributeId.ShieldCapacity), 8);
+        clock.AdvanceWallTime(TimeSpan.FromTicks(1));
+        Assert.Equal(shield, Capacity(DogmaAttributeId.ShieldCapacity), 8);
+        Assert.Equal(capacitor, Capacity(DogmaAttributeId.CapacitorCapacity), 8);
+        Assert.Empty(store.Read(BoosterTestData.Pilot).Boosters);
+        Assert.Null(live.Economy.Inspect(world => world.Set<SavedBooster>().Find(active.ItemId)));
+        Assert.Empty(
+            Assert
+                .Single(store.Consume(BoosterTestData.Pilot, nextBooster, HomeStationTestData.Origin).Snapshot.Boosters)
+                .Effects!.SideEffectIds
+        );
+        Assert.Equal(4, roll.Count);
+    }
+
+    [Fact]
+    public void CloneJumpsAndCapsuleDestructionFollowCatalogRetentionFlags()
+    {
+        var clock = CalendarTestData.Clock();
+        using var db = BoosterTestData.Create(clock, clones: true);
+        WorldDatabase database = new(db.Path);
+        PassiveCatalogFixture.LoadCombatBoosters(database.CatalogPath, new HashSet<int> { SynthBluePill, WisdomOfGheinok });
+        long ordinary = BoosterTestData.Item(db, SynthBluePill, quantity: 2);
+        long retained = BoosterTestData.Item(db, WisdomOfGheinok);
+        using LiveWorld live = new(database, clock, _ => { });
+        var boosters = BoosterTestData.Store(db);
+        BoosterTestData.Consume(db, ordinary);
+        BoosterTestData.Consume(db, retained);
+        var clones = db.Services.GetRequiredService<IPilotJumpClones>();
+        clones.Install(BoosterTestData.Pilot);
+        var body = Assert.Single(clones.Read(BoosterTestData.Pilot).Clones);
+        long pod = HomeStationTestData.MakeActiveCapsule(db, HomeStationTestData.Origin);
+        var jumped = clones.Jump(BoosterTestData.Pilot, pod, body.StationId, body.Id, JumpCloneRules.FeeCents);
+        Assert.Equal(WisdomOfGheinok, Assert.Single(boosters.Read(BoosterTestData.Pilot).Boosters).TypeId);
+        var outgoing = Assert.Single(clones.Read(BoosterTestData.Pilot).Clones);
+        var returned = clones.Jump(BoosterTestData.Pilot, jumped.Pilot.ShipId, outgoing.StationId, outgoing.Id, JumpCloneRules.FeeCents);
+        Assert.Equal(WisdomOfGheinok, Assert.Single(boosters.Read(BoosterTestData.Pilot).Boosters).TypeId);
+        BoosterTestData.Consume(db, ordinary);
+        HomeStationTestData.Travel(db, HomeStationTestData.Other);
+        db.Services.GetRequiredService<IPilotHomeStation>().SelfDestruct(BoosterTestData.Pilot, returned.Pilot.ShipId);
+        Assert.Equal(WisdomOfGheinok, Assert.Single(boosters.Read(BoosterTestData.Pilot).Boosters).TypeId);
+    }
+
+    private sealed class Roll(params double[] fractions) : ICombatBoosterRoll
+    {
+        internal int Count { get; private set; }
+
+        public double NextFraction() => fractions[Count++];
+    }
+}

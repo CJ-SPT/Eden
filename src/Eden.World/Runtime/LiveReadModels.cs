@@ -210,7 +210,7 @@ internal sealed partial class LiveReadModels(LiveWorld owner, WorldDatabase data
     private long SkillDeadline(long pilot, long now)
     {
         using var ownership = owner.EnterPersistence("read expert skill expiry");
-        return owner.Economy.ExpertSkillDeadline(pilot, now);
+        return Math.Min(owner.Economy.ExpertSkillDeadline(pilot, now), owner.Economy.CombatBoosterDeadline(pilot, now));
     }
 
     internal LiveLearningState Learning(long pilotId) =>

@@ -18,6 +18,7 @@ internal sealed class PilotDamageMonitor(
     CharacterInteractionHistoryHandler history,
     TimeProvider clock,
     ImplantHandler implants,
+    BoosterHandler boosters,
     PilotBrain brain
 ) : IDisposable
 {
@@ -118,6 +119,7 @@ internal sealed class PilotDamageMonitor(
                 if (podLoss)
                 {
                     implants.Refresh(context);
+                    boosters.ObserveCloneChange(context);
                     context.Notifications.Add(new ServerBrainUpdated(brain.Update(capsule.PilotId, capsule.ShipId)));
                     context.Notifications.Add(new JumpCloneCacheInvalidated());
                 }

@@ -292,6 +292,12 @@ internal abstract record DestinyCommand(string Name) : BlueModel
 
 internal sealed record DbuffEntry(CommandBurstBoost Boost) : BlueModel
 {
+    internal static IReadOnlyList<CommandBurstBoost> WithCloakStabilization(
+        IReadOnlyList<CommandBurstBoost> boosts,
+        long stabilizedUntil,
+        long now
+    ) => stabilizedUntil > now ? [.. boosts, new(MobileObservatoryRules.CloakStabilizationCollection, 1, stabilizedUntil)] : boosts;
+
     internal static BlueList<DbuffEntry> List(IReadOnlyList<CommandBurstBoost> boosts) =>
         new(boosts.Select(boost => new DbuffEntry(boost)).ToArray());
 

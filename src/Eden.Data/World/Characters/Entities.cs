@@ -77,8 +77,11 @@ public sealed class SavedBooster
     public int RemainingInjectionUses { get; set; }
     public long StartedAt { get; set; }
     public long ExpiresAt { get; set; }
+    public string? DogmaJson { get; set; }
 
-    public ActiveBooster Snapshot() => new(ItemId, TypeId, Slot, Bonus, StartedAt, ExpiresAt);
+    public AppliedBoosterEffects? Effects() => DogmaJson is null ? null : JsonSerializer.Deserialize<AppliedBoosterEffects>(DogmaJson);
+
+    public ActiveBooster Snapshot() => new(ItemId, TypeId, Slot, Bonus, StartedAt, ExpiresAt) { Effects = Effects() };
 }
 
 public sealed class SavedBoosterState

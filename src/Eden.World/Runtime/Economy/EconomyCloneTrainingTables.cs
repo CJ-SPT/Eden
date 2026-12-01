@@ -46,7 +46,8 @@ internal sealed record EconomySavedBooster(
     int Bonus,
     int RemainingInjectionUses,
     long StartedAt,
-    long ExpiresAt
+    long ExpiresAt,
+    string? DogmaJson
 );
 
 internal sealed record EconomySavedCharacterSheet(
@@ -263,7 +264,17 @@ internal sealed partial class ResidentEconomy
                 "WorldBooster",
                 row => new(row.ItemId),
                 row =>
-                    new(row.ItemId, row.PilotId, row.TypeId, row.Slot, row.Bonus, row.RemainingInjectionUses, row.StartedAt, row.ExpiresAt),
+                    new(
+                        row.ItemId,
+                        row.PilotId,
+                        row.TypeId,
+                        row.Slot,
+                        row.Bonus,
+                        row.RemainingInjectionUses,
+                        row.StartedAt,
+                        row.ExpiresAt,
+                        row.DogmaJson
+                    ),
                 state => new SavedBooster
                 {
                     ItemId = state.ItemId,
@@ -274,9 +285,10 @@ internal sealed partial class ResidentEconomy
                     RemainingInjectionUses = state.RemainingInjectionUses,
                     StartedAt = state.StartedAt,
                     ExpiresAt = state.ExpiresAt,
+                    DogmaJson = state.DogmaJson,
                 },
                 ProjectSavedBooster,
-                "ItemId,PilotId,TypeId,Slot,Bonus,RemainingInjectionUses,StartedAt,ExpiresAt",
+                "ItemId,PilotId,TypeId,Slot,Bonus,RemainingInjectionUses,StartedAt,ExpiresAt,DogmaJson",
                 reader =>
                     new(
                         reader.GetInt64(1),
@@ -286,9 +298,11 @@ internal sealed partial class ResidentEconomy
                         reader.GetInt32(5),
                         reader.GetInt32(6),
                         reader.GetInt64(7),
-                        reader.GetInt64(8)
+                        reader.GetInt64(8),
+                        reader.IsDBNull(9) ? null : reader.GetString(9)
                     ),
                 state => new(state.ItemId),
+                changed: CombatBoosterChanged,
                 indexes: [new("PilotId", row => row.PilotId)],
                 primaryColumn: "ItemId"
             )
@@ -470,14 +484,14 @@ internal sealed partial class ResidentEconomy
             string values = JsonSerializer.Serialize(batch);
             world.Database.ExecuteSql(
                 $"""
-                INSERT INTO WorldBooster(ItemId,PilotId,TypeId,Slot,Bonus,RemainingInjectionUses,StartedAt,ExpiresAt)
+                INSERT INTO WorldBooster(ItemId,PilotId,TypeId,Slot,Bonus,RemainingInjectionUses,StartedAt,ExpiresAt,DogmaJson)
                 SELECT json_extract(value,'$.ItemId'), json_extract(value,'$.PilotId'), json_extract(value,'$.TypeId'),
                     json_extract(value,'$.Slot'), json_extract(value,'$.Bonus'), json_extract(value,'$.RemainingInjectionUses'),
-                    json_extract(value,'$.StartedAt'), json_extract(value,'$.ExpiresAt')
+                    json_extract(value,'$.StartedAt'), json_extract(value,'$.ExpiresAt'), json_extract(value,'$.DogmaJson')
                 FROM json_each({values}) WHERE 1
                 ON CONFLICT(ItemId) DO UPDATE SET
                     TypeId=excluded.TypeId, Slot=excluded.Slot, Bonus=excluded.Bonus, StartedAt=excluded.StartedAt,
-                    ExpiresAt=excluded.ExpiresAt, RemainingInjectionUses=excluded.RemainingInjectionUses
+                    ExpiresAt=excluded.ExpiresAt, RemainingInjectionUses=excluded.RemainingInjectionUses, DogmaJson=excluded.DogmaJson
                 """
             );
         }

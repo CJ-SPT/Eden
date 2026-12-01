@@ -44,7 +44,7 @@ internal sealed partial class PilotIndustryStore
         int? supplyCorporation = null
     )
     {
-        _ = ScienceRules.TimeAttribute(request.Activity);
+        var timeAttribute = ScienceRules.TimeAttribute(request.Activity);
         long now = Now;
         AdvanceFacility(world, catalog, request.FacilityId, now);
         var station = supplyCorporation.HasValue
@@ -164,7 +164,7 @@ internal sealed partial class PilotIndustryStore
                         && j.Activity != IndustryActivity.Reaction
                     )
                     .Count(),
-                Bonuses(world, catalog, pilotId),
+                JobBonuses(world, catalog, pilotId, timeAttribute, now),
                 materials,
                 product?.Probability ?? 1,
                 skillProbability,

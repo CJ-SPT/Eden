@@ -342,6 +342,7 @@ internal sealed partial class ResidentEconomy
         FullyReservedTrafficPools.Clear();
         ClearTimedModules();
         ClearCommandBursts();
+        ClearCombatBoosters();
         ClearCombatIndexes();
         _areaWeaponSystems.Clear();
         _marketHeads.Clear();
@@ -364,6 +365,7 @@ internal sealed partial class ResidentEconomy
             _sequences[reader.GetString(0)] = reader.GetInt64(1);
         }
         ReindexLoadedTimedModules();
+        ReindexLoadedCombatBoosters();
         LoadTetherAvailability();
         _loaded = true;
     }
@@ -424,6 +426,7 @@ internal sealed partial class ResidentEconomy
         InvalidateFits(changes);
         ObserveTetherAvailability(changes, resident: true);
         ReindexTimedModules(changes);
+        ReindexCombatBoosters(changes);
         foreach (var sequence in sequences)
         {
             _sequences[sequence.Key] = sequence.Value;
@@ -557,6 +560,7 @@ internal sealed partial class ResidentEconomy
         }
         ObserveTetherAvailability(changes, resident: false);
         ReindexTimedModules(changes);
+        ReindexCombatBoosters(changes);
         // External insertions share the same high-water domain, including deletions
         // of the last row and item-to-ship/implant conversions.
         using var command = world.Database.GetDbConnection().CreateCommand();

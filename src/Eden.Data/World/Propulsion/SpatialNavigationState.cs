@@ -8,6 +8,8 @@ public sealed class SpatialNavigationState
     public long GateCloakUntil { get; set; }
     public long FieldScrambledUntil { get; set; }
     public long CloakModuleId { get; set; }
+    public long CloakStartedAt { get; set; }
+    public long CloakStabilizedUntil { get; set; }
     public double CloakTargetingMilliseconds { get; set; }
     public double CloakReactivationMilliseconds { get; set; }
     public long JumpModuleId { get; set; }

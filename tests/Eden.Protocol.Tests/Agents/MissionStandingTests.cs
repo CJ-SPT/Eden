@@ -19,6 +19,56 @@ namespace Eden.Protocol.Tests.Agents;
 
 public sealed class MissionStandingTests
 {
+    [Theory]
+    [InlineData(false, 1.15)]
+    [InlineData(true, 1)]
+    public void GlamourexAppliesOnlyWhileActiveAtMissionTurnIn(bool expire, double multiplier)
+    {
+        const int glamourex = 64724;
+        const long pilot = MissionFixture.PilotId;
+        using MissionFixture fixture = new(
+            live: true,
+            configure: catalog =>
+                PassiveCatalogFixture.LoadCombatBoosters(catalog.Database.GetDbConnection().DataSource, new HashSet<int> { glamourex })
+        );
+        var mission = fixture.Accept(fixture.Request());
+        var live = fixture.Services.GetRequiredService<LiveWorld>();
+        long item;
+        using (var action = live.Economy.Begin(new(pilots: [pilot])))
+        {
+            item = action.NextItemId();
+            action.Add(
+                new OwnedItem
+                {
+                    Id = item,
+                    OwnerId = pilot,
+                    TypeId = glamourex,
+                    LocationId = MissionFixture.StationId,
+                    FlagId = (int)InventoryFlag.Hangar,
+                    Quantity = 1,
+                }
+            );
+            var cargo = action.Set<OwnedItem>().Single(row => row.OwnerId == pilot && row.TypeId == mission.Cargo!.TypeId);
+            cargo.LocationId = MissionFixture.DestinationId;
+            action.Commit();
+        }
+        var boosters = fixture.Services.GetRequiredService<IPilotBoosters>();
+        var active = Assert.Single(boosters.Consume(pilot, item, MissionFixture.StationId).Snapshot.Boosters);
+        fixture.Clock.UtcNow = DateTimeOffset.FromFileTime(active.ExpiresAt - (expire ? 0 : 1));
+        fixture.Dock(MissionFixture.DestinationId);
+
+        long agentId = mission.Agent.Id;
+        double expected = MissionRules.Gain(0, mission.Rewards.CorporationFraction * multiplier);
+        var preview = Assert.IsType<Dictionary<long, object?>>(
+            MissionFixture.Reply(fixture.Call($"@agent:{agentId}", "GetStandingGainsForMission", [(long)mission.MissionId]))
+        );
+        Assert.Equal(expected, Assert.IsType<double>(preview[agentId]), 12);
+        var update = fixture.Missions.Act(pilot, agentId, MissionAction.Complete, mission.Id);
+        Assert.Equal(mission.Rewards, update.Offer!.Rewards);
+        Assert.Equal(2, update.Standings.Count);
+        Assert.All(update.Standings, standing => Assert.Equal(expected, standing.After, 12));
+    }
+
     [Fact]
     public void AcceptedMissionQuitRequiresConfirmationAtTheIssuingAgent()
     {

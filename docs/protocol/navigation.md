@@ -39,6 +39,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Aligning and native autopilot, November 11, 2026](#aligning-and-native-autopilot-november-11-2026)
 
 - [Cloaking and standard micro-jump drives, November 9, 2026](#cloaking-and-standard-micro-jump-drives-november-9-2026)
+- [Mobile Observatory and cloak stabilization](#mobile-observatory-and-cloak-stabilization)
 
 - [Native map navigation support, November 9, 2026](#native-map-navigation-support-november-9-2026)
 
@@ -1854,7 +1855,7 @@ All **14 published static cloaking devices** in group 330 and **four standard mi
 
 Module cloaks hide a ship from other pilots' ballparks, targeting, ordinary NPC acquisition/combat presence and directional scanning. The owner keeps its own native cloaked ball and render effect. Local membership remains unchanged. Ordinary cloaks prohibit warp; covert cloaks permit warp and activation in warp. Fitted scan-resolution penalties and active speed modifiers use the fitting graph. Established player locks, including passive locks, and established NPC aggression prevent activation; pending player/NPC acquisitions cannot complete through a cloak. Multiple fitted cloaks prevent activation. Nearby ships, physical scenery, resource objects, drones, NPCs and wrecks enforce the 2 km surface-distance restriction. Proximity monitoring can force decloak; unobserved off-grid objects outside the currently supported scene are not an added universe-wide proximity service.
 
-Cloaking blocks new offensive activations immediately, then other new module activations after the native five-second grace. Existing repeating controllers cannot renew their paid cycle while cloaked. The cloak/MWD first pulse is supported. Inventory moves, magazine load/unload and overload changes are rejected while cloaked. Decloaking restores visibility immediately, while the Cloaking skill reduces the saved recalibration deadline. Module reactivation and ship targeting deadlines survive offlining, restart and checkpoint reopen. Live cloak state ends with the connection; an interrupted host reconciles its saved cloak into those delays at startup. Observatory decloak pulses and their stabilization buff, gate-cloak lifecycle changes, covert cynos and specialist hull admissions remain separate work.
+Cloaking blocks new offensive activations immediately, then other new module activations after the native five-second grace. Existing repeating controllers cannot renew their paid cycle while cloaked. The cloak/MWD first pulse is supported. Inventory moves, magazine load/unload and overload changes are rejected while cloaked. Decloaking restores visibility immediately, while the Cloaking skill reduces the saved recalibration deadline. Module reactivation and ship targeting deadlines survive offlining, restart and checkpoint reopen. Live cloak state ends with the connection; an interrupted host reconciles its saved cloak into those delays at startup. [Mobile Observatory pulses and cloak stabilization](#mobile-observatory-and-cloak-stabilization) were added in a later milestone.
 
 Standard MJDs pay capacitor once and spool for their skill-adjusted catalog duration. Their temporary signature-radius modifier participates in the shared fitting graph. The voluntary heading is fixed during spool; throttle/stop remain available. Completion moves the authoritative ship 100 km along its captured heading, preserving activation velocity. The committed position, pending-jump consumption and retained cooldown settle together. Owner and observers receive stamped movement and native engage/jump effects. Early deactivation cannot cancel a paid spool. A warp scrambler prevents activation and interrupts completion; a warp disruptor does neither. A cloak at completion also interrupts the jump. Offlining, changing ships, docking, disconnecting and restart cancel pending displacement without refunding payment or resetting the paid cooldown. Late/repeated completion cannot replay the jump. Capital drives, micro-jump field generators and mobile jump units remain outside this milestone.
 
@@ -1922,6 +1923,37 @@ $filter = @(
 **Live acceptance:** Not performed; agent client testing is disabled. Native render effects, HUD presentation and flight feel remain unverified.
 
 **Optional maintainer checks:** inspect a cloak/decloak from a second pilot and compare d-scan; try the cloak/MWD pulse and covert warp; complete an MJD and interrupt one with a scrambler.
+
+## Mobile Observatory and cloak stabilization
+
+Mobile Observatory **58904** uses the resident deployable path. Build **3662168** defines a **600-second** activation,
+**600-second** ping cadence, **40%** independent decloak chance, **6,030-second** lifetime and a limit of **10** per system.
+The deployable appears system-wide and the native slim item includes `component_decloakemitter_nextPing`. Eden sends the
+first ping at activation and advances saved deadlines from that time. A successful roll uses ordinary module-cloak
+settlement. Deployment checks system security, wormhole and Abyssal status, and proximity to relevant deployables or
+structures. Deadspace-specific deployment flags remain a navigation-system boundary.
+[EVE University mobile structures](https://wiki.eveuniversity.org/Mobile_structures)
+
+Cloaking captures the fitted stabilization duration (**3118**) at activation. Strong Veilguard **59633** supplies
+**+200%**, increasing a standard **15-minute** stabilization interval to **45 minutes**. The countdown ends at its exact
+deadline and the effect protects against remote Observatory pings. Gate cloak and proximity detection retain their existing
+rules. The owner receives native Dogma buff collection **2113** alongside applicable command bursts. Version **259**
+adds the saved cloak and ping timestamps. [CCP Mobile Observatory release](https://www.eveonline.com/news/view/mobile-observatories-available-now) ·
+[CCP Strong Veilguard patch notes](https://www.eveonline.com/news/view/patch-notes-version-19-06)
+
+Pinned evidence includes `client/spacecomponentsbytype` (`c69848594e68`), `client/dbuffcollections` (`68ebf43dab31`),
+type **59633**, effect **8158**, and the original 3662168 client `code.ccp` (`37fb2af4fa0e`). EVE.js **261108.1**
+`mobileObservatoryRuntime.js` (`a11ccdf013d7`) provided a comparison for deployable cadence and visibility.
+[Combat booster lifecycle](characters.md#combat-boosters-and-implant-modifiers)
+
+**Automated validation.** Exact filter
+`FullyQualifiedName=Eden.Protocol.Tests.Propulsion.SpatialModuleOperationTests.ObservatoryDecloaksAtOrdinaryAndVeilguardDeadlines`
+passed both cases in **35 seconds**. The expanded spatial module, gate cloak, capital deployable and migration selection
+passed **68 cases** in **61 seconds**. It exercised the native slim timer through Blue, the exact 15- and 45-minute
+boundaries, saved ping cadence and the targeting and reactivation deadlines applied on a forced decloak. The spatial fixture
+regenerated byte-for-byte from the pinned catalog.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
 
 ## Empty-space context menu latency
 

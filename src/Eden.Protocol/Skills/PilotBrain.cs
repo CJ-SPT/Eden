@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Configuration;
@@ -14,10 +15,12 @@ namespace Eden.Protocol.Skills;
 
 internal enum BrainOperation
 {
+    PreAssignment = -1,
     PreMultiply = 0,
     Add = 2,
     PostMultiply = 4,
     PostPercent = 6,
+    PostAssignment = 7,
 }
 
 [Injectable]
@@ -29,10 +32,31 @@ internal sealed class PilotBrain(
     IPilotNavigationSkills navigation,
     IPilotFitting? fitting = null,
     IWorldTuning? tuning = null,
-    IPilotExpertSystems? expertSystems = null
+    IPilotExpertSystems? expertSystems = null,
+    IPilotImplants? implants = null,
+    IPilotBoosters? boosters = null
 )
 {
     private const double Percent = 100;
+    private static readonly ConditionalWeakTable<TimeProvider, VersionClock> s_versions = new();
+
+    private sealed class VersionClock
+    {
+        private long _last;
+
+        internal long Next(long now)
+        {
+            // The client rejects a Brain update with an equal or older version.
+            long previous;
+            long version;
+            do
+            {
+                previous = Volatile.Read(ref _last);
+                version = Math.Max(now, previous + 1);
+            } while (Interlocked.CompareExchange(ref _last, version, previous) != previous);
+            return version;
+        }
+    }
 
     // The native client applies these earned modifiers to its local dogma graph.
     public PilotBrainState Read(long pilotId, long shipId, IReadOnlyList<ExpertVirtualSkill>? grants = null)
@@ -115,10 +139,10 @@ internal sealed class PilotBrain(
         // Godma primes carry absolute control values. The local dogma graph loads
         // character control attributes from the catalog and needs their skill modifiers.
         var fittingBonuses = fitting?.SkillBonuses(pilotId) ?? [];
-        BrainEffect FittingEffect(FittingSkillBonus bonus) =>
+        BrainEffect FittingEffect(PassiveModifier modifier, int sourceTypeId, double value) =>
             new(
-                bonus.Modifier.Domain == ModifierDomain.Character ? pilotId : shipId,
-                bonus.Modifier.Selector switch
+                modifier.Domain == ModifierDomain.Character ? pilotId : shipId,
+                modifier.Selector switch
                 {
                     ModifierSelector.Group => BrainModifier.LocationGroup,
                     ModifierSelector.RequiredSkill => BrainModifier.LocationRequiredSkill,
@@ -126,14 +150,17 @@ internal sealed class PilotBrain(
                     ModifierSelector.Location => BrainModifier.Location,
                     _ => BrainModifier.Item,
                 },
-                bonus.Modifier.Attribute,
-                (BrainOperation)bonus.Modifier.Operation,
-                bonus.Modifier.SelectionId is int selected ? [selected] : [],
-                [bonus.SkillId],
-                bonus.Value
+                modifier.Attribute,
+                (BrainOperation)modifier.Operation,
+                modifier.SelectionId is int selected ? [selected] : [],
+                [sourceTypeId],
+                value
             );
-        effects.AddRange(fittingBonuses.Where(b => b.Modifier.Domain != ModifierDomain.Character).Select(FittingEffect));
-        var ownerEffects = fittingBonuses.Where(b => b.Modifier.Domain == ModifierDomain.Character).Select(FittingEffect);
+        var shipAndCharacterEffects = fittingBonuses.Select(b => FittingEffect(b.Modifier, b.SkillId, b.Value));
+        var implantEffects = (implants?.DogmaBonuses(pilotId) ?? []).Select(b => FittingEffect(b.Modifier, b.TypeId, b.Value));
+        var boosterEffects = (boosters?.DogmaBonuses(pilotId) ?? []).Select(b => FittingEffect(b.Modifier, b.TypeId, b.Value));
+        var fittingEffects = shipAndCharacterEffects.Concat(implantEffects).Concat(boosterEffects).ToLookup(effect => effect.TargetId);
+        effects.AddRange(fittingEffects[shipId]);
         var droneEffects = DroneRules
             .CombatSkillModifiers.Where(modifier => levels.GetValueOrDefault((int)modifier.Skill) > 0)
             .Select(modifier => new BrainEffect(
@@ -156,7 +183,7 @@ internal sealed class PilotBrain(
                 bonus.SkillId is int skill ? [skill] : [],
                 bonus.Value
             ))
-            .Concat(ownerEffects)
+            .Concat(fittingEffects[pilotId])
             .Concat(droneEffects)
             .ToArray();
         var cloneSkills = clones.ReadCloneSkills(pilotId);
@@ -200,7 +227,8 @@ internal sealed class PilotBrain(
             ),
         };
         character = character.Concat(cloneEffects.Where(effect => effect.Value != 0)).ToArray();
-        return new(clock.GetUtcNow().UtcDateTime.ToFileTimeUtc(), character, effects, []);
+        long version = s_versions.GetValue(clock, static _ => new()).Next(clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
+        return new(version, character, effects, []);
     }
 
     public BrainUpdate Update(long pilotId, long shipId, IReadOnlyList<ExpertVirtualSkill>? grants = null) =>

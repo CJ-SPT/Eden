@@ -16,6 +16,7 @@ internal sealed class ImplantHandler(
     IPilotSkillReader reader,
     SkillHandler skills,
     FittingOperations fittings,
+    PilotBrain brain,
     TimeProvider clock
 ) : ISelectedPilotCallHandler
 {
@@ -97,6 +98,9 @@ internal sealed class ImplantHandler(
                 .ToArray();
             if (changed.Length > 0 && implants.HasFittingEffects(changed))
             {
+                context.Notifications.Add(
+                    new ServerBrainUpdated(brain.Update(context.Pilot.PilotId, context.Pilot.ShipId, context.ExpertSystems?.Skills))
+                );
                 fittings.NotifyShipAttributes(context);
             }
         }

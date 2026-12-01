@@ -91,9 +91,18 @@ Skill extraction now supports the native client request with atomic skill remova
 
 Skill injector activation now credits the unallocated-SP pool through the native client. All **five published injector profiles** support their own diminishing/fixed rewards, Mini limits or daily Alpha cooldown, with station-hangar ownership checks. Large/small conversion preserves injector capacity, and native allowance reads now return a number. The historical Absolute augmentor supports three undiminished uses and its expiry/hangover rules. Previews, consumption, training progress, receipts and connected-session updates have automated coverage; native presentation remains unverified. See the [skill injector notes](protocol/characters.md#persistent-skill-injectors).
 
-Cerebral accelerators now support native consumption, active-booster reads, timed attribute bonuses and expiry-aware training. All **186 published pure learning-booster profiles** from the pinned catalog use their own slots, durations, age limits and injection deadlines. Biology extends timed effects; clone jumps and capsule loss preserve these character-owned boosters. Training predicts expirations, including offline progress and multiple boosters. Native presentation remains unverified. Combat boosters remain pending. See the [cerebral accelerator notes](protocol/characters.md#persistent-cerebral-accelerators).
+Cerebral accelerators support native consumption, active-booster reads and expiry-aware training, including offline progress.
+All **186 published pure learning profiles** use their pinned slots, durations, age limits and injection deadlines. Combat
+boosters use the same inventory and character-sheet workflow and persist their timed modifiers and independently rolled side
+effects. Biology and Alchemist hardwirings can extend the captured duration. Catalog flags determine which effects survive
+clone changes or capsule destruction. [Cerebral accelerators](protocol/characters.md#persistent-cerebral-accelerators) ·
+[Combat boosters and implant modifiers](protocol/characters.md#combat-boosters-and-implant-modifiers)
 
-All **25 published learning implants**, catalog-supported hardwirings and implant-set dogma modifiers now work through native install/read/unplug calls. Attribute bonuses affect training while remap points stay separate. Implants persist with each physical clone body, follow jump-clone swaps, and are destroyed with the body. Inventory consumption, effective skill requirements, queue rebasing, active-clone fitting effects and connected-session updates have automated coverage; native presentation remains unverified. Unsupported dogma profile shapes remain rejected. See the [implant notes](protocol/characters.md#persistent-learning-implants).
+All **837 published physical-slot implants** use native install, read and unplug calls. An implant belongs to its clone body
+and takes effect while that body is active. The pinned hardwirings cover industry times, ore refining, combat, scanning, mining,
+drones and booster customization. Implant-set effects enhance eligible implants on the same body. Active implant bonuses
+refresh the native Dogma Brain and server calculations. [Implant lifecycle](protocol/characters.md#persistent-learning-implants) ·
+[Catalog and runtime coverage](protocol/characters.md#combat-boosters-and-implant-modifiers)
 
 Unallocated skill points now persist and can be applied through native individual-skill, selected-level and queue workflows. All **59** fixed SP reward types from the pinned client can be issued through the redeem queue and credited once to an owned pilot, without creating inventory. Previews preserve saved state; application retains elapsed training, enforces Alpha skill limits, and refreshes the queue and fitted-ship brain. Unallocated points count toward Alpha passive-training limits. Native rendering remains unverified. See the [skill point notes](protocol/characters.md#persistent-unallocated-skill-points).
 

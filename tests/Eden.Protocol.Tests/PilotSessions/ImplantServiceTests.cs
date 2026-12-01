@@ -5,13 +5,53 @@ using Eden.Protocol.Docking;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 using Eden.Protocol.Skills;
+using Eden.Protocol.Tests.Industry;
 using Eden.Protocol.Tests.Persistence;
+using Eden.World.Runtime;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Eden.Protocol.Tests.PilotSessions;
 
 public sealed class ImplantServiceTests
 {
+    [Fact]
+    public void IndustryHardwiringSendsVersionedNativeBrainUpdatesOnInstallAndUnplug()
+    {
+        var clock = CalendarTestData.Clock();
+        using TestWorld db = new(clock: clock);
+        var pilot = db.Store.FindPilot(1000001)!;
+        int type = IndustryImplantTestData.Manufacturing;
+        long item = IndustryImplantTestData.Prepare(db, pilot, type);
+        using LiveWorld live = new(new(db.Path), clock, _ => { });
+        using CourierServiceTests.Client client = new(db, clock, 1000001);
+        client.Refresh();
+        using var scope = db.Services.CreateScope();
+        var brain = scope.ServiceProvider.GetRequiredService<ShipDogmaBuilder>().FittingBrain(pilot).Brain;
+        Assert.DoesNotContain(brain.CharacterEffects, effect => effect.Skills.Contains(type));
+
+        client.Context.Notifications.Clear();
+        Assert.Null(Reply(client.Call("InjectImplant", [item], "dogmaIM")));
+        var installed = Assert.Single(client.Context.Notifications.OfType<ServerBrainUpdated>()).Brain;
+        Assert.True(installed.Version > brain.Version);
+        var effect = Assert.Single(Effects(installed), effect => Assert.IsType<List<object?>>(effect["skills"]).Contains((long)type));
+        Assert.Equal(pilot.PilotId, effect["toItemID"]);
+        Assert.Equal("M", BlueRead.Text(effect["modifierType"]));
+        Assert.Equal((long)DogmaAttributeId.ManufactureTimeMultiplier, effect["toAttribID"]);
+        Assert.Equal((long)BrainOperation.PostPercent, effect["operation"]);
+        Assert.Equal(-4d, effect["value"]);
+
+        client.Context.Notifications.Clear();
+        Assert.Null(Reply(client.Call("DestroyImplant", [item], "dogmaIM")));
+        var removed = Assert.Single(client.Context.Notifications.OfType<ServerBrainUpdated>()).Brain;
+        Assert.True(removed.Version > installed.Version);
+        Assert.DoesNotContain(Effects(removed), effect => Assert.IsType<List<object?>>(effect["skills"]).Contains((long)type));
+
+        static IEnumerable<Dictionary<string, object?>> Effects(BrainUpdate update) =>
+            Assert
+                .IsType<List<object?>>(Assert.IsType<object?[]>(BlueMarshal.Decode(update.GrayMatter))[0])
+                .Select(value => BlueRead.Fields(Assert.IsType<BlueNewObject>(value).State));
+    }
+
     [Fact]
     public void NativeInstallReadAndUnplugUpdateInventoryAttributesAndTheExistingSkillCache()
     {

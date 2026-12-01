@@ -10,6 +10,7 @@ using Eden.Gameplay.Skills;
 using Eden.Protocol.Flight;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
+using Eden.Protocol.Tests.Industry;
 using Eden.Protocol.Tests.Persistence;
 using Eden.Server;
 using Eden.World.Catalog;
@@ -24,6 +25,41 @@ namespace Eden.Protocol.Tests.Reprocessing;
 
 public sealed class ReprocessingTests
 {
+    [Fact]
+    public void ReprocessingHardwiringRaisesOreQuotesAndCommittedYieldWithoutAffectingScrapmetal()
+    {
+        using Fixture f = new(333);
+        var pilot = f.Pilot;
+        long implant = IndustryImplantTestData.Prepare(f.Db, pilot, IndustryImplantTestData.Reprocessing);
+        WorldDatabase database = new(f.Db.Path);
+        LoadScrapmetalCatalog(database.CatalogPath);
+        long scrap = OreId + 1;
+        using (WorldDbContext world = new(f.Db.Path))
+        {
+            world.Add(
+                new OwnedItem
+                {
+                    Id = scrap,
+                    OwnerId = pilot.PilotId,
+                    TypeId = MetalScraps,
+                    LocationId = pilot.StationId,
+                    FlagId = (int)InventoryFlag.Hangar,
+                    Quantity = 1,
+                }
+            );
+            world.SaveChanges();
+        }
+        using LiveWorld live = new(database, TimeProvider.System, _ => { });
+        f.Db.Services.GetRequiredService<IPilotImplants>().Install(pilot.PilotId, implant);
+
+        var quotes = f.Quote(OreId, scrap);
+        Assert.Equal(0.5, quotes.StationEfficiency);
+        var oreQuote = Assert.Single(quotes.Items, quote => quote.ItemId == OreId);
+        Assert.Equal(0.51, oreQuote.Efficiency, 12);
+        Assert.Equal(0.5, Assert.Single(quotes.Items, quote => quote.ItemId == scrap).Efficiency, 12);
+        Assert.Equal(229, f.Run().Output[TritaniumType]);
+    }
+
     [Fact]
     public void WorldEfficiencyMatchesQuoteAndCommittedOutputsAndPreservesRemainders()
     {
@@ -521,30 +557,38 @@ public sealed class ReprocessingTests
     }
 
     [Fact]
-    public void InsufficientBatchesAndOutputStackOverflowCannotConsumeOtherStacks()
+    public void InsufficientBatchIsUnchangedAndFullOutputStackReceivesASeparateStack()
     {
         using Fixture f = new(99);
+        var pilot = f.Pilot;
+        using LiveWorld live = new(new(f.Db.Path), TimeProvider.System, _ => { });
         Assert.Empty(Assert.Single(f.Quote().Items).Recoverables);
         Assert.Throws<InvalidDataException>(() => f.Run());
-        using (WorldDbContext world = new(f.Db.Path))
+        using (var world = live.Economy.Begin(new(pilots: [pilot.PilotId])))
         {
+            Assert.Equal(99, world.Set<OwnedItem>().Find(OreId)!.Quantity);
             world.Set<OwnedItem>().Find(OreId)!.Quantity = 100;
             world.Add(
                 new OwnedItem
                 {
                     Id = OreId + 1,
-                    OwnerId = f.Pilot.PilotId,
+                    OwnerId = pilot.PilotId,
                     TypeId = TritaniumType,
-                    LocationId = f.Pilot.StationId,
+                    LocationId = pilot.StationId,
                     FlagId = (int)InventoryFlag.Hangar,
                     Quantity = int.MaxValue,
                 }
             );
-            world.SaveChanges();
+            world.Commit();
         }
-        Assert.Throws<OverflowException>(() => f.Run());
-        Assert.Equal(100, f.Inventory.List(f.Pilot.PilotId, f.Pilot.StationId).Single(i => i.Id == OreId).Quantity);
-        Assert.DoesNotContain(f.Inventory.List(f.Pilot.PilotId, f.Pilot.StationId), i => i.TypeId == PyeriteType);
+        var result = f.Run();
+        Assert.Equal(75, result.Output[TritaniumType]);
+        Assert.Equal(55, result.Output[PyeriteType]);
+        var inventory = f.Inventory.List(pilot.PilotId, pilot.StationId);
+        Assert.DoesNotContain(inventory, item => item.Id == OreId);
+        Assert.Equal(int.MaxValue, Assert.Single(inventory, item => item.Id == OreId + 1).Quantity);
+        Assert.Equal(75, Assert.Single(inventory, item => item.TypeId == TritaniumType && item.Id != OreId + 1).Quantity);
+        Assert.Equal(55, Assert.Single(inventory, item => item.TypeId == PyeriteType).Quantity);
     }
 
     [Fact]

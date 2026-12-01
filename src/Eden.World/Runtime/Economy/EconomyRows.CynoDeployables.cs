@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Eden.Data.World.Flight;
+using Eden.Gameplay.Flight;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
 
@@ -7,6 +8,10 @@ namespace Eden.World.Runtime.Economy;
 
 internal sealed partial class ResidentEconomy
 {
+    private long _latestObservatoryDeadline;
+
+    internal bool MayHaveObservatories(long now) => !IsLoaded || Volatile.Read(ref _latestObservatoryDeadline) > now;
+
     private sealed record CynoDeployableRow(
         long Id,
         long BeaconId,
@@ -22,7 +27,8 @@ internal sealed partial class ResidentEconomy
         double? Shield,
         double? Armor,
         double? Structure,
-        long DamagedAt
+        long DamagedAt,
+        long NextDecloakPingAt
     );
 
     private void RegisterCynoDeployables()
@@ -47,7 +53,8 @@ internal sealed partial class ResidentEconomy
                         row.Shield,
                         row.Armor,
                         row.Structure,
-                        row.DamagedAt
+                        row.DamagedAt,
+                        row.NextDecloakPingAt
                     ),
                 row =>
                     new()
@@ -67,9 +74,10 @@ internal sealed partial class ResidentEconomy
                         Armor = row.Armor,
                         Structure = row.Structure,
                         DamagedAt = row.DamagedAt,
+                        NextDecloakPingAt = row.NextDecloakPingAt,
                     },
                 ProjectCynoDeployables,
-                "Id,BeaconId,PilotId,FleetId,SystemId,TypeId,OnlineAt,ExpiresAt,X,Y,Z,Shield,Armor,Structure,DamagedAt",
+                "Id,BeaconId,PilotId,FleetId,SystemId,TypeId,OnlineAt,ExpiresAt,X,Y,Z,Shield,Armor,Structure,DamagedAt,NextDecloakPingAt",
                 reader =>
                     new(
                         reader.GetInt64(1),
@@ -86,15 +94,24 @@ internal sealed partial class ResidentEconomy
                         reader.IsDBNull(12) ? null : reader.GetDouble(12),
                         reader.IsDBNull(13) ? null : reader.GetDouble(13),
                         reader.IsDBNull(14) ? null : reader.GetDouble(14),
-                        reader.GetInt64(15)
+                        reader.GetInt64(15),
+                        reader.GetInt64(16)
                     ),
                 row => new(row.Id),
                 indexes:
                 [
                     new(nameof(SavedCynoDeployable.SystemId), row => row.SystemId),
                     new(nameof(SavedCynoDeployable.FleetId), row => row.FleetId),
+                    new(nameof(SavedCynoDeployable.TypeId), row => row.TypeId),
                 ],
-                changed: (_, row) => ObserveCynoDeadline(row?.ExpiresAt),
+                changed: (_, row) =>
+                {
+                    ObserveCynoDeadline(row?.ExpiresAt);
+                    if (row?.TypeId == MobileObservatoryRules.TypeId && row.ExpiresAt > Volatile.Read(ref _latestObservatoryDeadline))
+                    {
+                        Volatile.Write(ref _latestObservatoryDeadline, row.ExpiresAt);
+                    }
+                },
                 primaryColumn: "Id",
                 rowIdIsKey: true
             )
@@ -111,13 +128,15 @@ internal sealed partial class ResidentEconomy
                 $"""
                 DELETE FROM WorldCynoDeployable WHERE Id IN (SELECT value FROM json_each({removed}));
                 INSERT INTO WorldCynoDeployable
-                    (Id,BeaconId,PilotId,FleetId,SystemId,TypeId,OnlineAt,ExpiresAt,X,Y,Z,Shield,Armor,Structure,DamagedAt)
+                    (Id,BeaconId,PilotId,FleetId,SystemId,TypeId,OnlineAt,ExpiresAt,X,Y,Z,Shield,Armor,Structure,DamagedAt,
+                        NextDecloakPingAt)
                 SELECT value->>'Id',value->>'BeaconId',value->>'PilotId',value->>'FleetId',value->>'SystemId',value->>'TypeId',
                     value->>'OnlineAt',value->>'ExpiresAt',value->>'X',value->>'Y',value->>'Z',value->>'Shield',
-                    value->>'Armor',value->>'Structure',value->>'DamagedAt'
+                    value->>'Armor',value->>'Structure',value->>'DamagedAt',value->>'NextDecloakPingAt'
                 FROM json_each({values}) WHERE 1
                 ON CONFLICT(Id) DO UPDATE SET
-                    Shield=excluded.Shield,Armor=excluded.Armor,Structure=excluded.Structure,DamagedAt=excluded.DamagedAt;
+                    Shield=excluded.Shield,Armor=excluded.Armor,Structure=excluded.Structure,DamagedAt=excluded.DamagedAt,
+                    NextDecloakPingAt=excluded.NextDecloakPingAt;
                 """
             );
         }

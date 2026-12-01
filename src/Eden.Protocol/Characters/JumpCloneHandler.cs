@@ -16,6 +16,7 @@ internal sealed class JumpCloneHandler(
     DeferredRefitPrimes refits,
     PilotBrain brain,
     ImplantHandler implants,
+    BoosterHandler boosters,
     IPilotShipClones shipClones,
     ShipCloneSignal signal
 ) : ISelectedPilotCallHandler
@@ -188,6 +189,7 @@ internal sealed class JumpCloneHandler(
                         context.Flight.Snapshot();
                     }
                     implants.Refresh(context);
+                    boosters.ObserveCloneChange(context);
                     foreach (var change in transfer.Changes)
                     {
                         InventoryChangesWire.NotifyItemChange(context, change);

@@ -7,6 +7,7 @@ using Eden.Gameplay.Agents;
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.FactionWarfare;
 using Eden.Infrastructure.Registration;
+using Eden.World.Characters;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
@@ -273,6 +274,10 @@ internal sealed class MilitiaProgressionStore(WorldDatabase database, TimeProvid
     )
     {
         double before = standing.Value;
+        if (fraction > 0)
+        {
+            fraction *= AugmentationModifiers.StandingMultiplier(world, pilot.Id, now);
+        }
         double after = fraction >= 0 ? MissionRules.Gain(before, fraction) : StandingRules.FactionLoss(before, -fraction);
         if (after == before)
         {

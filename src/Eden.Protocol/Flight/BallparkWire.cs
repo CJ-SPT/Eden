@@ -130,6 +130,10 @@ internal sealed record StaticSlimItem(StaticSpaceObject Body) : SlimItem
         {
             fields["component_activate"] = new object?[] { deployable.Active, deployable.Active ? null : deployable.OnlineAt };
             fields["component_decay"] = deployable.ExpiresAt;
+            if (Body.GroupId == MobileObservatoryRules.GroupId)
+            {
+                fields["component_decloakemitter_nextPing"] = deployable.NextDecloakPingAt > 0 ? deployable.NextDecloakPingAt : null;
+            }
         }
         if (Body.AgentId is long agentId)
         {

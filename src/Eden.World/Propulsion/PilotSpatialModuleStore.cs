@@ -57,13 +57,16 @@ internal sealed partial class PilotSpatialModuleStore(WorldDatabase database, IP
                 && InventoryDefinitions.IsHighSlot(item.FlagId)
                 && catalog.FittingType(item.TypeId)?.GroupId == SpatialModuleRules.CloakGroup
             );
-        return new(
+        return new SpatialStatus(
             module?.Id ?? 0,
             module is not null && FittingCatalog.DefaultEffect(catalog, module.TypeId) == DogmaEffect.CovertCloaking,
             state is { CloakModuleId: not 0 } && module is null ? long.MaxValue : state?.TargetingReadyAt ?? 0,
             state?.GateCloakUntil ?? 0,
             state?.FieldScrambledUntil ?? 0
-        );
+        )
+        {
+            CloakStabilizedUntil = module is not null && state?.CloakModuleId == module.Id ? state.CloakStabilizedUntil : 0,
+        };
     }
 
     public bool Available(long pilotId, long shipId, long moduleId) =>
@@ -271,6 +274,8 @@ internal sealed partial class PilotSpatialModuleStore(WorldDatabase database, IP
         {
             var state = State(world, pilot.ActiveShipId);
             state.CloakModuleId = moduleId;
+            state.CloakStartedAt = now;
+            state.CloakStabilizedUntil = module.CloakStabilizationTicks > 0 ? checked(now + module.CloakStabilizationTicks) : 0;
             state.CloakTargetingMilliseconds = module.TargetingDelayMilliseconds;
             state.CloakReactivationMilliseconds = module.ReactivationMilliseconds;
             // A pending NPC acquisition is not an established lock and cannot finish through a cloak.
@@ -378,17 +383,11 @@ internal sealed partial class PilotSpatialModuleStore(WorldDatabase database, IP
             return new Dictionary<DogmaAttributeId, double>();
         }
         using CatalogDbContext catalog = new(database.CatalogPath);
-        var item = world.Set<OwnedItem>().Find(moduleId);
         var active = world.Set<ActiveFittedModule>().Find(moduleId);
         var pending = world.Set<SpatialNavigationState>().Find(shipId);
         if (pending?.CloakModuleId == moduleId)
         {
-            pending.TargetingReadyAt = SpatialModuleRules.Deadline(now, pending.CloakTargetingMilliseconds);
-            if (item is not null)
-            {
-                Cooldown(world, moduleId, SpatialModuleRules.Deadline(now, pending.CloakReactivationMilliseconds));
-            }
-            pending.CloakModuleId = 0;
+            EndCloak(world, pending, now);
         }
         if (active?.ShipId == shipId)
         {
@@ -406,6 +405,18 @@ internal sealed partial class PilotSpatialModuleStore(WorldDatabase database, IP
         values[DogmaAttributeId.NextActivationTime] = world.Set<ModuleCooldown>().Find(moduleId)?.ReadyAt ?? 0;
         transaction.Commit();
         return values;
+    }
+
+    internal static void EndCloak(WorldAction world, SpatialNavigationState state, long now)
+    {
+        state.TargetingReadyAt = SpatialModuleRules.Deadline(now, state.CloakTargetingMilliseconds);
+        if (world.Set<OwnedItem>().Find(state.CloakModuleId) is not null)
+        {
+            Cooldown(world, state.CloakModuleId, SpatialModuleRules.Deadline(now, state.CloakReactivationMilliseconds));
+        }
+        state.CloakModuleId = 0;
+        state.CloakStartedAt = 0;
+        state.CloakStabilizedUntil = 0;
     }
 
     public MicroJumpResult? CompleteJump(
@@ -478,20 +489,12 @@ internal sealed partial class PilotSpatialModuleStore(WorldDatabase database, IP
 
     internal static void Reconcile(WorldDbContext world, long now)
     {
+        var action = new SqlWorldAction(world);
         foreach (var state in world.Set<SpatialNavigationState>())
         {
             if (state.CloakModuleId != 0)
             {
-                state.TargetingReadyAt = SpatialModuleRules.Deadline(now, state.CloakTargetingMilliseconds);
-                if (world.Set<OwnedItem>().Any(i => i.Id == state.CloakModuleId))
-                {
-                    Cooldown(
-                        new SqlWorldAction(world),
-                        state.CloakModuleId,
-                        SpatialModuleRules.Deadline(now, state.CloakReactivationMilliseconds)
-                    );
-                }
-                state.CloakModuleId = 0;
+                EndCloak(action, state, now);
             }
             state.JumpModuleId = 0;
         }

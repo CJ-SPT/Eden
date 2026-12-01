@@ -55,6 +55,44 @@ internal sealed class PilotImplantStore(WorldDatabase database, PilotTrainingSto
         return WorldActionScope.Inspect(database, world => Read(world, pilotId), consistentFileRead: true);
     }
 
+    public IReadOnlyList<ImplantDogmaBonus> DogmaBonuses(long pilotId)
+    {
+        long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+        if (LiveReadModels.Find(database.Path) is { } resident)
+        {
+            var snapshot = resident.Learning(pilotId);
+            return Project(
+                snapshot.Implants.Implants,
+                snapshot.Boosters.Where(entry => entry.Booster.ExpiresAt > now).SelectMany(entry => entry.Booster.Effects?.Modifiers ?? [])
+            );
+        }
+        return WorldActionScope.Inspect(
+            database,
+            world =>
+                Project(
+                    Read(world, pilotId).Implants,
+                    PilotBoosterStore.ActiveDogma(world, pilotId, now).SelectMany(entry => entry.Effects.Modifiers)
+                ),
+            consistentFileRead: true
+        );
+
+        IReadOnlyList<ImplantDogmaBonus> Project(
+            IReadOnlyList<InstalledImplant> implants,
+            IEnumerable<AppliedBoosterModifier> boosterModifiers
+        )
+        {
+            if (implants.Count == 0)
+            {
+                return [];
+            }
+            using CatalogDbContext catalog = new(database.CatalogPath);
+            return AugmentationModifiers.ExternalModifiers(
+                ImplantCatalog.ActiveSources(catalog, implants.Select(implant => (implant.ItemId, implant.Profile.TypeId))),
+                boosters: boosterModifiers
+            );
+        }
+    }
+
     public bool HasFittingEffects(IReadOnlyCollection<int> typeIds)
     {
         using CatalogDbContext catalog = new(database.CatalogPath);
@@ -65,15 +103,15 @@ internal sealed class PilotImplantStore(WorldDatabase database, PilotTrainingSto
         );
     }
 
-    private static ImplantProfile Profile(CatalogDbContext catalog, InventoryItem item)
+    internal static ImplantProfile Profile(CatalogDbContext catalog, int typeId, int groupId, int categoryId)
     {
-        var type = catalog.Read(CatalogData.Client.Types, (long)item.TypeId);
-        var effects = catalog.Read(CatalogData.Client.Typedogma, (long)item.TypeId)?.DogmaEffects;
-        if (item.CategoryId != (int)InventoryCategory.Implant || type?.Published != 1 || effects is null)
+        var type = catalog.Read(CatalogData.Client.Types, (long)typeId);
+        var effects = catalog.Read(CatalogData.Client.Typedogma, (long)typeId)?.DogmaEffects;
+        if (categoryId != (int)InventoryCategory.Implant || groupId == BoosterRules.Group || type?.Published != 1 || effects is null)
         {
             throw new InvalidDataException("Only published implants with a supported effect profile can be installed.");
         }
-        var attributes = catalog.FittingAttributes(item.TypeId);
+        var attributes = catalog.FittingAttributes(typeId);
         double slot = attributes.GetValueOrDefault(DogmaAttributeId.ImplantSlot);
         if (slot is < 1 or > ImplantRules.MaximumSlot || slot != Math.Truncate(slot))
         {
@@ -104,15 +142,16 @@ internal sealed class PilotImplantStore(WorldDatabase database, PilotTrainingSto
             bonus = checked((int)value);
             characterAttribute = nonzero[0].CharacterAttribute;
         }
-        if (item.GroupId == ImplantRules.LearningGroup && (nonzero.Length != 1 || !ImplantCatalog.IsLearningEffects(effects.Value)))
+        bool learningOnly = ImplantCatalog.IsLearningEffects(effects.Value);
+        if (learningOnly ? nonzero.Length != 1 : groupId == ImplantRules.LearningGroup)
         {
             throw new InvalidDataException("Invalid learning implant profile.");
         }
-        if (item.GroupId != ImplantRules.LearningGroup && !ImplantCatalog.Supported(catalog, item.TypeId, attributes))
+        if (!learningOnly && !ImplantCatalog.Supported(catalog, typeId, attributes))
         {
             throw new InvalidDataException("This implant has unsupported dogma effects.");
         }
-        return new(item.TypeId, checked((int)slot), characterAttribute, bonus);
+        return new(typeId, checked((int)slot), characterAttribute, bonus);
     }
 
     internal static void Requirements(WorldAction world, CatalogDbContext catalog, Pilot pilot, int typeId, long now)
@@ -172,7 +211,7 @@ internal sealed class PilotImplantStore(WorldDatabase database, PilotTrainingSto
             throw new InvalidDataException("Select an implant in your current cargo or docked station hangar.");
         }
         var previous = PilotInventoryStore.Read(catalog, item);
-        var profile = Profile(catalog, previous);
+        var profile = Profile(catalog, previous.TypeId, previous.GroupId, previous.CategoryId);
         ImplantRules.Check(profile, Read(world, pilotId).Implants);
         long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
         var state = training.ChangeAttributes(

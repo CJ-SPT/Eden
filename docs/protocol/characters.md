@@ -67,6 +67,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Persistent unallocated skill points](#persistent-unallocated-skill-points)
 - [Persistent implants](#persistent-learning-implants)
 - [Persistent cerebral accelerators](#persistent-cerebral-accelerators)
+- [Combat boosters and implant modifiers](#combat-boosters-and-implant-modifiers)
 - [Persistent skill extraction](#persistent-skill-extraction)
 - [Persistent skill injectors](#persistent-skill-injectors)
 - [Account profiles and trained skills, November 2, 2026](#account-profiles-and-trained-skills-november-2-2026)
@@ -1367,6 +1368,9 @@ saves and fitted weapon notifications on a copied world.
 
 ## Persistent implants
 
+The [combat booster and implant modifier milestone](#combat-boosters-and-implant-modifiers) extends the original learning
+implant implementation below to the published physical-slot catalog.
+
 Inert inspection of build **3662168** `skillsvc.pyj`, `godma.pyj`, `menuSvcExtras/invItemFunctions.pyj`, `menucheckers/itemCheckers.pyj`, `charsheet/implantsBoostersPanel.pyj` and `entries/implant.pyj` establishes the native path. Plug In calls `godma.GetDogmaLM().InjectImplant(itemID)`; Unplug calls `DestroyImplant(itemID)` after the client's destructive-action confirmation. Both operations are owned by `dogmaIM`. Bound `@skills.GetImplants()` returns an item-ID dictionary whose values expose `itemID` and `typeID`. `OnServerImplantsChanged` accepts no arguments; it forces `GetCharacterAttributes(True)`, which in turn refreshes both implant and booster caches, then scatters local implant/queue events. Eden sends that notification together with effective character-attribute changes and rebased queue timestamps.
 
 The pinned catalog has **25 published Cyber Learning types** in group **745**, covering slots **1–5** and bonuses **+1 through +5**. Nine additional group members are unpublished and remain rejected. The installation adapter requires the pure learning effects **302/304/306/308/310**, mapped by pinned effect modifier records to charisma/memory/intelligence/willpower/perception bonus attributes **175/177/176/179/178**. Implantness **331** determines the slot. Catalog-driven validation admits published hardwirings and implant sets in slots **1–10** when their operations, selectors and targets are implemented. Slots **1–5** may also give a character-attribute bonus. Profiles with effects aimed at unavailable character attributes, such as industry and reprocessing attributes, or at boosters in group **303** fail before consuming the item. An already-installed implant still contributes its implemented fitting effects. Gameplay rules enforce slot/attribute pairing, one occupant per slot, and effective skill requirements. Native character attributes and initial pilot dogma include active-body learning bonuses, and remaps retain the base 99-point allocation. Ship-domain required-skill modifiers target fitted location items, and character-domain group modifiers target active implants. Changes to the active body's implants invalidate cached fitting values. [CCP's implant description](https://support.eveonline.com/hc/en-us/articles/211314069-Implants) and the [EVE University implant guide](https://wiki.eveuniversity.org/Implants) describe slots, hardwirings, sets and destruction on unplugging. The ESI [Dogma reference](https://docs.esi.evetech.net/docs/dogma.html) documents catalog modifier structure.
@@ -1387,6 +1391,9 @@ Reference: installed `code.ccp` SHA-256 **37FB2AF4FA0EC5C8FA320F34CD28C8B7DBF491
 
 ## Persistent cerebral accelerators
 
+The [combat booster and implant modifier milestone](#combat-boosters-and-implant-modifiers) extends the original
+pure-learning booster implementation below to combat and mixed profiles.
+
 Build **3662168** inert inspection of `menuSvcExtras/invItemFunctions.pyj` confirms Consume calls `godma.GetDogmaLM().UseBooster(itemID, locationID)`. Bound `@skills.GetBoosters()` returns a dictionary; `godma.GetAttribute` takes its values and assigns `typeID = boosterTypeID`. Native callers consume `boosterTypeID`, `boosterSlot` and `expiryTime`; Eden also exposes stable `boosterID`/`itemID`. `OnServerBoostersChanged` accepts no arguments, forces character-attribute/implant/booster cache renewal, clears the skill-accelerator cache and scatters local booster and queue updates. Reads reject extra arguments/keywords and remain selected-pilot scoped.
 
 The pinned group **303** contains **186 published pure learning profiles**, all with uniform bonuses to the five character attributes and only effects **302/304/306/308/310**. Another **164** pure learning profiles are unpublished and remain rejected. Published profiles have **183 timed durations**, including **39** with an additional age limit, plus **three age-only starter accelerators**. **143** require Science **3402** I; **43** have no skill prerequisite. The implementation loads the actual profile instead of selecting by its name or substituting one generic accelerator. Combat, side-effect and mixed-effect profiles fail before item consumption.
@@ -1406,6 +1413,65 @@ Reference: installed `code.ccp` SHA-256 **37FB2AF4FA0EC5C8FA320F34CD28C8B7DBF491
 **Live acceptance.** Not performed; agent client testing is disabled.
 
 **Optional maintainer checks.** Consume an eligible accelerator and inspect its slot/countdown and queue timing; verify expiry refreshes the native attributes; reconnect or change clone bodies and inspect retained lifetime. Native rendering, input and gameplay feel remain unverified.
+
+## Combat boosters and implant modifiers
+
+Build **3662168** publishes **837** non-booster implants in physical slots **1–10**. This includes the 25 ordinary Cyber
+Learning profiles and the two special-edition learning implants **33807** and **33808**. The remaining published category-20
+non-booster entry is the **Genolution ‘Auroral’ AU-79** (**33329**), a Golden Pod cosmetic in slot **79** without Dogma
+modifiers. Nine unpublished Cyber Learning controls remain in the fixture. [CCP implant behavior](https://support.eveonline.com/hc/en-us/articles/211314069-Implants) ·
+[Pinned implant exporter](../../tools/Export-ImplantCatalog.py)
+
+Implant-set group and skill selectors resolve source values on the implants installed in the active body. Ship, fitted item,
+owner-required-skill and pilot modifiers then use those values. Source attributes absent on a particular set member supply no
+modifier. The old Snake smuggling attribute **445** has no consumer in the pinned client and carries no gameplay effect.
+[CCP Crucible patch notes](https://www.eveonline.com/news/view/patch-notes-for-crucible-1)
+
+Beancounter effects change manufacturing time (**219**), time-efficiency research (**385**), copy time (**387**),
+material-efficiency research (**398**) and specialized ore and ice yield (**378**). Industry multiplies active implant and
+booster bonuses into the saved job at installation. Refining uses the current bonus for both quotes and committed yields and
+continues to use the normal Scrapmetal Processing path for equipment. An active **Basic Glamourex** (**64724**) multiplies
+positive mission standing gains by **1.15** for the pilot who receives each gain. Native previews and settlement both use
+the deadline at the time of the operation. Storyline derivatives retain the existing faction ratios and caps.
+[CCP Glamourex item description](https://store.eveonline.com/product/enforcer-career-pack-2024/verm-7282)
+
+The pinned `industryCommon.GetJobModifiers` reads character attributes through `clientDogmaIM.GetDogmaLocation()`.
+`godma.GetItem(charID).implants` supplies the separate augmentation list. Eden sends implant and active booster modifiers
+through the native Dogma Brain for the current character and ship. Install, unplug, consumption, expiry and body changes
+refresh that Brain. Brain versions increase even when several calls share a clock tick because the pinned client discards an
+equal or earlier version. A freshly opened Industry preview reads the updated graph. Build 3662168's open Industry window
+listens for skill changes when refreshing an existing preview.
+
+The group **303** inventory contains **500** published records. The pinned profiles include **186** pure learning records,
+one undiminished-injection allowance and **307** further effect-bearing records. The remainder are five Serenity-specific
+records without Dogma effects and one Tactical Capsuleer Recloner enabler. Of the 307 effect-bearing records, **72** are
+Serenity-specific and **235** are Tranquility records. The model retains native activation and historical calendar limits.
+The catalog includes definitions for historical events and retail deployments. [Strong Veilguard and cloak stabilization](navigation.md#mobile-observatory-and-cloak-stabilization)
+
+Combat-booster consumption uses a single owned item in its reachable inventory and reserves its catalog booster slot at
+one authoritative timestamp. Biology **3405** extends the duration, Neurotoxin Recovery **25530** reduces each independent
+side-effect chance, and Neurotoxin Control **25538** reduces the potency of a rolled effect. Relevant implant group modifiers
+adjust the source attributes before use. `@skills.GetBoosters` returns the stable booster identity, catalog type, slot,
+deadline and native `sideEffectIDs` list. World version **258** retains the chosen modifiers and rolled effect IDs with the
+saved booster. A checkpoint or reconnect keeps the same effects and deadline. Clone transfer and capsule loss respect the
+catalog's **1916** and **1890** flags. [EVE University medical booster reference](https://wiki.eveuniversity.org/Medical_boosters)
+
+Evidence comes from the pinned `client/types` (`16d778cbd9ab`), `client/typedogma` (`39d13bb393a7`), `client/dogmaeffects`
+(`096a99711df7`) and `client/dogmaattributes` (`41fc720b932e`) datasets. Original `code.ccp` SHA-256
+**37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368**. EVE.js **261108.1** supplied comparison for
+`activeImplantModifiers.js` (`1409914be51f`), `implantBrainProvider.js` (`76f122c4b600`), `boosterRuntime.js`
+(`cc232b05e67c`) and `reprocessingRuntime.js` (`5dc0522d36b9`). [EVE.js reference](https://github.com/evejs-emu/evejs)
+
+The reproducible fixture exporter reads the pinned catalog. The implant fixture SHA-256 begins `a65956132484` and the
+combat booster fixture begins `1501ad1b43ed`. Pass `--boosters` to export group 303.
+[Catalog exporter](../../tools/Export-ImplantCatalog.py)
+
+**Automated validation.** The final focused run passed **758 tests in 332.89 seconds**. It included all physical-slot
+implant and effect-bearing booster profiles, rolled penalties, warm fitting and native cache expiry, native Brain payloads,
+clone transfer and capsule loss, industry and refinery calculations, Glamourex and Veilguard, saved-world migration, and
+progression dependencies. [Filter and validation record](../feature-audit-3662168.md#skills-and-clones-update-december-1-2026)
+
+**Live acceptance.** Not performed; agent client testing is disabled.
 
 ## Persistent skill extraction
 

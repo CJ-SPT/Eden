@@ -10,8 +10,13 @@ using Eden.Protocol.Skills;
 namespace Eden.Protocol.Characters;
 
 [Injectable]
-internal sealed class HomeStationHandler(IPilotHomeStation homes, DeferredRefitPrimes refits, PilotBrain brain, ImplantHandler implants)
-    : ISelectedPilotCallHandler
+internal sealed class HomeStationHandler(
+    IPilotHomeStation homes,
+    DeferredRefitPrimes refits,
+    PilotBrain brain,
+    ImplantHandler implants,
+    BoosterHandler boosters
+) : ISelectedPilotCallHandler
 {
     public PilotCallResult Call(
         PilotCallContext context,
@@ -74,6 +79,7 @@ internal sealed class HomeStationHandler(IPilotHomeStation homes, DeferredRefitP
                     refits.Clear();
                     context.ChangeShip(transfer.Pilot);
                     implants.Refresh(context);
+                    boosters.ObserveCloneChange(context);
                     foreach (var change in transfer.Changes)
                     {
                         InventoryChangesWire.NotifyItemChange(context, change);

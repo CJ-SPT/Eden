@@ -1,6 +1,8 @@
 using System.Globalization;
+using System.Text.Json;
 using Eden.Data.Catalog;
 using Eden.Data.World.Characters;
+using Eden.Data.World.Inventory;
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
@@ -16,7 +18,8 @@ using Eden.World.Storage;
 namespace Eden.World.Characters;
 
 [Injectable]
-internal sealed class PilotBoosterStore(WorldDatabase database, PilotTrainingStore training, TimeProvider clock) : IPilotBoosters
+internal sealed class PilotBoosterStore(WorldDatabase database, PilotTrainingStore training, TimeProvider clock, ICombatBoosterRoll roll)
+    : IPilotBoosters
 {
     internal static ActiveBooster[] Active(WorldAction world, long pilot, long now) =>
         world
@@ -25,6 +28,12 @@ internal sealed class PilotBoosterStore(WorldDatabase database, PilotTrainingSto
             .AsEnumerable()
             .Select(b => b.Snapshot())
             .ToArray();
+
+    internal static IEnumerable<(long ItemId, AppliedBoosterEffects Effects)> ActiveDogma(WorldAction world, long pilot, long now) =>
+        world
+            .Filter<SavedBooster>(b => b.PilotId == pilot && b.ExpiresAt > now && b.DogmaJson != null)
+            .AsEnumerable()
+            .Select(b => (b.ItemId, b.Effects()!));
 
     internal static BoosterSnapshot Read(WorldAction world, long pilot, long now)
     {
@@ -50,44 +59,48 @@ internal sealed class PilotBoosterStore(WorldDatabase database, PilotTrainingSto
         );
     }
 
-    private static CharacterBoosterProfile Profile(CatalogDbContext catalog, InventoryItem item)
+    public IReadOnlyList<BoosterDogmaBonus> DogmaBonuses(long pilotId) =>
+        Read(pilotId)
+            .Boosters.SelectMany(booster =>
+                (booster.Effects?.Modifiers ?? [])
+                    .Where(modifier => !ImplantCatalog.TargetsCharacterLocation(modifier.Target))
+                    .Select(modifier => new BoosterDogmaBonus(booster.TypeId, modifier.Target, modifier.Value))
+            )
+            .ToArray();
+
+    private static CharacterBoosterProfile Profile(
+        InventoryItem item,
+        IEnumerable<ClientTypedogmaDogmaEffectsItem> effects,
+        IReadOnlyDictionary<DogmaAttributeId, double> attributes,
+        bool combat
+    )
     {
-        var published = catalog.Read(CatalogData.Client.Types, (long)item.TypeId)?.Published;
-        var effects = catalog.Read(CatalogData.Client.Typedogma, (long)item.TypeId)?.DogmaEffects;
-        double useAttribute = catalog.FittingAttributes(item.TypeId).GetValueOrDefault(DogmaAttributeId.NonDiminishingSkillInjectorUses, 0);
-        bool augmentor = useAttribute > 0 && effects is { Length: 0 };
-        // Pure learning effects or the catalog's dedicated injection-use booster.
-        if (
-            item.GroupId != BoosterRules.Group
-            || item.CategoryId != (int)InventoryCategory.Implant
-            || published != 1
-            || effects is null
-            || (!augmentor && (useAttribute != 0 || !ImplantCatalog.IsLearningEffects(effects.Value)))
-        )
-        {
-            throw new InvalidDataException(
-                "Only published learning or injection boosters are supported. Combat booster effects are unavailable."
-            );
-        }
-        var attributes = catalog.FittingAttributes(item.TypeId);
         double Value(DogmaAttributeId id) => attributes.GetValueOrDefault(id);
         int Integer(DogmaAttributeId id)
         {
             double value = Value(id);
             return double.IsFinite(value) && value is > 0 and <= int.MaxValue && value == Math.Truncate(value)
                 ? checked((int)value)
-                : throw new InvalidDataException("Invalid cerebral accelerator attribute.");
+                : throw new InvalidDataException("Invalid booster attribute.");
+        }
+        bool learning = ImplantCatalog.IsLearningEffects(
+            effects.Where(e => ImplantCatalog.IsLearningEffect(checked((int)e.EffectID!.Value)))
+        );
+        double allowance = Value(DogmaAttributeId.NonDiminishingSkillInjectorUses);
+        bool augmentor = allowance > 0 && !effects.Any();
+        if ((!augmentor && allowance != 0) || (!learning && !combat && !augmentor))
+        {
+            throw new InvalidDataException("That booster has no supported consumable effect.");
         }
         int uses = augmentor ? Integer(DogmaAttributeId.NonDiminishingSkillInjectorUses) : 0;
-        int bonus = augmentor ? 0 : Integer(DogmaAttributeId.CharismaBonus);
+        int bonus = learning ? Integer(DogmaAttributeId.CharismaBonus) : 0;
         if (
             Value(DogmaAttributeId.CharismaBonus) != bonus
             || Value(DogmaAttributeId.IntelligenceBonus) != bonus
             || Value(DogmaAttributeId.MemoryBonus) != bonus
             || Value(DogmaAttributeId.PerceptionBonus) != bonus
             || Value(DogmaAttributeId.WillpowerBonus) != bonus
-            || Value(DogmaAttributeId.NonDestructible) != 1
-            || Value(DogmaAttributeId.FollowsJumpClones) != 1
+            || !combat && (Value(DogmaAttributeId.NonDestructible) != 1 || Value(DogmaAttributeId.FollowsJumpClones) != 1)
         )
         {
             throw new InvalidDataException("Unsupported cerebral accelerator bonus or clone behavior.");
@@ -97,7 +110,7 @@ internal sealed class PilotBoosterStore(WorldDatabase database, PilotTrainingSto
             double value = Value(id);
             if (!double.IsFinite(value) || value < 0 || value > long.MaxValue / (double)units)
             {
-                throw new InvalidDataException("Invalid cerebral accelerator lifetime.");
+                throw new InvalidDataException("Invalid booster lifetime.");
             }
             return checked((long)Math.Round(value * units, MidpointRounding.AwayFromZero));
         }
@@ -124,18 +137,40 @@ internal sealed class PilotBoosterStore(WorldDatabase database, PilotTrainingSto
         )
         {
             NonDiminishingUses = uses,
+            HasDogmaEffects = combat,
         };
     }
 
-    private static int Biology(WorldAction world, CatalogDbContext catalog, Pilot pilot, long now)
+    private static int Level(WorldAction world, CatalogDbContext catalog, Pilot pilot, int skill, long now)
     {
-        int level = PilotSkillReader.Level(world, catalog, pilot.Id, BoosterRules.BiologySkill);
+        int level = PilotSkillReader.Level(world, catalog, pilot.Id, skill);
         if (pilot.Account.GradeAt(now) == AccountCloneGrade.Alpha)
         {
             var alpha = catalog.Require(CatalogData.Client.Clonegrades, pilot.RaceId.ToString(CultureInfo.InvariantCulture)).Skills!;
-            level = Math.Min(level, checked((int)(alpha.Value.SingleOrDefault(s => s.TypeID == BoosterRules.BiologySkill)?.Level ?? 0)));
+            level = Math.Min(level, checked((int)(alpha.Value.SingleOrDefault(s => s.TypeID == skill)?.Level ?? 0)));
         }
         return level;
+    }
+
+    internal static void RemoveForCloneChange(WorldAction world, long pilotId, bool capsuleDestroyed)
+    {
+        var removed = world
+            .Filter<SavedBooster>(b => b.PilotId == pilotId && b.DogmaJson != null)
+            .AsEnumerable()
+            .Where(b => b.Effects() is { } effects && (capsuleDestroyed ? !effects.SurvivesDeath : !effects.FollowsJumpClones))
+            .ToArray();
+        if (removed.Length == 0)
+        {
+            return;
+        }
+        world.RemoveRange(removed);
+        Revise(world, pilotId);
+    }
+
+    private static void Revise(WorldAction world, long pilotId)
+    {
+        var revision = world.Set<SavedBoosterState>().Find(pilotId) ?? world.Add(new SavedBoosterState { PilotId = pilotId }).Entity;
+        revision.Revision = checked(revision.Revision + 1);
     }
 
     public BoosterChange Consume(long pilotId, long itemId, long expectedLocation)
@@ -148,20 +183,37 @@ internal sealed class PilotBoosterStore(WorldDatabase database, PilotTrainingSto
             InventoryPersistence.OwnedStack(world, pilotId, itemId)
             ?? throw new InvalidDataException("That booster does not belong to you.");
         var ship = pilot.ActiveShip;
-        if (
-            item.LocationId != expectedLocation
-            || item.Quantity < 1
-            || item.Singleton
-            || !(
-                (item.LocationId == ship.Id && item.FlagId == (int)InventoryFlag.Cargo)
-                || (ship.Position is null && item.LocationId == ship.DockedLocationId && item.FlagId == (int)InventoryFlag.Hangar)
-            )
-        )
+        bool cargo = item.FlagId is (int)InventoryFlag.Cargo or (int)InventoryFlag.BoosterHold;
+        bool accessible =
+            cargo && item.LocationId == ship.Id
+            || ship.Position is null
+                && (
+                    item.FlagId == (int)InventoryFlag.Hangar && item.LocationId == ship.DockedLocationId
+                    || cargo
+                        && world.Ships.Find(item.LocationId) is Ship parked
+                        && parked.OwnerId == pilotId
+                        && parked.StoredInId is null
+                        && parked.Position is null
+                        && parked.DockedLocationId == ship.DockedLocationId
+                );
+        if (item.LocationId != expectedLocation || item.Quantity < 1 || item.Singleton || !accessible)
         {
-            throw new InvalidDataException("Select a booster in your current cargo or docked station hangar.");
+            throw new InvalidDataException("Select a booster in accessible cargo or your current station hangar.");
         }
         var previous = PilotInventoryStore.Read(catalog, item);
-        var profile = Profile(catalog, previous);
+        var effects = catalog.Read(CatalogData.Client.Typedogma, (long)item.TypeId)?.DogmaEffects;
+        if (
+            previous.GroupId != BoosterRules.Group
+            || previous.CategoryId != (int)InventoryCategory.Implant
+            || catalog.Read(CatalogData.Client.Types, (long)item.TypeId)?.Published != 1
+            || effects is null
+        )
+        {
+            throw new InvalidDataException("Select a published booster.");
+        }
+        var combat = CombatBoosterCatalog.Effects(catalog, item.TypeId);
+        var attributes = catalog.FittingAttributes(item.TypeId);
+        var profile = Profile(previous, effects.Value, attributes, !combat.IsEmpty);
         long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
         var result = training.ChangeAttributes(
             world,
@@ -169,13 +221,30 @@ internal sealed class PilotBoosterStore(WorldDatabase database, PilotTrainingSto
             () =>
             {
                 PilotImplantStore.Requirements(world, catalog, pilot, item.TypeId, now);
+                var implants = PilotImplantStore.ActiveImplants(world, pilotId);
+                var modified = CombatBoosterCatalog.ModifiedAttributes(catalog, item.Id, attributes, implants);
+                double duration = attributes.GetValueOrDefault(DogmaAttributeId.BoosterDuration);
+                decimal multiplier = duration > 0 ? (decimal)(modified.Read(item.Id, DogmaAttributeId.BoosterDuration) / duration) : 1;
                 long expiry = BoosterRules.Expiry(
                     profile,
                     pilot.CreatedAt,
-                    Biology(world, catalog, pilot, now),
+                    Level(world, catalog, pilot, BoosterRules.BiologySkill, now),
                     now,
-                    Active(world, pilotId, now)
+                    Active(world, pilotId, now),
+                    multiplier
                 );
+                AppliedBoosterEffects? applied = combat.IsEmpty
+                    ? null
+                    : BoosterRules.ActivateDogma(
+                        combat,
+                        id =>
+                            attributes.ContainsKey(id)
+                                ? modified.Read(item.Id, id)
+                                : catalog.Read(CatalogData.Client.Dogmaattributes, (long)id)?.DefaultValue ?? 0,
+                        Level(world, catalog, pilot, BoosterRules.NeurotoxinRecoverySkill, now),
+                        Level(world, catalog, pilot, BoosterRules.NeurotoxinControlSkill, now),
+                        roll
+                    );
                 world.RemoveRange(world.Filter<SavedBooster>(b => b.PilotId == pilotId && b.Slot == profile.Slot).ToArray());
                 world.SaveChanges();
                 long installed = item.Quantity == 1 ? item.Id : world.NextItemId();
@@ -195,11 +264,10 @@ internal sealed class PilotBoosterStore(WorldDatabase database, PilotTrainingSto
                         RemainingInjectionUses = profile.NonDiminishingUses,
                         StartedAt = now,
                         ExpiresAt = expiry,
+                        DogmaJson = applied is null ? null : JsonSerializer.Serialize(applied),
                     }
                 );
-                var revision =
-                    world.Set<SavedBoosterState>().Find(pilotId) ?? world.Add(new SavedBoosterState { PilotId = pilotId }).Entity;
-                revision.Revision = checked(revision.Revision + 1);
+                Revise(world, pilotId);
                 if (profile.NonDiminishingUses > 0)
                 {
                     var injections = PilotSkillInjectorStore.State(world, pilotId);

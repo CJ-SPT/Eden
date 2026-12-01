@@ -15,9 +15,12 @@ public sealed record ImplantSnapshot(IReadOnlyList<InstalledImplant> Implants, C
 
 public sealed record ImplantChange(ImplantSnapshot Snapshot, TrainingState Training, IReadOnlyList<InventoryChange> Changes);
 
+public sealed record ImplantDogmaBonus(int TypeId, PassiveModifier Modifier, double Value);
+
 public interface IPilotImplants
 {
     ImplantSnapshot Read(long pilotId);
+    IReadOnlyList<ImplantDogmaBonus> DogmaBonuses(long pilotId);
     bool HasFittingEffects(IReadOnlyCollection<int> typeIds);
     ImplantChange Install(long pilotId, long itemId);
     ImplantChange Destroy(long pilotId, long itemId);

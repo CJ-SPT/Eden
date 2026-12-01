@@ -3,6 +3,7 @@ using Eden.Data.World.Skills;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Skills;
 using Eden.World.Inventory;
+using Eden.World.Runtime;
 using Eden.World.Skills;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
@@ -51,7 +52,7 @@ public sealed class SkillInjectorLifecycleTests
     }
 
     [Fact]
-    public void ExactMaximumBatchAndFailedConversionPreserveExpectedCapacity()
+    public void ExactMaximumBatchAndFullOutputStackPreserveExpectedCapacity()
     {
         var plan = SkillInjectorRules.Plan(
             new(40520, SkillInjectorKind.Diminishing, 500_000, null),
@@ -64,10 +65,18 @@ public sealed class SkillInjectorLifecycleTests
         using var db = SkillInjectorTestData.Create(clock);
         long small = SkillInjectorTestData.Item(db, 45635, int.MaxValue);
         long large = SkillInjectorTestData.Item(db);
-        Assert.Throws<OverflowException>(() => SkillInjectorTestData.Store(db).Convert(SkillInjectorTestData.Pilot, large, 1, split: true));
+        using LiveWorld live = new(new(db.Path), clock, _ => { });
+        var changes = SkillInjectorTestData.Store(db).Convert(SkillInjectorTestData.Pilot, large, 1, split: true);
+        var output = Assert.Single(changes, change => change.Item.TypeId == 45635);
+        Assert.Null(output.Previous);
+        Assert.NotEqual(small, output.Item.Id);
+        Assert.Equal(5, output.Item.Quantity);
+
+        live.Economy.Flush();
         using WorldDbContext saved = new(db.Path);
-        Assert.Equal(1, saved.Set<OwnedItem>().Find(large)!.Quantity);
+        Assert.Null(saved.Set<OwnedItem>().Find(large));
         Assert.Equal(int.MaxValue, saved.Set<OwnedItem>().Find(small)!.Quantity);
+        Assert.Equal(5, saved.Set<OwnedItem>().Find(output.Item.Id)!.Quantity);
     }
 
     [Theory]

@@ -29,6 +29,8 @@ internal sealed record ReprocessingFacility(long OwnerId, double Efficiency, dou
 [Injectable]
 internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvider? clock = null) : IPilotReprocessing
 {
+    private long Now => (clock ?? TimeProvider.System).GetUtcNow().UtcDateTime.ToFileTimeUtc();
+
     private static Pilot ReadPilot(WorldAction world, long pilotId) => world.Filter<Pilot>(p => p.Id == pilotId).Single();
 
     private ReprocessingFacility Station(WorldAction world, CatalogDbContext catalog, Pilot pilot, long stationId)
@@ -40,12 +42,7 @@ internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvide
         if (pilot.ActiveShip.StructureId is long structureId)
         {
             var structure = Eden.World.Structures.PilotStructureStore.Require(world, structureId);
-            Eden.World.Structures.PilotStructureStore.Advance(
-                world,
-                catalog,
-                (clock ?? TimeProvider.System).GetUtcNow().UtcDateTime.ToFileTimeUtc(),
-                structure.SystemId
-            );
+            Eden.World.Structures.PilotStructureStore.Advance(world, catalog, Now, structure.SystemId);
             var snapshot = Eden.World.Structures.PilotStructureStore.Snapshot(world, catalog, structure);
             if (
                 !Eden.World.Structures.PilotStructureStore.ServiceAccess(world, catalog, structure, pilot.Id)
@@ -139,13 +136,19 @@ internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvide
     private static bool IsScrapmetal(int typeId, int categoryId) =>
         categoryId is (int)InventoryCategory.Ship or (int)InventoryCategory.Module || typeId == (int)NpcLootType.MetalScraps;
 
+    private static double AugmentationMultiplier(WorldAction world, CatalogDbContext catalog, long pilotId, long now) =>
+        AugmentationModifiers
+            .PercentModifiers(world, catalog, pilotId, DogmaAttributeId.RefiningYieldPercentage, now)
+            .Aggregate(1d, (multiplier, bonus) => multiplier * (1 + bonus / 100));
+
     private static ReprocessingQuote Quote(
         WorldAction world,
         CatalogDbContext catalog,
         Pilot pilot,
         OwnedItem item,
         ReprocessingFacility station,
-        decimal tax
+        decimal tax,
+        double augmentationMultiplier
     )
     {
         var type = catalog.Definitions.Items[item.TypeId];
@@ -167,22 +170,21 @@ internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvide
             // Empty recoverables let the native window mark an unsupported input as restricted.
             return new(item.Id, item.TypeId, 0, item.Quantity, 0, stationEfficiency, []);
         }
+        int processingSkill =
+            scrapmetal || alchemy ? 0 : checked((int)Attribute(catalog, item.TypeId, DogmaAttributeId.ReprocessingSkillType));
         int[] skills =
             alchemy ? []
             : scrapmetal ? [(int)ReprocessingSkill.ScrapmetalProcessing]
-            :
-            [
-                (int)ReprocessingSkill.Reprocessing,
-                (int)ReprocessingSkill.ReprocessingEfficiency,
-                checked((int)Attribute(catalog, item.TypeId, DogmaAttributeId.ReprocessingSkillType)),
-            ];
+            : [(int)ReprocessingSkill.Reprocessing, (int)ReprocessingSkill.ReprocessingEfficiency, processingSkill];
         var quote = ReprocessingRules.Quote(
             new(
                 item.Id,
                 item.TypeId,
                 item.Quantity,
                 checked((int)definition.PortionSize.Value),
-                alchemy ? 1 : stationEfficiency,
+                alchemy ? 1
+                    : processingSkill == 0 ? stationEfficiency
+                    : stationEfficiency * augmentationMultiplier,
                 skills.Where(skill => skill != 0).Select(skill => SkillMultiplier(world, catalog, pilot.Id, skill)).ToArray(),
                 materials
                     .Materials.Value.Select(m => new ReprocessingMaterial(checked((int)(m.MaterialTypeID ?? 0)), m.Quantity ?? 0))
@@ -232,8 +234,12 @@ internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvide
         {
             throw new InvalidDataException("The active ship has changed.");
         }
-        var quotes =
-            itemIds.Count == 0 ? [] : Items(world, pilot, itemIds).Select(i => Quote(world, catalog, pilot, i, station, tax)).ToArray();
+        ReprocessingQuote[] quotes = [];
+        if (itemIds.Count > 0)
+        {
+            double multiplier = AugmentationMultiplier(world, catalog, pilotId, Now);
+            quotes = Items(world, pilot, itemIds).Select(i => Quote(world, catalog, pilot, i, station, tax, multiplier)).ToArray();
+        }
         var efficiencies = quotes
             .Where(q =>
                 q.Recoverables.Count > 0
@@ -271,7 +277,9 @@ internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvide
             return false;
         }
         var station = Station(world, catalog, pilot, stationId);
-        var quote = Quote(world, catalog, pilot, item, station, Tax(world, pilot, station));
+        long now = Now;
+        double multiplier = AugmentationMultiplier(world, catalog, pilotId, now);
+        var quote = Quote(world, catalog, pilot, item, station, Tax(world, pilot, station), multiplier);
         if (
             quote.Portions == 0
             || !quote.Recoverables.Any(row => row.Quantity > 0 && missing.ContainsKey(row.TypeId))
@@ -280,7 +288,7 @@ internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvide
         {
             return false;
         }
-        Reprocess(world, catalog, pilotId, stationId, [item.Id], stationId, null, stationId, (int)InventoryFlag.Hangar, sponsor);
+        Reprocess(world, catalog, pilotId, stationId, [item.Id], stationId, null, stationId, (int)InventoryFlag.Hangar, sponsor, now);
         return true;
     }
 
@@ -317,7 +325,8 @@ internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvide
         long? ownerId,
         long outputLocationId,
         int outputFlagId,
-        SavedCorporation? sponsor = null
+        SavedCorporation? sponsor = null,
+        long? time = null
     )
     {
         var pilot = ReadPilot(world, pilotId);
@@ -339,7 +348,9 @@ internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvide
         }
         var items = Items(world, pilot, itemIds, sourceId);
         decimal tax = Tax(world, pilot, station);
-        var quotes = items.Select(i => Quote(world, catalog, pilot, i, station, tax)).ToArray();
+        long now = time ?? Now;
+        double multiplier = AugmentationMultiplier(world, catalog, pilotId, now);
+        var quotes = items.Select(i => Quote(world, catalog, pilot, i, station, tax, multiplier)).ToArray();
         if (quotes.Any(q => q.Portions == 0 || q.Recoverables.Count == 0))
         {
             throw new InvalidDataException("Each item stack must contain at least one complete reprocessing batch.");
@@ -368,7 +379,6 @@ internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvide
             }
         }
         long cost = quotes.Sum(q => q.CostCents);
-        long now = (clock ?? TimeProvider.System).GetUtcNow().UtcDateTime.ToFileTimeUtc();
         long? balance = null;
         if (cost > 0)
         {
@@ -396,13 +406,7 @@ internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvide
         {
             changes.Add(InventoryPersistence.MergeOutput(world, catalog, pilotId, outputLocationId, outputFlagId, typeId, quantity));
         }
-        PilotTaskTrackingStore.Record(
-            world,
-            catalog,
-            pilotId,
-            (clock ?? TimeProvider.System).GetUtcNow().UtcDateTime.ToFileTimeUtc(),
-            TaskEvents.Reprocessed
-        );
+        PilotTaskTrackingStore.Record(world, catalog, pilotId, now, TaskEvents.Reprocessed);
         return new(items.Select(i => i.Id).ToArray(), output, changes, balance);
     }
 }

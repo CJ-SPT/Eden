@@ -15,6 +15,8 @@ internal sealed class BoosterHandler(
     IPilotSkillReader reader,
     SkillHandler skills,
     SkillInjectorHandler injectors,
+    FittingOperations fittings,
+    PilotBrain brain,
     TimeProvider clock
 ) : ISelectedPilotCallHandler
 {
@@ -58,7 +60,7 @@ internal sealed class BoosterHandler(
     {
         Enter(context);
         var latest = boosters.Read(context.Pilot.PilotId);
-        if (latest.Revision != _observed!.Revision || !latest.Boosters.SequenceEqual(_observed.Boosters))
+        if (HasChanged(latest))
         {
             var state = training.Advance(context.Pilot.PilotId);
             Notify(context, latest, new(state.Queue, reader.ReadSkills(context.Pilot.PilotId).Select(s => s.TypeId).ToArray()));
@@ -70,10 +72,30 @@ internal sealed class BoosterHandler(
         return latest;
     }
 
+    internal void ObserveCloneChange(PilotCallContext context)
+    {
+        Enter(context);
+        var latest = boosters.Read(context.Pilot.PilotId);
+        if (HasChanged(latest))
+        {
+            // The clone transfer already refreshes training and primes the new body's dogma.
+            context.Notifications.Add(new ServerBoostersChanged());
+        }
+        Observe(latest);
+    }
+
+    private bool HasChanged(BoosterSnapshot latest) =>
+        latest.Revision != _observed!.Revision
+        || !latest.Boosters.Select(b => b.ItemId).SequenceEqual(_observed.Boosters.Select(b => b.ItemId));
+
     private void Observe(BoosterSnapshot state)
     {
         _observed = state;
-        _nextPoll = checked(clock.GetUtcNow().UtcDateTime.ToFileTimeUtc() + TimeSpan.TicksPerSecond);
+        long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+        _nextPoll = Math.Min(
+            checked(now + TimeSpan.TicksPerSecond),
+            state.Boosters.Select(b => b.ExpiresAt).DefaultIfEmpty(long.MaxValue).Min()
+        );
     }
 
     private void Notify(PilotCallContext context, BoosterSnapshot state, TrainingState queue)
@@ -81,6 +103,17 @@ internal sealed class BoosterHandler(
         skills.Apply(context, queue, true);
         long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
         long pilot = context.Pilot.PilotId;
+        if (
+            queue.ChangedSkills.Count == 0
+            && !state
+                .Boosters.Where(b => b.Effects is not null)
+                .Select(b => b.ItemId)
+                .SequenceEqual(_observed!.Boosters.Where(b => b.Effects is not null).Select(b => b.ItemId))
+        )
+        {
+            context.Notifications.Add(new ServerBrainUpdated(brain.Update(pilot, context.Pilot.ShipId, context.ExpertSystems?.Skills)));
+            fittings.NotifyShipAttributes(context);
+        }
         context.Notifications.Add(
             new ModuleAttributesChanged(
                 state
@@ -154,6 +187,7 @@ internal sealed record BoosterInfo(ActiveBooster Booster) : BlueModel
                 ["boosterTypeID"] = Booster.TypeId,
                 ["boosterSlot"] = Booster.Slot,
                 ["expiryTime"] = Booster.ExpiresAt,
+                ["sideEffectIDs"] = new BlueList<int>(Booster.Effects?.SideEffectIds ?? []).ToBlue(),
             }
         );
 }

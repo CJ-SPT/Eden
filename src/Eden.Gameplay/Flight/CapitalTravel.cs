@@ -102,7 +102,10 @@ public sealed record CynoDeployment(
     bool HasCargoContainers = false
 );
 
-public sealed record CynoDeployableActivation(bool Active, long OnlineAt, long ExpiresAt, ShipHealth Health, long DamagedAt);
+public sealed record CynoDeployableActivation(bool Active, long OnlineAt, long ExpiresAt, ShipHealth Health, long DamagedAt)
+{
+    public long NextDecloakPingAt { get; init; }
+}
 
 public static class CapitalTravelRules
 {

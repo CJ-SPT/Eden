@@ -150,6 +150,7 @@ internal static class PassiveCatalog
                 || selection is not int ownerSkill
                 || (
                     !rig
+                    && !implant
                     && !MissileDefinitions.SupportsOwnerSkill(ownerSkill)
                     && !(
                         ownerSkill == Eden.Gameplay.Combat.AreaWeaponRules.DefenderSkill
@@ -180,7 +181,7 @@ internal static class PassiveCatalog
         if (
             selector is not (ModifierSelector.Item or ModifierSelector.OwnerRequiredSkill or ModifierSelector.Location)
             && !(domain == ModifierDomain.Ship && (selection is not null || implant && selector == ModifierSelector.RequiredSkill))
-            && !(implant && domain == ModifierDomain.Character && selector == ModifierSelector.Group && selection is not null)
+            && !(implant && domain == ModifierDomain.Character && selection is not null)
         )
         {
             return null;

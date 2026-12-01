@@ -21,7 +21,6 @@ internal sealed partial class MissionHandler(
     IPilotResearch research,
     INpcDirectory directory,
     IStationDirectory stations,
-    IPilotInteractionHistory history,
     LoyaltyWalletHandler loyalty,
     CooperativeFleetHandler fleets,
     TimeProvider clock
@@ -383,7 +382,7 @@ internal sealed partial class MissionHandler(
             }
             if (method == "GetStandingGainsForMission" && args is [long missionId] && offer?.MissionId == missionId)
             {
-                return StandingGains(pilotId, offer);
+                return new MissionStandingGains(missions.StandingGains(pilotId, offer));
             }
             if (method == "RemoveOfferFromJournal" && args.Length == 0 && offer?.State == MissionState.Offered)
             {
@@ -470,25 +469,6 @@ internal sealed partial class MissionHandler(
             _ => null,
         };
         return role is { } recognized ? MissionBookmarkRules.Resolve(offer, recognized, systemId) : null;
-    }
-
-    private BlueModel StandingGains(long pilotId, MissionOffer offer)
-    {
-        var current = history.Standings(pilotId).ToDictionary(s => s.SourceId, s => s.Value);
-        Dictionary<long, double> gains = [];
-        if (MissionStandingRules.GrantsAgentStandingOnCompletion(offer.Agent.Type))
-        {
-            gains[offer.Agent.Id] = (10 - current.GetValueOrDefault(offer.Agent.Id)) * offer.Rewards.CorporationFraction;
-        }
-        gains[offer.Agent.CorporationId] = (10 - current.GetValueOrDefault(offer.Agent.CorporationId)) * offer.Rewards.CorporationFraction;
-        if (
-            (offer.Storyline || offer.Rewards.FactionFraction > 0)
-            && (offer.EpicArcStandingFactionId ?? offer.Agent.FactionId) is int faction
-        )
-        {
-            gains[faction] = (10 - current.GetValueOrDefault(faction)) * offer.Rewards.FactionFraction;
-        }
-        return new MissionStandingGains(gains);
     }
 
     private static object?[] StandardMissionLabel(string name) => [$"UI/Agents/StandardMission/{name}", BlueEmpty.Dictionary];
