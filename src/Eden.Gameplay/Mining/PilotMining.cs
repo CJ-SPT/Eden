@@ -43,7 +43,8 @@ public sealed record MiningYield(
     bool Depleted,
     bool CargoFull,
     Magazine? Crystal = null,
-    MiningHoldFill HoldFill = default
+    MiningHoldFill HoldFill = default,
+    IReadOnlyList<(Guid GoalId, ulong NewProgress)> GoalProgress = null!
 );
 
 public interface IPilotMining

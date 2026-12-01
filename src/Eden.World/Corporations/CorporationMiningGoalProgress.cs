@@ -18,26 +18,9 @@ internal static class CorporationMiningGoalProgress
     private const int MinedOreSelectorField = 25;
     private const int LastKnownSelectorField = 38;
 
-    internal static void Record(WorldAction world, int corporationId, int oreTypeId, int solarSystemId, bool gas, ulong quantity, long now)
-    {
-        if (corporationId <= 0 || quantity == 0 || world.Set<SavedCorporation>().Find(corporationId)?.ClosedAt is not null)
-        {
-            return;
-        }
-
-        Record(
-            world.Filter<SavedCorporationGoal>(goal => goal.CorporationId == corporationId).AsEnumerable(),
-            corporationId,
-            oreTypeId,
-            solarSystemId,
-            gas,
-            quantity,
-            now
-        );
-    }
-
-    internal static void Record(
-        WorldDbContext world,
+    internal static IReadOnlyList<(Guid GoalId, ulong NewProgress, bool Completed)> Record(
+        WorldAction world,
+        long pilotId,
         int corporationId,
         int oreTypeId,
         int solarSystemId,
@@ -48,11 +31,12 @@ internal static class CorporationMiningGoalProgress
     {
         if (corporationId <= 0 || quantity == 0 || world.Set<SavedCorporation>().Find(corporationId)?.ClosedAt is not null)
         {
-            return;
+            return [];
         }
 
-        Record(
-            world.Set<SavedCorporationGoal>().Where(goal => goal.CorporationId == corporationId).AsEnumerable(),
+        return Record(
+            world.Filter<SavedCorporationGoal>(goal => goal.CorporationId == corporationId).AsEnumerable(),
+            pilotId,
             corporationId,
             oreTypeId,
             solarSystemId,
@@ -62,8 +46,37 @@ internal static class CorporationMiningGoalProgress
         );
     }
 
-    private static void Record(
+    internal static IReadOnlyList<(Guid GoalId, ulong NewProgress, bool Completed)> Record(
+        WorldDbContext world,
+        long pilotId,
+        int corporationId,
+        int oreTypeId,
+        int solarSystemId,
+        bool gas,
+        ulong quantity,
+        long now
+    )
+    {
+        if (corporationId <= 0 || quantity == 0 || world.Set<SavedCorporation>().Find(corporationId)?.ClosedAt is not null)
+        {
+            return [];
+        }
+
+        return Record(
+            world.Set<SavedCorporationGoal>().Where(goal => goal.CorporationId == corporationId).AsEnumerable(),
+            pilotId,
+            corporationId,
+            oreTypeId,
+            solarSystemId,
+            gas,
+            quantity,
+            now
+        );
+    }
+
+    private static IReadOnlyList<(Guid GoalId, ulong NewProgress, bool Completed)> Record(
         IEnumerable<SavedCorporationGoal> rows,
+        long pilotId,
         int corporationId,
         int oreTypeId,
         int solarSystemId,
@@ -74,8 +87,10 @@ internal static class CorporationMiningGoalProgress
     {
         if (oreTypeId <= 0 || solarSystemId <= 0)
         {
-            return;
+            return [];
         }
+
+        var progressed = new List<(Guid GoalId, ulong NewProgress, bool Completed)>();
 
         foreach (SavedCorporationGoal row in rows)
         {
@@ -97,15 +112,26 @@ internal static class CorporationMiningGoalProgress
                     ? goal.DesiredProgress
                     : goal.CurrentProgress + quantity;
             bool completed = progress >= goal.DesiredProgress;
+
+            var contributors = new Dictionary<long, ulong>(goal.Contributors ?? new Dictionary<long, ulong>());
+            contributors[pilotId] = contributors.TryGetValue(pilotId, out ulong existing)
+                ? existing + quantity
+                : quantity;
+
             row.Write(
                 goal with
                 {
                     CurrentProgress = progress,
                     State = completed ? CorporationGoalState.Completed : CorporationGoalState.Active,
                     FinishedAt = completed ? now : null,
+                    Contributors = contributors.ToImmutableDictionary()
                 }
             );
+
+            progressed.Add((goal.Id, progress, completed));
         }
+
+        return progressed;
     }
 
     private static bool MatchesConfiguration(ImmutableArray<byte> configuration, bool gas)

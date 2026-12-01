@@ -41,7 +41,8 @@ public sealed record CorporationGoal(
     ulong? ContributionLimit,
     double? Multiplier,
     CorporationGoalState State,
-    long? FinishedAt
+    long? FinishedAt,
+    IReadOnlyDictionary<long, ulong>? Contributors = null
 );
 
 public interface ICorporationGoals
