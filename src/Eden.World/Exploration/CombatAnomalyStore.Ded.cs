@@ -132,7 +132,7 @@ internal sealed partial class CombatAnomalyStore
                     room.Objects.Select(body =>
                     {
                         var gate = room.Gates.FirstOrDefault(g => g.Body.Id == body.Id);
-                        return body with
+                        var contact = body with
                         {
                             Id = gate is not null
                                 ? DedGateId(site.Id, gate.Slot)
@@ -141,8 +141,10 @@ internal sealed partial class CombatAnomalyStore
                                     + profile.Rooms.Take(index).Sum(r => r.Objects.Length)
                                     + room.Objects.IndexOf(body),
                             Position = origin + body.Position,
-                            AccelerationGateDirection = gate is null ? null : (profile.Rooms[gate.Destination].Offset - body.Position).Unit,
                         };
+                        return gate is null
+                            ? contact
+                            : contact.PointAccelerationGate((profile.Rooms[gate.Destination].Offset - body.Position).Unit);
                     })
             )
             .ToArray();

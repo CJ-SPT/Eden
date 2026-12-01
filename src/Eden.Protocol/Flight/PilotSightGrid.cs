@@ -122,6 +122,7 @@ internal sealed class PilotSightGrid
                                 || ship.Pilot.Position is not { } at
                                 || ship.Cloaked && (ship.GateCloakUntil == 0 || ship.GateCloakUntil > now)
                                 || ship.Arriving && (ship.GateCloakUntil == 0 || ship.GateCloakUntil > now)
+                                || ship.UndockProtectionUntil > now
                                 || ship.DepartureGate is not null
                                 || ship.Warp is not null
                                 || ship.Health?.Remaining.Destroyed == true

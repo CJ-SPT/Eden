@@ -48,7 +48,7 @@ Stop the server before rebuilding. Setup prints source counts and verifies typed
 ### Exporting station and structure geometry
 
 The server includes baked build-3662168 collision profiles; ordinary setup needs no mesh converter or client at runtime.
-To regenerate all station, deployable, starbase, sovereignty, orbital and Upwell structure profiles from a prepared client:
+Regenerate station, structure, deployable, stargate, acceleration gate and fixed scenery profiles from a prepared client:
 
 ```powershell
 .\tools\Export-StaticCollisionGeometry.ps1 -DevelopmentRoot 'E:\EdenDev\3662168' -Preflight
@@ -70,13 +70,11 @@ Build the server after regeneration to embed the new payload. To rebuild the cat
 parameters forward the corresponding exporter options. Catalog rebuilding retains the server-stop procedure above;
 geometry export alone reads existing files and does not require stopping a server.
 
-The default export covers 384 model-backed types using 117 meshes (798 KiB compressed, 7.14 MiB raw JSON).
-Fifteen catalog entries have no graphic, including office containers, two obsolete stations and unfinished structure
-definitions; their exclusions are explicit in the manifest. Missing or modified graphics retain the sphere fallback.
-These conservative mesh-derived shapes approximate the visible hull, rather than reproducing private CCP collision data.
-The [protocol record](protocol/structures.md#station-and-structure-hull-geometry--november-16-2026) describes runtime use
-and remaining limitations. The developer-only `-Scope all-static` also exports fixed collidable scenery and gates;
-those extra types are outside this station/structure runtime integration. Moving ships keep native spherical collisions.
+The default `all-static` scope includes gates and fixed scenery. `-Scope structures` regenerates just the structure
+categories. The manifest lists omitted models. Missing or modified graphics keep the existing fallback. These
+mesh-derived shapes approximate the visible hull. Moving ships keep native spherical collisions.
+[Station and structure geometry](protocol/structures.md#station-and-structure-hull-geometry--november-16-2026) ·
+[Gates and scenery](protocol/navigation.md#stargate-and-fixed-scenery-collision-geometry)
 
 ### Starting with saved data
 

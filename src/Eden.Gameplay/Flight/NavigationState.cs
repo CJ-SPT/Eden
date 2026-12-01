@@ -5,6 +5,11 @@ namespace Eden.Gameplay.Flight;
 public sealed class NavigationState
 {
     public const double MaximumWarpRange = 100_000;
+
+    // Carbon Ball::IsAlignedForWarp and the pinned Destiny's negative alignment stamp.
+    private const double WarpEntrySpeedFraction = 0.75;
+    private const double WarpAlignmentCosine = 0.99;
+    private const int WarpAlignmentTimeout = 180;
     public SpacePosition LastHeading { get; private set; } = new(1, 0, 0);
     public SpacePosition? Direction { get; private set; }
     public SpacePosition? DestinationPoint { get; private set; }
@@ -102,7 +107,8 @@ public sealed class NavigationState
         SpacePosition anchor,
         long orderId,
         double range,
-        int stamp
+        int stamp,
+        SpacePosition? landing = null
     )
     {
         if (
@@ -115,20 +121,21 @@ public sealed class NavigationState
         {
             return false;
         }
-        if (origin.DistanceTo(anchor) - hull.ShipRadius < NavigationDefinitions.MinimumWarpDistance)
+        double requestedDistance = origin.DistanceTo(anchor);
+        if (!double.IsFinite(requestedDistance) || requestedDistance - hull.ShipRadius < NavigationDefinitions.MinimumWarpDistance)
         {
             return false;
         }
-        var toward = (anchor - origin).Unit;
-        var end = WarpCourse.LandingPoint(shipId, hull.ShipRadius, origin, anchor, range);
-        if (origin.DistanceTo(end) < 101_000)
+        var end = landing ?? WarpCourse.LandingPoint(shipId, hull.ShipRadius, origin, anchor, range);
+        double finalDistance = origin.DistanceTo(end);
+        if (!double.IsFinite(finalDistance) || finalDistance < 101_000)
         {
             return false;
         }
         WarpDestination = end;
         WarpOrder = (orderId, range);
         AlignStamp = stamp;
-        Direction = toward;
+        Direction = (end - origin).Unit;
         LastHeading = Direction;
         SpeedFraction = 1;
         FollowTarget = null;
@@ -259,7 +266,10 @@ public sealed class NavigationState
         {
             Direction = (destination - position).Unit;
             double speed = Velocity.Length;
-            if ((speed > hull.MaxSpeed * 0.75 && Velocity.Unit.Dot(Direction) > 0.99) || stamp - AlignStamp > 180)
+            if (
+                (speed > hull.MaxSpeed * WarpEntrySpeedFraction && Velocity.Unit.Dot(Direction) > WarpAlignmentCosine)
+                || stamp - AlignStamp > WarpAlignmentTimeout
+            )
             {
                 Warp = new(position, destination, stamp, hull, speed);
                 WarpDestination = null;

@@ -355,26 +355,39 @@ internal sealed partial class PilotCapitalTravelStore(
         bool allowSiegeMicroJump = false
     )
     {
+        if (MobilityBlocker(world, catalog, pilotId, shipId, now, allowSiegeMicroJump) is { } blocker)
+        {
+            throw new InvalidDataException(blocker);
+        }
+    }
+
+    internal static string? MobilityBlocker(
+        WorldAction world,
+        CatalogDbContext catalog,
+        long pilotId,
+        long shipId,
+        long now,
+        bool allowSiegeMicroJump = false
+    )
+    {
         if (AreaWeaponStore.DoomsdayLocked(world, shipId, now, movement: true))
         {
-            throw new InvalidDataException("The doomsday has immobilized this ship.");
+            return "The doomsday has immobilized this ship.";
         }
         if (ProtectedIndustry(world, shipId, now))
         {
-            throw new InvalidDataException("P.A.N.I.C. prevents warping, docking and jumping.");
+            return "P.A.N.I.C. prevents warping, docking and jumping.";
         }
         if (ActiveMode(world, shipId, now) is { } mode && !(allowSiegeMicroJump && mode.Effect == DogmaEffect.CapitalSiege))
         {
-            throw new InvalidDataException(
-                mode.Effect == DogmaEffect.Bastion
-                    ? "Wait for Bastion to finish before moving the ship."
-                    : "Wait for the active capital mode to finish before moving the ship."
-            );
+            return mode.Effect == DogmaEffect.Bastion
+                ? "Wait for Bastion to finish before moving the ship."
+                : "Wait for the active capital mode to finish before moving the ship.";
         }
         var field = world.Set<SavedCynosuralField>().Find(pilotId);
         if (field?.ShipId == shipId && Active(world, catalog, field, now))
         {
-            throw new InvalidDataException("Wait for the active cynosural field to expire before moving the ship.");
+            return "Wait for the active cynosural field to expire before moving the ship.";
         }
         if (
             world.Set<SavedJumpPortal>().Find(pilotId) is { } portal
@@ -382,8 +395,9 @@ internal sealed partial class PilotCapitalTravelStore(
             && PortalActive(world, catalog, portal, now)
         )
         {
-            throw new InvalidDataException("Wait for the active jump portal to close before moving the ship.");
+            return "Wait for the active jump portal to close before moving the ship.";
         }
+        return null;
     }
 
     private JumpPlan Plan(WorldAction world, CatalogDbContext catalog, long pilotId, long shipId, CapitalJumpRequest request, long now)

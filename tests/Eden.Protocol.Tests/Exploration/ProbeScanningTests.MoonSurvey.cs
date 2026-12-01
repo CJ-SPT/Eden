@@ -136,6 +136,8 @@ public sealed partial class ProbeScanningTests
             Assert.NotNull(context.Pilot.Position);
             context.Notifications.Clear();
             context.NotificationsBeforeFlight.Clear();
+            Assert.Single(context.Flight.NotificationsBeforeFlight.OfType<UndockProtectionUpdated>());
+            context.Flight.NotificationsBeforeFlight.Clear();
             context.Flight.Updates.Clear();
         }
         f.Clock.AdvanceWallTime(TimeSpan.FromTicks(1));

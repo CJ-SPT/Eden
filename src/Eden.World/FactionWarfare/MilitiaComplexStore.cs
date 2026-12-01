@@ -518,6 +518,17 @@ internal sealed partial class MilitiaComplexStore(
     private IEnumerable<Site> Read(WorldAction world, int systemId, long now) =>
         Read(world, CatalogProvider.Open(database.CatalogPath), systemId, now);
 
+    internal static bool OnDeadspaceGrid(WorldAction world, CatalogProvider catalog, int system, SpacePosition position, long now) =>
+        FactionWarzoneCatalog.Systems.ContainsKey(system)
+        && Read(world, catalog, system, now)
+            .Any(site =>
+                site.Profile.Gate is not null
+                && (
+                    site.Entry.DistanceTo(position) <= NpcEncounterDefinitions.VisibilityRange
+                    || site.Room.DistanceTo(position) <= NpcEncounterDefinitions.VisibilityRange
+                )
+            );
+
     private static IEnumerable<Site> Read(WorldAction world, CatalogProvider catalog, int systemId, long now)
     {
         if (FactionWarzoneStore.System(world, systemId) is not { PendingTransferAt: null } system)
@@ -610,12 +621,9 @@ internal sealed partial class MilitiaComplexStore(
             if (profile.Gate is { } gate)
             {
                 bodies.Add(
-                    gate with
-                    {
-                        Id = MilitiaComplexRules.GateId(site.Id),
-                        Position = site.Gate,
-                        AccelerationGateDirection = (site.Beacon - site.Gate).Unit,
-                    }
+                    (gate with { Id = MilitiaComplexRules.GateId(site.Id), Position = site.Gate }).PointAccelerationGate(
+                        (site.Beacon - site.Gate).Unit
+                    )
                 );
             }
         }

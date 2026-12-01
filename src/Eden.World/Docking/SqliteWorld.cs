@@ -306,6 +306,7 @@ public sealed partial class SqliteWorld : IDockedWorld, IStationDocking, ISystem
         );
         var corporation = world.Set<SavedCorporation>().Find(pilot.CorporationId);
         var corporationAccess = CorporationRoleStore.Effective(world, pilot.Id, corporation);
+        var exits = StationUndockCatalog.Read(catalog, station.TypeId);
         DockedPilot result = new(
             new(
                 pilot.Id,
@@ -341,10 +342,11 @@ public sealed partial class SqliteWorld : IDockedWorld, IStationDocking, ISystem
                 station.OrbitId,
                 new(station.X, station.Y, station.Z),
                 identity,
-                StationUndocking.SelectPoint(ship.Id, type.GroupId, StationUndockCatalog.Read(catalog, station.TypeId))
+                StationUndocking.SelectPoint(ship.Id, type.GroupId, exits)
             )
             {
                 Collision = StaticCollisionCatalog.Read(catalog, station.TypeId),
+                UndockPoints = exits,
             },
             new(
                 ship.Position is { } p ? new(p.X, p.Y, p.Z) : null,

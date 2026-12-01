@@ -41,8 +41,8 @@ public sealed class MoonMiningWarpTests
         fixture.Context.Flight.RefreshPeers();
         var pilot = fixture.Context.Pilot;
         var contact = Assert.Single(fixture.Space.Peers(pilot with { ShipId = pilot.ShipId + 1 }));
-        var expected = WarpCourse.LandingPoint(pilot.ShipId, pilot.Flight.ShipRadius, pilot.Position!, fixture.Beacon.Position, range);
-        Assert.Equal(expected, contact.AlignTo);
+        var expected = WarpCourse.NominalLandingPoint(pilot.Flight.ShipRadius, pilot.Position!, fixture.Beacon.Position, range);
+        Assert.InRange(expected.DistanceTo(Assert.IsType<SpacePosition>(contact.AlignTo)), 0, WarpCourse.LandingVariance);
 
         fixture.Clock.Seconds += 300;
         fixture.Context.Flight.Checkpoint();

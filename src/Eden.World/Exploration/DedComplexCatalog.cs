@@ -222,7 +222,7 @@ internal static class DedComplexCatalog
                     IsGlobal = false,
                     Solid = DungeonObjectGeometry.IsSolid(type.GroupId) && type.GroupId != MissionGateRules.AccelerationGateGroup,
                     Name = o.ObjectNameID is long name ? catalog.Read(CatalogData.Client.LocalizationFsdEnUs, name)?.Text : null,
-                };
+                }.BindDungeon(catalog, o);
             })
             .ToImmutableArray();
         List<DedGate> gates = [];

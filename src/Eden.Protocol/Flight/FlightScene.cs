@@ -523,6 +523,27 @@ internal sealed class FlightScene(
         RefreshVisibleAsteroids(context);
     }
 
+    internal void RefreshShipcaster(FlightSceneContext context, StaticSpaceObject contact)
+    {
+        var previous = Objects.FirstOrDefault(body => body.Id == contact.Id);
+        if (
+            ReferenceEquals(previous, contact)
+            || previous?.Shipcaster is { } state && contact.Shipcaster is { } current && state.SameState(current)
+        )
+        {
+            return;
+        }
+        Objects = previous is null ? [.. Objects, contact] : Objects.Select(body => body.Id == contact.Id ? contact : body).ToArray();
+        if (context.InBallpark)
+        {
+            update(
+                previous is null
+                    ? new DestinyCommand.AddBalls(Ballpark.AddObjects([contact], space.Stamp(clock)))
+                    : new DestinyCommand.OnSlimItemChange(contact.Id, new StaticSlimItem(contact))
+            );
+        }
+    }
+
     internal void RefreshStructures(FlightSceneContext context, IReadOnlyList<StaticSpaceObject> structures)
     {
         if (ReferenceEquals(_structures, structures) || _structures.SequenceEqual(structures))
@@ -716,6 +737,33 @@ internal sealed class FlightScene(
             return;
         }
         Objects = Objects.Where(o => o.Abyssal is null).Concat(contacts).ToArray();
+        if (!context.InBallpark)
+        {
+            return;
+        }
+        foreach (var removed in previous.ExceptBy(contacts.Select(o => o.Id), o => o.Id))
+        {
+            update(new DestinyCommand.RemoveBall(removed.Id, false));
+        }
+        foreach (var changed in contacts.Where(o => previous.FirstOrDefault(p => p.Id == o.Id) is { } old && old != o))
+        {
+            update(new DestinyCommand.OnSlimItemChange(changed.Id, new StaticSlimItem(changed)));
+        }
+        var added = contacts.ExceptBy(previous.Select(o => o.Id), o => o.Id).ToArray();
+        if (added.Length > 0)
+        {
+            update(new DestinyCommand.AddBalls(Ballpark.AddObjects(added, space.Stamp(clock))));
+        }
+    }
+
+    internal void RefreshTravelFilaments(FlightSceneContext context, IReadOnlyList<StaticSpaceObject> contacts)
+    {
+        var previous = Objects.Where(o => o.TravelFilament is not null).ToArray();
+        if (previous.SequenceEqual(contacts))
+        {
+            return;
+        }
+        Objects = Objects.Where(o => o.TravelFilament is null).Concat(contacts).ToArray();
         if (!context.InBallpark)
         {
             return;
@@ -1158,13 +1206,21 @@ internal sealed class FlightScene(
     private void ObserveGateDeparture(ShipContact ship, long now)
     {
         if (
-            ship.DepartureGate is long departure
-            && ship.DepartureAt is long departed
-            && RememberGateEvent(_gateDepartures, ship.Pilot.ShipId, departed, ExpiredGateDeparture, now)
-            && Objects.FirstOrDefault(body => body.Id == departure && body.DestinationSystemId is not null) is { } gate
+            ship.DepartureGate is not long departure
+            || ship.DepartureAt is not long departed
+            || !RememberGateEvent(_gateDepartures, ship.Pilot.ShipId, departed, ExpiredGateDeparture, now)
         )
         {
-            effects.DepartureEffect(ship.Pilot.ShipId, departure, gate.DestinationSystemId!.Value, FlightTravel.JumpDurationTicks * 1000);
+            return;
+        }
+        int duration = FlightTravel.JumpDurationTicks * 1000;
+        if (ship.ShipcasterDestination is int destination)
+        {
+            update(new DestinyCommand.JumpOut(ship.Pilot.ShipId, departure, destination, duration, Shipcaster: true));
+        }
+        else if (Objects.FirstOrDefault(body => body.Id == departure)?.DestinationSystemId is int systemId)
+        {
+            effects.DepartureEffect(ship.Pilot.ShipId, departure, systemId, duration);
         }
     }
 }

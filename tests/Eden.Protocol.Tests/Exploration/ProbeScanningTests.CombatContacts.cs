@@ -105,8 +105,8 @@ public sealed partial class ProbeScanningTests
         source.Flight.Updates.Clear();
         Assert.Same(PilotCallResult.None, Warp(flight, source, target.ShipId));
         var course = Assert.Single(source.Flight.Updates.Select(update => update.Command).OfType<DestinyCommand.WarpTo>());
-        var landing = WarpCourse.LandingPoint(scanner.ShipId, scanner.Flight.ShipRadius, origin, sampled, 0);
-        Assert.Equal(landing, new SpacePosition(course.X, course.Y, course.Z));
+        var landing = WarpCourse.NominalLandingPoint(scanner.Flight.ShipRadius, origin, sampled, 0);
+        Assert.InRange(landing.DistanceTo(new(course.X, course.Y, course.Z)), 0, WarpCourse.LandingVariance);
         Assert.Same(PilotCallResult.None, flight.Call(source, "beyonce", "CmdStop", []));
 
         source.Notifications.Clear();

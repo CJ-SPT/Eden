@@ -15,9 +15,11 @@
 - **Fleets and territory.** Form fleets, manage corporations and alliances, deploy Upwell structures, and contest sovereignty.
   [Fleets](#cooperative-fleets) · [Corporations](corporations.md) · [Structures](protocol/structures.md) · [Sovereignty](protocol/sovereignty.md)
 - **Faction Warfare.** Enlist a pilot, corporation or alliance. Run militia missions, earn ranks and LP, capture complexes and
-  battlefields, and contest infrastructure hubs in both warzones. Militia bots can contest several reachable Frontlines at
-  once, with up to two pilots from each faction per front. New established worlds enable these patrols. The map shows recent militia ship losses.
+  battlefields, and contest infrastructure hubs in both warzones. Use empire shipcasters to travel from your militia's
+  headquarters to active warzone beacons. Militia bots can contest several reachable Frontlines at once, with up to two pilots
+  from each faction per front. New established worlds enable these patrols. The map shows recent militia ship losses.
   [Faction Warfare](protocol/faction-warfare.md#dynamic-faction-warfare-patrols) ·
+  [Empire shipcasters](protocol/faction-warfare.md#empire-warzone-shipcaster-travel) ·
   [Faction Warfare map kills](protocol/navigation.md#faction-warfare-map-kills)
 - **Simulated capsuleers.** Encounter pilots that mine, haul, fight, explore and salvage. On established worlds, eligible
   bots buy and fit separate PvP ships. The server funds bot refits by default. Corporate pilots can take paid production work,
@@ -364,7 +366,11 @@ The Star Map's sovereignty change filters show recorded claims and losses, inclu
 Alliance dissolution clears sovereignty claims and destroys their hubs at downtime. The cleared territory persists
 through checkpoints and restart. [Alliance dissolution](protocol/sovereignty.md#sovereignty-cleanup-on-alliance-dissolution)
 
-Undocking now uses each NPC station model's catalogued exit lane and launches with the pinned client's initial velocity. Static collisions retain thrust and tangential movement instead of cancelling the course. All 44 NPC station models have automated coverage, including Amsen VI - AIR Laboratories. Launches remain outside Eden's spherical station collision boundary, so exact placement at the visible hangar mouth remains approximate. See the [undocking correction](protocol/navigation.md#station-exit-lanes-and-collision-response).
+Undocking samples a hull-compatible exit from the current station model and uses the pinned client's launch speed.
+Compound colliders preserve openings in station, structure, gate and fixed scenery hulls. Contact preserves the active
+course and tangential motion. Automated exit coverage includes all 44 NPC station models and Amsen VI - AIR Laboratories.
+[Station and structure geometry](protocol/structures.md#station-and-structure-hull-geometry--november-16-2026) ·
+[Gate and scenery geometry](protocol/navigation.md#stargate-and-fixed-scenery-collision-geometry)
 
 Personal Locations saves private and shared folders and bookmarks across reconnects and restarts. Save stations, map
 destinations, scan results or your current position in space. Same-system locations support warp, and **Approach Location**

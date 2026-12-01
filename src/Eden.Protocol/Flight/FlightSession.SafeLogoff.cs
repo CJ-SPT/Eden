@@ -11,7 +11,8 @@ internal sealed partial class FlightSession
     internal bool HasSafeLogoffMovementOrder =>
         _navigation.FollowTarget is not null || _navigation.Direction is not null && _navigation.SpeedFraction > 0;
 
-    internal bool InvulnerableForLogoff => _travel.IsArriving(Stamp) && SpatialStatus.GateCloakUntil == 0 || IndustrialProtectionActive;
+    internal bool InvulnerableForLogoff =>
+        HasUndockProtection || _travel.IsArriving(Stamp) && SpatialStatus.GateCloakUntil == 0 || IndustrialProtectionActive;
 
     internal bool HasActiveLogoffModule(IReadOnlyList<IModuleEffectSource> sources)
     {

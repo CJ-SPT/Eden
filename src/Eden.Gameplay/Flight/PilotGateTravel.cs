@@ -15,9 +15,23 @@ public static class GateTravelRules
     public const int ArrivalTicks = 8;
     public const long CloakDurationTicks = 60 * TimeSpan.TicksPerSecond;
     private const double ArrivalClearance = 12000;
+    private const double ArrivalConeRadians = Math.PI / 4;
 
     public static bool InRange(SpacePosition position, double shipRadius, StaticSpaceObject gate) =>
         position.DistanceTo(gate.Position) <= gate.Radius + shipRadius + ActivationRange;
+
+    public static SpacePosition PilotArrival(StaticSpaceObject gate, double shipRadius, Random random)
+    {
+        // EVE.js stargate spawn parity uses a spherical cap facing the exit gate's destination.
+        double minimumHeight = gate.Rotation.HasValue ? Math.Cos(ArrivalConeRadians) : -1;
+        double height = minimumHeight + random.NextDouble() * (1 - minimumHeight);
+        double horizontal = Math.Sqrt(1 - height * height);
+        var (sin, cos) = Math.SinCos(random.NextDouble() * Math.Tau);
+        SpacePosition local = new(horizontal * cos, horizontal * sin, height);
+        var direction = gate.Rotation?.ToCollisionRotation().ToWorld(local) ?? local;
+        var offset = direction * (gate.Radius + shipRadius + ArrivalClearance);
+        return gate.Position + (gate.Collision?.ClearAlongRay(offset, direction, shipRadius) ?? offset);
+    }
 
     public static SpacePosition Arrival(long shipId, SpacePosition exit, double gateRadius, double shipRadius)
     {

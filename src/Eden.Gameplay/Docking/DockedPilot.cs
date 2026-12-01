@@ -70,6 +70,8 @@ public sealed record PilotStation(
 )
 {
     public StaticCollisionGeometry? Collision { get; init; }
+    public IReadOnlyList<StationUndockPoint> UndockPoints { get; init; } = [];
+    public double UndockYaw { get; init; }
 }
 
 public sealed record PilotLocation(SpacePosition? Position = null, FlightSystem? System = null);

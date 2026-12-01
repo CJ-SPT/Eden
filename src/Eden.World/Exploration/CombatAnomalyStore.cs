@@ -365,7 +365,7 @@ internal sealed partial class CombatAnomalyStore(
                 (o, index) =>
                 {
                     var gate = incursion?.Gates.FirstOrDefault(entry => entry.Body.Id == o.Id);
-                    return o with
+                    var contact = o with
                     {
                         Id =
                             o.IncursionBeacon is not null ? site.Id
@@ -378,8 +378,8 @@ internal sealed partial class CombatAnomalyStore(
                                 + index
                             ),
                         Position = position + o.Position,
-                        AccelerationGateDirection = gate is not null ? (gate.Destination - o.Position).Unit : o.AccelerationGateDirection,
                     };
+                    return gate is null ? contact : contact.PointAccelerationGate((gate.Destination - o.Position).Unit);
                 }
             )
             .ToArray();

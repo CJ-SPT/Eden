@@ -126,24 +126,26 @@ internal static class SleeperSiteCatalog
                         && o.Source.ObjectID != dungeon.EntryObjectID
                         && o.Type.GroupId != InvisibleBeaconGroup
                     )
-                    .Select(o => new StaticSpaceObject(
-                        o.Source.ObjectID!.Value,
-                        o.Type!.Id,
-                        o.Type.GroupId,
-                        o.Type.CategoryId,
-                        SleeperRules.SystemOwner,
-                        Point(o.Source.Position!) - origin,
-                        DungeonObjectGeometry.Radius(
+                    .Select(o =>
+                        new StaticSpaceObject(
+                            o.Source.ObjectID!.Value,
+                            o.Type!.Id,
+                            o.Type.GroupId,
                             o.Type.CategoryId,
-                            o.Type.Radius,
-                            o.Source.Radius,
-                            catalog.Read(CatalogData.Client.Types, (long)o.Type.Id)?.Volume ?? 0
+                            SleeperRules.SystemOwner,
+                            Point(o.Source.Position!) - origin,
+                            DungeonObjectGeometry.Radius(
+                                o.Type.CategoryId,
+                                o.Type.Radius,
+                                o.Source.Radius,
+                                catalog.Read(CatalogData.Client.Types, (long)o.Type.Id)?.Volume ?? 0
+                            )
                         )
+                        {
+                            IsGlobal = false,
+                            Solid = DungeonObjectGeometry.IsSolid(o.Type.GroupId),
+                        }.BindDungeon(catalog, o.Source)
                     )
-                    {
-                        IsGlobal = false,
-                        Solid = DungeonObjectGeometry.IsSolid(o.Type.GroupId),
-                    })
                     .ToImmutableArray();
                 var waves = report.Variants[variant];
                 if (waves.SelectMany(w => w.Groups).SelectMany(g => g.Types).Any(type => catalog.FittingType(type)?.CategoryId != 11))

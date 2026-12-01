@@ -41,6 +41,13 @@ public sealed record StaticSpaceObject(
         init => _details = value is null && _details?.Abyssal is null ? _details : (Details with { Abyssal = value }).OrNull();
     }
 
+    public TravelFilamentTrace? TravelFilament
+    {
+        get => _details?.TravelFilament;
+        init =>
+            _details = value is null && _details?.TravelFilament is null ? _details : (Details with { TravelFilament = value }).OrNull();
+    }
+
     public SpacePosition? AccelerationGateDirection
     {
         get => _details?.AccelerationGateDirection;
@@ -87,6 +94,11 @@ public sealed record StaticSpaceObject(
 
     public bool Solid { get; init; } = true;
     public StaticCollisionGeometry? Collision { get; init; }
+    public SpaceRotation? Rotation
+    {
+        get => _details?.Rotation;
+        init => _details = value is null && _details?.Rotation is null ? _details : (Details with { Rotation = value }).OrNull();
+    }
     public bool IsGlobal { get; init; } = true;
     public string? Name { get; init; }
     public int? AsteroidBeltId { get; init; }
@@ -164,10 +176,17 @@ public sealed record StaticSpaceObject(
         init => _details = value is null && _details?.Skyhook is null ? _details : (Details with { Skyhook = value }).OrNull();
     }
 
+    public FactionWarfare.ShipcasterContact? Shipcaster
+    {
+        get => _details?.Shipcaster;
+        init => _details = value is null && _details?.Shipcaster is null ? _details : (Details with { Shipcaster = value }).OrNull();
+    }
+
     private sealed record OptionalDetails(
         IncursionBeacon? IncursionBeacon = null,
         Eden.Gameplay.Exploration.WormholeContact? Wormhole = null,
         Eden.Gameplay.Exploration.AbyssalContact? Abyssal = null,
+        TravelFilamentTrace? TravelFilament = null,
         SpacePosition? AccelerationGateDirection = null,
         long? DungeonObjectId = null,
         int? HackingState = null,
@@ -184,7 +203,9 @@ public sealed record StaticSpaceObject(
         int? BattlefieldScore = null,
         Sovereignty.SovereigntyHub? Sovereignty = null,
         Sovereignty.SovereigntyCommandNode? CommandNode = null,
-        Sovereignty.SovereigntySkyhook? Skyhook = null
+        Sovereignty.SovereigntySkyhook? Skyhook = null,
+        SpaceRotation? Rotation = null,
+        FactionWarfare.ShipcasterContact? Shipcaster = null
     )
     {
         internal OptionalDetails? OrNull() => this == s_emptyDetails ? null : this;

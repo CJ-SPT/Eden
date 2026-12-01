@@ -247,10 +247,26 @@ internal abstract record DestinyCommand(string Name) : BlueModel
         protected override object?[] Arguments => [Id, ModuleId, null, TargetId, null, string.Empty, true, Active, Active];
     }
 
-    internal sealed record JumpOut(long Id, long GateId, int SystemId, int Duration) : DestinyCommand("OnSpecialFX")
+    internal sealed record JumpOut(long Id, long GateId, int SystemId, int Duration, bool Shipcaster = false)
+        : DestinyCommand("OnSpecialFX")
     {
         protected override object?[] Arguments =>
-            [Id, null, null, GateId, null, "effects.JumpOut", false, true, false, Duration, 0, null, 0, new object?[] { SystemId }];
+            [
+                Id,
+                null,
+                null,
+                GateId,
+                null,
+                Shipcaster ? "effects.JumpShipCaster" : "effects.JumpOut",
+                false,
+                true,
+                false,
+                Duration,
+                0,
+                null,
+                0,
+                new object?[] { SystemId },
+            ];
     }
 
     internal sealed record WormholeJumpOut(long Id, long Entrance, int DestinationClass, int SystemId, int Duration)

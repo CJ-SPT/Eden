@@ -375,7 +375,7 @@ internal static partial class IncursionSiteCatalog
     private static StaticSpaceObject Body(CatalogDbContext catalog, long id, int typeId, SpacePosition position)
     {
         var type = catalog.RequireItem(typeId);
-        return new(
+        return new StaticSpaceObject(
             id,
             type.Id,
             type.GroupId,
@@ -392,6 +392,6 @@ internal static partial class IncursionSiteCatalog
         {
             IsGlobal = false,
             Solid = type.GroupId != MissionGateRules.AccelerationGateGroup && DungeonObjectGeometry.IsSolid(type.GroupId),
-        };
+        }.BindDungeon(catalog);
     }
 }

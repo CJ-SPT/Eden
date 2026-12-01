@@ -981,6 +981,7 @@ internal sealed partial class ResidentEconomy
         RegisterMissionRewardTables();
         RegisterWormholeJumps();
         RegisterWormholeConnections();
+        RegisterTravelFilaments();
         RegisterSleeperSites();
         RegisterIncursions();
         RegisterMutatedItem();

@@ -69,6 +69,16 @@ internal sealed partial class PilotInformationStore
             contacts = contacts.Concat(
                 cans.Select(can => new DirectionalEntry(new(can.Id, can.TypeId, can.GroupId, can.Name, can.Position)))
             );
+            if (live.Economy.MayHaveTravelFilaments(system))
+            {
+                using CatalogDbContext catalog = new(database.CatalogPath);
+                var traces = live.Economy.Inspect(world =>
+                    Flight.PilotTravelFilamentStore.ScanTraces(world, catalog, system, now).ToArray()
+                );
+                contacts = contacts.Concat(
+                    traces.Select(trace => new DirectionalEntry(new(trace.Id, trace.TypeId, trace.GroupId, trace.Name!, trace.Position)))
+                );
+            }
         }
         live?.Tractors.Advance(now);
         var origin = live?.Combat?.InformationPosition(observer.ShipId) ?? observer.Position;

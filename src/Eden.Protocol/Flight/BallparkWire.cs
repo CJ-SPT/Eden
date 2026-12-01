@@ -110,6 +110,16 @@ internal sealed record StaticSlimItem(StaticSpaceObject Body) : SlimItem
     public override object ToBlue()
     {
         var fields = Fields(Body.Id, Body.TypeId, Body.OwnerId, Body.GroupId, Body.CategoryId);
+        if (Body.Rotation is { } rotation)
+        {
+            const double degreesPerRadian = 180 / Math.PI;
+            fields["dunRotation"] = new object?[]
+            {
+                rotation.Yaw * degreesPerRadian,
+                rotation.Pitch * degreesPerRadian,
+                rotation.Roll * degreesPerRadian,
+            };
+        }
         if (Body.IncursionBeacon is { } site)
         {
             fields["dungeonID"] = site.DungeonId;
@@ -121,6 +131,32 @@ internal sealed record StaticSlimItem(StaticSpaceObject Body) : SlimItem
             fields["targetSolarsystemID"] = bridge.DestinationSystemId;
             fields["component_jumpBridge"] = bridge.Revision;
             fields["activationState"] = bridge.Active;
+        }
+        if (Body.Shipcaster is { } shipcaster)
+        {
+            if (shipcaster.PadState is { } padState)
+            {
+                fields["component_landingpad_state"] =
+                    padState == Eden.Gameplay.FactionWarfare.ShipcasterPadState.Linked ? "LINKED" : "DISRUPTED";
+            }
+            else
+            {
+                fields["component_shipcaster_linked_targets"] = shipcaster
+                    .Windows.Select(window =>
+                        (object?)
+                            new object?[]
+                            {
+                                window.Pad is { } pad ? new object?[] { pad.SystemId, pad.Id, (int)pad.Faction } : null,
+                                window.StartsAt,
+                                window.EndsAt,
+                            }
+                    )
+                    .ToList();
+                if (shipcaster.ActivePad is { } active)
+                {
+                    fields["jumps"] = JumpRows(active.Id, active.SystemId);
+                }
+            }
         }
         if (Body.TypeId == DoomsdayFieldRules.BeaconType && Body.GroupId == DoomsdayFieldRules.BeaconGroup)
         {
@@ -245,6 +281,11 @@ internal sealed record StaticSlimItem(StaticSpaceObject Body) : SlimItem
                 fields["abyssFilamentTypeID"] = abyss.FilamentTypeId;
             }
         }
+        if (Body.TravelFilament is { } filament)
+        {
+            fields["ownerID"] = filament.OwnerId;
+            fields["component_activate"] = new object?[] { filament.Ready, filament.Ready ? null : filament.ReadyAt };
+        }
         if (Body.MilitiaCapture is { } capture)
         {
             // Build 3662168 bracketMgr.UpdateCaptureFromSlim sets lastIncident using client simulation time.
@@ -297,14 +338,7 @@ internal sealed record StaticSlimItem(StaticSpaceObject Body) : SlimItem
             fields["localCorruptionStageAndMaximum"] = new object?[] { 0, 5 };
             fields["destinationSuppressionStageAndMaximum"] = new object?[] { 0, 5 };
             fields["localSuppressionStageAndMaximum"] = new object?[] { 0, 5 };
-            fields["jumps"] = new BlueInstance(
-                "eve.common.script.sys.rowset.Rowset",
-                new Dictionary<string, object?>
-                {
-                    ["header"] = new List<object?> { "toCelestialID", "locationID" },
-                    ["lines"] = new List<object?> { new object?[] { Body.DestinationGateId, Body.DestinationSystemId } },
-                }
-            );
+            fields["jumps"] = JumpRows(Body.DestinationGateId.Value, Body.DestinationSystemId);
         }
         if (Body.CategoryId == (int)InventoryCategory.Station)
         {
@@ -312,6 +346,16 @@ internal sealed record StaticSlimItem(StaticSpaceObject Body) : SlimItem
         }
         return Wrap(fields);
     }
+
+    private static BlueInstance JumpRows(long celestialId, int? systemId) =>
+        new(
+            "eve.common.script.sys.rowset.Rowset",
+            new Dictionary<string, object?>
+            {
+                ["header"] = new List<object?> { "toCelestialID", "locationID" },
+                ["lines"] = new List<object?> { new object?[] { celestialId, systemId } },
+            }
+        );
 }
 
 internal sealed record WreckSlimItem(WreckContact Wreck) : SlimItem

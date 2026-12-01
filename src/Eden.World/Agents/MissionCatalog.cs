@@ -211,7 +211,9 @@ internal static class MissionCatalog
             .Values.Select(mission => checked((int)(mission.KillMission?.ObjectiveTypeID ?? 0)));
 
     internal static MissionProfile Find(CatalogDbContext catalog, int missionId) =>
-        catalog.Definition(s_profile, missionId) ?? throw new InvalidDataException("This mission's content is unavailable.");
+        TryFind(catalog, missionId) ?? throw new InvalidDataException("This mission's content is unavailable.");
+
+    internal static MissionProfile? TryFind(CatalogDbContext catalog, int missionId) => catalog.Definition(s_profile, missionId);
 
     internal static bool ChainAvailable(CatalogDbContext catalog, MissionProfile profile, CatalogAgent agent)
     {
@@ -661,7 +663,7 @@ internal static class MissionCatalog
                 }
                 var position = offset + Position(item.Position!) - origin;
                 objects.Add(
-                    new(
+                    new StaticSpaceObject(
                         item.ObjectID!.Value,
                         type.Id,
                         type.GroupId,
@@ -685,7 +687,7 @@ internal static class MissionCatalog
                                 ? catalog.Read(CatalogData.Client.LocalizationFsdEnUs, name)?.Text
                                 : null,
                         StandingThresholds = container || structure ? NpcProfileCatalog.ReadStandingThresholds(catalog, type.Id) : null,
-                    }
+                    }.BindDungeon(catalog, item)
                 );
             }
             var gates = definition

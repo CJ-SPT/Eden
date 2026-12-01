@@ -109,7 +109,8 @@ internal sealed class PilotUpdateCoordinator(
     CorporationWarMonitor? corporationWars = null,
     Eden.Protocol.Exploration.ProbeScanningHandler? probes = null,
     HomeStationMoveMonitor? homeStations = null,
-    AccountEntitlementMonitor? entitlements = null
+    AccountEntitlementMonitor? entitlements = null,
+    Eden.Protocol.Flight.TravelFilamentHandler? filaments = null
 )
 {
     public bool IsAccountMonitoring => redemption.IsMonitoring || entitlements?.IsMonitoring == true;
@@ -148,7 +149,7 @@ internal sealed class PilotUpdateCoordinator(
 
     internal bool AdoptConduit(PilotCallContext context)
     {
-        if (capital?.AdoptConduit(context) != true)
+        if (capital?.AdoptConduit(context) != true && filaments?.AdoptPassenger(context) != true)
         {
             return false;
         }
@@ -171,6 +172,7 @@ internal sealed class PilotUpdateCoordinator(
         corporationWallet.Enter(context);
         fleets.Advance(context);
         capital?.Advance(context);
+        filaments?.Advance(context);
         shipClones?.Advance(context);
         homeStations?.Advance(context);
         chat.Advance(context);

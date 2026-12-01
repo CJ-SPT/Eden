@@ -579,11 +579,18 @@ public sealed class MissionGateTests
         Move(f, mission.SystemId, origin);
         var anchor = boundary ? inner.Position - new SpacePosition(300_000, 0, 0) : inner.Position;
         double range = boundary ? 100_000 : 0;
+        float radius = f.Context.Pilot.Flight.ShipRadius;
+        FlightCommand.WarpToPoint order = new(-1, anchor, range);
         // The requested boundary anchor is outside the pocket, but its standoff would land inside it.
-        Assert.IsType<PilotCallResult.Success>(f.Context.Flight.Execute(new FlightCommand.WarpToPoint(-1, anchor, range)));
+        Assert.Same(PilotCallResult.None, f.Context.Flight.Execute(order));
         var warp = Assert.Single(f.Context.Flight.Updates.Select(u => u.Command).OfType<DestinyCommand.WarpTo>());
-        Assert.InRange(new SpacePosition(warp.X, warp.Y, warp.Z).DistanceTo(mission.Position), 0, 2000);
-        Assert.True(new SpacePosition(warp.X, warp.Y, warp.Z).DistanceTo(inner.Position) > 1_000_000);
+        SpacePosition landing = new(warp.X, warp.Y, warp.Z);
+        var nominal = WarpCourse.NominalLandingPoint(radius, origin, mission.Position, 0);
+        Assert.InRange(landing.DistanceTo(nominal), 0, WarpCourse.LandingVariance);
+        Assert.True(landing.DistanceTo(inner.Position) > 1_000_000);
+        f.Context.Flight.Updates.Clear();
+        Assert.Same(PilotCallResult.None, f.Context.Flight.Execute(order));
+        Assert.Empty(f.Context.Flight.Updates);
     }
 
     [Theory]

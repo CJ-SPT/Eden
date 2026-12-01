@@ -145,7 +145,7 @@ internal static partial class Ballpark
             writer.Write(checked((ushort)collision.Spheres.Count));
             foreach (var sphere in collision.Spheres)
             {
-                WritePosition(writer, sphere.Start);
+                WritePosition(writer, collision.OrientPoint(sphere.Start));
                 writer.Write(sphere.Radius);
             }
         }
@@ -154,8 +154,8 @@ internal static partial class Ballpark
             writer.Write(checked((ushort)collision.Capsules.Count));
             foreach (var capsule in collision.Capsules)
             {
-                WritePosition(writer, capsule.Start);
-                WritePosition(writer, capsule.End);
+                WritePosition(writer, collision.OrientPoint(capsule.Start));
+                WritePosition(writer, collision.OrientPoint(capsule.End));
                 writer.Write(capsule.Radius);
             }
         }

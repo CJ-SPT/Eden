@@ -137,7 +137,11 @@ public sealed class MissionLayoutTests
             $"Aligning={flight.PreparingWarp}, in warp={flight.InWarp}, hull={context.Pilot.Flight}"
         );
         Assert.Equal(pilot.ShipId, context.Pilot.ShipId);
-        Assert.InRange(context.Pilot.Position!.DistanceTo(pilot.Home.Position), 0, pilot.Flight.StationRadius + 2000);
+        Assert.InRange(
+            context.Pilot.Position!.DistanceTo(pilot.Home.Position),
+            0,
+            pilot.Flight.StationRadius + pilot.Flight.ShipRadius + WarpCourse.LandingVariance
+        );
         Assert.DoesNotContain(tower.Id, combat.Aggressors(pilot.ShipId));
         Assert.DoesNotContain(flight.VisibleNpcs, npc => npc.Id == tower.Id);
         var encounters = services.GetRequiredService<INpcEncounters>();

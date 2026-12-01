@@ -17,10 +17,12 @@ internal sealed class SystemObjects(
     WorldDatabase database,
     IAsteroidField asteroids,
     Eden.Gameplay.Structures.IStructureContacts structures,
-    Eden.Gameplay.Exploration.IAbyssalDeadspace? abyss = null
+    Eden.Gameplay.Exploration.IAbyssalDeadspace? abyss = null,
+    Eden.Gameplay.FactionWarfare.IWarzoneShipcasters? shipcasters = null
 ) : ISystemObjects
 {
     private const long ObjectEstimatedBytes = 192;
+    private const int StargateGroup = 10;
     private static readonly CatalogDefinition<ImmutableArray<StaticSpaceObject>> s_objects = new(
         "system-static-objects",
         LoadStatic,
@@ -47,7 +49,8 @@ internal sealed class SystemObjects(
         }
         using CatalogDbContext catalog = new(database.CatalogPath);
         var structureContacts = structures.Contacts(systemId);
-        return [.. catalog.Definition(s_objects, systemId), .. asteroids.List(systemId), .. structureContacts];
+        var shipcasterContacts = shipcasters?.Contacts(systemId) ?? [];
+        return [.. catalog.Definition(s_objects, systemId), .. asteroids.List(systemId), .. structureContacts, .. shipcasterContacts];
     }
 
     internal static IReadOnlyList<StaticSpaceObject> Load(WorldDbContext world, CatalogDbContext catalog, int systemId, long now)
@@ -63,6 +66,7 @@ internal sealed class SystemObjects(
     private static ImmutableArray<StaticSpaceObject> LoadStatic(CatalogDbContext catalog, int systemId)
     {
         var gates = catalog.Definitions.GatesInSystem(systemId).ToDictionary(gate => gate.Id);
+        var content = catalog.Read(CatalogData.Client.Solarsystemcontent, (long)systemId);
         List<StaticSpaceObject> objects = [];
         foreach (var body in catalog.CelestialsInSystem(systemId))
         {
@@ -71,6 +75,8 @@ internal sealed class SystemObjects(
                 continue;
             }
             gates.TryGetValue(body.Id, out var gate);
+            var collider = body.GroupId == StargateGroup ? StaticCollisionCatalog.Read(catalog, body.TypeId) : null;
+            var rotation = body.GroupId == StargateGroup ? GateRotation(body.Id, gate) : null;
             objects.Add(
                 new(
                     body.Id,
@@ -83,6 +89,10 @@ internal sealed class SystemObjects(
                     gate?.DestinationId,
                     gate?.DestinationSystemId
                 )
+                {
+                    Rotation = rotation,
+                    Collision = rotation is { } orientation ? collider?.Orient(orientation) : collider,
+                }
             );
         }
         foreach (var station in catalog.Definitions.StationsInSystem(systemId))
@@ -106,7 +116,6 @@ internal sealed class SystemObjects(
             }
         }
         // Secondary suns and disrupted gates are outside the mapObjects projection.
-        var content = catalog.Read(CatalogData.Client.Solarsystemcontent, (long)systemId);
         if (content?.SecondarySun is { } sun)
         {
             AddSystemObject(checked((int)sun.ItemID!.Value), sun.TypeID, sun.Position);
@@ -115,7 +124,10 @@ internal sealed class SystemObjects(
         {
             foreach (var (key, gate) in disrupted)
             {
-                AddSystemObject(int.Parse(key, CultureInfo.InvariantCulture), gate.TypeID, gate.Position);
+                var rotation = gate.Rotation is { X: double yaw, Y: double pitch, Z: double roll }
+                    ? SpaceRotation.FromDegrees(yaw, pitch, roll)
+                    : (SpaceRotation?)null;
+                AddSystemObject(int.Parse(key, CultureInfo.InvariantCulture), gate.TypeID, gate.Position, rotation);
             }
         }
         foreach (var point in MoonMiningCatalog.Points(catalog, systemId))
@@ -139,14 +151,40 @@ internal sealed class SystemObjects(
         objects.AddRange(AgentSpaceCatalog.Objects(catalog, systemId));
         return objects.ToImmutableArray();
 
-        void AddSystemObject(int id, long? typeId, ClientConstellationsCenter? point)
+        SpaceRotation? GateRotation(int id, CatalogGateDefinition? gate)
+        {
+            if (content?.Stargates?.GetValueOrDefault(id.ToString(CultureInfo.InvariantCulture))?.Rotation is { } authored)
+            {
+                return SpaceRotation.FromDegrees(authored.Yaw ?? 0, authored.Pitch ?? 0, authored.Roll ?? 0);
+            }
+            // The catalog only assigns explicit rotations to special gates. Others face their neighboring system.
+            if (
+                gate is not null
+                && content?.Center is { X: double x, Y: double y, Z: double z }
+                && catalog.Read(CatalogData.Sde.MapSolarSystems, (long)gate.DestinationSystemId)?.Position
+                    is { X: double exitX, Y: double exitY, Z: double exitZ }
+            )
+            {
+                return SpaceRotation.Face(new(exitX - x, exitY - y, exitZ - z));
+            }
+            return null;
+        }
+
+        void AddSystemObject(int id, long? typeId, ClientConstellationsCenter? point, SpaceRotation? rotation = null)
         {
             if (point is not { X: double x, Y: double y, Z: double z } || typeId is null)
             {
                 throw new InvalidDataException($"Incomplete static object {id} in system {systemId}.");
             }
             var type = catalog.FittingType(typeId.Value) ?? throw new InvalidDataException($"Missing static object type {typeId}.");
-            objects.Add(new(id, type.Id, type.GroupId, type.CategoryId, 1, new(x, y, z), (float)(type.Radius ?? 0)));
+            var collider = type.GroupId == StargateGroup ? StaticCollisionCatalog.Read(catalog, type.Id) : null;
+            objects.Add(
+                new(id, type.Id, type.GroupId, type.CategoryId, 1, new(x, y, z), (float)(type.Radius ?? 0))
+                {
+                    Rotation = rotation,
+                    Collision = rotation is { } orientation ? collider?.Orient(orientation) : collider,
+                }
+            );
         }
     }
 }

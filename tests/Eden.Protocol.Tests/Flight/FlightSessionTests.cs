@@ -175,7 +175,8 @@ public sealed class FlightSessionTests
         pilot.Checkpoint();
         pilot.RefreshPeers();
         Assert.False(pilot.Moving);
-        Assert.InRange(pilot.Pilot.Position!.DistanceTo(gate.Position) - gate.Radius - pilot.Pilot.Flight.ShipRadius, 10_000, 10_550);
+        double gateRange = pilot.Pilot.Position!.DistanceTo(gate.Position) - gate.Radius - pilot.Pilot.Flight.ShipRadius;
+        Assert.InRange(gateRange, 10_000 - WarpCourse.LandingVariance - 100, 10_000 + WarpCourse.LandingVariance);
         Assert.Same(PilotCallResult.Unsupported, pilot.CallWire("beyonce", "CmdWarpToStuff", toGate));
         Assert.Null(wing.CallWire("beyonce", "CmdWarpToStuff", toGate));
         clock.Seconds += 8;
@@ -214,6 +215,34 @@ public sealed class FlightSessionTests
         {
             var anchor = CelestialWarpPoint.Resolve(body, center + new SpacePosition(side * radius, 0, 0));
             Assert.InRange(anchor.DistanceTo(center + new SpacePosition(dx, dy, dz)), 0, 0.002);
+        }
+    }
+
+    [Fact]
+    public void PilotWarpSamplesTheNativeExitEnvelopeOncePerAcceptedOrder()
+    {
+        using TestWorld db = new();
+        var pilot = db.Store.FindPilot(1000001)! with { Position = SpacePosition.Zero };
+        SpacePosition anchor = new(1e9, 2e9, -3e9);
+        Clock clock = new();
+        SharedSpace space = new();
+        using FlightSession session = new(db.Store, pilot, clock, space, []);
+        session.Snapshot();
+        FlightCommand.WarpToPoint command = new(-1, anchor, 10000);
+        var nominal = WarpCourse.NominalLandingPoint(pilot.Flight.ShipRadius, pilot.Position!, anchor, command.Range);
+        HashSet<SpacePosition> landings = [];
+        for (int attempt = 0; attempt < 10; attempt++)
+        {
+            session.Updates.Clear();
+            Assert.Same(PilotCallResult.None, session.Execute(command));
+            var warp = Assert.Single(session.Updates.Select(update => update.Command).OfType<DestinyCommand.WarpTo>());
+            SpacePosition landing = new(warp.X, warp.Y, warp.Z);
+            Assert.InRange(landing.DistanceTo(nominal), 0, WarpCourse.LandingVariance);
+            Assert.True(landings.Add(landing));
+            Assert.Same(PilotCallResult.None, session.Execute(command));
+            Assert.Same(warp, Assert.Single(session.Updates.Select(update => update.Command).OfType<DestinyCommand.WarpTo>()));
+            Assert.Equal(landing, Assert.Single(space.Peers(pilot with { ShipId = 9 })).AlignTo);
+            Assert.Same(PilotCallResult.None, session.Execute(new FlightCommand.Stop()));
         }
     }
 
@@ -269,7 +298,8 @@ public sealed class FlightSessionTests
     {
         using TestWorld db = new();
         var pilot = db.Store.FindPilot(1000001)! with { Position = SpacePosition.Zero };
-        StaticSpaceObject wall = new(8, 0, 15, 3, 1, new(150, 0, 0), 100);
+        // The broad obstruction keeps a sub-milliradian approach variance from sliding the ship clear in three minutes.
+        StaticSpaceObject wall = new(8, 0, 15, 3, 1, new(1_000_050, 0, 0), 1_000_000);
         StaticSpaceObject gate = new(9, 16, 10, 2, 1, new(1e12, 0, 0), 1000);
         Clock clock = new();
         SharedSpace space = new();

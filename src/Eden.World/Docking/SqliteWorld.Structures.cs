@@ -70,7 +70,8 @@ public sealed partial class SqliteWorld
         var structure = PilotStructureStore.Require(world, structureId);
         var profile = StructureCatalog.Require(catalog, structure.TypeId);
         var system = catalog.RequireSystem(structure.SystemId);
-        var exit = StationUndocking.SelectPoint(pilot.ShipId, pilot.ShipGroupId, StationUndockCatalog.Read(catalog, structure.TypeId));
+        var exits = StationUndockCatalog.Read(catalog, structure.TypeId);
+        var exit = StationUndocking.SelectPoint(pilot.ShipId, pilot.ShipGroupId, exits);
         return pilot with
         {
             Home = new(
@@ -86,6 +87,8 @@ public sealed partial class SqliteWorld
             )
             {
                 Collision = StaticCollisionCatalog.Read(catalog, structure.TypeId)?.Rotate(structure.Yaw),
+                UndockPoints = exits,
+                UndockYaw = structure.Yaw,
             },
             Flight = pilot.Flight with { StationRadius = (float)profile.Radius },
         };

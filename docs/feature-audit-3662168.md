@@ -15,9 +15,10 @@ client and Eden's documented goals for hosting and autonomous players.
 [Feature notes](feature-notes.md) ·
 [CCP gameplay reference](https://support.eveonline.com/hc/en-us/categories/200527101-Gameplay-Features)
 
-The [December 1 account lifecycle update](#accounts-and-character-lifecycle-update-december-1-2026) and
-[Skills and clones update](#skills-and-clones-update-december-1-2026) revise those categories. The measured inventories and
-other scores refer to the original audit revision.
+The December 1 updates revise [Accounts and character lifecycle](#accounts-and-character-lifecycle-update-december-1-2026),
+[Skills and clones](#skills-and-clones-update-december-1-2026), and
+[Flight and navigation](#flight-and-navigation-update-december-1-2026). The measured inventories and other scores refer
+to the original audit revision.
 
 ## Pilot, ship, and combat
 
@@ -25,7 +26,7 @@ other scores refer to the original audit revision.
 | --- | ---: | --- | --- |
 | Accounts and character lifecycle | **100%** | Launcher registration, encrypted login, self-service password and session controls, character creation and selection, portraits and appearance editing, certificate-backed resculpts, biomass, language settings, safe logoff, return to selection, and PLEX-funded account entitlements. | Eden-hosted scope complete. [Account management](launcher.md#account-management-api) · [Appearance](protocol/characters.md#post-creation-character-appearance) · [Entitlements](protocol/characters.md#timed-omega-and-multiple-character-training) |
 | Skills and clones | **100%** | Persistent training queues, Multiple Character Training, skill plans, books, remaps, free SP, extraction and injection, Expert Systems, cerebral accelerators, combat boosters with side effects, all 837 published physical-slot implants, home stations, and jump clones including Upwell and mobile bays. | Eden-hosted scope complete. [December 1 validation](#skills-and-clones-update-december-1-2026) · [Character progression](protocol/characters.md) |
-| Flight and navigation | **85%** | Manual steering, align, approach, orbit, keep-at-range, warp, autopilot, gate travel and cloak, docking, collisions, and shared space state. | Warzone shipcasters, general travel filaments, and approximations in collision geometry and movement. [Navigation](protocol/navigation.md) · [Shipcaster handler](../src/Eden.Protocol/FactionWarfare/ShipcasterDirectoryHandler.cs) |
+| Flight and navigation | **100%** | Manual steering, align, approach, orbit, keep-at-range, warp, autopilot, stargate travel and cloak, docking and protected undocking, shared motion, compound fixed colliders, empire Warzone shipcasters, and all 33 published general travel filaments. | Eden-hosted scope complete. [December 1 validation](#flight-and-navigation-update-december-1-2026) · [Navigation](protocol/navigation.md) |
 | Star Map, bookmarks, and Agency | **75%** | Route planning, shared bookmarks and access lists, population, jump and kill history, sovereignty and industry overlays, and listings for agents, ice, Faction Warfare, and Incursions. | Several Agency providers return empty results, including Homefront, Insurgencies, and Triglavian sites. The public DED report is empty and the ore directory omits playable sovereignty-generated sites. [Map records](protocol/navigation.md) · [Agency dispatch](../src/Eden.Protocol/Exploration/AgencyHandler.cs) |
 | Inventory, docking, and assets | **90%** | Hangars and specialized holds, transfers and stack operations, assembly and repackaging, containers and anchoring, boarding, jettison, wreck custody, asset search and valuation, corporation deliveries, and asset safety. | Some complex container and ownership-transfer cases are restricted. Service availability depends on the station or structure. [Inventory ownership](inventory-ownership.md) · [Asset records](protocol/inventory.md) |
 | Fitting and Dogma | **85%** | Fitting budgets, skills and hull bonuses, modifier stacking, rigs, charges and weapon groups, online state, saved personal and shared fits, Multifit, overload, and nanite repair. | Strategic cruiser subsystems, tactical destroyer modes, some reactive hardeners and specialized weapons, and broader per-item mutation coverage. [Fitting](protocol/fitting.md) · [Exporter](../src/Eden.World/Fittings/ShipContentAudit.cs) |
@@ -42,7 +43,7 @@ other scores refer to the original audit revision.
 | Wormholes | **75%** | Persistent connections, transit mass and lifetime, polarization and collapse, class effects, and **57** ordinary Sleeper, guarded data and relic, and fullerite site definitions. | Special connections and exact static assignments, wormhole ore encounter population, and Drifter and capital escalations. [Wormholes](protocol/wormholes.md) |
 | Abyssal Deadspace | **80%** | All **35** filaments, five weather families, solo and cooperative runs, three-room progression, hazards, timeout and recovery, loot, and persistent mutations on supported item programs. | Limited geometry, enemy variety and drop distributions. Native loot supply centers on webifier mutaplasmids. Wider mutation families and Abyssal PvP variants remain open. [Abyssal tiers and mutations](protocol/abyssal.md) |
 | Sansha Incursions | **85%** | **15** site identities, rotating high-, low-, and nullsec focuses, objectives and gates, damage and logistics participation, ISK and banked LP, mothership rewards, an LP journal, and roaming Sansha. | Authored rooms, waves, loot and balance approximate retail. Some specialist weapon effects have narrower coverage. [Incursion campaigns](protocol/incursions.md#security-campaigns-and-system-effects) |
-| Empire Faction Warfare | **80%** | Both warzones, pilot and organization enlistment, frontline state, complexes, battlefields, Advantage, hub conquest, militia missions, rank and LP, and bot patrols. | Limited mission and encounter variants, shipcaster travel, and parts of reward and upgrade parity. Pirate Insurgency reads expose a zero-progress baseline. [Faction Warfare](protocol/faction-warfare.md) · [Compatibility records](protocol/compatibility.md) |
+| Empire Faction Warfare | **80%** | Both warzones, pilot and organization enlistment, frontline state, complexes, battlefields, Advantage, hub conquest, militia missions, rank and LP, bot patrols, and travel through the four empire shipcasters. | Limited mission and encounter variants, construction and combat damage for shipcaster beacons, and parts of reward and upgrade parity. Pirate Insurgency reads expose a zero-progress baseline. [Faction Warfare](protocol/faction-warfare.md) · [Compatibility records](protocol/compatibility.md) |
 | Mining, compression, and salvage | **80%** | Ore, ice, gas, Mercoxit, crystals and residue, renewable deposits and mining ledgers, mining drones and Excavators, moon extraction, refinery and Rorqual compression, tractors, and module and drone salvage. | Selective resource distributions, some fleet compression paths outside the Rorqual, Metenox harvesting, and incomplete native ore-site discovery. [Mining and economy](feature-notes.md#mining-industry-and-economy) · [Structures](protocol/structures.md) |
 | Industry and reprocessing | **80%** | Manufacturing, ME and TE research, copying, invention including ancient relics, reactions, reprocessing, remote personal jobs, and supercapital construction at qualifying Sotiyos. | Native corporation job management, complete input supply chains, and broader facility, rig and cost-index behavior. [Industry dispatch](../src/Eden.Protocol/Industry/IndustryHandler.cs) · [Production catalog](production-catalog.json) |
 | Planetary industry | **75%** | Persistent colonies, surveying, extraction, routing, processing across **68 schematics**, launches, Interbus customs transfers, and configurable tax. | Player-owned customs offices and their combat and tax policies, colony templates, and richer resource geography and depletion. [Planetary industry](protocol/planetary.md) · [CCP customs office scope](https://support.eveonline.com/hc/en-us/articles/203269921-Customs-Offices) |
@@ -222,3 +223,56 @@ Not performed; agent client testing is disabled.
 
 - Consume a combat booster and compare the fitting and Augmentations views before and after expiry.
 - Swap between clones with different hardwirings and open an Industry preview or reprocessing quote.
+
+## Flight and navigation update, December 1, 2026
+
+Pilots enlisted with any of the four empire militias can use the native Warzone shipcaster controls. Eden supplies
+prebuilt landing beacons and rotates the active link. Occupation can disrupt a destination. The fleet travel workflow
+consumes one filament, creates a visible and scannable trace, checks links and eligibility at jump time, and commits
+eligible arrivals together. Six Needlejacks, seventeen Pochven variants, nine Ice Storm variants, and Exordium account
+for all **33 published general travel filaments** in build 3662168.
+[Empire shipcasters](protocol/faction-warfare.md#empire-warzone-shipcaster-travel) ·
+[Travel filaments](protocol/travel-filaments.md#native-deployment-and-fleet-jump)
+
+Player warp orders sample a bounded landing point. Undocking samples a compatible port and heading, and grants a
+30-second lock protection window. Stargate jumps sample a new arrival direction on each transfer. The embedded bake
+binds **1,951 static types** to **660 profiles**, including all **32 stargate** and **21 acceleration-gate** types. Server
+motion and native Destiny use the same oriented collision primitives for matching gates and fixed scenery.
+[Warp and undock variance](protocol/navigation.md#player-warp-and-undock-variance) ·
+[Fixed collision geometry](protocol/navigation.md#stargate-and-fixed-scenery-collision-geometry)
+
+The score applies to the hosted travel workflows. Eden uses mesh-derived collision envelopes, a modeled shipcaster
+network, and a scheduled Winter Nexus rotation. The collision manifest records 57 fallback types. Beacon construction
+and combat damage remain in the Faction Warfare audit. Reward distribution remains in the relevant economy and event
+categories. The reference market snapshot has sell orders for 32 published travel filaments. Hosts can issue the
+celebration-only Exordium filament through account redemption.
+[Collision manifest](protocol/static-collision-3662168.json) · [Account redemption](development-client.md#issuing-account-redeem-rewards)
+
+### Automated validation
+
+The solution build took **14.03 seconds** with zero warnings or errors. The final selection passed **843 cases** with
+**one opt-in skip** and zero failures in **551.63 seconds**. The skip was the existing Rhea Standard Market replay,
+which requires its catalog and market snapshot setting. The filter joined the selectors below with `FullyQualifiedName~`.
+
+| Area | Selectors |
+| --- | --- |
+| Flight, docking, and ships | `Eden.Protocol.Tests.Flight`, `Eden.Protocol.Tests.Docking`, `GateActivityProtocolTests`, `CapsuleerTrafficNavigationTests`, `SafeLogoffTests`, `TargetingTests`, `InterdictionTests`, `TackleTests`, `StructureControlTests`, `CovertMobileBeaconSupportsFleetPortalWithHostFuel` |
+| Warzone and native protocol | `WarzoneShipcasterTests`, `FactionWarzoneProtocolTests`, `FactionWarzoneFoundationTests`, `BlueMarshalTests`, `ServerServicesTests` |
+| Destinations, grids, and storage | `MissionGateTests`, `MissionLayoutTests`, `BookmarkServiceTests`, `ProbeScanningTests`, `DirectionalScanningTests`, `MoonMiningWarpTests`, `DedAndGhostSiteTests`, `IncursionSiteTests`, `WormholeTravelTests`, `WorldMigrationTests` |
+
+Both exact catalog checks passed with the embedded payload, and the payload and provenance manifest regenerated
+byte-for-byte. Warmed launcher and filament trace reads used zero SQL commands, database connections, and fitting
+rebuilds in the focused tests. Both Python policy suites passed, with **8 catalog** and **9 formatting** cases.
+`tools/Format.ps1 -Check` passed in **40.70 seconds** on a clean snapshot of the staged source. The workspace run
+included unformatted NuGet XML in an ignored cache. Local documentation links, anchors, and diff checks passed.
+Validation used focused .NET selections.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+- Jump through an active empire shipcaster while a second client observes departure.
+- Scan a Needlejack trace, then jump with a linked fleet member after spool-up.
+- Undock and approach a stargate to inspect launch protection, placement, and hull contact in the client.

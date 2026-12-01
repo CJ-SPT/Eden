@@ -25,7 +25,7 @@ GENERATOR = 'mesh-surface-capsules-v2'
 RESOURCE_INDEX_SHA256 = 'cba0852b46e3a1501c6c0653546c4520dbd6aba02a51e1da3409f5efeb253f03'
 # Build 3662168 inventory categories and fixed collidable scenery groups.
 STRUCTURE_CATEGORIES = (3, 22, 23, 40, 46, 65)
-STATIC_GROUPS = (10, 226, 319, 784, 4073)
+STATIC_GROUPS = (10, 226, 319, 366, 784, 4073)
 
 
 def accessor(document, root, index):
@@ -258,7 +258,7 @@ def prepare(args):
                 if (previous.get('generator') == GENERATOR
                         or previous.get('generator') == 'mesh-surface-capsules-v1' and extent >= 1200):
                     reusable[profile['md5']] = profile
-    missing, types, models = [], [], {}
+    missing, types, models, names = [], [], {}, {}
     with sqlite3.connect(args.catalog.resolve().as_uri() + '?mode=ro', uri=True) as catalog:
         build = json.loads(catalog.execute("SELECT Data FROM SourceRecord WHERE Dataset='sde/_sde' LIMIT 1").fetchone()[0])
         if build['buildNumber'] != 3662168:
@@ -278,6 +278,7 @@ def prepare(args):
         for type_id, name in rows:
             if args.types and type_id not in args.types:
                 continue
+            names[type_id] = name
             try:
                 graphic_id = record('client/types', type_id).get('graphicID')
                 if not graphic_id:
@@ -294,7 +295,7 @@ def prepare(args):
                 paths = re.findall(rb'res:/[^\x00\r\n"<>]+?\.gr2', black.read_bytes())
                 if not paths:
                     raise ValueError('The graphic has no static mesh (for example a procedural effect)')
-                geometry = paths[0].decode()
+                geometry = paths[0].decode().replace('\\', '/')
                 mesh, checksum = resource(geometry)
                 key = 'mesh_' + checksum
                 if key not in models:
@@ -327,6 +328,19 @@ def prepare(args):
                   if model['cached'] is None and not model['path'].with_suffix('.gltf').exists()]
         if failed:
             raise ValueError(f'{len(failed)} meshes failed conversion; see {args.work / "conversion.log"}: {failed}')
+    # A converted Granny resource can contain only a skeleton. Record this known fallback without discarding valid models.
+    empty = {key for key, model in models.items() if model['cached'] is None
+             and (converted := model['path'].with_suffix('.gltf')).exists()
+             and not json.loads(converted.read_text()).get('meshes')}
+    if empty:
+        for binding in types:
+            key = binding['profile']
+            if key in empty:
+                missing.append(dict(typeId=binding['typeId'], name=names[binding['typeId']],
+                                    reason=f"No rendered mesh in {models[key]['geometry']}"))
+        types = [binding for binding in types if binding['profile'] not in empty]
+        models = {key: model for key, model in models.items() if key not in empty}
+        missing.sort(key=lambda row: row['typeId'])
     return types, models, missing
 
 
@@ -381,7 +395,7 @@ if __name__ == '__main__':
                         default=pathlib.Path('src/Eden.Data/Catalog/Flight/static-collision-3662168.json.gz'))
     parser.add_argument('--manifest', type=pathlib.Path, default=pathlib.Path('docs/protocol/static-collision-3662168.json'))
     parser.add_argument('--workers', type=int, default=2)
-    parser.add_argument('--scope', choices=('structures', 'all-static'), default='structures')
+    parser.add_argument('--scope', choices=('structures', 'all-static'), default='all-static')
     parser.add_argument('--preflight', action='store_true', help='Report coverage and required input size without converting meshes')
     parser.add_argument('--refresh', action='store_true', help='Recompute profiles instead of reusing the previous export')
     parser.add_argument('--types', type=int, nargs='*')

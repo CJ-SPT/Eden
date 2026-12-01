@@ -4,6 +4,7 @@ using System.IO.Compression;
 using System.Text.Json;
 using Eden.Data.Catalog;
 using Eden.Data.Catalog.Flight;
+using Eden.Gameplay.Agents;
 using Eden.Gameplay.Flight;
 
 namespace Eden.World.Catalog;
@@ -23,6 +24,34 @@ internal static class StaticCollisionCatalog
     private static readonly CatalogDefinition<StaticCollisionGeometry?> s_geometry = new("static-collision-geometry", Load);
 
     internal static StaticCollisionGeometry? Read(CatalogDbContext catalog, int typeId) => catalog.Definition(s_geometry, typeId);
+
+    internal static StaticSpaceObject BindDungeon(
+        this StaticSpaceObject body,
+        CatalogDbContext catalog,
+        ClientDungeonsRoomsValueObjectsValue? source = null
+    )
+    {
+        if (!body.Solid && body.GroupId != MissionGateRules.AccelerationGateGroup)
+        {
+            return body;
+        }
+        var rotation = SpaceRotation.FromDegrees(source?.Yaw ?? 0, source?.Pitch ?? 0, source?.Roll ?? 0);
+        var collider = Read(catalog, body.TypeId);
+        if (rotation == default && collider is null)
+        {
+            return body;
+        }
+        var bound = body with { Rotation = rotation == default ? null : rotation, Collision = collider?.Orient(rotation) };
+        return body.AccelerationGateDirection is { } direction ? bound.PointAccelerationGate(direction) : bound;
+    }
+
+    internal static StaticSpaceObject PointAccelerationGate(this StaticSpaceObject body, SpacePosition direction) =>
+        body with
+        {
+            AccelerationGateDirection = direction,
+            Collision = body.Collision?.Orient(SpaceRotation.Face(direction)),
+            Solid = body.Collision is not null || body.Solid,
+        };
 
     private static Payload LoadPayload()
     {

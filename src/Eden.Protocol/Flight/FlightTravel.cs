@@ -1,6 +1,7 @@
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Exploration;
+using Eden.Gameplay.FactionWarfare;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Structures;
@@ -14,8 +15,11 @@ internal sealed record GateDestination(
     FlightSystem System,
     IReadOnlyList<StaticSpaceObject> Objects,
     IWormholeTravel? Wormhole = null,
-    IPilotJumpBridges? Bridge = null
+    IPilotJumpBridges? Bridge = null,
+    ShipcasterHandoff? Shipcaster = null
 );
+
+internal sealed record ShipcasterHandoff(IWarzoneShipcasters Travel, ShipcasterTransit Transit);
 
 internal sealed record GateTransit(GateDestination Destination, int TransferStamp, long? DepartureSentAt = null);
 
@@ -154,11 +158,11 @@ internal sealed class FlightTravel
             : new(PilotCallResult.None, new(source.Id, exit, systems.GetSystem(systemId), destination));
     }
 
-    internal void CompleteGate(long arrivalGate, long arrivedAt, bool wormhole = false)
+    internal void CompleteGate(long arrivalGate, long arrivedAt, bool wormhole = false, bool shipcaster = false)
     {
         Gate = null;
         DepartureAt = null;
-        Arrival = wormhole ? null : new(arrivalGate, arrivedAt);
+        Arrival = wormhole || shipcaster ? null : new(arrivalGate, arrivedAt);
         WormholeArrival = wormhole ? arrivalGate : null;
         _awaitingArrival = true;
     }

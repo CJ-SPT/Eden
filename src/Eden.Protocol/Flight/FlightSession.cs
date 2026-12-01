@@ -55,9 +55,11 @@ internal sealed partial class FlightSession(
     IPilotCapitalTravel? capital = null,
     Eden.Gameplay.Structures.IPilotTethering? tethering = null,
     IPilotSpaceBoarding? spaceBoarding = null,
-    IPilotProbeScanning? probes = null
+    IPilotProbeScanning? probes = null,
+    IWarzoneShipcasters? shipcasters = null
 ) : IDisposable
 {
+    private readonly IWarzoneShipcasters? _shipcasters = shipcasters;
     private readonly IPilotCapitalTravel? capitalTravel = capital;
     internal const int ArrivalDurationTicks = FlightTravel.ArrivalDurationTicks;
     internal const int JumpDurationTicks = FlightTravel.JumpDurationTicks;
@@ -503,7 +505,7 @@ internal sealed partial class FlightSession(
         }
         using (space.UseSystem(Pilot.SystemId))
         {
-            if (space.HasConduitArrival(Pilot.ShipId))
+            if (space.HasPassengerArrival(Pilot.ShipId))
             {
                 return;
             }
@@ -526,6 +528,7 @@ internal sealed partial class FlightSession(
                 PublishContact();
             }
             SynchronizeGateCloak();
+            ExpireUndockProtection();
             RefreshTackle();
             RefreshInterdiction();
             RefreshTether();
@@ -724,7 +727,9 @@ internal sealed partial class FlightSession(
             Tether: _tether,
             Compression: _compressionFacilities,
             DestinationPoint: _navigation.DestinationPoint,
-            SelfDestructTime: SelfDestructTime
+            SelfDestructTime: SelfDestructTime,
+            ShipcasterDestination: _travel.Gate?.Destination is { Shipcaster: not null } departure ? departure.System.Id : null,
+            UndockProtectionUntil: _undockProtectionUntil
         );
 
     public void RefreshFitting(IReadOnlyDictionary<DogmaAttributeId, double> attributes)
@@ -884,6 +889,7 @@ internal sealed partial class FlightSession(
 
     private void RefreshPeersCore()
     {
+        RefreshShipcaster();
         if (_controlledStructureId is not null)
         {
             if (_structureObserver is not null)
@@ -908,6 +914,7 @@ internal sealed partial class FlightSession(
 
     private void LeaveSpace(bool keepBallpark = false)
     {
+        EndUndockProtection(publish: false);
         CancelSelfDestruct(publish: false);
         ReleaseTether();
         missiles?.Cancel(Pilot.PilotId, Pilot.ShipId);
@@ -1232,6 +1239,7 @@ internal sealed partial class FlightSession(
         }
         Checkpoint();
         RefreshCynos();
+        RefreshShipcaster();
         if (!InBallpark && Pilot.Position is { } position)
         {
             // A legacy save or a disconnect during warp can leave the ship inside a rigid body.
@@ -1351,6 +1359,7 @@ internal sealed partial class FlightSession(
         // Keep the source scene alive for the camera handoff before transferring the pilot.
         CancelSelfDestruct();
         CancelGateCloak();
+        EndUndockProtection(publish: false);
         if (!automatic)
         {
             PilotNavigationRevision++;
@@ -1388,6 +1397,7 @@ internal sealed partial class FlightSession(
         var objects = systems.Load(destination.System.Id);
         CancelSelfDestruct();
         CancelGateCloak();
+        EndUndockProtection(publish: false);
         PilotNavigationRevision++;
         _travel.BeginGate(
             new(entrance, destination.Exit, destination.System, objects, travel),
@@ -1437,7 +1447,11 @@ internal sealed partial class FlightSession(
         {
             try
             {
-                if (jump.Bridge is { } bridge)
+                if (jump.Shipcaster is { } shipcaster)
+                {
+                    position = shipcaster.Travel.Transfer(Pilot.PilotId, Pilot.ShipId, shipcaster.Transit).Position!;
+                }
+                else if (jump.Bridge is { } bridge)
                 {
                     position = bridge.Transfer(Pilot.PilotId, Pilot.ShipId, jump.SourceId, jump.Exit.Id).Position!;
                 }
@@ -1465,7 +1479,12 @@ internal sealed partial class FlightSession(
             Scene.RefreshAnomalies(SceneContext, [jump.Exit]);
         }
         Pilot = Pilot with { Position = position, CurrentSystem = jump.System };
-        _travel.CompleteGate(jump.Exit.Id, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc(), jump.Wormhole is not null);
+        _travel.CompleteGate(
+            jump.Exit.Id,
+            clock.GetUtcNow().UtcDateTime.ToFileTimeUtc(),
+            jump.Wormhole is not null,
+            jump.Shipcaster is not null
+        );
         return true;
     }
 
@@ -1488,7 +1507,13 @@ internal sealed partial class FlightSession(
         return destination == requested ? complexes?.Redirect(Pilot.SystemId, requested, now) ?? requested : destination;
     }
 
-    private PilotCallResult StartWarp(long target, double range, SpacePosition? coordinates = null, bool accelerationGate = false)
+    private PilotCallResult StartWarp(
+        long target,
+        double range,
+        SpacePosition? coordinates = null,
+        bool accelerationGate = false,
+        IReadOnlyList<StaticSpaceObject>? landingObstacles = null
+    )
     {
         if (AbyssalRules.IsSystem(Pilot.SystemId))
         {
@@ -1517,8 +1542,8 @@ internal sealed partial class FlightSession(
         }
         if (
             interdiction is not null
-            && Pilot.Position is { } origin
-            && interdiction.Resolve(Pilot.ShipId, Pilot.SystemId, origin, origin, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc()).Blocked
+            && Pilot.Position is { } source
+            && interdiction.Resolve(Pilot.ShipId, Pilot.SystemId, source, source, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc()).Blocked
         )
         {
             return new PilotCallResult.Failure("Your ship is inside a warp disruption bubble.");
@@ -1532,29 +1557,45 @@ internal sealed partial class FlightSession(
         {
             body = new(hub.Id, hub.TypeId, hub.GroupId, hub.CategoryId, hub.CorporationId, hub.Position, hub.Radius);
         }
-        if (body is null && coordinates is null)
+        if (!InBallpark || Pilot.Position is not { } origin || body is null && coordinates is null)
         {
             return PilotCallResult.Unsupported;
         }
-        if (!accelerationGate && (missions is not null || dedComplexes is not null || complexes is not null))
+        var anchor = coordinates ?? CelestialWarpPoint.Resolve(body!, origin);
+        if (!double.IsFinite(anchor.X) || !double.IsFinite(anchor.Y) || !double.IsFinite(anchor.Z))
         {
+            return PilotCallResult.Unsupported;
+        }
+        float radius = Pilot.Flight.ShipRadius;
+        SpacePosition? landing = null;
+        if (!accelerationGate)
+        {
+            // Duplicate active orders return before this point, so one accepted order samples one endpoint.
+            var offset = WarpCourse.SampleLandingOffset(Random.Shared);
             try
             {
-                var requested = coordinates ?? CelestialWarpPoint.Resolve(body!, Pilot.Position!);
-                var destination = DeadspaceDestination(requested);
-                if (destination == requested)
+                landing = WarpCourse.NominalLandingPoint(radius, origin, anchor, range) + offset;
+                if (landingObstacles is not null)
                 {
-                    var landing = WarpCourse.LandingPoint(Pilot.ShipId, Pilot.Flight.ShipRadius, Pilot.Position!, requested, range);
+                    landing = SiteWarpInRules.ResolveLanding(radius, origin, landing, landingObstacles);
+                }
+                else if (coordinates is null && body is { Solid: true })
+                {
+                    landing = SiteWarpInRules.ResolveLanding(radius, origin, landing, [body]);
+                }
+                var destination = DeadspaceDestination(anchor);
+                if (destination == anchor)
+                {
                     var checkedLanding = DeadspaceDestination(landing);
                     if (checkedLanding != landing)
                     {
                         destination = checkedLanding;
                     }
                 }
-                if (destination != requested)
+                if (destination != anchor)
                 {
-                    coordinates = destination;
-                    range = 0;
+                    anchor = destination;
+                    landing = WarpCourse.NominalLandingPoint(radius, origin, anchor, 0) + offset;
                 }
             }
             catch (InvalidDataException error)
@@ -1563,14 +1604,7 @@ internal sealed partial class FlightSession(
             }
         }
         var navigation = _navigation.Copy();
-        if (
-            !InBallpark
-            || !(
-                coordinates is { } point
-                    ? navigation.StartWarpPoint(Pilot.ShipId, Pilot.Flight, Pilot.Position!, point, target, range, _simulatedStamp)
-                    : navigation.StartWarp(Pilot.ShipId, Pilot.Flight, Pilot.Position!, body!, range, _simulatedStamp)
-            )
-        )
+        if (!navigation.StartWarpPoint(Pilot.ShipId, Pilot.Flight, origin, anchor, target, range, _simulatedStamp, landing))
         {
             return PilotCallResult.Unsupported;
         }
@@ -1648,6 +1682,10 @@ internal sealed partial class FlightSession(
                 if (command is not FlightCommand.RefreshState && result is PilotCallResult.Success)
                 {
                     CancelGateCloak();
+                    if (command is not (FlightCommand.Undock or FlightCommand.Stop))
+                    {
+                        EndUndockProtection(publish: false);
+                    }
                 }
                 if (!automatic && command is not FlightCommand.RefreshState && result is PilotCallResult.Success)
                 {
@@ -1703,10 +1741,11 @@ internal sealed partial class FlightSession(
         if (command is FlightCommand.Undock undock && Pilot.Position is null && undock.ShipId == Pilot.ShipId)
         {
             _simulatedStamp = Stamp;
-            var launch = StationUndocking.Launch(Pilot.ShipId, Pilot.Home, Pilot.Flight);
+            var launch = StationUndocking.Launch(Pilot, Random.Shared);
             SetPosition(launch.Position);
             _navigation.SetHeading(launch.Direction.X, launch.Direction.Y, launch.Direction.Z);
             _navigation.SetVelocity(launch.Velocity);
+            BeginUndockProtection();
             return PilotCallResult.None;
         }
         if (command is FlightCommand.RefreshState && Pilot.InStructure)
@@ -1782,7 +1821,7 @@ internal sealed partial class FlightSession(
             case FlightCommand.WarpTo warp:
                 return StartWarp(warp.TargetId, warp.Range);
             case FlightCommand.WarpToPoint point:
-                return StartWarp(point.OrderId, point.Range, point.Position);
+                return StartWarp(point.OrderId, point.Range, point.Position, landingObstacles: point.LandingObstacles);
             case FlightCommand.RefreshState:
                 Snapshot();
                 return PilotCallResult.None;

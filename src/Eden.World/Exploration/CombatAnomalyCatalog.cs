@@ -133,24 +133,26 @@ internal static class CombatAnomalyCatalog
                     && o.Source.ObjectID != dungeon.EntryObjectID
                     && o.Type.GroupId != InvisibleBeaconGroup
                 )
-                .Select(o => new StaticSpaceObject(
-                    o.Source.ObjectID!.Value,
-                    o.Type!.Id,
-                    o.Type.GroupId,
-                    o.Type.CategoryId,
-                    corporation,
-                    Position(o.Source.Position!) - origin,
-                    DungeonObjectGeometry.Radius(
+                .Select(o =>
+                    new StaticSpaceObject(
+                        o.Source.ObjectID!.Value,
+                        o.Type!.Id,
+                        o.Type.GroupId,
                         o.Type.CategoryId,
-                        o.Type.Radius,
-                        o.Source.Radius,
-                        catalog.Read(CatalogData.Client.Types, (long)o.Type.Id)?.Volume ?? 0
+                        corporation,
+                        Position(o.Source.Position!) - origin,
+                        DungeonObjectGeometry.Radius(
+                            o.Type.CategoryId,
+                            o.Type.Radius,
+                            o.Source.Radius,
+                            catalog.Read(CatalogData.Client.Types, (long)o.Type.Id)?.Volume ?? 0
+                        )
                     )
+                    {
+                        IsGlobal = false,
+                        Solid = DungeonObjectGeometry.IsSolid(o.Type.GroupId),
+                    }.BindDungeon(catalog, o.Source)
                 )
-                {
-                    IsGlobal = false,
-                    Solid = DungeonObjectGeometry.IsSolid(o.Type.GroupId),
-                })
                 .ToImmutableArray();
             definitions.Add(
                 new(

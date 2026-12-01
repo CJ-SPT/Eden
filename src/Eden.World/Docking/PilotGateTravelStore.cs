@@ -1,6 +1,8 @@
+using Eden.Data.Catalog;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Flight;
+using Eden.Gameplay.Inventory;
 using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
 using Eden.World.Combat;
@@ -88,13 +90,24 @@ internal sealed partial class PilotGateTravelStore(WorldDatabase database, Sqlit
             throw new InvalidDataException("Use the active ship at a connected stargate within activation range.");
         }
         CrimewatchPersistence.CheckTravel(world, catalog, pilot, CrimewatchTravel.Jump, now, gate.DestinationSystemId);
-        var arrival = GateTravelRules.Arrival(
-            shipId,
-            new(exit.X, exit.Y, exit.Z),
-            exit.Radius ?? catalog.RequireItem(exit.TypeId).Radius ?? 0,
-            radius
-        );
+        var arrival = Arrival(catalog, exit, radius);
         SqliteWorld.SetPosition(world, catalog, shipId, arrival, gate.DestinationSystemId, now);
         return new(pilot.AccountId, arrival, SystemObjects.FindSystem(catalog, gate.DestinationSystemId));
+    }
+
+    private static SpacePosition Arrival(CatalogDbContext catalog, CatalogCelestialDefinition exit, double shipRadius)
+    {
+        var gate =
+            SystemObjects.Geometry(catalog, exit.SolarSystemId).FirstOrDefault(body => body.Id == exit.Id)
+            ?? new StaticSpaceObject(
+                exit.Id,
+                exit.TypeId,
+                exit.GroupId,
+                (int)InventoryCategory.Celestial,
+                1,
+                new(exit.X, exit.Y, exit.Z),
+                (float)(exit.Radius ?? catalog.RequireItem(exit.TypeId).Radius ?? 0)
+            );
+        return GateTravelRules.PilotArrival(gate, shipRadius, Random.Shared);
     }
 }

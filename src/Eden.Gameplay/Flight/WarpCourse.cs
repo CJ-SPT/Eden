@@ -7,10 +7,25 @@ public sealed class WarpCourse
     private const double EvenShipLandingOffset = 1500;
     private const double OddShipLandingOffset = 500;
 
+    // Build 3662168 eve/common/lib/appConst.pyj, warpJitterRadius.
+    public const double LandingVariance = 2500;
+
     public static SpacePosition LandingPoint(long shipId, float shipRadius, SpacePosition origin, SpacePosition anchor, double range)
     {
-        double standOff = range + shipRadius + (shipId % 2 == 0 ? EvenShipLandingOffset : OddShipLandingOffset);
-        return anchor - (anchor - origin).Unit * standOff;
+        double lane = shipId % 2 == 0 ? EvenShipLandingOffset : OddShipLandingOffset;
+        return NominalLandingPoint(shipRadius, origin, anchor, range + lane);
+    }
+
+    public static SpacePosition NominalLandingPoint(float shipRadius, SpacePosition origin, SpacePosition anchor, double range) =>
+        anchor - (anchor - origin).Unit * (range + shipRadius);
+
+    public static SpacePosition SampleLandingOffset(Random random)
+    {
+        double height = 2 * random.NextDouble() - 1;
+        double angle = Math.Tau * random.NextDouble();
+        double distance = LandingVariance * Math.Cbrt(random.NextDouble());
+        double ring = Math.Sqrt(1 - height * height);
+        return new(distance * ring * Math.Cos(angle), distance * height, distance * ring * Math.Sin(angle));
     }
 
     private readonly SpacePosition _origin;

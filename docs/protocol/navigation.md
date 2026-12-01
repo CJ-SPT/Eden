@@ -59,7 +59,9 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Map home station row](#map-home-station-row)
 - [Native map startup](#native-map-startup)
 - [Catalog station directory](#catalog-station-directory)
+- [Player warp and undock variance](#player-warp-and-undock-variance)
 - [Station exit lanes and collision response](#station-exit-lanes-and-collision-response)
+- [Stargate and fixed scenery collision geometry](#stargate-and-fixed-scenery-collision-geometry)
 - [Personal bookmarks and saved-location warp](#personal-bookmarks-and-saved-location-warp)
 - [Bookmark approach](#bookmark-approach)
 - [Bookmark warp personal fleet flag](#bookmark-warp-personal-fleet-flag)
@@ -1532,6 +1534,45 @@ References: unchanged build-3662168 archive hash and Carbon Blue revision record
 
 **Optional maintainer checks.** Inspect information for a remote station and check station/service map filters. Native rendering and interactions remain unverified.
 
+## Player warp and undock variance
+
+Each newly accepted player warp samples a point within **2,500 m** of its nominal landing. The exit envelope applies to the requested
+range from the nominal warp-in point in every direction. The command checks the sampled course against site geometry and interdiction,
+and uses the resulting endpoint for capacitor payment and Destiny observers. Site clearance can move an obstructed sample back along
+the approach ray. Retries of an active order keep its original landing and capacitor payment. Authored acceleration-gate arrivals
+and deterministic autonomous route replays keep their dedicated placement rules. The three-minute forced-entry rule still applies to
+continuous pre-warp alignment. The native negative alignment stamp begins at -1 and the timeout compares its magnitude with 180.
+[CCP system warp](https://support.eveonline.com/hc/en-us/articles/115004925685-System-Travel-Warping) ·
+[CCP ship bumping](https://support.eveonline.com/hc/en-us/articles/360021692219-Ship-Bumping) ·
+[Carbon alignment](https://github.com/carbonengine/destiny/blob/27ee40b38a563d29054b32f64c3ebc87fabaec1f/src/Ball.cpp#L1898-L1920)
+
+Each undock samples a catalog exit of the ship's class, with all exits eligible when the class has no dedicated locator. The launch
+position uses the selected locator and its collision clearance. The launch heading independently applies yaw, pitch and roll sampled
+within **0.25 radians** per axis. The owner receives `OnInvulunOnUndockingUpdated(shipID, endsAt, duration)` with a **30-second**
+FILETIME deadline. Other ships cannot acquire a lock on it during that window. Movement, an accepted target lock or module activation
+ends the protection early and sends `OnInvulnCancelled(shipID)`. Stop and rejected commands preserve it. This timer protects from
+new locks while the ship remains visible in space. [Advanced piloting](https://wiki.eveuniversity.org/Advanced_piloting_techniques)
+
+Build **3662168** `eve/common/lib/appConst.pyj` supplies `warpJitterRadius`, `ballparkCommon/docking.pyj` supplies the category,
+locator, heading and velocity rules, and `crimewatchTimers.pyj` consumes the timer notifications. The original `code.ccp` SHA-256 is
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. EVE.js **261108.1** was consulted for the warp envelope
+(`space/destiny/simulation/warpJitter.js`, SHA-256 prefix `a36935a1861d`) and notification shape (`space/transitions.js`,
+`89ae36918b01`). The pinned client establishes the warp radius and consumes the chosen endpoint. Eden samples the volume uniformly.
+
+**Automated validation** — The exact `PilotWarpSamplesTheNativeExitEnvelopeOncePerAcceptedOrder` and
+`UndockingPublishesNativeLockProtectionUntilExpiryOrAMovementOrder` filters passed three cases in 23 seconds of test execution.
+`PilotUndocksResampleCompatibleLocatorsAndHeading` passed its exact filter and exercised category preference and fallback.
+The affected test classes passed **306 cases** in 174.23 seconds after a 14.96-second build with zero warnings or errors.
+Coverage includes flight sessions, station undocking, autopilot, anomaly arrivals, site clearance, survey and combat probes,
+moon mining, warp capacitor, bookmarks, mission gates and layouts, structure control, targeting, interdiction, and safe logoff.
+A final exact recheck of mission redirection, rotated structures, native targeting, blocked alignment, and moon surveys passed
+**11 cases** in 38.40 seconds after a 24.28-second build with zero warnings or errors.
+
+**Live acceptance** — Not performed; agent client testing is disabled.
+
+**Optional maintainer checks** — Undock beside a second pilot, press Stop, and check whether the second pilot can target the ship
+before and after the timer expires. Repeat a warp from the same starting point and inspect the two landing positions.
+
 ## Station exit lanes and collision response
 
 The maintainer reported immediate station obstruction and an incorrect undock spawn at **Amsen VI - AIR Laboratories** (station **60015159**, type **59956**, graphic **25047**, graphic-location **2063**). Eden had placed every hull at a fixed +X offset from the station center with zero initial velocity. Its rigid-body contact response then zeroed velocity, cleared the course, and broadcast Stop and motion resets. Even a glancing contact could strand a ship until another command.
@@ -1551,6 +1592,47 @@ Reference: staged `E:/EdenDev/3662168/tq/code.ccp` SHA-256 **37FB2AF4FA0EC5C8FA3
 **Live acceptance.** Not performed; agent client testing is disabled.
 
 **Optional maintainer checks.** After rebuilding/restarting the server, undock at Amsen VI - AIR Laboratories and inspect the lane and initial motion. Turn and warp toward a destination behind the station, then approach and redock. Check glancing station contact and observer movement with a second pilot. Exact visible port placement, native rendering, input and gameplay feel remain unverified.
+
+## Stargate and fixed scenery collision geometry
+
+Stargates and operational acceleration gates retain their activation ranges. Ships can pass through openings in matching
+gate and scenery hull profiles and bump against their solid surfaces. The same rigid collision children drive server
+movement and native Destiny prediction. Authored yaw, pitch and roll position fixed scenery and special stargates.
+Ordinary stargates face the connected system when the catalog supplies both centers. Acceleration gates orient their
+colliders along the launch direction sent in the native `dunDirection` field.
+
+Each successful player stargate transfer samples a fresh position at 12 km of surface clearance. When orientation is
+available, Eden uses the 45° spherical-cap placement from the EVE.js gate transition reference. The same rotated hull
+clears an intersected exit path before publishing the arrival and gate cloak. This angle is an Eden implementation
+choice based on EVE.js `server/src/space/transitions.js` (SHA-256
+`89AE36918B01F9A2AC4C678D9F0354B9CF58AC5D5C4068715052742758824769`).
+[EVE University stargate ranges](https://wiki.eveuniversity.org/Stargates)
+
+Rotated instances share the type's local spatial index. Collision queries transform the swept path into model axes,
+and the rigid Destiny stream transforms the same primitive endpoints back into world axes. The resident site projections
+bind these profiles for missions, anomalies, DED complexes, Incursions, militia sites, Ghost Sites and Sleeper sites.
+Missing or changed model metadata retains the corresponding spherical or non-solid fallback. The imported visible-hull
+envelopes approximate the private physical geometry. Moving hulls retain Destiny's spherical contacts.
+
+The all-static bake contains **1,951 type bindings** backed by **660 model profiles**, including all **32 stargate** and
+**21 acceleration-gate** types in the pinned catalog. The manifest names **57** types that retain their fallbacks and
+records the checksum of the **4,067,965-byte** embedded payload. The installed map uses 29 of the covered stargate types.
+A second export reproduced the payload and manifest byte-for-byte.
+
+The pinned 3662168 archive SHA-256 is `37FB2AF4FA0EC5C8FA320F34CD28C8B7DBF4917418336B38CBA20A7860DB0368`.
+Static inspection verified `stargate.LoadModel`, `warpgate.Assemble`, `spaceMgr.GetTypeData` and
+`SpaceObject.SetStaticRotation` and `AlignToDirection`. The staged `carbon.json` pins Destiny `27ee40b`.
+EVE.js `server/src/space/stargateOrientation.js` corroborates the neighboring-system fallback (SHA-256
+`C02FB827AADAC737DB973A8CD05EF7F7A1EC7317B61530CEFE72C88739466311`). The generated manifest records the pinned graphics,
+model checksums and primitive counts.
+[Client setup](../development-client.md#exporting-station-and-structure-geometry) ·
+[Collision provenance](static-collision-3662168.json) ·
+[Carbon rigid children](https://github.com/carbonengine/destiny/blob/114e89fa584f0e1a81eb0a679aabf41af8870072/src/Ball.cpp) ·
+[EVE University warp geometry](https://wiki.eveuniversity.org/Warp_mechanics) · [CCP acceleration gates](https://support.eveonline.com/hc/en-us/articles/203269731-Locked-Acceleration-Gates)
+
+**Automated validation.** The exact catalog and embedded-profile checks passed both cases with the full baked payload.
+They cover linked and authored orientations, unchanged gate activation distances, shared mesh indexes, and native
+rigid children for all 660 profiles. The exact rotated-capsule and player arrival checks also passed.
 
 ## Personal bookmarks and saved-location warp
 

@@ -5,6 +5,25 @@ namespace Eden.Protocol.Tests.Flight;
 public sealed class GateTravelRulesTests
 {
     [Fact]
+    public void RepeatedPlayerJumpsResampleTheArrivalFacingTheExitGate()
+    {
+        StaticSpaceObject gate = new(1, 16, 10, 2, 1, new(1000, 2000, 3000), 3500) { Rotation = SpaceRotation.FromDegrees(90, 0, 0) };
+        const double shipRadius = 100;
+        Random seeded = new(42);
+        var points = Enumerable.Range(0, 32).Select(_ => GateTravelRules.PilotArrival(gate, shipRadius, seeded)).ToArray();
+        Assert.Equal(points.Length, points.Distinct().Count());
+        Assert.All(
+            points,
+            point =>
+            {
+                var offset = point - gate.Position;
+                Assert.InRange(offset.Length - gate.Radius - shipRadius, 11_999.999, 12_000.001);
+                Assert.InRange(offset.Unit.X, Math.Sqrt(0.5), 1);
+            }
+        );
+    }
+
+    [Fact]
     public void ArrivalsSpreadConsecutiveSameHullShipsAcrossTheGateShell()
     {
         var gate = new SpacePosition(1000, 2000, 3000);

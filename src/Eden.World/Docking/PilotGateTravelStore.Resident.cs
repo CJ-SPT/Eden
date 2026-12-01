@@ -97,12 +97,7 @@ internal sealed partial class PilotGateTravelStore
         }
         CrimewatchPersistence.CheckTravel(world, catalog, pilot, CrimewatchTravel.Jump, now, gate.DestinationSystemId);
         RequireFreeOfFocusedTackle(world, shipId, hull.GroupId, origin, now);
-        var arrival = GateTravelRules.Arrival(
-            shipId,
-            new(exit.X, exit.Y, exit.Z),
-            exit.Radius ?? catalog.RequireItem(exit.TypeId).Radius ?? 0,
-            radius
-        );
+        var arrival = Arrival(catalog, exit, radius);
         if (gate.DestinationSystemId != origin)
         {
             PilotProbeScanningStore.RecoverForTravel(world, catalog, pilotId, shipId, origin, now);

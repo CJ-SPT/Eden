@@ -43,6 +43,84 @@ public sealed class StationUndockTests
     public static IEnumerable<object[]> StationTypes() => Catalog.Stations.Select(station => new object[] { station.TypeId });
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void UndockingPublishesNativeLockProtectionUntilExpiryOrAMovementOrder(bool expire)
+    {
+        TestClock clock = new();
+        using TestWorld db = new(clock: clock);
+        var pilot = db.Store.FindPilot(1000001)!;
+        var viewer = db.Store.FindPilot(1000002)!;
+        SharedSpace space = new(clock: clock);
+        using FlightSession session = new(db.Store, pilot, clock, space, db.Objects);
+        Assert.Same(PilotCallResult.None, session.Execute(new FlightCommand.Undock(pilot.ShipId)));
+        var timer = Assert.Single(session.NotificationsBeforeFlight.OfType<UndockProtectionUpdated>());
+        Assert.Equal("OnInvulunOnUndockingUpdated", timer.Name);
+        Assert.Equal(
+            new object[] { pilot.ShipId, clock.Now + StationUndocking.ProtectionDuration, StationUndocking.ProtectionDuration },
+            timer.Arguments
+        );
+        session.Snapshot();
+        var launch = session.Pilot.Position;
+        Assert.Null(FindTarget());
+        Assert.Same(PilotCallResult.None, session.Execute(new FlightCommand.Stop()));
+        Assert.Same(PilotCallResult.Unsupported, session.Execute(new FlightCommand.Heading(0, 0, 0)));
+        Assert.Null(FindTarget());
+        Assert.Empty(session.NotificationsBeforeFlight.OfType<UndockProtectionCancelled>());
+        if (expire)
+        {
+            clock.Milliseconds = 29_999;
+            Assert.Null(FindTarget());
+            clock.Milliseconds++;
+            Assert.NotNull(FindTarget());
+            session.Checkpoint();
+        }
+        else
+        {
+            Assert.Same(PilotCallResult.None, session.Execute(new FlightCommand.Heading(1, 0, 0)));
+            Assert.NotNull(FindTarget());
+        }
+        session.Checkpoint();
+        var ended = Assert.Single(session.NotificationsBeforeFlight.OfType<UndockProtectionCancelled>());
+        Assert.Equal("OnInvulnCancelled", ended.Name);
+        Assert.Equal(new object[] { pilot.ShipId }, ended.Arguments);
+
+        ShipContact? FindTarget() => space.FindTargetablePeer(pilot.SystemId, viewer.ShipId, launch, pilot.ShipId);
+    }
+
+    [Fact]
+    public void PilotUndocksResampleCompatibleLocatorsAndHeading()
+    {
+        using TestWorld db = new();
+        var pilot = db.Store.FindPilot(1000001)!;
+        StationUndockPoint[] points =
+        [
+            new(UndockCategory.Small, new(-5000, 0, 0), new(0, 0, 1)),
+            new(UndockCategory.Small, new(5000, 0, 0), new(0, 0, 1)),
+            new(UndockCategory.Large, new(20000, 0, 0), new(0, 0, 1)),
+        ];
+        var station = pilot.Home with { Position = SpacePosition.Zero, UndockPoints = points };
+        pilot = pilot with { Home = station };
+        Random random = new(1001);
+        var launches = Enumerable.Range(0, 20).Select(_ => StationUndocking.Launch(pilot, random)).ToArray();
+        Assert.Equal(new[] { -5000d, 5000d }, launches.Select(launch => launch.Position.X).Distinct().Order());
+        Assert.Equal(launches.Length, launches.Select(launch => launch.Direction).Distinct().Count());
+        Assert.All(
+            launches,
+            launch =>
+            {
+                Assert.InRange(launch.Direction.Z, Math.Cos(0.5), 1);
+                Assert.Equal(1, launch.Direction.Length, 12);
+                Assert.Equal(launch.Direction * Math.Min(1.75 * pilot.Flight.MaxSpeed, 700), launch.Velocity);
+            }
+        );
+        var largePilot = pilot with { Ship = pilot.Ship with { GroupId = (int)HullClass.Battleship } };
+        Assert.Equal(20_000, StationUndocking.Launch(largePilot, random).Position.X);
+        var fallbackPilot = pilot with { Ship = pilot.Ship with { GroupId = (int)HullClass.Carrier } };
+        Assert.Contains(StationUndocking.Launch(fallbackPilot, random).Position.X, points.Select(point => point.Position.X));
+    }
+
+    [Theory]
     [InlineData(100, 175)]
     [InlineData(400, 700)]
     [InlineData(1000, 700)]
@@ -127,7 +205,8 @@ public sealed class StationUndockTests
         var launch = session.Pilot.Position!;
         Assert.True(session.Moving);
         Assert.InRange(session.Velocity.Length, 1.75 * pilot.Flight.MaxSpeed - 0.001, 700);
-        Assert.InRange(session.Velocity.Z / session.Velocity.Length, 0.79, 1);
+        var launches = pilot.Home.UndockPoints.Where(point => point.Category == UndockCategory.Small);
+        Assert.Contains(launches, point => session.Velocity.Unit.Dot(point.Direction) >= Math.Cos(0.75));
         session.Snapshot();
         var state = Assert.IsType<DestinyCommand.SetState>(Assert.Single(session.Updates).Command).Snapshot;
         using (BinaryReader reader = new(new MemoryStream(state.State)))
@@ -171,7 +250,7 @@ public sealed class StationUndockTests
         }
         Assert.True(enteredWarp);
         Assert.False(session.Moving);
-        Assert.InRange(session.Pilot.Position!.DistanceTo(target), pilot.Flight.ShipRadius, pilot.Flight.ShipRadius + 2000);
+        Assert.InRange(session.Pilot.Position!.DistanceTo(target), 0, pilot.Flight.ShipRadius + WarpCourse.LandingVariance + 100);
         Assert.Equal(session.Pilot.Position, WorldInitialization.Open(db.Path).FindPilot(1000001)!.Position);
         Assert.DoesNotContain(session.Updates, update => update.Command is DestinyCommand.Stop);
     }

@@ -100,7 +100,8 @@ public sealed class WarpCapacitorTests
         FlightCommand.WarpToPoint order = new(-1, target, 0);
         Assert.Same(PilotCallResult.None, live.Run(() => flight.Execute(order)));
         var change = Assert.Single(Assert.IsType<ModuleAttributesChanged>(Assert.Single(flight.NotificationsBeforeFlight)).Changes);
-        double distance = origin.DistanceTo(WarpCourse.LandingPoint(pilot.ShipId, pilot.Flight.ShipRadius, origin, target, 0));
+        var warp = Assert.Single(flight.Updates.Select(update => update.Command).OfType<DestinyCommand.WarpTo>());
+        double distance = origin.DistanceTo(new(warp.X, warp.Y, warp.Z));
         double cost =
             distance
             / WarpCapacitorRules.AstronomicalUnit

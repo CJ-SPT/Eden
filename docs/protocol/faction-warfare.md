@@ -1,5 +1,44 @@
 # Faction warfare
 
+## Empire Warzone shipcaster travel
+
+The four empire launchers are global space objects in Onnamon, Amo, Mehatoor and Intaki. Eden places them near
+Onnamon III, Amo III, the Imperial militia station in Mehatoor and Intaki IV. Each empire network starts with up to
+three prebuilt beacons in the pinned warzone roster. Eden prefers original frontlines and uses system ID order
+within each class. Hostile occupation disrupts that faction's beacon and removes it from the rotation until the
+original faction regains the system. Player construction and combat damage to the beacons belong to the Faction
+Warfare activity backlog. [CCP shipcaster overview](https://www.eveonline.com/news/view/introducing-the-interstellar-shipcaster) ·
+[Caldari placement](https://www.eveonline.com/news/view/patch-notes-version-21-04) ·
+[Gallente and Minmatar placement](https://www.eveonline.com/news/view/patch-notes-version-21-05)
+
+The three Warzone directory calls return faction IDs and `shipcaster.landingPadData.LandingPadData` objects.
+Launcher slim updates publish the current and upcoming `(target, startAt, endAt)` rows. Each target is
+`(solarSystemID, landingPadID, factionID)` with 60 seconds of availability and a 60-second charging interval.
+Landing pads publish their linked or disrupted component state. Build **3662168** `shipcasterSvc.py:19–31`
+(`bb0f2badab29`), `landingPadData.py:9–18` (`3918c12b25f2`), `shipcasterLauncher.py:166–247` (`21873e254a7b`)
+and `shipcasterConst.py:7–20` (`9257b682d2e5`) expose these shapes. EVE.js `shipcasterRuntime.js`
+(`4fc40271b4e5`) independently encodes the landing-pad constructor. [Carbon Destiny](https://github.com/carbonengine/destiny)
+
+`shipcasterTravelMgr.CmdJumpThroughShipcaster(launcherID, solarSystemID, landingPadID)` uses the active ship
+within 5 km of the launcher surface. The resident world checks effective militia, the active link window,
+the requested destination and ordinary travel restrictions. `effects.JumpShipCaster` is registered in the
+pinned `client/traveleffects` data. Eden publishes it before the delayed session change and gives the incoming
+ship arrival cloak. A request accepted before a link closes can finish after the boundary if the route and
+ship remain eligible. A lost beacon, changed ship or repeated request cannot move the ship a second time.
+
+**Automated validation.** The exact method filter passed four cases in 15.07 seconds after a 20.19-second
+build with no warnings. It selected `NativeShipcasterDirectoryRotatesAndTransfersTheEnlistedShipThroughAResidentCheckpoint`,
+`LandingPadCaptureInvalidatesAcceptedTravelOnlyWhenItsDestinationIsLost`, and the directory's empty-catalog
+case. It covered native payloads, range and faction validation, observer updates, the accepted link crossing
+its deadline and the saved arrival position. Warm launcher and directory reads used zero SQL commands,
+connections and fitting rebuilds. `WarzoneShipcasterTests`, `FactionWarzoneProtocolTests`,
+`FactionWarzoneFoundationTests`, `GateActivityProtocolTests` and `GateCloakTests` passed all 47 cases in 16 seconds.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Approach an empire shipcaster during an active link and use Jump By Shipcaster.
+Watch the source and destination from another client while the launcher's link rotates.
+
 ## Militia membership statistics and navy pursuit recovery
 
 Faction and corporation headcounts now exclude biomassed pilots while retaining their historical kills and victory points.
@@ -124,6 +163,8 @@ and an existing tether's protection. [CCP militia combat](https://support.eveonl
 and bot contest, and an interrupted capture that reopens through a checkpoint. Native presentation was not exercised.
 
 ## Theaters of War shipcaster reads — November 21, 2026
+
+This historical record predates [Empire Warzone shipcaster travel](#empire-warzone-shipcaster-travel).
 
 The empire warzone panel calls `shipCasterLandingPadMgr.GetFactionLandingPads(factionID)` and sorts the result before
 building the Interstellar Shipcaster section. It then checks faction membership in the result of

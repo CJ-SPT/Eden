@@ -156,7 +156,9 @@ internal sealed record ShipContact(
     SpacePosition? DestinationPoint = null,
     long? SelfDestructTime = null,
     bool Vacant = false,
-    long VacantOwnerId = 0
+    long VacantOwnerId = 0,
+    int? ShipcasterDestination = null,
+    long UndockProtectionUntil = 0
 )
 {
     internal static ShipContact FromVacant(VacantShipContact hull, int systemId, int stamp) =>
@@ -215,7 +217,7 @@ internal sealed class SharedSpace(
     IPilotGateCloak? gateCloaks = null,
     Eden.Gameplay.Structures.IPilotTethering? tethering = null,
     IMilitiaFlightPresence? militiaPresence = null
-) : IPilotCombatPresence, IConduitArrivalEvents, Eden.Protocol.Gateway.IShipSkinVisibility
+) : IPilotCombatPresence, IConduitArrivalEvents, ITravelFilamentSpace, Eden.Protocol.Gateway.IShipSkinVisibility
 {
     // The coordinator owns copied navigation states. Connections retain their socket and notification queue.
     private readonly ConcurrentDictionary<long, ShipContact> _ships = new();
@@ -355,14 +357,40 @@ internal sealed class SharedSpace(
 
     private readonly ConcurrentDictionary<long, Displacement> _displacements = new();
     private readonly ConcurrentDictionary<long, CapitalJump> _conduitArrivals = new();
+    private readonly ConcurrentDictionary<long, TravelFilamentArrival> _filamentArrivals = new();
 
-    internal bool HasConduitArrival(long ship) => _conduitArrivals.ContainsKey(ship);
+    internal bool HasPassengerArrival(long ship) => _conduitArrivals.ContainsKey(ship) || _filamentArrivals.ContainsKey(ship);
 
     internal CapitalJump? TakeConduitArrival(long ship) => _conduitArrivals.TryRemove(ship, out var arrival) ? arrival : null;
 
-    public void Publish(int origin, CapitalJump arrival)
+    internal TravelFilamentArrival? TakeFilamentArrival(long ship) => _filamentArrivals.TryRemove(ship, out var arrival) ? arrival : null;
+
+    public void Publish(int origin, CapitalJump arrival) => PublishArrival(origin, arrival.Pilot.ShipId, _conduitArrivals, arrival);
+
+    public void Publish(int origin, TravelFilamentArrival arrival) =>
+        PublishArrival(origin, arrival.Pilot.ShipId, _filamentArrivals, arrival);
+
+    public TravelFilamentError? Blocker(int system, long ship, bool requireOnline) =>
+        RunMotion<TravelFilamentError?>(
+            system,
+            () =>
+                _ships.GetValueOrDefault(ship) switch
+                {
+                    { Pilot.SystemId: var current, Vacant: false } contact when current == system => contact switch
+                    {
+                        { SelfDestructTime: not null } => TravelFilamentError.SelfDestructing,
+                        _ when contact.UndockProtectionUntil > Now || ArrivalProtected(contact) => TravelFilamentError.Invulnerable,
+                        { Warp: not null } or { AlignTo: not null } => TravelFilamentError.InWarp,
+                        { DepartureGate: not null } or { MicroJump: not null } => TravelFilamentError.SessionChange,
+                        _ => null,
+                    },
+                    _ => requireOnline ? TravelFilamentError.SessionChange : null,
+                },
+            nameof(Blocker)
+        );
+
+    private void PublishArrival<T>(int origin, long ship, ConcurrentDictionary<long, T> pending, T arrival)
     {
-        long ship = arrival.Pilot.ShipId;
         RunMotion(
             origin,
             () =>
@@ -371,10 +399,10 @@ internal sealed class SharedSpace(
                 if (SystemFor(ship) == origin)
                 {
                     LeaveOwned(ship);
-                    _conduitArrivals[ship] = arrival;
+                    pending[ship] = arrival;
                 }
             },
-            nameof(Publish)
+            nameof(PublishArrival)
         );
     }
 
@@ -753,7 +781,10 @@ internal sealed class SharedSpace(
     private IEnumerable<ShipContact> TargetableShips(int systemId) =>
         _ships.Values.Where(ship => ship.Pilot.SystemId == systemId && Targetable(ship));
 
-    private bool Targetable(ShipContact ship) => InTargetableFlight(ship) && !ArrivalProtected(ship) && !IsCloaked(ship.Pilot.ShipId);
+    private bool Targetable(ShipContact ship) =>
+        InTargetableFlight(ship) && !ArrivalProtected(ship) && !LockProtected(ship) && !IsCloaked(ship.Pilot.ShipId);
+
+    private bool LockProtected(ShipContact ship) => ship.UndockProtectionUntil != 0 && ship.UndockProtectionUntil > Now;
 
     private static bool InTargetableFlight(ShipContact ship) =>
         ship.Pilot.Position is not null
@@ -818,6 +849,7 @@ internal sealed class SharedSpace(
             || ship.Warp is not null
             || ship.DepartureGate is not null
             || ArrivalProtected(ship)
+            || LockProtected(ship)
             || ship.Health?.Remaining.Destroyed == true
             || IsCloaked(id)
             || origin.DistanceTo(position) > NavigationDefinitions.MaximumTargetDistance

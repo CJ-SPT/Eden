@@ -202,17 +202,7 @@ internal sealed class FlightCallHandler(
                 return new PilotCallResult.Failure("Resolve this cosmic signature to 100% before warping to it.");
             }
             double range = command is FlightCommand.WarpToScan scanWarp ? scanWarp.Range : ((FlightCommand.WarpTo)command).Range;
-            var anchor = context.Pilot.Position is { } origin
-                ? SiteWarpInRules.ResolveAnchor(
-                    context.Pilot.ShipId,
-                    context.Pilot.Flight.ShipRadius,
-                    origin,
-                    site.Position,
-                    range,
-                    site.Objects
-                )
-                : site.Position;
-            command = new FlightCommand.WarpToPoint(site.Id, anchor, range);
+            command = new FlightCommand.WarpToPoint(site.Id, site.Position, range) { LandingObstacles = site.Objects };
         }
         if (command is FlightCommand.WarpToFleetMember memberWarp)
         {
@@ -237,17 +227,7 @@ internal sealed class FlightCallHandler(
                 {
                     throw new InvalidDataException("An expedition warp is available to its owner.");
                 }
-                var anchor = context.Pilot.Position is { } origin
-                    ? SiteWarpInRules.ResolveAnchor(
-                        context.Pilot.ShipId,
-                        context.Pilot.Flight.ShipRadius,
-                        origin,
-                        site.Position,
-                        expedition.Range,
-                        site.Objects
-                    )
-                    : site.Position;
-                command = new FlightCommand.WarpToPoint(site.Id, anchor, expedition.Range);
+                command = new FlightCommand.WarpToPoint(site.Id, site.Position, expedition.Range) { LandingObstacles = site.Objects };
             }
             catch (InvalidDataException error)
             {

@@ -241,6 +241,7 @@ internal static class WorldMigration
         }
         Eden.World.Exploration.HackingSchema.Upgrade(world);
         Eden.World.Exploration.WormholeTravelSchema.Upgrade(world);
+        Eden.World.Flight.TravelFilamentSchema.Upgrade(world);
         Eden.World.Exploration.SleeperSiteSchema.Upgrade(world);
         Eden.World.Exploration.IncursionSchema.Upgrade(world, version);
         CorporationWarSchema.Upgrade(world);

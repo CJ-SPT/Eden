@@ -16,6 +16,7 @@ internal sealed partial class FlightSession
         var objects = systems.Load(destination.System.Id);
         CancelSelfDestruct();
         CancelGateCloak();
+        EndUndockProtection(publish: false);
         PilotNavigationRevision++;
         _travel.BeginGate(
             new(source, destination.Exit, destination.System, objects, Bridge: bridges),

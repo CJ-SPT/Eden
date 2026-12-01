@@ -342,7 +342,10 @@ public sealed class StructureControlTests
         Assert.Null(f.Db.Services.GetRequiredService<SharedStructureControl>().Pilot(structure.Id));
         Assert.NotNull(f.Db.Store.FindPilot(1000001)!.Position);
         Assert.Equal(Fixture.SystemId, f.Db.Store.FindPilot(1000001)!.SystemId);
-        Assert.Equal(StationUndocking.Launch(docked.ShipId, docked.Home, docked.Flight).Position, context.Pilot.Position);
+        Assert.Contains(
+            docked.Home.UndockPoints.Where(point => point.Category == StationUndocking.Category(docked.ShipGroupId)),
+            point => StationUndocking.Rotate(point, docked.Home.UndockYaw).Direction.Dot(context.Flight.Velocity.Unit) >= Math.Cos(0.75)
+        );
         Assert.True(context.Pilot.Position!.DistanceTo(structure.Position) < structure.Profile.Radius);
         Assert.False(collision.Intersects(context.Pilot.Position - structure.Position, docked.Flight.ShipRadius));
 

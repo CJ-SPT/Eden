@@ -7,21 +7,18 @@ public static class SiteWarpInRules
 
     private sealed record ObstacleInterval(double Start, double End);
 
-    public static SpacePosition ResolveAnchor(
-        long shipId,
+    public static SpacePosition ResolveLanding(
         float shipRadius,
         SpacePosition origin,
-        SpacePosition anchor,
-        double range,
+        SpacePosition landing,
         IReadOnlyList<StaticSpaceObject> objects
     )
     {
-        var direction = (origin - anchor).Unit;
+        var direction = (origin - landing).Unit;
         if (direction.Length == 0)
         {
-            return anchor;
+            return landing;
         }
-        var landing = WarpCourse.LandingPoint(shipId, shipRadius, origin, anchor, range);
         List<ObstacleInterval> intervals = [];
         foreach (var body in objects.Where(o => o.Solid && o.Radius > 0 && o.Collision is null))
         {
@@ -67,6 +64,6 @@ public static class SiteWarpInRules
         {
             throw new InvalidDataException("No clear landing point is available along the approach.");
         }
-        return offset > 0 ? anchor + direction * offset : anchor;
+        return offset > 0 ? landing + direction * offset : landing;
     }
 }

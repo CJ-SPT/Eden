@@ -148,7 +148,7 @@ internal static class MilitiaComplexCatalog
         {
             int typeId = checked((int)obj.TypeID!.Value);
             var type = catalog.RequireItem(typeId);
-            return new(
+            return new StaticSpaceObject(
                 0,
                 typeId,
                 type.GroupId,
@@ -160,7 +160,7 @@ internal static class MilitiaComplexCatalog
             {
                 IsGlobal = false,
                 Solid = type.GroupId == MissionGateRules.AccelerationGateGroup,
-            };
+            }.BindDungeon(catalog, obj);
         }
     }
 

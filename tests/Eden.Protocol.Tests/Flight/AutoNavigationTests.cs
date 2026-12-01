@@ -138,7 +138,11 @@ public sealed class AutoNavigationTests
         fixture.Advance(360);
         Assert.False(flight.Moving);
         double distance = flight.Pilot.Position!.DistanceTo(gate.Position) - gate.Radius - flight.Pilot.Flight.ShipRadius;
-        Assert.InRange(distance, landingMeters, landingMeters + 600);
+        Assert.InRange(
+            distance,
+            Math.Max(-1, landingMeters - WarpCourse.LandingVariance - 100),
+            landingMeters + WarpCourse.LandingVariance
+        );
         if (landingMeters > GateTravelRules.ActivationRange)
         {
             Assert.IsType<PilotCallResult.UnsupportedCall>(
@@ -157,7 +161,8 @@ public sealed class AutoNavigationTests
         Assert.Null(fixture.Reply("CmdWarpToStuffAutopilot", [(long)home.StationId]));
         fixture.Advance(360);
         var station = fixture.Db.Objects.Single(body => body.Id == home.StationId);
-        Assert.InRange(flight.Pilot.Position!.DistanceTo(station.Position) - station.Radius - home.Flight.ShipRadius, 15000, 15600);
+        double stationRange = flight.Pilot.Position!.DistanceTo(station.Position) - station.Radius - home.Flight.ShipRadius;
+        Assert.InRange(stationRange, 15_000 - WarpCourse.LandingVariance - 100, 15_000 + WarpCourse.LandingVariance);
         Assert.Null(fixture.Reply("CmdFollowBall", [(long)home.StationId, 0d]));
         fixture.Advance(180);
         Assert.Null(fixture.Reply("CmdDock", [(long)home.StationId, home.ShipId]));

@@ -131,14 +131,17 @@ public sealed class AnomalyWarpInTests
         using CatalogDbContext catalog = new(database.CatalogPath);
         FlightProperties hull = new(0, 500, 100_000_000, 0.1f, 100, 3);
         SpacePosition[] directions = [new(1e9, 0, 0), new(-1e9, 0, 0), new(0, 1e9, 0), new(0, -1e9, 0), new(0, 0, 1e9), new(0, 0, -1e9)];
+        Random random = new(3662168);
         foreach (var definition in CombatAnomalyCatalog.Read(catalog))
         {
             foreach (var origin in directions)
             {
                 foreach (long shipId in new long[] { 1, 2 })
                 {
-                    var anchor = SiteWarpInRules.ResolveAnchor(shipId, hull.ShipRadius, origin, SpacePosition.Zero, 0, definition.Objects);
-                    var landing = WarpCourse.LandingPoint(shipId, hull.ShipRadius, origin, anchor, 0);
+                    var sample =
+                        WarpCourse.NominalLandingPoint(hull.ShipRadius, origin, SpacePosition.Zero, 0)
+                        + WarpCourse.SampleLandingOffset(random);
+                    var landing = SiteWarpInRules.ResolveLanding(hull.ShipRadius, origin, sample, definition.Objects);
                     CollisionMotion arrival = new(shipId, hull, landing, SpacePosition.Zero, landing, SpacePosition.Zero);
                     var result = ShipCollisions.ResolveStatic(arrival, definition.Objects);
                     Assert.False(result.Bumped, $"Dungeon {definition.DungeonId} has an obstructed actual landing.");

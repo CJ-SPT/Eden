@@ -61,6 +61,22 @@ internal sealed class ModuleActivationHandler(
         Dictionary<string, object?>? keywords = null
     )
     {
+        var result = Dispatch(context, service, method, args, keywords);
+        if (method == "Activate" && result is PilotCallResult.Success)
+        {
+            context.Flight.EndUndockProtection();
+        }
+        return result;
+    }
+
+    private PilotCallResult Dispatch(
+        PilotCallContext context,
+        string service,
+        string method,
+        object?[] args,
+        Dictionary<string, object?>? keywords
+    )
+    {
         if (service != "dogmaIM" || method is not ("Activate" or "Deactivate") || args.Length < 2)
         {
             return PilotCallResult.Unsupported;

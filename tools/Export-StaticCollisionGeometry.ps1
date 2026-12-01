@@ -5,7 +5,7 @@ param(
     [string] $Resources,
     [string] $Converter,
     [ValidateRange(1, 16)][int] $Workers = 2,
-    [ValidateSet('structures', 'all-static')][string] $Scope = 'structures',
+    [ValidateSet('structures', 'all-static')][string] $Scope = 'all-static',
     [switch] $Preflight,
     [switch] $Refresh
 )

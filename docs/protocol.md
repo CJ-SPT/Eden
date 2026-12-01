@@ -26,6 +26,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 | Topic | Coverage |
 | --- | --- |
 | [Navigation and travel](protocol/navigation.md) | Maps, bookmarks, warp, stargates and ship motion. |
+| [Travel filaments](protocol/travel-filaments.md) | Fleet deployment, traces, spool-up and destination filters. |
 | [Fitting and module families](protocol/fitting.md) | Hull fitting, equipment, heat, fitting plans and Multifit. |
 | [Tech I hull expansion](protocol/hulls.md) | Hull cohorts, utility roles and historical client observations. |
 | [Drones](protocol/drones.md) | Combat, assist and guard, mining and utility drones. |
@@ -660,6 +661,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Dynamic faction warfare patrols](protocol/faction-warfare.md#dynamic-faction-warfare-patrols)
 - [Resident faction warfare capture and combat eligibility](protocol/faction-warfare.md#resident-capture-and-combat-eligibility)
 - [Theaters of War shipcaster reads, November 21, 2026](protocol/faction-warfare.md#theaters-of-war-shipcaster-reads--november-21-2026)
+- [Empire Warzone shipcaster travel](protocol/faction-warfare.md#empire-warzone-shipcaster-travel)
 - [Faction Warfare militia missions, ranks and combat statistics, November 20, 2026](protocol/faction-warfare.md#militia-missions-ranks-and-combat-statistics--november-20-2026)
 - [Faction Warfare Advantage and battlefields, November 20, 2026](protocol/faction-warfare.md#advantage-and-battlefields--november-20-2026)
 - [Faction Warfare warzone foundation, November 20, 2026](protocol/faction-warfare.md#resident-warzone-foundation--november-20-2026)
@@ -943,6 +945,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Navigation and travel
 
+- [Native travel filament deployment and fleet jump](protocol/travel-filaments.md#native-deployment-and-fleet-jump)
 - [Current vacant hull positions for movement and cloaking](protocol/navigation.md#current-vacant-hull-positions-for-movement-and-cloaking)
 - [Vacant hull collisions](protocol/navigation.md#vacant-hull-collisions)
 - [Shared bookmark move notifications](protocol/navigation.md#shared-bookmark-move-notifications)
@@ -1011,7 +1014,9 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - <a id="map-home-station-row"></a>[Map home station row](protocol/navigation.md#map-home-station-row)
 - <a id="native-map-startup"></a>[Native map startup](protocol/navigation.md#native-map-startup)
 - <a id="catalog-station-directory"></a>[Catalog station directory](protocol/navigation.md#catalog-station-directory)
+- [Player warp and undock variance](protocol/navigation.md#player-warp-and-undock-variance)
 - <a id="station-exit-lanes-and-collision-response"></a>[Station exit lanes and collision response](protocol/navigation.md#station-exit-lanes-and-collision-response)
+- [Stargate and fixed scenery collision geometry](protocol/navigation.md#stargate-and-fixed-scenery-collision-geometry)
 - <a id="personal-bookmarks-and-saved-location-warp"></a>[Personal bookmarks and saved-location warp](protocol/navigation.md#personal-bookmarks-and-saved-location-warp)
 - <a id="bookmark-warp-personal-fleet-flag"></a>[Bookmark warp personal fleet flag](protocol/navigation.md#bookmark-warp-personal-fleet-flag)
 - <a id="within-system-warp-and-braking-november-2-2026"></a>[Within-system warp and braking, November 2, 2026](protocol/navigation.md#within-system-warp-and-braking-november-2-2026)

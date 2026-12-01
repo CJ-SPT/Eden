@@ -37,6 +37,7 @@ public enum CombatProbeGroup
     Drone = 6,
     Npc = 10,
     Deployable = 12,
+    FilamentTrace = 14,
 }
 
 public sealed record CombatProbeContact(

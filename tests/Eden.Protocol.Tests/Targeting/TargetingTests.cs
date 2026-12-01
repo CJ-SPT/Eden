@@ -84,7 +84,7 @@ public sealed class TargetingTests
     {
         public TestWorld Db { get; } = new(liveWorld: true);
         public Clock Clock { get; } = new();
-        public SharedSpace Space { get; } = new();
+        public SharedSpace Space { get; }
         public SharedTargetLocks Locks { get; } = new();
         public IPilotFitting Fitting { get; }
         public IReadOnlyList<StaticSpaceObject> Objects { get; }
@@ -92,6 +92,7 @@ public sealed class TargetingTests
 
         public Fixture()
         {
+            Space = new(clock: Clock);
             using (CatalogDbContext catalog = new(new WorldDatabase(Db.Path).CatalogPath, writable: true))
             {
                 catalog.Database.ExecuteSqlRaw(
@@ -130,7 +131,11 @@ public sealed class TargetingTests
                 .ToArray();
         }
 
-        public (PilotCallContext Context, TargetingHandler Handler) Client(long account, bool undock = true)
+        public (PilotCallContext Context, TargetingHandler Handler) Client(
+            long account,
+            bool undock = true,
+            bool keepUndockProtection = false
+        )
         {
             var pilot = Db.Store.FindPilot(account)!;
             PilotCallContext context = new(
@@ -145,8 +150,13 @@ public sealed class TargetingTests
             if (undock)
             {
                 context.Flight.CallWire("ship", "Undock", [pilot.ShipId]);
-                context.Flight.CallWire("beyonce", "CmdStop", []);
                 context.Flight.Snapshot();
+                if (!keepUndockProtection)
+                {
+                    Assert.Same(PilotCallResult.None, context.Flight.Execute(new FlightCommand.Speed(0)));
+                }
+                context.Flight.CallWire("beyonce", "CmdStop", []);
+                context.Flight.NotificationsBeforeFlight.Clear();
             }
             TargetingHandler handler = new(Clock, Fitting, Locks);
             _clients.Add((context, handler));
@@ -162,6 +172,20 @@ public sealed class TargetingTests
             }
             Db.Dispose();
         }
+    }
+
+    [Fact]
+    public void NativeTargetLockRefusesAnUndockingPeerUntilAnAcceptedMovementOrder()
+    {
+        using Fixture fixture = new();
+        var (viewer, targeting) = fixture.Client(1000001);
+        var (undocking, _) = fixture.Client(1000002, keepUndockProtection: true);
+        long target = undocking.Pilot.ShipId;
+        Assert.Equal("TargetCantValidate", Assert.IsType<PilotCallResult.NamedFailure>(Lock()).Name);
+        Assert.Same(PilotCallResult.None, undocking.Flight.Execute(new FlightCommand.Heading(1, 0, 0)));
+        Assert.IsType<TargetLockReply>(Assert.IsType<PilotCallResult.Success>(Lock()).Reply);
+
+        PilotCallResult Lock() => targeting.Call(viewer, "dogmaIM", "AddTarget", [target]);
     }
 
     [Fact]

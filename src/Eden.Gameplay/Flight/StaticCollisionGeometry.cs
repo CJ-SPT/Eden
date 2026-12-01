@@ -60,13 +60,14 @@ public sealed class StaticCollisionGeometry : IEquatable<StaticCollisionGeometry
     private readonly Node[] _nodes;
     private int _nextNode;
     private readonly StaticCollisionGeometry _origin;
-    private readonly double _yaw;
-    private readonly object _rotationGate = new();
-    private readonly Dictionary<double, WeakReference<StaticCollisionGeometry>> _rotations = [];
+    private readonly SpaceRotation _rotation;
+    private readonly CollisionRotation? _transform;
+    private readonly Dictionary<SpaceRotation, WeakReference<StaticCollisionGeometry>>? _rotations;
 
     public StaticCollisionGeometry(IReadOnlyList<StaticCollisionPrimitive> primitives)
     {
         _origin = this;
+        _rotations = [];
         if (primitives.Count is 0 or > ushort.MaxValue)
         {
             throw new ArgumentException("A native compound collider requires between one and 65,535 primitives.", nameof(primitives));
@@ -92,21 +93,18 @@ public sealed class StaticCollisionGeometry : IEquatable<StaticCollisionGeometry
         Build(0, _primitives.Length);
     }
 
-    private StaticCollisionGeometry(StaticCollisionGeometry origin, double yaw)
-        : this(
-            origin
-                ._primitives.Select(primitive =>
-                    primitive with
-                    {
-                        Start = primitive.Start.RotateYaw(yaw),
-                        End = primitive.End.RotateYaw(yaw),
-                    }
-                )
-                .ToArray()
-        )
+    private StaticCollisionGeometry(StaticCollisionGeometry origin, SpaceRotation rotation)
     {
         _origin = origin;
-        _yaw = yaw;
+        _rotation = rotation;
+        _transform = rotation.ToCollisionRotation();
+        _primitives = origin._primitives;
+        _entries = origin._entries;
+        _nodes = origin._nodes;
+        Primitives = origin.Primitives;
+        Spheres = origin.Spheres;
+        Capsules = origin.Capsules;
+        BoundingRadius = origin.BoundingRadius;
     }
 
     public IReadOnlyList<StaticCollisionPrimitive> Primitives { get; }
@@ -114,65 +112,107 @@ public sealed class StaticCollisionGeometry : IEquatable<StaticCollisionGeometry
     public IReadOnlyList<StaticCollisionPrimitive> Capsules { get; }
     public double BoundingRadius { get; }
 
-    public StaticCollisionGeometry Rotate(double yaw)
+    public StaticCollisionGeometry Rotate(double yaw) => Orient(_rotation with { Yaw = _rotation.Yaw + yaw });
+
+    public StaticCollisionGeometry Orient(SpaceRotation rotation)
     {
-        double angle = _yaw + yaw;
-        if (!double.IsFinite(angle))
+        if (!double.IsFinite(rotation.Yaw) || !double.IsFinite(rotation.Pitch) || !double.IsFinite(rotation.Roll))
         {
-            throw new ArgumentOutOfRangeException(nameof(yaw));
+            throw new ArgumentOutOfRangeException(nameof(rotation));
         }
-        if (angle == 0)
+        if (rotation == default)
         {
             return _origin;
         }
-        lock (_origin._rotationGate)
+        var cache = _origin._rotations!;
+        lock (cache)
         {
-            if (_origin._rotations.TryGetValue(angle, out var cached) && cached.TryGetTarget(out var existing))
+            if (cache.TryGetValue(rotation, out var cached) && cached.TryGetTarget(out var existing))
             {
                 return existing;
             }
-            var rotated = new StaticCollisionGeometry(_origin, angle);
-            if (_origin._rotations.Count >= RotationCacheLimit)
+            var rotated = new StaticCollisionGeometry(_origin, rotation);
+            if (cache.Count >= RotationCacheLimit)
             {
-                foreach (
-                    double expired in _origin._rotations.Where(pair => !pair.Value.TryGetTarget(out _)).Select(pair => pair.Key).ToArray()
-                )
+                foreach (var expired in cache.Where(pair => !pair.Value.TryGetTarget(out _)).Select(pair => pair.Key).ToArray())
                 {
-                    _origin._rotations.Remove(expired);
+                    cache.Remove(expired);
                 }
-                if (_origin._rotations.Count >= RotationCacheLimit)
+                if (cache.Count >= RotationCacheLimit)
                 {
-                    _origin._rotations.Remove(_origin._rotations.Keys.First());
+                    cache.Remove(cache.Keys.First());
                 }
             }
-            _origin._rotations[angle] = new(rotated);
+            cache[rotation] = new(rotated);
             return rotated;
         }
     }
 
     public bool Equals(StaticCollisionGeometry? other) =>
-        other is not null && ReferenceEquals(_origin, other._origin) && _yaw.Equals(other._yaw);
+        other is not null && ReferenceEquals(_origin, other._origin) && _rotation == other._rotation;
 
     public override bool Equals(object? obj) => obj is StaticCollisionGeometry other && Equals(other);
 
-    public override int GetHashCode() => HashCode.Combine(RuntimeHelpers.GetHashCode(_origin), _yaw);
+    public override int GetHashCode() => HashCode.Combine(RuntimeHelpers.GetHashCode(_origin), _rotation);
 
-    public void Find(SpacePosition start, SpacePosition end, double radius, List<int> candidates)
+    // Destiny children are relative to the rigid parent in world axes. The index stores mesh-local points.
+    public SpacePosition OrientPoint(SpacePosition point) => _transform?.ToWorld(point) ?? point;
+
+    private SpacePosition LocalPoint(SpacePosition point) => _transform?.ToLocal(point) ?? point;
+
+    public void Find(SpacePosition start, SpacePosition end, double radius, List<int> candidates) =>
+        FindLocal(LocalPoint(start), LocalPoint(end), radius, candidates);
+
+    private void FindLocal(SpacePosition start, SpacePosition end, double radius, List<int> candidates)
     {
         candidates.Clear();
         Collect(0, Bounds.Around(start, end, MathF.BitIncrement((float)radius)), candidates);
         candidates.Sort();
     }
 
-    public bool Intersects(SpacePosition point, double radius, bool includeBoundary = true) =>
-        Intersects(0, Bounds.Around(point, point, radius), point, radius, includeBoundary);
+    public bool Intersects(SpacePosition point, double radius, bool includeBoundary = true)
+    {
+        point = LocalPoint(point);
+        return Intersects(0, Bounds.Around(point, point, radius), point, radius, includeBoundary);
+    }
+
+    internal (SpacePosition Centre, float Radius)? Sweep(SpacePosition start, SpacePosition end, float radius, List<int> candidates)
+    {
+        start = LocalPoint(start);
+        end = LocalPoint(end);
+        FindLocal(start, end, radius, candidates);
+        StaticCollisionImpact? first = null;
+        float chosenRadius = 0;
+        double deepest = double.NegativeInfinity;
+        foreach (int index in candidates)
+        {
+            var primitive = _primitives[index];
+            var impact = primitive.Sweep(start, end, radius);
+            if (impact is null || first is not null && impact.Time > first.Time)
+            {
+                continue;
+            }
+            double depth = primitive.Radius + radius - start.DistanceTo(impact.Centre);
+            if (first is not null && impact.Time == first.Time && (impact.Time != 0 || depth <= deepest))
+            {
+                continue;
+            }
+            first = impact;
+            chosenRadius = primitive.Radius;
+            deepest = depth;
+        }
+        return first is null ? null : (OrientPoint(first.Centre), chosenRadius);
+    }
 
     public SpacePosition Unstick(SpacePosition point, double radius)
     {
+        var original = point;
+        var local = LocalPoint(point);
+        point = local;
         List<int> candidates = [];
         for (int pass = 0; pass < MaximumClearancePasses; pass++)
         {
-            Find(point, point, radius, candidates);
+            FindLocal(point, point, radius, candidates);
             bool moved = false;
             foreach (int index in candidates)
             {
@@ -191,19 +231,23 @@ public sealed class StaticCollisionGeometry : IEquatable<StaticCollisionGeometry
             }
             if (!moved)
             {
-                return point;
+                return point == local ? original : OrientPoint(point);
             }
         }
         // Severely embedded legacy positions can intersect many touching surface primitives.
-        return (point.Length > 0 ? point.Unit : new SpacePosition(1, 0, 0)) * (BoundingRadius + radius + Clearance);
+        return OrientPoint((point.Length > 0 ? point.Unit : new SpacePosition(1, 0, 0)) * (BoundingRadius + radius + Clearance));
     }
 
     public SpacePosition ClearAlongRay(SpacePosition point, SpacePosition direction, double radius)
     {
+        var original = point;
+        var local = LocalPoint(point);
+        point = local;
+        direction = LocalPoint(direction);
         List<int> candidates = [];
         for (int pass = 0; pass < MaximumClearancePasses; pass++)
         {
-            Find(point, point, radius, candidates);
+            FindLocal(point, point, radius, candidates);
             double distance = 0;
             foreach (int index in candidates)
             {
@@ -215,7 +259,7 @@ public sealed class StaticCollisionGeometry : IEquatable<StaticCollisionGeometry
             }
             if (distance == 0)
             {
-                return point;
+                return point == local ? original : OrientPoint(point);
             }
             point += direction * distance;
         }

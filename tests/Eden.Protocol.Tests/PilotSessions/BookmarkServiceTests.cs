@@ -236,7 +236,8 @@ public sealed partial class BookmarkServiceTests
         var anchor = staticLocation
             ? CelestialWarpPoint.Resolve(fixture.Db.Objects.Single(body => body.Id == 60003760), Fixture.Start)
             : target.Target.Position;
-        Assert.InRange(arrival.DistanceTo(anchor), 10_000, 12_500);
+        var nominal = WarpCourse.NominalLandingPoint(fixture.Context.Pilot.Flight.ShipRadius, Fixture.Start, anchor, 10_000);
+        Assert.InRange(arrival.DistanceTo(nominal), 0, WarpCourse.LandingVariance + 100);
         Assert.Equal(arrival, fixture.Db.Store.FindPilot(1000001)!.Position);
         Assert.Equal(target, fixture.Store.Find(90000001, target.Id));
 

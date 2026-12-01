@@ -63,7 +63,7 @@ internal static class GhostSiteCatalog
                 else if (type.CategoryId == (int)InventoryCategory.Celestial && type.GroupId != ProbeScanRules.SignatureGroup)
                 {
                     scenery.Add(
-                        new(
+                        new StaticSpaceObject(
                             obj.ObjectID!.Value,
                             type.Id,
                             type.GroupId,
@@ -75,7 +75,7 @@ internal static class GhostSiteCatalog
                         {
                             IsGlobal = false,
                             Solid = DungeonObjectGeometry.IsSolid(type.GroupId),
-                        }
+                        }.BindDungeon(catalog, obj)
                     );
                 }
             }

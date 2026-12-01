@@ -16,8 +16,7 @@ public sealed class SiteWarpInRuleTests
             new(2, 1, 226, 2, 0, landing, 1500),
             new(3, 1, 226, 2, 0, landing + new SpacePosition(2500, 0, 0), 1500),
         ];
-        var anchor = SiteWarpInRules.ResolveAnchor(1, 500, origin, SpacePosition.Zero, range, bodies);
-        var adjusted = WarpCourse.LandingPoint(1, 500, origin, anchor, range);
+        var adjusted = SiteWarpInRules.ResolveLanding(500, origin, landing, bodies);
         Assert.Equal(4501, adjusted.X - landing.X, 6);
         Assert.All(bodies, body => Assert.True(adjusted.DistanceTo(body.Position) > body.Radius + 500));
     }
@@ -31,6 +30,6 @@ public sealed class SiteWarpInRuleTests
             new(2, 1, 1975, 2, 0, SpacePosition.Zero, 70000) { Solid = false },
             new(3, 1, 226, 2, 0, new(0, 10000, 0), 1500),
         ];
-        Assert.Equal(SpacePosition.Zero, SiteWarpInRules.ResolveAnchor(1, 500, origin, SpacePosition.Zero, 0, bodies));
+        Assert.Equal(SpacePosition.Zero, SiteWarpInRules.ResolveLanding(500, origin, SpacePosition.Zero, bodies));
     }
 }

@@ -217,6 +217,20 @@ internal static class CombatProbeContacts
             }
         }
 
+        foreach (var trace in PilotTravelFilamentStore.ScanTraces(world, catalog, system, now))
+        {
+            if (inRange(trace.Position) && catalog.FittingType(trace.TypeId) is { } type)
+            {
+                yield return Contact(
+                    trace.Id,
+                    type,
+                    CombatProbeGroup.FilamentTrace,
+                    trace.Position,
+                    catalog.FittingAttributes(trace.TypeId)
+                );
+            }
+        }
+
         SpacePosition Current(long id, SpacePosition saved) =>
             (ownsSystem ? combat?.DirectionalPosition(id) : null) ?? live?.PublishedPosition(system, id) ?? saved;
     }
