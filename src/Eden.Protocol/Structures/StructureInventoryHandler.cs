@@ -66,6 +66,21 @@ internal sealed class StructureInventoryHandler(
             {
                 return transfers.EnterContainerPassword(context, service, args, keywords);
             }
+            // The pinned empty tube menu binds session.shipid, which is the Upwell host while gunning.
+            if (method == "ListFighterBay")
+            {
+                if (context.ControlledStructureId != id || args.Length != 0 || keywords is { Count: > 0 })
+                {
+                    return new PilotCallResult.Failure("List the fighter bay of your controlled structure without arguments.");
+                }
+                return new BlueList<InventoryRow>(
+                    structures
+                        .Inventory(context.Pilot.PilotId, id)
+                        .Where(item => item.FlagId == (int)InventoryFlag.FighterBay)
+                        .Select(InventoryRow.From)
+                        .ToArray()
+                );
+            }
             long? listFlag = method == "List" ? InventoryHandler.ListFlag(args, keywords) : null;
             if (listFlag == (long)InventoryFlag.AssetSafety)
             {

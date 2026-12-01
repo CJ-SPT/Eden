@@ -57,7 +57,11 @@ public sealed record DroneWork(
     IReadOnlyList<DroneCargo>? Cargo = null,
     FighterMobilityCycle? FighterMobility = null,
     FighterSalvoCycle? FighterSalvo = null,
-    FighterTackleCycle? FighterTackle = null
+    FighterTackleCycle? FighterTackle = null,
+    FighterMovement? FighterMovement = null,
+    FighterRefuelCycle? FighterRefuelling = null,
+    FighterSacrificeCycle? FighterSacrifice = null,
+    FighterRecallWarp? FighterRecallWarp = null
 );
 
 public static class UtilityDroneRules

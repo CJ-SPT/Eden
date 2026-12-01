@@ -24,7 +24,7 @@ internal sealed partial class PilotFighterDeckStore
         foreach (var squadron in StandupSquadrons(world, structureId))
         {
             // Assignment after a host restart or operator handover cannot replay a previous lease's jump.
-            PilotDroneStore.CancelFighterMicroJump(squadron);
+            StartStandupReturn(world, squadron, structureId, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
             squadron.PilotId = pilotId;
         }
         world.Commit();
@@ -39,7 +39,7 @@ internal sealed partial class PilotFighterDeckStore
         using var world = live.Economy.Begin(new(pilots: [pilotId], ships: [structureId]));
         foreach (var squadron in StandupSquadrons(world, structureId).Where(squadron => squadron.PilotId == pilotId))
         {
-            StartStandupReturn(squadron, structureId, now);
+            StartStandupReturn(world, squadron, structureId, now);
         }
         world.Commit();
     }
@@ -61,7 +61,7 @@ internal sealed partial class PilotFighterDeckStore
         }
         foreach (long id in squadrons)
         {
-            StartStandupReturn(active[id], structureId, now);
+            StartStandupReturn(world, active[id], structureId, now);
         }
         world.Commit();
     }
@@ -141,13 +141,15 @@ internal sealed partial class PilotFighterDeckStore
             var contact = PilotDroneStore.Contact(world, catalog, row, now);
             var target = new SpacePosition(structure.X, structure.Y, structure.Z);
             float radius = (float)(catalog.RequireItem(structure.TypeId).Radius ?? 0);
-            if (contact.Position.DistanceTo(target) - radius - contact.Profile.Radius <= DroneRules.RecallRange)
+            if (PilotDroneStore.AdvanceRecallWarp(world, row, contact, target, radius, now))
+            {
+                continue;
+            }
+            if (contact.Position.DistanceTo(target) - radius - contact.Profile.Radius <= FighterDeckRules.RecoveryRange)
             {
                 item.LocationId = structure.Id;
-                row.SystemId = null;
-                row.ControllerShipId = 0;
-                row.Activity = DroneActivity.Idle;
-                row.TargetId = 0;
+                StartRefuelling(world, catalog, row, item.TypeId, now);
+                PilotDroneStore.Stow(world, row);
                 continue;
             }
             double seconds = Math.Clamp((now - row.UpdatedAt) / (double)TimeSpan.TicksPerSecond, 0, 1);
@@ -212,15 +214,17 @@ internal sealed partial class PilotFighterDeckStore
     private static IEnumerable<WorldDrone> StandupSquadrons(WorldAction world, long structureId) =>
         world.Filter<WorldDrone>(row => row.ControllerShipId == structureId && row.SystemId != null);
 
-    private static void StartStandupReturn(WorldDrone row, long structureId, long now)
+    private static void StartStandupReturn(WorldAction world, WorldDrone row, long structureId, long now)
     {
-        PilotDroneStore.CancelFighterMicroJump(row);
-        if (row.Activity != DroneActivity.ReturningToBay)
+        if (row.Activity == DroneActivity.ReturningToBay)
         {
-            row.Activity = DroneActivity.ReturningToBay;
-            row.TargetId = structureId;
-            row.CommandedAt = now;
-            row.Orbiting = false;
+            return;
         }
+        PilotDroneStore.StopStandupCombat(world, row);
+        PilotDroneStore.CancelFighterMicroJump(row);
+        row.Activity = DroneActivity.ReturningToBay;
+        row.TargetId = structureId;
+        row.CommandedAt = now;
+        row.Orbiting = false;
     }
 }

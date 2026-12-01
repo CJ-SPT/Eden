@@ -93,6 +93,7 @@ public sealed record DroneProfile(
     public FighterSalvo? Salvo { get; init; }
     public FighterTackle? Tackle { get; init; }
     public FighterBomb? Bomb { get; init; }
+    public FighterSacrifice? Sacrifice { get; init; }
 }
 
 public sealed record DroneContact(
@@ -118,6 +119,10 @@ public sealed record DroneContact(
 
     public DroneWorkEffect? WorkEffect { get; init; }
     public FighterMobilityCycle? Mobility { get; init; }
+    public FighterMovement? Movement { get; init; }
+    public WarpCourse? RecallWarp { get; init; }
+    public bool NavigationOrbits => Movement is { } movement ? movement.Kind == FighterMovementKind.Orbit : Orbiting;
+    public double NavigationRange => Movement?.Range ?? (Activity == DroneActivity.ReturningToBay ? 0 : Profile.OrbitRange);
     public bool MobilityActive { get; init; }
     public double MobilitySignatureMultiplier { get; init; } = 1;
 

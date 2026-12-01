@@ -1,5 +1,6 @@
 using Eden.Data.World.Characters;
 using Eden.Data.World.Drones;
+using Eden.Data.World.Structures;
 using Eden.Gameplay.Drones;
 using Eden.Gameplay.Flight;
 using Eden.World.Catalog;
@@ -20,7 +21,8 @@ internal sealed partial class PilotDroneStore
         FighterBomb bomb,
         SpacePosition? point,
         int system,
-        long now
+        long now,
+        SavedStructure? source
     )
     {
         var cycle = (work.FighterSalvo ?? FighterSalvoCycle.Full(bomb.Charges, bomb.RearmMilliseconds)).Refresh(now);
@@ -35,12 +37,13 @@ internal sealed partial class PilotDroneStore
         {
             throw new InvalidDataException("Aim the fighter bombs away from the squadron.");
         }
-        if (CrimewatchPersistence.Security(catalog, system) > 0 || world.TetherProtected(pilot.ActiveShipId, now))
+        if (CrimewatchPersistence.Security(catalog, system) > 0 || world.TetherProtected(drone.ControllerShipId, now))
         {
             throw new InvalidDataException("Launch fighter bombs in null-security or wormhole space while untethered.");
         }
         cycle = cycle.Fire(now, bomb.DurationMilliseconds);
-        AreaWeaponStore.LaunchFighterBomb(world, pilot, contact, bomb, aim.Unit, system, now, cycle.EndsAt);
+        var party = FighterAttacker(world, pilot, contact.Profile.TypeId, source);
+        AreaWeaponStore.LaunchFighterBomb(world, party, contact, bomb, aim.Unit, system, now, cycle.EndsAt);
         WriteWork(drone, work with { FighterSalvo = cycle });
     }
 }

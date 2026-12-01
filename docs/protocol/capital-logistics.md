@@ -10,15 +10,16 @@ fleet travel, and sovereignty infrastructure.
 
 November 29, 2026. Eden baseline `80ff0db5`, client build **3662168**.
 
-An empty fighter launch tube's menu can now list stacks from the owned ship's fighter bay. The bound inventory's
-`ListFighterBay()` uses the existing ship ownership and location gates and returns native inventory rows filtered by the
-fighter bay flag. Cargo stacks and fighters already in launch tubes are outside that listing. This covers ship inventory.
-The stock menu path for structure gunners remains unverified. [CCP fighter controls](https://support.eveonline.com/hc/en-us/articles/207659599-Fighter-Controls)
+An empty fighter launch tube's menu lists fighter bay stacks from the bound ship or controlled Upwell structure.
+`ListFighterBay()` returns the host's native fighter bay rows. The structure binding requires the gunner lease and lists
+corporation stock. Cargo stacks and fighters already in launch tubes are outside the fighter bay listing.
+[CCP fighter controls](https://support.eveonline.com/hc/en-us/articles/207659599-Fighter-Controls)
 
 REA 6.10.1 verified the build archive and extracted `eve/client/script/ui/inflight/squadrons/squadronMenu.pyj`
 (`ev_b930bf773f4200efc9eb87e1fd5949a8e74f08d4b88f4f7507f494663ae4242c`). Offline xdis 6.3.0 decoded
-`GetSquadronMenuForEmptyTube`. At offsets 48–51 it calls the bound ship's zero-argument `ListFighterBay`, then reads
-`typeID`, `stacksize`, and `itemID` (bytecode SHA-256 prefix `35d097e24976`). EVE.js **261108.1**
+`GetSquadronMenuForEmptyTube`. At offsets 36–45 it binds `session.shipid`, which Eden sets to the Upwell host during
+structure control. At offsets 48–51 it calls `ListFighterBay()` and then reads `typeID`, `stacksize`, and `itemID`
+(`squadronMenu.pyj` SHA-256 `306264338e7490275e323007f94ad39f936d0d58d0a6070b28602bcdb232b7e0`). EVE.js **261108.1**
 `invBrokerService.js` (SHA-256 prefix `8cec4112de1b`) uses the bound ship and packs the fighter bay rows.
 
 **Automated validation** — `CapitalTravelTests.EmptyTubeMenuReadsOnlyFighterBayStacksFromTheBoundShip` checks the bound
@@ -39,6 +40,78 @@ leaves the fighter bay and deployed squadron intact. After landing, the same tub
 Build **3662168** uses `fightersSvc.pyj` for `LoadFightersToTube`. EVE.js **261108.1** counts occupancy by host inventory and
 checks for existing in-space squadrons by host and tube in `fighterRuntime.js` (SHA-256 prefix `7e3048354260`).
 [CCP fighter controls](https://support.eveonline.com/hc/en-us/articles/207659599-Fighter-Controls)
+
+## Fighter movement, recovery, and refuelling
+
+`fighterMgr.ExecuteMovementCommandOnFighters` accepts `ORBIT` and `FOLLOW` with a local target and surface range,
+`STOP`, and `GOTO_POINT` with three coordinates. The order updates the whole selection after validating the caller,
+host and target. Destiny sends the corresponding movement commands to both the controller and other observers. New
+observers receive the same destination and movement mode in their scene snapshot.
+
+For long-range recall, Eden follows the EVE.js rule to warp at 3 AU/s when the squadron is more than 150 km from its
+host's surface. A scrambled fighter continues under ordinary propulsion and can enter warp after the effect clears.
+The resident course survives world reopening. After exiting warp, the squadron closes the remaining distance under
+ordinary propulsion. A Standup return continues after the gunner releases control.
+
+`CmdAbandonFighter` frees the original tube and leaves the surviving squadron in space. The fighter's combat and movement
+orders end and its slim item loses its controller. `CmdScoopAbandonedFighterFromSpace` transfers the surviving stack into
+the active ship's cargo, fleet hangar or fighter bay when the ship is within 5 km of the squadron's surface and the hold
+has room. Ownership and the removal from space commit together. Reopening a world preserves abandoned squadrons and
+their surviving counts.
+
+Landed squadrons refuel for the pinned duration in attribute 2426. The catalog supplies 2, 3, 5, 6 or 10 seconds depending
+on fighter type. The server uses `OnFighterTubeTaskStatus(flag, "REFUELLING", start, end, None)` and sends `READY` at the
+deadline. A deck read replays any active timers after a reconnect. A launch batch that includes a refuelling squadron
+leaves every selected tube intact. Completing refuelling restores the survivors' health and secondary ammunition.
+
+The original client archive has SHA-256 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+`fightersSvc.pyj` (`dd98697faaf436d78e9213846a84bab5592ed4584159947dc4a109d0f820c642`) records movement, abandon and scoop
+at offsets 18, 40 and 12 in the corresponding call functions. `fighterConst.pyj`
+(`798387303e561462100fa4d8b5453972bae9b204a1d918eeef8a7afb219ae3a4`) records the movement names and `REFUELLING` status.
+`shipFighterState.pyj` consumes timer start and end fields. EVE.js **261108.1** `fighterRuntime.js` corroborates the
+movement commands, recovery radius and timer broadcasts. The pinned `menusvc.pyj` calls the scoop route when selecting
+the cargo, fleet hangar and fighter bay destinations.
+[CCP fighter controls](https://support.eveonline.com/hc/en-us/articles/207659599-Fighter-Controls) ·
+[CCP refuelling notes](https://www.eveonline.com/news/view/patch-notes-for-yc119.2-release) ·
+[EVE University fighter workflows](https://wiki.eveuniversity.org/Fighters)
+
+## Published fighter abilities
+
+The installed client build **3662168** defines 53 published ship fighters and 41 published Standup fighters. The runtime
+uses each type's `client/fighterabilitiesbytype` slots and Dogma attributes. The exporter retains every published fighter
+and each type's assigned abilities in the [CapitalTravel fixture](../../tests/Eden.Protocol.Tests/Fixtures/CapitalTravelCatalog.json).
+
+| Role | Ship | Standup | Abilities |
+| --- | ---: | ---: | --- |
+| Light attack | 12 | 8 | Primary attack, microwarpdrive, heavy rocket salvo |
+| Light space superiority | 12 | 8 | Anti-fighter attack, evasive maneuvers, fighter and drone tackle |
+| Support | 12 | 8 | Racial neutralizer, ECM, disruptor or web, plus mobility |
+| Heavy attack | 8 | 8 | Primary attack, microwarpdrive, torpedo salvo |
+| Heavy long-range | 8 | 8 | Primary attack, directed micro jump, racial bomb |
+| Shadow | 1 | 1 | Primary attack, afterburner, True Sacrifice |
+
+The pinned `abilityAttributes.pyj` (`7af409a623d7a993a4f08ed79e994301640d055d3539dd4c350b9b0849d5acce`) maps the eight
+racial salvo IDs (18–21 and 33–36) to the same missile effect. It maps the Shadows' ability 38 to effect 6554. Standup
+squadrons use their structure's locks and the same resident effect owners as ship fighters. Combat attribution uses the
+structure as its source. The gunner's capsuleer skills do not modify Standup attributes.
+For True Sacrifice, a squadron closes to 500 m surface range, winds up for 10 seconds and expends its surviving
+fighters on impact. The catalog supplies the damage per member and the target's ability-specific resistance.
+[Standup fighter combat](structures.md#standup-fighter-combat) · [EVE University fighter roles](https://wiki.eveuniversity.org/Fighters) ·
+[CCP True Sacrifice notes](https://www.eveonline.com/news/view/patch-notes-for-february-2018-release-1-0)
+
+## Specialist capital hull traits
+
+Force auxiliaries use their pinned drone bay, bandwidth and pilot skills to launch ordinary combat drones. The Zirnitra's
+effect 7093 reduces the capacitor cost of paid smartbomb cycles by 50 percent. Security status modifies the Marshal's local
+armor repair and shield boost amounts and the Python's ECM burst range. The Marshal also adds 10 percent to earned security
+status. A committed change to the pilot's security status refreshes the affected resident fitting values.
+
+The carrier and command-carrier racial effects 6625–6628 reach the support fighters' neutralizer, disruptor, ECM and web
+range attributes and their orbit range. Available fitted modifiers follow the pinned required-skill and fighter type
+selectors. The hull exporter also recognizes the implemented fighter deck, Entosis and shipboard-service capabilities.
+The installed-catalog export found all 56 capital and Black Ops hulls in the audit scope complete.
+[Published fighter abilities](#published-fighter-abilities) · [EVE University carriers](https://wiki.eveuniversity.org/Carrier) ·
+[Hull exporter](../../src/Eden.World/Fittings/ShipContentAudit.cs)
 
 ## Industrial cynos and jump freighters
 
@@ -336,7 +409,7 @@ The Support Fighters skill applies the pinned shield capacity bonus.
 
 The Archon test loads two support squadrons and rejects a third. It activates each racial ability
 against a locked Venture, verifies the capacitor drain or active disruption and checks effect
-cleanup on recall. Additional ability slots and Standup fighters remain open.
+cleanup on recall. [Published fighter abilities](#published-fighter-abilities)
 
 **Automated validation.** The four exact support fighter cases passed in 11.04 seconds. All 309 cases
 in the final capital travel, utility drone, resident drone, pilot drone, electronic warfare and
@@ -356,7 +429,7 @@ same item-targeted activation shape.
 Eden admits published Tech I, Tech II and navy space-superiority types. These fighters can lock and
 attack eligible hostile drones and squadrons through their carrier. Damage uses the existing per-fighter
 health and loss accounting. The Equite acceptance case exercises the native lock and slot-zero command
-against a Templar squadron. Evasive maneuvers and the secondary tackle ability remain open.
+against a Templar squadron. [Evasive maneuvers](#fighter-mobility-abilities) · [Secondary tackle](#space-superiority-fighter-tackle)
 
 **Automated validation.** The exact Equite case passed in 7.98 seconds. All 307 cases in the final
 capital travel, combat drones, resident drones, targeting and smartbomb filter passed in 173.70 seconds
@@ -441,8 +514,8 @@ Supercarriers use the native fighter tubes introduced for carriers, with class l
 published light and heavy attack squadrons. Slot zero uses the attack missile profile. The Aeon's racial Carrier
 and Heavy Fighters skills apply to Cyclops attack damage. Supercarriers also use the existing
 `superWeaponMgr.ActivateSinglePointTargetedModule` path for burst projectors. The racial effects `6615`–`6618`
-modify their associated projector cycles, alongside Burst Projector Operation. Additional fighter abilities and
-Standup fighter control remain open.
+modify their associated projector cycles, alongside Burst Projector Operation.
+[Published fighter abilities](#published-fighter-abilities)
 
 The pinned catalog cases exercise all eight hulls. The Avatar pays to bridge a Rapier from Jan to a Pharolux,
 then jumps itself and docks at the Keepstar. The Aeon fires Cyclops attack missiles at an Astrahus and applies a
@@ -615,9 +688,9 @@ Komodo can load one heavy attack squadron alongside a light squadron. Fighter fi
 `6984` for the Guristas hull bonuses and the default multiplier values from `12869`. Revenant attack
 missiles also use its explosion radius and velocity modifiers. The Sarathiel can steer and change speed
 in siege because its hull modifies the siege module's speed penalty. Warp and docking still wait for
-the cycle to expire. Capital micro jump drives and fleet jump fields, additional
-fighter abilities and pirate blueprint acquisition remain open. The Revenant and Vendetta share the
-carrier conduit rules below.
+the cycle to expire. The Revenant and Vendetta share the carrier conduit rules below. See the
+[published fighter ability matrix](#published-fighter-abilities) for their fighters and the
+[feature audit](../feature-audit-3662168.md#activities-pve-and-production) for encounter and production coverage.
 
 **Automated validation.** The pirate roster and two-deck launch case passed in 8.12 seconds.
 The Sarathiel siege movement case passed in 7.76 seconds. All 200 cases in the final capital travel,
@@ -918,7 +991,7 @@ squadrons even with no gunner connected. Corporation custody and surviving
 squadron size persist. A recall continues if the gunner undocks, and the personal
 ship's drone update leaves that squadron with the structure. Deployed squadrons
 are lost when the host departs.
-Standup attack and electronic warfare remain open.
+[Standup fighter combat](structures.md#standup-fighter-combat)
 
 **Automated validation.** The exact
 `AstrahusLaunchesStandupSquadronAndRecallsItAfterGunnerReleasesControl` case passed
@@ -1128,7 +1201,7 @@ formatting and `git diff --check` passed.
 | **3. Ansiblex jump gates** | Implemented. Link two aligned endpoints, enforce alliance access and the ship type list, and settle the source gate's capacitor at departure. |
 | **4. Black Ops and covert travel** | Implemented. Black Ops direct jumps, covert module and mobile beacons, eligible fleet passenger travel through a paid portal, and fleet conduit jumps. |
 | **5. Dreadnoughts and force auxiliaries** | Implemented. Dreadnoughts and force auxiliaries use standard cynos, paid siege or triage, and normal docking, repair and loss settlement. The acceptance cases reopen a paid siege and settle an Apostle loss. |
-| **6. Carriers and fighters** | Carrier tubes support light attack, space superiority and support squadrons, with launch, targeting, recall and replacement. Squadron losses persist. Upwell gunners can launch and recall Standup fighters. Standup combat and additional combat abilities remain open. |
+| **6. Carriers and fighters** | Implemented. Ship and Standup squadrons use their published abilities, native movement orders, recall, refuelling and recovery. Squadron losses persist. |
 | **7. Capital industry and fleet services** | Rorquals use paid industrial cores, Excavators, fleet compression and P.A.N.I.C. Nearby fleet or corporation members can exchange ordinary stacks through shared fleet hangars and refit from their own cargo at a maintenance-bay ship. Authorized pilots can store and board their own ships through shared maintenance bays. Rorqual and Titan clone vats install clones for invited pilots and receive capsule arrivals. Autonomous resupply remains open. |
 | **8. Supercapitals and production** | Keepstar docking, Sotiyo construction, direct jumps, Titan bridging, supercarrier heavy attack fighters and burst projectors are implemented. Targeted Titan doomsdays have paid windups, counters and durable loss settlement. Titan lances, Reapers and Bosonic fields support paid aiming and positional counters. The oscillator transports subcapitals and locks capital warp. Phenomena Generators apply the pinned racial boosts and penalties. |
 

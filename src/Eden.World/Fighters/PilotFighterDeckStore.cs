@@ -36,7 +36,7 @@ internal sealed partial class PilotFighterDeckStore(WorldDatabase database, Time
                 world =>
                     world.Pilots.Find(pilotId)?.ActiveShipId == shipId
                         ? new FighterDeckSnapshot(
-                            TubeItems(world, pilotId, shipId).OrderBy(item => item.FlagId).Select(Tube).ToArray(),
+                            ReadTubes(world, pilotId, shipId),
                             Deployed(world, pilotId, shipId, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc()).ToArray()
                         )
                         : ReadStandupDeck(world, pilotId, shipId),
@@ -84,6 +84,10 @@ internal sealed partial class PilotFighterDeckStore(WorldDatabase database, Time
             {
                 throw new InvalidDataException("Choose only loaded fighter tubes.");
             }
+            if (Refuelling(action, item.Id, now) is not null)
+            {
+                throw new InvalidDataException("Wait for the fighter squadron to refuel before launching.");
+            }
             if (!host.Standup)
             {
                 PilotSkillReader.CheckRequirements(action, catalog, pilotId, item.TypeId);
@@ -125,18 +129,26 @@ internal sealed partial class PilotFighterDeckStore(WorldDatabase database, Time
             drone.SpeedLimit = profile.OrbitSpeed;
             drone.Orbiting = true;
             var work = PilotDroneStore.ReadWork(drone);
-            if (work.FighterSalvo is null)
+            bool refuelled = work.FighterRefuelling is not null;
+            if (refuelled)
             {
-                var charges = (profile.Salvo, profile.Bomb) switch
+                drone.Shield = profile.Defense.Shield;
+                drone.ArmorDamage = 0;
+                drone.StructureDamage = 0;
+            }
+            var charges = refuelled ? null : work.FighterSalvo;
+            if (charges is null)
+            {
+                charges = (profile.Salvo, profile.Bomb) switch
                 {
                     ({ } salvo, _) => FighterSalvoCycle.Full(salvo.Charges, salvo.RearmMilliseconds),
                     (_, { } bomb) => FighterSalvoCycle.Full(bomb.Charges, bomb.RearmMilliseconds),
                     _ => null,
                 };
-                if (charges is not null)
-                {
-                    PilotDroneStore.WriteWork(drone, work with { FighterSalvo = charges });
-                }
+            }
+            if (refuelled || charges != work.FighterSalvo)
+            {
+                PilotDroneStore.WriteWork(drone, work with { FighterSalvo = charges, FighterRefuelling = null });
             }
             var change = new InventoryChange(PilotInventoryStore.Read(catalog, item), before);
             launches.Add(new(new(flag, item.Id, item.TypeId, item.Quantity, drone.Activity), change));
@@ -161,10 +173,12 @@ internal sealed partial class PilotFighterDeckStore(WorldDatabase database, Time
                 var cycle = work?.FighterMobility;
                 return new FighterInSpace(item.FlagId, item.Id, item.TypeId, item.Quantity, pair.Drone.Activity)
                 {
+                    RecallWarpEndsAt = work?.FighterRecallWarp?.EndsAt,
                     Mobility = cycle is { Destination: not null } || cycle?.ReadyAt > now ? cycle : null,
                     MobilityActive = cycle?.Active(now) == true,
                     Salvo = work?.FighterSalvo?.Refresh(now),
                     SalvoActive = work?.FighterSalvo?.Active(now) == true,
+                    Sacrifice = work?.FighterSacrifice is { StartedAt: > 0 } sacrifice ? sacrifice : null,
                     Tackle =
                         work?.FighterTackle is { } tackle
                         && tackle.Active(now)
@@ -363,8 +377,12 @@ internal sealed partial class PilotFighterDeckStore(WorldDatabase database, Time
             changes = [new(PilotInventoryStore.Read(catalog, stack), previous)];
         }
         var current = changes.Last().Item;
+        var tube = new FighterTube(flag, current.Id, current.TypeId, current.Quantity)
+        {
+            Refuelling = Refuelling(action, current.Id, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc()),
+        };
         action.Commit();
-        return new(flag, new(flag, current.Id, current.TypeId, current.Quantity), changes);
+        return new(flag, tube, changes);
     }
 
     public FighterTubeChange Unload(long pilotId, long shipId, int flag)
@@ -403,8 +421,6 @@ internal sealed partial class PilotFighterDeckStore(WorldDatabase database, Time
                 && item.FlagId < FighterDeckRules.FirstTube + FighterDeckRules.MaximumTubes
             )
             .ToArray();
-
-    private static FighterTube Tube(OwnedItem item) => new(item.FlagId, item.Id, item.TypeId, item.Quantity);
 
     private static Pilot RequireDeck(WorldAction world, CatalogDbContext catalog, long pilotId, long shipId, int flag)
     {

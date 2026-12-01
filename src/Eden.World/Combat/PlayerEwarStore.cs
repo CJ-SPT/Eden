@@ -2,6 +2,7 @@ using System.Text.Json;
 using Eden.Data.World.Characters;
 using Eden.Data.World.Combat;
 using Eden.Data.World.Combat.Npcs;
+using Eden.Data.World.Drones;
 using Eden.Data.World.Fittings;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Propulsion;
@@ -305,6 +306,28 @@ internal sealed partial class PlayerEwarStore(WorldDatabase database, INpcEwarRo
             bool droneEffect =
                 item is not null
                 && catalog.FittingType(item.TypeId)?.CategoryId is (int)InventoryCategory.Drone or (int)InventoryCategory.Fighter;
+            if (
+                droneEffect
+                && world.Set<WorldDrone>().Find(row.ModuleId) is { } squadron
+                && world.Structure(squadron.ControllerShipId) is not null
+            )
+            {
+                if (
+                    !Eden.World.Drones.PilotDroneStore.ActiveStandupEffect(
+                        world,
+                        row.ModuleId,
+                        squadron.ControllerShipId,
+                        row.TargetId,
+                        row.SystemId,
+                        contact.ExpiresAt,
+                        now
+                    ) || ReadTarget(world, catalog, new(row.TargetId, row.TargetKind), row.SystemId, now) is null
+                )
+                {
+                    Remove(world, row, now);
+                }
+                continue;
+            }
             bool valid =
                 source?.ActiveShip.Position is not null
                 && source.ActiveShipId == row.SourceShipId

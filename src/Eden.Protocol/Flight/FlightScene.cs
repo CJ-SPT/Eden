@@ -188,7 +188,7 @@ internal sealed class FlightScene(
         {
             return new(id, npc.TypeId, npc.Position, npc.Radius);
         }
-        if (Drones.Contacts.FirstOrDefault(d => d.Id == id) is { } drone)
+        if (Drones.Contacts.FirstOrDefault(d => d.Id == id && d.RecallWarp is null) is { } drone)
         {
             return new(id, drone.Profile.TypeId, drone.Position, drone.Profile.Radius);
         }

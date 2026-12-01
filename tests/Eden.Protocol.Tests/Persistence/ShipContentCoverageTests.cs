@@ -91,6 +91,31 @@ public sealed class ShipContentCoverageTests
     }
 
     [Fact]
+    public void CapitalHullCoverageRecognizesSpecialistBonusesAndSharedServices()
+    {
+        using CatalogFixture fixture = new();
+        PassiveCatalogFixture.LoadCapitalTravel(fixture.Path);
+        using CatalogDbContext catalog = new(fixture.Path);
+        var entries = ShipContentAudit.Read(catalog).Entries.ToDictionary(entry => entry.TypeId);
+
+        AssertRole(22430, HullCapability.CynosuralFields); // Sin
+        AssertRole(44996, HullCapability.SecurityStatus); // Marshal
+        AssertRole(52907, HullCapability.Smartbombs); // Zirnitra
+        AssertRole(37604, HullCapability.CombatDrones); // Apostle
+        AssertRole(28352, HullCapability.IndustrialCores); // Rorqual
+        foreach (int hull in new[] { 23757, 23915, 23911, 24483, 92822, 92823, 92824, 92825 })
+        {
+            AssertRole(hull, HullCapability.Fighters);
+            AssertRole(hull, HullCapability.Entosis);
+            AssertRole(hull, HullCapability.FleetAccess);
+            AssertRole(hull, HullCapability.FleetRefitting);
+        }
+
+        void AssertRole(int hull, HullCapability role) =>
+            Assert.True(Assert.Single(entries[hull].Checks, check => check.Role == role).Implemented, $"Hull {hull} role {role}");
+    }
+
+    [Fact]
     public void RigFittingIsRecognizedWhileUnfinishedConsumersRemainVisible()
     {
         using CatalogFixture fixture = new();

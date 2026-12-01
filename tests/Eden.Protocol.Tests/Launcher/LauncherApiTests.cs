@@ -7,9 +7,11 @@ using System.Security.Cryptography.X509Certificates;
 using Eden.Gameplay.Docking;
 using Eden.Protocol.Tests.Administration;
 using Eden.Server.Authentication;
+using Eden.Server.Chat;
 using Eden.Server.Launcher;
 using Eden.World.Runtime;
 using Eden.World.Storage;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Eden.Protocol.Tests.Launcher;
 
@@ -107,6 +109,49 @@ public sealed class LauncherApiTests
         await api.StopAsync();
     }
 
+    [Fact]
+    public async Task ChatEnabledLaunchRequiresAnUpdatedCertificateBundle()
+    {
+        using TestWorld world = new(liveWorld: true);
+        var options = new LauncherOptions { ApiPort = AvailablePort() };
+        var store = new LauncherStore(new WorldDatabase(world.Path), TimeProvider.System);
+        store.Initialize();
+        store.Register(new("Chat Pilot", "launch test password"));
+        var session = store.SignIn(new("Chat Pilot", "launch test password", false));
+        using var identity = new DevelopmentIdentity(TimeProvider.System, store, options);
+        var certificate = world.Services.GetRequiredService<ChatCertificate>();
+        LauncherReadiness readiness = new();
+        readiness.Open(new(store, identity, certificate.PublicPem, null, null));
+        await using var api = LauncherApi.Create(options, readiness);
+        await api.StartAsync();
+        using var client = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{options.ApiPort}/api/v1/") };
+        var server = await client.GetFromJsonAsync<ServerReply>("server");
+        Assert.Equal(certificate.PublicPem, server!.ChatCertificatePem);
+
+        // A dummy prefix distinguishes rejection by the chat guard from later manifest validation.
+        LaunchRequest request = new(3662168, "bad");
+        using var anonymous = await client.PostAsJsonAsync("launch-tickets", request);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+        foreach (string? hash in new[] { null, ClientManifest.OriginalChatHash, ClientManifest.OriginalChatHash.ToLowerInvariant() })
+        {
+            using var rejected = await client.PostAsJsonAsync("launch-tickets", request with { ChatBundleSha256 = hash });
+            Assert.Equal(HttpStatusCode.Conflict, rejected.StatusCode);
+            Assert.Equal("client_update_required", (await rejected.Content.ReadFromJsonAsync<ApiError>())!.Code);
+        }
+
+        string updatedHash = Convert.ToHexString(SHA256.HashData("updated certificate bundle"u8));
+        using var updated = await client.PostAsJsonAsync("launch-tickets", request with { ChatBundleSha256 = updatedHash });
+        Assert.Equal(HttpStatusCode.BadRequest, updated.StatusCode);
+        Assert.Equal("invalid_manifest", (await updated.Content.ReadFromJsonAsync<ApiError>())!.Code);
+
+        readiness.Open(new(store, identity, null, null, null));
+        using var older = await client.PostAsJsonAsync("launch-tickets", request);
+        Assert.Equal(HttpStatusCode.BadRequest, older.StatusCode);
+        Assert.Equal("invalid_manifest", (await older.Content.ReadFromJsonAsync<ApiError>())!.Code);
+        await api.StopAsync();
+    }
+
     [PinnedSkillClientFact]
     public async Task LaunchReplyReportsTheExactTicketDeadlineNearSessionExpiry()
     {
@@ -119,19 +164,32 @@ public sealed class LauncherApiTests
         var account = store.Register(new(name, password));
         var session = store.SignIn(new(name, password, false));
         using var identity = new DevelopmentIdentity(clock, store, options);
-        await using var api = LauncherApi.Create(options, store, identity);
+        var certificate = world.Services.GetRequiredService<ChatCertificate>();
+        await using var api = LauncherApi.Create(options, store, identity, certificate.PublicPem);
         await api.StartAsync();
         using HttpClient client = new() { BaseAddress = new Uri($"http://127.0.0.1:{options.ApiPort}/api/v1/") };
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
         string root = Environment.GetEnvironmentVariable("EDEN_TEST_CLIENT_ROOT")!;
         byte[] manifest = await File.ReadAllBytesAsync(Path.Combine(root, "tq", "manifest.dat"));
         Convert.FromHexString(ClientManifest.OriginalCodeHash).CopyTo(manifest, ClientManifest.CodeHashOffset);
-        LaunchRequest request = new(3662168, Convert.ToBase64String(ClientManifest.ReadOriginalPrefix(manifest)));
+
+        string prepared = Path.Combine(Path.GetDirectoryName(world.Path)!, "prepared-client");
+        string bundlePath = Path.Combine("tq", "bin64", "packages", "certifi", "cacert.pem");
+        string bundle = Path.Combine(prepared, bundlePath);
+        Directory.CreateDirectory(Path.GetDirectoryName(bundle)!);
+        File.Copy(Path.Combine(root, bundlePath), bundle);
+        await File.WriteAllTextAsync(Path.Combine(prepared, ".eden-client-ready"), "3662168");
+        string chatHash = certificate.TrustClient(prepared);
+        LaunchRequest request = new(3662168, Convert.ToBase64String(ClientManifest.ReadOriginalPrefix(manifest)), chatHash);
         clock.UtcNow = DateTimeOffset.FromUnixTimeSeconds(session.ExpiresAt - 1);
 
         var first = await Launch();
         var second = await Launch();
 
+        Assert.Equal(
+            chatHash,
+            Convert.ToHexString(Convert.FromBase64String(first.Manifest).AsSpan(ClientManifest.ChatHashOffset, SHA256.HashSizeInBytes))
+        );
         Assert.Equal(session.ExpiresAt, first.ExpiresAt);
         Assert.Equal(session.ExpiresAt, second.ExpiresAt);
         Assert.Equal(account.AccountId, await store.ConsumeTicketAsync(first.Ticket));

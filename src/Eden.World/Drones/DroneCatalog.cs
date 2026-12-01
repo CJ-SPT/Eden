@@ -39,12 +39,13 @@ internal static partial class DroneCatalog
         var required = InventoryDefinitions.RequiredSkills.Select(pair => (int)attributes.GetValueOrDefault(pair.Skill)).ToHashSet();
         if (type.CategoryId == (int)InventoryCategory.Fighter)
         {
-            return Eden.World.Fighters.FighterCombatCatalog.Profile(type, source, attributes) with
+            return Eden.World.Fighters.FighterCombatCatalog.Profile(catalog, type, source, attributes) with
             {
                 Mobility = Eden.World.Fighters.FighterMobilityCatalog.Read(catalog, typeId, attributes),
                 Salvo = Eden.World.Fighters.FighterSalvoCatalog.Read(catalog, typeId, attributes),
                 Tackle = Eden.World.Fighters.FighterTackleCatalog.Read(catalog, typeId, attributes),
                 Bomb = Eden.World.Fighters.FighterBombCatalog.Read(catalog, typeId),
+                Sacrifice = Eden.World.Fighters.FighterSacrificeCatalog.Read(catalog, typeId),
             };
         }
         if (UtilityDroneRules.Group(type.GroupId))

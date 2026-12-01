@@ -30,6 +30,7 @@ public sealed class CharacterAppearanceServiceTests
         using TestWorld db = new(clock: clock);
         AddCertificate(db);
         AddApparelResources(db);
+        db.Services.GetRequiredService<CatalogProvider>().PrepareRuntime();
         var original = Doll(1, 0.25, 10);
         var cosmetic = Doll(1000, 0.75, 20);
         var cosmeticResult = Doll(1000, 0.25, 10);

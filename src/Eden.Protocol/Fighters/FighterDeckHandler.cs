@@ -1,5 +1,6 @@
 using Eden.Gameplay.Drones;
 using Eden.Gameplay.Flight;
+using Eden.Gameplay.Inventory;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Docking;
 using Eden.Protocol.PilotSessions;
@@ -14,7 +15,8 @@ internal sealed partial class FighterDeckHandler(
     IPilotFighterOrders orders,
     TargetingHandler targeting,
     TimeProvider clock,
-    IStandupFighterFlight? standup = null
+    IStandupFighterFlight? standup = null,
+    IStandupFighterCombat? standupCombat = null
 ) : ISelectedPilotCallHandler
 {
     public PilotCallResult Call(
@@ -32,7 +34,13 @@ internal sealed partial class FighterDeckHandler(
         var pilot = context.Pilot;
         long host = context.ControlledStructureId ?? pilot.ShipId;
         bool supports = context.ControlledStructureId is not null || FighterDeckRules.Supports(pilot.ShipGroupId, pilot.ShipTypeId);
-        if (method != "GetFightersForShip" && (!supports || pilot.Position is not null && !context.Flight.CanUseSelfModules))
+        if (
+            method != "GetFightersForShip"
+            && (
+                !supports && method != "CmdScoopAbandonedFighterFromSpace"
+                || pilot.Position is not null && !context.Flight.CanUseSelfModules
+            )
+        )
         {
             return false;
         }
@@ -40,7 +48,9 @@ internal sealed partial class FighterDeckHandler(
         {
             if (method == "GetFightersForShip" && args.Length == 0)
             {
-                return new FighterDeckReply(supports ? deck.Read(pilot.PilotId, host) : new([], []));
+                var snapshot = supports ? deck.Read(pilot.PilotId, host) : new([], []);
+                UpdateRefuelling(context, host, snapshot.Tubes, replay: true);
+                return new FighterDeckReply(snapshot);
             }
             if (
                 method
@@ -49,6 +59,8 @@ internal sealed partial class FighterDeckHandler(
                     or "CmdActivateAbilitySlots"
                     or "CmdDeactivateAbilitySlots"
                     or "ExecuteMovementCommandOnFighters"
+                    or "CmdAbandonFighter"
+                    or "CmdScoopAbandonedFighterFromSpace"
             )
             {
                 return Command(context, method, args);
@@ -84,8 +96,17 @@ internal sealed partial class FighterDeckHandler(
             {
                 context.NotificationsBeforeFlight.Add(new FighterTubeEmpty(change.Flag));
             }
-            context.NotificationsBeforeFlight.Add(new FighterTubeStatus(change.Flag, change.Tube is null ? "EMPTY" : "READY"));
+            if (change.Tube?.Refuelling is null)
+            {
+                context.NotificationsBeforeFlight.Add(new FighterTubeStatus(change.Flag, change.Tube is null ? "EMPTY" : "READY"));
+            }
             return true;
+        }
+        catch (CargoCapacityException error)
+        {
+            return args is [_, (long)InventoryFlag.FighterBay]
+                ? new PilotCallResult.NamedFailure("NotEnoughFighterBaySpace", BlueEmpty.Dictionary)
+                : new PilotCallResult.NamedFailure("NotEnoughCargoSpace", new CargoSpaceErrorValues(error.Available, error.Required));
         }
         catch (Exception error) when (error is InvalidDataException or OverflowException)
         {
@@ -119,7 +140,8 @@ internal sealed record FighterTubeEmpty(int Flag) : PilotNotification("OnFighter
     public override object?[] Arguments => [Flag];
 }
 
-internal sealed record FighterTubeStatus(int Flag, string State) : PilotNotification("OnFighterTubeTaskStatus")
+internal sealed record FighterTubeStatus(int Flag, string State, FighterRefuelCycle? Refuelling = null)
+    : PilotNotification("OnFighterTubeTaskStatus")
 {
-    public override object?[] Arguments => [Flag, State, null, null, null];
+    public override object?[] Arguments => [Flag, State, Refuelling?.StartedAt, Refuelling?.EndsAt, null];
 }

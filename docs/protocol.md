@@ -326,6 +326,10 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Launching ships from maintenance bays](protocol/capital-logistics.md#launching-ships-from-maintenance-bays)
 - [Ship fighter bay menu](protocol/capital-logistics.md#ship-fighter-bay-menu)
 - [Standup fighter tubes across operators](protocol/capital-logistics.md#standup-fighter-tubes-across-operators)
+- [Fighter movement, recovery, and refuelling](protocol/capital-logistics.md#fighter-movement-recovery-and-refuelling)
+- [Published fighter abilities](protocol/capital-logistics.md#published-fighter-abilities)
+- [Specialist capital hull traits](protocol/capital-logistics.md#specialist-capital-hull-traits)
+- [Standup fighter combat](protocol/structures.md#standup-fighter-combat)
 - [Standard market Rhea acquisition](protocol/capital-logistics.md#standard-market-rhea-acquisition)
 - [Dreadnoughts and force auxiliaries](protocol/capital-logistics.md#dreadnoughts-and-force-auxiliaries)
 - [Carrier launch decks and light attack fighters](protocol/capital-logistics.md#carrier-launch-decks-and-light-attack-fighters)
@@ -356,6 +360,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 ### Characters and skills
 
 - [Post-creation character appearance](protocol/characters.md#post-creation-character-appearance)
+- [Prepared catalog for appearance saves, December 1, 2026](protocol/characters.md#prepared-catalog-for-appearance-saves-december-1-2026)
 - [In-game New Eden Store account offers](protocol/characters.md#in-game-new-eden-store-account-offers)
 - [Timed Omega and Multiple Character Training](protocol/characters.md#timed-omega-and-multiple-character-training)
 - [Alpha skill queue activation errors](protocol/characters.md#alpha-skill-queue-activation-errors)
@@ -425,6 +430,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Chat, mail and contacts
 
+- [Chat certificate required for launch, December 1, 2026](protocol/social.md#chat-certificate-required-for-launch-december-1-2026)
 - [Help and Rookie Help chat](protocol/social.md#help-and-rookie-help-chat)
 - [Chat invitation declines](protocol/social.md#chat-invitation-declines)
 - [Calendar invite retention and retired mail participants](protocol/social.md#calendar-invite-retention-and-retired-mail-participants)
@@ -1087,6 +1093,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Warp disruption and Upwell docking](protocol/structures.md#warp-disruption-and-upwell-docking)
 - [Native Upwell docking denials](protocol/structures.md#native-upwell-docking-denials)
 - [NPC repair venue availability](protocol/structures.md#npc-repair-venue-availability)
+- [Prepared NPC station standings](protocol/structures.md#prepared-npc-station-standings--december-1-2026)
 - [Upwell Delivery ownership transfers](protocol/structures.md#upwell-delivery-ownership-transfers)
 - [Structures gap audit](protocol/structures.md#structures-gap-audit)
 - [Cargo Deposit at dockable Upwell structures](protocol/structures.md#cargo-deposit-at-dockable-upwell-structures)

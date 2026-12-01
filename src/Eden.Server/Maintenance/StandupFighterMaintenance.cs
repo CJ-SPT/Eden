@@ -6,8 +6,12 @@ using Eden.Infrastructure.Registration;
 namespace Eden.Server.Maintenance;
 
 [Injectable(InjectionType.Singleton)]
-internal sealed class StandupFighterMaintenance(IStandupFighterFlight fighters, TimeProvider clock, IPilotOperationScope? operations = null)
-    : IDisposable
+internal sealed class StandupFighterMaintenance(
+    IStandupFighterFlight fighters,
+    IStandupFighterCombat combat,
+    TimeProvider clock,
+    IPilotOperationScope? operations = null
+) : IDisposable
 {
     private PeriodicTimer? _timer;
     private Task _loop = Task.CompletedTask;
@@ -28,11 +32,13 @@ internal sealed class StandupFighterMaintenance(IStandupFighterFlight fighters, 
             try
             {
                 using var operation = operations?.Begin();
-                fighters.AdvanceReturns(clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
+                long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+                fighters.AdvanceReturns(now);
+                combat.AdvanceCombat(now);
             }
             catch (Exception error)
             {
-                ServerLog.Console.Error($"Standup fighter recovery failed; retrying next interval: {error.Message}");
+                ServerLog.Console.Error($"Standup fighter update failed; retrying next interval: {error.Message}");
             }
         }
     }

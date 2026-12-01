@@ -36,6 +36,9 @@ Server candidates match paired dispatch tuple patterns, dispatch guards and veri
 Exact tuple matches are preferred in the evidence column.
 A source candidate may represent a different guard branch. Argument/location/role restrictions and partial implementations need review.
 
+The Capitals and fighters update resolves the two historical `fighterMgr` gaps below. The movement, abandonment and
+recovery calls have focused gameplay validation. [Fighter lifecycle](../protocol/capital-logistics.md#fighter-movement-recovery-and-refuelling)
+
 ## No handler found, grouped by service
 
 | Service | Count | Methods |

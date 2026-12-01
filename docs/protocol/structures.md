@@ -71,6 +71,17 @@ authoritative application, repair operation and high-security boundaries, and th
 
 **Optional maintainer checks.** Dock with negative standing that rounds to −0.05 in Pochven and open the fitting and repair shops.
 
+### Prepared NPC station standings — December 1, 2026
+
+The startup catalog now loads `client/stationstandingsrestrictions` so NPC docking access, docking, fitting and repair can
+look up the station owner and faction in the prepared runtime. The installed build **3662168** catalog already contains an
+empty owner record and a Triglavian Collective record with the −0.05 thresholds for services **13**, **17** and **22**.
+The pinned FSD source has SHA-256 prefix `f613d2df00c0`. EVE.js **261108.1** corroborates those thresholds in
+`tools/DatabaseCreator/staticTables/stationStandingsRestrictions/data.json` (SHA-256 prefix `b900fef502e0`).
+
+`NativeNpcDockingAndRepairUseTheCatalogFactionStandingBoundary` passed with the prepared runtime, covering resident docking,
+fitting and repair checks on either side of the rounded boundary.
+
 ## Corporation calendar events for moon extractions
 
 The refinery scheduler's **Add to Calendar** checkbox creates a corporation event at the exact time the moon chunk
@@ -409,7 +420,7 @@ left by a previous host. Movement, cycle deadlines and cooldown reuse the fighte
 
 Catalog evidence comes from read-only `sde/_sde`, `client/fighterabilitiesbytype` and the fighter type attributes
 exported in [CapitalTravelCatalog.json](../../tests/Eden.Protocol.Tests/Fixtures/CapitalTravelCatalog.json).
-The fixture's SHA-256 is `4510DBC6D42C4F2C87007109DE3D41C053D3E73D729AD3731266FCDA58B2D9D7`.
+The original mobility fixture's SHA-256 was `4510DBC6D42C4F2C87007109DE3D41C053D3E73D729AD3731266FCDA58B2D9D7`.
 [EVE University fighter abilities](https://wiki.eveuniversity.org/Fighters)
 
 Local EVE.js 261108.1 has the same fighter ability RPCs and the four mobility modes in
@@ -434,6 +445,18 @@ Not performed; agent client testing is disabled.
 
 Activate a Standup fighter's microwarpdrive and check the display. Jump a heavy squadron from a Keepstar and verify
 its on-grid destination and cooldown.
+
+### Standup fighter combat
+
+The current gunner uses native `fighterMgr` slot-zero and slot-two calls with the controlled structure's completed locks.
+The fighter deck applies the primary attack or support EWAR, and the assigned secondary salvo, tackle, bomb or True
+Sacrifice. Normal target eligibility, system, range, protection and aggression checks apply when the effect settles.
+The structure owns the squadron, outgoing locks and combat source. Releasing control clears offensive orders and starts
+recall. The resident background tick can finish the return while the gunner is disconnected.
+
+Standup variants use the same pinned ability table, squadron size and damage rules as the corresponding ship roles.
+The observer and gunner receive native squadron, attack and motion updates. See the [published fighter ability matrix](capital-logistics.md#published-fighter-abilities)
+and [movement, recovery, and refuelling](capital-logistics.md#fighter-movement-recovery-and-refuelling) for the common lifecycle.
 
 ### Standup Point Defense Batteries
 
