@@ -273,7 +273,7 @@ internal sealed record StaticSlimItem(StaticSpaceObject Body) : SlimItem
             fields["wormholeAge"] = wormhole.Age;
             fields["wormholeSize"] = wormhole.Size;
             fields["maxShipJumpMass"] = Eden.Gameplay.Exploration.WormholeRules.MassClass(wormhole.MaximumShipMass);
-            fields["nebulaType"] = null;
+            fields["nebulaType"] = wormhole.NebulaId;
             fields["isDestTriglavian"] = 0;
             fields["otherSolarSystemClass"] = wormhole.DestinationClass;
         }

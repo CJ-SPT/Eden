@@ -22,6 +22,7 @@ internal sealed partial class MiningSiteStore(WorldDatabase database, Eden.Gamep
     private const int GasPlacement = 25;
     private const int IcePlacement = 26;
     private const int OrePlacement = 27;
+    private const int ShatteredDebrisPlacement = 31;
     private const int PlacementSteps = 97;
     private const double PlacementScale = 100;
 
@@ -118,14 +119,45 @@ internal sealed partial class MiningSiteStore(WorldDatabase database, Eden.Gamep
         }
         using var transaction = database is null ? null : new WorldActionScope(database, new(systems: [systemId]));
         var world = resident ?? transaction!.World;
-        long? siteId = world
+        var latest = world
             .Filter<SavedMiningSite>(s => s.SystemId == systemId && s.Family == family)
             .AsEnumerable()
             .Where(s => MiningSiteCatalog.Find(s.DungeonId) is not null)
-            .Select(s => (long?)s.Id)
-            .OrderByDescending(id => id)
-            .FirstOrDefault();
-        var site = siteId is long selected ? world.Set<SavedMiningSite>().Find(selected) : null;
+            .GroupBy(s => MiningSiteCatalog.SlotDungeon(s.DungeonId))
+            .ToDictionary(group => group.Key, group => group.MaxBy(site => site.Id)!.Id);
+        var slots = eligible
+            .GroupBy(s => MiningSiteCatalog.SlotDungeon(s.DungeonId))
+            .Select(group =>
+                ReadSlot(
+                    world,
+                    catalog,
+                    systemId,
+                    now,
+                    family,
+                    wormholeClass,
+                    new(anchor.X, anchor.Y, anchor.Z),
+                    group.ToArray(),
+                    latest.GetValueOrDefault(group.Key)
+                )
+            )
+            .ToArray();
+        transaction?.Commit();
+        return slots.Length == 1 ? slots[0] : new(slots.Min(slot => slot.Deadline), slots.SelectMany(slot => slot.Sites).ToArray());
+    }
+
+    private static MiningSiteView ReadSlot(
+        WorldAction world,
+        CatalogDbContext catalog,
+        int systemId,
+        long now,
+        MiningFamily family,
+        int wormholeClass,
+        SpacePosition anchor,
+        MiningSiteDefinition[] eligible,
+        long siteId
+    )
+    {
+        var site = world.Set<SavedMiningSite>().Find(siteId);
         if (site is not null && site.ExpiresAt <= now && site.ReplaceAt is null)
         {
             Retire(world, site, site.ExpiresAt);
@@ -143,7 +175,8 @@ internal sealed partial class MiningSiteStore(WorldDatabase database, Eden.Gamep
                     {
                         MiningFamily.Gas => GasPlacement,
                         MiningFamily.Ice => IcePlacement + (id - MiningSiteRules.FirstSiteId) % PlacementSteps / PlacementScale,
-                        _ => OrePlacement + (id - MiningSiteRules.FirstSiteId) % PlacementSteps / PlacementScale,
+                        _ => (definition.DungeonId == MiningSiteCatalog.ShatteredDebrisDungeon ? ShatteredDebrisPlacement : OrePlacement)
+                            + (id - MiningSiteRules.FirstSiteId) % PlacementSteps / PlacementScale,
                     }
                 );
             site = new()
@@ -162,7 +195,6 @@ internal sealed partial class MiningSiteStore(WorldDatabase database, Eden.Gamep
         }
         if (site.ReplaceAt is long replacement)
         {
-            transaction?.Commit();
             return new(replacement, []);
         }
         var profile = MiningSiteCatalog.Find(site.DungeonId)!;
@@ -216,7 +248,6 @@ internal sealed partial class MiningSiteStore(WorldDatabase database, Eden.Gamep
             IsSignature: family == MiningFamily.Gas,
             Mining: site.Family
         );
-        transaction?.Commit();
         return new(deadline, [contact]);
     }
 

@@ -19,12 +19,16 @@ internal sealed partial class AgencyDirectory
     // The build 3662168 tracker uses a zero-argument request. EVE.js supplies the five-jump range from the session.
     private const int OreMapRange = 5;
     private static readonly AgencyOreDirectory s_emptyOre = new([], []);
-    private static readonly CatalogDefinition<FrozenSet<int>> s_ordinaryOreSystems = new(
-        "agency-ordinary-ore-systems",
+    private static readonly CatalogDefinition<FrozenSet<(int SystemId, int Slot)>> s_ordinaryOreSlots = new(
+        "agency-ordinary-ore-slots",
         (catalog, _) =>
             catalog
                 .FirstCelestialPositions()
-                .Keys.Where(system => MiningSiteCatalog.Eligible(catalog, system, 0, MiningFamily.Ore).Any())
+                .Keys.SelectMany(system =>
+                    MiningSiteCatalog
+                        .Eligible(catalog, system, 0, MiningFamily.Ore)
+                        .Select(profile => (system, MiningSiteCatalog.SlotDungeon(profile.DungeonId)))
+                )
                 .ToFrozenSet()
     );
 
@@ -99,19 +103,19 @@ internal sealed partial class AgencyDirectory
 
             var ordinary = oreGenerations
                 .Where(site => MiningSiteCatalog.Find(site.DungeonId) is { Family: MiningFamily.Ore })
-                .GroupBy(site => site.SystemId)
+                .GroupBy(site => (site.SystemId, MiningSiteCatalog.SlotDungeon(site.DungeonId)))
                 .ToDictionary(group => group.Key, group => group.MaxBy(site => site.Id)!);
-            var ordinarySystems = catalog.GlobalDefinition(s_ordinaryOreSystems);
-            foreach (int system in ordinarySystems.Union(ordinary.Keys))
+            var ordinarySlots = catalog.GlobalDefinition(s_ordinaryOreSlots);
+            foreach (var slot in ordinarySlots.Union(ordinary.Keys))
             {
-                var site = ordinary.GetValueOrDefault(system);
+                var site = ordinary.GetValueOrDefault(slot);
                 if (site is { ReplaceAt: null } && site.ExpiresAt > now && MiningSiteCatalog.Find(site.DungeonId) is { } profile)
                 {
                     known.Add(
                         new(
                             site.Id,
                             ScannerTargetIds.FromMiningSequence(site.Id - MiningSiteRules.FirstSiteId),
-                            system,
+                            slot.SystemId,
                             site.DungeonId,
                             profile.NameId,
                             profile.Difficulty,
@@ -123,9 +127,9 @@ internal sealed partial class AgencyDirectory
                         )
                     );
                     deadline = Math.Min(deadline, site.ExpiresAt);
-                    available.Add(system);
+                    available.Add(slot.SystemId);
                 }
-                else if (ordinarySystems.Contains(system))
+                else if (ordinarySlots.Contains(slot))
                 {
                     long? due = site?.ReplaceAt ?? (site is null ? null : checked(site.ExpiresAt + MiningSiteRules.ReplacementDelay));
                     if (due > now)
@@ -134,7 +138,7 @@ internal sealed partial class AgencyDirectory
                     }
                     else
                     {
-                        available.Add(system);
+                        available.Add(slot.SystemId);
                     }
                 }
             }

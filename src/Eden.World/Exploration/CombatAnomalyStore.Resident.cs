@@ -24,6 +24,11 @@ internal sealed partial class CombatAnomalyStore
             return;
         }
         var site = world.Set<WorldCombatAnomaly>().Find(npc.EncounterId) ?? throw new InvalidDataException("Anomaly NPC has no site.");
+        if (SleeperEscalationRules.IsDrifter(npc.TypeId) && world.Set<SavedSleeperSite>().Find(site.Id) is { } sleeper)
+        {
+            sleeper.DrifterWarpAt = null;
+            sleeper.DrifterTransitJson = null;
+        }
         if (site.CompletedAt is not null)
         {
             return;
@@ -79,11 +84,16 @@ internal sealed partial class CombatAnomalyStore
             site.Wave >= definition.WavesFor(site.DefinitionVersion).Length - 1
             && PendingCargo(catalog, site) is null
             && AgencyObjectiveComplete(world, site)
-            && alive.Length == 0
-            && !world.Set<WorldNpc>().Local.Any(n => n.EncounterId == site.Id && n.DestroyedAt is null && n.RetiredAt is null)
+            && !alive.Any(n => IsOrdinaryMember(definition, n))
+            && !world
+                .Set<WorldNpc>()
+                .Local.Any(n => n.EncounterId == site.Id && n.DestroyedAt is null && n.RetiredAt is null && IsOrdinaryMember(definition, n))
         )
         {
-            Complete(site, now);
+            if (!FinishSleeperBase(world, catalog, site, definition, now))
+            {
+                Complete(site, now);
+            }
         }
         if (site.IncursionTaleId.HasValue)
         {
@@ -149,6 +159,10 @@ internal sealed partial class CombatAnomalyStore
             {
                 return;
             }
+            if (site.Wave + 1 == SleeperEscalationRules.SecondWave)
+            {
+                UpdateSleeperCapital(world, catalog, site, definition, now, secondWaveStarting: true);
+            }
             site.Wave++;
             var state = definition.WormholeClass > 0 ? SleeperState(world, site) : null;
             var members = AnomalyEncounterRules.Members(
@@ -172,10 +186,13 @@ internal sealed partial class CombatAnomalyStore
             .Set<WorldNpc>()
             .Where(n => n.EncounterId == site.Id && n.DestroyedAt == null && n.RetiredAt == null)
             .ToArray()
-            .Any(n => n.DestroyedAt is null && n.RetiredAt is null);
+            .Any(n => n.DestroyedAt is null && n.RetiredAt is null && IsOrdinaryMember(definition, n));
         if (!remaining && AgencyObjectiveComplete(world, site))
         {
-            Complete(site, now);
+            if (!FinishSleeperBase(world, catalog, site, definition, now))
+            {
+                Complete(site, now);
+            }
         }
     }
 

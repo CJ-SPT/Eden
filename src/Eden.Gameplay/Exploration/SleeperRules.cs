@@ -34,6 +34,11 @@ public enum SleeperSpawnCondition
 
 public sealed record SleeperSpawnContext(bool Talocan, bool Aggression);
 
+public readonly record struct SleeperSiteClasses(int Minimum, int Maximum)
+{
+    public bool Contains(int siteClass) => siteClass >= Minimum && siteClass <= Maximum;
+}
+
 public static class SleeperRules
 {
     // Build 3662168 labels the native Sleeper dungeon faction "Unknown".
@@ -47,6 +52,16 @@ public static class SleeperRules
     public const int DerelictTalocanFrigate = 30530;
     public const long SiteLifetime = 3 * TimeSpan.TicksPerDay;
     private const int MaximumConditionalHackCount = 3;
+
+    // CCP's Thera and the Shattered Wormholes defines the ordinary site classes for these special systems.
+    public static SleeperSiteClasses? SiteClasses(int systemClass) =>
+        systemClass switch
+        {
+            >= 1 and <= 6 => new(systemClass, systemClass),
+            WormholeRules.TheraClass => new(3, 4),
+            WormholeRules.FrigateShatteredClass => new(1, 3),
+            _ => null,
+        };
 
     // Published reports do not provide a Talocan probability. Eden uses one stable roll per site.
     public static bool HasTalocan(long siteId) =>

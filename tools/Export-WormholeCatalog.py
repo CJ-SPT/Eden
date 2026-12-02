@@ -8,6 +8,8 @@ import sqlite3
 
 
 SHATTERED_SYSTEM = 31002505
+# Native high-class escalation NPCs (their wrecks and ammunition are resolved by the anomaly exporter).
+ESCALATION_TYPES = (37472, 37473, 86498)
 
 
 def main(args):
@@ -20,7 +22,7 @@ def main(args):
                  30251, 30252, 30254, 30258, 30259, 30268, 30269, 30270, 30271]
     source = Path('src/Eden.Gameplay/Exploration/SleeperExplorationLoot.cs').read_text(encoding='utf-8')
     materials.extend(int(value) for value in re.findall(r'^    \w+ = (\d+)', source, re.M))
-    module.export(args.catalog, args.output, args.encounters, materials)
+    module.export(args.catalog, args.output, args.encounters, [*materials, *ESCALATION_TYPES])
     data = json.loads(args.output.read_text(encoding="utf-8"))
     types = {t['id']: t for t in data['types']}
     records = {(r['dataset'], r['key']): r['data'] for r in data['records']}

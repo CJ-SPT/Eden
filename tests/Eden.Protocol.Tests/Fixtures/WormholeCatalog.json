@@ -19078,6 +19078,754 @@
       "attributes": []
     },
     {
+      "id": 37472,
+      "name": "Upgraded Avenger",
+      "groupId": 1529,
+      "groupName": "Deadspace Sleeper Upgraded Avenger",
+      "categoryId": 11,
+      "mass": 19000000.0,
+      "radius": 350.0,
+      "capacity": 120.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 150000.0
+        },
+        {
+          "id": 20,
+          "value": -50.0
+        },
+        {
+          "id": 37,
+          "value": 3000.0
+        },
+        {
+          "id": 51,
+          "value": 6000.0
+        },
+        {
+          "id": 54,
+          "value": 320000.0
+        },
+        {
+          "id": 55,
+          "value": 1000000.0
+        },
+        {
+          "id": 64,
+          "value": 40.0
+        },
+        {
+          "id": 70,
+          "value": 0.5
+        },
+        {
+          "id": 97,
+          "value": 1500.0
+        },
+        {
+          "id": 98,
+          "value": 100000.0
+        },
+        {
+          "id": 103,
+          "value": 100000.0
+        },
+        {
+          "id": 105,
+          "value": 15.0
+        },
+        {
+          "id": 114,
+          "value": 40.0
+        },
+        {
+          "id": 116,
+          "value": 0.0
+        },
+        {
+          "id": 117,
+          "value": 0.0
+        },
+        {
+          "id": 118,
+          "value": 40.0
+        },
+        {
+          "id": 158,
+          "value": 110000.0
+        },
+        {
+          "id": 160,
+          "value": 1.0
+        },
+        {
+          "id": 192,
+          "value": 6.0
+        },
+        {
+          "id": 193,
+          "value": 1.0
+        },
+        {
+          "id": 208,
+          "value": 100.0
+        },
+        {
+          "id": 209,
+          "value": 100.0
+        },
+        {
+          "id": 210,
+          "value": 100.0
+        },
+        {
+          "id": 211,
+          "value": 100.0
+        },
+        {
+          "id": 212,
+          "value": 36.0
+        },
+        {
+          "id": 217,
+          "value": 397.0
+        },
+        {
+          "id": 245,
+          "value": 4049.0
+        },
+        {
+          "id": 246,
+          "value": 397.0
+        },
+        {
+          "id": 247,
+          "value": 330000.0
+        },
+        {
+          "id": 250,
+          "value": 1.0
+        },
+        {
+          "id": 252,
+          "value": 0.0
+        },
+        {
+          "id": 265,
+          "value": 250000.0
+        },
+        {
+          "id": 267,
+          "value": 0.25
+        },
+        {
+          "id": 268,
+          "value": 0.25
+        },
+        {
+          "id": 269,
+          "value": 0.25
+        },
+        {
+          "id": 270,
+          "value": 0.2
+        },
+        {
+          "id": 416,
+          "value": 20000.0
+        },
+        {
+          "id": 456,
+          "value": 6.0
+        },
+        {
+          "id": 457,
+          "value": 8.0
+        },
+        {
+          "id": 466,
+          "value": 0.85
+        },
+        {
+          "id": 475,
+          "value": 5000.0
+        },
+        {
+          "id": 476,
+          "value": 8000.0
+        },
+        {
+          "id": 482,
+          "value": 3300.0
+        },
+        {
+          "id": 504,
+          "value": 1.0
+        },
+        {
+          "id": 505,
+          "value": 5000.0
+        },
+        {
+          "id": 506,
+          "value": 20000.0
+        },
+        {
+          "id": 507,
+          "value": 30426.0
+        },
+        {
+          "id": 508,
+          "value": 300.0
+        },
+        {
+          "id": 512,
+          "value": 1.0
+        },
+        {
+          "id": 513,
+          "value": 5000.0
+        },
+        {
+          "id": 514,
+          "value": 100000.0
+        },
+        {
+          "id": 524,
+          "value": 0.75
+        },
+        {
+          "id": 525,
+          "value": 1.0
+        },
+        {
+          "id": 552,
+          "value": 30000.0
+        },
+        {
+          "id": 563,
+          "value": 0.0
+        },
+        {
+          "id": 564,
+          "value": 160.0
+        },
+        {
+          "id": 580,
+          "value": 5000.0
+        },
+        {
+          "id": 581,
+          "value": 0.0
+        },
+        {
+          "id": 582,
+          "value": 10000.0
+        },
+        {
+          "id": 583,
+          "value": 1.0
+        },
+        {
+          "id": 620,
+          "value": 10000.0
+        },
+        {
+          "id": 630,
+          "value": 15000.0
+        },
+        {
+          "id": 640,
+          "value": 1.0
+        },
+        {
+          "id": 645,
+          "value": 2.0
+        },
+        {
+          "id": 646,
+          "value": 3.0
+        },
+        {
+          "id": 665,
+          "value": 40000.0
+        },
+        {
+          "id": 798,
+          "value": 1.0
+        },
+        {
+          "id": 854,
+          "value": 1.0
+        },
+        {
+          "id": 858,
+          "value": 1.0
+        },
+        {
+          "id": 859,
+          "value": 1.0
+        },
+        {
+          "id": 931,
+          "value": 1.0
+        },
+        {
+          "id": 942,
+          "value": 20000.0
+        },
+        {
+          "id": 1350,
+          "value": 1.0
+        },
+        {
+          "id": 1416,
+          "value": 10000.0
+        },
+        {
+          "id": 1648,
+          "value": 1.0
+        },
+        {
+          "id": 1649,
+          "value": 1.0
+        },
+        {
+          "id": 1650,
+          "value": 1.0
+        },
+        {
+          "id": 1651,
+          "value": 0.0
+        },
+        {
+          "id": 1652,
+          "value": 1.0
+        },
+        {
+          "id": 1656,
+          "value": 2.0
+        },
+        {
+          "id": 1766,
+          "value": 27.0
+        },
+        {
+          "id": 1855,
+          "value": 125.0
+        },
+        {
+          "id": 1892,
+          "value": 70.0
+        }
+      ]
+    },
+    {
+      "id": 37473,
+      "name": "Drifter Response Battleship",
+      "groupId": 1530,
+      "groupName": "Drifter Response Battleship",
+      "categoryId": 11,
+      "mass": 10900000.0,
+      "radius": 350.0,
+      "capacity": 120.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 150000.0
+        },
+        {
+          "id": 20,
+          "value": -60.0
+        },
+        {
+          "id": 37,
+          "value": 3500.0
+        },
+        {
+          "id": 51,
+          "value": 3000.0
+        },
+        {
+          "id": 54,
+          "value": 250000.0
+        },
+        {
+          "id": 55,
+          "value": 1000000.0
+        },
+        {
+          "id": 64,
+          "value": 15.0
+        },
+        {
+          "id": 70,
+          "value": 0.5
+        },
+        {
+          "id": 97,
+          "value": 2000.0
+        },
+        {
+          "id": 103,
+          "value": 100000.0
+        },
+        {
+          "id": 104,
+          "value": -3.0
+        },
+        {
+          "id": 105,
+          "value": 20.0
+        },
+        {
+          "id": 114,
+          "value": 80.0
+        },
+        {
+          "id": 116,
+          "value": 80.0
+        },
+        {
+          "id": 117,
+          "value": 80.0
+        },
+        {
+          "id": 118,
+          "value": 80.0
+        },
+        {
+          "id": 158,
+          "value": 150000.0
+        },
+        {
+          "id": 160,
+          "value": 20.0
+        },
+        {
+          "id": 192,
+          "value": 6.0
+        },
+        {
+          "id": 193,
+          "value": 1.0
+        },
+        {
+          "id": 208,
+          "value": 500.0
+        },
+        {
+          "id": 209,
+          "value": 500.0
+        },
+        {
+          "id": 210,
+          "value": 500.0
+        },
+        {
+          "id": 211,
+          "value": 500.0
+        },
+        {
+          "id": 217,
+          "value": 397.0
+        },
+        {
+          "id": 245,
+          "value": 34580.0
+        },
+        {
+          "id": 246,
+          "value": 397.0
+        },
+        {
+          "id": 247,
+          "value": 75000.0
+        },
+        {
+          "id": 250,
+          "value": 1.0
+        },
+        {
+          "id": 252,
+          "value": 0.0
+        },
+        {
+          "id": 263,
+          "value": 800000.0
+        },
+        {
+          "id": 265,
+          "value": 1200000.0
+        },
+        {
+          "id": 267,
+          "value": 1.0
+        },
+        {
+          "id": 268,
+          "value": 0.5
+        },
+        {
+          "id": 269,
+          "value": 0.5
+        },
+        {
+          "id": 270,
+          "value": 0.5
+        },
+        {
+          "id": 271,
+          "value": 0.51
+        },
+        {
+          "id": 272,
+          "value": 0.51
+        },
+        {
+          "id": 273,
+          "value": 0.51
+        },
+        {
+          "id": 274,
+          "value": 0.8
+        },
+        {
+          "id": 416,
+          "value": 40000.0
+        },
+        {
+          "id": 456,
+          "value": 6.0
+        },
+        {
+          "id": 457,
+          "value": 8.0
+        },
+        {
+          "id": 466,
+          "value": 0.85
+        },
+        {
+          "id": 475,
+          "value": 1000.0
+        },
+        {
+          "id": 476,
+          "value": 5000.0
+        },
+        {
+          "id": 479,
+          "value": 10000000.0
+        },
+        {
+          "id": 482,
+          "value": 7700.0
+        },
+        {
+          "id": 484,
+          "value": 1.0
+        },
+        {
+          "id": 504,
+          "value": 1.0
+        },
+        {
+          "id": 505,
+          "value": 5000.0
+        },
+        {
+          "id": 508,
+          "value": 400.0
+        },
+        {
+          "id": 512,
+          "value": 1.0
+        },
+        {
+          "id": 513,
+          "value": 5000.0
+        },
+        {
+          "id": 514,
+          "value": 100000.0
+        },
+        {
+          "id": 524,
+          "value": 0.75
+        },
+        {
+          "id": 525,
+          "value": 1.0
+        },
+        {
+          "id": 552,
+          "value": 25000.0
+        },
+        {
+          "id": 563,
+          "value": 5.0
+        },
+        {
+          "id": 564,
+          "value": 100.0
+        },
+        {
+          "id": 580,
+          "value": 5000.0
+        },
+        {
+          "id": 581,
+          "value": 0.25
+        },
+        {
+          "id": 582,
+          "value": 10000.0
+        },
+        {
+          "id": 583,
+          "value": 1.0
+        },
+        {
+          "id": 620,
+          "value": 10000.0
+        },
+        {
+          "id": 640,
+          "value": 1.0
+        },
+        {
+          "id": 665,
+          "value": 60000.0
+        },
+        {
+          "id": 798,
+          "value": 1.0
+        },
+        {
+          "id": 854,
+          "value": 1.0
+        },
+        {
+          "id": 1350,
+          "value": 1.0
+        },
+        {
+          "id": 1416,
+          "value": 10000.0
+        },
+        {
+          "id": 1648,
+          "value": 1.0
+        },
+        {
+          "id": 1649,
+          "value": 1.0
+        },
+        {
+          "id": 1650,
+          "value": 1.0
+        },
+        {
+          "id": 1651,
+          "value": 0.0
+        },
+        {
+          "id": 1652,
+          "value": 1.0
+        },
+        {
+          "id": 1655,
+          "value": 15000.0
+        },
+        {
+          "id": 1656,
+          "value": 2.0
+        },
+        {
+          "id": 1766,
+          "value": 26.0
+        },
+        {
+          "id": 1855,
+          "value": 125.0
+        },
+        {
+          "id": 2519,
+          "value": 10000.0
+        },
+        {
+          "id": 2520,
+          "value": 100000.0
+        },
+        {
+          "id": 2521,
+          "value": 0.0
+        },
+        {
+          "id": 2522,
+          "value": 0.0
+        }
+      ]
+    },
+    {
+      "id": 37531,
+      "name": "Drifter Response Battleship Wreck",
+      "groupId": 186,
+      "groupName": "Wreck",
+      "categoryId": 2,
+      "mass": 10000.0,
+      "radius": 14.0,
+      "capacity": 27500.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 15000.0
+        },
+        {
+          "id": 525,
+          "value": 1.0
+        },
+        {
+          "id": 552,
+          "value": 5000.0
+        },
+        {
+          "id": 901,
+          "value": -20.0
+        }
+      ]
+    },
+    {
+      "id": 37596,
+      "name": "Sleeper Upgraded Avenger Wreck",
+      "groupId": 186,
+      "groupName": "Wreck",
+      "categoryId": 2,
+      "mass": 10000.0,
+      "radius": 14.0,
+      "capacity": 27500.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 15000.0
+        },
+        {
+          "id": 525,
+          "value": 1.0
+        },
+        {
+          "id": 552,
+          "value": 5000.0
+        },
+        {
+          "id": 901,
+          "value": -20.0
+        }
+      ]
+    },
+    {
       "id": 41589,
       "name": "Decloaked Transmission Relay",
       "groupId": 494,
@@ -21149,6 +21897,266 @@
       ]
     },
     {
+      "id": 86498,
+      "name": "Drifter Recon Battleship",
+      "groupId": 1530,
+      "groupName": "Drifter Response Battleship",
+      "categoryId": 11,
+      "mass": 10900000.0,
+      "radius": 350.0,
+      "capacity": 120.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 50000.0
+        },
+        {
+          "id": 20,
+          "value": -50.0
+        },
+        {
+          "id": 37,
+          "value": 3500.0
+        },
+        {
+          "id": 51,
+          "value": 3000.0
+        },
+        {
+          "id": 54,
+          "value": 250000.0
+        },
+        {
+          "id": 55,
+          "value": 1000000.0
+        },
+        {
+          "id": 64,
+          "value": 10.0
+        },
+        {
+          "id": 70,
+          "value": 0.5
+        },
+        {
+          "id": 97,
+          "value": 1000.0
+        },
+        {
+          "id": 103,
+          "value": 100000.0
+        },
+        {
+          "id": 104,
+          "value": -3.0
+        },
+        {
+          "id": 105,
+          "value": 20.0
+        },
+        {
+          "id": 114,
+          "value": 80.0
+        },
+        {
+          "id": 116,
+          "value": 80.0
+        },
+        {
+          "id": 117,
+          "value": 80.0
+        },
+        {
+          "id": 118,
+          "value": 80.0
+        },
+        {
+          "id": 158,
+          "value": 150000.0
+        },
+        {
+          "id": 160,
+          "value": 20.0
+        },
+        {
+          "id": 192,
+          "value": 6.0
+        },
+        {
+          "id": 208,
+          "value": 500.0
+        },
+        {
+          "id": 209,
+          "value": 500.0
+        },
+        {
+          "id": 210,
+          "value": 500.0
+        },
+        {
+          "id": 211,
+          "value": 500.0
+        },
+        {
+          "id": 245,
+          "value": 34580.0
+        },
+        {
+          "id": 246,
+          "value": 397.0
+        },
+        {
+          "id": 263,
+          "value": 270000.0
+        },
+        {
+          "id": 265,
+          "value": 400000.0
+        },
+        {
+          "id": 267,
+          "value": 1.0
+        },
+        {
+          "id": 268,
+          "value": 0.5
+        },
+        {
+          "id": 269,
+          "value": 0.5
+        },
+        {
+          "id": 270,
+          "value": 0.5
+        },
+        {
+          "id": 271,
+          "value": 0.51
+        },
+        {
+          "id": 272,
+          "value": 0.51
+        },
+        {
+          "id": 273,
+          "value": 0.51
+        },
+        {
+          "id": 274,
+          "value": 0.8
+        },
+        {
+          "id": 416,
+          "value": 40000.0
+        },
+        {
+          "id": 479,
+          "value": 6500000.0
+        },
+        {
+          "id": 481,
+          "value": 0.0
+        },
+        {
+          "id": 482,
+          "value": 7700.0
+        },
+        {
+          "id": 484,
+          "value": 1.0
+        },
+        {
+          "id": 504,
+          "value": 1.0
+        },
+        {
+          "id": 505,
+          "value": 5000.0
+        },
+        {
+          "id": 508,
+          "value": 400.0
+        },
+        {
+          "id": 512,
+          "value": 1.0
+        },
+        {
+          "id": 513,
+          "value": 5000.0
+        },
+        {
+          "id": 514,
+          "value": 100000.0
+        },
+        {
+          "id": 524,
+          "value": 0.75
+        },
+        {
+          "id": 552,
+          "value": 25000.0
+        },
+        {
+          "id": 562,
+          "value": 0.0
+        },
+        {
+          "id": 564,
+          "value": 100.0
+        },
+        {
+          "id": 580,
+          "value": 5000.0
+        },
+        {
+          "id": 581,
+          "value": 0.25
+        },
+        {
+          "id": 582,
+          "value": 10000.0
+        },
+        {
+          "id": 583,
+          "value": 1.0
+        },
+        {
+          "id": 620,
+          "value": 10000.0
+        },
+        {
+          "id": 665,
+          "value": 60000.0
+        },
+        {
+          "id": 854,
+          "value": 1.0
+        },
+        {
+          "id": 1350,
+          "value": 1.0
+        },
+        {
+          "id": 2519,
+          "value": 10000.0
+        },
+        {
+          "id": 2520,
+          "value": 100000.0
+        },
+        {
+          "id": 2521,
+          "value": 0.0
+        },
+        {
+          "id": 2522,
+          "value": 0.0
+        }
+      ]
+    },
+    {
       "id": 87134,
       "name": "Beacon",
       "groupId": 4825,
@@ -21787,6 +22795,23 @@
         "displayWhenZero": 0,
         "categoryID": 27,
         "description": "Maximum range objects can be warp scrambled from."
+      }
+    },
+    {
+      "dataset": "client/dogmaattributes",
+      "key": 104,
+      "data": {
+        "stackable": 1,
+        "displayNameID": 233138,
+        "dataType": 4,
+        "defaultValue": 0.0,
+        "name": "warpScrambleStatus",
+        "attributeID": 104,
+        "published": 1,
+        "highIsGood": 1,
+        "displayWhenZero": 0,
+        "categoryID": 7,
+        "description": "Warp ability of a ship.  If greater than zero than the ship cannot warp."
       }
     },
     {
@@ -23045,6 +24070,22 @@
         "tooltipTitleID": 295333,
         "categoryID": 5,
         "description": "Capacitor capacity"
+      }
+    },
+    {
+      "dataset": "client/dogmaattributes",
+      "key": 484,
+      "data": {
+        "stackable": 1,
+        "description": "DO NOT MESS WITH This number is deducted from the %chance of the seeping to armor, to slow seep of damage through shield.",
+        "dataType": 5,
+        "defaultValue": 0.0,
+        "attributeID": 484,
+        "published": 0,
+        "highIsGood": 1,
+        "displayWhenZero": 0,
+        "categoryID": 2,
+        "name": "shieldUniformity"
       }
     },
     {
@@ -24323,6 +25364,23 @@
     },
     {
       "dataset": "client/dogmaattributes",
+      "key": 1416,
+      "data": {
+        "stackable": 1,
+        "description": "This controls the time that must pass between one target switch and another!",
+        "dataType": 5,
+        "defaultValue": 60000.0,
+        "unitID": 101,
+        "attributeID": 1416,
+        "published": 0,
+        "highIsGood": 1,
+        "displayWhenZero": 0,
+        "categoryID": 12,
+        "name": "AI_TargetSwitchTimer"
+      }
+    },
+    {
+      "dataset": "client/dogmaattributes",
       "key": 1453,
       "data": {
         "stackable": 1,
@@ -24488,6 +25546,41 @@
     },
     {
       "dataset": "client/dogmaattributes",
+      "key": 1655,
+      "data": {
+        "stackable": 1,
+        "displayNameID": 233581,
+        "dataType": 5,
+        "defaultValue": -1.0,
+        "unitID": 1,
+        "name": "AI_PreferredSignatureRadius",
+        "attributeID": 1655,
+        "published": 1,
+        "highIsGood": 1,
+        "displayWhenZero": 0,
+        "categoryID": 12,
+        "description": "The Preferred signature radius for attack. If it is 0 or below it uses the ships signature radius instead."
+      }
+    },
+    {
+      "dataset": "client/dogmaattributes",
+      "key": 1656,
+      "data": {
+        "stackable": 1,
+        "displayNameID": 233582,
+        "dataType": 5,
+        "defaultValue": 0.699999988079071,
+        "name": "AI_TankingModifierDrone",
+        "attributeID": 1656,
+        "published": 0,
+        "highIsGood": 1,
+        "displayWhenZero": 0,
+        "categoryID": 12,
+        "description": "Tanking modifier applied to drones if their owner is tanking. 1.0 is no modifier"
+      }
+    },
+    {
+      "dataset": "client/dogmaattributes",
       "key": 1692,
       "data": {
         "stackable": 1,
@@ -24535,6 +25628,41 @@
         "displayWhenZero": 0,
         "categoryID": 7,
         "description": "reload time (ms)"
+      }
+    },
+    {
+      "dataset": "client/dogmaattributes",
+      "key": 1855,
+      "data": {
+        "stackable": 1,
+        "displayNameID": 286332,
+        "dataType": 5,
+        "defaultValue": 0.0,
+        "unitID": 1,
+        "name": "AI_IgnoreDronesBelowSignatureRadius",
+        "attributeID": 1855,
+        "published": 0,
+        "highIsGood": 1,
+        "displayWhenZero": 0,
+        "categoryID": 12,
+        "description": "NPC'S with this attribute wont shoot drones with signature radius less than this value."
+      }
+    },
+    {
+      "dataset": "client/dogmaattributes",
+      "key": 1892,
+      "data": {
+        "stackable": 1,
+        "description": "the average armor amount repaired per second",
+        "dataType": 5,
+        "defaultValue": 0.0,
+        "unitID": 113,
+        "attributeID": 1892,
+        "published": 0,
+        "highIsGood": 1,
+        "displayWhenZero": 0,
+        "categoryID": 3,
+        "name": "entityArmorRepairAmountPerSecond"
       }
     },
     {
@@ -24659,6 +25787,74 @@
         "tooltipTitleID": 895863,
         "categoryID": 36,
         "description": "Resistance against Stasis Webifiers"
+      }
+    },
+    {
+      "dataset": "client/dogmaattributes",
+      "key": 2519,
+      "data": {
+        "stackable": 1,
+        "description": "",
+        "dataType": 5,
+        "defaultValue": 0.0,
+        "unitID": 101,
+        "attributeID": 2519,
+        "published": 0,
+        "highIsGood": 1,
+        "displayWhenZero": 0,
+        "categoryID": 42,
+        "name": "behaviorEnergyNeutralizerDuration"
+      }
+    },
+    {
+      "dataset": "client/dogmaattributes",
+      "key": 2520,
+      "data": {
+        "stackable": 1,
+        "description": "",
+        "dataType": 5,
+        "defaultValue": 0.0,
+        "unitID": 1,
+        "attributeID": 2520,
+        "published": 0,
+        "highIsGood": 1,
+        "displayWhenZero": 0,
+        "categoryID": 42,
+        "name": "behaviorEnergyNeutralizerRange"
+      }
+    },
+    {
+      "dataset": "client/dogmaattributes",
+      "key": 2521,
+      "data": {
+        "stackable": 1,
+        "description": "",
+        "dataType": 5,
+        "defaultValue": 0.0,
+        "unitID": 1,
+        "attributeID": 2521,
+        "published": 0,
+        "highIsGood": 1,
+        "displayWhenZero": 0,
+        "categoryID": 42,
+        "name": "behaviorEnergyNeutralizerFalloff"
+      }
+    },
+    {
+      "dataset": "client/dogmaattributes",
+      "key": 2522,
+      "data": {
+        "stackable": 1,
+        "description": "",
+        "dataType": 5,
+        "defaultValue": 0.0,
+        "unitID": 114,
+        "attributeID": 2522,
+        "published": 0,
+        "highIsGood": 1,
+        "displayWhenZero": 0,
+        "categoryID": 42,
+        "name": "behaviorEnergyNeutralizerDischarge"
       }
     },
     {
@@ -92081,10 +93277,40 @@
     },
     {
       "dataset": "client/spacecomponentsbytype",
+      "key": 37472,
+      "data": {
+        "entityStandings": {
+          "hostileResponseThreshold": 11.0,
+          "friendlyResponseThreshold": 11.0
+        }
+      }
+    },
+    {
+      "dataset": "client/spacecomponentsbytype",
+      "key": 37473,
+      "data": {
+        "entityStandings": {
+          "hostileResponseThreshold": 11.0,
+          "friendlyResponseThreshold": 11.0
+        }
+      }
+    },
+    {
+      "dataset": "client/spacecomponentsbytype",
       "key": 41589,
       "data": {
         "entityStandings": {
           "hostileResponseThreshold": -11.0,
+          "friendlyResponseThreshold": 11.0
+        }
+      }
+    },
+    {
+      "dataset": "client/spacecomponentsbytype",
+      "key": 86498,
+      "data": {
+        "entityStandings": {
+          "hostileResponseThreshold": 11.0,
           "friendlyResponseThreshold": 11.0
         }
       }
@@ -114415,6 +115641,784 @@
     },
     {
       "dataset": "client/typedogma",
+      "key": 37472,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 150000.0
+          },
+          {
+            "attributeID": 20,
+            "value": -50.0
+          },
+          {
+            "attributeID": 37,
+            "value": 3000.0
+          },
+          {
+            "attributeID": 51,
+            "value": 6000.0
+          },
+          {
+            "attributeID": 54,
+            "value": 320000.0
+          },
+          {
+            "attributeID": 55,
+            "value": 1000000.0
+          },
+          {
+            "attributeID": 64,
+            "value": 40.0
+          },
+          {
+            "attributeID": 70,
+            "value": 0.5
+          },
+          {
+            "attributeID": 97,
+            "value": 1500.0
+          },
+          {
+            "attributeID": 98,
+            "value": 100000.0
+          },
+          {
+            "attributeID": 103,
+            "value": 100000.0
+          },
+          {
+            "attributeID": 105,
+            "value": 15.0
+          },
+          {
+            "attributeID": 114,
+            "value": 40.0
+          },
+          {
+            "attributeID": 116,
+            "value": 0.0
+          },
+          {
+            "attributeID": 117,
+            "value": 0.0
+          },
+          {
+            "attributeID": 118,
+            "value": 40.0
+          },
+          {
+            "attributeID": 158,
+            "value": 110000.0
+          },
+          {
+            "attributeID": 160,
+            "value": 1.0
+          },
+          {
+            "attributeID": 192,
+            "value": 6.0
+          },
+          {
+            "attributeID": 193,
+            "value": 1.0
+          },
+          {
+            "attributeID": 208,
+            "value": 100.0
+          },
+          {
+            "attributeID": 209,
+            "value": 100.0
+          },
+          {
+            "attributeID": 210,
+            "value": 100.0
+          },
+          {
+            "attributeID": 211,
+            "value": 100.0
+          },
+          {
+            "attributeID": 212,
+            "value": 36.0
+          },
+          {
+            "attributeID": 217,
+            "value": 397.0
+          },
+          {
+            "attributeID": 245,
+            "value": 4049.0
+          },
+          {
+            "attributeID": 246,
+            "value": 397.0
+          },
+          {
+            "attributeID": 247,
+            "value": 330000.0
+          },
+          {
+            "attributeID": 250,
+            "value": 1.0
+          },
+          {
+            "attributeID": 252,
+            "value": 0.0
+          },
+          {
+            "attributeID": 265,
+            "value": 250000.0
+          },
+          {
+            "attributeID": 267,
+            "value": 0.25
+          },
+          {
+            "attributeID": 268,
+            "value": 0.25
+          },
+          {
+            "attributeID": 269,
+            "value": 0.25
+          },
+          {
+            "attributeID": 270,
+            "value": 0.2
+          },
+          {
+            "attributeID": 416,
+            "value": 20000.0
+          },
+          {
+            "attributeID": 456,
+            "value": 6.0
+          },
+          {
+            "attributeID": 457,
+            "value": 8.0
+          },
+          {
+            "attributeID": 466,
+            "value": 0.85
+          },
+          {
+            "attributeID": 475,
+            "value": 5000.0
+          },
+          {
+            "attributeID": 476,
+            "value": 8000.0
+          },
+          {
+            "attributeID": 482,
+            "value": 3300.0
+          },
+          {
+            "attributeID": 504,
+            "value": 1.0
+          },
+          {
+            "attributeID": 505,
+            "value": 5000.0
+          },
+          {
+            "attributeID": 506,
+            "value": 20000.0
+          },
+          {
+            "attributeID": 507,
+            "value": 30426.0
+          },
+          {
+            "attributeID": 508,
+            "value": 300.0
+          },
+          {
+            "attributeID": 512,
+            "value": 1.0
+          },
+          {
+            "attributeID": 513,
+            "value": 5000.0
+          },
+          {
+            "attributeID": 514,
+            "value": 100000.0
+          },
+          {
+            "attributeID": 524,
+            "value": 0.75
+          },
+          {
+            "attributeID": 525,
+            "value": 1.0
+          },
+          {
+            "attributeID": 552,
+            "value": 30000.0
+          },
+          {
+            "attributeID": 563,
+            "value": 0.0
+          },
+          {
+            "attributeID": 564,
+            "value": 160.0
+          },
+          {
+            "attributeID": 580,
+            "value": 5000.0
+          },
+          {
+            "attributeID": 581,
+            "value": 0.0
+          },
+          {
+            "attributeID": 582,
+            "value": 10000.0
+          },
+          {
+            "attributeID": 583,
+            "value": 1.0
+          },
+          {
+            "attributeID": 620,
+            "value": 10000.0
+          },
+          {
+            "attributeID": 630,
+            "value": 15000.0
+          },
+          {
+            "attributeID": 640,
+            "value": 1.0
+          },
+          {
+            "attributeID": 645,
+            "value": 2.0
+          },
+          {
+            "attributeID": 646,
+            "value": 3.0
+          },
+          {
+            "attributeID": 665,
+            "value": 40000.0
+          },
+          {
+            "attributeID": 798,
+            "value": 1.0
+          },
+          {
+            "attributeID": 854,
+            "value": 1.0
+          },
+          {
+            "attributeID": 858,
+            "value": 1.0
+          },
+          {
+            "attributeID": 859,
+            "value": 1.0
+          },
+          {
+            "attributeID": 931,
+            "value": 1.0
+          },
+          {
+            "attributeID": 942,
+            "value": 20000.0
+          },
+          {
+            "attributeID": 1350,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1416,
+            "value": 10000.0
+          },
+          {
+            "attributeID": 1648,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1649,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1650,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1651,
+            "value": 0.0
+          },
+          {
+            "attributeID": 1652,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1656,
+            "value": 2.0
+          },
+          {
+            "attributeID": 1766,
+            "value": 27.0
+          },
+          {
+            "attributeID": 1855,
+            "value": 125.0
+          },
+          {
+            "attributeID": 1892,
+            "value": 70.0
+          }
+        ],
+        "dogmaEffects": [
+          {
+            "effectID": 10,
+            "isDefault": 1
+          },
+          {
+            "effectID": 569,
+            "isDefault": 0
+          },
+          {
+            "effectID": 575,
+            "isDefault": 0
+          },
+          {
+            "effectID": 5370,
+            "isDefault": 0
+          },
+          {
+            "effectID": 5928,
+            "isDefault": 0
+          },
+          {
+            "effectID": 6691,
+            "isDefault": 0
+          }
+        ]
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 37473,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 150000.0
+          },
+          {
+            "attributeID": 20,
+            "value": -60.0
+          },
+          {
+            "attributeID": 37,
+            "value": 3500.0
+          },
+          {
+            "attributeID": 51,
+            "value": 3000.0
+          },
+          {
+            "attributeID": 54,
+            "value": 250000.0
+          },
+          {
+            "attributeID": 55,
+            "value": 1000000.0
+          },
+          {
+            "attributeID": 64,
+            "value": 15.0
+          },
+          {
+            "attributeID": 70,
+            "value": 0.5
+          },
+          {
+            "attributeID": 97,
+            "value": 2000.0
+          },
+          {
+            "attributeID": 103,
+            "value": 100000.0
+          },
+          {
+            "attributeID": 104,
+            "value": -3.0
+          },
+          {
+            "attributeID": 105,
+            "value": 20.0
+          },
+          {
+            "attributeID": 114,
+            "value": 80.0
+          },
+          {
+            "attributeID": 116,
+            "value": 80.0
+          },
+          {
+            "attributeID": 117,
+            "value": 80.0
+          },
+          {
+            "attributeID": 118,
+            "value": 80.0
+          },
+          {
+            "attributeID": 158,
+            "value": 150000.0
+          },
+          {
+            "attributeID": 160,
+            "value": 20.0
+          },
+          {
+            "attributeID": 192,
+            "value": 6.0
+          },
+          {
+            "attributeID": 193,
+            "value": 1.0
+          },
+          {
+            "attributeID": 208,
+            "value": 500.0
+          },
+          {
+            "attributeID": 209,
+            "value": 500.0
+          },
+          {
+            "attributeID": 210,
+            "value": 500.0
+          },
+          {
+            "attributeID": 211,
+            "value": 500.0
+          },
+          {
+            "attributeID": 217,
+            "value": 397.0
+          },
+          {
+            "attributeID": 245,
+            "value": 34580.0
+          },
+          {
+            "attributeID": 246,
+            "value": 397.0
+          },
+          {
+            "attributeID": 247,
+            "value": 75000.0
+          },
+          {
+            "attributeID": 250,
+            "value": 1.0
+          },
+          {
+            "attributeID": 252,
+            "value": 0.0
+          },
+          {
+            "attributeID": 263,
+            "value": 800000.0
+          },
+          {
+            "attributeID": 265,
+            "value": 1200000.0
+          },
+          {
+            "attributeID": 267,
+            "value": 1.0
+          },
+          {
+            "attributeID": 268,
+            "value": 0.5
+          },
+          {
+            "attributeID": 269,
+            "value": 0.5
+          },
+          {
+            "attributeID": 270,
+            "value": 0.5
+          },
+          {
+            "attributeID": 271,
+            "value": 0.51
+          },
+          {
+            "attributeID": 272,
+            "value": 0.51
+          },
+          {
+            "attributeID": 273,
+            "value": 0.51
+          },
+          {
+            "attributeID": 274,
+            "value": 0.8
+          },
+          {
+            "attributeID": 416,
+            "value": 40000.0
+          },
+          {
+            "attributeID": 456,
+            "value": 6.0
+          },
+          {
+            "attributeID": 457,
+            "value": 8.0
+          },
+          {
+            "attributeID": 466,
+            "value": 0.85
+          },
+          {
+            "attributeID": 475,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 476,
+            "value": 5000.0
+          },
+          {
+            "attributeID": 479,
+            "value": 10000000.0
+          },
+          {
+            "attributeID": 482,
+            "value": 7700.0
+          },
+          {
+            "attributeID": 484,
+            "value": 1.0
+          },
+          {
+            "attributeID": 504,
+            "value": 1.0
+          },
+          {
+            "attributeID": 505,
+            "value": 5000.0
+          },
+          {
+            "attributeID": 508,
+            "value": 400.0
+          },
+          {
+            "attributeID": 512,
+            "value": 1.0
+          },
+          {
+            "attributeID": 513,
+            "value": 5000.0
+          },
+          {
+            "attributeID": 514,
+            "value": 100000.0
+          },
+          {
+            "attributeID": 524,
+            "value": 0.75
+          },
+          {
+            "attributeID": 525,
+            "value": 1.0
+          },
+          {
+            "attributeID": 552,
+            "value": 25000.0
+          },
+          {
+            "attributeID": 563,
+            "value": 5.0
+          },
+          {
+            "attributeID": 564,
+            "value": 100.0
+          },
+          {
+            "attributeID": 580,
+            "value": 5000.0
+          },
+          {
+            "attributeID": 581,
+            "value": 0.25
+          },
+          {
+            "attributeID": 582,
+            "value": 10000.0
+          },
+          {
+            "attributeID": 583,
+            "value": 1.0
+          },
+          {
+            "attributeID": 620,
+            "value": 10000.0
+          },
+          {
+            "attributeID": 640,
+            "value": 1.0
+          },
+          {
+            "attributeID": 665,
+            "value": 60000.0
+          },
+          {
+            "attributeID": 798,
+            "value": 1.0
+          },
+          {
+            "attributeID": 854,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1350,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1416,
+            "value": 10000.0
+          },
+          {
+            "attributeID": 1648,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1649,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1650,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1651,
+            "value": 0.0
+          },
+          {
+            "attributeID": 1652,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1655,
+            "value": 15000.0
+          },
+          {
+            "attributeID": 1656,
+            "value": 2.0
+          },
+          {
+            "attributeID": 1766,
+            "value": 26.0
+          },
+          {
+            "attributeID": 1855,
+            "value": 125.0
+          },
+          {
+            "attributeID": 2519,
+            "value": 10000.0
+          },
+          {
+            "attributeID": 2520,
+            "value": 100000.0
+          },
+          {
+            "attributeID": 2521,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2522,
+            "value": 0.0
+          }
+        ],
+        "dogmaEffects": [
+          {
+            "effectID": 10,
+            "isDefault": 1
+          },
+          {
+            "effectID": 575,
+            "isDefault": 0
+          },
+          {
+            "effectID": 5928,
+            "isDefault": 0
+          },
+          {
+            "effectID": 6756,
+            "isDefault": 0
+          }
+        ]
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 37531,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 15000.0
+          },
+          {
+            "attributeID": 525,
+            "value": 1.0
+          },
+          {
+            "attributeID": 552,
+            "value": 5000.0
+          },
+          {
+            "attributeID": 901,
+            "value": -20.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 37596,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 15000.0
+          },
+          {
+            "attributeID": 525,
+            "value": 1.0
+          },
+          {
+            "attributeID": 552,
+            "value": 5000.0
+          },
+          {
+            "attributeID": 901,
+            "value": -20.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
       "key": 41589,
       "data": {
         "dogmaAttributes": [
@@ -115006,6 +117010,280 @@
           }
         ],
         "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 86498,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 50000.0
+          },
+          {
+            "attributeID": 20,
+            "value": -50.0
+          },
+          {
+            "attributeID": 37,
+            "value": 3500.0
+          },
+          {
+            "attributeID": 51,
+            "value": 3000.0
+          },
+          {
+            "attributeID": 54,
+            "value": 250000.0
+          },
+          {
+            "attributeID": 55,
+            "value": 1000000.0
+          },
+          {
+            "attributeID": 64,
+            "value": 10.0
+          },
+          {
+            "attributeID": 70,
+            "value": 0.5
+          },
+          {
+            "attributeID": 97,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 103,
+            "value": 100000.0
+          },
+          {
+            "attributeID": 104,
+            "value": -3.0
+          },
+          {
+            "attributeID": 105,
+            "value": 20.0
+          },
+          {
+            "attributeID": 114,
+            "value": 80.0
+          },
+          {
+            "attributeID": 116,
+            "value": 80.0
+          },
+          {
+            "attributeID": 117,
+            "value": 80.0
+          },
+          {
+            "attributeID": 118,
+            "value": 80.0
+          },
+          {
+            "attributeID": 158,
+            "value": 150000.0
+          },
+          {
+            "attributeID": 160,
+            "value": 20.0
+          },
+          {
+            "attributeID": 192,
+            "value": 6.0
+          },
+          {
+            "attributeID": 208,
+            "value": 500.0
+          },
+          {
+            "attributeID": 209,
+            "value": 500.0
+          },
+          {
+            "attributeID": 210,
+            "value": 500.0
+          },
+          {
+            "attributeID": 211,
+            "value": 500.0
+          },
+          {
+            "attributeID": 245,
+            "value": 34580.0
+          },
+          {
+            "attributeID": 246,
+            "value": 397.0
+          },
+          {
+            "attributeID": 263,
+            "value": 270000.0
+          },
+          {
+            "attributeID": 265,
+            "value": 400000.0
+          },
+          {
+            "attributeID": 267,
+            "value": 1.0
+          },
+          {
+            "attributeID": 268,
+            "value": 0.5
+          },
+          {
+            "attributeID": 269,
+            "value": 0.5
+          },
+          {
+            "attributeID": 270,
+            "value": 0.5
+          },
+          {
+            "attributeID": 271,
+            "value": 0.51
+          },
+          {
+            "attributeID": 272,
+            "value": 0.51
+          },
+          {
+            "attributeID": 273,
+            "value": 0.51
+          },
+          {
+            "attributeID": 274,
+            "value": 0.8
+          },
+          {
+            "attributeID": 416,
+            "value": 40000.0
+          },
+          {
+            "attributeID": 479,
+            "value": 6500000.0
+          },
+          {
+            "attributeID": 481,
+            "value": 0.0
+          },
+          {
+            "attributeID": 482,
+            "value": 7700.0
+          },
+          {
+            "attributeID": 484,
+            "value": 1.0
+          },
+          {
+            "attributeID": 504,
+            "value": 1.0
+          },
+          {
+            "attributeID": 505,
+            "value": 5000.0
+          },
+          {
+            "attributeID": 508,
+            "value": 400.0
+          },
+          {
+            "attributeID": 512,
+            "value": 1.0
+          },
+          {
+            "attributeID": 513,
+            "value": 5000.0
+          },
+          {
+            "attributeID": 514,
+            "value": 100000.0
+          },
+          {
+            "attributeID": 524,
+            "value": 0.75
+          },
+          {
+            "attributeID": 552,
+            "value": 25000.0
+          },
+          {
+            "attributeID": 562,
+            "value": 0.0
+          },
+          {
+            "attributeID": 564,
+            "value": 100.0
+          },
+          {
+            "attributeID": 580,
+            "value": 5000.0
+          },
+          {
+            "attributeID": 581,
+            "value": 0.25
+          },
+          {
+            "attributeID": 582,
+            "value": 10000.0
+          },
+          {
+            "attributeID": 583,
+            "value": 1.0
+          },
+          {
+            "attributeID": 620,
+            "value": 10000.0
+          },
+          {
+            "attributeID": 665,
+            "value": 60000.0
+          },
+          {
+            "attributeID": 854,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1350,
+            "value": 1.0
+          },
+          {
+            "attributeID": 2519,
+            "value": 10000.0
+          },
+          {
+            "attributeID": 2520,
+            "value": 100000.0
+          },
+          {
+            "attributeID": 2521,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2522,
+            "value": 0.0
+          }
+        ],
+        "dogmaEffects": [
+          {
+            "effectID": 10,
+            "isDefault": 1
+          },
+          {
+            "effectID": 575,
+            "isDefault": 0
+          },
+          {
+            "effectID": 5928,
+            "isDefault": 0
+          },
+          {
+            "effectID": 6756,
+            "isDefault": 0
+          }
+        ]
       }
     },
     {
@@ -120288,6 +122566,85 @@
     },
     {
       "dataset": "client/types",
+      "key": 37472,
+      "data": {
+        "descriptionID": 510109,
+        "typeID": 37472,
+        "graphicID": 3516,
+        "capacity": 120.0,
+        "raceID": 64,
+        "typeNameID": 510108,
+        "published": 0,
+        "radius": 350.0,
+        "volume": 19000000.0,
+        "soundID": 12,
+        "wreckTypeID": 37596,
+        "mass": 19000000.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 1529
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 37473,
+      "data": {
+        "descriptionID": 510111,
+        "typeID": 37473,
+        "graphicID": 21049,
+        "capacity": 120.0,
+        "raceID": 64,
+        "typeNameID": 510110,
+        "published": 0,
+        "radius": 350.0,
+        "volume": 109000.0,
+        "soundID": 20207,
+        "wreckTypeID": 37531,
+        "mass": 10900000.0,
+        "factionID": 500024,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 1530
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 37531,
+      "data": {
+        "descriptionID": 510262,
+        "typeID": 37531,
+        "graphicID": 3115,
+        "capacity": 27500.0,
+        "typeNameID": 510261,
+        "published": 0,
+        "radius": 14.0,
+        "volume": 27500.0,
+        "mass": 10000.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 186
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 37596,
+      "data": {
+        "descriptionID": 510370,
+        "typeID": 37596,
+        "graphicID": 3115,
+        "capacity": 27500.0,
+        "typeNameID": 510369,
+        "published": 0,
+        "radius": 14.0,
+        "volume": 27500.0,
+        "mass": 10000.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 186
+      }
+    },
+    {
+      "dataset": "client/types",
       "key": 41589,
       "data": {
         "descriptionID": 516687,
@@ -122969,6 +125326,28 @@
         "basePrice": 0.0,
         "portionSize": 1,
         "groupID": 1975
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 86498,
+      "data": {
+        "descriptionID": 872584,
+        "typeID": 86498,
+        "graphicID": 21049,
+        "capacity": 120.0,
+        "isDynamicType": 0,
+        "typeNameID": 872583,
+        "published": 0,
+        "radius": 350.0,
+        "volume": 109000.0,
+        "soundID": 20207,
+        "wreckTypeID": 37531,
+        "mass": 10900000.0,
+        "factionID": 500024,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 1530
       }
     },
     {

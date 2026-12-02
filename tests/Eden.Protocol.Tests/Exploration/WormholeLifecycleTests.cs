@@ -2,6 +2,7 @@ using Eden.Data.World.Exploration;
 using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
 using Eden.Infrastructure.Diagnostics;
+using Eden.Protocol.Exploration;
 using Eden.Protocol.Flight;
 using Eden.Protocol.Serialization;
 using Eden.World.Catalog;
@@ -81,53 +82,45 @@ public sealed class WormholeLifecycleTests
     }
 
     [Fact]
-    public void PopulationPolicyProvidesClassAppropriateStaticsAndKnownSpaceWanderers()
+    public void CatalogUsesMappedStaticsAndKnownSpaceWanderers()
     {
         using Fixture f = new();
         WormholeTravelTests.AddRoute(f);
-        int[] systems = [31001001, 31001002, 31001003, 31001004, 31001005, 31001006, 30001007, 30001008, 30001009];
+        (int System, int Class, int[] Types)[] mapped =
+        [
+            (31000007, 1, [30668]),
+            (31001001, 3, [30687]),
+            (31001494, 4, [30689, 30692]),
+            (31001939, 5, [30698]),
+            (31002403, 6, [30710]),
+            (31002505, 1, [30666, 30668]),
+            (31002584, 13, [34134, 34137, 34140]),
+        ];
         using (CatalogDbContext catalog = new(f.CatalogPath, writable: true))
         {
-            for (int i = 0; i < systems.Length; i++)
+            foreach (var (system, @class, _) in mapped)
             {
-                int system = systems[i];
-                long celestial = 41000000 + i;
-                string key = system.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                string data = System.Text.Json.JsonSerializer.Serialize(new { wormholeClassID = i + 1 });
-                catalog.Database.ExecuteSql($"INSERT INTO SolarSystem VALUES ({system},'Test system',20000020)");
-                catalog.Database.ExecuteSql($"INSERT INTO SourceRecord VALUES ('client/systems',{key},{data})");
-                catalog.Database.ExecuteSql(
-                    $"""
-                    INSERT INTO Celestial(Id,SolarSystemId,TypeId,GroupId,Radius,X,Y,Z)
-                    VALUES ({celestial + 100},{system},52673,8,2000,0,0,0),({celestial},{system},52673,8,2000,1,2,3)
-                    """
-                );
+                AddSystem(catalog, system, @class);
             }
+            AddSystem(catalog, 30000067, 7);
+            AddSystem(catalog, 30000194, 9);
             (int Type, int Target)[] types =
             [
                 (30666, 7),
-                (30677, 7),
-                (30686, 7),
+                (30668, 9),
+                (30687, 8),
                 (30689, 1),
-                (30693, 5),
-                (30703, 6),
-                (30711, 5),
-                (30579, 1),
-                (30584, 3),
-                (30644, 5),
-                (30645, 6),
-                (30675, 5),
-                (30674, 4),
+                (30692, 4),
+                (30698, 1),
+                (30710, 4),
+                (34134, 1),
+                (34137, 4),
+                (34140, 9),
             ];
+            AddSystem(catalog, 31001495, 4);
             foreach (var (type, target) in types)
             {
-                catalog.Database.ExecuteSql($"INSERT INTO ItemType(Id,Name,GroupId,Radius) VALUES ({type},'Test wormhole',988,3000)");
-                catalog.Database.ExecuteSql(
-                    $"""
-                    INSERT INTO TypeAttribute VALUES ({type},1381,{target}),({type},1382,960),
-                        ({type},1383,750000000),({type},1384,0),({type},1385,375000000)
-                    """
-                );
+                AddType(catalog, type, target, type >= 34134 ? 5_000_000 : 375_000_000);
             }
         }
         using CatalogDbContext source = new(f.CatalogPath);
@@ -138,25 +131,182 @@ public sealed class WormholeLifecycleTests
             authority = WormholeCatalog.Read(source);
         }
         Assert.Single(queries, sql => sql.Contains("\"Celestial\"", StringComparison.Ordinal));
-        for (int i = 0; i < systems.Length; i++)
+        Assert.Equal(2604, WormholeCatalog.Routes.Statics.Count);
+        Assert.Equal(3805, WormholeCatalog.Routes.Statics.Values.Sum(types => types.Length));
+        Assert.Equal(1022, WormholeCatalog.Routes.Observatories.Length);
+        foreach (var (system, _, types) in mapped)
         {
-            Assert.Equal(new SpacePosition(1, 2, 3), authority.Systems[systems[i]].Anchor);
-            var slots = authority.Slots[systems[i]];
-            Assert.Equal(i + 1 is 2 or 4 ? 2 : 1, slots.Length);
-            foreach (var slot in slots)
-            {
-                int target = authority.Types[slot.Type].TargetClass;
-                Assert.Contains(authority.Classes[target], s => s.Id != systems[i]);
-                if (i + 1 is 1 or 3)
-                {
-                    Assert.InRange(target, 7, 9);
-                }
-                if (i + 1 >= 7)
-                {
-                    Assert.InRange(target, 1, 6);
-                }
-            }
+            Assert.Equal(new SpacePosition(1, 2, 3), authority.Systems[system].Anchor);
+            Assert.Equal(types, authority.Slots[system].Select(s => s.Type));
         }
+        Assert.Equal(30583, Assert.Single(authority.Slots[Known]).Type);
+    }
+
+    [Fact]
+    public void SpecialWormholesUseNativeDestinationsPresentationAndTransitMass()
+    {
+        const int Observatory = 30000005;
+        const int HighSec = 30000067;
+        const int NullSec = 30000194;
+        const int Thera = 31000005;
+        const int FrigateShattered = 31002584;
+        const int Sentinel = 31000001;
+        using Fixture f = new();
+        WormholeTravelTests.AddRoute(f);
+        using (CatalogDbContext catalog = new(f.CatalogPath, writable: true))
+        {
+            AddSystem(catalog, Observatory, 8);
+            AddSystem(catalog, HighSec, 7);
+            AddSystem(catalog, NullSec, 9);
+            AddSystem(catalog, Thera, 12);
+            AddSystem(catalog, FrigateShattered, 13);
+            AddSystem(catalog, Sentinel, 14);
+            AddType(catalog, 34338, 12, 62_000_000);
+            AddType(catalog, 34368, 7, 62_000_000);
+            AddType(catalog, 34369, 8);
+            AddType(catalog, 34370, 9);
+            AddType(catalog, 34439, 13, 5_000_000);
+            AddType(catalog, 34140, 9, 5_000_000);
+            AddType(catalog, 35650, 14);
+            AddType(catalog, 30672, 2);
+            const string Region = """{"nebulaID":11806}""";
+            catalog.Database.ExecuteSql($"INSERT INTO SourceRecord VALUES ('client/regions','10000002',{Region})");
+        }
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        var travel = f.Db.Services.GetRequiredService<IWormholeTravel>();
+        var thera = travel.Signatures(Thera);
+        Assert.Equal(8, thera.Count);
+        Assert.Equal([7, 7, 8, 8, 8, 9, 9, 9], thera.Select(s => Assert.Single(s.Objects).Wormhole!.DestinationClass));
+        Assert.Equal(Thera, Entrance(HighSec, 34338).Wormhole!.DestinationSystem);
+        Assert.Equal(NullSec, Entrance(FrigateShattered, 34140).Wormhole!.DestinationSystem);
+
+        var frigateEntrance = Entrance(NullSec, 34439);
+        Assert.Equal(5_000_000, frigateEntrance.Wormhole!.MaximumShipMass);
+        Assert.Equal(11806, frigateEntrance.Wormhole.NebulaId);
+        f.Db.Store.SetPosition(f.ShipId, frigateEntrance.Position, NullSec);
+        var frigateJump = travel.Prepare(f.PilotId, f.ShipId, frigateEntrance.Id);
+        Assert.Equal(FrigateShattered, travel.Transfer(f.PilotId, f.ShipId, frigateEntrance.Id, frigateJump.Exit.Id).SystemId);
+        Assert.Equal(WormholeRules.ExitType, Entrance(FrigateShattered, WormholeRules.ExitType).TypeId);
+
+        var unidentified = Assert.Single(travel.Signatures(Observatory), site => Assert.Single(site.Objects).TypeId == 35650);
+        var partial = Assert.IsType<Dictionary<string, object?>>(
+            ProbeScanningWire.Result(new(unidentified, .5, unidentified.Position, 0)).State
+        );
+        Assert.Null(partial["dungeonNameID"]);
+        var resolved = Assert.IsType<Dictionary<string, object?>>(
+            ProbeScanningWire.Result(new(unidentified, 1, unidentified.Position, 0)).State
+        );
+        Assert.Equal(298934, resolved["dungeonNameID"]);
+        Assert.Equal(5643, resolved["dungeonID"]);
+        Assert.Equal(38, resolved["archetypeID"]);
+        Assert.Equal(1, resolved["difficulty"]);
+        var entrance = Assert.Single(unidentified.Objects);
+        Assert.Equal(new SpacePosition(-71965.53125, -21114.9375, 1178.65771484375), unidentified.Position - entrance.Position);
+        Assert.True(unidentified.Position.Y < entrance.Position.Y);
+        f.Db.Store.SetPosition(f.ShipId, unidentified.Position, Observatory);
+        Assert.Throws<InvalidDataException>(() => travel.Prepare(f.PilotId, f.ShipId, entrance.Id));
+        f.Db.Store.SetPosition(f.ShipId, entrance.Position, Observatory);
+        var jump = travel.Prepare(f.PilotId, f.ShipId, entrance.Id);
+        Assert.Equal(Sentinel, travel.Transfer(f.PilotId, f.ShipId, entrance.Id, jump.Exit.Id).SystemId);
+        var standard = Entrance(Sentinel, 30672);
+        Assert.Equal(Remote, standard.Wormhole!.DestinationSystem);
+        Assert.Null(standard.Wormhole.WarpIn);
+        var reverse = Assert.Single(travel.Signatures(Sentinel), site => site.Id == jump.Exit.Id);
+        var exit = Assert.Single(reverse.Objects);
+        Assert.Equal(Observatory, exit.Wormhole!.DestinationSystem);
+        Assert.Equal(WormholeRules.ExitType, exit.TypeId);
+        Assert.Equal(308313, reverse.NameId);
+        Assert.Equal(5681, reverse.DungeonId);
+        Assert.Equal(0, reverse.Difficulty);
+        Assert.Equal(new SpacePosition(-79851.90625, -36910.453125, -520.763671875), reverse.Position - exit.Position);
+        Assert.True(reverse.Position.Y < exit.Position.Y);
+
+        StaticSpaceObject Entrance(int system, int type) =>
+            Assert.Single(travel.Signatures(system).Select(s => Assert.Single(s.Objects)), body => body.TypeId == type);
+    }
+
+    private static void AddSystem(CatalogDbContext catalog, int system, int @class)
+    {
+        string key = system.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        string data = System.Text.Json.JsonSerializer.Serialize(new { wormholeClassID = @class });
+        long celestial = system * 100L;
+        catalog.Database.ExecuteSql($"INSERT INTO SolarSystem VALUES ({system},'Test system',20000020)");
+        catalog.Database.ExecuteSql($"INSERT INTO SourceRecord VALUES ('client/systems',{key},{data})");
+        catalog.Database.ExecuteSql(
+            $"""
+            INSERT INTO Celestial(Id,SolarSystemId,TypeId,GroupId,Radius,X,Y,Z)
+            VALUES ({celestial + 1},{system},52673,8,2000,0,0,0),({celestial},{system},52673,8,2000,1,2,3)
+            """
+        );
+    }
+
+    private static void AddType(CatalogDbContext catalog, int type, int target, long jumpMass = 375_000_000)
+    {
+        catalog.Database.ExecuteSql($"INSERT INTO ItemType(Id,Name,GroupId,Radius) VALUES ({type},'Test wormhole',988,3000)");
+        catalog.Database.ExecuteSql(
+            $"""
+            INSERT INTO TypeAttribute VALUES ({type},1381,{target}),({type},1382,960),
+                ({type},1383,750000000),({type},1384,0),({type},1385,{jumpMass})
+            """
+        );
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExistingStaticMigratesToTheMappedTypeAtItsLifecycleBoundary(bool activated)
+    {
+        using Fixture f = new();
+        WormholeTravelTests.AddRoute(f);
+        using (CatalogDbContext catalog = new(f.CatalogPath, writable: true))
+        {
+            AddType(catalog, 30677, 8);
+            AddType(catalog, 30678, 8);
+        }
+        long endpoint;
+        long expiry = f.Clock.Now + TimeSpan.TicksPerHour;
+        using (LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { }))
+        {
+            using (var action = live.Economy.Begin())
+            {
+                long sequence = action.Next("WorldWormholeEndpoint", minimum: 3);
+                endpoint = WormholeRules.FirstEndpointId + 2 * (sequence - 1);
+                action.Add(
+                    new SavedWormholeConnection
+                    {
+                        Id = Remote * 10L,
+                        SourceSystem = Remote,
+                        DestinationSystem = Known,
+                        TypeId = 30678,
+                        EndpointId = endpoint,
+                        ActivatedAt = activated ? f.Clock.Now : 0,
+                        ExpiresAt = activated ? expiry : 0,
+                        ExitVisible = activated,
+                        RemainingMass = 600_000_000,
+                        TotalMass = 750_000_000,
+                        MassUpdatedAt = f.Clock.Now,
+                    }
+                );
+                action.Commit();
+            }
+            await live.FlushAsync();
+        }
+        using LiveWorld restarted = new(new(f.Db.Path), f.Clock, _ => { });
+        var travel = f.Db.Services.GetRequiredService<IWormholeTravel>();
+        var original = Assert.Single(travel.Signatures(Remote));
+        if (activated)
+        {
+            Assert.Equal(endpoint, original.Id);
+            Assert.Equal(30678, Assert.Single(original.Objects).TypeId);
+            Assert.Contains(travel.Signatures(Known), s => s.Id == endpoint + 1);
+            f.Clock.AdvanceWallTime(TimeSpan.FromTicks(expiry - f.Clock.Now));
+            Assert.Empty(travel.Signatures(Remote));
+            f.Clock.AdvanceWallTime(TimeSpan.FromSeconds(WormholeRules.ReplacementSeconds));
+        }
+        var replacement = Assert.Single(travel.Signatures(Remote));
+        Assert.True(replacement.Id > endpoint);
+        Assert.Equal(30677, Assert.Single(replacement.Objects).TypeId);
+        Assert.DoesNotContain(travel.Signatures(Known), s => s.Id == endpoint + 1);
     }
 
     [Fact]

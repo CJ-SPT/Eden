@@ -29,6 +29,7 @@ internal sealed record CombatAnomalyDefinition(
     internal WormholeSiteKind WormholeKind { get; init; }
     internal int ArrivalDelayMinimum { get; init; }
     internal int ArrivalDelayMaximum { get; init; }
+    internal SpacePosition? SleeperRelayPosition { get; init; }
 
     internal ImmutableArray<AnomalyEncounterWave> WavesFor(int version) =>
         version == 1 && !VersionOneWaves.IsDefaultOrEmpty ? VersionOneWaves : Waves;

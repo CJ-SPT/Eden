@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Eden.Data.World.Exploration;
 using Eden.Data.World.Mining;
+using Eden.Gameplay.Exploration;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,7 +16,12 @@ internal sealed record EconomySleeperSite(
     int HackStarts,
     int HackFailures,
     int HackResolutions,
-    int AggressedWave
+    int AggressedWave,
+    SleeperCapitalState CapitalState,
+    long? RelayId,
+    long? DrifterId,
+    long? DrifterWarpAt,
+    string? DrifterTransitJson
 );
 
 internal sealed partial class ResidentEconomy
@@ -35,7 +41,12 @@ internal sealed partial class ResidentEconomy
                         row.HackStarts,
                         row.HackFailures,
                         row.HackResolutions,
-                        row.AggressedWave
+                        row.AggressedWave,
+                        row.CapitalState,
+                        row.RelayId,
+                        row.DrifterId,
+                        row.DrifterWarpAt,
+                        row.DrifterTransitJson
                     ),
                 state => new SavedSleeperSite
                 {
@@ -48,9 +59,15 @@ internal sealed partial class ResidentEconomy
                     HackFailures = state.HackFailures,
                     HackResolutions = state.HackResolutions,
                     AggressedWave = state.AggressedWave,
+                    CapitalState = state.CapitalState,
+                    RelayId = state.RelayId,
+                    DrifterId = state.DrifterId,
+                    DrifterWarpAt = state.DrifterWarpAt,
+                    DrifterTransitJson = state.DrifterTransitJson,
                 },
                 ProjectSleeperSites,
-                "Id,ParentSiteId,SystemId,ActivatedAt,ExpiresAt,HackStarts,HackFailures,HackResolutions,AggressedWave",
+                "Id,ParentSiteId,SystemId,ActivatedAt,ExpiresAt,HackStarts,HackFailures,HackResolutions,AggressedWave,"
+                    + "CapitalState,RelayId,DrifterId,DrifterWarpAt,DrifterTransitJson",
                 reader =>
                     new(
                         reader.GetInt64(1),
@@ -61,7 +78,12 @@ internal sealed partial class ResidentEconomy
                         reader.GetInt32(6),
                         reader.GetInt32(7),
                         reader.GetInt32(8),
-                        reader.GetInt32(9)
+                        reader.GetInt32(9),
+                        (SleeperCapitalState)reader.GetInt32(10),
+                        reader.IsDBNull(11) ? null : reader.GetInt64(11),
+                        reader.IsDBNull(12) ? null : reader.GetInt64(12),
+                        reader.IsDBNull(13) ? null : reader.GetInt64(13),
+                        reader.IsDBNull(14) ? null : reader.GetString(14)
                     ),
                 state => new(state.Id),
                 indexes: [new("ParentSiteId", row => row.ParentSiteId), new("SystemId", row => row.SystemId)]
@@ -78,14 +100,19 @@ internal sealed partial class ResidentEconomy
             world.Database.ExecuteSql(
                 $"""
                 INSERT INTO WorldSleeperSite(
-                    Id,ParentSiteId,SystemId,ActivatedAt,ExpiresAt,HackStarts,HackFailures,HackResolutions,AggressedWave)
+                    Id,ParentSiteId,SystemId,ActivatedAt,ExpiresAt,HackStarts,HackFailures,HackResolutions,AggressedWave,
+                    CapitalState,RelayId,DrifterId,DrifterWarpAt,DrifterTransitJson)
                 SELECT json_extract(value,'$.Id'),json_extract(value,'$.ParentSiteId'),json_extract(value,'$.SystemId'),
                     json_extract(value,'$.ActivatedAt'),json_extract(value,'$.ExpiresAt'),json_extract(value,'$.HackStarts'),
-                    json_extract(value,'$.HackFailures'),json_extract(value,'$.HackResolutions'),json_extract(value,'$.AggressedWave')
+                    json_extract(value,'$.HackFailures'),json_extract(value,'$.HackResolutions'),json_extract(value,'$.AggressedWave'),
+                    json_extract(value,'$.CapitalState'),json_extract(value,'$.RelayId'),json_extract(value,'$.DrifterId'),
+                    json_extract(value,'$.DrifterWarpAt'),json_extract(value,'$.DrifterTransitJson')
                 FROM json_each({values}) WHERE 1
                 ON CONFLICT(Id) DO UPDATE SET ParentSiteId=excluded.ParentSiteId,SystemId=excluded.SystemId,
                     ActivatedAt=excluded.ActivatedAt,ExpiresAt=excluded.ExpiresAt,HackStarts=excluded.HackStarts,
-                    HackFailures=excluded.HackFailures,HackResolutions=excluded.HackResolutions,AggressedWave=excluded.AggressedWave
+                    HackFailures=excluded.HackFailures,HackResolutions=excluded.HackResolutions,AggressedWave=excluded.AggressedWave,
+                    CapitalState=excluded.CapitalState,RelayId=excluded.RelayId,DrifterId=excluded.DrifterId,
+                    DrifterWarpAt=excluded.DrifterWarpAt,DrifterTransitJson=excluded.DrifterTransitJson
                 """
             );
         }
@@ -104,6 +131,9 @@ internal sealed partial class EconomyTransaction
                 || row.HackResolutions < row.HackFailures
                 || row.HackResolutions > row.HackStarts
                 || row.AggressedWave < -1
+                || !Enum.IsDefined(row.CapitalState)
+                || row.DrifterWarpAt.HasValue && !row.DrifterId.HasValue
+                || row.DrifterTransitJson is not null && !row.DrifterWarpAt.HasValue
                 || Set<WorldCombatAnomaly>().Find(row.Id) is not { } site
                 || site.SystemId != row.SystemId
                 || row.AggressedWave > site.Wave

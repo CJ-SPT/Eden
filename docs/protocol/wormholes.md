@@ -1,5 +1,65 @@
 # Wormholes
 
+## Mapped statics and high-class escalations
+
+The build **3662168** route table supplies **3,805** departures for **2,604** systems. The numbers include ordinary and
+shattered C1–C6, **25** small-ship shattered systems, Thera and all five Drifter hives. Thera has two highsec, three
+lowsec and three nullsec statics. Each hive has one static to each C1–C6 destination class. In known space, Eden uses
+the **1,022** ordinary Observatory locations as eligible sources for scannable Unidentified Wormholes. The pinned
+dogma target class, mass, regeneration and lifetime govern each type. K162 show info and the destination nebula use the
+opposite endpoint's class and region. Resolved probe results and item bookmarks use the native deadspace warp-in for
+Observatory-to-hive links, approximately **75 km** from the body in known space and **88 km** in the hive. Other warp
+destinations follow Eden's ordinary flight rules. Native dungeon IDs **5643**, **5684–5687**, and reverse **5681**
+supply the scanner metadata and the two offsets. A saved active pair continues through collapse. A dormant pair with an
+obsolete static type gets a fresh endpoint identity when observed. Sparse wandering slots, their placement, and the timing of
+passive K162 reveal follow Eden's deterministic population policy.
+[CCP wormhole classes](https://developers.eveonline.com/docs/guides/staticdata/) ·
+[CCP 23.02](https://www.eveonline.com/news/view/patch-notes-version-23-02) ·
+[UniWiki wormhole space](https://wiki.eveuniversity.org/Wormhole_space) ·
+[Wanderer static roster](https://github.com/wanderer-industries/wanderer/blob/9e36a42a880fe197e9af57a51945b5b97e56cb8b/priv/repo/data/wormholeSystems.json) ·
+[Observatory survey](https://jambeeno.com/drifter) ·
+[Signal Cartel hive survey](https://wiki.signalcartel.space/1420%3ADrifter_Hives_Anomalies_Survey)
+
+The route importer verifies system coverage before binding source type codes to group **988** and pinned dogma.
+The generated table records the source hashes. EVE.js build **3396210** informed the existing wormhole authority. The local
+EVE.js `wormholeSpaceAuthority.js` (SHA-256 `8907A0D36681479BD294C8DA81104F69C8F410FF925EA3216B287E707FE153D6`)
+supplies a cross-check for special-system content eligibility. [Route importer](../../tools/Import-WormholeRoutes.py) ·
+[Generated route table](../../src/Eden.Data/Catalog/Exploration/wormhole-routes-3662168.json)
+
+Thera draws ordinary combat, data and relic sites from C3–C4 and fullerite from all nine reservoir layouts. C13 draws
+combat, data and relic from C1–C3 and retains the native Wolf-Rayet effect. The Shattered Debris Field and Shattered Ice
+Field each have a renewable slot. The mining grid materializes the pinned asteroid layout, densities and type grades
+together. The entry object supplies the Sleeper guard timing. Interstitial Ore Deposit **11999**, Shrouded
+Asteroid Field **13470**, and Veiled Asteroid Field **13492** are known-space mining escalations. The wormhole ore
+fields use guarded resource layouts. [CCP Thera and shattered systems](https://www.eveonline.com/news/view/thera-and-the-shattered-wormholes) ·
+[CCP Catalyst mining](https://www.eveonline.com/news/view/catalyst-expansion-notes#Mining-Content) ·
+[CCP nullsec mining escalations](https://www.eveonline.com/news/view/patch-notes-version-22-01) ·
+[UniWiki shattered fields](https://wiki.eveuniversity.org/Shattered_wormhole_systems)
+
+Sixteen C5/C6 layouts author the local beacon **87134**. The eight combat layouts also author the Decloaked Transmission
+Relay **41589**. Combat sites can begin escalation while a qualifying capital is within **100 km** of the warp-in and
+before wave two. The beacon and remaining Avengers are removed if no eligible capital is in range after wave two starts.
+C5 sites spawn three Upgraded Avengers **37472** and C6 sites spawn four. Data and relic sites can escalate on their first
+eligible arrival. The Rorqual is excluded. Each site's escalation opens at most once.
+
+When the ordinary combat roster is clear, the relay appears at its authored location. Hostility against the relay spawns
+Response **37473** while escalated and Recon **86498** otherwise. The Drifter can warp away, remains available after
+site retirement and can be held by sufficient warp disruption. Eden uses one minute for the first warp attempt and a
+five-minute interval between later transits. Native wrecks carry **50 million ISK** in blue loot per Avenger,
+**100 million** for Recon, and **300 million** for Response. Eden pays the verified Avenger and Recon values in Sleeper
+Drone AI Nexuses. The Response retains the documented commodity mix. World schema **270** preserves escalation,
+relay and Drifter identities, and a Drifter's in-progress warp across checkpoints.
+[CCP escalation rules](https://www.eveonline.com/news/view/patch-notes-version-22-02) ·
+[CCP Avenger loot changes](https://www.eveonline.com/news/view/patch-notes-version-23-01) ·
+[UniWiki Drifters](https://wiki.eveuniversity.org/Drifters)
+
+The pinned client uses the existing probe result name, wormhole slim and combat contacts. The catalog source is the
+read-only SQLite projection of build **3662168**. The staged original `code.ccp` SHA-256 is
+`37FB2AF4FA0EC5C8FA320F34CD28C8B7DBF4917418336B38CBA20A7860DB0368`. EVE.js `wreckUtils.js`
+(SHA-256 `954FB6D803FF4F870DC19B776194BAC907F43BF0CA022FD3A38D14CA823F96E9`) corroborates
+the three NPC wreck bindings. The native UI and flight routes reuse the existing protocol.
+[Feature audit validation](../feature-audit-3662168.md#wormholes-update-december-2-2026)
+
 ## Wormhole travel after NPC undock
 
 Wormhole preparation and transfer now resolve an in-space ship's current system from its last NPC station when the

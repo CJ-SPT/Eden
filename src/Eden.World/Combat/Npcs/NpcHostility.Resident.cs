@@ -53,12 +53,12 @@ internal static partial class NpcHostility
             NpcMiningSeeder.Alert(world, attacked, shipId, now);
             return;
         }
+        // Hostility includes weapons and EWAR; conditional Sleeper reinforcements share this boundary.
+        Eden.World.Exploration.CombatAnomalyStore.SleeperAggressed(world, catalog, attacked, now);
         if (attacked.Role is NpcRole.Convoy or NpcRole.MissionStructure or NpcRole.Sentry)
         {
             return;
         }
-        // Hostility includes weapons and EWAR; conditional Sleeper reinforcements share this boundary.
-        Eden.World.Exploration.CombatAnomalyStore.SleeperAggressed(world, catalog, attacked, now);
         var members =
             attacked.Role == NpcRole.Pirate || attacked.EncounterId == 0
                 ? [attacked]

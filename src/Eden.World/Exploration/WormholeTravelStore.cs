@@ -88,25 +88,26 @@ internal sealed class WormholeTravelStore(WorldDatabase database, SqliteWorld sh
             .DistinctBy(c => c.Id)
             .ToArray();
         List<CombatAnomaly> signatures = [];
+        long until = long.MaxValue;
         foreach (var saved in rows)
         {
             Advance(saved, now);
-            if (saved.ReplaceAt != 0 && saved.ReplaceAt <= now)
+            var slot = authority.Slots.GetValueOrDefault(saved.SourceSystem)?.SingleOrDefault(s => s.Id == saved.Id);
+            bool obsoleteDormant = saved.ActivatedAt == 0 && slot?.Type != saved.TypeId;
+            if (obsoleteDormant || saved.ReplaceAt != 0 && saved.ReplaceAt <= now)
             {
-                var slot = authority.Slots.GetValueOrDefault(saved.SourceSystem)?.SingleOrDefault(s => s.Id == saved.Id);
-                if (slot is null)
-                {
-                    continue;
-                }
-                var next = Create(world, authority, slot, saved.Generation + 1, now);
-                // Keep the route slot; replace only its connection identity and state.
                 world.Remove(saved);
-                world.Add(next);
-                Add(next);
+                if (slot is not null)
+                {
+                    // Preserve the slot while assigning a new identity to each replacement.
+                    var next = Create(world, authority, slot, saved.Generation + 1, now, saved.DestinationSystem);
+                    world.Add(next);
+                    Observe(next);
+                }
             }
             else
             {
-                Add(saved);
+                Observe(saved);
             }
         }
         action.Commit();
@@ -116,40 +117,49 @@ internal sealed class WormholeTravelStore(WorldDatabase database, SqliteWorld sh
         {
             current = previous.Sites;
         }
-        long until = rows.Aggregate(long.MaxValue, (deadline, row) => Math.Min(deadline, NextChange(row, authority, now)));
         views[systemId] = new(catalog.Definitions.Identity.Generation, live.WormholeRevision, now, until, current);
         return current;
 
-        void Add(SavedWormholeConnection saved)
+        void Observe(SavedWormholeConnection saved)
         {
-            if (
-                saved.ReplaceAt != 0
-                || saved.SourceSystem != systemId && saved.DestinationSystem != systemId
-                || saved.SourceSystem != systemId && !saved.ExitVisible
-            )
+            if (saved.SourceSystem != systemId && saved.DestinationSystem != systemId)
             {
                 return;
             }
+            until = Math.Min(until, NextChange(saved, authority, now));
             bool reverse = saved.SourceSystem != systemId;
+            if (saved.ReplaceAt != 0 || reverse && !saved.ExitVisible)
+            {
+                return;
+            }
             var body = Body(catalog, authority, saved, reverse, now);
+            var warpIn = body.Wormhole!.WarpIn;
+            var dungeon = warpIn is null ? null : WormholeCatalog.Routes.Unidentified[body.TypeId];
             signatures.Add(
                 new(
                     body.Id,
                     ScannerTargetIds.FromSequence(FirstTargetCode + (body.Id - WormholeRules.FirstEndpointId) % TargetCodeCount),
                     systemId,
-                    0,
-                    0,
-                    1,
-                    body.Position,
+                    dungeon?.Id ?? 0,
+                    dungeon?.NameId ?? 0,
+                    dungeon?.Difficulty ?? 1,
+                    warpIn ?? body.Position,
                     true,
                     [body],
-                    0,
+                    dungeon?.FactionId ?? 0,
                     IsSignature: true,
                     Wormhole: true
                 )
+                {
+                    ArchetypeId = dungeon?.ArchetypeId,
+                }
             );
         }
     }
+
+    private static bool IsUnidentified(WormholeAuthority authority, SavedWormholeConnection saved) =>
+        WormholeRules.IsKnownSpaceClass(authority.Systems[saved.SourceSystem].Class)
+        && WormholeRules.IsDrifterClass(authority.Systems[saved.DestinationSystem].Class);
 
     private static long NextChange(SavedWormholeConnection row, WormholeAuthority authority, long now)
     {
@@ -190,20 +200,23 @@ internal sealed class WormholeTravelStore(WorldDatabase database, SqliteWorld sh
         WormholeAuthority authority,
         WormholeSlot slot,
         int generation,
-        long now
+        long now,
+        int previousDestination = 0
     )
     {
         var type = authority.Types[slot.Type];
-        var candidates = authority.Classes[type.TargetClass].Where(s => s.Id != slot.Source).ToArray();
-        if (candidates.Length == 0)
-        {
-            throw new InvalidDataException("No distinct destination is available for the wormhole slot.");
-        }
+        var candidates = authority.Classes[type.TargetClass];
+        var used = world
+            .Filter<SavedWormholeConnection>(c => c.SourceSystem == slot.Source)
+            .Where(c => c.ReplaceAt == 0)
+            .Select(c => c.DestinationSystem)
+            .ToHashSet();
+        used.Add(previousDestination);
         uint seed = NpcSpawnRules.Seed(slot.Source, (int)(slot.Id % 10), generation);
         int destination =
-            generation == 0 && candidates.Any(s => s.Id == slot.InitialDestination)
+            generation == 0 && slot.InitialDestination != slot.Source && candidates.Any(s => s.Id == slot.InitialDestination)
                 ? slot.InitialDestination
-                : candidates[(int)(seed % candidates.Length)].Id;
+                : Destination(candidates, slot.Source, used, seed);
         // Never reuse the six permanent reservoir endpoints from worlds predating version 171.
         long sequence = world.Next("WorldWormholeEndpoint", minimum: 3);
         long endpoint = checked(WormholeRules.FirstEndpointId + 2 * (sequence - 1));
@@ -224,6 +237,26 @@ internal sealed class WormholeTravelStore(WorldDatabase database, SqliteWorld sh
             RemainingMass = total,
             MassUpdatedAt = now,
         };
+    }
+
+    private static int Destination(WormholeSystem[] candidates, int source, HashSet<int> used, uint seed)
+    {
+        int start = (int)(seed % candidates.Length);
+        int fallback = 0;
+        for (int offset = 0; offset < candidates.Length; offset++)
+        {
+            int id = candidates[(start + offset) % candidates.Length].Id;
+            if (id == source)
+            {
+                continue;
+            }
+            if (!used.Contains(id))
+            {
+                return id;
+            }
+            fallback = id;
+        }
+        return fallback != 0 ? fallback : throw new InvalidDataException("No distinct destination is available for the wormhole slot.");
     }
 
     private static void Advance(SavedWormholeConnection saved, long now)
@@ -253,6 +286,8 @@ internal sealed class WormholeTravelStore(WorldDatabase database, SqliteWorld sh
         var type = catalog.FittingType(typeId)!;
         // Vary the location with each generation so an old coordinate bookmark is only an old location.
         double offset = Placement + (saved.EndpointId - WormholeRules.FirstEndpointId + 1) * CombatAnomalyRules.ArrivalRange;
+        var position = source.Anchor + new SpacePosition(offset, -offset, offset);
+        var warpOffset = IsUnidentified(authority, saved) ? WormholeCatalog.Routes.Unidentified[typeId].WarpOffset : null;
         var profile = authority.Types[saved.TypeId];
         double mass = WormholeRules.Regenerate(saved.RemainingMass, saved.TotalMass, profile.Regeneration, saved.MassUpdatedAt, now);
         return new(
@@ -261,7 +296,7 @@ internal sealed class WormholeTravelStore(WorldDatabase database, SqliteWorld sh
             WormholeRules.Group,
             (int)InventoryCategory.Celestial,
             1,
-            source.Anchor + new SpacePosition(offset, -offset, offset),
+            position,
             (float)(type.Radius ?? 0)
         )
         {
@@ -272,7 +307,9 @@ internal sealed class WormholeTravelStore(WorldDatabase database, SqliteWorld sh
                 target.Class,
                 profile.JumpMass,
                 WormholeRules.Age(saved.ExpiresAt, now),
-                WormholeRules.Size(mass, saved.TotalMass)
+                WormholeRules.Size(mass, saved.TotalMass),
+                target.NebulaId,
+                warpOffset is null ? null : position + new SpacePosition(warpOffset.X, warpOffset.Y, warpOffset.Z)
             ),
         };
     }

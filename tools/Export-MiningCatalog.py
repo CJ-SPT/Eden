@@ -90,7 +90,7 @@ ADDITIONAL_ICE_SYSTEMS = {
              J004791 J004921 J004998 J005070 J005223 J005259 J005280 J005299 J005482 J005663 J005724 J005834 J005872
              J005900 J005923 J005926 J005969 J010000 J010247 J010366 J010556 J010569 J010811 J010951 J011195 J011321
              J011339 J011355 J011376 J011563 J011778 J011790 J011824 J012157 J012402 J012475 J012578 J012635 J012686
-             J012735 J012773 J012794 J013070 J013123 J013146 J014348 J015092 J015227'''.split(),
+             J012735 J012773 J012794 J013070 J013123 J013146 J014348 J015092 J015227 Thera'''.split(),
 }
 
 
@@ -167,10 +167,11 @@ CYTO_BLASTS = {
 
 
 # Native Fullerite reservoir templates, grouped by documented wormhole access.
+# CCP's Thera and the Shattered Wormholes gives all Fullerite reservoirs to Thera.
 RESERVOIRS = {
-    **{dungeon: [1, 2, 3, 4, 13] for dungeon in range(3555, 3560)},
-    **{dungeon: [3, 4, 5, 6, 13] for dungeon in range(3560, 3562)},
-    **{dungeon: [5, 6] for dungeon in range(3562, 3564)},
+    **{dungeon: [1, 2, 3, 4, 5, 6, 12, 13] for dungeon in range(3555, 3560)},
+    **{dungeon: [3, 4, 5, 6, 12, 13] for dungeon in range(3560, 3562)},
+    **{dungeon: [5, 6, 12] for dungeon in range(3562, 3564)},
 }
 
 # Public, ungated ore layouts. The three security pools follow the documented ordinary deposits.
@@ -181,7 +182,7 @@ ORE_POOLS = {
     3: (1455, 1556, 1557, 1558, 1559, 1560, 1562, 1563, 1564, 1565, 12986),
 }
 WORMHOLE_ORES = {
-    **{dungeon: [1, 2, 3, 4, 5, 6, 13] for dungeon in (3807, 3811, 3814, 3815)},
+    **{dungeon: [1, 2, 3, 4, 5, 6, 12, 13] for dungeon in (3807, 3811, 3814, 3815)},
     **{dungeon: [5, 6] for dungeon in (3813, 3817, 3818, 3820, 3822, 3823)},
 }
 GUARDED_MINING = {3811, 3814, 3815, 3817, 3818, 3820, 3822, 3823, 5605, 5633}
@@ -260,6 +261,7 @@ def export(catalog_path, output, sites_output):
         ice_systems = {dungeon: [systems[s.replace('_', ' ')] for s in names]
                        for dungeon, names in (ICE_SYSTEMS | ADDITIONAL_ICE_SYSTEMS).items()}
         shattered = set(ice_systems[5633])
+        ordinary_shattered = shattered - {systems['Thera']}
         distribution = {dungeon: band for band, pool in ORE_POOLS.items() for dungeon in pool}
         ore_systems = ore_locations(system_data, shattered)
         null_cyto_systems = null_cyto_locations(system_data)
@@ -331,7 +333,7 @@ def export(catalog_path, output, sites_output):
             if classes:
                 site['wormholeClasses'] = classes
             if (classes or reservoir) and 5 in (classes or reservoir) and min(classes or reservoir) == 5:
-                site['systems'] = sorted(shattered)
+                site['systems'] = sorted(ordinary_shattered)
             if null_cyto:
                 site['systems'] = null_cyto_systems[dungeon_id]
             if dungeon_id in GUARDED_MINING or null_cyto and has_defenders:

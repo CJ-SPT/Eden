@@ -39,6 +39,7 @@ internal sealed class NpcEncounterStore(
     private NpcSceneContacts ReadSceneOwned(int systemId, SpacePosition position, long now)
     {
         using var ownership = LiveWorld.Find(database.Path)?.Enter();
+        CombatAnomalyStore.AdvanceSleeperEscalations(database, systemId, now);
         PilotMissionStore.AdvanceMissionReinforcements(database, systemId, now);
         militiaHubs?.Ensure(systemId, now);
         using (database.EnterMovement())
@@ -60,6 +61,7 @@ internal sealed class NpcEncounterStore(
         // Take the resident owner before the shared movement gate. Bot execution
         // already owns the world when it requests these same views.
         using var ownership = LiveWorld.Find(database.Path)?.Enter();
+        CombatAnomalyStore.AdvanceSleeperEscalations(database, systemId, now);
         PilotMissionStore.AdvanceMissionReinforcements(database, systemId, now);
         militiaHubs?.Ensure(systemId, now);
         using (database.EnterMovement())
@@ -90,6 +92,7 @@ internal sealed class NpcEncounterStore(
     private IReadOnlyList<NpcSimulationContact> AdvanceOwned(int systemId, long now)
     {
         using var ownership = LiveWorld.Find(database.Path)?.Enter();
+        CombatAnomalyStore.AdvanceSleeperEscalations(database, systemId, now);
         PilotMissionStore.AdvanceMissionReinforcements(database, systemId, now);
         militiaHubs?.Ensure(systemId, now);
         using (database.EnterMovement())
@@ -310,21 +313,18 @@ internal sealed class NpcEncounterStore(
                                 now,
                                 checked((int)attributes.GetValueOrDefault(DogmaAttributeId.EntityTurretType))
                             ),
-                        mining
-                            .GetValueOrDefault(n.Id)
-                            ?.Transit(n)
-                            ?.Course(
-                                database.MotionStamps.GetValueOrDefault(systemId),
-                                now,
-                                new(
-                                    0,
-                                    (float)(type.Radius ?? 0),
-                                    type.Mass ?? 0,
-                                    NpcMotion.Agility(attributes),
-                                    (float)effective[n.Id].GetValueOrDefault(DogmaAttributeId.MaxVelocity),
-                                    0
-                                )
+                        (mining.GetValueOrDefault(n.Id)?.Transit(n) ?? CombatAnomalyStore.DrifterTransit(world, n))?.Course(
+                            database.MotionStamps.GetValueOrDefault(systemId),
+                            now,
+                            new(
+                                0,
+                                (float)(type.Radius ?? 0),
+                                type.Mass ?? 0,
+                                NpcMotion.Agility(attributes),
+                                (float)effective[n.Id].GetValueOrDefault(DogmaAttributeId.MaxVelocity),
+                                0
                             )
+                        )
                     )
                     {
                         AnchorKind = n.AnchorKind,

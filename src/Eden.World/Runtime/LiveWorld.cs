@@ -508,6 +508,8 @@ internal sealed partial class LiveWorld : IDisposable
     internal Eden.Gameplay.Agents.IMissionExpiryEvents? MissionExpiryEvents { get; }
     internal Eden.Gameplay.Flight.ICapitalInventoryEvents? InventoryEvents { get; }
     internal IBountyPayoutEvents? BountyPayoutEvents { get; }
+    internal IPilotCombatPresence? CombatPresence { get; }
+    internal ConcurrentDictionary<int, (long From, long Until)> SleeperEscalationViews { get; } = [];
     internal Eden.Gameplay.Characters.IJumpCloneLossEvents? JumpCloneLossEvents { get; }
     internal Eden.Gameplay.Characters.IHomeStationMoveEvents? HomeStationMoveEvents { get; }
     internal Eden.Gameplay.Targeting.IPilotTargetLocks? TargetLocks { get; }
@@ -530,13 +532,15 @@ internal sealed partial class LiveWorld : IDisposable
         Eden.Gameplay.Flight.ICapitalInventoryEvents? inventoryEvents = null,
         IBountyPayoutEvents? bountyPayoutEvents = null,
         Eden.Gameplay.Characters.IJumpCloneLossEvents? jumpCloneLossEvents = null,
-        Eden.Gameplay.Characters.IHomeStationMoveEvents? homeStationMoveEvents = null
+        Eden.Gameplay.Characters.IHomeStationMoveEvents? homeStationMoveEvents = null,
+        IPilotCombatPresence? combatPresence = null
     )
     {
         Fleets = fleets;
         MissionExpiryEvents = missionExpiryEvents;
         InventoryEvents = inventoryEvents;
         BountyPayoutEvents = bountyPayoutEvents;
+        CombatPresence = combatPresence;
         JumpCloneLossEvents = jumpCloneLossEvents;
         HomeStationMoveEvents = homeStationMoveEvents;
         TargetLocks = targetLocks;

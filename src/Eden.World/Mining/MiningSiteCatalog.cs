@@ -11,6 +11,11 @@ namespace Eden.World.Mining;
 
 internal static class MiningSiteCatalog
 {
+    // Build 3662168 Shattered Debris Field. Its guaranteed shattered-system slot is independent of ordinary ore rotation.
+    internal const int ShatteredDebrisDungeon = 5605;
+
+    internal static int SlotDungeon(int dungeonId) => dungeonId == ShatteredDebrisDungeon ? dungeonId : 0;
+
     private static readonly Lazy<IReadOnlyList<MiningSiteDefinition>> s_sites = new(Load);
     internal static IReadOnlyList<MiningSiteDefinition> Sites => s_sites.Value;
     private static readonly Lazy<FrozenDictionary<int, MiningSiteDefinition>> s_byDungeon = new(() =>
