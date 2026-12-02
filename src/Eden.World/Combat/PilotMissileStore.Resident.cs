@@ -11,6 +11,7 @@ using Eden.World.Fittings;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
+using Eden.World.Structures;
 
 namespace Eden.World.Combat;
 
@@ -50,7 +51,7 @@ internal sealed partial class PilotMissileStore
             );
         }
         return new(
-            systems: target is long selected && world.Structure(selected) is { } structure ? [structure.SystemId] : [],
+            systems: target is long selected && StructureCombatTargets.System(world, selected) is int system ? [system] : [],
             pilots: [pilotId],
             ships: ships,
             resources: resources

@@ -492,7 +492,18 @@ internal sealed partial class PilotStructureWeaponStore(
         {
             throw new InvalidDataException("This defensive launcher cannot attack this target kind yet.");
         }
-        var structure = world.Set<SavedStructure>().Find(target.Id)!;
+        if (Eden.World.Planetary.PlanetaryOfficeCombat.Find(world, target.Id) is { } office)
+        {
+            bool atWar = security > 0 && CorporationWarStore.HasActiveWar(world, source.CorporationId, office.CorporationId, now);
+            if (!Eden.World.Planetary.PlanetaryOfficeCombat.Available(office, now))
+            {
+                throw new InvalidDataException("The customs office is invulnerable or unavailable.");
+            }
+            StructureWeaponRules.CheckPlayer(security, CrimewatchFlag.None, false, retaliation, atWar);
+            return null;
+        }
+        var structure =
+            world.Set<SavedStructure>().Find(target.Id) ?? throw new InvalidDataException("The target structure is unavailable.");
         bool warTarget = security > 0 && CorporationWarStore.HasActiveWar(world, source.CorporationId, structure.CorporationId, now);
         StructureCombatRules.CheckAttack(
             StructureCatalog.Require(catalog, structure.TypeId),

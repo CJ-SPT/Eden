@@ -379,6 +379,13 @@ internal sealed partial class WreckStore(WorldDatabase database, IPilotCombatPre
                 database,
                 world => Eden.World.Planetary.PlanetaryOrbitStore.Read(world, catalog, pilotId, wreckId, now)
             );
+            if (orbit.Container.TypeId == Eden.Gameplay.Planetary.PlanetaryCustomsRules.GantryType)
+            {
+                double capacity = Eden.Gameplay.Planetary.PlanetaryCustomsRules.UpgradeMaterials.Sum(row =>
+                    PilotInventoryStore.Volume(catalog, row.TypeId) * row.Quantity
+                );
+                return new(orbit.Container, orbit.Items, capacity);
+            }
             return new(
                 orbit.Container,
                 orbit.Items,

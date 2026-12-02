@@ -87,7 +87,12 @@ internal sealed partial class CapsuleerHauler
     private void BeginPlanetaryOrbit(FactoryPlanetaryVisit visit)
     {
         var world = _operation.World;
-        var target = CapsuleerIndustry.PlanetaryOffice(world, _operation.Catalog, visit.Production.PlanetId);
+        var target = CapsuleerIndustry.PlanetaryOffice(world, _operation.Catalog, visit.Production.PlanetId, Now);
+        if (target is null)
+        {
+            ReturnPlanetaryShip(visit, null, null);
+            return;
+        }
         var saved = world.Pilots.Find(pilotId)!;
         CrimewatchPersistence.CheckTravel(world, _operation.Catalog, saved, CrimewatchTravel.Warp, Now);
         if (_warpBlocked)
@@ -106,6 +111,12 @@ internal sealed partial class CapsuleerHauler
 
     private void ArriveAtPlanetaryOffice(FactoryPlanetaryVisit visit)
     {
+        if (CapsuleerIndustry.PlanetaryOffice(_operation.World, _operation.Catalog, visit.Production.PlanetId, Now) is not { } office)
+        {
+            ReturnPlanetaryShip(visit, null, null);
+            return;
+        }
+        _target = office;
         if (Pilot.Position!.DistanceTo(_target!.Position) - Pilot.Flight.ShipRadius - _target.Radius > WreckDefinitions.TransferRange)
         {
             Follow();

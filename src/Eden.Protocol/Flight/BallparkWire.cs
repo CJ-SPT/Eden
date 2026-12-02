@@ -377,7 +377,10 @@ internal sealed record WreckSlimItem(WreckContact Wreck) : SlimItem
         if (Wreck.PlanetId is int planetId)
         {
             fields["planetID"] = planetId;
-            fields["orbitalState"] = Eden.Gameplay.Planetary.PlanetaryRules.OrbitalIdleState;
+            fields["orbitalState"] = (int)(Wreck.Orbital?.State ?? Eden.Gameplay.Planetary.PlanetaryOrbitalState.Idle);
+            fields["orbitalTimestamp"] = Wreck.Orbital?.EndsAt;
+            fields["orbitalHackerID"] = null;
+            fields["orbitalHackerProgress"] = null;
             // Pinned CustomsOffice.LoadModel reads this attribute without a default.
             // None selects the office type's ordinary catalog graphic.
             fields["level"] = null;

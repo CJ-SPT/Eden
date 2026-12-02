@@ -10,6 +10,37 @@ namespace Eden.Protocol.Tests.Planetary;
 public sealed class PlanetaryClientTests
 {
     [Fact]
+    public async Task ColonyTemplatesPreserveJsonAndRejectInvalidNetworkReferences()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "eden-colony-template-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            string adapterPath = Path.Combine(directory, "adapter.py");
+            const string Adapter = "Eden.Protocol.Planetary.colony_template_client.py";
+            var expression = ClientExpression.CreateWithPrelude("eden-template-test", LoginClient.PlanetaryPrelude(new()), Adapter);
+            await File.WriteAllBytesAsync(adapterPath, BlueRead.Bytes(BlueMarshal.Decode(expression)));
+            ProcessStartInfo start = new("python") { RedirectStandardOutput = true, RedirectStandardError = true };
+            start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "planetary-client-tests", "colony_template_client_test.py"));
+            start.ArgumentList.Add(adapterPath);
+            start.ArgumentList.Add(Path.Combine(directory, "colony.json"));
+            using var process = Process.Start(start)!;
+            Task<string> output = process.StandardOutput.ReadToEndAsync();
+            Task<string> error = process.StandardError.ReadToEndAsync();
+            using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+            await process.WaitForExitAsync(timeout.Token);
+            Assert.True(process.ExitCode == 0, await output + await error);
+            Assert.Contains("Colony template assertions passed", await output);
+            string signed = Encoding.ASCII.GetString(BlueRead.Bytes(BlueMarshal.Decode(LoginClient.Expression)));
+            Assert.Contains("install_colony_template_compatibility()", signed);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task CustomsRefreshPreservesPendingTransfersAndPreventsReentrantConfirmation()
     {
         string path = Path.Combine(Path.GetTempPath(), "eden-customs-" + Guid.NewGuid().ToString("N"));

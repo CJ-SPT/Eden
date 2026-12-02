@@ -10,7 +10,8 @@ using Eden.Protocol.Serialization;
 namespace Eden.Protocol.Planetary;
 
 [Injectable]
-internal sealed class PlanetaryInventoryHandler(IPilotPlanetaryIndustry industry) : ISelectedPilotCallHandler
+internal sealed class PlanetaryInventoryHandler(IPilotPlanetaryIndustry industry, IPlanetaryCustomsOffices? customs = null)
+    : ISelectedPilotCallHandler
 {
     public PilotCallResult Call(
         PilotCallContext context,
@@ -22,20 +23,19 @@ internal sealed class PlanetaryInventoryHandler(IPilotPlanetaryIndustry industry
     {
         if (service == "planetOrbitalRegistryBroker" || service.StartsWith("@planetorbit:", StringComparison.Ordinal))
         {
-            if (method != "GetTaxRate")
+            return Registry(context.Pilot.PilotId, method, args, keywords);
+        }
+        if (
+            (service == "posMgr" && method is "AnchorOrbital" or "UnanchorOrbital" or "OnlineOrbital")
+            || (service == "ship" && method is "Scoop" or "ScoopToFleetHangar" or "ScoopToInfrastructureHold")
+            || (service, method) == ("beyonce", "CmdTransferCorpAssetOwnership")
+        )
+        {
+            if (customs is null || args.FirstOrDefault() is not long id || !PlanetaryRules.IsOffice(id))
             {
                 return PilotCallResult.Unsupported;
             }
-            try
-            {
-                return args is [long office] && keywords is not { Count: > 0 }
-                    ? industry.CustomsTaxRate(context.Pilot.PilotId, office)
-                    : new PilotCallResult.Failure("Choose a planetary customs office.");
-            }
-            catch (InvalidDataException error)
-            {
-                return new PilotCallResult.Failure(error.Message);
-            }
+            return Manage(context, method, id, args, keywords);
         }
         if (
             !service.StartsWith(WreckWireDefinitions.BindingPrefix, StringComparison.Ordinal)
@@ -110,4 +110,144 @@ internal sealed class PlanetaryInventoryHandler(IPilotPlanetaryIndustry industry
             return new PilotCallResult.Failure(error.Message);
         }
     }
+
+    private PilotCallResult Registry(long pilot, string method, object?[] args, Dictionary<string, object?>? keywords)
+    {
+        if (method is not ("GetTaxRate" or "GetSettingsInfo" or "UpdateSettings") || (method != "GetTaxRate" && customs is null))
+        {
+            return PilotCallResult.Unsupported;
+        }
+        if (keywords is { Count: > 0 })
+        {
+            return new PilotCallResult.Failure("Unexpected customs office options.");
+        }
+        try
+        {
+            switch (method, args)
+            {
+                case ("GetTaxRate", [long office]):
+                    return industry.CustomsTaxQuote(pilot, office) is double rate ? rate : PilotCallResult.None;
+                case ("GetSettingsInfo", [long office]):
+                    return new PlanetaryOfficeSettingsReply(customs!.ReadSettings(pilot, office));
+                case (
+                    "UpdateSettings",
+                    [long office, long hour, var wireRates, var standing, bool allowAlliance, bool allowStandings, null]
+                ):
+                    var rates = PlanetaryRequestWire.Fields(wireRates);
+                    customs!.Configure(
+                        pilot,
+                        office,
+                        new(checked((int)hour), ReadRates(rates), PlanetaryRequestWire.Number(standing), allowAlliance, allowStandings)
+                    );
+                    return PilotCallResult.None;
+                default:
+                    return new PilotCallResult.Failure("Choose a planetary customs office and valid settings.");
+            }
+        }
+        catch (Exception error) when (error is InvalidDataException or OverflowException)
+        {
+            return new PilotCallResult.Failure(error.Message);
+        }
+    }
+
+    private PilotCallResult Manage(
+        PilotCallContext context,
+        string method,
+        long office,
+        object?[] args,
+        Dictionary<string, object?>? keywords
+    )
+    {
+        if (keywords is { Count: > 0 } || !context.Flight.CanTarget)
+        {
+            return new PilotCallResult.Failure("Approach the orbital in your active ship outside warp.");
+        }
+        try
+        {
+            context.Flight.Checkpoint();
+            if (!context.Flight.CanTarget)
+            {
+                throw new InvalidDataException("Wait for the system transition before managing the orbital.");
+            }
+            long pilot = context.Pilot.PilotId;
+            if (method == "CmdTransferCorpAssetOwnership" && args is [long _, long oldOwner, long newOwner])
+            {
+                customs!.Transfer(pilot, office, checked((int)oldOwner), checked((int)newOwner));
+            }
+            else if (args.Length == 1 && method is "Scoop" or "ScoopToFleetHangar" or "ScoopToInfrastructureHold")
+            {
+                var hold = method switch
+                {
+                    "ScoopToFleetHangar" => InventoryFlag.FleetHangar,
+                    "ScoopToInfrastructureHold" => InventoryFlag.InfrastructureHold,
+                    _ => InventoryFlag.Cargo,
+                };
+                var change = customs!.ScoopGantry(pilot, office, hold);
+                InventoryChangesWire.NotifyItemChange(context, change, beforeFlight: true);
+            }
+            else if (args.Length == 1 && method is "AnchorOrbital" or "UnanchorOrbital" or "OnlineOrbital")
+            {
+                var action = method switch
+                {
+                    "AnchorOrbital" => PlanetaryGantryAction.Anchor,
+                    "UnanchorOrbital" => PlanetaryGantryAction.Unanchor,
+                    _ => PlanetaryGantryAction.Online,
+                };
+                foreach (var change in customs!.ManageGantry(pilot, office, action))
+                {
+                    InventoryChangesWire.NotifyItemChange(context, change, beforeFlight: true);
+                }
+            }
+            else
+            {
+                throw new InvalidDataException("Choose one orbital and valid owners.");
+            }
+            context.Flight.RefreshWrecks();
+            return PilotCallResult.None;
+        }
+        catch (CargoCapacityException error)
+        {
+            return new PilotCallResult.NamedFailure("NotEnoughCargoSpace", new CargoSpaceErrorValues(error.Available, error.Required));
+        }
+        catch (Exception error) when (error is InvalidDataException or OverflowException)
+        {
+            return new PilotCallResult.Failure(error.Message);
+        }
+    }
+
+    private static PlanetaryOfficeRates ReadRates(Dictionary<string, object?> fields) =>
+        new(
+            PlanetaryRequestWire.Number(fields.GetValueOrDefault("corporation")),
+            PlanetaryRequestWire.Number(fields.GetValueOrDefault("alliance")),
+            PlanetaryRequestWire.Number(fields.GetValueOrDefault("standingHorrible")),
+            PlanetaryRequestWire.Number(fields.GetValueOrDefault("standingBad")),
+            PlanetaryRequestWire.Number(fields.GetValueOrDefault("standingNeutral")),
+            PlanetaryRequestWire.Number(fields.GetValueOrDefault("standingGood")),
+            PlanetaryRequestWire.Number(fields.GetValueOrDefault("standingHigh"))
+        );
+}
+
+internal sealed record PlanetaryOfficeSettingsReply(PlanetaryOfficeSettings Settings) : BlueModel
+{
+    public override object ToBlue() =>
+        new object?[]
+        {
+            Settings.ReinforceHour,
+            PlanetaryWire.KeyVal(
+                new()
+                {
+                    ["corporation"] = Settings.TaxRates.Corporation,
+                    ["alliance"] = Settings.TaxRates.Alliance,
+                    ["standingHorrible"] = Settings.TaxRates.StandingHorrible,
+                    ["standingBad"] = Settings.TaxRates.StandingBad,
+                    ["standingNeutral"] = Settings.TaxRates.StandingNeutral,
+                    ["standingGood"] = Settings.TaxRates.StandingGood,
+                    ["standingHigh"] = Settings.TaxRates.StandingHigh,
+                }
+            ),
+            Settings.MinimumStanding,
+            Settings.AllowAlliance,
+            Settings.AllowStandings,
+            null,
+        };
 }

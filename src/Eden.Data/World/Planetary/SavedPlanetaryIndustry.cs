@@ -1,3 +1,5 @@
+using Eden.Gameplay.Planetary;
+
 namespace Eden.Data.World.Planetary;
 
 public sealed class SavedPlanetaryColony
@@ -35,4 +37,12 @@ public sealed class SavedPlanetaryOffice
     public double X { get; set; }
     public double Y { get; set; }
     public double Z { get; set; }
+    public int CorporationId { get; set; }
+    public long OwnershipStartedAt { get; set; }
+    public PlanetaryOfficeStage Stage { get; set; }
+    public long StageEndsAt { get; set; }
+    public int ReinforceHour { get; set; }
+    public string PolicyJson { get; set; } = "";
+    public string CombatJson { get; set; } = "";
+    public long ReinforcedUntil { get; set; }
 }

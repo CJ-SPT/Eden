@@ -186,24 +186,25 @@ internal sealed record PlanetaryResourceReply(PlanetaryResourceField Field) : Bl
     }
 }
 
-internal sealed record PlanetaryResourceInfoReply(PlanetaryPlanet Planet) : BlueModel
+internal sealed record PlanetaryResourceInfoReply(PlanetaryResourceAbundance Abundance) : BlueModel
 {
-    public override object ToBlue() =>
-        new BlueInstance(
+    public override object ToBlue()
+    {
+        byte[] payload = BlueMarshal.Encode(
+            new BlueMap<int, double>(
+                Abundance.MeanDensities.ToDictionary(entry => entry.Key, entry => entry.Value * PlanetaryWire.ResourceQualityScale)
+            )
+        );
+        return new BlueInstance(
             "carbon.common.script.net.objectCaching.CachedMethodCallResult",
             new object?[]
             {
-                new Dictionary<string, object?> { ["versionCheck"] = "run" },
-                BlueMarshal.Encode(
-                    new BlueMap<int, double>(
-                        PlanetaryResources
-                            .Types(Planet.TypeId)
-                            .ToDictionary(t => t, t => PlanetaryResources.MeanDensity(Planet.Id, t) * PlanetaryWire.ResourceQualityScale)
-                    )
-                ),
-                new object?[] { 1L, 0L },
+                new Dictionary<string, object?> { ["versionCheck"] = "always" },
+                payload,
+                new object?[] { Abundance.MeasuredAt, CachedMethodPayload.Checksum(payload) },
             }
         );
+    }
 }
 
 internal sealed record PlanetaryPublicPinsReply(IReadOnlyList<PlanetaryColony> Colonies, bool Extractors) : BlueModel

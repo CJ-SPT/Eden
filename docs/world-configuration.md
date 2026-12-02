@@ -326,7 +326,7 @@ remains protected when existing command centers require it.
 | Factory output | Scales the product units per completed schematic cycle. Ingredients and input buffers stay unchanged; Factory speed controls duration separately. Applies to outstanding cycles and offline catch-up processed after restart. |
 | Factory speed | Divides processor cycle duration by this value, with a one-second minimum. 10× turns a 30-minute basic cycle into 3 minutes and a 60-minute advanced/high-tech cycle into 6 minutes. Extractor timing stays unchanged. |
 | Planetary storage capacity | Scales launchpad, storage-facility, command-center and per-pilot customs-office capacity. 100× gives each launchpad 1,000,000 m³ and each customs office 3,500,000 m³. Processor input buffers retain one batch. |
-| Customs tax (%) | 0–100%, default 17%. Customs exports pay this percentage of taxable commodity value; imports pay half. 0 disables both customs fees. Command-center launches retain their separate 15% fee. Applies after restart. |
+| Interbus customs tax (%) | 0–100%, default 17%. Interbus exports pay this percentage of taxable commodity value and imports pay half. Corporation tariffs and the separate high-security CONCORD fee follow the [customs office policy](protocol/planetary.md#corporation-customs-offices). Command-center launches retain their 15% fee. |
 | Command center CPU | Scales available CPU at all six command-center levels. Buildings, extractor heads and links still consume their normal CPU. |
 | Command center powergrid | Scales available powergrid at all six levels. Buildings, heads and links still consume their normal power. |
 

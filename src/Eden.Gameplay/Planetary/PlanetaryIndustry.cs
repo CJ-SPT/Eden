@@ -20,7 +20,16 @@ public sealed record PlanetaryHead(int Id, double Latitude, double Longitude);
 
 public readonly record struct PlanetaryId(long Value, int TemporaryKind = 0);
 
-public sealed record PlanetaryPlanet(int Id, int SystemId, int TypeId, int Index, double Radius, SpacePosition Position, bool Colonizable);
+public sealed record PlanetaryPlanet(
+    int Id,
+    int SystemId,
+    int TypeId,
+    int Index,
+    double Radius,
+    SpacePosition Position,
+    bool Colonizable,
+    double? Security = null
+);
 
 public sealed record PlanetaryType(
     int TypeId,
@@ -67,6 +76,17 @@ public sealed record PlanetaryLinkProfile(
 public sealed record PlanetaryLinkUsage(double Cpu, double Power);
 
 public sealed record PlanetaryProgram(int TypeId, long InstalledAt, long ExpiresAt, long CycleTicks, int BaseQuantity, double HeadRadius);
+
+public sealed record PlanetaryExtraction(
+    long PinId,
+    int TypeId,
+    long InstalledAt,
+    long EndsAt,
+    long DurationTicks,
+    long CycleTicks,
+    double HeadRadius,
+    IReadOnlyList<PlanetaryHead> Heads
+);
 
 public sealed record PlanetaryPin(
     long Id,
@@ -154,8 +174,10 @@ public interface IPilotPlanetaryIndustry
     PlanetarySnapshot Read(long pilotId, int planetId);
     IReadOnlyList<PlanetarySummary> List(long pilotId);
     IReadOnlyList<PlanetaryColony> Networks(int planetId);
+    PlanetaryResourceAbundance ResourceAbundance(int planetId);
     PlanetaryResourceField ResourceField(long pilotId, int planetId, int typeId, int bands);
     double CustomsTaxRate(long pilotId, long officeId);
+    double? CustomsTaxQuote(long pilotId, long officeId) => CustomsTaxRate(pilotId, officeId);
     PlanetaryChange Update(long pilotId, int planetId, IReadOnlyList<PlanetaryCommand> commands);
     void Abandon(long pilotId, int planetId);
     PlanetaryProgramQuote Quote(
@@ -182,6 +204,8 @@ public interface IPilotPlanetaryIndustry
         double? quotedTaxRate = null
     );
 }
+
+public sealed record PlanetaryResourceAbundance(long MeasuredAt, IReadOnlyDictionary<int, double> MeanDensities);
 
 public sealed record PlanetaryCargoRequest(long ItemId, int Quantity);
 

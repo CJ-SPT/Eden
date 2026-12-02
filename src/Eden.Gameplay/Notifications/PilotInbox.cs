@@ -24,6 +24,8 @@ public enum InboxNotificationType
     StorylineMissionAvailable = 73,
     ContactAdded = 89,
     ContactEdited = 90,
+    OrbitalAttacked = 93,
+    OrbitalReinforced = 94,
     MilitiaAllianceStandingWarning = 96,
     MilitiaAllianceStandingRemoval = 97,
     WarMercenaryOffer = 102,
@@ -131,6 +133,18 @@ public sealed record CorporationWarNotificationContent(
 
 public sealed record StructureDeliveryQuantity(int TypeId, long Quantity);
 
+public sealed record OrbitalCombatNotificationContent(
+    int PlanetId,
+    int PlanetTypeId,
+    int TypeId,
+    int SystemId,
+    long AttackerId,
+    int AttackerCorporationId,
+    int? AttackerAllianceId,
+    double ShieldLevel,
+    long? ReinforceExitTime
+);
+
 public sealed record StructureDeliveryContent(
     long StructureId,
     int StructureTypeId,
@@ -164,6 +178,7 @@ public sealed record InboxNotification(
 )
 {
     public StructureDeliveryContent? StructureDelivery { get; init; }
+    public OrbitalCombatNotificationContent? OrbitalCombat { get; init; }
     public AllianceMaintenanceBillNotificationContent? AllianceMaintenanceBill { get; init; }
     public int? ExpertSystemTypeId { get; init; }
     public CorporationWarNotificationContent? CorporationWar { get; init; }

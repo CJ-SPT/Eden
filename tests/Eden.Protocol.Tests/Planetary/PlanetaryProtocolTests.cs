@@ -309,7 +309,11 @@ public sealed class PlanetaryProtocolTests
         // Build 3662168 appConst.MAX_DISPLAY_QUALITY = 1.21 * 255 * 0.5.
         const double NativeMaximumDisplayQuality = 154.275;
         var planet = new PlanetaryPlanet(PlanetaryIndustryTests.PlanetId, 1, planetType, 1, 6000000, SpacePosition.Zero, true);
-        var encoded = BlueMarshal.Encode(new PlanetaryResourceInfoReply(planet));
+        var means = PlanetaryResources
+            .Types(planetType)
+            .ToDictionary(typeId => typeId, typeId => PlanetaryResources.MeanDensity(planet, typeId, 0, []));
+        var reply = new PlanetaryResourceInfoReply(new(0, means));
+        var encoded = BlueMarshal.Encode(reply);
         var cached = Assert.IsType<BlueInstance>(BlueMarshal.Decode(encoded));
         Assert.Equal("carbon.common.script.net.objectCaching.CachedMethodCallResult", cached.Name);
         var state = BlueRead.Tuple(cached.State, 3);
@@ -321,11 +325,10 @@ public sealed class PlanetaryProtocolTests
             double fraction = quality / NativeMaximumDisplayQuality;
             Assert.InRange(fraction, 0.3, 0.6);
             Assert.IsType<double>(resources[type]);
-            double mean = (PlanetaryResources.Density(planet.Id, type, 0, 0) + PlanetaryResources.Density(planet.Id, type, Math.PI, 0)) / 2;
-            Assert.Equal(mean / 1.21, fraction, 6);
+            Assert.Equal(means[type] / 1.21, fraction, 6);
         }
         Assert.True(resources.Values.Select(value => Assert.IsType<double>(value)).Distinct().Count() > 1);
-        Assert.Equal(encoded, BlueMarshal.Encode(new PlanetaryResourceInfoReply(planet)));
+        Assert.Equal(encoded, BlueMarshal.Encode(reply));
     }
 
     [Theory]
@@ -342,9 +345,10 @@ public sealed class PlanetaryProtocolTests
         // The native renderer scales SH by 1 / 1.21, then derives alpha from max(sample) / 255.
         const double NativeMaximumResourceValue = 1.21;
         const double ConstantHarmonic = 0.28209479177387814;
+        var planet = new PlanetaryPlanet(PlanetaryIndustryTests.PlanetId, 1, planetType, 1, 6000000, SpacePosition.Zero, true);
         foreach (int type in PlanetaryResources.Types(planetType))
         {
-            var field = new PlanetaryResourceField(30, 4, PlanetaryResources.Coefficients(PlanetaryIndustryTests.PlanetId, type, 30));
+            var field = new PlanetaryResourceField(30, 4, PlanetaryResources.Coefficients(planet, type, 30));
             float[] original = field.Coefficients.ToArray();
             var reply = Assert.IsType<BlueInstance>(BlueMarshal.Decode(BlueMarshal.Encode(new PlanetaryResourceReply(field))));
             var values = BlueRead.Fields(reply.State);
@@ -357,12 +361,8 @@ public sealed class PlanetaryProtocolTests
                 Assert.Equal(original[i] * byte.MaxValue, BinaryPrimitives.ReadSingleLittleEndian(buffer.AsSpan(i * sizeof(float))));
             }
             double mean = BinaryPrimitives.ReadSingleLittleEndian(buffer) * ConstantHarmonic / byte.MaxValue;
-            double oppositePointMean =
-                (
-                    PlanetaryResources.Density(PlanetaryIndustryTests.PlanetId, type, 0, 0)
-                    + PlanetaryResources.Density(PlanetaryIndustryTests.PlanetId, type, Math.PI, 0)
-                ) / 2;
-            Assert.Equal(oppositePointMean, mean, 6);
+            Assert.Equal(PlanetaryResources.MeanDensity(planet, type, 0, []), mean, 6);
+            Assert.Contains(original.Skip(4), coefficient => coefficient != 0);
             Assert.InRange(mean / NativeMaximumResourceValue, 0.3, 0.6);
             Assert.Equal(original, field.Coefficients);
         }
@@ -417,7 +417,8 @@ public sealed class PlanetaryProtocolTests
             PlanetaryResources.AqueousLiquids,
             extractor.Heads!,
             PlanetaryRules.MinimumHeadRadius,
-            colony.Pins
+            colony.Pins,
+            now: f.Clock.Now
         );
         Assert.Equal(ordinary.BaseQuantity * 100, after.BaseQuantity);
     }
@@ -439,9 +440,9 @@ public sealed class PlanetaryProtocolTests
         Assert.NotEmpty(BlueMarshal.Encode(Ballpark.WreckSlim(contact)));
     }
 
-    private static PilotCallContext Context(Fixture f, IWrecks? wrecks = null, PilotRole roles = PilotRole.Player)
+    internal static PilotCallContext Context(Fixture f, IWrecks? wrecks = null, PilotRole roles = PilotRole.Player)
     {
-        var pilot = f.Db.Store.FindPilot(1000001)!;
+        var pilot = f.Db.Store.FindPilot(1000001, f.PilotId)!;
         PilotCallContext context = new(
             1000001,
             pilot.Account,
@@ -582,6 +583,106 @@ public sealed class PlanetaryProtocolTests
     }
 
     [Fact]
+    public async Task NativeColonyTemplateSubmitsAtomicallyAndPersistsItsProductionLayout()
+    {
+        using var f = PlanetaryIndustryTests.Prepare();
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        using var context = Context(f);
+        var industry = PlanetaryIndustryTests.Industry(f);
+        var handler = new PlanetaryIndustryHandler(industry);
+        var wallet = f.Db.Services.GetRequiredService<IPilotWalletReader>();
+        const int Planet = PlanetaryIndustryTests.PlanetId;
+        string service = $"@planet:{Planet}";
+        long centerItem = f.Grant(PlanetaryIndustryTests.CommandCenter, cargo: true);
+        var initial = industry.Update(
+            f.PilotId,
+            Planet,
+            [new CreatePlanetaryPin(new(centerItem), PlanetaryIndustryTests.CommandCenter, 1, 1)]
+        );
+        long centerId = Assert.Single(initial.Colony.Pins).Id;
+        long before = wallet.Balance(f.PilotId);
+        var reply = Assert.IsType<PilotCallResult.Success>(handler.Call(context, service, "GetPlanetInfo", []));
+        var metadata = Fields(BlueMarshal.Decode(BlueMarshal.Encode(reply.Reply)));
+        Assert.Equal(6_000_000.0, Assert.IsType<double>(metadata["radius"]));
+
+        object?[] launchpad = [1L, 1L];
+        object?[] processor = [1L, 2L];
+        object?[] storage = [1L, 3L];
+        List<object?> stream =
+        [
+            Command(9, centerId, 4L),
+            Command(1, launchpad, (long)PlanetaryIndustryTests.Launchpad, 1d, 1.001d),
+            Command(1, processor, (long)PlanetaryIndustryTests.Processor, 1d, 1.002d),
+            Command(8, processor, (long)PlanetaryIndustryTests.WaterSchematic),
+            Command(1, storage, (long)PlanetaryIndustryTests.Storage, 1d, 1.003d),
+            Command(3, launchpad, processor, 0L),
+            Command(5, launchpad, processor, 1L),
+            Command(3, processor, storage, 0L),
+            Command(
+                6,
+                new object?[] { 2L, 1L },
+                new List<object?> { launchpad, processor },
+                (long)PlanetaryResources.AqueousLiquids,
+                3000L
+            ),
+            Command(6, new object?[] { 2L, 2L }, new List<object?> { processor, storage }, (long)PlanetaryIndustryTests.Water, 20L),
+        ];
+
+        // Simulate a stale or broken imported route after staging all other valid edits.
+        var invalidRoute = Command(
+            6,
+            new object?[] { 2L, 3L },
+            new List<object?> { launchpad, storage },
+            (long)PlanetaryResources.AqueousLiquids,
+            3000L
+        );
+        Assert.IsType<PilotCallResult.Failure>(Submit([.. stream, invalidRoute]));
+        Assert.Equal(before, wallet.Balance(f.PilotId));
+        Assert.Empty(context.Notifications);
+        Assert.Equal(centerId, Assert.Single(industry.Read(f.PilotId, Planet).Colony!.Pins).Id);
+
+        var result = Assert.IsType<PilotCallResult.Success>(Submit(stream));
+        var colony = Assert.IsType<PlanetaryColonyReply>(result.Reply).Colony;
+        Assert.Equal(4, colony.Level);
+        Assert.Equal(centerId, colony.Pins[0].Id);
+        Assert.Equal(4, colony.Pins.Count);
+        Assert.Equal(PlanetaryIndustryTests.WaterSchematic, colony.Pins[2].SchematicId);
+        Assert.Equal([1, 0], colony.Links.Select(link => link.Level));
+        Assert.Equal([colony.Pins[1].Id, colony.Pins[2].Id], colony.Routes[0].Path);
+        Assert.Equal([colony.Pins[2].Id, colony.Pins[3].Id], colony.Routes[1].Path);
+        var serialized = Fields(BlueMarshal.Decode(BlueMarshal.Encode(result.Reply)));
+        var routes = Assert.IsType<List<object?>>(serialized["routes"]);
+        Assert.Equal(3000L, Assert.IsType<long>(Fields(routes[0])["commodityQuantity"]));
+        Assert.Equal(20L, Assert.IsType<long>(Fields(routes[1])["commodityQuantity"]));
+        long paid = wallet.Balance(f.PilotId);
+        Assert.True(paid < before);
+        Assert.Single(context.Notifications.OfType<AccountBalanceChanged>());
+
+        context.Notifications.Clear();
+        Assert.IsType<PilotCallResult.Success>(Submit(stream));
+        Assert.Equal(paid, wallet.Balance(f.PilotId));
+        Assert.Empty(context.Notifications);
+        await live.FlushAsync();
+        live.Dispose();
+        using WorldDbContext saved = new(f.Db.Path);
+        Assert.Equal(JsonSerializer.Serialize(colony), saved.Set<SavedPlanetaryColony>().Find(f.PilotId, Planet)!.StateJson);
+        Assert.Equal(paid, saved.Set<PilotWallet>().Find(f.PilotId)!.Cents);
+
+        PilotCallResult Submit(List<object?> commands) =>
+            handler.Call(
+                context,
+                service,
+                "UserUpdateNetwork",
+                Assert.IsType<object?[]>(BlueMarshal.Decode(BlueMarshal.Encode(new object?[] { commands })))
+            );
+
+        static object?[] Command(long code, params object?[] arguments) => [code, arguments];
+
+        static Dictionary<string, object?> Fields(object? value) =>
+            Assert.IsType<Dictionary<string, object?>>(Assert.IsType<BlueInstance>(value).State);
+    }
+
+    [Fact]
     public void SurveySupportsTemporaryExtractorsBeforeSubmitAndReturnsStableFloat32Harmonics()
     {
         using var f = PlanetaryIndustryTests.Prepare();
@@ -620,7 +721,12 @@ public sealed class PlanetaryProtocolTests
         var bytes = Assert.IsType<byte[]>(fields["data"]);
         Assert.Equal(30 * 30 * sizeof(float), bytes.Length);
         Assert.Equal(
-            PlanetaryResources.Coefficients(PlanetaryIndustryTests.PlanetId, PlanetaryResources.AqueousLiquids, 30)[0] * byte.MaxValue,
+            PlanetaryResources.Coefficients(
+                industry.Read(f.PilotId, PlanetaryIndustryTests.PlanetId).Planet,
+                PlanetaryResources.AqueousLiquids,
+                30,
+                f.Clock.Now
+            )[0] * byte.MaxValue,
             BinaryPrimitives.ReadSingleLittleEndian(bytes)
         );
         Assert.Equal(4, fields["proximity"]);

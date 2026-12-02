@@ -332,6 +332,7 @@ internal sealed class PilotCallRouter(
                 or "agentMgr"
                 or "planetMgr"
                 or "planetOrbitalRegistryBroker"
+                or "posMgr"
         )
         {
             if (
@@ -510,7 +511,7 @@ internal sealed class PilotCallRouter(
                     return PilotCallResult.Unsupported;
                 }
                 if (
-                    service is "beyonce" or "entity"
+                    service is "beyonce" or "entity" or "posMgr"
                     && (context.Pilot.Position is null && !context.Pilot.InStructure || !Equals(args[0], (long)context.Pilot.SystemId))
                 )
                 {

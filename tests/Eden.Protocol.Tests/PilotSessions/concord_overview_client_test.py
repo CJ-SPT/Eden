@@ -30,6 +30,7 @@ with zipfile.ZipFile(archive) as source:
     clone_service = zlib.decompress(source.read('omega/client/clone_grade_svc.pyj'))
     station_agents = zlib.decompress(source.read('eve/client/script/ui/shared/dockedUI/agents.pyj'))
     public_gateway = zlib.decompress(source.read('publicGateway/publicGatewaySvc.pyj'))
+    template_verifier = zlib.decompress(source.read('eveplanet/client/templates/verification.pyj'))
 
 worker = 'NATIVE = %r\nEXPRESSION = %r\nACTIVE_ITEM = %r\nSELECTED_ITEM = %r\n' % (
     native, expression, active_item, selected_item)
@@ -37,6 +38,7 @@ worker += 'USER_LICENSE = %r\nLICENSE_SERVICE = %r\nCLONE_SERVICE = %r\n' % (
     user_license, license_service, clone_service)
 worker += 'STATION_AGENTS = %r\n' % station_agents
 worker += 'PUBLIC_GATEWAY = %r\n' % public_gateway
+worker += 'TEMPLATE_VERIFIER = %r\n' % template_verifier
 worker += r'''
 import marshal, sys
 names = ['eve', 'eve.client', 'eve.client.script', 'eve.client.script.ui',
@@ -62,6 +64,12 @@ names += ['eve.client.script.ui.shared.neocom', 'eve.client.script.ui.shared.neo
 names += ['eve.client.script.ui.shared.planet', 'eve.client.script.ui.shared.planet.importExportUI']
 names += ['eve.common', 'eve.common.lib', 'eve.common.lib.appConst', 'eve.client.script.ui.shared.dockedUI.agents']
 names += ['eve.common.script', 'eve.common.script.sys', 'eve.common.script.sys.rowset']
+names += ['eve.client.script.ui.shared.planet.colonyTemplateWindow',
+          'eve.client.script.ui.shared.planet.planetEditModeContainer',
+          'eve.client.script.ui.shared.planet.templateSavingUtil',
+          'eve.common.script.planet', 'eve.common.script.planet.planetUtil',
+          'eveplanet', 'eveplanet.client', 'eveplanet.client.templates',
+          'eveplanet.client.templates.templateConst', 'eveplanet.client.templates.verification']
 names += ['user_licenses', 'user_licenses.client', 'user_licenses.client.messenger',
           'user_licenses.client.messenger.request_messenger', 'user_licenses.client.user_license',
           'user_licenses.client.user_license_type']
@@ -84,6 +92,26 @@ photo = sys.modules['eve.client.script.ui.services.evePhotosvc']
 sys.modules['eve.client.script.ui.shared.planet.importExportUI'].PlanetaryImportExportUI = type(
     'PlanetaryImportExportUI', (object,), {
         'OnRefreshPins': lambda *args: None, 'ConfirmCommodityTransfer': lambda *args: None})
+planet_templates = sys.modules['eve.client.script.ui.shared.planet.colonyTemplateWindow']
+planet_templates.ColonyTemplateEntry = type('ColonyTemplateEntry', (object,), {'UpdateDescription': lambda self: None})
+sys.modules['eve.client.script.ui.shared.planet.planetEditModeContainer'].PlanetEditModeContainer = type(
+    'PlanetEditModeContainer', (object,), {'_GetJsonInfoToStore': lambda self, *args: None})
+sys.modules['eve.client.script.ui.shared.planet.templateSavingUtil'].SaveToLocalFile = lambda *args: None
+sys.modules['eve.common.script.planet.planetUtil'].CMDCTRSTRING = 'CmdCtr'
+template_constants = sys.modules['eveplanet.client.templates.templateConst']
+class TemplateKeys(object):
+    def __init__(self, **values):
+        self.__dict__.update(values)
+    def __iter__(self):
+        return self.__dict__.itervalues()
+template_constants.TemplateDictKeys = TemplateKeys(PinData='P', LinkData='L', RouteData='R', PlanetType='Pln',
+                                                    Diameter='Diam', Comments='Cmt', CmdCenterLV='CmdCtrLv')
+template_constants.TemplatePinDataDictKeys = TemplateKeys(PinTypeID='T', Lat='La', Longi='Lo', Product='S',
+                                                           ExtractorHeadCount='H')
+template_constants.TemplateLinkDataDictKeys = TemplateKeys(Source='S', Destination='D', Level='Lv')
+template_constants.TemplateRouteDataDictKeys = TemplateKeys(Path='P', ItemType='T', ItemQuantity='Q')
+template_constants.PlanetTypes = {2016}
+planet_templates.planetConst = type('PlanetConst', (), {'TYPEIDS_COMMAND_CENTER': {2524}})
 sys.modules['user_licenses.client.messenger.request_messenger'].PublicUserLicenseRequestMessenger = type(
     'PublicUserLicenseRequestMessenger', (object,), {'get_user_license_request': lambda *args: None})
 sys.modules['user_licenses.client.user_license'].UserLicense = type('UserLicense', (object,), {})
@@ -144,6 +172,18 @@ def walk(code):
 def native_method(blob, name, module):
     code = next(c for c in walk(marshal.loads(blob[8:])) if c.co_name == name)
     return type(lambda: None)(code, module.__dict__)
+
+class TemplateUserError(Exception):
+    pass
+verification = sys.modules['eveplanet.client.templates.verification']
+verification.__builtins__ = __builtins__
+for name in ('TemplateDictKeys', 'TemplatePinDataDictKeys', 'TemplateLinkDataDictKeys',
+             'TemplateRouteDataDictKeys', 'PlanetTypes'):
+    setattr(verification, name, getattr(template_constants, name))
+verification.UserError = TemplateUserError
+for name in ('VerifyTemplate', '_VerifyTemplate', '_VerifyCmdCenterLv', '_VerifyComment', '_VerifyDiamater',
+             '_VerifyPlanetType', '_VerifyPins', '_VerifyLinks', '_VerifyRoutes'):
+    setattr(verification, name, native_method(TEMPLATE_VERIFIER, name, verification))
 
 gateway_module = sys.modules['publicGateway.publicGatewaySvc']
 gateway_module.PublicGatewaySvc = type('PublicGatewaySvc', (object,), {
@@ -209,7 +249,20 @@ items = {}
 michelle = type('Michelle', (), {'GetItem': staticmethod(items.get)})()
 __builtin__.sm = type('Services', (), {'GetService': staticmethod(lambda name: {'michelle': michelle}[name])})()
 agents.sm = __builtin__.sm
+valid_layout = {'Cmt': 'Factory', 'Diam': 12000., 'Pln': 2016, 'CmdCtrLv': 4,
+                'P': [{'T': 2544, 'La': 1.0, 'Lo': 1.0, 'S': None, 'H': 0},
+                      {'T': 2473, 'La': 1.0, 'Lo': 1.001, 'S': 3645, 'H': 0}],
+                'L': [{'S': 1, 'D': 2, 'Lv': 0}], 'R': [{'P': [1, 2], 'T': 2268, 'Q': 3000}]}
+invalid_layout = dict(valid_layout, L=[{'S': 1, 'D': 3, 'Lv': 0}])
+verification.VerifyTemplate(invalid_layout)
 assert eval(expression, {}) == {}
+verification.VerifyTemplate(valid_layout)
+try:
+    verification.VerifyTemplate(invalid_layout)
+    raise AssertionError('accepted a link to a missing pin')
+except TemplateUserError as error:
+    assert str(error) == 'PITemplateVerificationFailed'
+print('Native colony template verifier assertions passed in the pinned Python 2 runtime')
 installed = entity._get_icon_color_and_hint_from_entity_standing_response
 gateway_connect = gateway_module.PublicGatewaySvc.setup_local_dev_token
 bounty_lookup = bounty.get_entity_bounty

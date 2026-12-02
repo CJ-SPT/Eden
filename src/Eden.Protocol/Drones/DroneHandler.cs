@@ -62,7 +62,11 @@ internal sealed class DroneHandler(
             scoop
             && method == "Scoop"
             && args is [long id, ..]
-            && (deployed?.HandlesDeployed(id) == true || capitalTravel?.IsMobileDisruptor(id) == true)
+            && (
+                deployed?.HandlesDeployed(id) == true
+                || capitalTravel?.IsMobileDisruptor(id) == true
+                || Eden.Gameplay.Planetary.PlanetaryRules.IsOffice(id)
+            )
         )
         {
             return PilotCallResult.Unsupported;

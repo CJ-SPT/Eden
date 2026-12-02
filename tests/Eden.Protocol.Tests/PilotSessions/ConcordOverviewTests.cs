@@ -49,6 +49,7 @@ public sealed class ConcordOverviewTests
             Assert.Contains("NPC bounty display assertions passed", await output);
             Assert.Contains("Native gateway login-ticket assertions passed", await output);
             Assert.Contains("Station Event-agent availability assertions passed", await output);
+            Assert.Contains("Native colony template verifier assertions passed", await output);
         }
         finally
         {

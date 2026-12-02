@@ -77,7 +77,7 @@ internal static class PlanetaryCatalogReader
         var definition =
             catalog.Read(CatalogData.Sde.MapPlanets, (long)planetId)
             ?? throw new InvalidDataException("This planet has no pinned planetary definition.");
-        return ReadPlanet(catalog, celestial, definition);
+        return ReadPlanet(catalog, celestial, definition) with { Security = catalog.SystemPolitics(celestial.SolarSystemId).Security };
     }
 
     private static PlanetaryPlanet ReadPlanet(CatalogDbContext catalog, CatalogCelestialDefinition celestial, SdeMapPlanets definition)

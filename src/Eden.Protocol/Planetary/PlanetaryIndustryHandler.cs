@@ -57,13 +57,14 @@ internal sealed class PlanetaryIndustryHandler(IPilotPlanetaryIndustry industry)
                     args.Length == 0 && bound ? boundPlanet
                     : args is [long id] ? checked((int)id)
                     : throw new InvalidDataException("Choose one planet.");
-                var snapshot = industry.Read(pilot, planet);
-                return method switch
+                if (method == "GetPlanetResourceInfo")
                 {
-                    "GetPlanetInfo" => new PlanetaryPlanetReply(snapshot),
-                    "GetPlanetResourceInfo" => new PlanetaryResourceInfoReply(snapshot.Planet),
-                    _ => new PlanetaryPublicPinsReply(industry.Networks(planet), method == "GetExtractorsForPlanet"),
-                };
+                    return new PlanetaryResourceInfoReply(industry.ResourceAbundance(planet));
+                }
+                var snapshot = industry.Read(pilot, planet);
+                return method == "GetPlanetInfo"
+                    ? new PlanetaryPlanetReply(snapshot)
+                    : new PlanetaryPublicPinsReply(industry.Networks(planet), method == "GetExtractorsForPlanet");
             }
             if (method == "GetFullNetworkForOwner" && args is [long planetId, long owner])
             {

@@ -24,7 +24,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = StructureIndustryFeeSchema.Version;
+    internal const int CurrentVersion = Eden.World.Planetary.PlanetarySchema.Version;
 
     public static void Open(
         WorldDbContext world,
@@ -305,7 +305,7 @@ internal static class WorldMigration
                 """
             );
         }
-        Eden.World.Planetary.PlanetarySchema.Upgrade(world);
+        Eden.World.Planetary.PlanetarySchema.Upgrade(world, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
         if (version < 141)
         {
             ResidentFitSchema.UpgradeShipChanges(world);

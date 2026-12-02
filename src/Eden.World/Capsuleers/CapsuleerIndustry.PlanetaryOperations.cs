@@ -21,17 +21,19 @@ internal sealed partial class CapsuleerIndustry
 
     private static readonly TimeSpan PlanetaryExportRetry = TimeSpan.FromMinutes(5);
 
-    internal static StaticSpaceObject PlanetaryOffice(WorldAction world, CatalogDbContext catalog, int planetId)
+    internal static StaticSpaceObject? PlanetaryOffice(WorldAction world, CatalogDbContext catalog, int planetId, long now)
     {
-        var office =
-            world.Set<SavedPlanetaryOffice>().Find(planetId) ?? throw new InvalidDataException("The customs office is unavailable.");
+        if (world.Set<SavedPlanetaryOffice>().Find(planetId) is not { } office || !PlanetaryOrbitStore.OfficeOnline(office, now))
+        {
+            return null;
+        }
         var type = catalog.RequireItem(PlanetaryRules.CustomsOfficeType);
         return new(
             PlanetaryRules.OfficeId(planetId),
             type.Id,
             type.GroupId,
             type.CategoryId,
-            PlanetaryOrbitStore.InterbusCorporation,
+            office.CorporationId == 0 ? PlanetaryOrbitStore.InterbusCorporation : office.CorporationId,
             new(office.X, office.Y, office.Z),
             (float)(type.Radius ?? 0)
         );
@@ -55,6 +57,10 @@ internal sealed partial class CapsuleerIndustry
         var definitions = PlanetaryCatalogReader.Read(catalog);
         var policy = world.Settings.PlanetaryIndustry;
         long officeId = PlanetaryRules.OfficeId(planet.Id);
+        if (planetary.OrbitalTransferTax(world, catalog, pilot, officeId, [], now) is null)
+        {
+            return new(null, null);
+        }
         var saved = world.Set<SavedPlanetaryColony>().Find(pilot, planet.Id);
         var colony = saved is null ? PlanetaryRules.Empty(pilot, planet.Id, now) : planetary.Advance(saved, definitions, now);
         var port = colony.Pins.FirstOrDefault(pin => definitions.Pins[pin.TypeId].Kind == PlanetaryPinKind.Spaceport);
@@ -72,7 +78,7 @@ internal sealed partial class CapsuleerIndustry
                     return RetryExport();
                 }
                 PlanetaryCommodity[] exports = [new(job.Step.TypeId, quantity)];
-                if (PlanetaryRules.TaxCents(definitions, exports, PlanetaryRules.CustomsTaxRate(policy)) > employer.BalanceCents)
+                if (planetary.OrbitalTransferTax(world, catalog, pilot, officeId, exports, now) > employer.BalanceCents)
                 {
                     return RetryExport();
                 }
@@ -116,8 +122,9 @@ internal sealed partial class CapsuleerIndustry
         {
             return new(null, null);
         }
-        long tax = PlanetaryRules.TaxCents(definitions, job.Step.Inputs, PlanetaryRules.CustomsTaxRate(policy), import: true);
-        var layout = PreparePlanetaryLayout(planet, definitions, policy, colony, port, center, job, now);
+        long tax = planetary.OrbitalTransferTax(world, catalog, pilot, officeId, job.Step.Inputs, now, import: true)!.Value;
+        var extractions = PilotPlanetaryIndustryStore.ResourceExtractions(world, planet.Id);
+        var layout = PreparePlanetaryLayout(planet, definitions, policy, colony, port, center, job, now, extractions);
         if (layout is null || (decimal)layout.Cost + tax > employer.BalanceCents)
         {
             return new(null, null);
@@ -202,7 +209,8 @@ internal sealed partial class CapsuleerIndustry
         PlanetaryPin? existingPort,
         OwnedItem? centerItem,
         FactoryPlanetaryProduction job,
-        long now
+        long now,
+        IReadOnlyList<PlanetaryExtraction> extractions
     )
     {
         const double latitude = Math.PI / 2;
@@ -252,17 +260,75 @@ internal sealed partial class CapsuleerIndustry
         {
             var coordinates =
                 existingMachine ?? new PlanetaryPin(machine.Value, job.MachineType, latitude, (nextPin - 1) * pinSpacing, now, []);
-            if (coordinates.Heads is not { Count: > 0 })
-            {
-                commands.Add(new AddPlanetaryHead(machine, new(0, coordinates.Latitude, coordinates.Longitude)));
-            }
-            var heads = coordinates.Heads is { Count: > 0 } installed ? installed : [new(0, coordinates.Latitude, coordinates.Longitude)];
             double radius = PlanetaryRules.MinimumHeadRadius;
-            var quote = PlanetaryRules.Quote(planet, definitions, coordinates, job.Step.TypeId, heads, radius, colony.Pins, policy: policy);
+            var profile = definitions.Pins[job.MachineType];
+            List<PlanetaryHead> heads = [.. coordinates.Heads ?? []];
+            PlanetaryProgramQuote Quote() =>
+                PlanetaryRules.Quote(
+                    planet,
+                    definitions,
+                    coordinates,
+                    job.Step.TypeId,
+                    heads,
+                    radius,
+                    colony.Pins,
+                    policy: policy,
+                    now: now,
+                    extractions: extractions
+                );
+
+            PlanetaryProgramQuote quote;
+            if (coordinates.Program?.ExpiresAt > now)
+            {
+                quote = Quote();
+            }
+            else
+            {
+                var field = PlanetaryResources.Coefficients(planet, job.Step.TypeId, PlanetaryResources.MaximumBands, now, extractions);
+                var candidates = HeadCandidates(coordinates, profile.HeadRange)
+                    .OrderByDescending(head => PlanetaryResources.Density(field, head.Latitude, head.Longitude))
+                    .ToArray();
+                Place(0, candidates[0]);
+                var nextHead = candidates.FirstOrDefault(candidate =>
+                    PlanetaryResources.AngularDistance(heads[0].Latitude, heads[0].Longitude, candidate.Latitude, candidate.Longitude)
+                    >= 2 * radius
+                );
+                if (heads.Count > 1 && nextHead is not null)
+                {
+                    Place(1, nextHead);
+                }
+                quote = Quote();
+                if (heads.Count == 1 && (long)quote.BaseQuantity * quote.Cycles < job.Step.Quantity && nextHead is not null)
+                {
+                    Place(1, nextHead);
+                    quote = Quote();
+                }
+            }
             commands.Add(new InstallPlanetaryProgram(machine, job.Step.TypeId, radius));
             cycle = quote.CycleTicks;
             duration = checked(cycle * quote.Cycles);
             sent = Math.Min(job.Step.Quantity, quote.BaseQuantity);
+
+            void Place(int index, PlanetaryHead candidate)
+            {
+                if (index < heads.Count)
+                {
+                    var old = heads[index];
+                    var moved = candidate with { Id = old.Id };
+                    if (old != moved)
+                    {
+                        heads[index] = moved;
+                        commands.Add(new MovePlanetaryHead(machine, moved));
+                    }
+                    return;
+                }
+                var added = candidate with
+                {
+                    Id = Enumerable.Range(0, PlanetaryRules.MaximumHeads).First(id => heads.All(head => head.Id != id)),
+                };
+                heads.Add(added);
+                commands.Add(new AddPlanetaryHead(machine, added));
+            }
         }
         commands.Add(new CreatePlanetaryRoute(new(route, 2), [machine, port], job.Step.TypeId, sent));
         int bandwidth = link?.Level ?? 0;
@@ -280,7 +346,16 @@ internal sealed partial class CapsuleerIndustry
             PlanetaryCommand[] candidate = level > colony.Level ? [.. commands, new UpgradePlanetaryCommand(center, level)] : [.. commands];
             try
             {
-                var preview = PlanetaryRules.Edit(colony, planet, definitions, candidate, PlanetaryCommandCenterSkillLevel, now, policy);
+                var preview = PlanetaryRules.Edit(
+                    colony,
+                    planet,
+                    definitions,
+                    candidate,
+                    PlanetaryCommandCenterSkillLevel,
+                    now,
+                    policy,
+                    extractions
+                );
                 return new(candidate, preview.CostCents, duration);
             }
             catch (InvalidDataException)
@@ -299,6 +374,26 @@ internal sealed partial class CapsuleerIndustry
             PlanetaryId pin = new(nextPin++, 1);
             commands.Add(new CreatePlanetaryPin(pin, type, latitude, pin.Value * pinSpacing));
             return pin;
+        }
+    }
+
+    private static IEnumerable<PlanetaryHead> HeadCandidates(PlanetaryPin pin, double range)
+    {
+        yield return new(0, pin.Latitude, pin.Longitude);
+        double latitude = Math.PI / 2 - pin.Latitude;
+        double sin = Math.Sin(latitude);
+        double cos = Math.Cos(latitude);
+        foreach (double radius in new[] { range * 0.45, range * 0.9 })
+        {
+            for (int sector = 0; sector < 8; sector++)
+            {
+                double bearing = sector * Math.Tau / 8;
+                double next = Math.Asin(Math.Clamp(sin * Math.Cos(radius) + cos * Math.Sin(radius) * Math.Cos(bearing), -1, 1));
+                double east = Math.Sin(bearing) * Math.Sin(radius) * cos;
+                double north = Math.Cos(radius) - sin * Math.Sin(next);
+                double theta = (pin.Longitude + Math.Atan2(east, north) + Math.Tau) % Math.Tau;
+                yield return new(0, Math.PI / 2 - next, theta);
+            }
         }
     }
 }

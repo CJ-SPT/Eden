@@ -17,6 +17,7 @@
     <EmbeddedResource Include="Skills/clone_license_client.py" />
     <EmbeddedResource Include="Planetary/planetary_client.py" />
     <EmbeddedResource Include="Planetary/customs_transfer_client.py" />
+    <EmbeddedResource Include="Planetary/colony_template_client.py" />
     <EmbeddedResource Include="PilotSessions/client-routes.tsv" LogicalName="Eden.Protocol.PilotSessions.ClientRoutes" />
     <EmbeddedResource Include="Gateway/login_ticket_client.py" />
     <EmbeddedResource Include="Gateway/client-gateway-requests.txt" LogicalName="Eden.Protocol.Gateway.ClientRequests" />
