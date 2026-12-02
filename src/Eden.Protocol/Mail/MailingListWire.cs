@@ -30,7 +30,8 @@ internal sealed record MailingListSettingsReply(MailingListSettings Settings) : 
             {
                 ["defaultAccess"] = (int)Settings.Defaults.Access,
                 ["defaultMemberAccess"] = (int)Settings.Defaults.Role,
-                ["mailCost"] = 0L,
+                ["mailCost"] = Settings.Defaults.MailCostIsk,
+                ["cost"] = Settings.Defaults.MailCostIsk,
                 ["access"] = new BlueMap<long, int>(Settings.Access.ToDictionary(e => e.Key, e => (int)e.Value)),
             }
         );

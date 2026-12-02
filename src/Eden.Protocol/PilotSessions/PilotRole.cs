@@ -5,6 +5,7 @@ namespace Eden.Protocol.PilotSessions;
 public enum PilotRole : long
 {
     WorldMod = 1L << 12,
+    ChatAdministrator = 1L << 21,
     Programmer = 1L << 51,
     QualityAssurance = 1L << 52,
     GameMasterHigh = 1L << 53,

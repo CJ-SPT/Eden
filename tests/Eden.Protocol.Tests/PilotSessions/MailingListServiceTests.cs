@@ -1,5 +1,8 @@
+using Eden.Data.World.Market;
 using Eden.Gameplay.Characters;
+using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Mail;
+using Eden.Gameplay.Market;
 using Eden.Protocol.Mail;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
@@ -7,6 +10,8 @@ using Eden.Protocol.Tests.Alliances;
 using Eden.Protocol.Tests.Persistence;
 using Eden.Server;
 using Eden.World.Runtime;
+using Eden.World.Storage;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Eden.Protocol.Tests.PilotSessions;
@@ -171,7 +176,8 @@ public sealed class MailingListServiceTests
         Assert.Equal(0L, settings["mailCost"]);
         Assert.Null(Reply(owner.Call("SetDefaultAccess", [id, 0L, 0L, 0d], "mailingListsMgr")));
         Assert.Equal(0L, Fields(Reply(owner.Call("GetSettings", [id], "mailingListsMgr")))["defaultAccess"]);
-        Assert.IsType<PilotCallResult.Failure>(owner.Call("Create", ["Paid", 1L, 1L, 100L], "mailingListsMgr"));
+        Assert.IsType<PilotCallResult.Failure>(owner.Call("Create", ["Paid", 1L, 1L, 1_000_001L], "mailingListsMgr"));
+        Assert.IsType<PilotCallResult.Failure>(owner.Call("SetDefaultAccess", [id, 1L, 1L, 1.5d], "mailingListsMgr"));
         Assert.IsType<PilotCallResult.Failure>(owner.Call("SetDefaultAccess", [id, 1L, 3L, 0L], "mailingListsMgr"));
         Assert.IsType<PilotCallResult.Failure>(owner.Call("SetMembersMuted", [id, new List<object?> { true }], "mailingListsMgr"));
         Assert.IsType<PilotCallResult.Failure>(
@@ -179,6 +185,131 @@ public sealed class MailingListServiceTests
         );
         Assert.Null(Reply(owner.Call("Delete", [id], "mailingListsMgr")));
         Assert.Equal("Access", Fields(Reply(owner.Call("GetInfo", [id], "mailingListsMgr")))["displayName"]);
+    }
+
+    [Fact]
+    public async Task NativePaidListMailRequotesAndCommitsOneChargePerDestination()
+    {
+        const long ownerId = MailingListTestData.Owner;
+        const long memberId = MailingListTestData.Member;
+        var clock = CalendarTestData.Clock();
+        using TestWorld db = new(clock: clock, liveWorld: true);
+        var live = db.Services.GetRequiredService<LiveWorld>();
+        var mail = MailTestData.Store(db);
+        using (var world = live.Economy.Begin(new(pilots: [ownerId, memberId])))
+        {
+            world.Pilots.Find(ownerId)!.CorporationId = 1000035;
+            world.Add(new PilotWallet { PilotId = memberId, Cents = 9_000 });
+            world.Commit();
+        }
+        long id;
+        long delivered;
+        using (CourierServiceTests.Client owner = new(db, clock, 1000001))
+        using (CourierServiceTests.Client member = new(db, clock, 1000002))
+        {
+            owner.Refresh();
+            member.Refresh();
+            id = Assert.IsType<long>(Reply(owner.Call("Create", ["Paid posts", 1L, 1L, 40L], "mailingListsMgr")));
+            Assert.Equal(40L, Fields(Reply(owner.Call("GetSettings", [id], "mailingListsMgr")))["mailCost"]);
+            Assert.Null(Reply(owner.Call("SetContactCost", [25L], "account")));
+            Assert.Null(Reply(owner.Call("SaveWelcomeMail", [id, "Welcome", "Hello"], "mailingListsMgr")));
+            Assert.Equal(id, Fields(Reply(member.Call("Join", ["Paid posts"], "mailingListsMgr")))["id"]);
+            var welcome = Assert.Single(mail.Sync(memberId, null, 0).New);
+            Assert.Equal(id, welcome.SenderId);
+            Assert.Equal("Welcome", welcome.Subject);
+            Assert.Empty(Journal(member));
+            Quote(Send(), 40L);
+            Assert.IsType<PilotCallResult.Failure>(member.Call("SetDefaultAccess", [id, 1L, 1L, 1L], "mailingListsMgr"));
+            Assert.Null(Reply(owner.Call("SetDefaultAccess", [id, 1L, 1L, 75d], "mailingListsMgr")));
+            Assert.Equal(75L, Fields(Reply(owner.Call("GetSettings", [id], "mailingListsMgr")))["cost"]);
+            Quote(Send(40), 75L);
+            Quote(Send(75, includeOwner: true), 100L);
+            Assert.IsType<PilotCallResult.Failure>(Send(100, includeOwner: true));
+            Assert.Empty(Journal(member));
+            Assert.Empty(mail.Sync(ownerId, null, 0).New);
+            Assert.Equal(MailStatus.Automated, Assert.Single(mail.Sync(memberId, null, 0).Status).Status);
+            Assert.Equal(90d, Reply(member.Call("GetCashBalance", [], "account")));
+
+            using (var world = live.Economy.Begin(new(pilots: [memberId])))
+            {
+                world.Set<PilotWallet>().Find(memberId)!.Cents = 12_000;
+                world.Commit();
+            }
+            var members = new List<object?> { memberId };
+            Assert.Null(Reply(owner.Call("SetMembersMuted", [id, members], "mailingListsMgr")));
+            Assert.IsType<PilotCallResult.Failure>(Send(100, includeOwner: true));
+            Assert.Empty(Journal(member));
+            Assert.Null(Reply(owner.Call("SetMembersClear", [id, members], "mailingListsMgr")));
+            delivered = Assert.IsType<long>(Reply(Send(100, includeOwner: true)));
+            Assert.Equal(20d, Reply(member.Call("GetCashBalance", [], "account")));
+            Assert.Equal(delivered, Assert.Single(mail.Sync(ownerId, null, 0).New).Id);
+            Assert.Equal(2, mail.Sync(memberId, null, 0).New.Count);
+            Assert.Equal(MailStatus.Automated | MailStatus.Replied, mail.Sync(memberId, null, 0).Status.First().Status);
+            var charges = Journal(member).ToDictionary(row => (long)row["referenceID"]!);
+            Assert.Equal(2, charges.Count);
+            Assert.All(charges.Values, row => Assert.Equal((long)WalletEntryType.Cspa, row["entryTypeID"]));
+            Assert.Equal(-75d, charges[id]["amount"]);
+            Assert.Equal(-25d, charges[ownerId]["amount"]);
+            Assert.Empty(Journal(owner));
+
+            PilotCallResult Send(long? approval = null, bool includeOwner = false)
+            {
+                var arguments = Post(id);
+                if (includeOwner)
+                {
+                    arguments[0] = new List<object?> { ownerId };
+                }
+                arguments[5] = welcome.Id;
+                return member.Call("SendMail", arguments, "mailMgr", approval is long cost ? new() { ["approvedCost"] = cost } : null);
+            }
+        }
+        await live.FlushAsync();
+        db.Services.Dispose();
+        using var reopened = ServerServices.Build(new(db.Path), clock, liveWorld: true);
+        var lists = reopened.GetRequiredService<IPilotMailingLists>();
+        Assert.Equal(75L, lists.Settings(ownerId, id).Defaults.MailCostIsk);
+        Assert.Equal(2_000L, reopened.GetRequiredService<IPilotWalletReader>().Balance(memberId));
+        var journal = reopened.GetRequiredService<ICorporationWallet>().Journal(memberId, false, (int)WalletAccountKey.Cash);
+        Assert.Equal(-7_500L, Assert.Single(journal, row => row.ReferenceId == id).AmountCents);
+        Assert.Equal(delivered, Assert.Single(reopened.GetRequiredService<IPilotMail>().Sync(ownerId, null, 0).New).Id);
+
+        static void Quote(PilotCallResult result, long expected)
+        {
+            var quote = Assert.IsType<PilotCallResult.NamedFailure>(result);
+            Assert.Equal("ContactCostNotApproved", quote.Name);
+            var values = BlueRead.Fields(BlueMarshal.Decode(BlueMarshal.Encode(quote.Values)));
+            Assert.Equal(expected, values["totalCost"]);
+        }
+
+        static IEnumerable<Dictionary<string, object?>> Journal(CourierServiceTests.Client client) =>
+            Assert.IsType<List<object?>>(Reply(client.Call("GetTransactions", [1000L, null, null, false], "account"))).Select(Fields);
+    }
+
+    [Fact]
+    public async Task ExistingListsUpgradeWithFreePostingAndPreserveMembership()
+    {
+        const long owner = MailingListTestData.Owner;
+        const long member = MailingListTestData.Member;
+        var clock = CalendarTestData.Clock();
+        using TestWorld db = new(clock: clock, liveWorld: true);
+        var lists = MailingListTestData.Store(db);
+        long id = lists.Create(owner, "Legacy", MailingListTestData.Open, Guid.Empty);
+        lists.Join(member, "Legacy", Guid.Empty);
+        await db.Services.GetRequiredService<LiveWorld>().FlushAsync();
+        db.Services.Dispose();
+        using (WorldDbContext old = new(db.Path))
+        {
+            old.Database.ExecuteSqlRaw("ALTER TABLE WorldMailingList DROP COLUMN MailCostIsk; PRAGMA user_version=274;");
+        }
+
+        WorldInitialization.Initialize(new WorldDatabase(db.Path), clock);
+        using var reopened = ServerServices.Build(new(db.Path), clock, liveWorld: true);
+        lists = reopened.GetRequiredService<IPilotMailingLists>();
+        Assert.Equal(0L, lists.Settings(owner, id).Defaults.MailCostIsk);
+        Assert.Equal(id, Assert.Single(lists.Joined(member)).Id);
+        var mail = reopened.GetRequiredService<IPilotMail>();
+        long message = mail.Send(member, MailingListTestData.Broadcast(id), Guid.Empty);
+        Assert.Equal(message, Assert.Single(mail.Sync(owner, null, 0).New).Id);
     }
 
     [Fact]

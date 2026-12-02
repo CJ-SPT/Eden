@@ -207,7 +207,16 @@ prevent or interrupt the countdown. Completion removes the ship from space and s
 
 ## Chat, mail and social features
 
-Native chat now supports multi-pilot Local, corporation and alliance chat, and private conversations over TLS. Local membership follows the selected pilot’s system and cleans up on disconnect/logoff; delayed Local hides silent peers. Chat completes the native availability handshake before joining channels. Initial joins include complete native rosters, and a bounded startup wait preserves the first message racing its system-channel join. The companion launcher provisions certificate trust only in prepared client copies. Server-side archives and persistent custom channel settings remain deferred. See the [chat notes](protocol/social.md#native-chat-and-multi-pilot-local-november-5-2026).
+Native chat supports multi-pilot Local, organization channels and private conversations over TLS. Local follows the pilot's
+system, and delayed Local hides silent peers. The initial join includes the native roster and preserves a first message that
+races the system-channel join. The launcher provisions certificate trust in prepared client copies.
+[Native chat and Local](protocol/social.md#native-chat-and-multi-pilot-local-november-5-2026)
+
+Player channels keep their names, topics, passwords, access modes and moderation settings across restarts. Owners and
+operators can grant access, mute or ban pilots, and manage character, corporation and alliance access. Authorized native
+reconnects replay up to 25 recent messages per saved room. Private conversations, fleet chat and delayed Local remain live only.
+[Player-owned channels and moderation](protocol/social.md#persistent-player-channels-and-moderation) ·
+[Native chat history](protocol/social.md#native-chat-history)
 
 Declined chat invitations clear the inviter's pending request. The client can display whether the invite was rejected or blocked.
 [Chat invitation declines](protocol/social.md#chat-invitation-declines)
@@ -217,9 +226,10 @@ Open **Help** to join the channel for the session language, or choose **Rookie H
 
 Mailing lists support native creation, joining, membership and role management, welcome messages and subscriber broadcasts.
 Managers can set access rules for characters, corporations and alliances. Delivery snapshots preserve each mailbox's state
-and keep subscriber identities private. Paid CSPA remains pending.
+and keep subscriber identities private. A configured list fee is included in the sender's CSPA approval and committed with
+delivery. Joining and automatic welcome mail are free.
 [Mailing-list notes](protocol/social.md#persistent-mailing-lists) ·
-[Organization access](protocol/social.md#mailing-list-organization-access)
+[Organization access](protocol/social.md#mailing-list-organization-access) · [Paid list posts](protocol/social.md#paid-mailing-list-posts)
 
 Synchronized mailing-list messages populate their folders and unread counts.
 [Mailing-list synchronization](protocol/social.md#mailing-list-folders-after-mail-synchronization)

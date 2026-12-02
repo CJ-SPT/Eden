@@ -50,6 +50,7 @@ internal sealed partial class ResidentEconomy
     private void RegisterCharacterServices()
     {
         RegisterPersonalSettings();
+        RegisterChatHistory();
         Register(
             new EconomyTable<TestingWalletGrant, EconomyTestingWalletGrant>(
                 "WorldTestingGrant",

@@ -19,4 +19,5 @@ public static class MailContactRules
     // Build 3662168 Mail & Communications Settings charge edit control.
     public const long MaximumCostIsk = 1_000_000;
     public const long MaximumApprovalIsk = MaximumCostIsk * MailRules.MaximumRecipients;
+    public const long MaximumMailApprovalIsk = MaximumApprovalIsk + MaximumCostIsk;
 }

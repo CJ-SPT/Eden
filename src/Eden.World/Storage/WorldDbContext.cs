@@ -238,6 +238,9 @@ public sealed partial class WorldDbContext(string path) : DbContext
             .HasKey(c => new { c.NpcId, c.TypeId });
         model.Entity<WorldNpcMiningCargo>().HasOne<WorldNpc>().WithMany().HasForeignKey(c => c.NpcId);
         PersonalSettingsSchema.Configure(model);
+        Eden.World.Chat.PlayerChatRoomSchema.Configure(model);
+        Eden.World.Chat.ChatModerationSchema.Configure(model);
+        Eden.World.Chat.ChatHistorySchema.Configure(model);
         PersonalSkillPlanSchema.Configure(model);
         ExpertSystemSchema.Configure(model);
         Eden.World.Docking.ShipSkinLicenseSchema.Configure(model);

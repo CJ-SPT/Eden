@@ -30,8 +30,9 @@ Subsequent updates revise the scores for
 [Scanning, hacking, and exploration](#scanning-hacking-and-exploration-update-december-2-2026),
 [Wormholes](#wormholes-update-december-2-2026),
 [Industry and reprocessing](#industry-and-reprocessing-update-december-2-2026),
-[Planetary industry](#planetary-industry-update-december-2-2026), and
-[Contracts and direct trade](#contracts-and-direct-trade-update-december-2-2026). The measured inventories
+[Planetary industry](#planetary-industry-update-december-2-2026),
+[Contracts and direct trade](#contracts-and-direct-trade-update-december-2-2026), and
+[Chat, mail, and social tools](#chat-mail-and-social-tools-update-december-2-2026). The measured inventories
 and other scores refer to the original audit revision.
 
 ## Pilot, ship, and combat
@@ -68,7 +69,7 @@ and other scores refer to the original audit revision.
 | --- | ---: | --- | --- |
 | Market, wallets, LP, and PLEX | **100%** | NPC-station and Upwell markets, personal and corporation resting orders, wallet divisions, escrow, Multibuy, regional PLEX trading and Vault, all captured LP offers, and HyperNet Relay. | Eden-hosted scope complete. [Validation and scope](#market-wallets-lp-and-plex-update-december-2-2026) · [Market protocol](protocol.md#mining-industry-and-markets) |
 | Contracts and direct trade | **100%** | Personal and corporate item exchanges, auctions and couriers, organization assignments, NPC station and Upwell settlement, sealed package forwarding, bulk offers and cancellation, and docked trade in items, ISK and vault PLEX. | Eden-hosted scope complete. [Scope and validation](#contracts-and-direct-trade-update-december-2-2026) · [Contracts](protocol/contracts.md) · [Inventory and trade](protocol/inventory.md) |
-| Chat, mail, and social tools | **85%** | TLS XMPP Local, organization, private and help channels, persistent mail and mailing lists, contacts, watchlists, inboxes, calendars, notepad, and personal communication charges. | Persistent custom chat rooms, archives or offline chat, broader moderation, and paid mailing-list communications. [Social services](protocol/social.md) |
+| Chat, mail, and social tools | **100%** | TLS XMPP Local, organization, private and help channels, persistent player channels with access controls and moderation, authorized chat history, mail including paid list posts, contacts, watchlists, inboxes, calendars, and notepad. | Eden-hosted scope complete. [Scope and validation](#chat-mail-and-social-tools-update-december-2-2026) · [Social services](protocol/social.md) |
 | Fleets | **75%** | Hierarchy and invitations, Finder adverts and approval, roster, warp and regroup, target tags, watchlists, command bursts, and eligible shared loot and rewards. | Persistent fleets and adverts, reconnect grace, offline invitations, saved setups, and formations. [Fleet workflows](protocol/fleets.md) |
 | Corporations, alliances, and wars | **85%** | Recruitment, roles, titles, shares and votes, offices and impound, wallet and asset administration, alliance governance and billing, wars, War HQs, allies, reports, and persistent manual corporation goals. | Automatic goal contributions and payouts, freelance jobs, and some administrative controls. [Corporations](corporations.md) · [Alliances and wars](protocol/alliances.md) · [Corporation goals](protocol/compatibility.md) · [CCP project scope](https://support.eveonline.com/hc/en-us/articles/9583433729308-Corporation-Projects) |
 | Upwell structures | **80%** | Deployment, cores, fuel, access, docking and tether, repair, reinforcement and destruction, gunnery and Standup fighter combat, asset safety, industry, clone services, corporation offices, markets, and deliveries. | Broader service profiles and ownership transfer, some Standup area weapons, full anchoring restrictions, and legacy POS gameplay. [Structures](protocol/structures.md) · [Current profile editor](../src/Eden.Protocol/Structures/StructureHandler.cs) |
@@ -1028,3 +1029,50 @@ Not performed; agent client testing is disabled.
 - Issue a corporate contract with a non-master wallet division, then settle it through another authorized manager.
 - Forward an intact courier package, then complete both contracts through the native contract window.
 - Complete a courier delivery from Cargo Deposit at an Upwell structure without docking.
+
+## Chat, mail, and social tools update (December 2, 2026)
+
+The pinned client can create, find, configure and destroy durable player channels. Rooms support a saved subject,
+password, public and restricted access modes, owner transfer, operators, character and organization access rules, kicks,
+bans and mutes. Authorized native requests can replay up to **25** accepted messages per saved room with a **seven-day**
+lookback. Private conversations, fleets and delayed Local use live delivery. Moderation and archives cover Eden-hosted chat.
+[Player channels and moderation](protocol/social.md#persistent-player-channels-and-moderation) ·
+[Native chat history](protocol/social.md#native-chat-history)
+
+Mailing-list fees use the client's existing CSPA approval. A configured fee and any direct-recipient charges are quoted
+together, and the wallet and mail records commit together. Schema **275** preserves existing lists as free to post to.
+The pinned service accepts a fee on creation or default-access updates. The stock settings panel exposes access and role
+controls. [Paid mailing-list posts](protocol/social.md#paid-mailing-list-posts)
+
+### Automated validation
+
+Focused checks cover loopback TLS, native room configuration, active owner checks, access revocation, moderation deadlines,
+authorized history and offline sender metadata. Checkpoint and reopen checks cover room settings, moderation, chat history
+and mailing-list charges. The mail migration check upgrades an existing schema-274 list and preserves membership.
+
+The first combined run found three failures from an extra subject stanza on ordinary Local joins. Restricting the stanza
+to requested history and rooms with a topic restored Local roster and keepalive ordering. The exact rerun of the two
+Local methods and native history method passed all four cases in **8.80 seconds** after a **7.39-second** build.
+
+Tool and solution restore and the final solution build passed with zero warnings and errors. The final affected run passed
+**376 tests** in **105.34 seconds** after a **1.21-second** feature build, with zero skips. `Test-Feature.ps1` joined these
+`FullyQualifiedName~` selectors with OR.
+
+| Area | Selectors |
+| --- | --- |
+| Social workflows | `Eden.Protocol.Tests.Chat`, `Mail`, `Calendar`, `PilotContacts`, `ContactsService`, `Inbox`, `PersonalSettings`, `PilotNotes`, `ResidentSocial`, `AllianceSocial`, `CorporationCommunication` |
+| Immediate integrations | `CharacterDeletion`, `WorldMigration`, `WorldInitialization`, `StreamDeadlineTests`, `Eden.Protocol.Tests.Hosting` |
+
+The catalog and formatting policy suites passed nine cases each. SDK style, line width, 1,806 local links and anchors,
+and Git whitespace checks passed. CSharpier passed across 3,757 source and project files. The checkout-wide `Format.ps1 -Check`
+reported six formatting differences in an ignored NuGet cache under `.artifacts`. Automated testing used the affected filters.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+- Rename a password-protected channel with two pilots joined and verify the other pilot's caption refreshes.
+- Mute a pilot, verify the native reason, and reconnect after the mute expires to check history.
+- Post to a list with a configured fee and inspect the native CSPA approval and wallet journal.

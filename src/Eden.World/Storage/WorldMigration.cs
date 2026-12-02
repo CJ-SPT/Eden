@@ -25,7 +25,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = ContractPersistence.OrganizationVersion;
+    internal const int CurrentVersion = 275;
 
     public static void Open(
         WorldDbContext world,
@@ -87,7 +87,7 @@ internal static class WorldMigration
         ModuleConditionSchema.Upgrade(world);
         ShipHeatSchema.Upgrade(world);
         NaniteRepairSchema.Upgrade(world);
-        if (version < CurrentVersion)
+        if (version < ContractPersistence.OrganizationVersion)
         {
             WorldVersions35To49.Apply(world, version);
             WorldVersions50To68.Apply(world, version);
@@ -239,7 +239,7 @@ internal static class WorldMigration
             Eden.World.Capsuleers.CapsuleerNameMigration.Apply(world);
         }
         Eden.World.Market.RegionalMarketSchema.Upgrade(world);
-        if (version < CurrentVersion)
+        if (version < ContractPersistence.OrganizationVersion)
         {
             Eden.World.Market.MarketProgressionStore.RetirePlayerSuppliedInputs(world, catalog);
         }
@@ -258,7 +258,7 @@ internal static class WorldMigration
         {
             ProbeScanningSchema.UpgradeActivity(world);
         }
-        if (version < CurrentVersion)
+        if (version < ContractPersistence.OrganizationVersion)
         {
             Eden.World.Economy.EconomicStore.ReconcileIndustryPrices(world, catalog);
         }
@@ -275,6 +275,7 @@ internal static class WorldMigration
         WarReportSchema.Upgrade(world);
         CorporationMedalSchema.Upgrade(world);
         Eden.World.Mail.MailContactPolicySchema.Upgrade(world);
+        Eden.World.Mail.MailingListCostSchema.Upgrade(world);
         MiningPollutionSchema.Upgrade(world);
         Eden.World.Inventory.MutationSchema.Upgrade(world);
         Eden.World.Inventory.CargoContainerSchema.Upgrade(world);
@@ -364,6 +365,9 @@ internal static class WorldMigration
         KillRightSchema.Upgrade(world);
         LauncherSchema.Upgrade(world);
         Eden.World.Characters.PersonalSettingsSchema.Upgrade(world);
+        Eden.World.Chat.PlayerChatRoomSchema.Upgrade(world);
+        Eden.World.Chat.ChatModerationSchema.Upgrade(world);
+        Eden.World.Chat.ChatHistorySchema.Upgrade(world);
         Eden.World.Skills.PersonalSkillPlanSchema.Upgrade(world);
         Eden.World.Skills.ExpertSystemSchema.Upgrade(world);
         Eden.World.Docking.ShipSkinLicenseSchema.Upgrade(world);

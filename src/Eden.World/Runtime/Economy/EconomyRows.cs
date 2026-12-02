@@ -1071,6 +1071,8 @@ internal sealed partial class ResidentEconomy
         RegisterMailTables();
         RegisterContactTables();
         RegisterCalendarTables();
+        RegisterPlayerChatRooms();
+        RegisterChatModeration();
         RegisterBookmarksTables();
         RegisterAccessGroupsTables();
         RegisterPlanetaryTables();
