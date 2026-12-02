@@ -24,7 +24,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = SleeperSiteSchema.EscalationVersion;
+    internal const int CurrentVersion = StructureIndustryFeeSchema.Version;
 
     public static void Open(
         WorldDbContext world,
@@ -161,6 +161,10 @@ internal static class WorldMigration
         {
             StructureMarketFeeSchema.Upgrade(world);
         }
+        if (version < StructureIndustryFeeSchema.Version)
+        {
+            StructureIndustryFeeSchema.Upgrade(world);
+        }
         Eden.World.Propulsion.StructureTackleSchema.Upgrade(world);
         SavedWorldValidation.ReconcileAndCheck(world, catalog);
         WorldVersions69To84.Apply(world, version);
@@ -233,7 +237,7 @@ internal static class WorldMigration
             Eden.World.Capsuleers.CapsuleerNameMigration.Apply(world);
         }
         Eden.World.Market.RegionalMarketSchema.Upgrade(world);
-        if (version < 152)
+        if (version < CurrentVersion)
         {
             Eden.World.Market.MarketProgressionStore.RetirePlayerSuppliedInputs(world, catalog);
         }
@@ -252,7 +256,7 @@ internal static class WorldMigration
         {
             ProbeScanningSchema.UpgradeActivity(world);
         }
-        if (version < 150)
+        if (version < CurrentVersion)
         {
             Eden.World.Economy.EconomicStore.ReconcileIndustryPrices(world, catalog);
         }

@@ -16992,6 +16992,90 @@
       ]
     },
     {
+      "id": 90041,
+      "name": "Prismaticite",
+      "groupId": 4915,
+      "groupName": "Prismaticite",
+      "categoryId": 4,
+      "mass": 0.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 90040.0
+        },
+        {
+          "id": 1980,
+          "value": 0.425
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 1.0
+        },
+        {
+          "id": 2711,
+          "value": 90041.0
+        },
+        {
+          "id": 3236,
+          "value": 0.0
+        },
+        {
+          "id": 6108,
+          "value": 0.0
+        }
+      ]
+    },
+    {
+      "id": 90042,
+      "name": "Phased Prismaticite",
+      "groupId": 4918,
+      "groupName": "Phased Asteroid",
+      "categoryId": 2,
+      "mass": 1e+35,
+      "radius": 6000.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 3236,
+          "value": 0.0
+        },
+        {
+          "id": 6108,
+          "value": 0.0
+        }
+      ]
+    },
+    {
       "id": 90045,
       "name": "Erratic Ore Mining Crystal Type A I",
       "groupId": 482,
@@ -17564,6 +17648,122 @@
         {
           "id": 3161,
           "value": 0.8
+        }
+      ]
+    },
+    {
+      "id": 90307,
+      "name": "Compressed Prismaticite",
+      "groupId": 4915,
+      "groupName": "Prismaticite",
+      "categoryId": 4,
+      "mass": 0.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 90040.0
+        },
+        {
+          "id": 1980,
+          "value": 0.425
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 1.0
+        },
+        {
+          "id": 2711,
+          "value": 90041.0
+        },
+        {
+          "id": 3236,
+          "value": 0.0
+        },
+        {
+          "id": 6108,
+          "value": 0.0
+        }
+      ]
+    },
+    {
+      "id": 90445,
+      "name": "Phased Prismaticite",
+      "groupId": 4918,
+      "groupName": "Phased Asteroid",
+      "categoryId": 2,
+      "mass": 1e+35,
+      "radius": 11000.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 3236,
+          "value": 0.0
+        },
+        {
+          "id": 6108,
+          "value": 0.0
+        }
+      ]
+    },
+    {
+      "id": 90446,
+      "name": "Phased Prismaticite",
+      "groupId": 4918,
+      "groupName": "Phased Asteroid",
+      "categoryId": 2,
+      "mass": 1e+35,
+      "radius": 25000.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 3236,
+          "value": 0.0
+        },
+        {
+          "id": 6108,
+          "value": 0.0
         }
       ]
     },
@@ -43598,6 +43798,84 @@
     },
     {
       "dataset": "client/typedogma",
+      "key": 90041,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 90040.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.425
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 1.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 90041.0
+          },
+          {
+            "attributeID": 3236,
+            "value": 0.0
+          },
+          {
+            "attributeID": 6108,
+            "value": 0.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 90042,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 3236,
+            "value": 0.0
+          },
+          {
+            "attributeID": 6108,
+            "value": 0.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
       "key": 90045,
       "data": {
         "dogmaAttributes": [
@@ -44230,6 +44508,113 @@
             "isDefault": 0
           }
         ]
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 90307,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 90040.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.425
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 1.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 90041.0
+          },
+          {
+            "attributeID": 3236,
+            "value": 0.0
+          },
+          {
+            "attributeID": 6108,
+            "value": 0.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 90445,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 3236,
+            "value": 0.0
+          },
+          {
+            "attributeID": 6108,
+            "value": 0.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 90446,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 3236,
+            "value": 0.0
+          },
+          {
+            "attributeID": 6108,
+            "value": 0.0
+          }
+        ],
+        "dogmaEffects": []
       }
     },
     {
@@ -51312,6 +51697,47 @@
     },
     {
       "dataset": "client/types",
+      "key": 90041,
+      "data": {
+        "descriptionID": 1019021,
+        "typeID": 90041,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "typeNameID": 1019020,
+        "iconID": 27139,
+        "published": 1,
+        "marketGroupID": 3776,
+        "volume": 40.0,
+        "mass": 0.0,
+        "basePrice": 1000.0,
+        "portionSize": 100,
+        "groupID": 4915
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 90042,
+      "data": {
+        "descriptionID": 1019027,
+        "typeID": 90042,
+        "graphicID": 28913,
+        "capacity": 0.0,
+        "raceID": 4,
+        "isDynamicType": 0,
+        "typeNameID": 1019026,
+        "iconID": 1274,
+        "published": 0,
+        "radius": 6000.0,
+        "volume": 40.0,
+        "mass": 1e+35,
+        "basePrice": 1149400.0,
+        "portionSize": 100,
+        "groupID": 4918
+      }
+    },
+    {
+      "dataset": "client/types",
       "key": 90045,
       "data": {
         "descriptionID": 1019034,
@@ -51457,6 +51883,68 @@
         "portionSize": 1,
         "techLevel": 2,
         "groupID": 482
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 90307,
+      "data": {
+        "descriptionID": 1019622,
+        "typeID": 90307,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "typeNameID": 1019621,
+        "iconID": 27154,
+        "published": 1,
+        "marketGroupID": 3776,
+        "volume": 0.4,
+        "mass": 0.0,
+        "basePrice": 1000.0,
+        "portionSize": 100,
+        "groupID": 4915
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 90445,
+      "data": {
+        "descriptionID": 1021493,
+        "typeID": 90445,
+        "graphicID": 28910,
+        "capacity": 0.0,
+        "raceID": 4,
+        "isDynamicType": 0,
+        "typeNameID": 1021492,
+        "iconID": 1274,
+        "published": 0,
+        "radius": 11000.0,
+        "volume": 40.0,
+        "mass": 1e+35,
+        "basePrice": 1149400.0,
+        "portionSize": 100,
+        "groupID": 4918
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 90446,
+      "data": {
+        "descriptionID": 1021495,
+        "typeID": 90446,
+        "graphicID": 28895,
+        "capacity": 0.0,
+        "raceID": 4,
+        "isDynamicType": 0,
+        "typeNameID": 1021494,
+        "iconID": 1274,
+        "published": 0,
+        "radius": 25000.0,
+        "volume": 40.0,
+        "mass": 1e+35,
+        "basePrice": 1149400.0,
+        "portionSize": 100,
+        "groupID": 4918
       }
     },
     {

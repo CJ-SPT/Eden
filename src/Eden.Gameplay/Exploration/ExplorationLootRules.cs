@@ -19,6 +19,10 @@ public static class ExplorationLootRules
     private const int AmberGoldenCondenser = 57446;
     private const int CeladonViridianCondenser = 57447;
     private const int AzureVermillionCondenser = 57448;
+    private const int FirstHighTechComponent = 17893;
+    private const int LigatureBlueprint = 41535;
+    private const int ZeugmaBlueprint = 41536;
+    private const int SpatialAttunementUnit = 33195;
 
     // The four pirate encryption books use the same saved container seed as its other rewards.
     public static int? EncryptionSkillbook(int seed, NpcPirateFaction faction) =>
@@ -35,6 +39,22 @@ public static class ExplorationLootRules
 
     // Build 3662168 pirate Info Shards.
     private static bool IsInfoShard(int containerType) => containerType is 33188 or 33241 or 33249 or 33258 or 33266;
+
+    public static int? IntegratedAnalyzerBlueprint(int seed, int containerType) =>
+        seed % 16 != 0 ? null
+        : IsInfoShard(containerType) || containerType is 33236 or 33242 or 33251 or 33259 or 33267 ? LigatureBlueprint
+        : containerType is 33187 or 33235 or 33243 or 33244 or 33252 or 33253 or 33260 or 33261 or 33268 or 33269 ? ZeugmaBlueprint
+        : null;
+
+    public static ExplorationLootStack? HighTechComponent(int seed)
+    {
+        var random = new Random(seed ^ FirstHighTechComponent);
+        return random.Next(3) == 0 ? new(FirstHighTechComponent + random.Next(3), random.Next(2, 7)) : null;
+    }
+
+    // The pinned type description lists Relic sites as the main source.
+    public static ExplorationLootStack? RelicComponent(int seed) =>
+        seed % 6 == 0 ? new(SpatialAttunementUnit, new Random(seed ^ SpatialAttunementUnit).Next(2, 7)) : null;
 
     public static ExplorationLootStack? MolecularCondenser(int seed, NpcPirateFaction faction, int containerType)
     {

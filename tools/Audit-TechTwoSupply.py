@@ -29,8 +29,22 @@ CONDENSER_LOOT_FACTIONS = {
 RACIAL_MOLECULAR_FORMULAS = set(range(57496, 57500)) | set(range(57503, 57507))
 COMPOSITE_FORMULAS = 1888
 HYBRID_FORMULAS = 1889
+BIOCHEMICAL_FORMULAS = 1890
+MOLECULAR_FORGED_FORMULAS = 4097
 COMPRESSED_PRISMATICITE = 90307
+PRISMATICITE = 90041
+PHASED_FIELD = 13447
+CURRENT = 6
+PLAYER_SUPPLIED_TYPES = {11399, 57443, *range(57445, 57449), 57452}
+PLAYER_SUPPLIED_GROUPS = {
+    2: {711},
+    4: {427, 428, 429, 712, 974, 4096, 4915, 4932},
+    17: {334, 913},
+    25: MOON_ORE_GROUPS | {MERCOXIT_GROUP},
+    2143: {4729},
+}
 RESEARCH_AGENT = 4
+EMPIRE_MILITIAS = {1000179, 1000180, 1000181, 1000182}
 DATACORE_GROUP = 333
 REQUIRED_SKILL = 182
 TECH_LEVEL = 422
@@ -136,6 +150,17 @@ def audit(db, production, market, mining):
     for type_id, station in sorted(npc_offers.items()):
         definition = types[type_id]
         manufactured = blueprints.get(type_id, {}).get("activities", {}).get("manufacturing", {})
+        product_levels = [tech.get(p["typeID"], 0) for p in manufactured.get("products", [])]
+        can_supply = (
+            categories[groups[type_id]] != 9 or bool(product_levels) and all(level == 1 for level in product_levels)
+            or tech.get(type_id, 0) <= 1 and all(level <= 1 for level in product_levels)
+        )
+        group = groups[type_id]
+        category = categories[group]
+        if (can_supply and group not in {30, 659} and category not in {3, 91, 2118}
+                and type_id not in PLAYER_SUPPLIED_TYPES and group not in PLAYER_SUPPLIED_GROUPS.get(category, ())):
+            if type_id in sell_quotes or definition.get("basePrice", 0) > 0:
+                add(type_id, "catalog NPC supplier", station, milestone=CURRENT)
         if (tech.get(type_id, 0) > 1 and type_id in blueprints) or any(
             tech.get(p["typeID"], 0) > 1 for p in manufactured.get("products", [])
         ):
@@ -181,6 +206,34 @@ def audit(db, production, market, mining):
             for faction in factions:
                 add(condenser, "pirate data Info Shard", faction, milestone=5)
 
+    loot_directory = REPOSITORY / "src/Eden.Gameplay/Exploration"
+    ghost = (loot_directory / "GhostSiteRules.cs").read_text(encoding="utf-8")
+    ghost_pools = ghost.split("s_blueprintPools =", 1)[1].split(";", 1)[0]
+    for type_id in set(map(int, re.findall(r"\d{5}", ghost_pools))) | {33539, 57443, 57449, 57450}:
+        add(type_id, "covert research facility", None, milestone=CURRENT)
+    lab = (loot_directory / "ChemicalLabLootRules.cs").read_text(encoding="utf-8")
+    for type_id in {int(item) for pair in re.findall(r"new\((\d+), (\d+)\)", lab) for item in pair}:
+        add(type_id, "chemical lab", None, milestone=CURRENT)
+    for type_id in {21815, *range(28263, 28310, 2)}:
+        add(type_id, "rogue drone research site", None, milestone=CURRENT)
+    for type_id in (43913, 43914):
+        add(type_id, "Gallente rogue drone research site", 2600, milestone=CURRENT)
+    for type_id in range(28361, 28367):
+        add(type_id, "rogue drone commander loot", None, milestone=CURRENT)
+    for type_id in {57452, *range(34273, 34296, 2)}:
+        add(type_id, "Sleeper cache", None, milestone=CURRENT)
+    sleeper_research = (loot_directory / "SleeperExplorationLoot.cs").read_text(encoding="utf-8")
+    for type_id in map(int, re.findall(r"^    \w+ = (\d+),$", sleeper_research, re.MULTILINE)):
+        add(type_id, "Sleeper data or relic site", None, milestone=CURRENT)
+    add(34575, "Drifter Response Battleship wreck", 37473, milestone=CURRENT)
+    for type_id in {17893, 17894, 17895, 41535, 41536}:
+        add(type_id, "pirate data analyzer inputs", None, milestone=CURRENT)
+    add(33195, "pirate relic site scanning component", None, milestone=CURRENT)
+    abyssal_source = (REPOSITORY / "src/Eden.World/Exploration/AbyssalLootCatalog.cs").read_text(encoding="utf-8")
+    abyssal_blueprints = set(map(int, re.findall(r"^        new\((\d+), \d+, \d+\),$", abyssal_source, re.MULTILINE)))
+    for type_id in abyssal_blueprints | {47975, 48112, 48121}:
+        add(type_id, "Abyssal cache", None, milestone=CURRENT)
+
     ore_systems = dict(db.execute("SELECT Id,SolarSystemId FROM Celestial WHERE GroupId=9"))
     for belt, deposits in records(db, "client/asteroidcountbytypeidbeltid").items():
         if ore_systems.get(belt) not in reachable:
@@ -205,6 +258,9 @@ def audit(db, production, market, mining):
         for source, target in wormhole_routes.items() if source in reachable
     }
     for site in mining["sites"]:
+        if site["dungeonId"] == PHASED_FIELD and site["deposits"]:
+            add(PRISMATICITE, "low- and null-security Phased Field", PHASED_FIELD, milestone=CURRENT)
+            add(COMPRESSED_PRISMATICITE, "fleet ore compression", PRISMATICITE, [PRISMATICITE], CURRENT)
         if site["family"] == 1 and any(system in reachable for system in site["systems"]):
             for deposit in site["deposits"]:
                 ore = deposit["typeId"]
@@ -274,13 +330,18 @@ def audit(db, production, market, mining):
     admitted = {recipe["blueprintId"] for recipe in production["recipes"] if recipe["admitted"]}
     for issuer, offer_ids in lp_offers["stores"].items():
         corporation = int(issuer)
-        if corporation not in issuers or not lp_stations[corporation]:
+        if corporation not in issuers | EMPIRE_MILITIAS or not lp_stations[corporation]:
             continue
         for offer_id in offer_ids:
             offer = offers[offer_id]
-            if offer["analysisKredits"] == 0 and offer["typeId"] in admitted and offer["quantity"] > 0:
-                add(offer["typeId"], "earned LP blueprint copy", offer_id,
-                    [item["typeId"] for item in offer["requiredItems"]])
+            type_id = offer["typeId"]
+            if offer["analysisKredits"] != 0 or offer["quantity"] <= 0:
+                continue
+            required = [item["typeId"] for item in offer["requiredItems"]]
+            if type_id in admitted:
+                add(type_id, "earned LP blueprint copy", offer_id, required, 1 if corporation in issuers else CURRENT)
+            elif types.get(type_id, {}).get("published") == 1 and categories[groups[type_id]] in {4, 16, 17}:
+                add(type_id, "earned LP material or skill", offer_id, required, CURRENT)
 
     for recipe in production["recipes"]:
         if recipe["admitted"]:
@@ -289,6 +350,7 @@ def audit(db, production, market, mining):
 
     moon_alchemy_outputs = set()
     counts = Counter()
+    reaction_inputs = {}
     for blueprint, data in blueprints.items():
         if types.get(blueprint, {}).get("published") != 1:
             continue
@@ -309,10 +371,19 @@ def audit(db, production, market, mining):
         elif blueprint in RACIAL_MOLECULAR_FORMULAS:
             milestone = 5
             label = "racial molecular-forged reaction"
+        elif group == BIOCHEMICAL_FORMULAS:
+            milestone = CURRENT
+            label = "booster reaction"
+        elif group == MOLECULAR_FORGED_FORMULAS:
+            milestone = CURRENT
+            label = "specialty molecular-forged reaction"
         else:
-            milestone = 6
-            label = "Prismaticite reaction" if COMPRESSED_PRISMATICITE in required else "other reaction"
+            milestone = CURRENT
+            if group != COMPOSITE_FORMULAS or COMPRESSED_PRISMATICITE not in required:
+                raise ValueError(f"Unknown published reaction family for formula {blueprint}")
+            label = "Prismaticite reaction"
         counts[label] += 1
+        reaction_inputs[blueprint] = (label, {blueprint, *required})
         for product in reaction["products"]:
             output = product["typeID"]
             add(output, label, blueprint, [blueprint, *required], milestone)
@@ -346,16 +417,20 @@ def audit(db, production, market, mining):
             return set()
         if item in seen:
             return {item}
-        routes = [p for p in paths[item] if p["milestone"] <= 5]
+        routes = [p for p in paths[item] if p["milestone"] <= CURRENT]
         if not routes:
             return {item}
         alternatives = [set().union(*(blockers(i, available, seen | {item}) for i in p["inputs"])) for p in routes]
         return min(alternatives, key=lambda candidate: (len(candidate), sorted(candidate)))
 
-    milestones = {str(m): acquisition(m) for m in (1, 2, 3, 4, 5)}
-    baseline, planned = milestones["1"], milestones["5"]
+    milestones = {str(m): acquisition(m) for m in range(1, CURRENT + 1)}
+    baseline, current = milestones["1"], milestones[str(CURRENT)]
     t2 = sorted({r["productId"] for r in production["recipes"] if r["admitted"] and tech.get(r["productId"]) == 2})
-    roots = sorted(set(t2) | {ids[name] for name in BOOTSTRAP_NAMES})
+    incomplete = {product: blockers(product, current) for product in t2 if product not in current}
+    blocked_reactions = {formula: blockers(formula, current) | set().union(*(blockers(item, current) for item in required))
+                         for formula, (_, required) in reaction_inputs.items() if not required <= current}
+    roots = sorted(set(t2) | {ids[name] for name in BOOTSTRAP_NAMES} | {item for _, required in reaction_inputs.values()
+                                                                        for item in required})
     relevant = set(roots)
     queue = deque(roots)
     while queue:
@@ -366,11 +441,15 @@ def audit(db, production, market, mining):
                     queue.append(item)
     return {
         "build": BUILD,
-        "model": "Recipe reachability under each planned milestone. Invention includes access to a copy source.",
+        "model": "Recipe reachability at the historical milestones and with the current hosted acquisition paths. "
+                 "Invention includes access to a copy source.",
         "scope": "Catalog and modeled acquisition paths. Travel, fitted equipment, standings, prices and throughput "
                  "still require gameplay validation. Unmodeled sources appear as blockers.",
         "sourceFingerprints": {dataset: fingerprints[dataset] for dataset in dataset_names},
         "reactionCounts": dict(sorted(counts.items())),
+        "currentReachableReactionFormulas": len(reaction_inputs) - len(blocked_reactions),
+        "remainingReactionFormulas": [{**describe(formula), "blockers": sorted(required)}
+                                     for formula, required in sorted(blocked_reactions.items())],
         "reachableSystems": len(reachable),
         "techTwoProducts": len(t2),
         "techTwoDirectMorphite": sum(11399 in path["inputs"] for product in t2
@@ -381,10 +460,9 @@ def audit(db, production, market, mining):
                       for name in BOOTSTRAP_NAMES],
         "samples": [{**describe(ids[name]), "closedAfterMilestone": next(
             (int(m) for m, available in milestones.items() if ids[name] in available), None
-        ), "blockers": [describe(i) for i in sorted(blockers(ids[name], planned))]} for name in SAMPLE_NAMES],
-        "remainingBlockers": [describe(item) for item in sorted(set().union(
-            *(blockers(product, planned) for product in t2 if product not in planned)
-        ))],
+        ), "blockers": [describe(i) for i in sorted(blockers(ids[name], current))]} for name in SAMPLE_NAMES],
+        "remainingBlockers": [describe(item) for item in sorted(set().union(*incomplete.values()))],
+        "remainingProducts": [{**describe(product), "blockers": sorted(required)} for product, required in incomplete.items()],
         "acquisition": [{**describe(item), "paths": sorted(
             paths[item], key=lambda p: (p["milestone"], p["source"], p["reference"] or 0)
         )}

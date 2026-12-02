@@ -345,7 +345,12 @@ internal sealed partial class PilotStructureStore(
                     : service == StructureService.Market ? UpwellMarketFees.AvailableRate(world, catalog, structure, pilotId) is not null
                     : service == StructureService.Offices ? UpwellOfficeFees.AvailableCost(world, catalog, structure, pilotId) is not null
                     : service == StructureService.AutomaticMoonMining ? CanAccessMetenox(world, catalog, structure, pilotId)
-                    : ServiceAccess(world, catalog, structure, pilotId) && Snapshot(world, catalog, structure).Services.Contains(service)
+                    : ServiceAccess(world, catalog, structure, pilotId)
+                        && Snapshot(world, catalog, structure).Services.Contains(service)
+                        && (
+                            UpwellIndustryFeeRules.Kind(service) is null
+                            || UpwellIndustryFees.Rate(world, structure.CorporationId, pilotId, service) is not null
+                        )
                 ),
             pilotId: pilotId,
             structureId: structureId

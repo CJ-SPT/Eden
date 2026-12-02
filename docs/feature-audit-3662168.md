@@ -4,8 +4,8 @@
 
 Eden implements the core sandbox for solo play and small groups. Pilots can fit and fly ships, fight and lose them, run
 missions and exploration sites, mine and manufacture goods, trade, and organize into fleets, corporations, and alliances.
-Focused automated tests exercised several of those loops across checkpoints and restarts. The largest gaps are **mission
-and encounter breadth, corporation-scale industry and trade, and native client service coverage**.
+Focused automated tests exercised several of those loops across checkpoints and restarts. The original audit's largest
+gaps were **mission and encounter breadth, corporation-scale industry and trade, and native client service coverage**.
 
 The audit uses the published revision because the local checkout was 18 commits behind. The estimated scores give full
 credit to working workflows, half credit to materially limited workflows, and zero credit to missing gameplay or
@@ -27,8 +27,9 @@ Subsequent updates revise the scores for
 [Abyssal Deadspace](#abyssal-deadspace-update-december-2-2026),
 [Market, wallets, LP, and PLEX](#market-wallets-lp-and-plex-update-december-2-2026),
 [Mining, compression, and salvage](#mining-compression-and-salvage-update-december-2-2026),
-[Scanning, hacking, and exploration](#scanning-hacking-and-exploration-update-december-2-2026), and
-[Wormholes](#wormholes-update-december-2-2026). The measured inventories
+[Scanning, hacking, and exploration](#scanning-hacking-and-exploration-update-december-2-2026),
+[Wormholes](#wormholes-update-december-2-2026), and
+[Industry and reprocessing](#industry-and-reprocessing-update-december-2-2026). The measured inventories
 and other scores refer to the original audit revision.
 
 ## Pilot, ship, and combat
@@ -56,7 +57,7 @@ and other scores refer to the original audit revision.
 | Sansha Incursions | **85%** | **15** site identities, rotating high-, low-, and nullsec focuses, objectives and gates, damage and logistics participation, ISK and banked LP, mothership rewards, an LP journal, and roaming Sansha. | Authored rooms, waves, loot and balance approximate retail. Some specialist weapon effects have narrower coverage. [Incursion campaigns](protocol/incursions.md#security-campaigns-and-system-effects) |
 | Empire Faction Warfare | **80%** | Both warzones, pilot and organization enlistment, frontline state, complexes, battlefields, Advantage, hub conquest, militia missions, rank and LP, bot patrols, and travel through the four empire shipcasters. | Limited mission and encounter variants, construction and combat damage for shipcaster beacons, and parts of reward and upgrade parity. Pirate Insurgency reads expose a zero-progress baseline. [Faction Warfare](protocol/faction-warfare.md) · [Compatibility records](protocol/compatibility.md) |
 | Mining, compression, and salvage | **100%** | Renewable ore, ice and gas sites, Mercoxit, crystals and residue, mining drones and Excavators, ledgers, refinery and fleet compression, manual and automatic moon harvesting, Bulwark reserves, tractors, and module and drone salvage. | Eden-hosted scope complete. [Scope and validation](#mining-compression-and-salvage-update-december-2-2026) · [Mining and economy](feature-notes.md#mining-industry-and-economy) |
-| Industry and reprocessing | **80%** | Manufacturing, ME and TE research, copying, invention including ancient relics, reactions, reprocessing, remote personal jobs, and supercapital construction at qualifying Sotiyos. | Native corporation job management, complete input supply chains, and broader facility, rig and cost-index behavior. [Industry dispatch](../src/Eden.Protocol/Industry/IndustryHandler.cs) · [Production catalog](production-catalog.json) |
+| Industry and reprocessing | **100%** | Personal and corporation production, research, copying, invention and reactions, skill-based remote jobs, refinery and engineering rigs, access-list fees, activity-specific indices, all 119 reaction formulas, erratic refining, and supercapital construction at qualifying Sotiyos. | Eden-hosted scope complete. [Scope and validation](#industry-and-reprocessing-update-december-2-2026) · [Industry protocol](protocol/industry.md#corporation-jobs-facility-pricing-and-production-inputs) |
 | Planetary industry | **75%** | Persistent colonies, surveying, extraction, routing, processing across **68 schematics**, launches, Interbus customs transfers, and configurable tax. | Player-owned customs offices and their combat and tax policies, colony templates, and richer resource geography and depletion. [Planetary industry](protocol/planetary.md) · [CCP customs office scope](https://support.eveonline.com/hc/en-us/articles/203269921-Customs-Offices) |
 
 ## Economy, organizations, and territory
@@ -859,3 +860,66 @@ Not performed; agent client testing is disabled.
 
 - Probe an Unidentified Wormhole and compare both native warp-in distances before approaching the body.
 - Bring a capital into a C5 or C6 site before the second wave and check the beacon, Avengers, and relay response.
+
+## Industry and reprocessing update, December 2, 2026
+
+The audit assigns **100%** to the Eden-hosted Industry and reprocessing category for build **3662168**. This update
+starts from `3374ff24` and covers NPC stations and Upwell structures.
+
+- Corporation jobs use the native owner, office and wallet selectors. Hangar Query governs blueprint visibility for
+  members with an industry Rent role. Factory Managers can manage jobs across installers. Installation checks activity,
+  division and wallet permissions. Job ownership, completion, materials and payments survive a restart.
+- Upwell job and reprocessing previews use the fitted hull and rigs, the product or resource family, the system's
+  security band, and the applicable access-list rate. Facility fees go to the owning corporation. The Star Map, facility
+  gauge and paid installation use the same per-activity system indices. Eden uses the publicly documented 28-day
+  calculation with a saved floor and optional fixed system overrides.
+- The renewable supply model reaches **119 of 119 reaction formulas** and **1,100 of 1,188 Tech II product paths**.
+  Supported inputs include booster copies and formulas, molecular-forged tools, Phased Field Prismaticite at the 10%
+  breached yield, and additional exploration and wreck drops. The remaining **88** product rows identify their
+  source requirements, including retired or seasonal rewards and acquisitions tracked in other audit categories.
+
+The hosted Phased Field uses existing probe scanning, extraction and renewal. The moving fracture, phase anchors and
+their charging mechanic remain part of the broader mining scope. POS facilities remain in the structures scope.
+[Industry protocol](protocol/industry.md#corporation-jobs-facility-pricing-and-production-inputs) ·
+[Reproducible Tech II source audit](tech-two-supply-audit.json)
+
+### Automated validation
+
+Tool and solution restore passed. The solution built with zero warnings and errors in **13.97 seconds**. The focused run
+selected **816 cases**, with **811 passes** and five fixture or expectation failures in **9 minutes 27.14 seconds**. The
+focused selection joined the following `FullyQualifiedName~` selectors with OR.
+
+| Area | Selectors |
+| --- | --- |
+| Industry and economy | `Eden.Protocol.Tests.Industry`, `Eden.Protocol.Tests.Reprocessing`, `IndustryMapTests`, `EconomicLifecycleTests`, `CorporationStorage`, `CorporationWallet`, `CapsuleerIndustry` |
+| Structures | `Eden.Protocol.Tests.Structures.StructureTests`, `IndustryFacilityRigTests`, `UpwellOfficeProtocolTests`, `UpwellJumpCloneTests`, `Supercapital` |
+| Input acquisition | `Eden.Protocol.Tests.Mining`, `HackingWorldTests`, `SleeperEscalationTests`, `ProbeScanning`, `AnomalySpawn`, `CommanderRewardsAreFactionSpecificAndDeterministicAcrossRetries` |
+| Persistence and composition | `WorldMigrationTests`, `WorldInitializationTests`, `Eden.Protocol.Tests.Hosting` |
+
+The gas tests now select gas signatures when a Phased Field is present. The Ghost Site test checks the seeded reward
+from the expanded blueprint pool. The auto-hauling test uses the existing warp variance plus ship radius. The outdated
+manufacturing fixture reproduced at `3374ff24` and was regenerated to include the four Civilian Shuttle recipes already
+in the runtime. The exact four-method rerun passed **8 of 8** cases in **12.59 seconds**. The final IndustryFacilityRig,
+IndustryMap and CorporationIndustry selection passed **9 of 9** cases in **12.91 seconds**. The final incremental
+build took **6.52 seconds** with zero warnings or errors. The combined filter was exercised once. The exact reruns
+cover the later fixture and assertion edits.
+
+The map regression verifies that quotes and installation share the same rate, aborted work leaves it unchanged, and
+expiry occurs at the 28-day boundary across reopen. Warmed map reads use zero SQL commands, database connections, or
+fitting calculations. The corporation regression covers role and wallet enforcement, native notifications and delivery
+by a second manager after restart. Rig and fee tests cover three security bands and settlement to the facility owner.
+
+Seven pinned catalog exports reproduced byte-for-byte. Both Python policy suites passed nine cases each. SDK style, line
+width, **1,823** local documentation links and anchors, and Git whitespace checks passed. CSharpier checked **3,714**
+source files with the local `.artifacts` NuGet cache excluded after the repository-wide command encountered formatting in
+that cache. The full .NET suite was outside this validation scope.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+- Open the Corporation Industry tab with two members and deliver a job from a second authorized account.
+- Change an Upwell profile rate and compare the preview, submitted price, and owner receipt.
+- Scan a Phased Field, mine and compress Prismaticite, then refine it or start an Unrefined Mineral reaction.

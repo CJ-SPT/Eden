@@ -8,12 +8,12 @@
   },
   "counts": {
     "manufacturing": 4890,
-    "admitted": 4049,
+    "admitted": 4053,
     "exclusions": {
       "invalid-materials": 1,
       "invalid-output-or-time": 24,
       "invalid-skills": 4,
-      "unpublished-blueprint": 809,
+      "unpublished-blueprint": 805,
       "unpublished-product": 3
     }
   },
@@ -182154,8 +182154,8 @@
       "productName": "Civilian Amarr Shuttle",
       "categoryId": 6,
       "groupId": 31,
-      "admitted": false,
-      "exclusion": "unpublished-blueprint",
+      "admitted": true,
+      "exclusion": null,
       "activity": {
         "skills": [
           {
@@ -182185,8 +182185,8 @@
       "productName": "Civilian Caldari Shuttle",
       "categoryId": 6,
       "groupId": 31,
-      "admitted": false,
-      "exclusion": "unpublished-blueprint",
+      "admitted": true,
+      "exclusion": null,
       "activity": {
         "skills": [
           {
@@ -182216,8 +182216,8 @@
       "productName": "Civilian Gallente Shuttle",
       "categoryId": 6,
       "groupId": 31,
-      "admitted": false,
-      "exclusion": "unpublished-blueprint",
+      "admitted": true,
+      "exclusion": null,
       "activity": {
         "skills": [
           {
@@ -182247,8 +182247,8 @@
       "productName": "Civilian Minmatar Shuttle",
       "categoryId": 6,
       "groupId": 31,
-      "admitted": false,
-      "exclusion": "unpublished-blueprint",
+      "admitted": true,
+      "exclusion": null,
       "activity": {
         "skills": [
           {

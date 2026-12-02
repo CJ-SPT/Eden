@@ -27,6 +27,54 @@ namespace Eden.Protocol.Tests.Reprocessing;
 public sealed class ReprocessingTests
 {
     [Fact]
+    public async Task PrismaticiteReprocessingRollsOneMaterialPerBatchAndKeepsTheRemainder()
+    {
+        const int Prismaticite = 90041;
+        using Fixture f = new();
+        WorldDatabase database = new(f.Db.Path);
+        using (CatalogDbContext catalog = new(database.CatalogPath, writable: true))
+        {
+            catalog.Database.ExecuteSqlRaw(
+                """
+                INSERT INTO ItemGroup VALUES (4915,'Prismaticite',4);
+                INSERT INTO ItemType(Id,Name,GroupId) VALUES (90041,'Prismaticite',4915);
+                INSERT INTO SourceRecord VALUES
+                    ('client/types','90041','{{"published":1,"volume":0.15,"portionSize":100}}'),
+                    ('client/typematerials','90041',
+                        '{{"materials":[],"randomizedMaterials":[{{"materialTypeID":34,"quantityMin":368000,"quantityMax":496800}},
+                            {{"materialTypeID":35,"quantityMin":89464,"quantityMax":111830}}]}}');
+                """
+            );
+        }
+        using (WorldDbContext world = new(f.Db.Path))
+        {
+            world.Set<OwnedItem>().Find(OreId)!.TypeId = Prismaticite;
+            world.SaveChanges();
+        }
+        using (LiveWorld live = new(database, TimeProvider.System, _ => { }))
+        {
+            var quote = Assert.Single(f.Quote().Items);
+            Assert.Equal((100, 33, 1), (quote.QuantityToProcess, quote.LeftOvers, quote.Portions));
+            Assert.Empty(quote.Recoverables);
+            Assert.Equal(2, quote.Randomized.Count);
+            var output = Assert.Single(f.Run().Output);
+            if (output.Key == TritaniumType)
+            {
+                Assert.InRange(output.Value, 184000, 248400);
+            }
+            else
+            {
+                Assert.Equal(PyeriteType, output.Key);
+                Assert.InRange(output.Value, 44732, 55915);
+            }
+            Assert.Throws<InvalidDataException>(() => f.Run());
+            await live.FlushAsync();
+        }
+        using WorldDbContext saved = new(f.Db.Path);
+        Assert.Equal(33, saved.Set<OwnedItem>().Find(OreId)!.Quantity);
+    }
+
+    [Fact]
     public void ReprocessingHardwiringRaisesOreQuotesAndCommittedYieldWithoutAffectingScrapmetal()
     {
         using Fixture f = new(333);

@@ -8,6 +8,7 @@ public enum MiningFamily
     Ice,
     Gas,
     Bulwark,
+    Phased,
 }
 
 public interface IMiningSites
@@ -22,6 +23,7 @@ public enum MiningSiteDistribution
     EmpireHighSecurity,
     EmpireLowSecurity,
     KnownNullSecurity,
+    KnownLowAndNullSecurity,
 }
 
 public static class MiningSiteRules

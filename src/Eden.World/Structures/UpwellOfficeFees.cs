@@ -27,7 +27,8 @@ internal sealed class UpwellOfficeFees(WorldDatabase database, TimeProvider cloc
         long profileId,
         IReadOnlyList<UpwellOfficeFee>? fees,
         IReadOnlyList<UpwellCloneFee>? cloneFees = null,
-        IReadOnlyList<UpwellMarketFee>? marketFees = null
+        IReadOnlyList<UpwellMarketFee>? marketFees = null,
+        IReadOnlyList<UpwellIndustryFee>? industryFees = null
     )
     {
         if (
@@ -74,6 +75,10 @@ internal sealed class UpwellOfficeFees(WorldDatabase database, TimeProvider cloc
         if (marketFees is not null)
         {
             UpwellMarketFees.Save(world, corporation, marketFees);
+        }
+        if (industryFees is not null)
+        {
+            UpwellIndustryFees.Save(world, corporation, industryFees);
         }
         world.Commit();
     }

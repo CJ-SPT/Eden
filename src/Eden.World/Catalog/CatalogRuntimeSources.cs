@@ -70,6 +70,8 @@ internal sealed class CatalogRuntimeSources
         "sde/blueprints",
         "sde/dungeons",
         "sde/factions",
+        "sde/industryModifierSources",
+        "sde/industryTargetFilters",
         "sde/mapConstellations",
         "sde/mapPlanets",
         "sde/mapRegions",

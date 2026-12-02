@@ -71,7 +71,13 @@ internal static class MiningSiteCatalog
                 || knownSpace && MatchesSecurity(site.Distribution, band)
             )
             && site.Deposits.All(deposit =>
-                catalog.FittingType(deposit.TypeId) is { } type && MiningDefinitions.MatchesFamily(family, type.CategoryId, type.GroupId)
+                catalog.FittingType(deposit.TypeId) is { } type
+                && (
+                    MiningDefinitions.MatchesFamily(family, type.CategoryId, type.GroupId)
+                    || site.DungeonId == PhasedMiningRules.Dungeon
+                        && PhasedMiningRules.IsAsteroid(deposit.TypeId)
+                        && catalog.FittingType(PhasedMiningRules.Prismaticite) is not null
+                )
             )
         );
     }
@@ -82,6 +88,7 @@ internal static class MiningSiteCatalog
             MiningSiteDistribution.EmpireHighSecurity => band == NpcSecurityBand.High,
             MiningSiteDistribution.EmpireLowSecurity => band == NpcSecurityBand.Low,
             MiningSiteDistribution.KnownNullSecurity => band == NpcSecurityBand.Null,
+            MiningSiteDistribution.KnownLowAndNullSecurity => band is NpcSecurityBand.Low or NpcSecurityBand.Null,
             _ => false,
         };
 
@@ -95,13 +102,13 @@ internal static class MiningSiteCatalog
             file.Build != CatalogSources.PinnedBuild
             || file.Sites.Select(s => s.DungeonId).Distinct().Count() != file.Sites.Count
             || file.Sites.Any(s =>
-                s.Family is not (MiningFamily.Gas or MiningFamily.Ice or MiningFamily.Ore)
+                s.Family is not (MiningFamily.Gas or MiningFamily.Ice or MiningFamily.Ore or MiningFamily.Phased)
                 || (s.Family == MiningFamily.Ice && s.Systems is not { Count: > 0 })
                 || (
                     s.WormholeClasses is { } classes
                     && (s.Family == MiningFamily.Ice || classes.Count == 0 || classes.Any(c => c is not (>= 1 and <= 6 or 12 or 13)))
                 )
-                || (s.Family != MiningFamily.Ore && s.Distribution != MiningSiteDistribution.Listed)
+                || (s.Family is not (MiningFamily.Ore or MiningFamily.Phased) && s.Distribution != MiningSiteDistribution.Listed)
                 || !Enum.IsDefined(s.Distribution)
                 || s.Deposits.Count is < 1 or >= MiningSiteRules.DepositsPerSite
                 || s.Deposits.Any(d => d.Quantity <= 0 || !float.IsFinite(d.Radius) || d.Radius < 0)

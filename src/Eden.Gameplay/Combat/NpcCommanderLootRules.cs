@@ -21,7 +21,12 @@ public enum NpcCommanderRewardType
     ShadowAntimatterSmall = 20040,
     EliteDroneAi = 21815,
     SentientOmnidirectionalTrackingLink = 33826,
+    DroneSynapticRelayWiring = 28361,
     DroneCapillaryFluid = 28362,
+    DroneCerebralFragment = 28363,
+    DroneTacticalLimb = 28364,
+    DroneEpidermalShieldingChunk = 28365,
+    DroneCoronaryUnit = 28366,
 }
 
 public static class NpcCommanderLootRules
@@ -30,6 +35,15 @@ public static class NpcCommanderLootRules
 
     private const int ModuleRollOutcomes = 4;
     private const int AmmunitionQuantity = 1000;
+    private static readonly NpcCommanderRewardType[] s_droneComponents =
+    [
+        NpcCommanderRewardType.DroneCapillaryFluid,
+        NpcCommanderRewardType.DroneSynapticRelayWiring,
+        NpcCommanderRewardType.DroneCerebralFragment,
+        NpcCommanderRewardType.DroneTacticalLimb,
+        NpcCommanderRewardType.DroneEpidermalShieldingChunk,
+        NpcCommanderRewardType.DroneCoronaryUnit,
+    ];
 
     public static IReadOnlyList<NpcLootDrop> Roll(NpcPirateFaction faction, uint seed)
     {
@@ -62,7 +76,7 @@ public static class NpcCommanderLootRules
             ),
             NpcPirateFaction.RogueDrones => new Reward(
                 NpcCommanderRewardType.EliteDroneAi,
-                NpcCommanderRewardType.DroneCapillaryFluid,
+                s_droneComponents[seed % (uint)s_droneComponents.Length],
                 NpcCommanderRewardType.SentientOmnidirectionalTrackingLink
             ),
             _ => throw new ArgumentOutOfRangeException(nameof(faction)),

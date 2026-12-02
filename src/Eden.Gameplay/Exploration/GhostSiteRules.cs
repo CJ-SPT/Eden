@@ -29,6 +29,7 @@ public static class GhostSiteRules
     private const int VillardWheel = 33539;
     private const int ElectroNeuralSignaller = 57450;
     private const int NanoRegulationGate = 57449;
+    private const int MetaMolecularCombiner = 57443;
 
     public static bool IsCache(int type) => type is >= FirstCacheType and <= LastCacheType || IsBonusCache(type);
 
@@ -49,10 +50,10 @@ public static class GhostSiteRules
 
     private static readonly int[][] s_blueprintPools =
     [
-        [33556, 33562], // Mid-grade Ascendancy Alpha and Epsilon.
-        [33543, 33521, 33701], // High-grade Beta, Wetu and Packrat.
-        [33545, 33546, 33703], // High-grade Gamma and Epsilon, and Magpie.
-        [33545, 33546, 33548, 33703], // High-grade Gamma, Epsilon and Omega, and Magpie.
+        [33556, 33558, 33560, 33562, 33564],
+        [33521, 33536, 33543, 33560, 33562, 33564, 33566, 33701],
+        [33521, 33523, 33536, 33543, 33545, 33546, 33547, 33566, 33703],
+        [33521, 33523, 33545, 33546, 33547, 33548, 33703],
     ];
 
     public static int? Blueprint(int seed, int band, int cache)
@@ -87,6 +88,10 @@ public static class GhostSiteRules
         if (random.Next(10 - band) == 0)
         {
             loot.Add(new(random.Next(2) == 0 ? ElectroNeuralSignaller : NanoRegulationGate, 1));
+        }
+        if (band >= 2 && random.Next(8) == 0)
+        {
+            loot.Add(new(MetaMolecularCombiner, 1));
         }
         return loot;
     }

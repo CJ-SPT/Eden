@@ -4,6 +4,12 @@ using Eden.Protocol.Serialization;
 
 namespace Eden.Protocol.Industry;
 
+// Build 3662168 FacilityService reloads all cached system indices on this event.
+internal sealed record IndustrySystemActivityUpdated() : PilotNotification("OnSystemActivityUpdated")
+{
+    public override object?[] Arguments => [];
+}
+
 internal sealed record IndustryFacilityReply(IndustryFacility Facility, IReadOnlyList<int> Products, IReadOnlyList<int> ScienceCategories)
     : BlueModel
 {
@@ -80,5 +86,10 @@ internal sealed record IndustryMaterialsChanged(long MonitorId, IReadOnlyDiction
 
 internal sealed record IndustryJobChanged(IndustryJobDetails Job) : PilotNotification("OnIndustryJob")
 {
-    public override object?[] Arguments => [Job.Id, Job.PilotId, Job.BlueprintId, Job.PilotId, (int)Job.Status, Job.SuccessfulRuns];
+    public override object?[] Arguments => [Job.Id, Job.OwnerId, Job.BlueprintId, Job.PilotId, (int)Job.Status, Job.SuccessfulRuns];
+}
+
+internal sealed record CorporationIndustryJobChanged(CorporationIndustryJobUpdate Job) : PilotNotification("OnIndustryJob")
+{
+    public override object?[] Arguments => [Job.JobId, Job.OwnerId, Job.BlueprintId, Job.InstallerId, (int)Job.Status, Job.SuccessfulRuns];
 }

@@ -15,7 +15,9 @@ public sealed record ReprocessingQuote(
     IReadOnlyList<RecoveredMaterial> Recoverables
 )
 {
-    public long CostCents => Recoverables.Sum(m => m.CostCents);
+    public IReadOnlyList<RandomizedReprocessingMaterial> Randomized { get; init; } = [];
+    public long RandomizedCostCents { get; init; }
+    public long CostCents => Randomized.Count == 0 ? Recoverables.Sum(m => m.CostCents) : RandomizedCostCents;
 }
 
 public sealed record ReprocessingQuotes(double StationTax, double StationEfficiency, IReadOnlyList<ReprocessingQuote> Items)

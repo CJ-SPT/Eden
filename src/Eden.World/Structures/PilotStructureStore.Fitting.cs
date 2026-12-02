@@ -204,6 +204,10 @@ internal sealed partial class PilotStructureStore : IPilotStructureFitting
                 change(world, catalog, structure, pilot, now);
                 var after = StructureEquipmentPersistence.Check(world, catalog, structure);
                 StructureEnergy.Resize(world, structure.Id, attributes, after.Attributes, now);
+                if (LiveWorld.Find(database.Path) is { } live)
+                {
+                    world.AfterCommit(live.Economy.RefreshIndustryFacilities);
+                }
             }
         );
     }

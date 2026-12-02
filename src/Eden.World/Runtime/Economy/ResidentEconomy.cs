@@ -61,6 +61,10 @@ internal sealed partial class ResidentEconomy
 
     private void StructureChanged(EconomySavedStructure? before, EconomySavedStructure? after)
     {
+        if (before?.State != after?.State || before?.CorporationId != after?.CorporationId)
+        {
+            RefreshIndustryFacilities();
+        }
         if (after is not null)
         {
             _structures[after.Id] = new(after.Id, after.SystemId, after.TypeId, after.State);
@@ -383,7 +387,9 @@ internal sealed partial class ResidentEconomy
         _mailHeads.Clear();
         _listHeads.Clear();
         _industryMapHistory.Clear();
-        _industryMapCosts = null;
+        _industryCosts.Clear();
+        _industryMapCosts.Clear();
+        Volatile.Write(ref _industryCostDeadline, long.MaxValue);
         _sovereigntyOwnershipChanges = null;
         foreach (var table in _tables.Values)
         {

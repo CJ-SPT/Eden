@@ -2169,7 +2169,17 @@ internal sealed partial class ResidentEconomy
                 reader => new(reader.GetInt32(1), reader.GetBoolean(2), reader.GetDecimal(3), reader.GetBoolean(4), reader.GetInt32(5)),
                 state => new(state.Id),
                 indexes: [new("Id", row => row.Id)],
-                changed: (_, _) => _industryMapCosts = null,
+                changed: (before, after) =>
+                {
+                    Volatile.Write(ref _industryCostsEnabled, after?.ChargeServiceCosts == true);
+                    if (
+                        before?.DefaultManufacturingIndex != after?.DefaultManufacturingIndex
+                        || before?.ChargeServiceCosts != after?.ChargeServiceCosts
+                    )
+                    {
+                        IndustryCostSettingsChanged();
+                    }
+                },
                 primaryColumn: "Id"
             )
         );

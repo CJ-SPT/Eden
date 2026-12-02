@@ -132,7 +132,14 @@ internal sealed partial class CapsuleerIndustry
         }
     }
 
-    private sealed record MoonReactionBatch(ReactionRecipe Recipe, OwnedItem Formula, CapsuleerFactoryCargo[] Load, bool Assigned);
+    private sealed record MoonReactionBatch(
+        ReactionRecipe Recipe,
+        OwnedItem Formula,
+        CapsuleerFactoryCargo[] Load,
+        bool Assigned,
+        IReadOnlyDictionary<int, int> Materials,
+        double CostMultiplier
+    );
 
     private static bool CanRunReaction(
         WorldAction world,
@@ -167,6 +174,7 @@ internal sealed partial class CapsuleerIndustry
         var station = supply is not null && pilot.InStructure ? Hangar(world, pilot.PilotId, supply.StationId) : origin;
         var formulas = supply?.StructureId == structure.Id ? PlanMoonInputs(catalog, supply, station, local).Formulas : null;
         var items = local.Concat(origin).ToLookup(item => item.TypeId);
+        var facility = IndustryStation.From(PilotStructureStore.Snapshot(world, catalog, structure));
         foreach (var formula in formulas is null ? local.Concat(origin) : formulas.SelectMany(type => items[type]))
         {
             if (
@@ -184,10 +192,11 @@ internal sealed partial class CapsuleerIndustry
             {
                 continue;
             }
-            var materials = IndustryMaterials.Calculate(recipe.Materials, MoonReactionRuns);
+            var multipliers = IndustryFacilityCatalog.ForProduct(catalog, facility, IndustryActivity.Reaction, recipe.Output);
+            var materials = IndustryMaterials.Calculate(recipe.Materials, MoonReactionRuns, facilityMultiplier: multipliers.Material);
             if (FactoryCargo(structure.Id, formula, materials, local, origin) is { } load)
             {
-                return new(recipe, formula, load, formulas is not null);
+                return new(recipe, formula, load, formulas is not null, materials, multipliers.Cost);
             }
         }
         return null;
@@ -207,7 +216,10 @@ internal sealed partial class CapsuleerIndustry
             return false;
         }
         int formula = batch.Formula.TypeId;
-        if (EconomicStore.Enabled(world) && EconomicStore.AdjustedPrice(world, formula) <= 0)
+        if (
+            EconomicStore.Enabled(world) && EconomicStore.AdjustedPrice(world, formula) <= 0
+            || UpwellIndustryFees.Rate(world, structure.CorporationId, pilot.PilotId, batch.Recipe.Service) is not decimal tax
+        )
         {
             return false;
         }
@@ -218,7 +230,9 @@ internal sealed partial class CapsuleerIndustry
             formula,
             MoonReactionRuns,
             now,
-            ManufacturingCatalog.Security(catalog, pilot.SystemId)
+            ManufacturingCatalog.Security(catalog, pilot.SystemId),
+            batch.CostMultiplier,
+            tax
         );
         if (!Fund(world, corporation, pilot.PilotId, charge.TotalCents, now))
         {
@@ -235,7 +249,7 @@ internal sealed partial class CapsuleerIndustry
                 MoonReactionRuns,
                 batch.Recipe.Output,
                 0,
-                IndustryMaterials.Calculate(batch.Recipe.Materials, MoonReactionRuns),
+                batch.Materials,
                 Activity: IndustryActivity.Reaction
             ),
             corporation.Id

@@ -57,6 +57,11 @@ public static class StructureFittingRules
     public const DogmaAttributeId RigNullSecurity = (DogmaAttributeId)2357;
     public const DogmaAttributeId RigSecurityMultiplier = (DogmaAttributeId)2358;
 
+    public static DogmaAttributeId RigSecurityAttribute(double security) =>
+        security >= StructureRules.HighSecurityBoundary ? RigHighSecurity
+        : security > 0 ? RigLowSecurity
+        : RigNullSecurity;
+
     public static StructureFittingState Calculate(
         long structureId,
         IReadOnlyDictionary<DogmaAttributeId, double> basis,
@@ -80,11 +85,7 @@ public static class StructureFittingRules
             var attributes = item.Profile.Attributes.ToDictionary();
             if (item.Profile.Fitting.Rack == ModuleRack.Rig)
             {
-                var coefficient =
-                    security >= StructureRules.HighSecurityBoundary ? RigHighSecurity
-                    : security > 0 ? RigLowSecurity
-                    : RigNullSecurity;
-                attributes[RigSecurityMultiplier] = attributes.GetValueOrDefault(coefficient, 1);
+                attributes[RigSecurityMultiplier] = attributes.GetValueOrDefault(RigSecurityAttribute(security), 1);
             }
             nodes.Add(new(item.ItemId, attributes));
             Add(item.ItemId, item.Profile.Modifiers, item.Online, false);

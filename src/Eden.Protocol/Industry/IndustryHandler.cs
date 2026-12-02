@@ -1,8 +1,10 @@
+using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Economy;
 using Eden.Gameplay.Industry;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Market;
 using Eden.Infrastructure.Registration;
+using Eden.Protocol.Corporations;
 using Eden.Protocol.Docking;
 using Eden.Protocol.Market;
 using Eden.Protocol.PilotSessions;
@@ -11,20 +13,28 @@ using Eden.Protocol.Serialization;
 namespace Eden.Protocol.Industry;
 
 [Injectable(InjectionType.Scoped)]
-internal sealed class IndustryHandler(IPilotIndustry industry, CargoContainerHandler? containers = null) : ISelectedPilotCallHandler
+internal sealed class IndustryHandler(
+    IPilotIndustry industry,
+    CargoContainerHandler? containers = null,
+    CorporationWalletHandler? corporationWallet = null
+) : ISelectedPilotCallHandler
 {
     private const int BlueprintResultLimit = 10_000;
     private long _nextMonitor;
     private long _monitor;
     private long? _station;
+    private long? _facilityRevision;
+    private (long OwnerId, long Revision)? _corporationJobs;
     private IndustryStorage? _input;
     private IndustryActivity? _activity;
     private IReadOnlyDictionary<int, long> _available = new Dictionary<int, long>();
-    public bool IsMonitoring => _station.HasValue;
+    public bool IsMonitoring => _station.HasValue || _facilityRevision.HasValue || _corporationJobs.HasValue;
 
     public void Reset()
     {
         _station = null;
+        _facilityRevision = null;
+        _corporationJobs = null;
         _input = null;
         _activity = null;
         _monitor = 0;
@@ -40,7 +50,33 @@ internal sealed class IndustryHandler(IPilotIndustry industry, CargoContainerHan
 
     public void Advance(PilotCallContext context)
     {
-        if (_station is not long station || !context.Selected)
+        if (!context.Selected)
+        {
+            return;
+        }
+        if (_facilityRevision is long previous && industry.FacilityRevision() is var revision && previous != revision)
+        {
+            _facilityRevision = revision;
+            context.Notifications.Add(new IndustrySystemActivityUpdated());
+        }
+        if (_corporationJobs is { } corporation)
+        {
+            if (context.Pilot.CorpId != corporation.OwnerId)
+            {
+                _corporationJobs = null;
+            }
+            else
+            {
+                var updates = industry.CorporationJobUpdates(context.Pilot.PilotId, corporation.OwnerId, corporation.Revision);
+                _corporationJobs = (corporation.OwnerId, updates.Revision);
+                foreach (var job in updates.Changes)
+                {
+                    context.Notifications.Add(new CorporationIndustryJobChanged(job));
+                    InventoryChangesWire.NotifyBlueprintsUpdated(context, corporation.OwnerId);
+                }
+            }
+        }
+        if (_station is not long station)
         {
             return;
         }
@@ -79,6 +115,14 @@ internal sealed class IndustryHandler(IPilotIndustry industry, CargoContainerHan
 
     private static bool IsTrue(object? value) => value is true or 1L;
 
+    private void ObserveOwner(long pilotId, long ownerId)
+    {
+        if (pilotId != ownerId && _corporationJobs?.OwnerId != ownerId)
+        {
+            _corporationJobs = (ownerId, industry.CorporationJobUpdates(pilotId, ownerId, null).Revision);
+        }
+    }
+
     private static IReadOnlyList<long> FacilityIds(object?[] args, Dictionary<string, object?>? keywords)
     {
         if (args is not [var selection] || keywords is { Count: > 0 })
@@ -114,14 +158,15 @@ internal sealed class IndustryHandler(IPilotIndustry industry, CargoContainerHan
         long station = Number(request, "facilityID");
         long id = Number(location, "itemID");
         int flag = Integer(location, "flagID");
+        long owner = Number(location, "ownerID");
         if (
-            Number(location, "ownerID") != context.Pilot.PilotId
-            || !industry.Locations(context.Pilot.PilotId, station, activity).Any(entry => entry.Id == id && entry.FlagId == flag)
+            owner != context.Pilot.PilotId && owner != context.Pilot.CorpId
+            || !industry.Locations(context.Pilot.PilotId, station, activity, owner).Any(entry => entry.Id == id && entry.FlagId == flag)
         )
         {
-            throw new InvalidDataException("Choose your personal hangar or a container at this industry facility.");
+            throw new InvalidDataException("Choose an industry storage location belonging to the job owner.");
         }
-        return Access(context, new(id, flag))!;
+        return Access(context, new(id, flag, OwnerId: owner))!;
     }
 
     private IndustryMonitorReply Connect(PilotCallContext context, object? request)
@@ -147,19 +192,27 @@ internal sealed class IndustryHandler(IPilotIndustry industry, CargoContainerHan
         long station = Number(values, "facilityID");
         var output = CheckLocation(context, values, "outputLocation", activity);
         var blueprint = industry.Blueprint(context.Pilot.PilotId, Number(values, "blueprintID"));
-        // Build 3662168 AttachSessionToJob includes the pilot's corporation even for personal jobs.
-        // Personal ownership and payment are enforced by the hangar and wallet checks.
+        // AttachSessionToJob sends the pilot's corporation for both personal and corporation jobs.
+        // The blueprint owner identifies the job owner.
         var corporation = values.GetValueOrDefault("corporationID");
+        long owner = blueprint.Item.OwnerId;
         if (
             Number(values, "characterID") != context.Pilot.PilotId
             || !IndustryDefinitions.Activities.Contains(activity)
             || corporation is not null && !Equals(corporation, (long)context.Pilot.CorpId)
             || values.GetValueOrDefault("account") is not object?[] { Length: 2 } account
-            || !Equals(account[0], context.Pilot.PilotId)
-            || !Equals(account[1], (long)WalletAccountKey.Cash)
+            || !Equals(account[0], owner)
+            || account[1] is not long key
+            || input.OwnerId != owner
+            || output.OwnerId != owner
+            || (
+                owner == context.Pilot.PilotId
+                    ? key != (long)WalletAccountKey.Cash
+                    : owner != context.Pilot.CorpId || key is < CorporationWalletRules.MasterKey or > CorporationWalletRules.LastKey
+            )
         )
         {
-            throw new InvalidDataException("Use personal industry with the current installation quote.");
+            throw new InvalidDataException("Use the blueprint owner's account and storage with the current installation quote.");
         }
         var materials = values.GetValueOrDefault("materials") switch
         {
@@ -214,18 +267,33 @@ internal sealed class IndustryHandler(IPilotIndustry industry, CargoContainerHan
                 licensedRuns,
                 input,
                 output,
-                containers?.Access(context, blueprint.Item.LocationId)
+                containers?.Access(context, blueprint.Item.LocationId),
+                owner == context.Pilot.PilotId ? null : new((int)owner, (int)key)
             )
         );
         Notify(context, result);
         return result.Job.Id;
     }
 
-    private static void Notify(PilotCallContext context, IndustryResult result)
+    private void Notify(PilotCallContext context, IndustryResult result)
     {
         if (result.BalanceCents is long balance)
         {
-            context.Notifications.Add(new AccountBalanceChanged(context.Pilot.PilotId, balance / 100d));
+            if (result.CorporationAccount is { } account)
+            {
+                if (corporationWallet is not null)
+                {
+                    corporationWallet.Notify(context, account.CorporationId, account.Key, balance);
+                }
+                else
+                {
+                    context.Notifications.Add(new CorporationBalanceChanged(account.CorporationId, account.Key, balance));
+                }
+            }
+            else
+            {
+                context.Notifications.Add(new AccountBalanceChanged(context.Pilot.PilotId, balance / 100d));
+            }
         }
         foreach (var change in result.Changes)
         {
@@ -233,7 +301,7 @@ internal sealed class IndustryHandler(IPilotIndustry industry, CargoContainerHan
         }
         var job = result.Job;
         context.Notifications.Add(new IndustryJobChanged(job));
-        InventoryChangesWire.NotifyBlueprintsUpdated(context, job.PilotId);
+        InventoryChangesWire.NotifyBlueprintsUpdated(context, job.OwnerId);
     }
 
     private static IReadOnlyList<IndustryDelivery> DeliveryBatch(object? value)
@@ -293,6 +361,10 @@ internal sealed class IndustryHandler(IPilotIndustry industry, CargoContainerHan
         try
         {
             long pilotId = context.Pilot.PilotId;
+            if (service == "facilityManager" && method is "GetFacilities" or "GetFacilitiesByID" or "GetFacility")
+            {
+                _facilityRevision ??= industry.FacilityRevision();
+            }
             if (standing)
             {
                 industry.CheckAccess(pilotId, context.Pilot.DockedLocationId);
@@ -304,8 +376,10 @@ internal sealed class IndustryHandler(IPilotIndustry industry, CargoContainerHan
                     return new BlueprintLimits(BlueprintResultLimit);
                 case ("blueprintManager", "GetBlueprintData") when args is [long item]:
                     return Blueprint(industry.Blueprint(pilotId, item));
-                case ("blueprintManager", "GetBlueprintDataByOwner") when args is [long owner, null or long] && owner == pilotId:
-                    var blueprints = industry.Blueprints(pilotId, args[1] is long facility ? facility : null);
+                case ("blueprintManager", "GetBlueprintDataByOwner")
+                    when args is [long owner, null or long] && (owner == pilotId || owner == context.Pilot.CorpId):
+                    ObserveOwner(pilotId, owner);
+                    var blueprints = industry.Blueprints(pilotId, args[1] is long facility ? facility : null, owner);
                     return new BlueprintOwnerReply(blueprints, BlueprintResultLimit);
                 case ("facilityManager", "GetFacilities") when args.Length == 0:
                     var categories = industry.ScienceProductCategories();
@@ -339,21 +413,24 @@ internal sealed class IndustryHandler(IPilotIndustry industry, CargoContainerHan
                             .Select(f => new IndustryFacilityReply(f, industry.ProductTypes(f.Id), selectedCategories))
                             .ToArray()
                     );
-                case ("facilityManager", "GetFacilityLocations") when args is [long station, long owner] && owner == pilotId:
+                case ("facilityManager", "GetFacilityLocations")
+                    when args is [long station, long owner] && (owner == pilotId || owner == context.Pilot.CorpId):
                     return new BlueList<IndustryInventoryLocationReply>(
-                        industry.Locations(pilotId, station).Select(location => new IndustryInventoryLocationReply(location)).ToArray()
+                        industry
+                            .Locations(pilotId, station, ownerId: owner)
+                            .Select(location => new IndustryInventoryLocationReply(location))
+                            .ToArray()
                     );
                 case ("facilityManager", "GetMaxActivityModifiers") when args.Length == 0:
-                    return new BlueMap<IndustryActivity, double>(IndustryDefinitions.Activities.ToDictionary(a => a, _ => 1d));
-                case ("industryManager", "GetJobsByOwner") when args is [long owner, var completed] && owner == pilotId:
-                    return new BlueList<IndustryJobReply>(industry.Jobs(pilotId, IsTrue(completed)).Select(Job).ToArray());
+                    return new BlueMap<IndustryActivity, double>(industry.MaximumCostIndices());
+                case ("industryManager", "GetJobsByOwner")
+                    when args is [long owner, var completed] && (owner == pilotId || owner == context.Pilot.CorpId):
+                    ObserveOwner(pilotId, owner);
+                    return new BlueList<IndustryJobReply>(industry.Jobs(pilotId, IsTrue(completed), owner).Select(Job).ToArray());
                 case ("industryManager", "GetJob") when args is [long job]:
                     return Job(industry.Job(pilotId, job));
                 case ("industryManager", "GetJobCounts") when args is [long owner] && owner == pilotId:
-                    var jobs = industry.Jobs(pilotId, false);
-                    return new BlueMap<IndustryActivity, int>(
-                        IndustryDefinitions.Activities.ToDictionary(a => a, a => jobs.Count(j => j.Activity == a))
-                    );
+                    return new BlueMap<IndustryActivity, int>(industry.JobCounts(pilotId));
                 case ("industryManager", "InstallJob") when args is [var request]:
                     return Install(context, request);
                 case ("industryManager", "CompleteManyJobs"):

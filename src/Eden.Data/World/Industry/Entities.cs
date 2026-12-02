@@ -31,6 +31,9 @@ public sealed class IndustryJob
     public long BlueprintId { get; set; }
     public int BlueprintTypeId { get; set; }
     public long StationId { get; set; }
+    public int? CorporationId { get; set; }
+    public long? BlueprintLocationId { get; set; }
+    public int? BlueprintLocationFlagId { get; set; }
     public int? OutputCorporationId { get; set; }
     public long? OutputLocationId { get; set; }
     public int OutputFlagId { get; set; } = (int)InventoryFlag.Hangar;
@@ -44,6 +47,7 @@ public sealed class IndustryJob
     public long DurationSeconds { get; set; }
     public IndustryJobStatus Status { get; set; }
     public long? CompletedAt { get; set; }
+    public long? CompletedBy { get; set; }
     public string MaterialsJson { get; set; } = "{}";
     public long CostCents { get; set; }
 }

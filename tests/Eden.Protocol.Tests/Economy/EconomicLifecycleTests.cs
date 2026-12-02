@@ -290,7 +290,8 @@ public sealed class EconomicLifecycleTests
             p => p.Kind == WalletEntryType.Manufacturing
         );
         var facility = f.Industry.Facility(Pilot, Station);
-        Assert.Equal(0.01d, facility.CostIndex);
+        // This is the only manufacturing system with a committed start in the test world.
+        Assert.Equal(1d, facility.CostIndex);
         Assert.Equal((double)EconomicRules.NpcFacilityTax, facility.Tax);
     }
 

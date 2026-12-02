@@ -11,6 +11,7 @@ using Eden.Data.World.Skills;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Configuration;
 using Eden.Gameplay.Dogma;
+using Eden.Gameplay.Industry;
 using Eden.Gameplay.Inventory;
 using Eden.World.Fittings;
 using Eden.World.Market;
@@ -80,6 +81,7 @@ internal abstract class WorldAction
     internal virtual long FittingTime => LiveWorld.Find(WorldPath)?.SimulationTime ?? DateTime.UtcNow.ToFileTimeUtc();
     internal abstract long ActiveTicks { get; }
     internal abstract long NextExpiry { get; }
+    internal abstract decimal IndustryCostIndex(int system, IndustryActivity activity, long now, decimal minimum);
 
     internal virtual long MailHead(long pilot) => Filter<SavedMailChange>(c => c.PilotId == pilot).Max(c => (long?)c.Id) ?? 0;
 

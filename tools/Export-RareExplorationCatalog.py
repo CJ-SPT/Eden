@@ -1,6 +1,7 @@
 """Export build 3662168 rare exploration identities and reward inputs for tests."""
 import argparse
 import json
+import re
 import sqlite3
 from pathlib import Path
 
@@ -11,12 +12,15 @@ LABS = (2552, 2559, 2561, 2563)
 AEGIS = 9062
 DEPOTS_AND_CONTROLS = (34299, 34300, 34301, 34305, 34315, 34375, 34378, 34385, 34406)
 DEFENDERS = (3749, 18086, 18564, 57582, 57584)
-REWARDS = (21815, 25544, 25596, 30744, 30745, 30746, 30747, 57450, 60750, 60751, 60752, 60753)
-BLUEPRINTS = (*range(34273, 34296, 2), *range(28263, 28310, 2), 25309, 25508, 25509, 25510)
+REWARDS = (21815, 25544, 25596, 30744, 30745, 30746, 30747, 57450, 57452, 60750, 60751, 60752, 60753)
+CHEMICAL_LOOT = Path(__file__).resolve().parents[1] / 'src/Eden.Gameplay/Exploration/ChemicalLabLootRules.cs'
 
 
 def export(db, output):
     records = {}
+    chemical_pairs = re.findall(r'new\((\d+), (\d+)\)', CHEMICAL_LOOT.read_text(encoding='utf-8'))
+    chemical_types = tuple(int(item) for pair in chemical_pairs for item in pair)
+    blueprints = (*range(34273, 34296, 2), *range(28263, 28310, 2), 43913, 43914, *chemical_types)
 
     def read(dataset, key):
         stored_key = json.dumps(str(key)) if dataset == 'client/blueprints' else str(key)
@@ -30,7 +34,7 @@ def export(db, output):
 
     if read('sde/_sde', '"sde"')['buildNumber'] != BUILD:
         raise ValueError('Expected build 3662168')
-    needed = set(DEPOTS_AND_CONTROLS + DEFENDERS + REWARDS + BLUEPRINTS + (57560, 57561))
+    needed = set(DEPOTS_AND_CONTROLS + DEFENDERS + REWARDS + blueprints + (57560, 57561))
     for dungeon_id in CACHES + DRONE_SITES + LABS + (AEGIS,):
         source = read('client/dungeons', dungeon_id)
         add('client/localization_fsd_en-us', source['dungeonNameID'])
@@ -44,7 +48,7 @@ def export(db, output):
         records['client/dungeons', dungeon_id] = identity
     add('client/factions', 500025)
     add('client/factions', 500027)
-    for item in BLUEPRINTS:
+    for item in blueprints:
         add('client/blueprints', item)
 
     types = []

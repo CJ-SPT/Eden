@@ -574,6 +574,11 @@ Personal item-exchange contracts support public offers and assignments to local 
 
 ## Mining, industry and economy
 
+Corporation Factory Managers can install jobs from office hangars with an authorized wallet division and manage jobs for
+the corporation. Upwell hulls and rigs contribute activity- and product-specific industry and reprocessing bonuses. The
+facility list, Star Map and installation fees use activity-specific system rates.
+[Corporation job and facility rules](protocol/industry.md#corporation-jobs-facility-pricing-and-production-inputs)
+
 Deep-core mining of Mercoxit can release a temporary pollution cloud. Nearby ships and deployed drones take periodic
 damage, and Deep Core Mining reduces the chance of a cloud forming.
 [Mercoxit mining pollution clouds](protocol/industry.md#mercoxit-mining-pollution-clouds)

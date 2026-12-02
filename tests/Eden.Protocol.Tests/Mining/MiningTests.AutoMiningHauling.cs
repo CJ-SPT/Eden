@@ -66,7 +66,12 @@ public sealed partial class MiningTests
             Assert.False(f.Context.Flight.PreparingWarp);
             await f.Calls.ProcessAsync(PilotServicesTests.Request("beyonce", "MachoBindObject", [(long)f.Context.Pilot.SystemId, null]));
             await f.WaitFor(() => f.Mining.IsActive(f.Module));
-            Assert.InRange(f.Context.Pilot.Position!.DistanceTo(f.Origin), 0, 2500);
+            // The sampled landing variance is relative to the nominal endpoint, one hull radius from the saved origin.
+            Assert.InRange(
+                f.Context.Pilot.Position!.DistanceTo(f.Origin),
+                0,
+                WarpCourse.LandingVariance + f.Context.Pilot.Flight.ShipRadius
+            );
             Assert.True(f.Status().Running);
         }
 

@@ -3561,12 +3561,67 @@
       "attributes": []
     },
     {
+      "id": 28361,
+      "name": "Drone Synaptic Relay Wiring",
+      "groupId": 886,
+      "groupName": "Rogue Drone Components",
+      "categoryId": 4,
+      "mass": 0.5,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": []
+    },
+    {
       "id": 28362,
       "name": "Drone Capillary Fluid",
       "groupId": 886,
       "groupName": "Rogue Drone Components",
       "categoryId": 4,
       "mass": 1.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": []
+    },
+    {
+      "id": 28363,
+      "name": "Drone Cerebral Fragment",
+      "groupId": 886,
+      "groupName": "Rogue Drone Components",
+      "categoryId": 4,
+      "mass": 1.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": []
+    },
+    {
+      "id": 28364,
+      "name": "Drone Tactical Limb",
+      "groupId": 886,
+      "groupName": "Rogue Drone Components",
+      "categoryId": 4,
+      "mass": 2.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": []
+    },
+    {
+      "id": 28365,
+      "name": "Drone Epidermal Shielding Chunk",
+      "groupId": 886,
+      "groupName": "Rogue Drone Components",
+      "categoryId": 4,
+      "mass": 5.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": []
+    },
+    {
+      "id": 28366,
+      "name": "Drone Coronary Unit",
+      "groupId": 886,
+      "groupName": "Rogue Drone Components",
+      "categoryId": 4,
+      "mass": 2.0,
       "radius": 1.0,
       "capacity": 0.0,
       "attributes": []
@@ -19065,6 +19120,17 @@
           "value": 2.0
         }
       ]
+    },
+    {
+      "id": 34575,
+      "name": "Antikythera Element",
+      "groupId": 1314,
+      "groupName": "Unknown Components",
+      "categoryId": 17,
+      "mass": 1.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": []
     },
     {
       "id": 35645,
@@ -119300,6 +119366,25 @@
     },
     {
       "dataset": "client/types",
+      "key": 28361,
+      "data": {
+        "descriptionID": 91943,
+        "typeID": 28361,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 101942,
+        "iconID": 3333,
+        "published": 1,
+        "marketGroupID": 1906,
+        "volume": 0.01,
+        "mass": 0.5,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 886
+      }
+    },
+    {
+      "dataset": "client/types",
       "key": 28362,
       "data": {
         "descriptionID": 94018,
@@ -119312,6 +119397,82 @@
         "marketGroupID": 1906,
         "volume": 0.02,
         "mass": 1.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 886
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 28363,
+      "data": {
+        "descriptionID": 91940,
+        "typeID": 28363,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 101939,
+        "iconID": 3335,
+        "published": 1,
+        "marketGroupID": 1906,
+        "volume": 0.03,
+        "mass": 1.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 886
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 28364,
+      "data": {
+        "descriptionID": 91944,
+        "typeID": 28364,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 101943,
+        "iconID": 3336,
+        "published": 1,
+        "marketGroupID": 1906,
+        "volume": 0.07,
+        "mass": 2.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 886
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 28365,
+      "data": {
+        "descriptionID": 91942,
+        "typeID": 28365,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 101941,
+        "iconID": 3337,
+        "published": 1,
+        "marketGroupID": 1906,
+        "volume": 0.1,
+        "mass": 5.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 886
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 28366,
+      "data": {
+        "descriptionID": 91941,
+        "typeID": 28366,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 101940,
+        "iconID": 3338,
+        "published": 1,
+        "marketGroupID": 1906,
+        "volume": 0.08,
+        "mass": 2.0,
         "basePrice": 0.0,
         "portionSize": 1,
         "groupID": 886
@@ -122544,6 +122705,26 @@
         "basePrice": 0.0,
         "portionSize": 1,
         "groupID": 997
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 34575,
+      "data": {
+        "descriptionID": 305269,
+        "typeID": 34575,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 64,
+        "typeNameID": 305268,
+        "iconID": 21408,
+        "published": 1,
+        "marketGroupID": 2013,
+        "volume": 0.1,
+        "mass": 1.0,
+        "basePrice": 5000000.0,
+        "portionSize": 1,
+        "groupID": 1314
       }
     },
     {

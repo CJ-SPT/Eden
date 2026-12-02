@@ -44,7 +44,11 @@ public sealed class MiningSkillPointRewardTests
     [Fact]
     public void EveryImplementedIceAndGasDepositHasAPositiveReferenceValue()
     {
-        var resources = MiningSiteCatalog.Sites.SelectMany(s => s.Deposits).Select(d => d.TypeId).Distinct().ToArray();
+        var resources = MiningSiteCatalog
+            .Sites.SelectMany(s => s.Deposits)
+            .Select(d => PhasedMiningRules.HarvestedType(d.TypeId))
+            .Distinct()
+            .ToArray();
         Assert.NotEmpty(resources);
         foreach (int resource in resources)
         {

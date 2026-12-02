@@ -75,17 +75,19 @@ public sealed partial class HackingWorldTests
         var caches = site.Objects.Where(c => GhostSiteRules.IsCache(c.TypeId) && !GhostSiteRules.IsBonusCache(c.TypeId)).ToArray();
         var first = caches[0];
         f.Db.Store.SetPosition(f.ShipId, first.Position, system);
+        int expectedBlueprint;
         using (WorldDbContext world = new(f.Db.Path))
         {
             var row = world.Set<SavedHackingContainer>().Find(first.Id)!;
             row.LootSeed = Enumerable.Range(0, 100).First(seed => GhostSiteRules.Blueprint(seed, 0, first.TypeId).HasValue);
+            expectedBlueprint = GhostSiteRules.Blueprint(row.LootSeed, 0, first.TypeId)!.Value;
             world.SaveChanges();
         }
         var contact = store.Begin(f.PilotId, module, first.Id, new HashSet<long> { first.Id }, f.Clock.Now);
         Finish(store, f);
         var rewards = Reopen(f).Read(f.PilotId, first.Id, f.Clock.Now).Items;
         Assert.Contains(rewards, i => i.TypeId == 33577);
-        var blueprint = Assert.Single(rewards, i => i.TypeId is 33556 or 33562);
+        var blueprint = Assert.Single(rewards, i => i.TypeId == expectedBlueprint);
         Assert.True(blueprint.Singleton);
         using (WorldDbContext world = new(f.Db.Path))
         {

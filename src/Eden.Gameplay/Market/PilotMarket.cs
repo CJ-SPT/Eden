@@ -203,6 +203,8 @@ public enum WalletEntryType
     ReleaseOfImpoundedProperty = 41,
     Insurance = 19,
     Manufacturing = 56,
+    IndustryFacilityTax = 120,
+    Reaction = 135,
     PlanetaryImportTax = 96,
     PlanetaryExportTax = 97,
     PlanetaryConstruction = 98,

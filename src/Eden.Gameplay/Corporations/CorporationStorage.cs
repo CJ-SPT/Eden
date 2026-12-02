@@ -92,6 +92,7 @@ public static class CorporationStorageRules
     public const int MarketDeliveriesFlag = 62;
     public const int MaximumBatch = 1000;
     public const long FirstOfficeId = 66000000;
+    public const int OfficeTypeId = 27;
     public const long LastOfficeId = 67999999;
 
     // Explicit Eden fallback policy: the catalog does not contain the live station rental quote.

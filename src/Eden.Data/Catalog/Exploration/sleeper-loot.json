@@ -542,6 +542,10 @@
       "source": "https://evewh.ru/sleepers/100/",
       "drops": [
         {
+          "typeId": 34575,
+          "quantity": 1
+        },
+        {
           "typeId": 30746,
           "quantity": 36
         },
