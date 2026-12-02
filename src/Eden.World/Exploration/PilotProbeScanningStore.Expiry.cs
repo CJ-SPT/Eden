@@ -8,7 +8,7 @@ namespace Eden.World.Exploration;
 
 internal sealed partial class PilotProbeScanningStore
 {
-    private const int ProbeExpiriesPerTick = 256;
+    private const int ProbeDeadlinesPerTick = 256;
 
     void IProbeExpiryTicks.Advance()
     {
@@ -18,7 +18,7 @@ internal sealed partial class PilotProbeScanningStore
         }
 
         long now = (clock ?? TimeProvider.System).GetUtcNow().UtcDateTime.ToFileTimeUtc();
-        var due = live.Economy.DueProbeExpiries(now, ProbeExpiriesPerTick);
+        var due = live.Economy.DueProbes(now, ProbeDeadlinesPerTick);
         foreach (var (pilotId, systemId) in due.Select(probe => (probe.PilotId, probe.SystemId)).Distinct())
         {
             SettleDue(pilotId, systemId, now);
@@ -27,7 +27,7 @@ internal sealed partial class PilotProbeScanningStore
 
     public void SettleDue(long pilotId, int systemId, long now)
     {
-        if (LiveWorld.Find(database.Path) is not { } live || !live.Economy.MayHaveDueProbeExpiries(now))
+        if (LiveWorld.Find(database.Path) is not { } live || !live.Economy.MayHaveDueProbes(now))
         {
             return;
         }
@@ -46,8 +46,41 @@ internal sealed partial class PilotProbeScanningStore
     {
         if (world is EconomyTransaction resident)
         {
+            SettleReturns(resident, catalog, pilotId, systemId, now);
             SettleExpired(resident, catalog, pilotId, systemId, now);
         }
+    }
+
+    private static void SettleReturns(EconomyTransaction world, CatalogDbContext catalog, long pilotId, int systemId, long now)
+    {
+        var due = world
+            .Filter<SavedScanProbe>(probe =>
+                probe.PilotId == pilotId && probe.SystemId == systemId && probe.ReturnAt <= now && probe.ReturnAt < probe.ExpiresAt
+            )
+            .OrderBy(probe => probe.ReturnAt)
+            .ThenBy(probe => probe.Id)
+            .ToArray();
+        if (due.Length == 0)
+        {
+            return;
+        }
+        var pilot = world.Pilots.Find(pilotId);
+        var recovered =
+            pilot is { ActiveShip.Position: not null } && SystemId(pilot, catalog) == systemId
+                ? RecoverFitting(
+                    world,
+                    catalog,
+                    pilotId,
+                    pilot.ActiveShipId,
+                    due.Where(probe => Transit(probe)?.ReturnShipId == pilot.ActiveShipId).ToArray()
+                )
+                : [];
+        foreach (var probe in due.Except(recovered))
+        {
+            probe.ReturnAt = null;
+            probe.TransitJson = null;
+        }
+        world.RemoveRange(recovered);
     }
 
     private static void SettleExpired(EconomyTransaction world, CatalogDbContext catalog, long pilotId, int systemId, long now)
@@ -70,7 +103,9 @@ internal sealed partial class PilotProbeScanningStore
             && catalog.RequireItem(pilot.ActiveShip.TypeId).GroupId != CapsuleGroup
         )
         {
-            var eligible = expired.Where(probe => !probe.Inactive && probe.ExpiresAt > present.EnteredSystemAt).ToArray();
+            var eligible = expired
+                .Where(probe => probe.ReturnAt is null && !probe.Inactive && probe.ExpiresAt > present.EnteredSystemAt)
+                .ToArray();
             RecoverFitting(world, catalog, pilotId, pilot.ActiveShipId, eligible);
         }
         world.RemoveRange(expired);

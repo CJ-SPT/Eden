@@ -154,6 +154,10 @@ internal sealed partial class PirateExplorationStore
             throw new InvalidDataException("Only opposing militia pilots may access this Operation Center.");
         }
         var profile = Definition(catalog, site);
+        if (!Unlocked(world, site, profile.Containers[container.Index]))
+        {
+            throw new InvalidDataException("Unlock the associated exploration control before accessing this container.");
+        }
         var body = Object(catalog, site, container, profile: profile);
         if (
             site.Kind == (int)ExplorationKind.Ghost
@@ -341,7 +345,16 @@ internal sealed partial class PirateExplorationStore
                 access.Container.OwnerId = pilotId;
                 if (access.Site is { } site)
                 {
-                    GrantLoot(world, catalog, access.Container, Definition(catalog, site), pilotId);
+                    var profile = Definition(catalog, site);
+                    var definition = profile.Containers[access.Container.Index];
+                    if (definition.Control == ExplorationControl.None)
+                    {
+                        GrantLoot(world, catalog, access.Container, profile, pilotId);
+                    }
+                    else
+                    {
+                        CompleteRareControl(site, access.Container, definition, now);
+                    }
                     if (site.SovereigntySlot == MilitiaOperationSlot && site.ResponseAt is null)
                     {
                         site.ResponseAt = now + OperationResponse.Ticks;

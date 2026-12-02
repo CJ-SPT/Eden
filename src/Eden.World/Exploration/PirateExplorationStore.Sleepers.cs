@@ -11,7 +11,7 @@ internal sealed partial class PirateExplorationStore
     private TransactionParticipants ExplorationParticipants(WorldAction world, int system, long now)
     {
         var participants = GhostParticipants(world, system, now);
-        if (world is not EconomyTransaction || !WormholeRules.IsWormholeSystem(system))
+        if (world is not EconomyTransaction)
         {
             return participants;
         }
@@ -29,7 +29,7 @@ internal sealed partial class PirateExplorationStore
             : new(participants.Systems, participants.Pilots.Concat(pilots), participants.Ships, participants.Resources);
     }
 
-    private void RecoverSleeperHacks(
+    private void RecoverExplorationHacks(
         WorldAction world,
         CatalogDbContext catalog,
         SavedExplorationSite site,

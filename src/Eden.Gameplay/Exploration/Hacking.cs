@@ -36,6 +36,7 @@ public enum HackingSubsystem
     Firewall = 101,
     Suppressor = 102,
     Restoration = 103,
+    Disruptor = 104,
 }
 
 public enum HackingOutcome
@@ -66,7 +67,8 @@ public sealed record HackingTile(
     bool Hidden = true,
     bool Blocked = false,
     int VectorTurns = 0,
-    bool CacheDefense = false
+    bool CacheDefense = false,
+    HackingSubsystem CacheContents = HackingSubsystem.None
 );
 
 public sealed record HackingUtility(
@@ -84,7 +86,9 @@ public sealed record HackingBoard(
     int BaseStrength,
     int Strength,
     HackingOutcome Outcome = HackingOutcome.Running,
-    int Turn = 0
+    int Turn = 0,
+    int Seed = 0,
+    int Difficulty = 0
 );
 
 public sealed record AnalyzerModule(
@@ -131,7 +135,7 @@ public interface IPilotHacking
     IReadOnlyList<InventoryChange> Take(long pilotId, long shipId, InventoryMoveRequest request, long now);
 }
 
-public static class HackingRules
+public static partial class HackingRules
 {
     public const int AnalyzerGroup = 538;
     public const int ContainerGroup = 1207;
@@ -139,8 +143,6 @@ public static class HackingRules
     public const int ArchaeologySkill = 13278;
     public const int MaximumFailures = 2;
     public const int MaximumSlots = 3;
-    public const int Width = 8;
-    public const int Height = 8;
     public const int UtilityDuration = 3;
     public const int RepairPerTurn = 5;
     public const int VectorDamage = 20;
@@ -177,72 +179,17 @@ public static class HackingRules
         {
             throw new InvalidDataException("Invalid hacking profile.");
         }
-        Random random = new(seed);
-        List<HackingTile> tiles = [];
-        int core = random.Next(Height) * Width + Width - 1;
-        for (int y = 0; y < Height; y++)
-        {
-            for (int x = 0; x < Width; x++)
-            {
-                int id = y * Width + x;
-                HackingNode type = HackingNode.Segment;
-                HackingSubsystem subtype = HackingSubsystem.None;
-                int hp = 0;
-                int attack = 0;
-                int roll = random.Next(100);
-                if (id == core)
-                {
-                    type = HackingNode.Core;
-                    subtype =
-                        difficulty < 3 ? HackingSubsystem.LowCore
-                        : difficulty == 3 ? HackingSubsystem.MediumCore
-                        : HackingSubsystem.HighCore;
-                    hp = training ? 20 : 50 + difficulty * 10;
-                    attack = training ? 5 : 10;
-                }
-                else if (!training && x != 0 && roll < 12 + difficulty * 2)
-                {
-                    type = HackingNode.Defense;
-                    subtype = (HackingSubsystem)(
-                        100
-                        + random.Next(
-                            difficulty >= 4 ? 4
-                            : difficulty == 3 ? 2
-                            : 2
-                        )
-                    );
-                    if (difficulty == 3 && random.Next(3) == 0)
-                    {
-                        subtype = HackingSubsystem.Restoration;
-                    }
-                    hp = subtype == HackingSubsystem.Antivirus ? 30 + difficulty * 5 : 40 + difficulty * 10;
-                    attack = subtype == HackingSubsystem.Antivirus ? 30 : 20;
-                }
-                else if (training ? x == 1 && y == 0 : x != 0 && roll < 28 + difficulty * 2)
-                {
-                    type = HackingNode.UtilityTile;
-                    subtype = (HackingSubsystem)random.Next(4);
-                }
-                else if (!training && x != 0 && roll < 33 + difficulty * 2)
-                {
-                    type = HackingNode.Cache;
-                }
-                tiles.Add(
-                    new(
-                        id + 2,
-                        new(x, y),
-                        type,
-                        subtype,
-                        hp,
-                        attack,
-                        id != 0,
-                        CacheDefense: !training && type == HackingNode.Cache && random.Next(2) == 0
-                    )
-                );
-            }
-        }
+        var tiles = GenerateTiles(new(seed), difficulty, training);
         return Refresh(
-            new(tiles.ToArray(), Enumerable.Range(0, slots).Select(i => new HackingUtility(i)).ToArray(), coherence, strength, strength)
+            new(
+                tiles,
+                Enumerable.Range(0, slots).Select(i => new HackingUtility(i)).ToArray(),
+                coherence,
+                strength,
+                strength,
+                Seed: seed,
+                Difficulty: difficulty
+            )
         );
     }
 
@@ -310,14 +257,27 @@ public static class HackingRules
             }
             else if (tile.Type == HackingNode.Cache)
             {
-                bool defense = tile.CacheDefense;
-                tiles[index] = tile with
+                var contents = tile.CacheContents;
+                if (contents == HackingSubsystem.None)
                 {
-                    Type = defense ? HackingNode.Defense : HackingNode.UtilityTile,
-                    Subtype = defense ? HackingSubsystem.Antivirus : HackingSubsystem.KernelRot,
-                    Coherence = defense ? 40 : 0,
-                    Strength = defense ? 20 : 0,
-                };
+                    // Saved boards from before profiled caches only recorded whether they contained an antivirus.
+                    contents = tile.CacheDefense ? HackingSubsystem.Antivirus : HackingSubsystem.KernelRot;
+                    tile = tile with { Coherence = tile.CacheDefense ? 40 : 0, Strength = tile.CacheDefense ? 20 : 0 };
+                }
+                tiles[index] =
+                    contents >= HackingSubsystem.Antivirus
+                        ? tile.CacheContents == HackingSubsystem.None
+                            ? tile with
+                            {
+                                Type = HackingNode.Defense,
+                                Subtype = contents,
+                            }
+                            : Defense(tile, contents, previous.Difficulty)
+                        : tile with
+                        {
+                            Type = HackingNode.UtilityTile,
+                            Subtype = contents,
+                        };
             }
             else
             {
@@ -326,6 +286,10 @@ public static class HackingRules
         }
         else
         {
+            if (tiles.Any(tile => !tile.Hidden && tile.Subtype == HackingSubsystem.Disruptor && tile.Coherence > 0))
+            {
+                throw new InvalidDataException("Disable the disruptor before activating a utility.");
+            }
             if (
                 action.Slot < 0
                 || action.Slot >= inventory.Length
@@ -420,14 +384,18 @@ public static class HackingRules
         bool won = tiles.Any(t => t.Type == HackingNode.Core && t.Coherence == 0);
         if (!won && coherence > 0)
         {
+            Random random = new(unchecked(previous.Seed * 397 + previous.Turn));
             foreach (var restorer in tiles.Where(t => !t.Hidden && t.Subtype == HackingSubsystem.Restoration && t.Coherence > 0))
             {
-                int target = Array.FindIndex(
-                    tiles,
-                    t => !t.Hidden && t.Type == HackingNode.Defense && t.Id != restorer.Id && t.Coherence > 0
-                );
-                if (target >= 0)
+                var targets = Enumerable
+                    .Range(0, tiles.Length)
+                    .Where(i =>
+                        !tiles[i].Hidden && tiles[i].Type == HackingNode.Defense && tiles[i].Id != restorer.Id && tiles[i].Coherence > 0
+                    )
+                    .ToArray();
+                if (targets.Length > 0)
                 {
+                    int target = targets[random.Next(targets.Length)];
                     tiles[target] = tiles[target] with { Coherence = tiles[target].Coherence + RestorationAmount };
                 }
             }
@@ -458,7 +426,7 @@ public static class HackingRules
         for (int distance = 1; distance <= MaximumDistanceHint; distance++)
         {
             var next = board.Tiles.Where(t => !visited.Contains(t.Coordinate) && frontier.Any(p => Neighbors(p, t.Coordinate))).ToArray();
-            if (next.Any(t => t.Type is HackingNode.Core or HackingNode.UtilityTile))
+            if (next.Any(t => t.Hidden && t.Type is HackingNode.Core or HackingNode.UtilityTile or HackingNode.Cache))
             {
                 return distance;
             }

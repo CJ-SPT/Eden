@@ -26,7 +26,7 @@ using Fixture = Eden.Protocol.Tests.Persistence.PassiveFittingTests.Fixture;
 
 namespace Eden.Protocol.Tests.Exploration;
 
-public sealed class HackingWorldTests
+public sealed partial class HackingWorldTests
 {
     private static IReadOnlyList<HackingCoordinate>? PathToCore(HackingBoard board)
     {

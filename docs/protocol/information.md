@@ -2,6 +2,58 @@
 
 [Documentation index](../README.md) / [Protocol index](../protocol.md)
 
+## Probe travel, hacking boards, and rare exploration
+
+### Probe travel and recall
+
+The selected probe formation starts analysis when its last probe reaches its destination. Fitted analysis time starts
+at that point. The probe scanner receives the pinned warp and state events followed by the scan countdown and result.
+Directional scan samples the probes' current position along their routes. An unchanged placement has zero travel time.
+Eden uses 8 AU/s with a travel window of 1–15 seconds for a nonzero leg and whole-millisecond wire timing.
+
+A manual recall accepts the probe IDs and sends distant probes toward the requesting ship's position. The return checks
+the requested ship, system, and available cargo at arrival. If the ship has gone or cargo has filled, the probe becomes
+available at the arrival point until its normal expiry. Probes that reach expiry first are lost. The original docking,
+system-jump, and flight-time expiry recovery rules still cover active probes. Save version **269** adds nullable transit
+and return data. Earlier parked probes and pending analyses retain their saved positions and deadlines. The resident
+deadline index schedules return and expiry, and the checkpoint captures the routes with the analysis.
+
+### Hacking profiles
+
+The six board profiles vary the connected hex layout, core strength, defender count, and utility and cache density.
+Caches can contain tier-appropriate defenses or any of the four utilities. Restoration selects another revealed
+defense from the board seed and turn. The hardest profile adds the pinned disruptor subtype **104**, which blocks new
+utility activations until defeated. Training boards retain the simpler layout. Ghost Site boards send the data style
+in `OnHackingTurnComplete`. The client reserves style **2** for multicore. Alternate subtype constants without a pinned
+board or icon remain prototype/client-only evidence. Eden supplies the board distributions, disruptor rule and timing.
+
+### Rare exploration sites
+
+| Hosted family | Pinned identities | Eden encounter rules |
+| --- | ---: | --- |
+| Sleeper Caches | 3 | A data control opens the recovery area, another disables timed environmental damage, and the higher tiers add a separate archive control. Relic depots can yield Sleeper data items and one-run Polarized blueprints. |
+| Abandoned Research Complexes | 12 | Nullsec drone-region data sites raise a timed drone response on failure. Repeat attempts can recover drone materials and `'Integrated'` or `'Augmented'` drone blueprint copies. |
+| Chemical Labs | 4 | Lowsec faction labs can release a delayed thermal pulse on failure. The data containers hold corresponding booster blueprint copies and may hold the harvesting skillbook. |
+| AEGIS Capital Ship Security Facility | 1 | A lowsec data control unlocks the vault. A failed hack can summon AEGIS responders. Loot includes an Electro-Neural Signaller and security records. |
+
+Known-space placement rotates daily and weights the three Sleeper Cache tiers by security. Container progression,
+defender and damage deadlines, and cargo rights live under the existing site owner. Locked compartments are absent from
+scene and inventory reads. The scan route, targeting and analyzer entry points, cargo preview, and loot transfer are the
+same ones used by other exploration sites. Eden authors the room arrangements, hazard and response schedules, and
+seeded reward weights. The separate AEGIS transfer and forge combat escalation, Pochven nursery encounters, Drifter
+campaign sites, and wormhole escalation content belong to their encounter or campaign categories.
+
+The pinned client evidence is `scanSvc.py:256,283–305`, `probescanning/const.py:9–14`,
+`probeTracker.py:139–141,230–235,315–319`, and `hackingConstants.py:6–8,45–58`. `hackingUIConst.py:55–62`
+maps the renderable defenses and core icons. The catalog extractor reads identities, analyzer attributes, rewards and
+defender data for build **3662168**. EVE.js `probeSceneRuntime.js` (`80545f9b9022`) and `hackingBoardEngine.js`
+(`09646b00ac9b`) supplied comparison points for scene motion and board profiles.
+[Catalog fixture exporter](../../tools/Export-RareExplorationCatalog.py) ·
+[CCP Sleeper Cache design](https://www.eveonline.com/news/view/new-exploration-sites-new-modules) ·
+[CCP New Dawn exploration](https://www.eveonline.com/news/view/patch-notes-version-19-10-2021-11-09-1)
+
+[Scope and validation](../feature-audit-3662168.md#scanning-hacking-and-exploration-update-december-2-2026)
+
 ## Scanner probe recovery at flight-time expiry
 
 When a core or combat scanner probe reaches its catalog flight-time limit, Eden returns it to the active ship's Cargo Hold
@@ -931,7 +983,8 @@ The pinned client exports probe ranges, strength, deviation, lifetime and result
 
 Unresolved error follows a stable site-specific direction with magnitude `minimum covered maximum deviation * (1 - certainty)`. The initial overlay exposes only a position rounded to whole AU and a one-AU uncertainty. The combat group appears at **25%**, the name at **75%**, and exact coordinates/direct warp at **100%**. Partial results carry an uncertain sphere rather than a warpable point. A reported-position/range-reduction test proves the initial coarse result can be refined to a perfect fix.
 
-Probe repositioning and recovery are currently immediate authoritative transitions. The paid scan observes its fitted duration. Physical probe balls, probe travel and return animation timing, and reconnect throttling remain outside the simulation.
+The initial implementation applied probe repositioning and recovery immediately and used the fitted duration for analysis.
+The later milestone adds separate travel and recall deadlines. [Probe travel and recall](#probe-travel-and-recall)
 
 ### Protocol, persistence and equipment supply
 

@@ -153,6 +153,9 @@ public sealed partial class ProbeScanningTests
                 );
             var arguments = BlueRead.Tuple(BlueMarshal.Decode(BlueMarshal.Encode(new object[] { request })), 1);
             Assert.Same(PilotCallResult.None, handler.Call(source, "@systemScan", "RequestScans", arguments));
+            var scan = Assert.IsType<ProbeScan>(scanning.Pending(scanner.PilotId));
+            f.Clock.AdvanceWallTime(TimeSpan.FromTicks(scan.StartedAt - f.Clock.Now));
+            handler.Advance(source);
         }
 
         PilotCallResult Warp(FlightCallHandler route, PilotCallContext context, long targetId) =>

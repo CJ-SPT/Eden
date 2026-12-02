@@ -65,6 +65,27 @@ internal sealed partial class PirateExplorationStore
         bool resident
     )
     {
+        if (definition.RareKind is { } rare)
+        {
+            foreach (var reward in RareLoot(container, definition, rare))
+            {
+                if (
+                    catalog.Read(CatalogData.Client.Types, (long)reward.TypeId)?.Published != 1
+                    || (
+                        reward.BlueprintRuns is not null
+                        && catalog
+                            .Read(CatalogData.Client.Blueprints, reward.TypeId.ToString(CultureInfo.InvariantCulture))
+                            ?.Activities?.Manufacturing
+                            is null
+                    )
+                )
+                {
+                    throw new InvalidDataException("The pinned rare exploration reward is unavailable.");
+                }
+                yield return reward;
+            }
+            yield break;
+        }
         if (MilitiaAdvantageRules.IsEmpire(definition.FactionId))
         {
             int component = MilitiaOperationCatalog.Loot((MilitiaFaction)definition.FactionId, container.Index);
@@ -175,6 +196,74 @@ internal sealed partial class PirateExplorationStore
         )
         {
             yield return new(condenser.TypeId, condenser.Quantity);
+        }
+    }
+
+    private const int NeuralNetworkAnalyzer = 30744;
+    private const int EliteDroneAi = 21815;
+    private const int BrokenDroneTransceiver = 25596;
+    private const int GasCloudHarvesting = 25544;
+    private const int FirstPolarizedBlueprint = 34273;
+    private const int FirstIntegratedDroneBlueprint = 28263;
+    private const int BlueprintFamilies = 12;
+    private const int ElectroNeuralSignaller = 57450;
+    private const int FirstAegisReport = 60750;
+
+    private static IEnumerable<ExplorationReward> RareLoot(
+        SavedHackingContainer container,
+        ExplorationDefinition site,
+        RareExplorationKind rare
+    )
+    {
+        var definition = site.Containers[container.Index];
+        if (definition.Control != ExplorationControl.None)
+        {
+            yield break;
+        }
+        Random random = new(container.LootSeed);
+        switch (rare)
+        {
+            case RareExplorationKind.SleeperCache:
+                yield return new(NeuralNetworkAnalyzer + random.Next(site.Band + 2), random.Next(1, 4 + site.Band));
+                if (definition.Difficulty >= 4 && random.Next(4 - site.Band) == 0)
+                {
+                    yield return new(FirstPolarizedBlueprint + 2 * random.Next(BlueprintFamilies), 1, BlueprintRuns: 1);
+                }
+                break;
+            case RareExplorationKind.DroneResearch:
+                yield return definition.Difficulty >= 4
+                    ? new(EliteDroneAi, random.Next(1, 3))
+                    : new(BrokenDroneTransceiver, random.Next(2, 6));
+                if (definition.Difficulty >= 2)
+                {
+                    int family = random.Next(BlueprintFamilies);
+                    int grade = definition.Difficulty >= 4 ? 2 : 0;
+                    yield return new(
+                        FirstIntegratedDroneBlueprint + 4 * family + grade,
+                        1,
+                        BlueprintRuns: definition.Difficulty >= 4 ? 1 : 3
+                    );
+                }
+                break;
+            case RareExplorationKind.ChemicalLab:
+                if (random.Next(4) == 0)
+                {
+                    yield return new(GasCloudHarvesting, 1);
+                }
+                int blueprint = (NpcPirateFaction)site.FactionId switch
+                {
+                    NpcPirateFaction.Angels => 25510, // Standard X-Instinct
+                    NpcPirateFaction.Guristas => 25309, // Standard Crash
+                    NpcPirateFaction.BloodRaiders => 25508, // Standard Exile
+                    NpcPirateFaction.Serpentis => 25509, // Standard Frentix
+                    _ => throw new InvalidDataException("Unknown Chemical Lab faction."),
+                };
+                yield return new(blueprint, 1, BlueprintRuns: 1);
+                break;
+            case RareExplorationKind.AegisVault:
+                yield return new(ElectroNeuralSignaller, 1);
+                yield return new(FirstAegisReport + random.Next(4), random.Next(1, 4));
+                break;
         }
     }
 }

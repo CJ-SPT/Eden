@@ -84,7 +84,13 @@ internal sealed record HackingEvents(
         List<object?> events = [];
         if (Previous is null)
         {
-            events.Add(Event(HackingEventId.Style, new() { ["style"] = (int)Contact.Kind }));
+            // Ghost caches use a data analyzer. On the wire value 2 means a multicore board.
+            events.Add(
+                Event(
+                    HackingEventId.Style,
+                    new() { ["style"] = (int)(Contact.Kind == ExplorationKind.Relic ? ExplorationKind.Relic : ExplorationKind.Data) }
+                )
+            );
             foreach (var tile in Current.Tiles)
             {
                 events.Add(Event(HackingEventId.Created, Tile(tile)));

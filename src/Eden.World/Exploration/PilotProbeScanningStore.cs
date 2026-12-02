@@ -90,15 +90,25 @@ internal sealed partial class PilotProbeScanningStore(
         return pilot;
     }
 
-    private static ScanProbe Read(SavedScanProbe p) =>
+    internal static ProbeTransit? Transit(SavedScanProbe probe) =>
+        probe.TransitJson is { } json ? JsonSerializer.Deserialize<ProbeTransit>(json) : null;
+
+    private static ScanProbe Read(SavedScanProbe p, long now)
+    {
+        var transit = Transit(p);
+        return Read(p, transit?.PositionAt(now) ?? new(p.X, p.Y, p.Z), transit is { } moving && moving.ArrivesAt > now ? moving : null);
+    }
+
+    private static ScanProbe Read(SavedScanProbe p, SpacePosition position, ProbeTransit? transit) =>
         new(
             p.Id,
             p.TypeId,
             p.SystemId,
-            new(p.X, p.Y, p.Z),
+            position,
             p.ExpiresAt,
             JsonSerializer.Deserialize<ProbeProfile>(p.ProfileJson)!,
-            p.Inactive
+            p.Inactive,
+            transit
         );
 
     private static int SystemId(Pilot pilot, CatalogDbContext catalog)
@@ -116,7 +126,7 @@ internal sealed partial class PilotProbeScanningStore(
             .Filter<SavedScanProbe>(p => p.PilotId == pilotId && p.SystemId == systemId && p.ExpiresAt > now)
             .OrderBy(p => p.Id)
             .AsEnumerable()
-            .Select(Read)
+            .Select(p => Read(p, now))
             .ToArray();
 
     public bool IsLauncher(long pilotId, long moduleId) => IsLauncher(pilotId, moduleId, ProbeScanRules.LauncherGroup);
@@ -306,6 +316,7 @@ internal sealed partial class PilotProbeScanningStore(
         PilotSkillReader.CheckRequirements(world, catalog, pilotId, charge.TypeId);
         if (world is EconomyTransaction resident)
         {
+            SettleReturns(resident, catalog, pilotId, system, now);
             SettleExpired(resident, catalog, pilotId, system, now);
         }
         else
@@ -346,7 +357,7 @@ internal sealed partial class PilotProbeScanningStore(
                     }
                 )
                 .Entity;
-            launched.Add(Read(probe));
+            launched.Add(Read(probe, now));
         }
         charge.Quantity -= quantity;
         var magazine = PilotAmmunitionStore.Read(world, module, charge);
@@ -370,7 +381,7 @@ internal sealed partial class PilotProbeScanningStore(
         }
         var probes = world
             .Filter<SavedScanProbe>(p =>
-                Enumerable.Contains(ids, p.Id) && p.PilotId == pilotId && p.SystemId == systemId && p.ExpiresAt > now
+                Enumerable.Contains(ids, p.Id) && p.PilotId == pilotId && p.SystemId == systemId && p.ExpiresAt > now && p.ReturnAt == null
             )
             .OrderBy(p => p.Id)
             .ToArray();
@@ -404,14 +415,21 @@ internal sealed partial class PilotProbeScanningStore(
                 {
                     probe.Inactive = inactive;
                 }
-                return changed.Select(Read).ToArray();
+                return changed.Select(probe => Read(probe, now)).ToArray();
             }
         );
 
     public ProbeRecovery Recover(long pilotId, IReadOnlyList<long> ids, long now) =>
-        Write(pilotId, (world, catalog) => Recover(world, catalog, pilotId, ids, now));
+        Write(pilotId, (world, catalog) => Recover(world, catalog, pilotId, ids, now, manual: true));
 
-    internal static ProbeRecovery Recover(WorldAction world, CatalogDbContext catalog, long pilotId, IReadOnlyList<long> ids, long now)
+    internal static ProbeRecovery Recover(
+        WorldAction world,
+        CatalogDbContext catalog,
+        long pilotId,
+        IReadOnlyList<long> ids,
+        long now,
+        bool manual = false
+    )
     {
         var pilot = Pilot(world, catalog, pilotId, now);
         Idle(world, pilotId, now);
@@ -423,9 +441,28 @@ internal sealed partial class PilotProbeScanningStore(
         {
             throw new CargoCapacityException(capacity - used, required);
         }
-        var items = MergeIntoCargo(world, catalog, pilotId, pilot.ActiveShipId, probes);
-        world.RemoveRange(probes);
-        return new ProbeRecovery(ids.ToArray(), items);
+        List<SavedScanProbe> immediate = [];
+        List<ScanProbe> returning = [];
+        var shipPosition = pilot.ActiveShip.Position!;
+        SpacePosition destination = new(shipPosition.X, shipPosition.Y, shipPosition.Z);
+        foreach (var probe in probes)
+        {
+            var current = Read(probe, now);
+            if (manual && world is EconomyTransaction && ProbeScanRules.Transit(current.Position, destination, now) is { } motion)
+            {
+                motion = motion with { ReturnShipId = pilot.ActiveShipId };
+                SetTransit(probe, destination, motion);
+                probe.ReturnAt = motion.ArrivesAt;
+                returning.Add(current with { Transit = motion });
+            }
+            else
+            {
+                immediate.Add(probe);
+            }
+        }
+        var items = MergeIntoCargo(world, catalog, pilotId, pilot.ActiveShipId, immediate);
+        world.RemoveRange(immediate);
+        return new(ids.Where(id => returning.All(probe => probe.Id != id)).ToArray(), items, returning);
     }
 
     internal static void RecoverForTravel(WorldAction world, CatalogDbContext catalog, long pilotId, long shipId, int systemId, long now)
@@ -434,6 +471,7 @@ internal sealed partial class PilotProbeScanningStore(
         {
             return;
         }
+        SettleReturns(resident, catalog, pilotId, systemId, now);
         SettleExpired(resident, catalog, pilotId, systemId, now);
         if (world.Set<SavedProbeScan>().Find(pilotId) is { } scan)
         {
@@ -566,7 +604,6 @@ internal sealed partial class PilotProbeScanningStore(
         {
             throw new InvalidDataException("The launcher has no scan duration.");
         }
-        long ready = checked(now + (long)Math.Ceiling(duration * TimeSpan.TicksPerMillisecond));
         var profiles = probes
             .Select(p => p.TypeId)
             .Distinct()
@@ -586,10 +623,19 @@ internal sealed partial class PilotProbeScanningStore(
             PilotSkillReader.CheckRequirements(world, catalog, pilotId, probe.TypeId);
             probe.ProfileJson = JsonSerializer.Serialize(profiles[probe.TypeId]);
         }
-        var pairs = probes.Select(p => (Probe: Read(p), Placement: placements.Single(x => x.Id == p.Id))).ToArray();
+        var pairs = probes.Select(p => (Probe: Read(p, now), Placement: placements.Single(x => x.Id == p.Id))).ToArray();
+        List<ScanProbe> moving = [];
+        long started = now;
         foreach (var pair in pairs)
         {
             ProbeScanRules.Validate(pair.Placement, pair.Probe.Profile);
+            var transit = ProbeScanRules.Transit(pair.Probe.Position, pair.Placement.Destination, now);
+            started = Math.Max(started, transit?.ArrivesAt ?? now);
+            moving.Add(pair.Probe with { Position = pair.Placement.Destination, Transit = transit });
+        }
+        long ready = checked(started + (long)Math.Ceiling(duration * TimeSpan.TicksPerMillisecond));
+        foreach (var pair in pairs)
+        {
             if (pair.Probe.ExpiresAt <= ready)
             {
                 throw new InvalidDataException("A selected probe expires before this scan can complete.");
@@ -597,23 +643,28 @@ internal sealed partial class PilotProbeScanningStore(
         }
         var formation = new ProbeScanFormation(pairs);
         var results = signatures.Where(site => site.SystemId == system).Select(formation.Scan).OfType<ProbeScanResult>().ToArray();
-        foreach (var probe in probes)
+        for (int index = 0; index < probes.Length; index++)
         {
-            var destination = placements.Single(p => p.Id == probe.Id).Destination;
-            probe.X = destination.X;
-            probe.Y = destination.Y;
-            probe.Z = destination.Z;
+            SetTransit(probes[index], moving[index].Position, moving[index].Transit);
         }
         var combatPlacements = pairs
             .Where(pair => catalog.FittingAttributes(pair.Probe.TypeId).GetValueOrDefault(DogmaAttributeId.ProbeCanScanShips) > 0)
             .Select(pair => pair.Placement)
             .ToArray();
-        ProbeScan scan = new(pilot.ActiveShipId, system, now, ready, probes.Select(Read).ToArray(), results, combatPlacements);
+        ProbeScan scan = new(pilot.ActiveShipId, system, started, ready, moving.ToArray(), results, combatPlacements);
         var saved = world.Set<SavedProbeScan>().Find(pilotId) ?? world.Add(new SavedProbeScan { PilotId = pilotId }).Entity;
-        saved.StartedAt = now;
+        saved.StartedAt = started;
         saved.ReadyAt = ready;
         saved.ScanJson = JsonSerializer.Serialize(scan, s_json);
         return scan;
+    }
+
+    private static void SetTransit(SavedScanProbe probe, SpacePosition destination, ProbeTransit? transit)
+    {
+        probe.X = destination.X;
+        probe.Y = destination.Y;
+        probe.Z = destination.Z;
+        probe.TransitJson = transit is null ? null : JsonSerializer.Serialize(transit, s_json);
     }
 
     public ProbeScanCompletion Complete(long pilotId, ProbeScan scan, long now) =>

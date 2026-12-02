@@ -790,6 +790,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Information modules and salvage
 
+- [Probe travel, hacking boards, and rare exploration](protocol/information.md#probe-travel-hacking-boards-and-rare-exploration)
 - [Pending moon survey probes](protocol/information.md#pending-moon-survey-probes)
 - [Automatic scanner probe recovery on travel](protocol/information.md#automatic-scanner-probe-recovery-on-travel)
 - [Scanner probe recovery at flight-time expiry](protocol/information.md#scanner-probe-recovery-at-flight-time-expiry)

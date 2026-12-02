@@ -453,7 +453,7 @@ public sealed class CapsuleerHaulerTests
                 catalog.Database.ExecuteSqlRaw(
                     """
                     UPDATE Station SET OperationId=14 WHERE Id IN (60015157,60003760);
-                    INSERT OR REPLACE INTO SourceRecord VALUES ('client/stationoperations','14','{{"services":[7]}}');
+                    INSERT OR REPLACE INTO SourceRecord VALUES ('client/stationoperations','14','{{"services":[7,17]}}');
                     INSERT INTO Celestial(Id,SolarSystemId,TypeId,GroupId,Radius,X,Y,Z) VALUES
                         (50009991,30000141,16,10,3532,900000000000,-100000000000,-1100000000000),
                         (50009992,30000142,16,10,3532,900000000000,-100000000000,-1100000000000);

@@ -87,15 +87,15 @@ public sealed partial class ProbeScanningTests
             Assert.Empty(context.Notifications);
 
             Assert.Same(PilotCallResult.None, Call("RequestScans", [Placements(third)]));
-            var started = Assert.Single(context.Notifications.OfType<SystemScanStarted>());
-            Assert.Equal(third, Assert.Single(started.Scan.Probes).Id);
+            var started = Assert.IsType<ProbeScan>(scanning.Pending(f.PilotId));
+            Assert.Equal(third, Assert.Single(started.Probes).Id);
             context.Notifications.Clear();
             Assert.IsType<PilotCallResult.Failure>(Call("SetActivityState", [new List<object?> { third }, false]));
             Assert.IsType<PilotCallResult.Failure>(Call("SetActivityState", [new List<object?> { first }, true]));
-            Assert.Equal(started.Scan.ReadyAt, scanning.Pending(f.PilotId)!.ReadyAt);
+            Assert.Equal(started.ReadyAt, scanning.Pending(f.PilotId)!.ReadyAt);
             Assert.Empty(context.Notifications);
 
-            f.Clock.AdvanceWallTime(TimeSpan.FromTicks(started.Scan.ReadyAt - f.Clock.Now));
+            f.Clock.AdvanceWallTime(TimeSpan.FromTicks(started.ReadyAt - f.Clock.Now));
             scope.ServiceProvider.GetRequiredService<ProbeScanningHandler>().Advance(context);
             Assert.Single(context.Notifications.OfType<SystemScanStopped>());
             context.Notifications.Clear();
