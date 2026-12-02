@@ -4,11 +4,13 @@ using Eden.Data.World.Combat;
 using Eden.Data.World.Combat.Npcs;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Propulsion;
+using Eden.Data.World.Structures;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Propulsion;
+using Eden.Gameplay.Structures;
 using Eden.World.Catalog;
 using Eden.World.Characters;
 using Eden.World.Combat.Npcs;
@@ -17,6 +19,7 @@ using Eden.World.Fittings;
 using Eden.World.Flight;
 using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
+using Eden.World.Structures;
 
 namespace Eden.World.Combat;
 
@@ -33,13 +36,20 @@ internal sealed partial class AreaWeaponStore
     {
         var source = world.Pilots.Find(row.PilotId);
         var item = world.Set<OwnedItem>().Find(row.ModuleId);
+        bool standup = flight.Module.Kind == AreaWeaponKind.StructureProjector;
+        var structure = standup ? world.Set<SavedStructure>().Find(row.SourceShipId) : null;
         if (
-            source?.ActiveShipId != row.SourceShipId
-            || source.ActiveShip.Position is null
-            || CrimewatchPersistence.System(catalog, source.ActiveShip) != row.SystemId
+            source is null
             || item is not { Online: true }
             || item.LocationId != row.SourceShipId
-            || world.Set<ShipLoss>().Find(row.SourceShipId) is not null
+            || (
+                standup
+                    ? structure is null || !StructureTargetingRules.Active(structure.HasCore, structure.State)
+                    : source.ActiveShipId != row.SourceShipId
+                        || source.ActiveShip.Position is null
+                        || CrimewatchPersistence.System(catalog, source.ActiveShip) != row.SystemId
+                        || world.Set<ShipLoss>().Find(row.SourceShipId) is not null
+            )
         )
         {
             RemoveField(world, row);
@@ -76,8 +86,20 @@ internal sealed partial class AreaWeaponStore
             }
             return;
         }
-        var targets = Targets(world, catalog, row.SystemId, now)
-            .Where(target => target.Id != row.SourceShipId && target.Position.DistanceTo(flight.Point) <= module.Radius + target.Radius)
+        var targets = Targets(
+                world,
+                catalog,
+                row.SystemId,
+                now,
+                (position, radius) => position.DistanceTo(flight.Point) <= module.Radius + radius,
+                includeDrones: !standup
+            )
+            .Where(target => target.Id != row.SourceShipId)
+            .Where(target =>
+                structure is null
+                || target.Attributes.GetValueOrDefault(DogmaAttributeId.DisallowOffensiveModifiers) == 0
+                    && CanAffectFromStructure(world, catalog, structure, target, now)
+            )
             .ToArray();
         var ids = targets.Select(target => target.Id).ToHashSet();
         foreach (var old in world.Filter<WorldPlayerEwar>(effect => effect.ModuleId == row.ModuleId).ToArray())
@@ -93,7 +115,24 @@ internal sealed partial class AreaWeaponStore
             {
                 continue;
             }
-            Aggression(world, catalog, source, row.SourceShipId, module.TypeId, target, row.SystemId, now, flight.ResolvesAt);
+            if (structure is null)
+            {
+                Aggression(world, catalog, source, row.SourceShipId, module.TypeId, target, row.SystemId, now, flight.ResolvesAt);
+            }
+            else
+            {
+                PilotDroneStore.StandupAggression(
+                    world,
+                    catalog,
+                    source,
+                    structure,
+                    target.Id,
+                    target.Pilot,
+                    target.Npc,
+                    now,
+                    flight.ResolvesAt
+                );
+            }
             if (module.Effect == DogmaEffect.ProjectorNeutralizer)
             {
                 Drain(
@@ -135,7 +174,7 @@ internal sealed partial class AreaWeaponStore
                     ModuleId = row.ModuleId,
                     TargetId = target.Id,
                     PilotId = row.PilotId,
-                    SourceShipId = row.SourceShipId,
+                    SourceShipId = structure is null ? row.SourceShipId : source.ActiveShipId,
                     SystemId = row.SystemId,
                     TargetKind = contact.Target.Kind,
                     ContactJson = JsonSerializer.Serialize(contact),
@@ -145,6 +184,35 @@ internal sealed partial class AreaWeaponStore
             {
                 Break(world, target, broken);
             }
+        }
+    }
+
+    private static bool CanAffectFromStructure(WorldAction world, CatalogDbContext catalog, SavedStructure source, Target target, long now)
+    {
+        try
+        {
+            _ = PilotStructureWeaponStore.CheckTarget(
+                world,
+                catalog,
+                source,
+                new(
+                    target.Id,
+                    target.TypeId,
+                    target.Npc is not null ? StructureTargetKind.Npc
+                        : target.Drone is not null ? StructureTargetKind.Drone
+                        : StructureTargetKind.Pilot,
+                    target.Position,
+                    SpacePosition.Zero,
+                    target.Radius,
+                    0
+                ),
+                now
+            );
+            return true;
+        }
+        catch (InvalidDataException)
+        {
+            return false;
         }
     }
 

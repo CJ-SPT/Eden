@@ -112,7 +112,8 @@ internal sealed class PilotUpdateCoordinator(
     AccountEntitlementMonitor? entitlements = null,
     Eden.Protocol.Flight.TravelFilamentHandler? filaments = null,
     Eden.Protocol.Exploration.ProvingGroundsHandler? proving = null,
-    HypernetMonitor? hypernet = null
+    HypernetMonitor? hypernet = null,
+    Eden.Protocol.Structures.StructureProfileMonitor? structureProfiles = null
 )
 {
     public bool IsAccountMonitoring => redemption.IsMonitoring || entitlements?.IsMonitoring == true;
@@ -173,6 +174,7 @@ internal sealed class PilotUpdateCoordinator(
         crimewatch.Enter(context);
         corporations.Enter(context);
         corporationWallet.Enter(context);
+        structureProfiles?.Enter(context);
         fleets.Advance(context);
         capital?.Advance(context);
         filaments?.Advance(context);
@@ -217,6 +219,7 @@ internal sealed class PilotUpdateCoordinator(
         context.ActiveFlight?.PrepareDisconnect();
         bookmarks.Reset();
         accessGroups.Reset();
+        structureProfiles?.Reset();
         savedFittings.Reset();
         incursionAgency?.Reset();
         corporationWars?.Reset();
@@ -367,6 +370,7 @@ internal sealed class PilotUpdateCoordinator(
             corporations.Advance(context);
             corporationWars?.Poll(context);
             structureControl?.Advance(context);
+            structureProfiles?.Advance(context);
             assetSafety?.Advance(context);
             corporationWallet.Advance(context);
             bookmarks.Advance(context);

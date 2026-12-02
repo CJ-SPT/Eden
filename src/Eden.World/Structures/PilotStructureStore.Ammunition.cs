@@ -78,7 +78,13 @@ internal sealed partial class PilotStructureStore : IPilotStructureAmmunition
         );
 
     IReadOnlyList<Magazine> IPilotStructureAmmunition.Read(long pilotId, long structureId) =>
-        AmmunitionAction(pilotId, structureId, (world, _, structure, _, _) => Magazines(world, structure), docked: false);
+        AmmunitionAction(
+            pilotId,
+            structureId,
+            (world, _, structure, _, _) => Magazines(world, structure),
+            docked: false,
+            allowGunner: true
+        );
 
     IReadOnlyDictionary<DogmaAttributeId, double> IPilotStructureAmmunition.ChargeAttributes(
         long pilotId,
@@ -91,7 +97,8 @@ internal sealed partial class PilotStructureStore : IPilotStructureAmmunition
             (world, catalog, structure, _, _) =>
                 StructureEquipmentPersistence.Read(world, catalog, structure).Charges.GetValueOrDefault(moduleId)
                 ?? throw new InvalidDataException("The structure module has no loaded charge."),
-            docked: false
+            docked: false,
+            allowGunner: true
         );
 
     AmmunitionTransfer IPilotStructureAmmunition.Load(
@@ -214,7 +221,8 @@ internal sealed partial class PilotStructureStore : IPilotStructureAmmunition
                 }
                 StructureEquipmentPersistence.Check(world, catalog, structure);
                 return new(changes, magazines, reload);
-            }
+            },
+            allowGunner: true
         );
 
     AmmunitionTransfer IPilotStructureAmmunition.Unload(
@@ -278,7 +286,8 @@ internal sealed partial class PilotStructureStore : IPilotStructureAmmunition
         long pilotId,
         long structureId,
         Func<WorldAction, CatalogDbContext, SavedStructure, Pilot, long, T> action,
-        bool docked = true
+        bool docked = true,
+        bool allowGunner = false
     )
     {
         RequireResidentFitting();
@@ -286,7 +295,10 @@ internal sealed partial class PilotStructureStore : IPilotStructureAmmunition
             (world, catalog, now) =>
             {
                 var structure = Require(world, structureId);
-                var pilot = Manage(world, structure, pilotId);
+                var pilot =
+                    allowGunner && IsAuthorizedGunner(world, catalog, structure, pilotId)
+                        ? Pilot(world, pilotId)
+                        : Manage(world, structure, pilotId);
                 if (docked)
                 {
                     RequireAmmunitionDocking(structure, pilot);

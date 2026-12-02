@@ -66,16 +66,16 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
         if (station.StructureServices is { } services)
         {
             serviceAccess = [];
-            bool accessible =
+            if (
                 world.Set<SavedStructure>().Find(station.Id) is { } structure
-                && PilotStructureStore.ServiceAccess(world, catalog, structure, pilotId);
-            if (accessible)
+                && PilotStructureStore.ServiceAccess(world, catalog, structure, pilotId)
+            )
             {
                 foreach (var service in services)
                 {
                     if (
                         service != StructureService.Reprocessing
-                        && UpwellIndustryFees.Rate(world, station.OwnerId, pilotId, service) is decimal rate
+                        && UpwellIndustryFees.Rate(world, structure, pilotId, service) is decimal rate
                     )
                     {
                         serviceAccess[service] = enabled ? (double)rate : 0;

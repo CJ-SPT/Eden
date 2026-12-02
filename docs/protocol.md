@@ -1110,8 +1110,15 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Player Upwell structures
 
+- [Native structure access profiles](protocol/structures.md#native-structure-access-profiles)
+- [Corporation ownership transfer](protocol/structures.md#corporation-ownership-transfer)
+- [Reinforcement schedule changes](protocol/structures.md#reinforcement-schedule-changes)
+- [Fuel jettison and Asset Safety timer controls](protocol/structures.md#fuel-jettison-and-asset-safety-timer-controls)
+- [Pinned anchoring restrictions](protocol/structures.md#pinned-anchoring-restrictions)
+- [Upwell decommissioning and public recovery](protocol/structures.md#upwell-decommissioning-and-public-recovery)
 - [Corporation default reinforcement hour](protocol/structures.md#corporation-default-reinforcement-hour)
 - [Standup fighter mobility](protocol/structures.md#standup-fighter-mobility)
+- [Standup area weapons and fireworks](protocol/structures.md#standup-area-weapons-and-fireworks)
 - [Standup Point Defense Batteries](protocol/structures.md#standup-point-defense-batteries)
 - [Standup Weapon Disruptors](protocol/structures.md#standup-weapon-disruptors)
 - [Standup target painters and sensor dampeners](protocol/structures.md#standup-target-painters-and-sensor-dampeners)

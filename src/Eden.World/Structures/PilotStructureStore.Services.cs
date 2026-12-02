@@ -337,9 +337,12 @@ internal sealed partial class PilotStructureStore
         var due = (
             systemId is int system
                 ? world.Filter<SavedStructure>(s =>
-                    s.SystemId == system && (s.StateEndsAt <= now || s.UnanchorAt <= now || s.DeployEndsAt <= now)
+                    s.SystemId == system
+                    && (s.StateEndsAt <= now || s.UnanchorAt <= now || s.DeployEndsAt <= now || s.NextReinforceApply <= now)
                 )
-                : world.Filter<SavedStructure>(s => s.StateEndsAt <= now || s.UnanchorAt <= now || s.DeployEndsAt <= now)
+                : world.Filter<SavedStructure>(s =>
+                    s.StateEndsAt <= now || s.UnanchorAt <= now || s.DeployEndsAt <= now || s.NextReinforceApply <= now
+                )
         ).ToArray();
         if (world is EconomyTransaction)
         {
@@ -363,22 +366,24 @@ internal sealed partial class PilotStructureStore
             var previous = structure.State;
             var profile = StructureCatalog.Require(catalog, structure.TypeId);
             if (
-                world is EconomyTransaction
-                && structure.State == StructureState.AnchorVulnerable
-                && world.Set<SavedStructureBattle>().Find(structure.Id)?.RepairAt is long anchorAt
+                structure.State == StructureState.AnchorVulnerable
+                && (world.Set<SavedStructureBattle>().Find(structure.Id)?.RepairAt ?? structure.StateEndsAt) is long anchorAt
                 && anchorAt <= now
             )
             {
-                SetOperatingState(
-                    world,
-                    catalog,
-                    structure,
-                    StructureState.Anchoring,
-                    anchorAt,
-                    checked(
-                        anchorAt + StructureRules.Duration(StructureRules.AnchorDuration(profile), world.Settings.Structures.AnchoringSpeed)
-                    )
-                );
+                var claim = HostileClaim(world, structure.SystemId, structure.CorporationId);
+                long deadline = checked(anchorAt + AnchorDuration(world, profile, claim, anchorAt));
+                if (world is EconomyTransaction && world.Set<SavedStructureBattle>().Find(structure.Id) is not null)
+                {
+                    StructureCombatTargets.ClearContributions(world, structure.Id);
+                    SetOperatingState(world, catalog, structure, StructureState.Anchoring, anchorAt, deadline);
+                }
+                else
+                {
+                    structure.State = StructureState.Anchoring;
+                    structure.StateStartedAt = anchorAt;
+                    structure.StateEndsAt = deadline;
+                }
             }
             if (structure.State == StructureState.Anchoring && structure.StateEndsAt <= now)
             {
@@ -425,6 +430,7 @@ internal sealed partial class PilotStructureStore
             {
                 structure.StateEndsAt = null;
             }
+            ApplyReinforcementSchedule(world, structure, now);
             if (previous != structure.State && world is EconomyTransaction && !(structure.UnanchorAt <= now))
             {
                 StructureIndustry.Synchronize(world, catalog, structure, structure.StateStartedAt);

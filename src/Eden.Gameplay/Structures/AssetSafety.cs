@@ -42,6 +42,7 @@ public interface IPilotAssetSafety
     IReadOnlyList<long> SearchCorporationWrapLocations(long pilotId, int corporationId, CorporationOfficeAssetSearch search);
     AssetSafetyWrap? Move(long pilotId, int systemId, long structureId, bool corporation);
     AssetSafetyWrap Deliver(long pilotId, long wrapId, int systemId, long destinationId);
+    void PostponeForGameMaster(long wrapId, int days);
     AssetSafetyTargets Destinations(long pilotId, int systemId);
     IReadOnlyDictionary<long, string?> Names(long pilotId, IReadOnlyList<long> ids);
     AssetSafetyContents Inventory(long pilotId, long wrapId);

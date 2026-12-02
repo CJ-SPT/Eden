@@ -631,7 +631,7 @@ internal sealed class FlightScene(
 
     internal void RefreshDoomsdayFields(FlightSceneContext context, IReadOnlyList<DoomsdayFieldContact> current)
     {
-        if (!context.InBallpark || context.Pilot.Position is not { } observer)
+        if (!context.InBallpark || context.Position is not { } observer)
         {
             return;
         }
@@ -656,7 +656,10 @@ internal sealed class FlightScene(
             .ToArray();
         foreach (var field in removed)
         {
-            DoomsdayFieldEffect(field, now, false);
+            if (!field.BeaconOnly)
+            {
+                DoomsdayFieldEffect(field, now, false);
+            }
             if (field.Beacon is { } oldBeacon)
             {
                 update(new DestinyCommand.RemoveBall(oldBeacon.Id, false));
@@ -669,7 +672,10 @@ internal sealed class FlightScene(
         }
         foreach (var field in added)
         {
-            DoomsdayFieldEffect(field, now, true);
+            if (!field.BeaconOnly)
+            {
+                DoomsdayFieldEffect(field, now, true);
+            }
         }
     }
 

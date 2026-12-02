@@ -69,8 +69,10 @@ public enum MissileChargeGroup
     HeavyAssault = 772,
     CompactXlTorpedo = 1010,
     XlCruise = 1019,
+    StructureGuidedBomb = 1548,
     AdvancedXlTorpedo = 1677,
     AdvancedXlCruise = 1678,
+    StructureFestival = 1976,
     BreacherPod = 4808,
 }
 
@@ -81,6 +83,9 @@ public static class MissileDefinitions
     public static IReadOnlySet<int> LauncherGroups { get; } = Enum.GetValues<MissileLauncherGroup>().Select(g => (int)g).ToHashSet();
     public static IReadOnlySet<int> ChargeGroups { get; } = Enum.GetValues<MissileChargeGroup>().Select(g => (int)g).ToHashSet();
     public static IReadOnlySet<int> Skills { get; } = Enum.GetValues<MissileSkill>().Select(s => (int)s).ToHashSet();
+
+    public static bool IsFestivalCharge(int group) =>
+        group is (int)MissileChargeGroup.Festival or (int)MissileChargeGroup.StructureFestival;
 
     // Owner modifiers are enabled for implemented missile skills only. Drone
     // modifiers on mixed upgrades still require their separate implementation.

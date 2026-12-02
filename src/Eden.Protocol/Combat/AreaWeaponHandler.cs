@@ -9,11 +9,14 @@ using Eden.Protocol.Docking;
 using Eden.Protocol.Flight;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
+using Eden.Protocol.Structures;
 
 namespace Eden.Protocol.Combat;
 
 [Injectable(InjectionType.Scoped)]
-internal sealed class AreaWeaponHandler(IPilotAreaWeapons weapons, TimeProvider clock) : IModuleEffectSource, ISelectedPilotCallHandler
+internal sealed class AreaWeaponHandler(IPilotAreaWeapons weapons, TimeProvider clock, StructureWeaponHandler? structures = null)
+    : IModuleEffectSource,
+        ISelectedPilotCallHandler
 {
     internal const string BurstEffect = "ECMBurstJammer";
 
@@ -117,7 +120,19 @@ internal sealed class AreaWeaponHandler(IPilotAreaWeapons weapons, TimeProvider 
                 )
             )
             {
-                return Activate(context, module, (DogmaEffect)effect, 0, Point(value));
+                var point = Point(value);
+                if (context.ControlledStructureId is not null && AreaWeaponRules.IsProjector((DogmaEffect)effect))
+                {
+                    var result =
+                        structures?.Aim(context, module, (DogmaEffect)effect, point)
+                        ?? new PilotCallResult.Failure("Structure defensive weapons are unavailable.");
+                    if (result == PilotCallResult.None)
+                    {
+                        RefreshDoomsdayFields(context);
+                    }
+                    return result;
+                }
+                return Activate(context, module, (DogmaEffect)effect, 0, point);
             }
             return new PilotCallResult.Failure("Invalid point-targeted module activation.");
         }

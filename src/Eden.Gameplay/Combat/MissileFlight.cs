@@ -48,5 +48,5 @@ public sealed record MissileContact(
     MissileFlight Flight
 )
 {
-    public bool Cosmetic => GroupId == (int)MissileChargeGroup.Festival;
+    public bool Cosmetic => MissileDefinitions.IsFestivalCharge(GroupId);
 }

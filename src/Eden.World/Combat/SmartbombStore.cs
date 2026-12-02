@@ -381,7 +381,7 @@ internal sealed class SmartbombStore(
             if (
                 world.Set<WorldMissile>().Find(id) is not { Status: MissileFlightStatus.Flying } row
                 || row.SystemId != system
-                || row.GroupId == (int)MissileChargeGroup.Festival
+                || MissileDefinitions.IsFestivalCharge(row.GroupId)
             )
             {
                 continue;

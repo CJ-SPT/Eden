@@ -43,7 +43,7 @@ internal static class StructureMissileSettlement
                 structure is not null
                 && structure.SystemId == system
                 && (
-                    row.GroupId == (int)MissileChargeGroup.Festival
+                    MissileDefinitions.IsFestivalCharge(row.GroupId)
                         ? !structure.Destroyed
                         : StructureCombatTargets.Available(world, catalog, structure, row.UpdatedAt)
                 )
@@ -62,7 +62,7 @@ internal static class StructureMissileSettlement
             }
             if (
                 row.Status != MissileFlightStatus.Impact
-                || row.GroupId == (int)MissileChargeGroup.Festival
+                || MissileDefinitions.IsFestivalCharge(row.GroupId)
                 || StructureCombatTargets.Find(world, row.TargetId, time) is not { } structure
                 || !StructureCombatTargets.Available(world, catalog, structure, time)
             )

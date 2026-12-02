@@ -1,5 +1,6 @@
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Dogma;
+using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Structures;
 using Eden.Infrastructure.Registration;
@@ -33,6 +34,7 @@ internal sealed class StructureWeaponHandler(
         {
             MissileHandler.EffectName => DogmaEffect.UseMissiles,
             "pointDefense" => DogmaEffect.StructurePointDefense,
+            "lightningWeapon" => DogmaEffect.StructureArcingVorton,
             "structureModuleEffectStasisWebifier" => DogmaEffect.StructureStasisWebifier,
             "structureWarpScrambleBlockMWDWithNPCEffect" => DogmaEffect.StructureWarpDisruptor,
             "structureEnergyNeutralizerFalloff" => DogmaEffect.StructureEnergyNeutralizer,
@@ -40,6 +42,13 @@ internal sealed class StructureWeaponHandler(
             "structureModuleEffectTargetPainter" => DogmaEffect.StructureTargetPainter,
             "structureModuleEffectRemoteSensorDampener" => DogmaEffect.StructureSensorDampener,
             "structureModuleEffectWeaponDisruption" => DogmaEffect.StructureWeaponDisruption,
+            "doomsdayAOEECM" => DogmaEffect.ProjectorEcm,
+            "doomsdayAOEWeb" => DogmaEffect.ProjectorWeb,
+            "doomsdayAOENeut" => DogmaEffect.ProjectorNeutralizer,
+            "doomsdayAOEBubble" => DogmaEffect.ProjectorBubble,
+            "doomsdayAOEDamp" => DogmaEffect.ProjectorDampener,
+            "doomsdayAOEPaint" => DogmaEffect.ProjectorPainter,
+            "doomsdayAOETrack" => DogmaEffect.ProjectorDisruptor,
             _ => null,
         };
 
@@ -48,7 +57,7 @@ internal sealed class StructureWeaponHandler(
             cycle.ModuleId,
             token.PilotId,
             token.StructureId,
-            cycle.Effect == DogmaEffect.StructurePointDefense ? null : cycle.TargetId,
+            cycle.TargetId == 0 ? null : cycle.TargetId,
             cycle.Effect,
             cycle.StartedAt,
             cycle.DurationMilliseconds,
@@ -125,7 +134,7 @@ internal sealed class StructureWeaponHandler(
         foreach (var beam in active)
         {
             if (
-                beam.Cycle.ReadyAt > now
+                beam.VisualEndsAt > now
                 && beam.SourceId != context.ControlledStructureId
                 && context.Flight.SeesStructureEffect(beam.SourceId, beam.Pulse is null ? beam.Cycle.TargetId : null)
             )
@@ -158,6 +167,7 @@ internal sealed class StructureWeaponHandler(
             && result.Tackle is null
             && result.ElectronicWarfare is null
             && result.PointDefense is null
+            && result.AreaCapacitor is null
         )
         {
             return;
@@ -198,15 +208,19 @@ internal sealed class StructureWeaponHandler(
                 ?? result.Neutralization?.Capacitor
                 ?? result.ElectronicWarfare?.Capacitor
                 ?? result.PointDefense?.Capacitor
+                ?? result.AreaCapacitor
             )
             is double charge
         )
         {
-            _sourceSystem = context.Pilot.SystemId;
-            var beam = new StructureBeam(token.StructureId, result.Cycle, result.PointDefense);
-            _beams[result.Cycle.ModuleId] = beam;
-            beams.Set(_sourceSystem, beam, true);
-            context.Flight.StructureBeamEffect(beam, true);
+            if (!AreaWeaponRules.IsProjector(result.Cycle.Effect))
+            {
+                _sourceSystem = context.Pilot.SystemId;
+                var beam = new StructureBeam(token.StructureId, result.Cycle, result.PointDefense);
+                _beams[result.Cycle.ModuleId] = beam;
+                beams.Set(_sourceSystem, beam, true);
+                context.Flight.StructureBeamEffect(beam, true);
+            }
             context.Notifications.Add(
                 new ModuleAttributesChanged([
                     new(
@@ -218,6 +232,25 @@ internal sealed class StructureWeaponHandler(
                     ),
                 ])
             );
+        }
+    }
+
+    internal PilotCallResult Aim(PilotCallContext context, long module, DogmaEffect effect, SpacePosition point)
+    {
+        Advance(context);
+        if (context.StructureControl?.Token is not { } token)
+        {
+            return new PilotCallResult.Failure("Take control of a structure before aiming its Standup burst projector.");
+        }
+        try
+        {
+            var result = weapons.Activate(token, module, 0, 0, context.Flight.CurrentStamp, effect, point);
+            Started(context, token, result);
+            return PilotCallResult.None;
+        }
+        catch (Exception error) when (error is InvalidDataException or OverflowException)
+        {
+            return new PilotCallResult.Failure(error.Message);
         }
     }
 
@@ -237,6 +270,18 @@ internal sealed class StructureWeaponHandler(
         if (keywords is { Count: > 0 })
         {
             return new PilotCallResult.Failure("Unexpected structure weapon arguments.");
+        }
+        if (AreaWeaponRules.IsProjector(effect))
+        {
+            return new PilotCallResult.Failure(
+                method == "Deactivate"
+                    ? "A paid superweapon cycle cannot be stopped early."
+                    : "Choose an aim point for the Standup burst projector."
+            );
+        }
+        if (effect == DogmaEffect.StructureArcingVorton && method == "Deactivate")
+        {
+            return new PilotCallResult.Failure("A paid superweapon cycle cannot be stopped early.");
         }
         try
         {

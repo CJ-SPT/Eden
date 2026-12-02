@@ -88,7 +88,7 @@ internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvide
             decimal tax =
                 Eden.World.Structures.UpwellIndustryFees.Rate(
                     world,
-                    structure.CorporationId,
+                    structure,
                     pilot.Id,
                     Eden.Gameplay.Structures.StructureService.Reprocessing
                 ) ?? throw new InvalidDataException("Your access lists do not allow reprocessing at the facility.");

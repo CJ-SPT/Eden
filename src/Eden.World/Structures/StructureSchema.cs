@@ -47,6 +47,38 @@ internal static class StructureSchema
 
     internal const int MoonCalendarVersion = 251;
     internal const int SafetyDeliveryFlagVersion = 261;
+    internal const int ReinforcementScheduleVersion = 278;
+    internal const int ProtectedLootVersion = 279;
+
+    internal static void UpgradeProtectedLoot(WorldDbContext world)
+    {
+        var columns = world.Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('WorldStructureLoot')").ToList();
+        if (!columns.Contains("TypeId"))
+        {
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldStructureLoot ADD COLUMN TypeId INTEGER");
+        }
+        if (!columns.Contains("Abandoned"))
+        {
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldStructureLoot ADD COLUMN Abandoned INTEGER NOT NULL DEFAULT 1");
+        }
+    }
+
+    internal static void UpgradeReinforcementSchedule(WorldDbContext world)
+    {
+        var columns = world.Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('WorldStructure')").ToHashSet();
+        if (!columns.Contains("NextReinforceWeekday"))
+        {
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldStructure ADD COLUMN NextReinforceWeekday INTEGER");
+        }
+        if (!columns.Contains("NextReinforceHour"))
+        {
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldStructure ADD COLUMN NextReinforceHour INTEGER");
+        }
+        if (!columns.Contains("NextReinforceApply"))
+        {
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldStructure ADD COLUMN NextReinforceApply INTEGER");
+        }
+    }
 
     internal static void UpgradeSafetyDeliveryFlag(WorldDbContext world) =>
         world.Database.ExecuteSql(

@@ -32,8 +32,9 @@ Subsequent updates revise the scores for
 [Industry and reprocessing](#industry-and-reprocessing-update-december-2-2026),
 [Planetary industry](#planetary-industry-update-december-2-2026),
 [Contracts and direct trade](#contracts-and-direct-trade-update-december-2-2026),
-[Chat, mail, and social tools](#chat-mail-and-social-tools-update-december-2-2026), and
-[Corporations, alliances, and wars](#corporations-alliances-and-wars-update-december-2-2026). The measured inventories
+[Chat, mail, and social tools](#chat-mail-and-social-tools-update-december-2-2026),
+[Corporations, alliances, and wars](#corporations-alliances-and-wars-update-december-2-2026), and
+[Upwell structures](#upwell-structures-update-december-2-2026). The measured inventories
 and other scores refer to the original audit revision.
 
 ## Pilot, ship, and combat
@@ -73,7 +74,8 @@ and other scores refer to the original audit revision.
 | Chat, mail, and social tools | **100%** | TLS XMPP Local, organization, private and help channels, persistent player channels with access controls and moderation, authorized chat history, mail including paid list posts, contacts, watchlists, inboxes, calendars, and notepad. | Eden-hosted scope complete. [Scope and validation](#chat-mail-and-social-tools-update-december-2-2026) · [Social services](protocol/social.md) |
 | Fleets | **75%** | Hierarchy and invitations, Finder adverts and approval, roster, warp and regroup, target tags, watchlists, command bursts, and eligible shared loot and rewards. | Persistent fleets and adverts, reconnect grace, offline invitations, saved setups, and formations. [Fleet workflows](protocol/fleets.md) |
 | Corporations, alliances, and wars | **100%** | Recruitment, roles and titles, shares and votes, wallets and assets, offices and impound, friendly-fire scheduling and transfer preferences, alliance governance and billing, wars, War HQs, allies and reports, automatic corporation goals with ISK rewards, and freelance jobs with Capsuleer Deliveries. | Eden-hosted scope complete. [Scope and validation](#corporations-alliances-and-wars-update-december-2-2026) · [Corporations](corporations.md) · [Alliances and wars](protocol/alliances.md) |
-| Upwell structures | **80%** | Deployment, cores, fuel, access, docking and tether, repair, reinforcement and destruction, gunnery and Standup fighter combat, asset safety, industry, clone services, corporation offices, markets, and deliveries. | Broader service profiles and ownership transfer, some Standup area weapons, full anchoring restrictions, and legacy POS gameplay. [Structures](protocol/structures.md) · [Current profile editor](../src/Eden.Protocol/Structures/StructureHandler.cs) |
+| Upwell structures | **100%** | Pinned deployment, combat and reinforcement, cores and fuel, Access List profiles and service pricing, corporation transfers, Standup area weapons and fighters, tether and repair, economic and clone services, decommissioning and public recovery, and Asset Safety. | Eden-hosted scope complete. [Scope and validation](#upwell-structures-update-december-2-2026) · [Structures](protocol/structures.md) |
+| Legacy starbases (POS) | Unscored | Legacy control towers are a separate structure family. | Player-operated starbase gameplay remains open. |
 | Nullsec sovereignty | **85%** | Hubs, paid Entosis, capture and command-node campaigns, ADM and capital systems, custody and dissolution, power, workforce and reagent upgrades, navigation infrastructure, and Skyhook owner harvesting. | Skyhook theft, transfer and broader combat workflow, plus full stability-generator effects. [Sovereignty](protocol/sovereignty.md) · [Skyhook tests](../tests/Eden.Protocol.Tests/Sovereignty/SovereigntyResourceBoundaryTests.cs) |
 
 ## Client features and emulator platform
@@ -1133,3 +1135,66 @@ Not performed; agent client testing is disabled.
 - Create a funded mining project, contribute on another pilot, and claim its reward in Opportunities.
 - Deliver a freelance stack to an Upwell office and withdraw it through Capsuleer Deliveries.
 - Schedule a friendly-fire setting change and verify the pending deadline in Corporation Details.
+
+## Upwell structures update (December 2, 2026)
+
+The hosted build **3662168** scope covers player-owned dockable Upwell hulls, engineering complexes, refineries, FLEX
+navigation structures, and the Metenox. Deployment enforces system, hull, fixed scenery, fixed warp-in and sovereignty
+restrictions. Structures enter the initial hull repair phase before anchoring. Owners can install cores, fuel services,
+defend structures, schedule reinforcement changes, decommission a structure, or transfer it to an eligible corporation.
+Decommissioning and destruction settle hangar custody, equipment loot and Asset Safety.
+[Anchoring and placement](protocol/structures.md#pinned-anchoring-restrictions) ·
+[Public recovery](protocol/structures.md#upwell-decommissioning-and-public-recovery) ·
+[Reinforcement schedules](protocol/structures.md#reinforcement-schedule-changes) ·
+[Ownership transfer](protocol/structures.md#corporation-ownership-transfer)
+
+Structure Browser supports profile creation, duplication, edits, default selection and assignment. Access Lists set
+docking, defense, navigation and moon-drill access. Access-list rates apply to market, office, clone, reprocessing and
+individual industry services. Standup defense includes point defense, seven Burst Projectors, both Guided Bomb
+Launchers, Keepstar Arcing Vorton and the supported Standup fighter abilities. The native fuel moniker jettisons
+eligible stacks into protected corporation loot. The Asset Safety window supports both low-GM postponement actions.
+[Profiles and access](protocol/structures.md#native-structure-access-profiles) ·
+[Standup area weapons](protocol/structures.md#standup-area-weapons-and-fireworks) ·
+[Fuel and Asset Safety](protocol/structures.md#fuel-jettison-and-asset-safety-timer-controls)
+
+Schema **277** saves access profiles and assignments. Schema **278** saves pending reinforcement terms.
+Schema **279** preserves public departure loot and supports protected fuel containers. The client placement preview
+also checks moving scene objects. Eden's server admission checks the fixed scenery and saved-structure positions.
+Legacy POS towers have their own audit entry. Skyhook theft and combat remain in the sovereignty category, and
+structure paintwork remains in cosmetics.
+
+### Automated validation
+
+The exact management selection passed **4** ownership, reinforcement and migration cases in **13 seconds**.
+The notification fanout check passed in **6 seconds**. The defense selection passed **48** cases in **36.12 seconds**
+after a **5.53-second** build. The deployment, recovery and Asset Safety selections exercised pinned exclusions,
+boundary timestamps, checkpoint reopening, unauthorized actions, and public scoops into cargo, fleet hangar and
+infrastructure hold.
+
+The final solution build completed in **17.07 seconds** with zero warnings or errors. The affected run passed all
+**107** cases in **59.28 seconds**. The final `StructureGameMasterTests` run passed all **6** cases in **13.75 seconds**
+after a **14.66-second** build. The affected filter joined the following `FullyQualifiedName~` selectors.
+
+| Area | Selectors |
+| --- | --- |
+| Profiles, fees and management | `StructureAccessProfileTests`, `StructureProfileMonitorTests`, `UpwellOfficeProtocolTests`, `IndustryFacilityRigTests`, `StructureOwnershipTransferTests`, `StructureReinforcementScheduleTests` |
+| Deployment and custody | `StructureAnchoringTests`, `StructureDecommissionTests`, `StructureFuelJettisonTests`, `AssetSafetyTests`, `StructureBattleTests`, `StructureAttackTests`, `MetenoxTests`, `JumpBridgeTests` |
+| Defenses and fitting | `StructureWeaponTests`, `StructureFittingRulesTests`, `StructurePointDefenseTests`, `StructureArcingVortonTests`, `StructureGuidedBombTests`, `StructureBurstProjectorTests`, `AreaWeaponBoundaryTests` |
+
+A broader dependency run selected **767** cases in structures, industry, capital travel, migration, markets, docking
+and corporation storage. It passed **765** in **655.16 seconds**, with one opt-in market replay skipped. Its one
+failure was the previous expectation that forcing the GM unanchored state retained the installed core. The test now
+checks the custody behavior, and the final six-case GM run passed.
+
+The catalog and formatting policy suites passed **9** cases each. SDK style, tracked source formatting, line width,
+local documentation anchors and Git whitespace checks passed. The checkout-wide format wrapper still reports six
+XML differences in the pre-existing ignored NuGet cache under `.artifacts`.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+- Edit a profile in one session and check that a second pilot's Structure Browser refreshes its docking access.
+- Deploy an eligible hull, confirm the initial repair timer, and preview the pending reinforcement schedule.

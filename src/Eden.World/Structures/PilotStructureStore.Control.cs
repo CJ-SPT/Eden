@@ -13,6 +13,22 @@ namespace Eden.World.Structures;
 
 internal sealed partial class PilotStructureStore
 {
+    public bool CanManage(long pilotId, long structureId) =>
+        Execute(
+            (world, _, _) => world.Set<SavedStructure>().Find(structureId) is { } structure && HasManagementRole(world, structure, pilotId),
+            pilotId: pilotId,
+            structureId: structureId
+        );
+
+    private static bool HasManagementRole(WorldAction world, SavedStructure structure, long pilotId) =>
+        world.Pilots.Find(pilotId)?.CorporationId == structure.CorporationId
+        && world.Set<SavedCorporation>().Find(structure.CorporationId) is { } corporation
+        && CorporationRoleStore.Has(world, pilotId, corporation, CorporationRole.StationManager);
+
+    private static bool IsAuthorizedGunner(WorldAction world, CatalogDbContext catalog, SavedStructure structure, long pilotId) =>
+        Eden.World.Runtime.LiveWorld.Find(world.WorldPath)?.StructureControllers.GetValueOrDefault(structure.Id)?.Token.PilotId == pilotId
+        && CanControl(world, catalog, structure, pilotId);
+
     public bool CanControl(long pilotId, long structureId) =>
         Execute(
             (world, catalog, _) =>
@@ -25,9 +41,10 @@ internal sealed partial class PilotStructureStore
         );
 
     internal static bool CanControl(WorldAction world, CatalogDbContext catalog, SavedStructure structure, long pilotId) =>
-        world.Pilots.Find(pilotId)?.CorporationId == structure.CorporationId
-        && world.Set<SavedCorporation>().Find(structure.CorporationId) is { } corporation
-        && CorporationRoleStore.Effective(world, pilotId, corporation).Roles.Has(CorporationRole.StationManager)
+        (
+            StructureAccessProfileStore.Grants(world, structure, pilotId, StructureSetting.CanControl)
+            ?? HasManagementRole(world, structure, pilotId)
+        )
         && (
             structure.TypeId == MetenoxRules.StructureType
                 ? CanBoardMetenox(world, catalog, structure, pilotId)
@@ -58,7 +75,11 @@ internal sealed partial class PilotStructureStore
             (world, catalog, _) =>
             {
                 var structure = Require(world, structureId);
-                var pilot = Manage(world, structure, pilotId);
+                if (!CanControl(world, catalog, structure, pilotId))
+                {
+                    throw new InvalidDataException("You do not have access to this structure's defenses.");
+                }
+                var pilot = Pilot(world, pilotId);
                 if (structure.TypeId == MetenoxRules.StructureType)
                 {
                     if (!CanBoardMetenox(world, catalog, structure, pilotId))

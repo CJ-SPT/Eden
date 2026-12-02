@@ -56,17 +56,17 @@ public sealed class StructureCombatRulesTests
         var battle = Battle();
         if (rejected)
         {
-            Assert.Throws<InvalidDataException>(() => StructureCombatRules.CheckAttack(s_structure, security, battle));
+            Assert.Throws<InvalidDataException>(() => StructureCombatRules.CheckAttack(s_structure, security, battle, s_now));
         }
         else
         {
-            StructureCombatRules.CheckAttack(s_structure, security, battle);
+            StructureCombatRules.CheckAttack(s_structure, security, battle, s_now);
         }
         Assert.Throws<InvalidDataException>(() =>
-            StructureCombatRules.CheckAttack(s_structure, 0, battle with { State = StructureState.ArmorReinforced })
+            StructureCombatRules.CheckAttack(s_structure, 0, battle with { State = StructureState.ArmorReinforced }, s_now)
         );
         Assert.Throws<InvalidDataException>(() =>
-            StructureCombatRules.CheckAttack(s_structure with { Family = StructureFamily.SovereigntyHub }, 0, battle)
+            StructureCombatRules.CheckAttack(s_structure with { Family = StructureFamily.SovereigntyHub }, 0, battle, s_now)
         );
         Assert.Equal(StructureState.ShieldVulnerable, battle.State);
     }

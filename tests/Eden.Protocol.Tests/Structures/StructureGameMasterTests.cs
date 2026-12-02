@@ -48,7 +48,7 @@ public sealed class StructureGameMasterTests
             Assert.Equal(armor, result.Structure.DamageFractions.Armor);
             Assert.Null(result.Structure.TimerEnd);
         }
-        Assert.True(Read(f, structure.Id).HasCore);
+        Assert.False(Read(f, structure.Id).HasCore);
     }
 
     [Fact]
@@ -88,6 +88,8 @@ public sealed class StructureGameMasterTests
         var structure = f.Deploy();
         long id = structure.Id;
         using var gm = Select(f, PilotRole.GameMasterHigh);
+        f.Clock.AdvanceWallTime(TimeSpan.FromTicks(StructureRules.InitialAnchorRepairDuration));
+        Assert.Equal(StructureState.Anchoring, Read(f, id).State);
         Run(gm, $"/structure timer {id} 5");
         f.Clock.AdvanceWallTime(TimeSpan.FromSeconds(4));
         Assert.Equal(StructureState.Anchoring, Read(f, id).State);

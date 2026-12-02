@@ -142,8 +142,7 @@ public sealed class StructureControlTests
         }
         var structure = f.Structures.Deploy(f.PilotId, new(f.Item(35835), Fixture.Point, Math.PI / 2, "Rotated refinery")).Structure;
         Assert.Equal(40000991, structure.MoonId);
-        f.Clock.AdvanceWallTime(TimeSpan.FromDays(1));
-        structure = f.Structures.Read(f.PilotId, structure.Id)!;
+        structure = f.CompleteAnchoring(structure);
         Assert.Equal(StructureState.Onlining, structure.State);
         Assert.Null(structure.StateEndsAt);
         long core = f.Item(structure.Profile.CoreTypeId!.Value);

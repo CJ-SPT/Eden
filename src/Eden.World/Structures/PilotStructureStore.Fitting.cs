@@ -29,6 +29,14 @@ internal sealed partial class PilotStructureStore : IPilotStructureFitting
                 {
                     var item = AccessibleItem(world, pilot, structure, fit.ItemId);
                     var profile = StructureEquipmentCatalog.Require(catalog, item.TypeId);
+                    bool online = !profile.Service && profile.Fitting.Rack != ModuleRack.Rig;
+                    if (online)
+                    {
+                        StructureFittingRules.CheckOnlineSecurity(
+                            profile,
+                            catalog.Definitions.SystemSecurity.GetValueOrDefault(structure.SystemId)
+                        );
+                    }
                     var attributes = catalog.FittingAttributes(structure.TypeId);
                     int first = profile.Service ? StructureRules.FirstServiceSlot : profile.Fitting.FirstFlag;
                     int count = profile.Service
@@ -81,7 +89,7 @@ internal sealed partial class PilotStructureStore : IPilotStructureFitting
                     item.LocationId = structure.Id;
                     item.FlagId = slot;
                     item.Singleton = true;
-                    item.Online = !profile.Service && profile.Fitting.Rack != ModuleRack.Rig;
+                    item.Online = online;
                     if (profile.Service)
                     {
                         world.Add(
@@ -121,6 +129,14 @@ internal sealed partial class PilotStructureStore : IPilotStructureFitting
                 if (world.Set<ModuleCooldown>().Find(itemId)?.ReadyAt > now)
                 {
                     throw new InvalidDataException("Wait for the paid equipment cycle to finish.");
+                }
+                if (online && !item.Online)
+                {
+                    var profile = StructureEquipmentCatalog.Require(catalog, item.TypeId);
+                    StructureFittingRules.CheckOnlineSecurity(
+                        profile,
+                        catalog.Definitions.SystemSecurity.GetValueOrDefault(structure.SystemId)
+                    );
                 }
                 item.Online = online;
             }

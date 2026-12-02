@@ -1000,6 +1000,7 @@ internal sealed partial class ResidentEconomy
         RegisterProvingMatches();
         RegisterCorporationRecruitment();
         RegisterStructureReinforcementDefaults();
+        RegisterStructureAccessProfiles();
         RegisterStructureCloneFees();
         RegisterStructureOfficeFees();
         RegisterStructureMarketFees();

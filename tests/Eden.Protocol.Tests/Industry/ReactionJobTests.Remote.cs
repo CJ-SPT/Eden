@@ -61,8 +61,7 @@ public sealed partial class ReactionJobTests
 
             var deployed = structures.Deploy(f.PilotId, new(Item(Athanor), StructureTests.Fixture.Point, 0, "Range refinery")).Structure;
             structureId = deployed.Id;
-            f.Clock.AdvanceWallTime(TimeSpan.FromDays(1));
-            var refinery = structures.Read(f.PilotId, structureId)!;
+            var refinery = f.CompleteAnchoring(deployed);
             if (refinery.Profile.CoreTypeId is int core)
             {
                 structures.InstallCore(f.PilotId, structureId, Item(core));

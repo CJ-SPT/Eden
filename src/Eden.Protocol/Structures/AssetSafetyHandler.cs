@@ -118,6 +118,7 @@ internal sealed class AssetSafetyHandler(IPilotAssetSafety safety, TimeProvider 
                     or "MovePersonalAssetsToSafety"
                     or "MoveCorpAssetsToSafety"
                     or "MoveSafetyWrapToStructure"
+                    or "MoveEjectTimeGM"
                 )
         )
         {
@@ -198,6 +199,10 @@ internal sealed class AssetSafetyHandler(IPilotAssetSafety safety, TimeProvider 
             }
             switch (method, args)
             {
+                case ("MoveEjectTimeGM", [long wrapId, long days])
+                    when wrapId > 0 && days is 5 or 30 && (context.Roles & (long)PilotRole.GameMasterLow) != 0:
+                    safety.PostponeForGameMaster(wrapId, (int)days);
+                    return PilotCallResult.None;
                 case ("GetItemsInSafetyForCharacter", []):
                     return new PersonalAssetSafetyItems(safety.Available ? safety.List(pilot, false) : []);
                 case ("GetItemsInSafetyForCorp", []):

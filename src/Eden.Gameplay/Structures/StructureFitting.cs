@@ -56,11 +56,25 @@ public static class StructureFittingRules
     public const DogmaAttributeId RigLowSecurity = (DogmaAttributeId)2356;
     public const DogmaAttributeId RigNullSecurity = (DogmaAttributeId)2357;
     public const DogmaAttributeId RigSecurityMultiplier = (DogmaAttributeId)2358;
+    public const DogmaAttributeId OnlineMaxSecurityClass = (DogmaAttributeId)2581;
 
     public static DogmaAttributeId RigSecurityAttribute(double security) =>
         security >= StructureRules.HighSecurityBoundary ? RigHighSecurity
         : security > 0 ? RigLowSecurity
         : RigNullSecurity;
+
+    public static void CheckOnlineSecurity(StructureEquipmentProfile equipment, double security)
+    {
+        // Build 3662168 encodes null, low and high security as 0, 1 and 2.
+        int current =
+            security >= StructureRules.HighSecurityBoundary ? 2
+            : security > 0 ? 1
+            : 0;
+        if (equipment.Attributes.TryGetValue(OnlineMaxSecurityClass, out double maximum) && current > maximum)
+        {
+            throw new InvalidDataException("This structure module cannot be brought online in this security class.");
+        }
+    }
 
     public static StructureFittingState Calculate(
         long structureId,

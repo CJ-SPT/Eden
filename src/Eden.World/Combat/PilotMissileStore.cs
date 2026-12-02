@@ -439,6 +439,7 @@ internal sealed partial class PilotMissileStore(
             return;
         }
         bool destroyed = false;
+        bool stagedBlast = false;
         List<PilotDamage> pilotImpacts = [];
         using WorldActionScope transaction = new(database, select: world => FlightParticipants(world, systemId));
         var world = transaction.World;
@@ -529,8 +530,17 @@ internal sealed partial class PilotMissileStore(
             {
                 row.EndedAt = time;
             }
-            if (row.GroupId == (int)MissileChargeGroup.Festival)
+            if (MissileDefinitions.IsFestivalCharge(row.GroupId))
             {
+                continue;
+            }
+            if (row.GroupId == (int)MissileChargeGroup.StructureGuidedBomb)
+            {
+                if (row.Status == MissileFlightStatus.Impact)
+                {
+                    AreaWeaponStore.StageGuidedImpact(world, row, payload, time);
+                    stagedBlast = true;
+                }
                 continue;
             }
             if (row.Status == MissileFlightStatus.Impact && payload.Breacher is not null)
@@ -613,6 +623,10 @@ internal sealed partial class PilotMissileStore(
         world.RemoveRange(world.ExpiredMissileHistory(oldest, npcOnly: false));
         transaction.Commit();
         transaction.Dispose();
+        if (stagedBlast)
+        {
+            areaWeapons?.Advance(systemId, now);
+        }
         foreach (var impact in pilotImpacts)
         {
             damageEvents.Publish(impact);

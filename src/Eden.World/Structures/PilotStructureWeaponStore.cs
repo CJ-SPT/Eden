@@ -52,7 +52,8 @@ internal sealed partial class PilotStructureWeaponStore(
         long targetId,
         int repeats,
         int stamp,
-        DogmaEffect effect
+        DogmaEffect effect,
+        SpacePosition? point = null
     ) =>
         Execute(
             token,
@@ -68,13 +69,13 @@ internal sealed partial class PilotStructureWeaponStore(
                     {
                         throw new InvalidDataException("The structure module is waiting for reactivation.");
                     }
-                    if (current.TargetId != targetId || current.Effect != effect)
+                    if (current.TargetId != targetId || current.Effect != effect || current.Aim != point)
                     {
                         throw new InvalidDataException("Stop the current defensive weapon cycle before changing targets.");
                     }
                     return new(current, null);
                 }
-                var result = Fire(token, moduleId, targetId, repeats, stamp, effect);
+                var result = Fire(token, moduleId, targetId, repeats, stamp, effect, point);
                 lease.Weapons = lease.Weapons.Add(moduleId, result.Cycle);
                 return result;
             }
@@ -111,7 +112,8 @@ internal sealed partial class PilotStructureWeaponStore(
                 long now = Now;
                 foreach (var cycle in lease.Weapons.Values.OrderBy(cycle => cycle.ModuleId).ToArray())
                 {
-                    bool targetLost = cycle.Effect != DogmaEffect.StructurePointDefense && !locked.Contains(cycle.TargetId);
+                    bool targetLost =
+                        cycle.TargetId != 0 && cycle.Effect != DogmaEffect.StructureArcingVorton && !locked.Contains(cycle.TargetId);
                     if (!targetLost && now < cycle.ReadyAt)
                     {
                         continue;
@@ -161,10 +163,16 @@ internal sealed partial class PilotStructureWeaponStore(
         long targetId,
         int repeats,
         int stamp,
-        DogmaEffect effect
+        DogmaEffect effect,
+        SpacePosition? point = null
     )
     {
         bool area = effect == DogmaEffect.StructurePointDefense;
+        bool projector = AreaWeaponRules.IsProjector(effect);
+        if (projector != (point is not null) || projector && (targetId != 0 || repeats != 0))
+        {
+            throw new InvalidDataException("Aim the Standup burst projector at one point.");
+        }
         if (area)
         {
             if (targetId != 0)
@@ -172,7 +180,7 @@ internal sealed partial class PilotStructureWeaponStore(
                 throw new InvalidDataException("Activate point defense without a target.");
             }
         }
-        else
+        else if (!projector)
         {
             // Acquisition revalidates motion and shared lock breaks before opening the paid transaction.
             targeting.RequireLocked(token, targetId);
@@ -192,7 +200,7 @@ internal sealed partial class PilotStructureWeaponStore(
                 return new(
                     systems: [world.Structure(token.StructureId)!.SystemId],
                     pilots: [token.PilotId],
-                    ships: [targetId],
+                    ships: projector ? [] : [targetId],
                     resources: NpcHostility
                         .Participants(world, targetId)
                         .Select(id => new SimulationResource(SharedSimulationResource.Npc, id))
@@ -212,7 +220,7 @@ internal sealed partial class PilotStructureWeaponStore(
             || module.OwnerId != source.CorporationId
             || !module.Online
             || !(
-                TackleDefinitions.StructureTackle(effect) || StructureWeaponRules.IsElectronicWarfare(effect)
+                projector || TackleDefinitions.StructureTackle(effect) || StructureWeaponRules.IsElectronicWarfare(effect)
                     ? InventoryDefinitions.IsMediumSlot(module.FlagId)
                     : InventoryDefinitions.IsHighSlot(module.FlagId)
             )
@@ -231,6 +239,13 @@ internal sealed partial class PilotStructureWeaponStore(
             throw new InvalidDataException("The structure module is still cycling or reloading.");
         }
         var fit = StructureEquipmentPersistence.Read(world, catalog, source);
+        if (projector)
+        {
+            var activation = ArmProjector(world, catalog, token, source, module, profile, fit, effect, point!, now);
+            SetCooldown(world, moduleId, cooldown, activation.Cycle.ReadyAt);
+            transaction.Commit();
+            return activation;
+        }
         if (candidates is not null && profile.GroupId == StructureWeaponRules.PointDefenseGroup)
         {
             var pulse = FirePointDefense(world, catalog, token, source, module, profile, fit, candidates, repeats, now);
@@ -250,9 +265,14 @@ internal sealed partial class PilotStructureWeaponStore(
         var target =
             targeting.Find(world, catalog, source.SystemId, targetId, now)
             ?? throw new InvalidDataException("The defensive weapon target is unavailable.");
-        var victim = CheckTarget(world, catalog, source, target, now);
+        bool festival = profile.GroupId == StructureWeaponRules.FestivalLauncherGroup;
+        var victim = festival ? null : CheckTarget(world, catalog, source, target, now);
         StructureWeaponActivation result;
-        if (effect == DogmaEffect.StructureEnergyNeutralizer && profile.GroupId == StructureWeaponRules.NeutralizerGroup)
+        if (effect == DogmaEffect.StructureArcingVorton && profile.GroupId == StructureWeaponRules.ArcingVortonGroup)
+        {
+            result = ArmArcingVorton(world, catalog, token, source, module, target, fit, now);
+        }
+        else if (effect == DogmaEffect.StructureEnergyNeutralizer && profile.GroupId == StructureWeaponRules.NeutralizerGroup)
         {
             result = Neutralize(world, catalog, token, source, module, target, victim, fit, repeats, now);
         }
@@ -274,6 +294,11 @@ internal sealed partial class PilotStructureWeaponStore(
         }
         long ready = result.Cycle.ReadyAt;
         SetCooldown(world, moduleId, cooldown, Math.Max(ready, result.Cycle.ReactivationAt));
+        if (festival)
+        {
+            transaction.Commit();
+            return result;
+        }
         StructureCombatTargets.Record(world, source.Id, targetId, now, ready);
         if (target.Kind == StructureTargetKind.Npc)
         {
@@ -373,6 +398,18 @@ internal sealed partial class PilotStructureWeaponStore(
         {
             throw new InvalidDataException("The defensive launcher contains incompatible ammunition.");
         }
+        bool festival = MissileDefinitions.IsFestivalCharge(chargeProfile.GroupId);
+        bool guidedBomb = chargeProfile.GroupId == (int)MissileChargeGroup.StructureGuidedBomb;
+        if (
+            guidedBomb
+            && (
+                CrimewatchPersistence.Security(catalog, source.SystemId) >= StructureRules.HighSecurityBoundary
+                || target.Kind is not (StructureTargetKind.Pilot or StructureTargetKind.Npc)
+            )
+        )
+        {
+            throw new InvalidDataException("Choose a locked ship outside high-security space for a Standup guided bomb.");
+        }
         // These pinned launcher families consume ammunition only. Capacitor-using defenses have a separate resource authority.
         if (attributes.GetValueOrDefault(DogmaAttributeId.CapacitorNeed) != 0)
         {
@@ -391,7 +428,14 @@ internal sealed partial class PilotStructureWeaponStore(
         double bonus = catalog
             .FittingAttributes(StructureWeaponRules.MissileSystemsSkill)
             .GetValueOrDefault(StructureWeaponRules.MissileSkillBonus);
-        var warhead = MissileRules.Warhead(charge, StructureWeaponRules.DamageMultiplier(level, bonus));
+        var warhead = festival
+            ? new MissileWarhead(DamageVector.None, 1, 1, 1)
+            : MissileRules.Warhead(charge, StructureWeaponRules.DamageMultiplier(level, bonus));
+        double blastRadius = guidedBomb ? charge.GetValueOrDefault(DogmaAttributeId.BombExplosionRange) : 0;
+        if (guidedBomb && (!double.IsFinite(blastRadius) || blastRadius <= 0))
+        {
+            throw new InvalidDataException("Invalid Standup guided bomb blast radius.");
+        }
         var targetMotion = new MissileTarget(target.Position, target.Velocity, (float)target.Radius);
         var flight = MissileFlightRules.Launch(
             drive,
@@ -404,7 +448,7 @@ internal sealed partial class PilotStructureWeaponStore(
             ShipTypeId = source.TypeId,
             CorporationId = source.CorporationId,
         };
-        MissilePayload payload = new(flight, warhead, Target: targetMotion, Source: sourceParty);
+        MissilePayload payload = new(flight, warhead, Target: targetMotion, Source: sourceParty, BlastRadius: blastRadius);
         var projectile = world
             .Add(
                 new WorldMissile
@@ -445,7 +489,7 @@ internal sealed partial class PilotStructureWeaponStore(
         }
         return new(
             new(moduleId, targetId, module.TypeId, now, ready, duration, repeats),
-            new(new(moduleId, module.TypeId, loaded.TypeId, duration, false), projectile.Contact(payload), magazine)
+            new(new(moduleId, module.TypeId, loaded.TypeId, duration, false, !festival), projectile.Contact(payload), magazine)
         );
     }
 
@@ -509,6 +553,7 @@ internal sealed partial class PilotStructureWeaponStore(
             StructureCatalog.Require(catalog, structure.TypeId),
             security,
             StructureBattlePersistence.Read(world, catalog, structure),
+            now,
             retaliation,
             warTarget
         );

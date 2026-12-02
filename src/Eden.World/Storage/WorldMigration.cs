@@ -25,7 +25,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = 276;
+    internal const int CurrentVersion = StructureSchema.ProtectedLootVersion;
 
     public static void Open(
         WorldDbContext world,
@@ -323,6 +323,18 @@ internal static class WorldMigration
         if (version < StructureReinforcementDefaultsSchema.Version)
         {
             StructureReinforcementDefaultsSchema.Upgrade(world);
+        }
+        if (version < StructureAccessProfileSchema.Version)
+        {
+            StructureAccessProfileSchema.Upgrade(world);
+        }
+        if (version < StructureSchema.ReinforcementScheduleVersion)
+        {
+            StructureSchema.UpgradeReinforcementSchedule(world);
+        }
+        if (version < StructureSchema.ProtectedLootVersion)
+        {
+            StructureSchema.UpgradeProtectedLoot(world);
         }
         Eden.World.Alliances.AllianceSchema.Upgrade(world);
         Eden.World.Alliances.AllianceMembershipSchema.Upgrade(world);

@@ -417,8 +417,25 @@ Use **Orbit** or **Keep at Range** on a nearby ship, NPC, asteroid or wreck to c
 
 ## Player Upwell structures
 
+Structure managers can create, duplicate and assign Access List profiles in Structure Browser. Profiles set docking,
+defense, navigation and moon-drill access, and prices for market, industry, reprocessing, clone and office services.
+Corporation directors can transfer eligible structures to consenting corporations. The receiving corporation's default
+profile takes effect on transfer. [Access profiles](protocol/structures.md#native-structure-access-profiles) ·
+[Ownership transfer](protocol/structures.md#corporation-ownership-transfer)
+
+Deployment checks the pinned system exclusions and hull-specific placement distances. Hostile sovereignty can lengthen
+anchoring or block medium hulls at sufficiently high Activity Defense Multiplier.
+[Pinned anchoring restrictions](protocol/structures.md#pinned-anchoring-restrictions)
+
+When a structure finishes decommissioning, fitted equipment goes into a separate public container and the hull can be
+scooped into a nearby ship's cargo, fleet hangar, or infrastructure hold.
+[Upwell decommissioning and public recovery](protocol/structures.md#upwell-decommissioning-and-public-recovery)
+
 Corporation directors can save a preferred Upwell reinforcement hour. The deployment picker starts with that hour and
 accepts a different hour for an individual deployment. [Corporation reinforcement default](protocol/structures.md#corporation-default-reinforcement-hour)
+Managers can also schedule reinforcement changes from Structure Browser. The existing schedule remains in effect
+until the 30-day notice period ends and the structure is fully repaired.
+[Reinforcement schedule changes](protocol/structures.md#reinforcement-schedule-changes)
 
 Ordinary targeted warp disruption prevents Upwell docking while its active strength exceeds the ship's warp core strength.
 Pilots can retry when the effect expires or their stabilizer ties the incoming strength.

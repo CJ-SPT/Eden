@@ -3211,7 +3211,10 @@ internal sealed partial class ResidentEconomy
                         row.Z,
                         row.DeployStartedAt,
                         row.DeployEndsAt,
-                        row.AbandonAt
+                        row.AbandonAt,
+                        row.NextReinforceWeekday,
+                        row.NextReinforceHour,
+                        row.NextReinforceApply
                     ),
                 state => new Eden.Data.World.Structures.SavedStructure
                 {
@@ -3239,11 +3242,14 @@ internal sealed partial class ResidentEconomy
                     DeployStartedAt = state.DeployStartedAt,
                     DeployEndsAt = state.DeployEndsAt,
                     AbandonAt = state.AbandonAt,
+                    NextReinforceWeekday = state.NextReinforceWeekday,
+                    NextReinforceHour = state.NextReinforceHour,
+                    NextReinforceApply = state.NextReinforceApply,
                 },
                 ProjectSavedStructure,
                 "Id,CorporationId,DeployedAt,Description,HasCore,LowPowerAt,MoonId,Name,PublicAccess,ReinforceHour,"
                     + "ReinforceWeekday,State,StateEndsAt,StateStartedAt,SystemId,TypeId,UnanchorAt,X,Y,Yaw,Z,"
-                    + "DeployStartedAt,DeployEndsAt,AbandonAt",
+                    + "DeployStartedAt,DeployEndsAt,AbandonAt,NextReinforceWeekday,NextReinforceHour,NextReinforceApply",
                 reader =>
                     new(
                         reader.GetInt64(1),
@@ -3269,7 +3275,10 @@ internal sealed partial class ResidentEconomy
                         reader.GetDouble(21),
                         reader.IsDBNull(22) ? null : reader.GetInt64(22),
                         reader.IsDBNull(23) ? null : reader.GetInt64(23),
-                        reader.IsDBNull(24) ? null : reader.GetInt64(24)
+                        reader.IsDBNull(24) ? null : reader.GetInt64(24),
+                        reader.IsDBNull(25) ? null : reader.GetInt32(25),
+                        reader.IsDBNull(26) ? null : reader.GetInt32(26),
+                        reader.IsDBNull(27) ? null : reader.GetInt64(27)
                     ),
                 state => new(state.Id),
                 indexes:

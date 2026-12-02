@@ -23,31 +23,38 @@ internal static class StructureLootStore
         {
             return [];
         }
-        var type = catalog.RequireItem(AssetSafetyRules.HangarContainerType);
+        var types = containers
+            .Select(c => c.TypeId ?? AssetSafetyRules.HangarContainerType)
+            .Distinct()
+            .ToDictionary(id => id, id => catalog.RequireItem(id));
         return containers
-            .Select(c => new WreckContact(
-                c.Id,
-                c.StructureId,
-                c.OwnerId,
-                c.CorporationId,
-                type.Id,
-                c.Name,
-                system,
-                new(c.X, c.Y, c.Z),
-                type.Mass ?? 0,
-                (float)(type.Radius ?? 0),
-                !world.Filter<OwnedItem>(i => i.LocationId == c.Id).Any() && !world.Filter<Ship>(s => s.StoredInId == c.Id).Any(),
-                type.GroupId,
-                type.CategoryId,
-                Abandoned: true
-            ))
+            .Select(c =>
+            {
+                var type = types[c.TypeId ?? AssetSafetyRules.HangarContainerType];
+                return new WreckContact(
+                    c.Id,
+                    c.StructureId,
+                    c.OwnerId,
+                    c.CorporationId,
+                    type.Id,
+                    c.Name,
+                    system,
+                    new(c.X, c.Y, c.Z),
+                    type.Mass ?? 0,
+                    (float)(type.Radius ?? 0),
+                    !world.Filter<OwnedItem>(i => i.LocationId == c.Id).Any() && !world.Filter<Ship>(s => s.StoredInId == c.Id).Any(),
+                    type.GroupId,
+                    type.CategoryId,
+                    Abandoned: c.Abandoned
+                );
+            })
             .ToArray();
     }
 
     internal static WreckInventory Read(WorldAction world, CatalogDbContext catalog, long pilotId, long containerId, long now)
     {
         var (_, container) = Access(world, catalog, pilotId, containerId, now);
-        var type = catalog.RequireItem(AssetSafetyRules.HangarContainerType);
+        var type = catalog.RequireItem(container.TypeId ?? AssetSafetyRules.HangarContainerType);
         return new(
             new(
                 container.Id,
@@ -78,7 +85,21 @@ internal static class StructureLootStore
     )
     {
         var (pilot, container) = Access(world, catalog, pilotId, containerId, now);
+        bool theft =
+            !container.Abandoned
+            && SpaceLootRights.CheckTake(
+                world,
+                catalog,
+                pilot,
+                container.SystemId,
+                new(container.OwnerId, container.CorporationId, false),
+                now
+            );
         var changes = SpaceLootTransfer.Take(world, catalog, pilot, shipId, containerId, items, quantity, flag, container.OwnerId);
+        if (theft)
+        {
+            SpaceLootRights.RecordTheft(world, pilot, container.SystemId, now);
+        }
         if (container.OwnerId != pilotId)
         {
             var moved = changes
@@ -113,7 +134,7 @@ internal static class StructureLootStore
         var pilot = world.Pilots.Find(pilotId) ?? throw new InvalidDataException("Choose your selected pilot.");
         var container = world.Set<SavedStructureLoot>().Find(containerId);
         var ship = pilot.ActiveShip;
-        var type = catalog.RequireItem(AssetSafetyRules.HangarContainerType);
+        var type = catalog.RequireItem(container?.TypeId ?? AssetSafetyRules.HangarContainerType);
         if (
             container is null
             || container.ExpiresAt <= now

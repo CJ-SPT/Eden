@@ -234,6 +234,15 @@ internal sealed partial class EconomyTransaction
                 );
                 break;
             case Eden.Data.World.Corporations.SavedCorporation removed:
+                foreach (
+                    var profile in Filter<Eden.Data.World.Structures.SavedStructureAccessProfile>(row => row.CorporationId == removed.Id)
+                )
+                {
+                    RemoveRange(Filter<Eden.Data.World.Structures.SavedStructureProfileRule>(row => row.ProfileId == profile.Id));
+                    RemoveRange(Filter<Eden.Data.World.Structures.SavedStructureProfileAssignment>(row => row.ProfileId == profile.Id));
+                    Remove(profile);
+                }
+                RemoveRange(Filter<Eden.Data.World.Structures.SavedStructureProfileRule>(row => row.ProfileId == removed.Id));
                 RemoveRange(Filter<Eden.Data.World.Calendar.SavedCorporationCalendarEvent>(child => child.CorporationId == removed.Id));
                 RemoveRange(Filter<Eden.Data.World.Structures.SavedStructureCloneFee>(child => child.CorporationId == removed.Id));
                 RemoveRange(Filter<Eden.Data.World.Structures.SavedStructureOfficeFee>(child => child.CorporationId == removed.Id));
@@ -278,6 +287,7 @@ internal sealed partial class EconomyTransaction
                 RemoveRange(Set<Eden.Data.World.Agents.SavedMissionStructure>().Where(child => child.MissionId == removed.Id));
                 break;
             case Eden.Data.World.Structures.SavedStructure removed:
+                Eden.World.Structures.StructureAccessProfileStore.Reset(this, removed.Id);
                 RemoveRange(Filter<Eden.Data.World.Propulsion.WorldTackle>(row => row.SourceStructureId == removed.Id));
                 RemoveRange(Filter<Eden.Data.World.Structures.SavedJumpBridge>(child => child.StructureId == removed.Id));
                 RemoveRange(Filter<Eden.Data.World.Structures.SavedStructureService>(child => child.StructureId == removed.Id));

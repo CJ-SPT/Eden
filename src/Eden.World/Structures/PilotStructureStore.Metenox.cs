@@ -116,8 +116,9 @@ internal sealed partial class PilotStructureStore
         && structure.State is not (StructureState.Destroyed or StructureState.Unanchored or StructureState.Anchoring)
         && !MetenoxRules.Reinforced(structure.State)
         && (
-            ServiceAccess(world, catalog, structure, pilotId)
-            || world.Pilots.Find(pilotId)?.CorporationId == structure.CorporationId
+            ServiceAccess(world, catalog, structure, pilotId, StructureSetting.AutomaticMoonMining)
+            || StructureAccessProfileStore.Grants(world, structure, pilotId, StructureSetting.AutomaticMoonMining) is null
+                && world.Pilots.Find(pilotId)?.CorporationId == structure.CorporationId
                 && world.Set<SavedCorporation>().Find(structure.CorporationId) is { } corporation
                 && CorporationRoleStore.Effective(world, pilotId, corporation).Roles.Has(CorporationRole.StationManager)
         );

@@ -45,7 +45,12 @@ internal sealed partial class AreaWeaponStore
                 .Where(ship => CrimewatchPersistence.System(catalog, ship) == system)
                 .Select(ship => ship.Id)
                 .ToArray();
-            var pilots = world.Pilots.Where(pilot => Enumerable.Contains(ships, pilot.ActiveShipId)).Select(pilot => pilot.Id).ToArray();
+            var pilots = world
+                .Pilots.Where(pilot => Enumerable.Contains(ships, pilot.ActiveShipId))
+                .Select(pilot => pilot.Id)
+                .Concat(world.Filter<SavedAreaWeapon>(row => row.SystemId == system).Select(row => row.PilotId))
+                .Distinct()
+                .ToArray();
             var npcs = world
                 .Filter<WorldNpc>(npc => npc.SystemId == system)
                 .Select(npc => new SimulationResource(SharedSimulationResource.Npc, npc.Id))
@@ -265,7 +270,10 @@ internal sealed partial class AreaWeaponStore
                 world
                     .Filter<SavedAreaWeapon>(row => row.SystemId == systemId)
                     .AsEnumerable()
-                    .Any(row => row.ResolvesAt <= now || row.Flight() is { Active: true, Module.Kind: AreaWeaponKind.Projector })
+                    .Any(row =>
+                        row.ResolvesAt <= now
+                        || row.Flight() is { Active: true, Module.Kind: AreaWeaponKind.Projector or AreaWeaponKind.StructureProjector }
+                    )
                 || Live.Economy.HasWebificationProbes(systemId) && DueWebificationProbes(world, systemId, now).Any()
             )
         )
@@ -299,7 +307,7 @@ internal sealed partial class AreaWeaponStore
                 continue;
             }
             var flight = row.Flight();
-            if (flight.Module.Kind == AreaWeaponKind.Projector && flight.Active)
+            if (flight.Module.Kind is AreaWeaponKind.Projector or AreaWeaponKind.StructureProjector && flight.Active)
             {
                 if (now >= row.ResolvesAt)
                 {
@@ -318,6 +326,16 @@ internal sealed partial class AreaWeaponStore
             if (flight.Module.Kind == AreaWeaponKind.Doomsday)
             {
                 SettleDoomsday(world, catalog, row, flight, now, damage);
+            }
+            else if (flight.Module.Kind == AreaWeaponKind.StructureDoomsday)
+            {
+                world.Remove(row);
+                destroyedNpc |= SettleArcingVorton(world, catalog, row, flight, now, damage);
+            }
+            else if (flight.Module.Kind == AreaWeaponKind.GuidedBombImpact)
+            {
+                world.Remove(row);
+                destroyedNpc |= SettleGuidedBomb(world, catalog, row, flight, now, damage);
             }
             else if (flight.Module.Kind == AreaWeaponKind.DoomsdayField)
             {
@@ -346,7 +364,12 @@ internal sealed partial class AreaWeaponStore
                     continue;
                 }
                 var active = flight with { Active = true, ResolvesAt = expires };
+                // Project can remove a lost source. Only retain a valid field.
                 Project(world, catalog, row, active, now, broken);
+                if (world.Set<SavedAreaWeapon>().Find(row.Id) is null)
+                {
+                    continue;
+                }
                 if (flight.Module.Effect == DogmaEffect.ProjectorNeutralizer)
                 {
                     world.Remove(row);

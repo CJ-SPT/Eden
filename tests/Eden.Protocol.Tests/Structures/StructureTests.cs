@@ -112,15 +112,25 @@ public sealed class StructureTests
 
         internal StructureSnapshot Online(int typeId = 35832)
         {
-            var s = Deploy(typeId);
-            Clock.AdvanceWallTime(TimeSpan.FromDays(1));
-            s = Structures.Read(PilotId, s.Id)!;
+            var s = CompleteAnchoring(Deploy(typeId));
             if (s.Profile.CoreTypeId is int core)
             {
                 s = Structures.InstallCore(PilotId, s.Id, Item(core)).Structure;
             }
             Clock.AdvanceWallTime(TimeSpan.FromMinutes(15));
             return Structures.Read(PilotId, s.Id)!;
+        }
+
+        internal StructureSnapshot CompleteAnchoring(StructureSnapshot structure)
+        {
+            while (structure.State is StructureState.AnchorVulnerable or StructureState.Anchoring)
+            {
+                long deadline = structure.StateEndsAt!.Value;
+                Assert.True(deadline > Clock.Now);
+                Clock.AdvanceWallTime(TimeSpan.FromTicks(deadline - Clock.Now));
+                structure = Structures.Read(PilotId, structure.Id)!;
+            }
+            return structure;
         }
 
         public void Dispose() => Db.Dispose();
@@ -154,11 +164,14 @@ public sealed class StructureTests
         Assert.True(structure.Id > StructureRules.FirstStructureId);
         Assert.NotEqual(f.ShipId, structure.Id);
         Assert.Equal(typeId, structure.Profile.TypeId);
-        Assert.Equal(StructureState.Anchoring, structure.State);
+        Assert.Equal(structure.Profile.Dockable ? StructureState.AnchorVulnerable : StructureState.Anchoring, structure.State);
         Assert.Equal(f.CorporationId, structure.CorporationId);
         Assert.Equal(Fixture.SystemId, structure.SystemId);
         Assert.Equal(Fixture.Point, structure.Position);
-        Assert.Equal(f.Clock.Now + StructureRules.AnchorDuration(structure.Profile), structure.StateEndsAt);
+        long duration = structure.Profile.Dockable
+            ? StructureRules.InitialAnchorRepairDuration
+            : StructureRules.AnchorDuration(structure.Profile);
+        Assert.Equal(f.Clock.Now + duration, structure.StateEndsAt);
         Assert.Single(f.Structures.List(f.PilotId));
         using WorldDbContext saved = new(f.Db.Path);
         Assert.Equal(structure.Id, saved.Set<SavedStructure>().Single().Id);
@@ -409,7 +422,10 @@ public sealed class StructureTests
             s => s with { Structures = new(AnchoringSpeed: 2, OnliningSpeed: 3, UnanchoringSpeed: 4) }
         );
         var structure = f.Deploy();
+        f.Clock.AdvanceWallTime(TimeSpan.FromTicks(StructureRules.InitialAnchorRepairDuration));
+        structure = f.Structures.Read(f.PilotId, structure.Id)!;
         long deadline = f.Clock.Now + 12 * TimeSpan.TicksPerHour;
+        Assert.Equal(StructureState.Anchoring, structure.State);
         Assert.Equal(deadline, structure.StateEndsAt);
         Eden.Protocol.Tests.Persistence.WorldTuningTests.Activate(f.Db, s => s with { Structures = new(100, 3, 4) });
         Assert.Equal(deadline, f.Structures.Read(f.PilotId, structure.Id)!.StateEndsAt);

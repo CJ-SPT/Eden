@@ -195,11 +195,11 @@ internal sealed class StructureControlHandler(
         {
             _hangarState = null;
         }
-        if (context.ControlledStructureId is not long structureId)
+        if (context.StructureControl is not { Token: var token })
         {
             return;
         }
-        if (!structures.CanControl(context.Pilot.PilotId, structureId))
+        if (!controllers.IsActive(token) || !structures.CanControl(context.Pilot.PilotId, token.StructureId))
         {
             context.ReleaseStructureControl();
             return;

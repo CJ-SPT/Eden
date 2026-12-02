@@ -326,6 +326,7 @@ internal sealed class PilotCallRouter(
                 or "entity"
                 or "corpStationMgr"
                 or "officeManager"
+                or "structure"
                 or "reprocessingSvc"
                 or "repairSvc"
                 or "charMgr"
@@ -335,6 +336,19 @@ internal sealed class PilotCallRouter(
                 or "posMgr"
         )
         {
+            if (
+                service == "structure"
+                && method is "MachoResolveObject" or "MachoBindObject"
+                && (
+                    args.Length != (method == "MachoResolveObject" ? 1 : 2)
+                    || context.ControlledStructureId is not long controlled
+                    || !Equals(args[0], controlled)
+                    || keywords is { Count: > 0 }
+                )
+            )
+            {
+                return new PilotCallResult.Failure("Bind the structure you currently control.");
+            }
             if (
                 service is "planetMgr" or "planetOrbitalRegistryBroker"
                 && method is "MachoResolveObject" or "MachoBindObject"

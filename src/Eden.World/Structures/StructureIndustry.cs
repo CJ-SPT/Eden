@@ -84,7 +84,7 @@ internal static class StructureIndustry
         return (required != StructureService.SupercapitalManufacturing || SupercapitalConstruction(world, catalog, structure))
             && PilotStructureStore.ServiceAccess(world, catalog, structure, pilotId)
             && PilotStructureStore.Snapshot(world, catalog, structure).Services.Contains(required)
-            && UpwellIndustryFees.Rate(world, structure.CorporationId, pilotId, required) is not null;
+            && UpwellIndustryFees.Rate(world, structure, pilotId, required) is not null;
     }
 
     internal static void Synchronize(WorldAction world, CatalogDbContext catalog, SavedStructure structure, long at)

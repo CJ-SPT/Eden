@@ -217,6 +217,7 @@ public enum DogmaEffect
     StructureTargetPainter = 6683,
     StructureSensorDampener = 6684,
     StructurePointDefense = 6443,
+    StructureArcingVorton = 6447,
     StructureEcm = 6685,
     StructureWeaponDisruption = 6686,
     EnergyNosferatu = 6197,

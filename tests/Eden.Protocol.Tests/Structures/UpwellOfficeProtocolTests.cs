@@ -38,7 +38,7 @@ public sealed class UpwellOfficeProtocolTests
 
         Assert.Same(PilotCallResult.None, Save(owner, profile, Fee(CloneSetting, 100)));
         settings = Settings(owner, profile);
-        AssertFee(settings, OfficeSetting, OfficePrice);
+        Assert.DoesNotContain(OfficeSetting, settings.Keys);
         AssertFee(settings, CloneSetting, 100);
     }
 

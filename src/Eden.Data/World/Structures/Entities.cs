@@ -13,6 +13,9 @@ public sealed class SavedStructure
     public int? MoonId { get; set; }
     public int ReinforceWeekday { get; set; }
     public int ReinforceHour { get; set; } = 18;
+    public int? NextReinforceWeekday { get; set; }
+    public int? NextReinforceHour { get; set; }
+    public long? NextReinforceApply { get; set; }
     public double X { get; set; }
     public double Y { get; set; }
     public double Z { get; set; }
