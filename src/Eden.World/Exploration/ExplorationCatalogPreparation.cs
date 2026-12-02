@@ -11,6 +11,7 @@ internal static class ExplorationCatalogPreparation
         _ = GhostSiteCatalog.Read(catalog);
         _ = HackingCatalog.Sites;
         _ = HackingCatalog.LootGroups(catalog);
+        _ = RareExplorationCatalog.Read(catalog);
         _ = SleeperSiteCatalog.Exploration(catalog);
         _ = WormholeCatalog.Read(catalog);
         _ = WormholeEnvironmentStore.Environments(catalog);

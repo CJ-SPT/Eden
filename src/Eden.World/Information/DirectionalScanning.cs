@@ -17,6 +17,7 @@ using Eden.Gameplay.Planetary;
 using Eden.Gameplay.Structures;
 using Eden.World.Catalog;
 using Eden.World.Docking;
+using Eden.World.Exploration;
 using Eden.World.Fittings;
 using Eden.World.Inventory;
 using Eden.World.Runtime;
@@ -32,7 +33,8 @@ internal sealed record DirectionalEntry(
     long ExpiresAt = long.MaxValue,
     long? LoggedOffPilot = null,
     bool Ship = false,
-    VacantShipAnchor? Vacancy = null
+    VacantShipAnchor? Vacancy = null,
+    ProbeTransit? ProbeTransit = null
 );
 
 internal sealed partial class PilotInformationStore
@@ -134,7 +136,8 @@ internal sealed partial class PilotInformationStore
             {
                 var contact = entry.Contact;
                 var position =
-                    entry.Vacancy?.PositionAt(now)
+                    entry.ProbeTransit?.PositionAt(now)
+                    ?? entry.Vacancy?.PositionAt(now)
                     ?? live?.Combat?.DirectionalPosition(contact.Id)
                     ?? live?.Tractors.Position(contact.Id)
                     ?? contact.Position;
@@ -219,7 +222,11 @@ internal sealed partial class PilotInformationStore
                 && !catalog.Definitions.Definition(s_directionalImmunity, type.Id)
             )
             {
-                yield return new(new(probe.Id, type.Id, type.GroupId, type.Name, new(probe.X, probe.Y, probe.Z)), probe.ExpiresAt);
+                yield return new(
+                    new(probe.Id, type.Id, type.GroupId, type.Name, new(probe.X, probe.Y, probe.Z)),
+                    probe.ExpiresAt,
+                    ProbeTransit: PilotProbeScanningStore.Transit(probe)
+                );
             }
         }
     }

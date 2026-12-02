@@ -22,8 +22,23 @@ public sealed record ScanProbe(
     SpacePosition Position,
     long ExpiresAt,
     ProbeProfile Profile,
-    bool Inactive = false
+    bool Inactive = false,
+    ProbeTransit? Transit = null
 );
+
+public sealed record ProbeTransit(
+    SpacePosition Origin,
+    SpacePosition Destination,
+    long DepartsAt,
+    long ArrivesAt,
+    long? ReturnShipId = null
+)
+{
+    public SpacePosition PositionAt(long now) =>
+        now >= ArrivesAt ? Destination
+        : now <= DepartsAt ? Origin
+        : Origin + (Destination - Origin) * ((now - DepartsAt) / (double)(ArrivesAt - DepartsAt));
+}
 
 public sealed record ProbePlacement(long Id, SpacePosition Destination, int RangeStep);
 
@@ -91,7 +106,7 @@ public sealed record MoonSurveyProbeMotion(
 
 public sealed record ProbeLaunch(IReadOnlyList<ScanProbe> Probes, Magazine Magazine);
 
-public sealed record ProbeRecovery(IReadOnlyList<long> Removed, IReadOnlyList<InventoryChange> Items);
+public sealed record ProbeRecovery(IReadOnlyList<long> Removed, IReadOnlyList<InventoryChange> Items, IReadOnlyList<ScanProbe> Returning);
 
 public interface IPilotProbeScanning
 {
@@ -112,6 +127,26 @@ public interface IPilotProbeScanning
 
 public static class ProbeScanRules
 {
+    // Eden flight policy for autonomous scanner probes, rounded to whole milliseconds on the wire.
+    private const double TransitAuPerSecond = 8;
+    private const double MinimumTransitSeconds = 1;
+    private const double MaximumTransitSeconds = 15;
+
+    public static ProbeTransit? Transit(SpacePosition origin, SpacePosition destination, long now)
+    {
+        if (origin == destination)
+        {
+            return null;
+        }
+        double seconds = Math.Clamp(
+            origin.DistanceTo(destination) / (TransitAuPerSecond * AstronomicalUnit),
+            MinimumTransitSeconds,
+            MaximumTransitSeconds
+        );
+        long duration = (long)Math.Ceiling(seconds * 1000) * TimeSpan.TicksPerMillisecond;
+        return new(origin, destination, now, checked(now + duration));
+    }
+
     public const int ScienceSkill = 3402;
     public const int AstrometricsSkill = 3412;
     public const int RangefindingSkill = 25739;

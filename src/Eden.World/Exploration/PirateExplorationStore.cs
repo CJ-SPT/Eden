@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using Eden.Data.Catalog.Exploration;
 using Eden.Data.World.Exploration;
 using Eden.Data.World.Inventory;
+using Eden.Gameplay.Characters;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Exploration;
 using Eden.Gameplay.FactionWarfare;
@@ -105,14 +106,18 @@ internal sealed partial class PirateExplorationStore(
             using CatalogDbContext catalog = new(database.CatalogPath);
             var system = catalog.FindSystem(systemId);
             var faction = system is null ? null : NpcRegions.Pirates(system.RegionId);
-            bool ordinary = enabled && (faction is not null || WormholeRules.IsWormholeSystem(systemId));
+            bool wormhole = WormholeRules.IsWormholeSystem(systemId);
+            bool ordinary = enabled && (faction is not null || wormhole);
             bool warzone = live is not null && FactionWarzoneCatalog.Systems.ContainsKey(systemId);
-            if (system is null || !ordinary && !warzone)
+            var rare =
+                enabled && live is not null && !wormhole && system is not null && system.RegionId != HomeStationRules.PochvenRegion
+                    ? RareExplorationCatalog.Read(catalog)
+                    : [];
+            if (system is null || !ordinary && !warzone && rare.IsEmpty)
             {
                 _views[systemId] = new(generation, long.MaxValue, enabled, [], version, sovereigntyVersion);
                 return _views[systemId].Sites;
             }
-            bool wormhole = WormholeRules.IsWormholeSystem(systemId);
             int wormholeClass = wormhole ? (int)(catalog.Read(CatalogData.Client.Systems, (long)systemId)?.WormholeClassID ?? 0) : 0;
             var sleepers = wormhole ? SleeperSiteCatalog.Exploration(catalog) : [];
             if (sleepers.Any(s => s.WormholeClass == wormholeClass) && LiveWorld.Find(database.Path) is null)
@@ -215,48 +220,11 @@ internal sealed partial class PirateExplorationStore(
                                 ? Array.FindIndex(eligible, candidate => candidate.DungeonId == row.DungeonId)
                                 : -1;
                         var definition = eligible[(int)((prior >= 0 ? prior + 1 : id + systemId) % eligible.Length)];
-                        var anchor = catalog.CelestialsInSystem(systemId).OrderBy(c => c.Id).FirstOrDefault();
-                        if (anchor is null)
+                        row = CreateSite(world, catalog, systemId, sovereigntySlot, definition, id, now);
+                        if (row is null)
                         {
                             continue;
                         }
-                        double offset = CombatAnomalyRules.PlacementOffset * (10 + (int)kind + sovereigntySlot * 4);
-                        row = new()
-                        {
-                            Id = id,
-                            SystemId = systemId,
-                            Kind = (int)kind,
-                            SovereigntySlot = sovereigntySlot,
-                            DungeonId = definition.DungeonId,
-                            X = anchor.X - offset,
-                            Y = anchor.Y + offset,
-                            Z = anchor.Z + offset,
-                            ExpiresAt = checked(
-                                now + (definition.WormholeClass > 0 ? SleeperRules.SiteLifetime : HackingRules.SiteLifetime)
-                            ),
-                        };
-                        world.Add(row);
-                        for (int index = 0; index < definition.Containers.Count; index++)
-                        {
-                            if (definition.Containers[index].Optional && !SleeperRules.HasTalocan(id))
-                            {
-                                continue;
-                            }
-                            world.Add(
-                                new SavedHackingContainer
-                                {
-                                    Id = checked(
-                                        HackingRules.FirstContainerId
-                                        + (id - HackingRules.FirstSiteId) * HackingRules.ContainersPerSite
-                                        + index
-                                    ),
-                                    SiteId = id,
-                                    Index = index,
-                                    LootSeed = RandomNumberGenerator.GetInt32(int.MaxValue),
-                                }
-                            );
-                        }
-                        world.SaveChanges();
                     }
                     if (row.ReplaceAt is long due)
                     {
@@ -284,7 +252,7 @@ internal sealed partial class PirateExplorationStore(
                     var containers = world.Filter<SavedHackingContainer>(c => c.SiteId == row.Id).OrderBy(c => c.Index).ToArray();
                     if (profile.WormholeClass > 0)
                     {
-                        RecoverSleeperHacks(world, catalog, row, containers, now);
+                        RecoverExplorationHacks(world, catalog, row, containers, now);
                     }
                     if (containers.All(c => c.Destroyed || c.Hacked && c.Empty))
                     {
@@ -292,48 +260,13 @@ internal sealed partial class PirateExplorationStore(
                         deadline = Math.Min(deadline, row.ReplaceAt!.Value);
                         continue;
                     }
-                    var busy = containers
-                        .Where(c => world.Filter<SavedHackingAttempt>(a => a.ContainerId == c.Id).Any())
-                        .Select(c => c.Id)
-                        .ToHashSet();
-                    sites.Add(
-                        new(
-                            row.Id,
-                            ScannerTargetIds.FromExplorationSequence(row.Id - HackingRules.FirstSiteId),
-                            systemId,
-                            profile.DungeonId,
-                            profile.NameId,
-                            profile.Difficulty,
-                            new(row.X, row.Y, row.Z),
-                            row.ResponseAt is not null || guarded is { Wave: >= 0 },
-                            containers
-                                .Where(c => !c.Destroyed)
-                                .Select(c => Object(catalog, row, c, busy.Contains(c.Id), profile))
-                                .Concat(
-                                    profile.Scenery.Select(
-                                        (body, index) =>
-                                            body with
-                                            {
-                                                Id =
-                                                    GhostSiteRules.FirstSceneryId
-                                                    + (row.Id - HackingRules.FirstSiteId) * HackingRules.ContainersPerSite
-                                                    + index,
-                                                Position = new SpacePosition(row.X, row.Y, row.Z) + body.Position,
-                                            }
-                                    )
-                                )
-                                .ToArray(),
-                            profile.FactionId,
-                            true,
-                            kind,
-                            GhostCountdownEnd: row.ResponseSpawned && !row.Detonated
-                                ? row.ResponseAt + GhostSiteRules.VisibleCountdown
-                                : null,
-                            GhostRoomId: profile.RoomId
-                        )
-                    );
+                    sites.Add(SiteContact(world, catalog, row, profile, containers, guarded is { Wave: >= 0 }));
                     deadline = Math.Min(deadline, row.ExpiresAt);
                 }
+            }
+            if (!rare.IsEmpty && world is EconomyTransaction)
+            {
+                ReadRareSites(world, catalog, systemId, faction, band, now, rare, sites, ref deadline);
             }
             if (warzone)
             {
@@ -345,9 +278,116 @@ internal sealed partial class PirateExplorationStore(
         }
     }
 
+    private static SavedExplorationSite? CreateSite(
+        WorldAction world,
+        CatalogDbContext catalog,
+        int system,
+        int slot,
+        ExplorationDefinition definition,
+        long id,
+        long now
+    )
+    {
+        var anchor = catalog.CelestialsInSystem(system).OrderBy(c => c.Id).FirstOrDefault();
+        if (anchor is null)
+        {
+            return null;
+        }
+        double offset = CombatAnomalyRules.PlacementOffset * (10 + (int)definition.Kind + slot * 4);
+        if (definition.RareKind is not null)
+        {
+            offset = CombatAnomalyRules.PlacementOffset * (30 - slot);
+        }
+        SavedExplorationSite row = new()
+        {
+            Id = id,
+            SystemId = system,
+            Kind = (int)definition.Kind,
+            SovereigntySlot = slot,
+            DungeonId = definition.DungeonId,
+            X = anchor.X - offset,
+            Y = anchor.Y + offset,
+            Z = anchor.Z + offset,
+            ExpiresAt = checked(now + (definition.WormholeClass > 0 ? SleeperRules.SiteLifetime : HackingRules.SiteLifetime)),
+        };
+        world.Add(row);
+        for (int index = 0; index < definition.Containers.Count; index++)
+        {
+            if (definition.Containers[index].Optional && !SleeperRules.HasTalocan(id))
+            {
+                continue;
+            }
+            world.Add(
+                new SavedHackingContainer
+                {
+                    Id = ContainerId(id, index),
+                    SiteId = id,
+                    Index = index,
+                    LootSeed = RandomNumberGenerator.GetInt32(int.MaxValue),
+                }
+            );
+        }
+        world.SaveChanges();
+        return row;
+    }
+
+    private static long ContainerId(long site, int index) =>
+        checked(HackingRules.FirstContainerId + (site - HackingRules.FirstSiteId) * HackingRules.ContainersPerSite + index);
+
+    private static CombatAnomaly SiteContact(
+        WorldAction world,
+        CatalogDbContext catalog,
+        SavedExplorationSite row,
+        ExplorationDefinition profile,
+        IReadOnlyList<SavedHackingContainer> containers,
+        bool guarded = false
+    )
+    {
+        SpacePosition origin = new(row.X, row.Y, row.Z);
+        bool ghost = profile.Kind == ExplorationKind.Ghost;
+        return new(
+            row.Id,
+            ScannerTargetIds.FromExplorationSequence(row.Id - HackingRules.FirstSiteId),
+            row.SystemId,
+            profile.DungeonId,
+            profile.NameId,
+            profile.Difficulty,
+            origin,
+            row.ResponseAt is not null || guarded,
+            containers
+                .Where(c => !c.Destroyed && Unlocked(world, row, profile.Containers[c.Index]))
+                .Select(c => Object(catalog, row, c, world.Filter<SavedHackingAttempt>(a => a.ContainerId == c.Id).Any(), profile))
+                .Concat(
+                    profile.Scenery.Select(
+                        (body, index) =>
+                            body with
+                            {
+                                Id =
+                                    GhostSiteRules.FirstSceneryId
+                                    + (row.Id - HackingRules.FirstSiteId) * HackingRules.ContainersPerSite
+                                    + index,
+                                Position = origin + body.Position,
+                            }
+                    )
+                )
+                .ToArray(),
+            profile.FactionId,
+            true,
+            profile.Kind,
+            GhostCountdownEnd: ghost && row.ResponseSpawned && !row.Detonated ? row.ResponseAt + GhostSiteRules.VisibleCountdown : null,
+            GhostRoomId: profile.RoomId
+        );
+    }
+
+    private static bool Unlocked(WorldAction world, SavedExplorationSite site, ExplorationContainerDefinition definition) =>
+        definition.UnlockAfter is not int prerequisite
+        || world.Set<SavedHackingContainer>().Find(ContainerId(site.Id, prerequisite)) is { Hacked: true };
+
     private static ExplorationDefinition Definition(CatalogDbContext catalog, SavedExplorationSite site) =>
         site.SovereigntySlot == MilitiaOperationSlot
             ? MilitiaOperationCatalog.Find(catalog, site.DungeonId) ?? throw new InvalidDataException("Unknown Operation Center.")
+        : RareExplorationRules.Kind(site.SovereigntySlot) is not null
+            ? RareExplorationCatalog.Read(catalog).Single(d => d.DungeonId == site.DungeonId)
         : site.Kind == (int)ExplorationKind.Ghost ? GhostSiteCatalog.Find(catalog, site.DungeonId)
         : WormholeRules.IsWormholeSystem(site.SystemId)
         && SleeperSiteCatalog.Exploration(catalog).FirstOrDefault(d => d.DungeonId == site.DungeonId) is { } sleeper

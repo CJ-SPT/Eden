@@ -24,6 +24,56 @@ namespace Eden.Protocol.Tests.Exploration;
 public sealed partial class ProbeScanningTests
 {
     [Fact]
+    public async Task NativeManualRecallMovesProbesBeforeReturningInventoryOnce()
+    {
+        using Fixture f = Prepare();
+        long launcher = Load(f);
+        long cargo = f.Grant(CoreScannerProbe, 2, cargo: true);
+        using var host = ServerServices.Build(new(f.Db.Path), f.Clock, liveWorld: true);
+        using var scope = host.CreateScope();
+        var services = scope.ServiceProvider;
+        using var context = BeginProbeRecoveryFlight(f, services);
+        var router = services.GetRequiredService<PilotCallRouter>();
+        var handler = services.GetRequiredService<ProbeScanningHandler>();
+        var scanning = services.GetRequiredService<IPilotProbeScanning>();
+        var live = services.GetRequiredService<LiveWorld>();
+        int system = context.Pilot.SystemId;
+        string scanner = BoundSystemScan(router, context);
+        var probe = Assert.Single(LaunchRecoveryProbes(router, context, launcher, 1));
+        var holdingPoint = probe.Position + new SpacePosition(2 * ProbeScanRules.AstronomicalUnit, 0, 0);
+        f.Db.Store.SetPosition(context.Pilot.ShipId, holdingPoint, system);
+        var systems = services.GetRequiredService<ISystemObjects>();
+        context.Flight.Relocate(f.Db.Store.FindPilot(1000001)!, systems.Load(system));
+        context.Flight.Snapshot();
+        context.Notifications.Clear();
+        var accepted = Assert.IsType<PilotCallResult.Success>(
+            CallProbeService(router, context, scanner, "RecoverProbes", [new List<object?> { probe.Id }])
+        );
+        Assert.Equal(probe.Id, Assert.Single(Assert.IsType<RecoveredProbeIds>(accepted.Reply).Ids));
+        var notice = Assert.Single(context.Notifications.OfType<ScanProbeWarpStarted>());
+        Assert.Equal(holdingPoint, notice.Transit.Destination);
+        Assert.Equal(2, RecoveryQuantity(live, cargo));
+        Assert.Empty(context.Notifications.OfType<RemoveScanProbe>());
+        Assert.IsType<PilotCallResult.Failure>(
+            CallProbeService(router, context, scanner, "RecoverProbes", [new List<object?> { probe.Id }])
+        );
+        await live.FlushAsync();
+        using (WorldDbContext saved = new(f.Db.Path))
+        {
+            Assert.Equal(notice.Transit.ArrivesAt, saved.Set<SavedScanProbe>().Find(probe.Id)!.ReturnAt);
+        }
+        f.Clock.AdvanceWallTime(TimeSpan.FromTicks(notice.Transit.ArrivesAt - f.Clock.Now - 1));
+        handler.Advance(context);
+        Assert.Single(scanning.List(f.PilotId, system, f.Clock.Now));
+        f.Clock.AdvanceWallTime(TimeSpan.FromTicks(1));
+        handler.Advance(context);
+        handler.Advance(context);
+        Assert.Empty(scanning.List(f.PilotId, system, f.Clock.Now));
+        Assert.Equal(probe.Id, Assert.Single(context.Notifications.OfType<RemoveScanProbe>()).Id);
+        Assert.Equal(3, RecoveryQuantity(live, cargo));
+    }
+
+    [Fact]
     public async Task NativeDockRecoversPendingScannerProbesIntoExistingCargoOnce()
     {
         using Fixture f = Prepare();
@@ -55,7 +105,7 @@ public sealed partial class ProbeScanningTests
                         }
             );
         Assert.Same(PilotCallResult.None, CallProbeService(router, context, scanner, "RequestScans", [formation]));
-        var pending = Assert.Single(context.Notifications.OfType<SystemScanStarted>()).Scan;
+        var pending = Assert.IsType<ProbeScan>(scanning.Pending(f.PilotId));
         object?[] dock = [pilot.DockedLocationId, ship];
         Assert.False(CallProbeService(router, context, "beyonce", "CmdDock", dock) is PilotCallResult.Success);
         Assert.NotNull(context.Pilot.Position);

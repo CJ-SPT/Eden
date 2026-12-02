@@ -9,6 +9,8 @@ internal static class ProbeScanningWire
 {
     internal const int InactiveState = 0;
     internal const int IdleState = 1;
+    internal const int WarpingState = 3;
+    internal const int ReturningState = 5;
     private const int ScanningState = 4;
 
     internal static object[] Position(SpacePosition p) => [p.X, p.Y, p.Z];
@@ -50,7 +52,7 @@ internal static class ProbeScanningWire
                 ["probeID"] = probe.Id,
                 ["typeID"] = probe.TypeId,
                 ["pos"] = Position(probe.Position),
-                ["destination"] = Position(probe.Position),
+                ["destination"] = Position(probe.Transit?.Destination ?? probe.Position),
                 ["expiry"] = probe.ExpiresAt,
                 ["state"] = state,
                 ["scanBonuses"] = new Dictionary<string, object?>
@@ -190,6 +192,28 @@ internal sealed record NewScanProbe(ScanProbe Probe) : PilotNotification("OnNewP
 internal sealed record ScanProbeStateChanged(long Id, bool Active) : PilotNotification("OnProbeStateChanged")
 {
     public override object?[] Arguments => [Id, (long)(Active ? ProbeScanningWire.IdleState : ProbeScanningWire.InactiveState)];
+}
+
+internal sealed record ScanProbeWarpStarted(long Id, ProbeTransit Transit) : PilotNotification("OnProbeWarpStart")
+{
+    public override object?[] Arguments =>
+        [
+            Id,
+            ProbeScanningWire.Position(Transit.Origin),
+            ProbeScanningWire.Position(Transit.Destination),
+            Transit.DepartsAt,
+            Transit.ArrivesAt - Transit.DepartsAt,
+        ];
+}
+
+internal sealed record ScanProbeWarping(long Id, bool Returning) : PilotNotification("OnProbeStateChanged")
+{
+    public override object?[] Arguments => [Id, (long)(Returning ? ProbeScanningWire.ReturningState : ProbeScanningWire.WarpingState)];
+}
+
+internal sealed record ScanProbesIdle(IReadOnlyList<ScanProbe> Probes) : PilotNotification("OnProbesIdle")
+{
+    public override object?[] Arguments => [Probes.Select(probe => (object?)ProbeScanningWire.Probe(probe)).ToList()];
 }
 
 internal sealed record RemoveScanProbe(long Id) : PilotNotification("OnRemoveProbe")

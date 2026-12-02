@@ -77,6 +77,21 @@ internal sealed partial class PirateExplorationStore
             )
             .AsEnumerable()
             .Any(s => s.ResponseAt + GhostSiteRules.VisibleCountdown <= now);
+        if (!blastDue)
+        {
+            blastDue = world
+                .Filter<SavedExplorationSite>(site =>
+                    site.SystemId == system
+                    && site.ReplaceAt == null
+                    && site.ExpiresAt > now
+                    && site.ResponseAt <= now
+                    && (
+                        site.SovereigntySlot == (int)RareExplorationKind.SleeperCache
+                        || site.SovereigntySlot == (int)RareExplorationKind.ChemicalLab
+                    )
+                )
+                .Any();
+        }
         return blastDue ? BlastParticipants(world, system) : new(systems: [system]);
     }
 
@@ -97,7 +112,7 @@ internal sealed partial class PirateExplorationStore
             && world.Set<SavedHackingContainer>().Find(id) is { } guardedContainer
             && world.Set<SavedExplorationSite>().Find(guardedContainer.SiteId) is { } guardedSite
             && guardedSite.Kind != (int)ExplorationKind.Ghost
-            && WormholeRules.IsWormholeSystem(guardedSite.SystemId)
+            && (WormholeRules.IsWormholeSystem(guardedSite.SystemId) || RareExplorationRules.Kind(guardedSite.SovereigntySlot) is not null)
         )
         {
             return new(systems: [guardedSite.SystemId], pilots: [pilot]);
@@ -202,17 +217,30 @@ internal sealed partial class PirateExplorationStore
             (NpcPirateFaction.Serpentis, _) => 24025, // Corelatis Platoon Leader
             _ => throw new InvalidDataException("Unsupported Covert Research Facility faction."),
         };
-        var hull = new NpcProfileCatalog().Read(catalog, type);
-        int corporation = checked((int)catalog.Require(CatalogData.Client.Factions, (long)profile.FactionId).CorporationID!.Value);
-        const int responseShips = 3;
-        for (int slot = 0; slot < responseShips; slot++)
+        SpawnResponseShips(world, catalog, site, [type, type, type], now, profile.FactionId);
+    }
+
+    private static void SpawnResponseShips(
+        WorldAction world,
+        CatalogDbContext catalog,
+        SavedExplorationSite site,
+        IReadOnlyList<int> ships,
+        long now,
+        int faction
+    )
+    {
+        var profiles = new NpcProfileCatalog();
+        int corporation = checked((int)catalog.Require(CatalogData.Client.Factions, (long)faction).CorporationID!.Value);
+        for (int slot = 0; slot < ships.Count; slot++)
         {
+            int type = ships[slot];
+            var hull = profiles.Read(catalog, type);
             double z = site.Z + (slot - 1) * NpcSpawnRules.MemberSpacing;
             world.Add(
                 new WorldNpc
                 {
                     TypeId = type,
-                    FactionId = profile.FactionId,
+                    FactionId = faction,
                     CorporationId = corporation,
                     SystemId = site.SystemId,
                     AnchorKind = NpcAnchorKind.GhostSite,
@@ -258,6 +286,10 @@ internal sealed partial class PirateExplorationStore
         {
             Detonate(world, catalog, site, Definition(catalog, site), container, now);
         }
+        else if (RareExplorationRules.Kind(site.SovereigntySlot) is not null)
+        {
+            FailRareHack(world, site, container, Definition(catalog, site), now);
+        }
         else
         {
             CombatAnomalyStore.HackSignal(world, catalog, site.Id, SleeperWaveTrigger.HackFailed, now);
@@ -283,9 +315,21 @@ internal sealed partial class PirateExplorationStore
             ReleaseModule(world, attempt);
             world.Remove(attempt);
         }
-        double range = GhostSiteRules.ExplosionRange;
+        ApplyHazardDamage(world, catalog, site, profile, body, GhostSiteRules.ExplosionRange, GhostSiteRules.Explosion(profile.Band), now);
+    }
+
+    private void ApplyHazardDamage(
+        WorldAction world,
+        CatalogDbContext catalog,
+        SavedExplorationSite site,
+        ExplorationDefinition profile,
+        StaticSpaceObject body,
+        double range,
+        DamageVector damage,
+        long now
+    )
+    {
         var pilots = PosedPilots(world, site.SystemId).ToArray();
-        var damage = GhostSiteRules.Explosion(profile.Band);
         var attacker = new CombatParty(body.Id, null, 0, profile.FactionId, body.TypeId, body.TypeId, null, 0);
         foreach (var pilot in pilots)
         {

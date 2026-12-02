@@ -513,6 +513,9 @@ scanned position after obtaining a 100% result.
 [Combat probes resolve contacts in space](protocol/information.md#combat-probes-resolve-contacts-in-space)
 Directional scan can spot deployed core and combat probes even when the launching ship is cloaked.
 [Directional scans detect deployed probes](protocol/information.md#directional-scans-detect-deployed-probes)
+Core and combat probes travel to their assigned formation before analyzing. Directional scans follow their current
+position. Remotely recalled probes take time to return and enter the original ship's hold when they arrive.
+[Probe travel and recall](protocol/information.md#probe-travel-and-recall)
 Movement commands and cloak proximity checks also use the current position of a drifting hull.
 [Current vacant hull positions](protocol/navigation.md#current-vacant-hull-positions-for-movement-and-cloaking)
 
@@ -535,6 +538,10 @@ Cargo scanners can inspect locked field containers and identify blueprint copies
 [Cargo scans for field containers and blueprints](protocol/information.md#cargo-scans-for-field-containers-and-blueprints)
 They also preview exploration loot before a successful hack and show the remaining items after it.
 [Cargo scans preview exploration caches](protocol/information.md#cargo-scans-preview-exploration-caches)
+Hacking boards vary by difficulty, including harder defenses and caches with concealed utilities or defenders.
+Known space can host staged Sleeper Caches, rogue drone research sites, chemical labs, and the AEGIS Security Facility.
+Use data and relic analyzers to unlock controls and recover seeded rewards while avoiding hazards and responses.
+[Rare exploration](protocol/information.md#rare-exploration-sites)
 Released reusable cargo containers can be opened and scooped from space with their contents and settings intact.
 [Releasing reusable cargo containers](protocol/inventory.md#releasing-reusable-cargo-containers-from-space-loot)
 

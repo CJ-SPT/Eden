@@ -24,7 +24,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = StructureMarketFeeSchema.Version;
+    internal const int CurrentVersion = ProbeScanningSchema.TransitVersion;
 
     public static void Open(
         WorldDbContext world,
@@ -244,6 +244,10 @@ internal static class WorldMigration
         Eden.World.Agents.MissionSchema.Upgrade(world);
         ConcordSchema.Upgrade(world);
         ProbeScanningSchema.Upgrade(world);
+        if (version < ProbeScanningSchema.TransitVersion)
+        {
+            ProbeScanningSchema.UpgradeTransit(world);
+        }
         if (version < ProbeScanningSchema.ActivityVersion)
         {
             ProbeScanningSchema.UpgradeActivity(world);

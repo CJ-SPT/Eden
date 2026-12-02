@@ -7,6 +7,8 @@ public sealed record ExplorationContainerDefinition(int TypeId, int Difficulty, 
 {
     public ExplorationKind? AnalyzerKind { get; init; }
     public bool Optional { get; init; }
+    public ExplorationControl Control { get; init; }
+    public int? UnlockAfter { get; init; }
 }
 
 public sealed record ExplorationDefinition(
@@ -23,6 +25,7 @@ public sealed record ExplorationDefinition(
     public int RoomId { get; init; }
     public IReadOnlyList<StaticSpaceObject> Scenery { get; init; } = [];
     public int WormholeClass { get; init; }
+    public RareExplorationKind? RareKind { get; init; }
 }
 
 public sealed record ExplorationDefinitions(int Build, IReadOnlyList<ExplorationDefinition> Sites);

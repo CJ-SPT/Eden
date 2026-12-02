@@ -139,7 +139,10 @@ internal sealed class HackingHandler(IPilotHacking hacking, TargetingHandler tar
     }
 
     private static HackingCoordinate Coordinate(object? value) =>
-        value is object?[] point && point is [long x, long y] && x is >= 0 and < HackingRules.Width && y is >= 0 and < HackingRules.Height
+        value is object?[] point
+        && point is [long x, long y]
+        && x is >= 0 and < HackingRules.MaximumBoardWidth
+        && y is >= 0 and < HackingRules.MaximumBoardHeight
             ? new((int)x, (int)y)
             : throw new InvalidDataException("Invalid hacking tile coordinate.");
 

@@ -65,6 +65,13 @@ public sealed partial class InformationTests
             [new(recalled.Id, behind, 1), new(destroyed.Id, farAhead, 1), new(expiring.Id, ahead, 1)],
             f.Clock.Now
         );
+        Assert.All(Scan(), contact => Assert.Equal(launchPosition, contact.Position));
+        f.Clock.AdvanceWallTime(TimeSpan.FromTicks((started.StartedAt - f.Clock.Now) / 2));
+        var midway = Scan().ToDictionary(contact => contact.Id);
+        Assert.Equal(origin, midway[recalled.Id].Position);
+        Assert.Equal(origin + new SpacePosition(100_000, 0, 0), midway[destroyed.Id].Position);
+        Assert.Equal(origin + new SpacePosition(55_000, 0, 0), midway[expiring.Id].Position);
+        f.Clock.AdvanceWallTime(TimeSpan.FromTicks(started.StartedAt - f.Clock.Now));
         CheckFormation();
         using (var metrics = SessionPerformance.Begin("deployed probe directional reads", _ => { }, force: true)!)
         {
@@ -76,7 +83,10 @@ public sealed partial class InformationTests
         scanning.Complete(f.PilotId, started, f.Clock.Now);
         scanning.SetActivity(f.PilotId, [expiring.Id], false, f.Clock.Now);
         CheckFormation();
-        scanning.Recover(f.PilotId, [recalled.Id], f.Clock.Now);
+        var returnFlight = Assert.Single(scanning.Recover(f.PilotId, [recalled.Id], f.Clock.Now).Returning).Transit!;
+        Assert.Contains(Scan(), contact => contact.Id == recalled.Id);
+        f.Clock.AdvanceWallTime(TimeSpan.FromTicks(returnFlight.ArrivesAt - f.Clock.Now));
+        scanning.SettleDue(f.PilotId, scanner.SystemId, f.Clock.Now);
         Assert.DoesNotContain(Scan(), contact => contact.Id == recalled.Id);
         Assert.Equal(farAhead, Assert.Single(Scan(), contact => contact.Id == destroyed.Id).Position);
         scanning.Destroy(f.PilotId, destroyed.Id, f.Clock.Now);
