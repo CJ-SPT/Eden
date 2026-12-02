@@ -24,7 +24,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = ProbeScanningSchema.TransitVersion;
+    internal const int CurrentVersion = SleeperSiteSchema.EscalationVersion;
 
     public static void Open(
         WorldDbContext world,
@@ -260,6 +260,10 @@ internal static class WorldMigration
         Eden.World.Exploration.WormholeTravelSchema.Upgrade(world);
         Eden.World.Flight.TravelFilamentSchema.Upgrade(world);
         Eden.World.Exploration.SleeperSiteSchema.Upgrade(world);
+        if (version < SleeperSiteSchema.EscalationVersion)
+        {
+            SleeperSiteSchema.UpgradeEscalations(world);
+        }
         Eden.World.Exploration.IncursionSchema.Upgrade(world, version);
         CorporationWarSchema.Upgrade(world);
         WarReportSchema.Upgrade(world);

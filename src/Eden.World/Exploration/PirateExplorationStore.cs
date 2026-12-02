@@ -119,8 +119,11 @@ internal sealed partial class PirateExplorationStore(
                 return _views[systemId].Sites;
             }
             int wormholeClass = wormhole ? (int)(catalog.Read(CatalogData.Client.Systems, (long)systemId)?.WormholeClassID ?? 0) : 0;
-            var sleepers = wormhole ? SleeperSiteCatalog.Exploration(catalog) : [];
-            if (sleepers.Any(s => s.WormholeClass == wormholeClass) && LiveWorld.Find(database.Path) is null)
+            var sleeperClasses = SleeperRules.SiteClasses(wormholeClass);
+            var sleepers = sleeperClasses is { } classes
+                ? SleeperSiteCatalog.Exploration(catalog).Where(site => classes.Contains(site.WormholeClass)).ToArray()
+                : [];
+            if (sleepers.Length > 0 && live is null)
             {
                 throw new InvalidOperationException("Guarded wormhole exploration requires the resident world.");
             }
@@ -136,7 +139,7 @@ internal sealed partial class PirateExplorationStore(
             int explorationTier = Eden.World.Sovereignty.SovereigntySites.Read(world, catalog, systemId).Exploration;
             foreach (var kind in ordinary ? Enum.GetValues<ExplorationKind>() : [])
             {
-                if (wormhole && kind != ExplorationKind.Ghost && wormholeClass is not (>= 1 and <= 6))
+                if (wormhole && kind != ExplorationKind.Ghost && sleeperClasses is null)
                 {
                     continue;
                 }
@@ -193,9 +196,7 @@ internal sealed partial class PirateExplorationStore(
                                 (wormhole || s.FactionId == (int?)faction)
                                 && s.Kind == kind
                                 && (
-                                    wormhole && kind != ExplorationKind.Ghost
-                                        ? s.WormholeClass == wormholeClass
-                                        : s.Band == (wormhole ? GhostSiteRules.WormholeBand : band)
+                                    (wormhole && kind != ExplorationKind.Ghost) || s.Band == (wormhole ? GhostSiteRules.WormholeBand : band)
                                 )
                                 && s.Containers.All(c =>
                                     catalog.FittingType(c.TypeId)?.GroupId is int group
@@ -260,7 +261,11 @@ internal sealed partial class PirateExplorationStore(
                         deadline = Math.Min(deadline, row.ReplaceAt!.Value);
                         continue;
                     }
-                    sites.Add(SiteContact(world, catalog, row, profile, containers, guarded is { Wave: >= 0 }));
+                    var beacon =
+                        guarded is null || profile.WormholeClass < 5
+                            ? null
+                            : CombatAnomalyStore.SleeperBeacon(world, guarded, CombatAnomalyCatalog.Find(catalog, row.DungeonId)!);
+                    sites.Add(SiteContact(world, catalog, row, profile, containers, guarded is { Wave: >= 0 }, beacon));
                     deadline = Math.Min(deadline, row.ExpiresAt);
                 }
             }
@@ -340,7 +345,8 @@ internal sealed partial class PirateExplorationStore(
         SavedExplorationSite row,
         ExplorationDefinition profile,
         IReadOnlyList<SavedHackingContainer> containers,
-        bool guarded = false
+        bool guarded = false,
+        StaticSpaceObject? sleeperBeacon = null
     )
     {
         SpacePosition origin = new(row.X, row.Y, row.Z);
@@ -370,6 +376,7 @@ internal sealed partial class PirateExplorationStore(
                             }
                     )
                 )
+                .Concat(sleeperBeacon is null ? [] : [sleeperBeacon])
                 .ToArray(),
             profile.FactionId,
             true,

@@ -26,8 +26,9 @@ Subsequent updates revise the scores for
 [Capitals and fighters](#capitals-and-fighters-update-december-1-2026),
 [Abyssal Deadspace](#abyssal-deadspace-update-december-2-2026),
 [Market, wallets, LP, and PLEX](#market-wallets-lp-and-plex-update-december-2-2026),
-[Mining, compression, and salvage](#mining-compression-and-salvage-update-december-2-2026), and
-[Scanning, hacking, and exploration](#scanning-hacking-and-exploration-update-december-2-2026). The measured inventories
+[Mining, compression, and salvage](#mining-compression-and-salvage-update-december-2-2026),
+[Scanning, hacking, and exploration](#scanning-hacking-and-exploration-update-december-2-2026), and
+[Wormholes](#wormholes-update-december-2-2026). The measured inventories
 and other scores refer to the original audit revision.
 
 ## Pilot, ship, and combat
@@ -50,7 +51,7 @@ and other scores refer to the original audit revision.
 | Agents and missions | **34.4% of catalog** | **996 of 2,892** definitions admitted. Combat, courier, mining, Data Center, Paragon, R&D, and militia missions work, along with all 100 career agents and 227 epic-arc stages. | **1,896** blocked definitions. Major groups require additional lifecycles, verified NPC rosters and objective scripts, trade mechanics, chain bindings, or level-five encounter rules. Non-Data-Center COSMOS remains open. [Missions](missions.md) · [Definition audit](data/mission-support-3662168.csv) |
 | Known-space NPCs and combat sites | **65%** | Belt pirates, guards, convoys, mining fleets, Clone Soldiers, NPC weapons and EWAR, bounties and wrecks, **199** ordinary anomalies, and **52** DED layouts. Major Threat sites respond to sovereignty upgrades. | Many unrated and multi-stage expeditions, broader Homefront and Pochven encounter coverage, and pirate strongholds. ESS and Dynamic Bounty System reads are compatibility responses. [Combat sites](protocol/combat.md) · [DED evidence](protocol/information.md) · [CCP Homefront scope](https://support.eveonline.com/hc/en-us/articles/9188830559004-Homefront-Operations) |
 | Scanning, hacking, and exploration | **100%** | D-scan, ship and cargo scans, timed core and combat probe travel and recall, scan-to-warp, moon surveys, six hacking profiles, **20** Ghost Site identities, and **20** rare exploration identities. | Eden-hosted scope complete. [Scope and validation](#scanning-hacking-and-exploration-update-december-2-2026) · [Information and exploration](protocol/information.md#probe-travel-hacking-boards-and-rare-exploration) |
-| Wormholes | **75%** | Persistent connections, transit mass and lifetime, polarization and collapse, class effects, and **57** ordinary Sleeper, guarded data and relic, and fullerite site definitions. The mining update adds class-specific ore and shattered ice fields. | Special connections and exact static assignments, ore escalation variants, and Drifter and capital escalations. [Wormholes](protocol/wormholes.md) |
+| Wormholes | **100%** | Persistent connections and polarization, **3,805** static slots across **2,604** mapped systems, Thera, C13 and Drifter-hive routes, class effects, Sleeper encounters, ore, ice, fullerite, and C5/C6 capital and Drifter escalations. | Eden-hosted scope complete. [Scope and validation](#wormholes-update-december-2-2026) · [Wormhole protocol](protocol/wormholes.md#mapped-statics-and-high-class-escalations) |
 | Abyssal Deadspace | **100%** | All **35** PvE filaments, **20** seeded encounter families, solo and cooperative pockets, optional extraction loot, renewable survey-database buyers, **441** published mutation programs, and rotating solo, team, and free-for-all Proving Grounds with persistent results and rewards. | Eden-hosted scope complete. [Validation and scope](#abyssal-deadspace-update-december-2-2026) · [Abyssal Deadspace](protocol/abyssal.md#seeded-rooms-acquisition-and-proving-grounds) |
 | Sansha Incursions | **85%** | **15** site identities, rotating high-, low-, and nullsec focuses, objectives and gates, damage and logistics participation, ISK and banked LP, mothership rewards, an LP journal, and roaming Sansha. | Authored rooms, waves, loot and balance approximate retail. Some specialist weapon effects have narrower coverage. [Incursion campaigns](protocol/incursions.md#security-campaigns-and-system-effects) |
 | Empire Faction Warfare | **80%** | Both warzones, pilot and organization enlistment, frontline state, complexes, battlefields, Advantage, hub conquest, militia missions, rank and LP, bot patrols, and travel through the four empire shipcasters. | Limited mission and encounter variants, construction and combat damage for shipcaster beacons, and parts of reward and upgrade parity. Pirate Insurgency reads expose a zero-progress baseline. [Faction Warfare](protocol/faction-warfare.md) · [Compatibility records](protocol/compatibility.md) |
@@ -812,3 +813,49 @@ Not performed; agent client testing is disabled.
 
 - Move a probe formation in the native scanner, analyze it, then recall the distant probes and check the cargo hold.
 - Use a data analyzer to open a Sleeper Cache and disable its hazard, then loot a depot with a relic analyzer.
+
+## Wormholes update, December 2, 2026
+
+The audit assigns **100%** to the Eden-hosted Wormholes category for build **3662168**, starting from revision `141c57f0`.
+
+- The resident route catalog binds each mapped J-space system to its reported static types. Thera, small-ship shattered
+  space, and the five Drifter hives use their native connection classes. The entry and exit retain their own scan identity,
+  destination information, and mass, lifetime, polarization, and collapse behavior.
+- Ordinary, shattered, C13 and Thera systems use class-appropriate Sleeper encounters and renewable resource layouts.
+  Thera includes the nine fullerite reservoir layouts. Dedicated shattered ore and ice slots renew independently of ordinary
+  ore. The three pinned mining-escalation dungeons previously mentioned in this row belong to high-, low-, and nullsec.
+- C5 and C6 combat sites reveal their native relay after the ordinary Sleeper waves. An eligible capital can bring up the
+  beacon and the Avenger wave. Attacking the relay triggers one Recon or Response battleship, with durable pursuit,
+  tackle, native wrecks, and blue loot. Guarded data and relic sites have the capital wave.
+
+Eden uses deterministic placement, replacement and roaming schedules. The audit's J-space scope covers the Drifter hives
+as destinations and their static network. The Pochven connection program, timed campaigns and their encounters follow
+their own audit categories. [Wormhole evidence and implementation](protocol/wormholes.md#mapped-statics-and-high-class-escalations)
+
+### Automated validation
+
+Solution restore succeeded, and the build took **14.48 seconds** with zero warnings or errors. The final affected selection
+passed **320 of 320** cases in **237.85 seconds**. It joined the following `FullyQualifiedName~` selectors with OR.
+
+| Area | Selectors |
+| --- | --- |
+| Sites, routes, and resource discovery | `Wormhole`, `Sleeper`, `CombatAnomaly`, `AnomalySpawn`, `AnomalyWarpIn`, `ProbeScanning`, `AgencyOreTests`, `IceMiningTests`, `GasMiningTests` |
+| Combat, hosting, and persistence | `NpcCombatTests`, `ServerServicesTests`, `WorldInitializationTests`, `WorldMigrationTests`, `DetachedCheckpointTests`, `TwoMovingSessionFramesRefreshSitesWithArchivedHistoryWithoutSql` |
+
+The exact version-269 migration replay passed in **9.73 seconds**. The new resource and special-system-site scenarios
+passed **3 of 3** cases in **11.65 seconds**. The travel, lifecycle and probe rule selection passed **31 of 31**
+cases in **14 seconds**. The Sleeper escalation and ordinary site selection passed **13 of 13** cases in **23.05
+seconds**, including the same-tick tackle and warp deadlines, a restart during transit, and warm zero SQL, connection
+and fitting counts. The route table and revised catalog exports reproduced byte for byte.
+The Python catalog and formatting policy suites passed nine cases each. The default format check picked up a
+Git-excluded local NuGet cache under `.artifacts`. With that cache excluded, CSharpier checked **3,696** files successfully.
+SDK style, line width, **1,724** local documentation links and anchors, and Git whitespace checks passed.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+- Probe an Unidentified Wormhole and compare both native warp-in distances before approaching the body.
+- Bring a capital into a C5 or C6 site before the second wave and check the beacon, Avengers, and relay response.

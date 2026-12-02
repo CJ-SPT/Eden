@@ -14,6 +14,7 @@ using Eden.Gameplay.Ammunition;
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Dogma;
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Infrastructure.Diagnostics;
@@ -186,7 +187,9 @@ internal sealed partial class LiveCombatRuntime
                     NpcAnchorKind.Mission => PilotMissionStore.MissionNpcDeadline(world, npc),
                     _ => long.MaxValue,
                 },
-            RequiresMissionDamageSettlement = PilotMissionStore.RequiresMissionDamageSettlement(world, catalog, npc),
+            RequiresEncounterDamageSettlement =
+                (npc.TypeId == SleeperEscalationRules.Relay && npc.AnchorKind == NpcAnchorKind.Anomaly)
+                || PilotMissionStore.RequiresMissionDamageSettlement(world, catalog, npc),
             BaseBountyCents = NpcBountyCatalog.BaseCents(
                 catalog,
                 npc.TypeId,
@@ -201,7 +204,7 @@ internal sealed partial class LiveCombatRuntime
             RepairState = new(npc.ShieldRepairAt, npc.ArmorRepairAt, npc.RepairRevision),
             ElectronicWarfare = profile.ElectronicWarfare,
             IncomingElectronicWarfare = effects,
-            Transit = mining?.Transit(npc),
+            Transit = mining?.Transit(npc) ?? CombatAnomalyStore.DrifterTransit(world, npc),
             Activity = mining?.Activity(
                 npc,
                 attributes.GetValueOrDefault(DogmaAttributeId.BehaviorMiningDuration),

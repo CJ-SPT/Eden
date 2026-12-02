@@ -178,7 +178,12 @@ public sealed class SleeperSiteTests
                 Assert.Equal(0, measured.FittingCalculations);
             }
             int steps = 0;
-            while (!live.Economy.Inspect(world => world.Set<WorldCombatAnomaly>().Find(site.Id)!.CompletedAt.HasValue))
+            while (
+                !live.Economy.Inspect(world =>
+                    world.Set<WorldCombatAnomaly>().Find(site.Id)!.CompletedAt.HasValue
+                    || world.Set<SavedSleeperSite>().Find(site.Id)!.RelayId.HasValue
+                )
+            )
             {
                 Assert.True(steps++ <= definition.Waves.Length);
                 using var action = live.Economy.Begin(new(systems: [system], pilots: [f.PilotId]));
@@ -203,6 +208,14 @@ public sealed class SleeperSiteTests
                     Assert.Null(killed.Reward);
                 }
                 action.Commit();
+            }
+            if (level >= 5)
+            {
+                var extension = live.Economy.Inspect(world => world.Set<SavedSleeperSite>().Find(site.Id)!);
+                Assert.NotNull(extension.RelayId);
+                Assert.Null(extension.DrifterId);
+                Assert.Contains(sites.List(system, f.Clock.Now), s => s.Id == site.Id);
+                f.Clock.AdvanceWallTime(TimeSpan.FromTicks(extension.ExpiresAt!.Value - f.Clock.Now));
             }
             Assert.DoesNotContain(sites.List(system, f.Clock.Now), s => s.Id == site.Id);
             wrecks = live.Economy.Inspect(world =>

@@ -3,7 +3,15 @@ using Eden.Gameplay.Flight;
 
 namespace Eden.Gameplay.Exploration;
 
-public sealed record WormholeContact(int DestinationSystem, int DestinationClass, double MaximumShipMass, int Age = 0, double Size = 1);
+public sealed record WormholeContact(
+    int DestinationSystem,
+    int DestinationClass,
+    double MaximumShipMass,
+    int Age = 0,
+    double Size = 1,
+    int? NebulaId = null,
+    SpacePosition? WarpIn = null
+);
 
 public sealed record WormholeJump(StaticSpaceObject Exit, FlightSystem System, int DestinationClass);
 
@@ -28,6 +36,10 @@ public static class WormholeRules
     public const long LastEndpointId = FirstEndpointId + 99_999_999;
     public const int ReplacementSeconds = 60;
     public const int ExitType = 30831; // Build 3662168: K162.
+    public const int TheraClass = 12;
+    public const int FrigateShatteredClass = 13;
+    public const int FirstDrifterClass = 14;
+    public const int LastDrifterClass = 18;
     public const int TargetClassAttribute = 1381;
     public const int LifetimeAttribute = 1382; // Minutes.
     public const int TotalMassAttribute = 1383;
@@ -62,6 +74,12 @@ public static class WormholeRules
 
     public const int FirstWormholeSystem = 31000000;
     public const int LastWormholeSystem = 31999999;
+
+    public static bool IsKnownSpaceClass(int value) => value is >= 7 and <= 9;
+
+    public static bool IsDrifterClass(int value) => value is >= FirstDrifterClass and <= LastDrifterClass;
+
+    public static bool IsConnectionClass(int value) => value is >= 1 and <= 9 or >= TheraClass and <= LastDrifterClass;
 
     public static bool IsWormholeSystem(int system) => system is >= FirstWormholeSystem and <= LastWormholeSystem;
 

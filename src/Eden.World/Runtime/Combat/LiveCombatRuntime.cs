@@ -158,7 +158,7 @@ internal sealed partial class LiveCombatRuntime(
         }
         // Mission waves and NPC side effects share the paid shot's world action.
         if (
-            target.RequiresMissionDamageSettlement
+            target.RequiresEncounterDamageSettlement
             || NpcPopulationRules.IsMining(target.Role)
             || target.Role is NpcRole.Concord or NpcRole.MilitiaHub or NpcRole.MilitiaObjective
         )

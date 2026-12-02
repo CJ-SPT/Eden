@@ -145,6 +145,10 @@ internal sealed partial class CombatAnomalyStore
         {
             NextWave(world, catalog, site, now);
         }
+        if (site.Wave >= 0 && site.CompletedAt is null && SiteDefinition(catalog, site) is { WormholeClass: >= 5 } definition)
+        {
+            UpdateSleeperCapital(world, catalog, site, definition, now);
+        }
     }
 
     internal static void RetireGuarded(WorldAction world, long parent, long now)
@@ -160,7 +164,10 @@ internal sealed partial class CombatAnomalyStore
         Complete(site, now);
         foreach (var npc in world.Filter<WorldNpc>(n => n.EncounterId == site.Id && n.DestroyedAt == null && n.RetiredAt == null))
         {
-            npc.RetiredAt = now;
+            if (!SleeperEscalationRules.IsDrifter(npc.TypeId))
+            {
+                npc.RetiredAt = now;
+            }
         }
         Invalidate(world, site.SystemId);
         Invalidate(world, -1);
@@ -214,6 +221,11 @@ internal sealed partial class CombatAnomalyStore
 
     internal static void SleeperAggressed(WorldAction world, CatalogDbContext catalog, WorldNpc npc, long now)
     {
+        if (npc.TypeId == SleeperEscalationRules.Relay && npc.AnchorKind == NpcAnchorKind.Anomaly)
+        {
+            AttackSleeperRelay(world, catalog, npc, now);
+            return;
+        }
         if (
             npc.FactionId != SleeperRules.FactionId
             || npc.AnchorKind != NpcAnchorKind.Anomaly

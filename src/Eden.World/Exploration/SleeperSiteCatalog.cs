@@ -66,7 +66,9 @@ internal static class SleeperSiteCatalog
                 )
                 {
                     WormholeClass = definition.WormholeClass,
-                    Scenery = definition.Objects,
+                    Scenery = definition
+                        .Objects.Where(o => o.TypeId is not (SleeperEscalationRules.Beacon or SleeperEscalationRules.Relay))
+                        .ToImmutableArray(),
                     RoomId = checked((int)entry.RoomID!.Value),
                 };
             })
@@ -173,6 +175,12 @@ internal static class SleeperSiteCatalog
                         SpawnAnchors = anchors,
                         WormholeClass = report.WormholeClass,
                         WormholeKind = report.WormholeKind,
+                        SleeperRelayPosition = room.Objects.Values.FirstOrDefault(o =>
+                            o.TypeID == SleeperEscalationRules.Relay && o.Position is not null
+                        )
+                            is { } relay
+                            ? Point(relay.Position!) - origin
+                            : null,
                         ArrivalDelayMinimum = report.WormholeKind is WormholeSiteKind.Gas or WormholeSiteKind.Mining
                             ? checked(
                                 (int)(

@@ -276,7 +276,7 @@ internal sealed partial class LiveCombatRuntime
             if (
                 npc is not null
                 && (
-                    npc.RequiresMissionDamageSettlement
+                    npc.RequiresEncounterDamageSettlement
                     || NpcPopulationRules.IsMining(npc.Role)
                     || npc.Role is NpcRole.Concord or NpcRole.Sentry or NpcRole.MilitiaHub or NpcRole.MilitiaObjective
                 )
