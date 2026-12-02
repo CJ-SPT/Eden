@@ -25,6 +25,7 @@ public enum DogmaAttributeId
     ConsumptionQuantity = 714,
     ConsumptionQuantityBonus = 885,
     IndustrialCoreFuelPercent = 1239,
+    CompactIndustrialCoreFuelPercent = 3204,
     IndustrialProtectionDuration = 2788,
     CompressibleItemsTypeList = 3255,
     CynosuralFieldSpawnRadius = 2455,

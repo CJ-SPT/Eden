@@ -21,6 +21,7 @@ internal sealed partial class CapitalTravelHandler
             "moduleBonusTriageModule" => DogmaEffect.CapitalTriage,
             "moduleBonusBastionModule" => DogmaEffect.Bastion,
             "industrialCoreEffect2" => DogmaEffect.CapitalIndustrialCore,
+            "industrialCompactCoreEffect2" => DogmaEffect.CompactIndustrialCore,
             "cloneJumpAccepting" => DogmaEffect.CloneJumpAccepting,
             _ => null,
         };
@@ -160,7 +161,7 @@ internal sealed partial class CapitalTravelHandler
             null,
             mode.Effect,
             mode.StartedAt,
-            CapitalModeRules.DurationMilliseconds(mode.Effect),
+            CapitalModeRules.DurationMilliseconds(mode.TypeId),
             _bastionRepeat is { } pending && pending.Cycle == mode ? pending.Repeats : 0
         );
 }

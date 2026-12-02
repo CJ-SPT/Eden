@@ -29,7 +29,8 @@ public sealed record MiningRolls(
     double CriticalYield,
     double Residue,
     double ResidueYield,
-    double Crystal = .5
+    double Crystal = .5,
+    double GasBlast = .5
 );
 
 public sealed record MiningCollection(double Fraction, bool Completed, MiningRolls Rolls);
@@ -43,7 +44,8 @@ public sealed record MiningYield(
     bool Depleted,
     bool CargoFull,
     Magazine? Crystal = null,
-    MiningHoldFill HoldFill = default
+    MiningHoldFill HoldFill = default,
+    bool ShipDestroyed = false
 );
 
 public interface IPilotMining

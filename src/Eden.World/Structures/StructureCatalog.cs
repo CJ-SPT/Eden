@@ -115,11 +115,15 @@ internal static class StructureCatalog
             35913 => [StructureService.JumpBridge],
             35912 => [StructureService.CynoBeacon],
             35914 => [StructureService.CynoJammer],
-            82941 => [StructureService.AutomaticMoonMining],
+            MetenoxRules.DrillType => [StructureService.AutomaticMoonMining],
             78330 => [StructureService.LoyaltyStore],
             _ => [],
         };
-        if (services.Length == 0 || catalog.Read(CatalogData.Client.Types, (long)typeId)?.Published != 1)
+        if (
+            services.Length == 0
+            || catalog.Read(CatalogData.Client.Types, (long)typeId) is not { } type
+            || type.Published != 1 && typeId != MetenoxRules.DrillType
+        )
         {
             return null;
         }

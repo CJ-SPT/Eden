@@ -17,6 +17,13 @@ internal static class AutoMiningOreCatalog
     {
         return catalog
             .PopulatedBeltOreTypes()
+            .Concat(
+                MiningSiteCatalog
+                    .Sites.Where(site => site.Family == MiningFamily.Ore)
+                    .SelectMany(site => site.Deposits)
+                    .Select(d => d.TypeId)
+            )
+            .Concat(BulwarkMiningCatalog.OreTypes)
             .Concat(MoonMiningRules.OreTypes)
             .Concat(MissionCatalog.MiningObjectiveTypes(catalog))
             .Distinct()

@@ -91,6 +91,7 @@ public enum InventoryFlag
     AsteroidHold = 182,
     MobileDepotHold = 183,
     InfrastructureHold = 185,
+    MoonMaterialBay = 186,
     ExpeditionHold = 188,
 }
 
@@ -116,6 +117,7 @@ public enum DogmaEffect
     FighterTackle = 6464,
     FighterBombLaunch = 6485,
     CapitalIndustrialCore = 4575,
+    CompactIndustrialCore = 8119,
     IndustrialInvulnerability = 6719,
     IndustrialItemCompression = 8364,
     CapitalTriage = 6581,

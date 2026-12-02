@@ -6,6 +6,7 @@ public enum WormholeSiteKind
     Data,
     Relic,
     Gas,
+    Mining,
 }
 
 public enum SleeperBlueLootType

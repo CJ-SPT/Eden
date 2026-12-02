@@ -36,7 +36,7 @@ internal sealed class StructureCargoDeliveryStore(WorldDatabase database, TimePr
         }
         var structure = PilotStructureStore.Require(world, structureId);
         var profile = StructureCatalog.Require(catalog, structure.TypeId);
-        bool fuelDeposit = StructureCargoDeliveryRules.ReceivesNavigationFuel(profile.Family);
+        bool fuelDeposit = StructureCargoDeliveryRules.ReceivesFuel(profile.Family);
         if (!profile.Dockable && !fuelDeposit)
         {
             throw new InvalidDataException("This structure does not support Cargo Deposit.");
@@ -64,7 +64,7 @@ internal sealed class StructureCargoDeliveryStore(WorldDatabase database, TimePr
             structure = PilotStructureStore.Require(world, structureId);
         }
         bool available = fuelDeposit
-            ? StructureCargoDeliveryRules.CanReceiveNavigationFuel(structure.State)
+            ? StructureCargoDeliveryRules.CanReceiveFuel(structure.State)
             : StructureRules.CanDock(profile, structure.State, 0);
         if (!available)
         {
@@ -119,7 +119,7 @@ internal sealed class StructureCargoDeliveryStore(WorldDatabase database, TimePr
             }
             if (fuelDeposit)
             {
-                if (type.GroupId != StructureRules.FuelBlockGroup || world.ContainedInventoryIds(item.Id).Count != 0)
+                if (!MetenoxRules.AcceptsFuel(profile.Family, item.TypeId, type.GroupId) || world.ContainedInventoryIds(item.Id).Count != 0)
                 {
                     continue;
                 }

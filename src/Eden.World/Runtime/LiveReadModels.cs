@@ -103,7 +103,7 @@ internal sealed partial class LiveReadModels(LiveWorld owner, WorldDatabase data
         ReadSkillDependent(_autoMiningHolds, (pilot, ship, family), pilot, load);
 
     private readonly ResidentSnapshot<int, IReadOnlyList<StaticSpaceObject>> _asteroids = new("resident.asteroids");
-    private readonly ResidentSnapshot<(int System, MiningFamily Family, long Catalog), MiningSiteView> _miningSites = new(
+    private readonly ResidentSnapshot<(int System, MiningFamily Family, long Catalog, bool Sovereignty), MiningSiteView> _miningSites = new(
         "resident.miningSites",
         "WorldMiningSite",
         "WorldSleeperSite",
@@ -116,6 +116,7 @@ internal sealed partial class LiveReadModels(LiveWorld owner, WorldDatabase data
         "WorldMiningSite",
         "WorldSovereigntyUpgrade"
     );
+    private readonly ResidentSnapshot<long, AgencyBulwarkView> _agencyBulwark = new("resident.agencyBulwark", "WorldMiningSite");
 
     private readonly ResidentSnapshot<int, JetcanView> _jetcans = new("resident.jetcans", "WorldJetcan", "WorldPilotSecurity");
 
@@ -257,11 +258,20 @@ internal sealed partial class LiveReadModels(LiveWorld owner, WorldDatabase data
     internal IReadOnlyList<StaticSpaceObject> Asteroids(int system, Func<IReadOnlyList<StaticSpaceObject>> load) =>
         Read(_asteroids, system, () => Array.AsReadOnly(load().ToArray()));
 
-    internal MiningSiteView MiningSites(int system, MiningFamily family, long catalog, long now, Func<MiningSiteView> load) =>
-        Read(_miningSites, (system, family, catalog), load, now, view => view.Deadline);
+    internal MiningSiteView MiningSites(
+        int system,
+        MiningFamily family,
+        long catalog,
+        long now,
+        Func<MiningSiteView> load,
+        bool sovereignty = false
+    ) => Read(_miningSites, (system, family, catalog, sovereignty), load, now, view => view.Deadline);
 
     internal AgencyOreView AgencyOre(long catalog, long now, Func<AgencyOreView> load) =>
         Read(_agencyOre, catalog, load, now, view => view.Deadline);
+
+    internal AgencyBulwarkView AgencyBulwark(long catalog, long now, Func<AgencyBulwarkView> load) =>
+        Read(_agencyBulwark, catalog, load, now, view => view.Deadline);
 
     internal IReadOnlyList<WreckContact> Wrecks(int system, long now, Func<IReadOnlyList<WreckContact>> load) =>
         Read(
@@ -412,6 +422,7 @@ internal sealed partial class LiveReadModels(LiveWorld owner, WorldDatabase data
         _unfinishedMissiles.Observe(changes);
         _miningSites.Observe(changes);
         _agencyOre.Observe(changes);
+        _agencyBulwark.Observe(changes);
         ObserveStructures(changes);
         _droneControllers.Observe(changes);
         _corporationChangeHeads.Observe(changes);
@@ -456,6 +467,7 @@ internal sealed partial class LiveReadModels(LiveWorld owner, WorldDatabase data
         _unfinishedMissiles.Clear();
         _miningSites.Clear();
         _agencyOre.Clear();
+        _agencyBulwark.Clear();
         _structures.Clear();
         _structureNames.Clear();
         _wrecks.Clear();

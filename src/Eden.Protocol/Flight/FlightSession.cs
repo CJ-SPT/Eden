@@ -1223,13 +1223,13 @@ internal sealed partial class FlightSession(
 
     private void SnapshotCore()
     {
+        if (_structureObserver is not null)
+        {
+            Scene.SnapshotStructure(SceneContext);
+            return;
+        }
         if (Pilot.InStructure)
         {
-            if (_structureObserver is not null)
-            {
-                Scene.SnapshotStructure(SceneContext);
-                return;
-            }
             long structureId = Pilot.DockedLocationId;
             var addition = Ballpark.AddObjects(Scene.Objects, Stamp);
             if (!Scene.Objects.Any(body => body.Id == structureId))

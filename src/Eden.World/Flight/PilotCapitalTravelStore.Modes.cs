@@ -50,7 +50,7 @@ internal sealed partial class PilotCapitalTravelStore
         PilotSkillReader.CheckRequirements(action, catalog, pilotId, item.TypeId);
         NaniteRepairPersistence.RequireAvailable(action, catalog, moduleId, now);
         RequireLiving(action, pilot, PilotFittingStore.ShipAttributes(action, catalog, pilot), now);
-        long end = checked(now + CapitalModeRules.DurationMilliseconds(effect) * TimeSpan.TicksPerMillisecond);
+        long end = checked(now + CapitalModeRules.DurationMilliseconds(item.TypeId) * TimeSpan.TicksPerMillisecond);
         IReadOnlyList<InventoryChange> changes = [];
         if (effect == DogmaEffect.Bastion)
         {
@@ -111,11 +111,14 @@ internal sealed partial class PilotCapitalTravelStore
         double required =
             attributes[DogmaAttributeId.ConsumptionQuantity] - PilotSkillReader.OperationalLevel(world, catalog, pilot.Id, skill) * bonus;
         int fuelType = checked((int)attributes[DogmaAttributeId.ConsumptionType]);
-        bool industrial = effect == DogmaEffect.CapitalIndustrialCore;
+        bool industrial = CapitalModeRules.IsIndustrialCore(effect);
         if (industrial)
         {
-            double role = catalog.FittingAttributes(pilot.ActiveShip.TypeId).GetValueOrDefault(DogmaAttributeId.IndustrialCoreFuelPercent);
-            int level = PilotSkillReader.OperationalLevel(world, catalog, pilot.Id, CapitalModeRules.CapitalIndustrialShips);
+            bool compact = effect == DogmaEffect.CompactIndustrialCore;
+            var fuelPercent = compact ? DogmaAttributeId.CompactIndustrialCoreFuelPercent : DogmaAttributeId.IndustrialCoreFuelPercent;
+            int hullSkill = compact ? CapitalModeRules.IndustrialCommandShips : CapitalModeRules.CapitalIndustrialShips;
+            double role = catalog.FittingAttributes(pilot.ActiveShip.TypeId).GetValueOrDefault(fuelPercent);
+            int level = PilotSkillReader.OperationalLevel(world, catalog, pilot.Id, hullSkill);
             required *= 1 + role * level / 100;
         }
         int quantity = checked((int)Math.Round(required, MidpointRounding.AwayFromZero));
@@ -145,7 +148,7 @@ internal sealed partial class PilotCapitalTravelStore
                 && CapitalModeRules.Effect(item.TypeId) is { } effect
             )
             {
-                long start = active.ExpiresAt - CapitalModeRules.DurationMilliseconds(effect) * TimeSpan.TicksPerMillisecond;
+                long start = active.ExpiresAt - CapitalModeRules.DurationMilliseconds(item.TypeId) * TimeSpan.TicksPerMillisecond;
                 return new(item.OwnerId, shipId, item.Id, item.TypeId, effect, start, active.ExpiresAt);
             }
         }

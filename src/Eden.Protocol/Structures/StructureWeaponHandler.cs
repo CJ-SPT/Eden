@@ -76,7 +76,7 @@ internal sealed class StructureWeaponHandler(
         {
             return;
         }
-        var token = context.StructureControl?.Token;
+        var token = context.Pilot.InStructure ? context.StructureControl?.Token : null;
         if (_token != token)
         {
             if (_token is { } previous)

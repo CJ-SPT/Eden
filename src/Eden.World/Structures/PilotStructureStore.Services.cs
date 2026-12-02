@@ -164,6 +164,11 @@ internal sealed partial class PilotStructureStore
             {
                 throw new InvalidDataException("Moon mining services require a refinery bound to a moon mining point.");
             }
+            if (item.TypeId == MetenoxRules.DrillType)
+            {
+                CheckMetenoxOnlining(world, catalog, structure);
+                module.OnlineSince = now;
+            }
             if (CapitalNavigationStore.ServiceType(profile.Family) == item.TypeId)
             {
                 if (profile.Family == StructureFamily.JumpBridge && world.Set<SavedJumpBridge>().Find(structure.Id) is null)
@@ -174,7 +179,8 @@ internal sealed partial class PilotStructureStore
                 module.OnlineSince = now;
             }
             Fuel(world, catalog, structure, service, AdjustedFuel(catalog, profile, service, service.OnlineFuel));
-            module.NextFuelAt = checked(now + StructureRules.FuelInterval);
+            long interval = item.TypeId == MetenoxRules.DrillType ? MetenoxCatalog.Settings(catalog).Interval : StructureRules.FuelInterval;
+            module.NextFuelAt = checked(now + interval);
         }
         else
         {
@@ -256,7 +262,8 @@ internal sealed partial class PilotStructureStore
         var item = AccessibleItem(world, pilot, structure, itemId);
         var type = catalog.RequireItem(item.TypeId);
         int amount = quantity ?? item.Quantity;
-        if (type.GroupId != StructureRules.FuelBlockGroup)
+        var profile = StructureCatalog.Require(catalog, structure.TypeId);
+        if (!MetenoxRules.AcceptsFuel(profile.Family, item.TypeId, type.GroupId))
         {
             throw new InvalidDataException("The structure fuel bay accepts fuel blocks.");
         }
@@ -264,10 +271,7 @@ internal sealed partial class PilotStructureStore
             .Filter<OwnedItem>(i => i.LocationId == structureId && i.FlagId == StructureRules.FuelBayFlag)
             .AsEnumerable()
             .Sum(i => PilotInventoryStore.Volume(catalog, i.TypeId) * i.Quantity);
-        if (
-            used + PilotInventoryStore.Volume(catalog, item.TypeId) * amount
-            > StructureCatalog.Require(catalog, structure.TypeId).FuelCapacity
-        )
+        if (used + PilotInventoryStore.Volume(catalog, item.TypeId) * amount > profile.FuelCapacity)
         {
             throw new InvalidDataException("The structure fuel bay does not have enough space.");
         }
@@ -439,12 +443,17 @@ internal sealed partial class PilotStructureStore
         {
             var structure = Require(world, group.Key);
             var profile = StructureCatalog.Require(catalog, structure.TypeId);
+            long until = stopping.TryGetValue(structure.Id, out var stop) ? stop.UnanchorAt!.Value : now;
+            if (profile.Family == StructureFamily.MoonDrill)
+            {
+                AdvanceMetenox(world, catalog, structure, until);
+                continue;
+            }
             var modules = group.ToDictionary(m => m.ItemId);
             var profiles = modules.Values.ToDictionary(
                 m => m.ItemId,
                 m => StructureCatalog.Service(catalog, world.Set<OwnedItem>().Find(m.ItemId)!.TypeId)
             );
-            long until = stopping.TryGetValue(structure.Id, out var stop) ? stop.UnanchorAt!.Value : now;
             var reserves = world
                 .Filter<OwnedItem>(i => i.LocationId == structure.Id && i.FlagId == StructureRules.FuelBayFlag)
                 .AsEnumerable()

@@ -33,7 +33,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Eden.World.Mining;
 
 [Injectable]
-internal sealed partial class PilotMiningStore(WorldDatabase database, TimeProvider clock) : IPilotMining
+internal sealed partial class PilotMiningStore(WorldDatabase database, TimeProvider clock, MiningPollutionStore hazards) : IPilotMining
 {
     private sealed record ValidatedMining(
         Pilot Pilot,
@@ -334,7 +334,8 @@ internal sealed partial class PilotMiningStore(WorldDatabase database, TimeProvi
             moduleId,
             asteroidId,
             collection,
-            clock.GetUtcNow().UtcDateTime.ToFileTimeUtc()
+            clock.GetUtcNow().UtcDateTime.ToFileTimeUtc(),
+            hazards
         );
         transaction.Commit();
         return result;

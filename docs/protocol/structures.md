@@ -248,8 +248,8 @@ stock for startup and hourly fuel charges. Deposits use Eden's existing **30,000
 that cannot fit in full.
 
 Build 3662168 still offers Liquid Ozone in the Cargo Deposit filter. Ansiblex uses capacitor for jumps, and Eden accepts
-fuel blocks for its hourly upkeep. Metenox fueling depends on its automatic harvest and reagent consumption lifecycle.
-[CCP Version 24.01 patch notes](https://www.eveonline.com/news/view/patch-notes-version-24-01)
+fuel blocks for its hourly upkeep. Metenox Cargo Deposit accepts both fuel blocks and Magmatic Gas for paid harvest cycles.
+[Metenox moon harvesting](metenox.md) · [CCP Version 24.01 patch notes](https://www.eveonline.com/news/view/patch-notes-version-24-01)
 
 **Automated validation.** The exact
 `Eden.Protocol.Tests.Structures.StructureFlexCargoDropoffTests.NativeDropOffFuelsPrivateFlexStructuresWithWholeStacksAcrossRestart`
@@ -364,7 +364,7 @@ schema 213 and also accepts the earlier structure-branch format.
 | Defense | Launch, recall and mobility abilities for Standup fighters work alongside guided missiles, point defense, ECM, painters, dampeners, weapon disruptors, webs, neutralizers and scripted warp tackle. Other area and superweapon modules and fighter attack commands need dedicated gameplay and protocol coverage. |
 | Dockable services | Tether, repair, manual moon extraction, compression and supported industry are implemented. Player market orders, jump clones, corporation offices and native structure deliveries remain open. |
 | Access and ownership | A corporation-default profile and per-structure access overrides exist. Native editing, per-service ACLs and fees, and ownership transfer remain open. |
-| Specialized structures | Pharolux, Tenebrex, reciprocal Ansiblex links, sovereignty hubs and Skyhook resource production already have gameplay authority. Metenox harvesting and Skyhook combat, theft and transfer remain open. |
+| Specialized structures | Pharolux, Tenebrex, reciprocal Ansiblex links, sovereignty hubs, Skyhook resource production and [Metenox harvesting](metenox.md) have gameplay authority. Skyhook combat, theft and transfer remain open. |
 | Deployment | Corporation age, collision separation, some restricted systems, cores and hull restrictions are enforced. The full restricted-system list and conquest-index anchoring rules still need pinned coverage. |
 
 The service audit compared Eden's onlining allowlist and directory routes with EVE.js **261108.1** and CCP's published

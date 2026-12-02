@@ -212,6 +212,8 @@ public sealed class IceMiningTests
     [InlineData(5497, 19)]
     [InlineData(5498, 20)]
     [InlineData(5499, 19)]
+    [InlineData(5500, 24)]
+    [InlineData(5504, 37)]
     public void PublicIceFieldsPersistFiniteSolidRocksAndRespawnOnlySixHoursAfterDepletion(int dungeon, int count)
     {
         using Fixture f = Create();
@@ -219,7 +221,7 @@ public sealed class IceMiningTests
         int system = definition.Systems![0];
         AddTestSystem(f, system);
         var sites = f.Db.Services.GetRequiredService<IMiningSites>();
-        var site = Assert.Single(sites.Anomalies(system, f.Clock.Now));
+        var site = Assert.Single(sites.Anomalies(system, f.Clock.Now), contact => contact.Mining == MiningFamily.Ice);
         Assert.Equal(dungeon, site.DungeonId);
         Assert.Equal(MiningFamily.Ice, site.Mining);
         Assert.False(site.IsSignature);
@@ -238,7 +240,12 @@ public sealed class IceMiningTests
             Assert.All(AsteroidFieldStore.List(world, catalog, system).Where(a => ids.Contains(a.Id)), a => Assert.True(a.Solid));
         }
         WorldInitialization.Open(f.Db.Path);
-        Assert.Equal(site.Id, Assert.Single(new MiningSiteStore(new(f.Db.Path)).Anomalies(system, f.Clock.Now)).Id);
+        Assert.Equal(
+            site.Id,
+            Assert
+                .Single(new MiningSiteStore(new(f.Db.Path)).Anomalies(system, f.Clock.Now), contact => contact.Mining == MiningFamily.Ice)
+                .Id
+        );
         using (WorldDbContext world = new(f.Db.Path))
         {
             world.Set<WorldAsteroid>().Where(a => ids.Contains(a.Id)).ExecuteUpdate(s => s.SetProperty(a => a.Quantity, 0));
@@ -247,13 +254,60 @@ public sealed class IceMiningTests
             world.SaveChanges();
             transaction.Commit();
         }
-        Assert.Empty(sites.Anomalies(system, f.Clock.Now + MiningSiteRules.IceReplacementDelay - 1));
-        var next = Assert.Single(sites.Anomalies(system, f.Clock.Now + MiningSiteRules.IceReplacementDelay));
+        Assert.DoesNotContain(
+            sites.Anomalies(system, f.Clock.Now + MiningSiteRules.IceReplacementDelay - 1),
+            contact => contact.Mining == MiningFamily.Ice
+        );
+        var next = Assert.Single(
+            sites.Anomalies(system, f.Clock.Now + MiningSiteRules.IceReplacementDelay),
+            contact => contact.Mining == MiningFamily.Ice
+        );
         Assert.NotEqual(site.Id, next.Id);
         Assert.NotEqual(site.TargetId, next.TargetId);
         Assert.NotEqual(site.Position, next.Position);
         using WorldDbContext saved = new(f.Db.Path);
         Assert.DoesNotContain(saved.Set<WorldAsteroid>(), a => ids.Contains(a.Id));
+    }
+
+    [Fact]
+    public async Task BorderOreAppearsInTheAgencyAndRotatesAfterPersistentDepletion()
+    {
+        using Fixture f = Create();
+        var definition = MiningSiteCatalog.Find(10021)!;
+        int system = definition.Systems!.First(id => id != f.Db.Store.FindPilot(1000001)!.SystemId);
+        AddTestSystem(f, system);
+        long first;
+        using (LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { }))
+        {
+            MiningSiteStore store = new(new(f.Db.Path));
+            var agency = new Eden.World.Exploration.AgencyDirectory(new(f.Db.Path));
+            Assert.Contains(agency.Ore(f.Clock.Now).Available, entry => entry.SystemId == system);
+            var site = Assert.Single(store.Anomalies(system, f.Clock.Now), contact => contact.Mining == MiningFamily.Ore);
+            Assert.Contains(site.DungeonId, new[] { 10021, 12246 });
+            first = site.Id;
+            Assert.Contains(agency.Ore(f.Clock.Now).Known.SelectMany(s => s.Sites), entry => entry.Id == first);
+            using (var transaction = live.Economy.Begin(new(systems: [system])))
+            {
+                var members = transaction.Filter<SavedMiningDeposit>(row => row.SiteId == first).ToArray();
+                Assert.NotEmpty(members);
+                foreach (var member in members)
+                {
+                    var rock = transaction.Set<WorldAsteroid>().Find(member.Id)!;
+                    Assert.True(rock.Quantity > 0);
+                    rock.Quantity = 0;
+                }
+                MiningSiteStore.Collected(transaction, members[0].Id, f.Clock.Now);
+                transaction.Commit();
+            }
+            Assert.DoesNotContain(agency.Ore(f.Clock.Now).Available, entry => entry.SystemId == system);
+            await live.FlushAsync();
+        }
+        using LiveWorld reopened = new(new(f.Db.Path), f.Clock, _ => { });
+        MiningSiteStore restarted = new(new(f.Db.Path));
+        long due = f.Clock.Now + MiningSiteRules.ReplacementDelay;
+        Assert.DoesNotContain(restarted.Anomalies(system, due - 1), contact => contact.Mining == MiningFamily.Ore);
+        var replacement = Assert.Single(restarted.Anomalies(system, due), contact => contact.Mining == MiningFamily.Ore);
+        Assert.NotEqual(first, replacement.Id);
     }
 
     [Fact]

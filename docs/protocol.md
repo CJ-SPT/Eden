@@ -339,6 +339,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Standup fighter launch and recall](protocol/capital-logistics.md#standup-fighter-launch-and-recall)
 - [Upwell target locks](protocol/capital-logistics.md#upwell-target-locks)
 - [Rorqual industrial core and shipboard compression](protocol/capital-logistics.md#rorqual-industrial-core-and-shipboard-compression)
+- [Porpoise and Orca fleet compression](protocol/capital-logistics.md#porpoise-and-orca-fleet-compression)
 - [Mobile jump clones](protocol/capital-logistics.md#mobile-jump-clones)
 
 ### Catalog and provenance
@@ -913,6 +914,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [composite reactions](protocol/industry.md#composite-reaction-jobs)
 - [deep-core mining](protocol/industry.md#deep-core-mining-and-morphite)
 - [Fullerite reservoirs](protocol/industry.md#fullerite-reservoirs-and-wormhole-access)
+- [Mining site distribution](protocol/industry.md#mining-site-distribution)
+- [Known-space gas defenders](protocol/industry.md#known-space-gas-defenders)
 - [Ice harvesting and public ice fields, November 9, 2026](protocol/industry.md#ice-harvesting-and-public-ice-fields-november-9-2026)
 - [Gas harvesting and Mykoserocin nebulae, November 9, 2026](protocol/industry.md#gas-harvesting-and-mykoserocin-nebulae-november-9-2026)
 - [AutoMining the current grid](protocol/industry.md#automining-the-current-grid)
@@ -1125,6 +1128,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Docked structure control and quantum cores](protocol/structures.md#docked-structure-control-and-quantum-core-setup--november-16-2026)
 - [Structure discovery and docked login](protocol/structures.md#structure-discovery-docked-login-and-access-reads--november-16-2026)
 - [Structure compression and gas decompression](protocol/structures.md#structure-compression-and-gas-decompression--november-11-2026)
+- [Metenox moon harvesting](protocol/metenox.md)
 - [Correct moon ore identities](protocol/structures.md#correct-moon-ore-identities--november-16-2026)
 - [Native refinery setup calls](protocol/structures.md#native-refinery-setup-calls--november-16-2026)
 - [Corporation calendar events for moon extractions](protocol/structures.md#corporation-calendar-events-for-moon-extractions)
@@ -1325,6 +1329,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 - [Hosted public activities](protocol/agency.md#hosted-public-activities)
 - [Sovereignty ore discovery](protocol/agency.md#sovereignty-ore-discovery)
+- [Bulwark mining reserves](protocol/agency.md#bulwark-mining-reserves)
 - [The Agency](protocol/agency.md#native-agency-directories--november-10-2026)
 - [Agents & Missions browsing](protocol/agency.md#agents-and-missions-browsing-and-actions--november-15-2026)
 

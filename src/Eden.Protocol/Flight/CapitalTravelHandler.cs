@@ -403,6 +403,7 @@ internal sealed partial class CapitalTravelHandler(
                         or DogmaEffect.CapitalTriage
                         or DogmaEffect.Bastion
                         or DogmaEffect.CapitalIndustrialCore
+                        or DogmaEffect.CompactIndustrialCore
                         or DogmaEffect.CloneJumpAccepting
                 && fitting is not null
             )
@@ -429,7 +430,8 @@ internal sealed partial class CapitalTravelHandler(
         {
             DogmaEffect.TitanJumpPortalGeneration => "effects.JumpPortal",
             DogmaEffect.CovertJumpPortalGeneration => "effects.JumpPortalBO",
-            DogmaEffect.CapitalSiege or DogmaEffect.Bastion or DogmaEffect.CapitalIndustrialCore => "effects.SiegeMode",
+            DogmaEffect.CapitalSiege or DogmaEffect.Bastion or DogmaEffect.CapitalIndustrialCore or DogmaEffect.CompactIndustrialCore =>
+                "effects.SiegeMode",
             DogmaEffect.CapitalTriage => "effects.TriageMode",
             _ => null,
         };

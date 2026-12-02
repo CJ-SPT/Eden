@@ -444,7 +444,11 @@ internal sealed partial class CombatAnomalyStore(
                 .Concat(signatures)
                 .Concat(IncursionsOwned(systemId, now))
                 .Where(s =>
-                    ((s.Exploration is null && s.Mining is null && !s.Ded && !s.Wormhole) || s.FactionId == SleeperRules.FactionId)
+                    (
+                        (s.Exploration is null && s.Mining is null && !s.Ded && !s.Wormhole)
+                        || s.FactionId == SleeperRules.FactionId
+                        || s.Mining == MiningFamily.Gas
+                    )
                     && !s.Started
                     && NearCombatArrival(s, position)
                 )
@@ -466,6 +470,11 @@ internal sealed partial class CombatAnomalyStore(
                 if (contact.FactionId == SleeperRules.FactionId)
                 {
                     ArriveSleeper(world, catalog, site, now);
+                    continue;
+                }
+                if (site.Slot == SleeperRules.GuardedSiteSlot && contact.Mining == MiningFamily.Gas)
+                {
+                    StartGasDefenders(world, catalog, site, now, harvesting: false);
                     continue;
                 }
                 if (site.Wave < 0 && site.CompletedAt is null)
@@ -523,6 +532,7 @@ internal sealed partial class CombatAnomalyStore(
                     world
                         .Filter<WorldCombatAnomaly>(s =>
                             s.IncursionTaleId == null
+                            && s.Slot != SleeperRules.GuardedSiteSlot
                             && (s.Slot < (int)AgencyActivitySlot.Homefront || s.Slot > (int)AgencyActivitySlot.Triglavian)
                         )
                         .Select(s => s.SystemId)

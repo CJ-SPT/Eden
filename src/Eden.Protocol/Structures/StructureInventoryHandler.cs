@@ -20,7 +20,8 @@ internal sealed class StructureInventoryHandler(
     FittingOperations fittingOperations,
     IPilotStructureAmmunition ammunition,
     IPilotAssetSafety safety,
-    IStandupFighterInventory? fighterBay = null
+    IStandupFighterInventory? fighterBay = null,
+    IMetenoxHarvesting? metenox = null
 ) : ISelectedPilotCallHandler
 {
     private const string Prefix = "@structure-inventory:";
@@ -51,11 +52,14 @@ internal sealed class StructureInventoryHandler(
                 {
                     return PilotCallResult.Unsupported;
                 }
-                if (structures.Read(context.Pilot.PilotId, structureId) is null)
+                if (structures.Read(context.Pilot.PilotId, structureId) is not { } target)
                 {
                     return PilotCallResult.Unsupported;
                 }
-                _ = structures.Inventory(context.Pilot.PilotId, structureId);
+                if (target.Profile.TypeId != MetenoxRules.StructureType || metenox?.CanRead(context.Pilot.PilotId, structureId) != true)
+                {
+                    _ = structures.Inventory(context.Pilot.PilotId, structureId);
+                }
                 return context.Reference(Prefix + structureId.ToString(CultureInfo.InvariantCulture), PilotBindingLifetime.Location);
             }
             if (!service.StartsWith(Prefix, StringComparison.Ordinal) || !long.TryParse(service.AsSpan(Prefix.Length), out long id))
@@ -82,6 +86,15 @@ internal sealed class StructureInventoryHandler(
                 );
             }
             long? listFlag = method == "List" ? InventoryHandler.ListFlag(args, keywords) : null;
+            if (listFlag == (long)InventoryFlag.MoonMaterialBay && metenox is not null)
+            {
+                return new BlueList<InventoryRow>(metenox.Materials(context.Pilot.PilotId, id).Select(InventoryRow.From).ToArray());
+            }
+            if (method == "GetCapacity" && args is [(long)InventoryFlag.MoonMaterialBay] && metenox is not null)
+            {
+                var harvest = metenox.Read(context.Pilot.PilotId, id, context.Pilot.SystemId);
+                return new CargoContainerCapacity(harvest.OutputCapacity, harvest.OutputUsed);
+            }
             if (listFlag == (long)InventoryFlag.AssetSafety)
             {
                 return new BlueList<InventoryRow>(safety.LocalDeliveries(context.Pilot.PilotId, id).Select(InventoryRow.From).ToArray());

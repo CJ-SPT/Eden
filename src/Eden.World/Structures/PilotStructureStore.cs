@@ -21,7 +21,14 @@ internal sealed partial class PilotStructureStore(
     WorldDatabase database,
     TimeProvider clock,
     Eden.Gameplay.Sovereignty.IPilotEntosis? entosis = null
-) : IPilotStructures, IStructureContacts, IMoonExtractions, IStructureGameMaster, IMoonExtractionGameMaster, IUpwellCloneFees
+)
+    : IPilotStructures,
+        IStructureContacts,
+        IMoonExtractions,
+        IStructureGameMaster,
+        IMoonExtractionGameMaster,
+        IUpwellCloneFees,
+        IMetenoxHarvesting
 {
     private long Now => clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
 
@@ -337,6 +344,7 @@ internal sealed partial class PilotStructureStore(
                         ? StructureCloneFees.AvailableCost(world, catalog, structure, pilotId) is not null
                     : service == StructureService.Market ? UpwellMarketFees.AvailableRate(world, catalog, structure, pilotId) is not null
                     : service == StructureService.Offices ? UpwellOfficeFees.AvailableCost(world, catalog, structure, pilotId) is not null
+                    : service == StructureService.AutomaticMoonMining ? CanAccessMetenox(world, catalog, structure, pilotId)
                     : ServiceAccess(world, catalog, structure, pilotId) && Snapshot(world, catalog, structure).Services.Contains(service)
                 ),
             pilotId: pilotId,
@@ -419,7 +427,10 @@ internal sealed partial class PilotStructureStore(
                 Manage(world, structure, pilotId);
                 return world
                     .Filter<OwnedItem>(i =>
-                        i.LocationId == structureId && i.OwnerId == structure.CorporationId && i.FlagId != (int)InventoryFlag.AssetSafety
+                        i.LocationId == structureId
+                        && i.OwnerId == structure.CorporationId
+                        && i.FlagId != (int)InventoryFlag.AssetSafety
+                        && i.FlagId != (int)InventoryFlag.MoonMaterialBay
                     )
                     .OrderBy(i => i.Id)
                     .AsEnumerable()
@@ -498,6 +509,10 @@ internal sealed partial class PilotStructureStore(
         int? moonId = profile.Family is StructureFamily.Refinery or StructureFamily.MoonDrill
             ? MoonMiningRules.FindPoint(point, MoonMiningCatalog.Points(catalog, system))
             : null;
+        if (profile.Family == StructureFamily.MoonDrill && moonId is null)
+        {
+            throw new InvalidDataException("Deploy the Metenox at a moon mining point.");
+        }
         if (deployment.MoonId is int requestedMoon && requestedMoon != moonId)
         {
             throw new InvalidDataException("The selected moon does not match the structure's deployment position.");
@@ -848,6 +863,7 @@ internal sealed partial class PilotStructureStore(
                                     .ToArray(),
                                 Yaw = s.Yaw,
                                 Battle = battle,
+                                Metenox = MetenoxScene(catalog, s, modules[s.Id]),
                                 DeploymentTimer =
                                     s.State == StructureState.DeployVulnerable
                                     && s.DeployStartedAt is long start

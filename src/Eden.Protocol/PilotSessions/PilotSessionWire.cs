@@ -35,7 +35,7 @@ internal static class PilotSessionWire
             ["corpAccountKey"] = (long)pilot.Identity.CorporationAccountKey,
             ["shipid"] = controlledStructureId ?? pilot.ShipId,
             ["stationid"] = pilot.Position is null && !pilot.InStructure ? pilot.StationId : null,
-            ["structureid"] = pilot.InStructure ? pilot.DockedLocationId : null,
+            ["structureid"] = controlledStructureId ?? (pilot.InStructure ? pilot.DockedLocationId : null),
             // Upwell inventories and dogma bind in the solar system even while the ship is docked.
             ["solarsystemid"] = pilot.Position is not null || pilot.InStructure ? pilot.SystemId : null,
             ["stationid2"] = pilot.Position is null && !pilot.InStructure ? pilot.StationId : null,

@@ -36,7 +36,8 @@ internal sealed partial class MiningSiteStore
                 MiningFamily.Ore,
                 database.Catalog.Identity.Generation,
                 now,
-                () => ReadSovereigntyOres(live, system, now)
+                () => ReadSovereigntyOres(live, system, now),
+                sovereignty: true
             )
             ?? ReadSovereigntyOres(live, system, now)
         ).Sites;
@@ -51,6 +52,7 @@ internal sealed partial class MiningSiteStore
             .Filter<SavedMiningSite>(row => row.SystemId == system && row.Family == MiningFamily.Ore)
             .Select(row => new { row.Id, row.DungeonId })
             .AsEnumerable()
+            .Where(row => MiningSiteCatalog.Find(row.DungeonId) is null)
             .GroupBy(row => row.DungeonId)
             .ToDictionary(group => group.Key, group => group.Max(row => row.Id));
         if (upgrades.Count == 0 && latest.Count == 0)

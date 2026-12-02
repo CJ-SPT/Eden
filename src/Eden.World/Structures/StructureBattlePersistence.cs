@@ -122,6 +122,10 @@ internal static class StructureBattlePersistence
         {
             throw new InvalidOperationException("Structure battles require the resident world.");
         }
+        if (structure.TypeId == MetenoxRules.StructureType)
+        {
+            PilotStructureStore.AdvanceMetenox(world, catalog, structure, now);
+        }
         var before = Read(world, catalog, structure);
         var context = Context(world, catalog, structure, now);
         context = context with
@@ -147,6 +151,7 @@ internal static class StructureBattlePersistence
             {
                 module.Online = false;
                 module.NextFuelAt = null;
+                module.OnlineSince = null;
                 world.Set<Eden.Data.World.Inventory.OwnedItem>().Find(module.ItemId)!.Online = false;
             }
             structure.LowPowerAt ??= now;

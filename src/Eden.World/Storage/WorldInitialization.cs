@@ -150,27 +150,18 @@ public static class WorldInitialization
                     .SetProperty(row => row.TargetId, row => row.ControllerShipId)
                     .SetProperty(row => row.Orbiting, false)
             );
-        // Autonomous salvage and committed capital modes retain their cycles across startup.
+        // Autonomous salvage and committed ship modes retain their cycles across startup.
         long moduleReopen = (clock ?? TimeProvider.System).GetUtcNow().UtcDateTime.ToFileTimeUtc();
-        int[] capitalModes =
+        int[] retainedModeTypes =
         [
             .. Eden.Gameplay.Flight.CapitalModeRules.Types,
+            .. Eden.Gameplay.Flight.ShipCompressionRules.Types,
             Eden.Gameplay.Fleets.CommandBurstRules.AmarrPhenomena,
             Eden.Gameplay.Fleets.CommandBurstRules.CaldariPhenomena,
             Eden.Gameplay.Fleets.CommandBurstRules.GallentePhenomena,
             Eden.Gameplay.Fleets.CommandBurstRules.MinmatarPhenomena,
         ];
-        var committedModes = world
-            .Set<OwnedItem>()
-            .Where(i =>
-                i.Online
-                && (
-                    capitalModes.Contains(i.TypeId)
-                    || i.TypeId >= Eden.Gameplay.Flight.ShipCompressionRules.CapitalAsteroidOre
-                        && i.TypeId <= Eden.Gameplay.Flight.ShipCompressionRules.CapitalMoonOre
-                )
-            )
-            .Select(i => i.Id);
+        var committedModes = world.Set<OwnedItem>().Where(i => i.Online && retainedModeTypes.Contains(i.TypeId)).Select(i => i.Id);
         world
             .Set<ActiveFittedModule>()
             .Where(a =>

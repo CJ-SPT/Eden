@@ -101,8 +101,14 @@ public sealed class StructureTests
             return id;
         }
 
-        internal StructureSnapshot Deploy(int typeId = 35832) =>
-            Structures.Deploy(PilotId, new(Item(typeId), Point, 0, "Eden Home")).Structure;
+        internal StructureSnapshot Deploy(int typeId = 35832)
+        {
+            if (typeId == MetenoxRules.StructureType)
+            {
+                MetenoxTests.SeedMoon(this);
+            }
+            return Structures.Deploy(PilotId, new(Item(typeId), Point, 0, "Eden Home")).Structure;
+        }
 
         internal StructureSnapshot Online(int typeId = 35832)
         {

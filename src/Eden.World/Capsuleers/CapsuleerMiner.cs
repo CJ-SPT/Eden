@@ -44,7 +44,8 @@ internal sealed class CapsuleerMinerFactory(
     MarketChangeSignal marketSignal,
     CapsuleerDefense defense,
     CapsuleerIndustry industry,
-    CapsuleerCareerTraining careerTraining
+    CapsuleerCareerTraining careerTraining,
+    MiningPollutionStore miningHazards
 )
 {
     internal CapsuleerMiner Create(long pilotId, IReadOnlyCollection<long> crew, Func<long, bool> suspended) =>
@@ -67,7 +68,8 @@ internal sealed class CapsuleerMinerFactory(
             marketSignal,
             defense,
             industry,
-            careerTraining
+            careerTraining,
+            miningHazards
         );
 }
 
@@ -90,7 +92,8 @@ internal sealed partial class CapsuleerMiner(
     MarketChangeSignal marketSignal,
     CapsuleerDefense defense,
     CapsuleerIndustry industry,
-    CapsuleerCareerTraining careerTraining
+    CapsuleerCareerTraining careerTraining,
+    MiningPollutionStore miningHazards
 )
 {
     private static readonly CatalogDefinition<bool> s_miningBelt = new(
@@ -1327,8 +1330,28 @@ internal sealed partial class CapsuleerMiner(
             return;
         }
         var random = new Random(unchecked(_seed + Work.DueStamp));
-        MiningRolls rolls = new(random.NextDouble(), random.NextDouble(), random.NextDouble(), random.NextDouble(), random.NextDouble());
-        var result = PilotMiningStore.Collect(world, catalog, Pilot.PilotId, Work.ModuleId, Work.TargetId, new(1, true, rolls), Now);
+        MiningRolls rolls = new(
+            random.NextDouble(),
+            random.NextDouble(),
+            random.NextDouble(),
+            random.NextDouble(),
+            random.NextDouble(),
+            GasBlast: random.NextDouble()
+        );
+        var result = PilotMiningStore.Collect(
+            world,
+            catalog,
+            Pilot.PilotId,
+            Work.ModuleId,
+            Work.TargetId,
+            new(1, true, rolls),
+            Now,
+            miningHazards
+        );
+        if (result.ShipDestroyed)
+        {
+            return;
+        }
         _work = Work with { Activity = MinerActivity.Locking, Cycles = checked(Work.Cycles + 1), PaidUntil = 0 };
         if (Work.LeaveAfterCycle && database.Settings.Capsuleers.SituationalAwareness)
         {

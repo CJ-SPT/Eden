@@ -15,7 +15,7 @@ internal static class CapitalModeCatalog
         CapitalModeRules.Effect(type) is { } effect
         && catalog.Read(CatalogData.Client.Types, (long)type)?.Published == 1
         && FittingCatalog.DefaultEffect(catalog, type) == effect
-        && catalog.FittingAttributes(type).GetValueOrDefault(DogmaAttributeId.Duration) == CapitalModeRules.DurationMilliseconds(effect)
+        && catalog.FittingAttributes(type).GetValueOrDefault(DogmaAttributeId.Duration) == CapitalModeRules.DurationMilliseconds(type)
         && !Modifiers(catalog, type).IsDefaultOrEmpty;
 
     internal static ImmutableArray<PassiveModifier> Modifiers(CatalogDbContext catalog, int type) => catalog.Definition(s_modifiers, type);
