@@ -361,6 +361,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Characters and skills
 
+- [Auroral capsule and clone implant](protocol/characters.md#auroral-capsule-and-clone-implant)
 - [Post-creation character appearance](protocol/characters.md#post-creation-character-appearance)
 - [Prepared catalog for appearance saves, December 1, 2026](protocol/characters.md#prepared-catalog-for-appearance-saves-december-1-2026)
 - [In-game New Eden Store account offers](protocol/characters.md#in-game-new-eden-store-account-offers)
@@ -691,6 +692,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Fitting and module families
 
+- [Published hull completion](protocol/fitting.md#published-hull-completion)
 - [Tactical ship modes](protocol/fitting.md#tactical-ship-modes)
 - [Strategic cruiser subsystems](protocol/fitting.md#strategic-cruiser-subsystems)
 - [Capital propulsion and Abyssal siege](protocol/fitting.md#capital-propulsion-and-abyssal-siege)

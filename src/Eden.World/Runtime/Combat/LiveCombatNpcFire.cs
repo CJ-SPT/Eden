@@ -3,6 +3,7 @@ using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
 using Eden.World.Drones;
 using Eden.World.Storage;
@@ -96,6 +97,7 @@ internal sealed partial class LiveCombatRuntime
             || npc is null
             || !npc.Available
             || npc.SystemId != ship.SystemId
+            || SleeperRules.IgnoresHull(ship.TypeId, npc.SystemId, npc.FactionId, npc.TypeId)
         )
         {
             return false;

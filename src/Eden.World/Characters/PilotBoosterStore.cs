@@ -59,14 +59,31 @@ internal sealed class PilotBoosterStore(WorldDatabase database, PilotTrainingSto
         );
     }
 
-    public IReadOnlyList<BoosterDogmaBonus> DogmaBonuses(long pilotId) =>
-        Read(pilotId)
-            .Boosters.SelectMany(booster =>
+    public IReadOnlyList<BoosterDogmaBonus> DogmaBonuses(long pilotId, long shipId)
+    {
+        var boosters = Read(pilotId).Boosters;
+        if (!boosters.Any(booster => booster.Effects?.Modifiers.Length > 0))
+        {
+            return [];
+        }
+        int hull = WorldActionScope.Inspect(
+            database,
+            world => world.Ships.Find(shipId) is { } ship && ship.OwnerId == pilotId ? ship.TypeId : 0
+        );
+        using CatalogDbContext catalog = new(database.CatalogPath);
+        var multipliers = CombatBoosterCatalog.HullPenaltyMultipliers(catalog, hull);
+        return boosters
+            .SelectMany(booster =>
                 (booster.Effects?.Modifiers ?? [])
                     .Where(modifier => !ImplantCatalog.TargetsCharacterLocation(modifier.Target))
-                    .Select(modifier => new BoosterDogmaBonus(booster.TypeId, modifier.Target, modifier.Value))
+                    .Select(modifier => new BoosterDogmaBonus(
+                        booster.TypeId,
+                        modifier.Target,
+                        modifier.Value * multipliers.GetValueOrDefault(modifier.Target.SourceAttribute, 1)
+                    ))
             )
             .ToArray();
+    }
 
     private static CharacterBoosterProfile Profile(
         InventoryItem item,

@@ -8,6 +8,7 @@ using Eden.Gameplay.Ships;
 using Eden.World.Catalog;
 using Eden.World.Defenses;
 using Eden.World.Fittings;
+using Eden.World.Runtime;
 using Fixture = Eden.Protocol.Tests.Persistence.PassiveFittingTests.Fixture;
 
 namespace Eden.Protocol.Tests.Persistence;
@@ -93,6 +94,24 @@ public sealed class TechTwoHullTests
         var values = f.Fitting.ModuleAttributes(f.PilotId, item);
         Assert.Equal(5000, values[DogmaAttributeId.ModuleReactivationDelay]);
         Assert.Equal(0, values[DogmaAttributeId.Cpu], 8);
+    }
+
+    [Fact]
+    public void InterceptorCannotOnlineAnEntosisLinkBecauseOfItsCatalogCpuPenalty()
+    {
+        const int crow = 11176;
+        const int link = 34593;
+        using Fixture f = new();
+        PassiveCatalogFixture.LoadTechTwoHulls(f.CatalogPath);
+        PassiveCatalogFixture.LoadSovereignty(f.CatalogPath);
+        long ship = SmallHullTests.Board(f, crow);
+        long item = f.Fit(link, online: false);
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        var fitted = Assert.Single(f.Inventory.List(f.PilotId, ship), candidate => candidate.Id == item);
+        Assert.Equal(10001, f.Fitting.ModuleAttributes(f.PilotId, fitted)[DogmaAttributeId.Cpu]);
+        var error = Assert.Throws<InvalidDataException>(() => f.Fitting.SetOnline(f.PilotId, ship, item, true));
+        Assert.Contains("CPU", error.Message, StringComparison.Ordinal);
+        Assert.False(Assert.Single(f.Inventory.List(f.PilotId, ship), candidate => candidate.Id == item).Online);
     }
 
     [Theory]

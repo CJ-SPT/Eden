@@ -3,11 +3,14 @@ using Eden.Data.World.Combat;
 using Eden.Data.World.Combat.Npcs;
 using Eden.Data.World.Exploration;
 using Eden.Data.World.Mining;
+using Eden.Gameplay.Combat;
 using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Mining;
+using Eden.Gameplay.Ships;
 using Eden.Infrastructure.Diagnostics;
+using Eden.Protocol.Tests.Persistence;
 using Eden.World.Catalog;
 using Eden.World.Combat.Npcs;
 using Eden.World.Exploration;
@@ -22,6 +25,44 @@ namespace Eden.Protocol.Tests.Exploration;
 
 public sealed class SleeperGuardedSiteTests
 {
+    [Fact]
+    public void ResidentSleepersSkipTheZephyrAndAcquireAnOrdinaryHullOnSight()
+    {
+        using Fixture f = new();
+        int system = Prepare(f, 1);
+        int hull = (int)TechOneHullType.Zephyr;
+        PassiveCatalogFixture.LoadSmallHull(f.CatalogPath, hull);
+        long zephyr = SmallHullTests.Board(f, hull);
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        CombatAnomalyStore sites = new(new(f.Db.Path));
+        var site = sites.List(system, f.Clock.Now).First(site => site.FactionId == SleeperRules.FactionId);
+        sites.Arrive(system, site.Position, f.Clock.Now);
+        var guard = live.Economy.Inspect(world => world.Filter<WorldNpc>(npc => npc.EncounterId == site.Id).First());
+        SpacePosition position = new(guard.X, guard.Y, guard.Z);
+        f.Db.Store.SetPosition(zephyr, position, system);
+        var combat = f.Db.Services.GetRequiredService<INpcCombat>();
+        NpcTargetCandidate scout = new(f.PilotId, zephyr);
+        combat.Acquire([scout], f.Clock.Now);
+        Assert.Empty(combat.Aggressors(zephyr));
+        using (var action = live.Economy.Begin(new(systems: [system], ships: [zephyr])))
+        using (CatalogDbContext catalog = new(f.CatalogPath))
+        {
+            NpcHostility.Record(action, catalog, action.Set<WorldNpc>().Find(guard.Id)!, zephyr, f.Clock.Now);
+            Assert.Null(action.Set<NpcAggression>().Find(guard.Id));
+            action.Commit();
+        }
+
+        var escort = live.Economy.Inspect(world =>
+            world.Pilots.Where(pilot => pilot.Id != f.PilotId).Select(pilot => new NpcTargetCandidate(pilot.Id, pilot.ActiveShipId)).First()
+        );
+        f.Db.Store.SetPosition(escort.ShipId, position + new SpacePosition(500, 0, 0), system);
+        combat.Acquire([scout, escort], f.Clock.Now);
+        Assert.Empty(combat.Aggressors(zephyr));
+        Assert.Contains(guard.Id, combat.Aggressors(escort.ShipId));
+        Assert.False(SleeperRules.IgnoresHull(hull, system, guard.FactionId, SleeperEscalationRules.Recon));
+        Assert.False(SleeperRules.IgnoresHull(hull, CombatAnomalyRules.SystemId, guard.FactionId, guard.TypeId));
+    }
+
     private static int Prepare(Fixture f, int level, bool hacking = false)
     {
         if (hacking)

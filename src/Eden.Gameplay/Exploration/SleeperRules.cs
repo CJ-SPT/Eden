@@ -1,3 +1,5 @@
+using Eden.Gameplay.Ships;
+
 namespace Eden.Gameplay.Exploration;
 
 public enum WormholeSiteKind
@@ -52,6 +54,13 @@ public static class SleeperRules
     public const int DerelictTalocanFrigate = 30530;
     public const long SiteLifetime = 3 * TimeSpan.TicksPerDay;
     private const int MaximumConditionalHackCount = 3;
+
+    // Build 3662168 typeBonus 2078 specifies Sleeper drones in wormhole systems. Drifters share the faction ID.
+    public static bool IgnoresHull(int hullTypeId, int systemId, int factionId, int npcTypeId) =>
+        hullTypeId == (int)TechOneHullType.Zephyr && IsWormholeDrone(systemId, factionId, npcTypeId);
+
+    public static bool IsWormholeDrone(int systemId, int factionId, int npcTypeId) =>
+        factionId == FactionId && WormholeRules.IsWormholeSystem(systemId) && !SleeperEscalationRules.IsDrifter(npcTypeId);
 
     // CCP's Thera and the Shattered Wormholes defines the ordinary site classes for these special systems.
     public static SleeperSiteClasses? SiteClasses(int systemClass) =>

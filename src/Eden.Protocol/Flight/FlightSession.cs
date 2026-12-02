@@ -187,6 +187,22 @@ internal sealed partial class FlightSession(
 
     internal void RenameShip(string name) => Pilot = Pilot with { Ship = Pilot.Ship with { Name = name } };
 
+    internal bool ChangeCapsuleType(Eden.Gameplay.Characters.CapsuleTypeChange capsule)
+    {
+        if (Pilot.ShipId != capsule.ShipId || Pilot.ShipGroupId != FleetDefinitions.CapsuleGroup)
+        {
+            return false;
+        }
+        Pilot = Pilot with { Ship = Pilot.Ship with { TypeId = capsule.TypeId, Name = capsule.Name } };
+        if (InBallpark && !_destroying)
+        {
+            var contact = CreateContact();
+            Update(new DestinyCommand.OnSlimItemChange(Pilot.ShipId, new ShipSlimItem(contact)));
+            space.Publish(contact);
+        }
+        return true;
+    }
+
     internal void UpdateGender(int gender) =>
         Pilot = Pilot with { Identity = Pilot.Identity with { Profile = Pilot.Profile with { GenderId = gender } } };
 

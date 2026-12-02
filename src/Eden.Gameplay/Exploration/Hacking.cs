@@ -138,6 +138,7 @@ public interface IPilotHacking
 public static partial class HackingRules
 {
     public const int AnalyzerGroup = 538;
+    public const int PurloinedSanshaAnalyzer = 3581;
     public const int ContainerGroup = 1207;
     public const int HackingSkill = 21718;
     public const int ArchaeologySkill = 13278;

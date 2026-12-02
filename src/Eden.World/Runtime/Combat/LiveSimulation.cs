@@ -855,7 +855,7 @@ internal sealed partial class LiveCombatRuntime
                 : ships.Select(s => s.SystemId).Distinct().SelectMany(system => SystemNpcs(system, now)).ToArray();
         var additions = LiveNpcAcquisitionRules.Acquire(
             npcs,
-            ships.Select(s => new LiveNpcTarget(s.ShipId, s.SystemId, s.Position, s.Radius)).ToArray(),
+            ships.Select(s => new LiveNpcTarget(s.ShipId, s.SystemId, s.Position, s.Radius, s.HullTypeId)).ToArray(),
             aggression.ContainsKey,
             now
         );
@@ -887,7 +887,7 @@ internal sealed partial class LiveCombatRuntime
         var aggression = Aggression();
         var additions = LiveNpcAcquisitionRules.AcquireOrdered(
             SystemNpcs(system, now),
-            new(ship.ShipId, system, current?.Position ?? ship.Position, ship.Radius),
+            new(ship.ShipId, system, current?.Position ?? ship.Position, ship.Radius, ship.HullTypeId),
             aggression.ContainsKey,
             now
         );
@@ -907,7 +907,15 @@ internal sealed partial class LiveCombatRuntime
 
     private sealed record AcquisitionIdentity(long PilotId, long ShipId);
 
-    private sealed record AcquisitionShip(long PilotId, long ShipId, int SystemId, SpacePosition Position, double Radius, int GroupId);
+    private sealed record AcquisitionShip(
+        long PilotId,
+        long ShipId,
+        int SystemId,
+        SpacePosition Position,
+        double Radius,
+        int GroupId,
+        int HullTypeId
+    );
 
     private readonly ResidentMap<long, AcquisitionShip?> _acquisitionShips = [];
 
@@ -963,7 +971,7 @@ internal sealed partial class LiveCombatRuntime
         }
         var type = catalog.RequireItem(ship.TypeId);
         int system = position.SystemId ?? catalog.RequireStation(ship.StationId).SolarSystemId;
-        return new(pilot, ship.Id, system, new(position.X, position.Y, position.Z), type.Radius ?? 0, type.GroupId);
+        return new(pilot, ship.Id, system, new(position.X, position.Y, position.Z), type.Radius ?? 0, type.GroupId, ship.TypeId);
     }
 
     private void ClearSimulation(bool retainPositions)

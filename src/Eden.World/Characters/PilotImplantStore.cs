@@ -1,6 +1,7 @@
 using System.Globalization;
 using Eden.Data.Catalog;
 using Eden.Data.World.Characters;
+using Eden.Data.World.Inventory;
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
@@ -111,6 +112,11 @@ internal sealed class PilotImplantStore(WorldDatabase database, PilotTrainingSto
         {
             throw new InvalidDataException("Only published implants with a supported effect profile can be installed.");
         }
+        if (typeId == ImplantRules.AuroralType && CapsuleCatalog.SupportsAuroralImplant(catalog))
+        {
+            _ = CapsuleCatalog.Require(catalog, auroral: true);
+            return new(typeId, ImplantRules.AuroralSlot, null, 0);
+        }
         var attributes = catalog.FittingAttributes(typeId);
         double slot = attributes.GetValueOrDefault(DogmaAttributeId.ImplantSlot);
         if (slot is < 1 or > ImplantRules.MaximumSlot || slot != Math.Truncate(slot))
@@ -191,7 +197,7 @@ internal sealed class PilotImplantStore(WorldDatabase database, PilotTrainingSto
 
     public ImplantChange Install(long pilotId, long itemId)
     {
-        using WorldActionScope transaction = new(database, new(pilots: [pilotId]));
+        using var transaction = BeginChange(pilotId);
         var world = transaction.World;
         using CatalogDbContext catalog = new(database.CatalogPath);
         var pilot = world.Filter<Pilot>(p => p.Id == pilotId).Single();
@@ -214,6 +220,7 @@ internal sealed class PilotImplantStore(WorldDatabase database, PilotTrainingSto
         var profile = Profile(catalog, previous.TypeId, previous.GroupId, previous.CategoryId);
         ImplantRules.Check(profile, Read(world, pilotId).Implants);
         long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+        InventoryChange? capsule = null;
         var state = training.ChangeAttributes(
             world,
             pilotId,
@@ -241,24 +248,63 @@ internal sealed class PilotImplantStore(WorldDatabase database, PilotTrainingSto
                         Bonus = profile.Bonus,
                     }
                 );
+                if (profile.TypeId == ImplantRules.AuroralType)
+                {
+                    capsule = CapsuleCatalog.Synchronize(catalog, ship, CapsuleCatalog.Require(catalog, auroral: true));
+                }
             },
             effectiveTime: now
         );
         var snapshot = Read(world, pilotId);
+        var spent = new InventoryChange(previous with { Quantity = item.Quantity }, previous);
+        var result = Result(snapshot, state, ship, capsule, spent);
         transaction.Commit();
-        return new(snapshot, state, [new(previous with { Quantity = item.Quantity }, previous)]);
+        return result;
     }
 
     public ImplantChange Destroy(long pilotId, long itemId)
     {
-        using WorldActionScope transaction = new(database, new(pilots: [pilotId]));
+        using var transaction = BeginChange(pilotId);
         var world = transaction.World;
         var item =
             ActiveImplants(world, pilotId).SingleOrDefault(implant => implant.ItemId == itemId)
             ?? throw new InvalidDataException("That implant is not installed in your active clone.");
-        var state = training.ChangeAttributes(world, pilotId, () => world.Remove(item));
+        var ship = world.Pilots.Find(pilotId)!.ActiveShip;
+        InventoryChange? capsule = null;
+        var state = training.ChangeAttributes(
+            world,
+            pilotId,
+            () =>
+            {
+                world.Remove(item);
+                if (item.TypeId == ImplantRules.AuroralType)
+                {
+                    using CatalogDbContext catalog = new(database.CatalogPath);
+                    capsule = CapsuleCatalog.Synchronize(catalog, ship, CapsuleCatalog.Require(catalog, auroral: false));
+                }
+            }
+        );
         var snapshot = Read(world, pilotId);
+        var result = Result(snapshot, state, ship, capsule);
         transaction.Commit();
-        return new(snapshot, state, []);
+        return result;
     }
+
+    private WorldActionScope BeginChange(long pilotId) =>
+        new(
+            database,
+            new(pilots: [pilotId]),
+            world => new(pilots: [pilotId], ships: world.Pilots.Find(pilotId) is { } pilot ? [pilot.ActiveShipId] : [])
+        );
+
+    private static ImplantChange Result(
+        ImplantSnapshot snapshot,
+        TrainingState state,
+        Ship ship,
+        InventoryChange? capsule,
+        params InventoryChange[] changes
+    ) =>
+        capsule is null
+            ? new(snapshot, state, changes)
+            : new(snapshot, state, [.. changes, capsule]) { Capsule = new(ship.Id, ship.TypeId, ship.Name) };
 }

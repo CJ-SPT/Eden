@@ -16,6 +16,8 @@ public static class MiningCrystalRules
 {
     public const int Group = 482;
     public const int MercoxitGroup = 663;
+    public const int SimpleTypeAOne = 60276;
+    public const int MercoxitTypeAOne = 18054;
 
     public static bool Compatible(IReadOnlyDictionary<DogmaAttributeId, double> module, int group) =>
         group is Group or MercoxitGroup

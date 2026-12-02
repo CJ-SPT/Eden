@@ -166,6 +166,7 @@ public static class ProbeScanRules
     public const int AcquisitionSkill = 25811;
     public static IReadOnlyList<int> Skills { get; } = [AstrometricsSkill, RangefindingSkill, PinpointingSkill, AcquisitionSkill];
     public const int LauncherGroup = 481;
+    public const int PrototypeIrisLauncher = 2083;
     public const int ProbeGroup = 479;
     public const int SurveyLauncherGroup = 1226;
     public const int MaximumProbes = 8;

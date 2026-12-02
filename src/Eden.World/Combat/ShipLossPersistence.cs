@@ -209,9 +209,7 @@ internal static partial class ShipLossPersistence
 
     internal static Ship CreateCapsule(WorldAction world, CatalogDbContext catalog, Ship old, int system, FlightPosition position)
     {
-        var capsuleType = catalog.FittingType(FleetDefinitions.CapsuleType) is { GroupId: FleetDefinitions.CapsuleGroup } replacement
-            ? replacement
-            : throw new InvalidDataException("The catalog has no supported capsule.");
+        var capsuleType = CapsuleCatalog.Preferred(world, catalog, old.OwnerId);
         return world
             .Add(
                 new Ship

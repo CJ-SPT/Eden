@@ -33,9 +33,10 @@ Subsequent updates revise the scores for
 [Planetary industry](#planetary-industry-update-december-2-2026),
 [Contracts and direct trade](#contracts-and-direct-trade-update-december-2-2026),
 [Chat, mail, and social tools](#chat-mail-and-social-tools-update-december-2-2026),
-[Corporations, alliances, and wars](#corporations-alliances-and-wars-update-december-2-2026), and
-[Upwell structures](#upwell-structures-update-december-2-2026). The measured inventories
-and other scores refer to the original audit revision.
+[Corporations, alliances, and wars](#corporations-alliances-and-wars-update-december-2-2026),
+[Upwell structures](#upwell-structures-update-december-2-2026), and
+[published ships](#ships-marked-complete-update-december-2-2026). The other measured inventories and scores refer to
+the original audit revision.
 
 ## Pilot, ship, and combat
 
@@ -95,8 +96,8 @@ and other scores refer to the original audit revision.
 
 | Measurement | Count | Coverage |
 | --- | ---: | ---: |
-| Ships admitted by the hull exporter | 415 / 426 | **97.4%** |
-| Ships marked complete | 252 / 426 | **59.2%** |
+| Ships admitted by assembly or capsule recovery | 426 / 426 | **100%** |
+| Ships marked complete | 426 / 426 | **100%** |
 | Modules marked complete | 3,733 / 3,984 | **93.7%** |
 | Charges marked complete | 958 / 1,017 | **94.2%** |
 | Drones marked complete | 142 / 154 | **92.2%** |
@@ -107,10 +108,10 @@ and other scores refer to the original audit revision.
 | Statically referenced gateway request types with candidates | 73 / 234 | **31.2%** |
 | All packaged gateway request types with candidates | 77 / 295 | **26.1%** |
 
-The hull export classified **163** admitted hulls as partial. Its general equipment classifier misses some active fighter and
-Standup behavior exercised by dedicated source and tests. Production admission counts recipe definitions. The T2 supply
-graph measures reachability under its modeled inputs.
-[Ship exporter](../src/Eden.World/Fittings/ShipContentAudit.cs) · [Production definitions](production-catalog.json) ·
+The December 2 ship export covers 424 hulls through assembly and both capsule profiles through their native recovery lifecycle.
+The original November 30 export admitted 415 and marked 252 complete. Production admission counts recipe definitions.
+The T2 supply graph measures reachability under its modeled inputs.
+[Ship coverage export](ship-content-coverage.json) · [Production definitions](production-catalog.json) ·
 [T2 supply model](tech-two-supply-audit.json)
 
 The MachoNet scan also found **37** compatibility-only pairs and **415** unmatched pairs, with **30** unresolved dynamic
@@ -1198,3 +1199,50 @@ Not performed; agent client testing is disabled.
 
 - Edit a profile in one session and check that a second pilot's Structure Browser refreshes its docking access.
 - Deploy an eligible hull, confirm the initial repair timer, and preview the pending reinforcement schedule.
+
+## Ships marked complete update, December 2, 2026
+
+The current exporter marks **426 of 426** published ships complete. Before this milestone, the same catalog reported
+386 complete hulls, 38 partial hulls, and two unassessed capsule profiles. The remaining specialist mechanics now cover
+Sleeper targeting of the Zephyr, Covert Ops moon-survey flight time, interceptor Entosis fitting, tournament-hull booster
+and drone traits, and the AU-79 Auroral capsule lifecycle. The exporter recognizes the existing Echelon and Zephyr
+equipment, industrial core cycles, crystal and deep-core mining, and shared bays on eligible noncapital hulls.
+[Published hull completion](protocol/fitting.md#published-hull-completion) · [Generated inventory](ship-content-coverage.json)
+
+The measurement covers assembly or capsule recovery and the operational roles recorded by the exporter. Market, blueprint,
+historical reward availability, and live client presentation are outside this measurement.
+
+### Automated validation
+
+The solution built in **14.62 seconds** with zero warnings or errors. Two exports against the installed catalog took
+**5.84** and **7.37 seconds** and matched byte for byte. The ship IDs matched the 426-type baseline, all ship checks passed,
+and every other entry matched the current baseline. The probe fixture also reproduced byte for byte.
+
+The first passing focused run covered **8** mining, bay, refitting, and industrial core audit cases with a **7.05-second**
+build and **18.44 seconds** of test execution. The separate Entosis and sovereignty protocol run passed **24** cases in
+**15.27 seconds** with `FullyQualifiedName~Eden.Protocol.Tests.Sovereignty.Entosis` and
+`FullyQualifiedName~Eden.Protocol.Tests.Sovereignty.SovereigntyWarfareProtocolTests` joined by OR.
+
+The integrated selection passed **365 of 365** cases with zero skipped in **208.46 seconds** after a **16.04-second**
+feature build. It used `tools/Test-Feature.ps1 -Filter`. Class selectors used `FullyQualifiedName~`. Exact methods used
+`FullyQualifiedName=Eden.Protocol.Tests.` with the namespace and method below.
+
+| Area | Selectors |
+| --- | --- |
+| Hull coverage, capsules and clones | `ShipContentCoverageTests`, `CapsuleHullTests`, `CapsuleCombatTests`, `PinnedImplantTests`, `ImplantServiceTests`, `JumpCloneTests`, `JumpCloneServiceTests`, `HomeStationTests` |
+| Exploration and NPC behavior | `ProbeScanningTests`, `HackingWorldTests`, `SleeperGuardedSiteTests`, `NpcAggressionTests` |
+| Boosters, fitting, drones and mining | `CombatBoosterTests`, `PilotBrainTests`, `UtilityDroneTests`, `MiningCrystalTests`, `MiningPollutionTests` |
+| Exact methods | `Persistence.TechTwoHullTests.InterceptorCannotOnlineAnEntosisLinkBecauseOfItsCatalogCpuPenalty`, `Flight.CapitalTravelTests.SharedFleetHangarRevalidatesAccessAndTransfersOwnershipAcrossCheckpoint`, `Flight.CapitalTravelTests.MobileRefittingRespectsRangeAndWeaponsDeadline`, `Flight.CapitalTravelTests.IndustrialCommandShipsAdvertiseAndCompressTheirCatalogResources` |
+
+Both Python policy suites passed **9** cases each. SDK style, repository source formatting, line width, documentation
+links and anchors, and Git whitespace checks passed. The checkout-wide formatter reported six differences in pre-existing
+ignored NuGet XML files under `.artifacts`. The full .NET suite was outside the requested validation scope.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+- Install AU-79, switch between clones, and verify the capsule model after undocking and after capsule loss.
+- Launch a survey probe in a Covert Ops ship and compare the displayed flight time with the result notification.

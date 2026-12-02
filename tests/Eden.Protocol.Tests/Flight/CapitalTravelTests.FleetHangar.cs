@@ -12,17 +12,21 @@ namespace Eden.Protocol.Tests.Flight;
 
 public sealed partial class CapitalTravelTests
 {
-    [Fact]
-    public async Task RorqualSharedFleetHangarRevalidatesAccessAndTransfersOwnershipAcrossCheckpoint()
+    [Theory]
+    [InlineData(UtilityDroneRules.Rorqual)]
+    [InlineData(ShipCompressionRules.Orca)]
+    [InlineData(ShipCompressionRules.Porpoise)]
+    public async Task SharedFleetHangarRevalidatesAccessAndTransfersOwnershipAcrossCheckpoint(int hull)
     {
-        using Fixture fixture = new(UtilityDroneRules.Rorqual, Oxygen);
+        using Fixture fixture = new(hull, Oxygen);
         var owner = fixture.Db.Store.FindPilot(1000001)!;
         var guest = fixture.Db.Store.FindPilot(1000002)!;
         var origin = new SpacePosition(10_000_000, 0, 0);
         fixture.Db.Store.SetPosition(owner.ShipId, origin, Jan);
-        fixture.Db.Store.SetPosition(guest.ShipId, origin + new SpacePosition(3_000, 0, 0), Jan);
+        var withinRange = origin + new SpacePosition(2_800, 0, 0);
+        fixture.Db.Store.SetPosition(guest.ShipId, withinRange, Jan);
         long stack = fixture.Grant(guest.PilotId, guest.ShipId, InventoryFlag.Cargo, Cargo, 10);
-        using Client rorqual = fixture.Select(1000001);
+        using Client host = fixture.Select(1000001);
         using Client miner = fixture.Select(1000002);
         fixture.Join(miner);
         Assert.False(Open() is PilotCallResult.Success);
@@ -43,12 +47,12 @@ public sealed partial class CapitalTravelTests
         Assert.Equal(owner.PilotId, Assert.Single(fixture.Inventory.List(owner.PilotId, owner.ShipId), i => i.Id == portion).OwnerId);
         Assert.Equal(6, Assert.Single(fixture.Inventory.List(guest.PilotId, guest.ShipId), i => i.Id == stack).Quantity);
         Assert.IsType<PilotCallResult.Failure>(Move("@ship", fixture.CargoId, owner.ShipId, InventoryFlag.Cargo, 1));
-        await rorqual.TickAsync();
-        Assert.Contains(rorqual.Packets, packet => ContainsText(packet, "OnItemChange"));
+        await host.TickAsync();
+        Assert.Contains(host.Packets, packet => ContainsText(packet, "OnItemChange"));
         MoveGuest(origin + new SpacePosition(5000, 0, 0));
         Assert.IsType<PilotCallResult.Failure>(miner.Call(bound, "List", (long)InventoryFlag.FleetHangar));
         Assert.IsType<PilotCallResult.Failure>(Move("@ship", portion, owner.ShipId, InventoryFlag.Cargo, 2));
-        MoveGuest(origin + new SpacePosition(3000, 0, 0));
+        MoveGuest(withinRange);
         await miner.TickAsync();
 
         Assert.Same(PilotCallResult.None, Share(false));
@@ -64,7 +68,7 @@ public sealed partial class CapitalTravelTests
         }
         Assert.Same(PilotCallResult.None, Move("@ship", portion, owner.ShipId, InventoryFlag.Cargo, null));
         Assert.Equal(guest.PilotId, Assert.Single(fixture.Inventory.List(guest.PilotId, guest.ShipId), i => i.Id == portion).OwnerId);
-        rorqual.Dispose();
+        host.Dispose();
         miner.Dispose();
         await fixture.Live.FlushAsync();
         fixture.Reopen(restart: true);
@@ -77,7 +81,7 @@ public sealed partial class CapitalTravelTests
 
         PilotCallResult Open() => miner.Call("invbroker", "GetInventoryFromId", owner.ShipId, 0L);
         PilotCallResult Share(bool enabled) =>
-            rorqual.Call(
+            host.Call(
                 "ship",
                 "ConfigureShip",
                 new Dictionary<string, object?> { [ShipSharingConfigurationWire.FleetHangarFleet] = enabled }

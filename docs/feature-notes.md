@@ -844,8 +844,9 @@ target's ship and combat state intact. [Festival and Display Launchers](protocol
 ### Ship and module completion program
 
 The [ship content inventory](ship-content-coverage.json) records the generated snapshot of hull assembly and fitting
-admission, capability checks and deferred roles for build 3662168. Ship assembly, an implemented role and an obtainable
-production chain are tracked separately. The [Tech I inventory](tech-one-hulls.json) records the earlier expansion cohorts.
+admission, capsule recovery and operational role checks for build 3662168. All 426 published ship types pass those checks.
+Obtainable production chains are tracked separately. The [Tech I inventory](tech-one-hulls.json) records the earlier
+expansion cohorts. [Published hull completion](protocol/fitting.md#published-hull-completion)
 See the [original coverage program](protocol/fitting.md#ship-content-coverage-milestone-1-november-7-2026) and the
 [Tech II subcapital admission record](protocol/fitting.md#t2-subcapital-hull-admission-november-9-2026) for scope and evidence.
 

@@ -180,6 +180,11 @@ internal static class PassiveCatalog
                         && modifier.ModifiedAttributeID is (int)DogmaAttributeId.ProbeStrength or (int)DogmaAttributeId.ProbeDeviation
                     )
                     && !(hull && (DroneRules.SupportsOwnerSkill(ownerSkill) || HullCatalog.FighterHullModifier(modifier)))
+                    && !(
+                        hull
+                        && ownerSkill == (int)HullBonusSkill.Survey
+                        && modifier.ModifiedAttributeID == (int)DogmaAttributeId.MissileFlightTime
+                    )
                     && !DroneEquipmentRules.SupportsOwnerModifier(ownerSkill, (DogmaAttributeId)modifier.ModifiedAttributeID.Value)
                 )
             )
@@ -191,6 +196,7 @@ internal static class PassiveCatalog
             selector is not (ModifierSelector.Item or ModifierSelector.OwnerRequiredSkill or ModifierSelector.Location)
             && !(domain == ModifierDomain.Ship && (selection is not null || implant && selector == ModifierSelector.RequiredSkill))
             && !(implant && domain == ModifierDomain.Character && selection is not null)
+            && !(hull && Eden.World.Characters.CombatBoosterCatalog.HullPenaltyModifier(modifier))
         )
         {
             return null;

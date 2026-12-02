@@ -158,7 +158,7 @@ internal sealed class PilotBrain(
             );
         var shipAndCharacterEffects = fittingBonuses.Select(b => FittingEffect(b.Modifier, b.SkillId, b.Value));
         var implantEffects = (implants?.DogmaBonuses(pilotId) ?? []).Select(b => FittingEffect(b.Modifier, b.TypeId, b.Value));
-        var boosterEffects = (boosters?.DogmaBonuses(pilotId) ?? []).Select(b => FittingEffect(b.Modifier, b.TypeId, b.Value));
+        var boosterEffects = (boosters?.DogmaBonuses(pilotId, shipId) ?? []).Select(b => FittingEffect(b.Modifier, b.TypeId, b.Value));
         var fittingEffects = shipAndCharacterEffects.Concat(implantEffects).Concat(boosterEffects).ToLookup(effect => effect.TargetId);
         effects.AddRange(fittingEffects[shipId]);
         var droneEffects = DroneRules

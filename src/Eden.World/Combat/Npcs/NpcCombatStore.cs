@@ -8,6 +8,7 @@ using Eden.Gameplay.Combat;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Drones;
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Insurance;
 using Eden.Infrastructure.Registration;
@@ -137,7 +138,8 @@ internal sealed partial class NpcCombatStore(
             var target = targets
                 .Where(t =>
                     (t.Pilot.ActiveShip.Position!.SystemId ?? catalog.RequireStation(t.Pilot.ActiveShip.StationId).SolarSystemId)
-                    == npc.SystemId
+                        == npc.SystemId
+                    && !SleeperRules.IgnoresHull(t.Hull.Id, npc.SystemId, npc.FactionId, npc.TypeId)
                 )
                 .Select(t =>
                 {
@@ -304,6 +306,7 @@ internal sealed partial class NpcCombatStore(
             || npc.RetiredAt.HasValue
             || npc.Role == NpcRole.MissionStructure
             || NpcPopulationRules.IsCivilian(npc.Role)
+            || SleeperRules.IgnoresHull(hull.Id, npc.SystemId, npc.FactionId, npc.TypeId)
             || npc.SystemId != system
         )
         {

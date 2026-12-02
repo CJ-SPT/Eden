@@ -754,7 +754,14 @@ dotnet test tests/Eden.Protocol.Tests/Eden.Protocol.Tests.csproj --no-build --ar
 
 Pilot turrets, missiles and light/medium combat drones now accept capsule targets through the same targeting, range, authoritative presence and Crimewatch boundaries as other pilot ships. Capsule recognition uses catalog group 29 for ordinary and variant capsules. Unprovoked lowsec capsule aggression requires disabled safety and records criminal rather than suspect aggression; existing lawful flag/outlaw/engagement rights still apply. Unsupported highsec criminal aggression remains blocked. NPCs continue to ignore capsules.
 
-The shared `PilotLossSettlement` delegates ordinary hull loss to the existing capsule-escape/wreck/insurance path. Capsule loss instead creates a fresh standard capsule docked at the saved home station, records the destroyed capsule and home transfer, and removes the old capsule and active physical clone body in the same damage transaction. Installed implants are destroyed and included as destroyed items in the victim/attacker combat reports. Wallet, trained skills, stored ships/items, other installed clone bodies, jump-clone cooldown and character-owned cerebral accelerators remain intact. Training advances with the saved old rate up to the impact timestamp, then rebases the remaining queue after implant removal. There is no capsule insurance payment, NPC bounty/security/standing reward or ordinary ship wreck. Persistent recoverable corpse objects remain separate work.
+The shared `PilotLossSettlement` delegates ordinary hull loss to the existing capsule-escape/wreck/insurance path. Capsule
+loss creates a fresh capsule docked at the saved home station, records the destroyed capsule and home transfer, and removes
+the old capsule and active physical clone body in the same damage transaction. Destroyed implants appear in the victim and
+attacker combat reports. The [Auroral implant](characters.md#auroral-capsule-and-clone-implant) transfers to the replacement
+body and provides the golden capsule. Wallet, trained skills, stored ships and items, other installed clone bodies, jump-clone
+cooldown and character-owned cerebral accelerators remain intact. Training advances with the saved old rate up to the impact
+timestamp, then rebases the remaining queue after implant removal. There is no capsule insurance payment, NPC bounty, security
+or standing reward, or ordinary ship wreck. Persistent recoverable corpse objects remain separate work.
 
 Current and timed-offline pilots use that same settlement. A dead offline capsule's presence row is removed, so its docked replacement never appears as an in-space contact. Existing home-station fallback rules are reused without changing saved home settings or charging a transfer fee. If neither home nor fallback can resolve, or any loss/clone write fails, the full damage/payment/timer/body/history transaction rolls back. Concurrent callbacks settle one loss, one respawn and one set of participant reports. The existing schema-100 loss, clone, implant and training records suffice; no save migration is added.
 

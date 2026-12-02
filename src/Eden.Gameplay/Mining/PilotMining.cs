@@ -74,6 +74,8 @@ public enum MiningLaserType
     Civilian = 3651,
     DeepCoreMiningLaserI = 12108,
     StripMinerI = 17482,
+    ModulatedStripMinerII = 17912,
+    ModulatedDeepCoreStripMinerII = 24305,
 }
 
 public sealed record MiningSkillModifier(MiningSkill Skill, DogmaAttributeId Attribute, double PerLevel);

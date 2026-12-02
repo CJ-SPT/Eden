@@ -13,7 +13,12 @@ public sealed record ImplantSnapshot(IReadOnlyList<InstalledImplant> Implants, C
     public long Revision { get; init; }
 }
 
-public sealed record ImplantChange(ImplantSnapshot Snapshot, TrainingState Training, IReadOnlyList<InventoryChange> Changes);
+public sealed record ImplantChange(ImplantSnapshot Snapshot, TrainingState Training, IReadOnlyList<InventoryChange> Changes)
+{
+    public CapsuleTypeChange? Capsule { get; init; }
+}
+
+public sealed record CapsuleTypeChange(long ShipId, int TypeId, string Name);
 
 public sealed record ImplantDogmaBonus(int TypeId, PassiveModifier Modifier, double Value);
 
@@ -33,6 +38,10 @@ public static class ImplantRules
     public const int LearningGroup = 745;
     public const int MaximumLearningBonus = 5;
     public const int MaximumSlot = 10;
+
+    // Build 3662168: AU-79 uses its own permanent slot, outside the physical 1–10 slots.
+    public const int AuroralType = 33329;
+    public const int AuroralSlot = 79;
     public const DogmaAttributeId NoCharacterAttribute = (DogmaAttributeId)0;
 
     public static DogmaAttributeId AttributeForSlot(int slot) =>
@@ -48,7 +57,7 @@ public static class ImplantRules
 
     public static void Check(ImplantProfile profile, IEnumerable<InstalledImplant> installed)
     {
-        if (profile.Slot is < 1 or > MaximumSlot)
+        if (profile.TypeId == AuroralType ? profile.Slot != AuroralSlot : profile.Slot is < 1 or > MaximumSlot)
         {
             throw new InvalidDataException("Unsupported implant slot.");
         }

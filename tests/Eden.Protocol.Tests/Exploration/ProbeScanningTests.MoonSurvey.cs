@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Eden.Data.World.Inventory;
 using Eden.Gameplay.Ammunition;
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Structures;
@@ -9,6 +10,7 @@ using Eden.Protocol.Exploration;
 using Eden.Protocol.Flight;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
+using Eden.Protocol.Tests.Persistence;
 using Eden.World.Catalog;
 using Eden.World.Runtime;
 using Eden.World.Storage;
@@ -33,6 +35,40 @@ public sealed partial class ProbeScanningTests
     // The fixture shortens flight time and reduces fitting CPU for the test corvette.
     private const long SurveyDelayMilliseconds = 2400;
     private static readonly SpacePosition s_surveyOrigin = new(1e12, -1e12, 1e12);
+
+    [Theory]
+    [InlineData(2, 1920)]
+    [InlineData(5, 1200)]
+    public void CovertOpsShortensThePaidSurveyFlightByTheTrainedLevel(int level, int delayMilliseconds)
+    {
+        const int helios = 11172;
+        const int covertOps = 12093;
+        const int survey = 3551;
+        using Fixture f = new();
+        PassiveCatalogFixture.LoadProbes(f.CatalogPath);
+        PassiveCatalogFixture.LoadTechTwoHulls(f.CatalogPath);
+        int system = f.Db.Store.FindPilot(1000001)!.SystemId;
+        SeedMoonSurveyCatalog(f.CatalogPath, system, s_surveyOrigin, 0.4, true, false);
+        using (CatalogDbContext catalog = new(f.CatalogPath, writable: true))
+        {
+            catalog.Database.ExecuteSql($"INSERT OR REPLACE INTO TypeAttribute VALUES ({QuestSurveyProbe}, 183, {survey})");
+        }
+        long ship = SmallHullTests.Board(f, helios);
+        f.Train(covertOps, level);
+        f.Train(survey, 5);
+        long launcher = f.Fit(SurveyLauncher);
+        long charges = f.Grant(QuestSurveyProbe, 2);
+        long station = f.StationId;
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        var ammunition = f.Db.Services.GetRequiredService<IPilotAmmunition>();
+        var magazine = Assert.Single(ammunition.Load(f.PilotId, ship, [launcher], [charges], station, f.Clock.Now).Magazines).Current!;
+        f.Clock.AdvanceWallTime(TimeSpan.FromTicks(magazine.ReadyAt - f.Clock.Now));
+        f.Db.Store.SetPosition(ship, s_surveyOrigin, system);
+        var launched = f.Db.Services.GetRequiredService<IPilotProbeScanning>().LaunchSurvey(f.PilotId, launcher, new(1, 0, 0), f.Clock.Now);
+        Assert.Equal(TimeSpan.FromMilliseconds(delayMilliseconds).Ticks, launched.ReadyAt - f.Clock.Now);
+        Assert.Equal(SurveyMoon, launched.TargetId);
+        Assert.Equal(1, launched.Magazine.Quantity);
+    }
 
     [Theory]
     [InlineData(0.4, true, false, true, false, "OnMoonScanComplete")]

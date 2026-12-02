@@ -2,6 +2,8 @@ using Eden.Data.World.Combat;
 using Eden.Data.World.Combat.Npcs;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Dogma;
+using Eden.Gameplay.Exploration;
+using Eden.Gameplay.Ships;
 using Eden.World.Catalog;
 using Eden.World.Fittings;
 using Eden.World.Mining;
@@ -25,7 +27,11 @@ internal static partial class NpcHostility
             NpcMiningSeeder.Alert(world, attacked, shipId, now);
             return;
         }
-        if (attacked.Role is NpcRole.Convoy or NpcRole.MissionStructure or NpcRole.Sentry)
+        if (
+            attacked.Role is NpcRole.Convoy or NpcRole.MissionStructure or NpcRole.Sentry
+            || SleeperRules.IsWormholeDrone(attacked.SystemId, attacked.FactionId, attacked.TypeId)
+                && world.Ships.Find(shipId)?.TypeId == (int)TechOneHullType.Zephyr
+        )
         {
             return;
         }

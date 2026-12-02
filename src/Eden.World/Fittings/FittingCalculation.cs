@@ -18,6 +18,7 @@ using Eden.Gameplay.Mining;
 using Eden.Gameplay.Propulsion;
 using Eden.Gameplay.Repair;
 using Eden.Gameplay.Ships;
+using Eden.Gameplay.Sovereignty;
 using Eden.Gameplay.Targeting;
 using Eden.Gameplay.Thermal;
 using Eden.Infrastructure.Diagnostics;
@@ -35,6 +36,7 @@ using Eden.World.Propulsion;
 using Eden.World.Repair;
 using Eden.World.Runtime.Economy;
 using Eden.World.Skills;
+using Eden.World.Sovereignty;
 using Eden.World.Storage;
 using Eden.World.Thermal;
 using Microsoft.EntityFrameworkCore;
@@ -373,6 +375,10 @@ internal sealed partial record FittingCalculation(
         }
         foreach (var module in modules)
         {
+            if (module.GroupId == EntosisRules.ModuleGroup && EntosisCatalog.CpuModifier(catalog, module.Item.TypeId) is { } cpuModifier)
+            {
+                Add(module.Item.Id, cpuModifier, true);
+            }
             if (SpatialModuleCatalog.Supported(catalog, module.Item.TypeId, module.GroupId))
             {
                 foreach (var modifier in SpatialModuleCatalog.Modifiers(catalog, module.Item.TypeId))
@@ -592,11 +598,17 @@ internal sealed partial record FittingCalculation(
             }
         }
         var boosterWorld = new SqlWorldAction(world);
+        var boosterPenaltyMultipliers = CombatBoosterCatalog.HullPenaltyMultipliers(catalog, ship.TypeId);
         foreach (var booster in PilotBoosterStore.ActiveDogma(boosterWorld, pilot.Id, boosterWorld.FittingTime))
         {
             foreach (var modifier in booster.Effects.Modifiers)
             {
-                Add(booster.ItemId, modifier.Target, true, value: modifier.Value);
+                Add(
+                    booster.ItemId,
+                    modifier.Target,
+                    true,
+                    value: modifier.Value * boosterPenaltyMultipliers.GetValueOrDefault(modifier.Target.SourceAttribute, 1)
+                );
             }
         }
         List<(int Skill, PassiveModifier Modifier)> skillModifiers = [];

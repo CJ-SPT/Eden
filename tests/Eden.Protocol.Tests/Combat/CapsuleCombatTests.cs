@@ -22,6 +22,7 @@ using Eden.Protocol.Flight;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 using Eden.Protocol.Targeting;
+using Eden.Protocol.Tests.Fixtures;
 using Eden.World.Catalog;
 using Eden.World.Runtime;
 using Eden.World.Storage;
@@ -549,6 +550,66 @@ public sealed class CapsuleCombatTests
         Assert.Equal(type, Assert.Single(saved.Set<ShipLoss>()).TypeId);
         Assert.Single(saved.Set<SavedHomeCloneTransfer>());
         Assert.Empty(saved.Set<WorldWreck>());
+    }
+
+    [Fact]
+    public async Task AuroralPodDeathPreservesOnlyThePermanentImplantAndReplacesTheGoldenCapsule()
+    {
+        using var f = Prepare();
+        CapsuleTestData.Load(f.Db);
+        long savedBody = AddBodies(f);
+        const long auroralItem = 2000000000402;
+        var docked = f.Db.Store.FindPilot(1000002)!;
+        f.Db.Store.SetPosition(Capsule, null);
+        using (WorldDbContext saved = new(f.Db.Path))
+        {
+            saved.Add(
+                new OwnedItem
+                {
+                    Id = auroralItem,
+                    OwnerId = Victim,
+                    TypeId = ImplantRules.AuroralType,
+                    Quantity = 1,
+                    FlagId = (int)InventoryFlag.Hangar,
+                    LocationId = docked.StationId,
+                }
+            );
+            saved.SaveChanges();
+        }
+        var implants = f.Db.Services.GetRequiredService<IPilotImplants>();
+        using (LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { }))
+        {
+            var installed = implants.Install(Victim, auroralItem);
+            long originalBody = Assert.Single(installed.Snapshot.Implants, i => i.ItemId == auroralItem).CloneId;
+            Assert.Equal(FleetDefinitions.AuroralCapsuleType, installed.Capsule?.TypeId);
+            f.Db.Store.SetPosition(Capsule, f.Pilot.Position! + new SpacePosition(500, 0, 0), SystemId);
+            var defense = f.Health.Read(Victim, f.Clock.Now).Defense;
+            using (var action = live.Economy.Begin(new(pilots: [Victim], ships: [Capsule])))
+            {
+                var health = action.Set<ShipHealthState>().Find(Capsule) ?? action.Add(new ShipHealthState { ShipId = Capsule }).Entity;
+                health.ShieldCharge = 0;
+                health.ArmorDamage = defense.Armor;
+                health.StructureDamage = defense.Structure - 1;
+                health.UpdatedAt = f.Clock.Now;
+                action.Commit();
+            }
+            Assert.True(Fire(f).Destroyed);
+            var replacement = f.Db.Store.FindPilot(1000002)!;
+            Assert.Equal(FleetDefinitions.AuroralCapsuleType, replacement.ShipTypeId);
+            Assert.NotEqual(Capsule, replacement.ShipId);
+            Assert.Null(replacement.Position);
+            var retained = Assert.Single(implants.Read(Victim).Implants);
+            Assert.Equal(auroralItem, retained.ItemId);
+            Assert.NotEqual(originalBody, retained.CloneId);
+            var history = f.Db.Services.GetRequiredService<IPilotInteractionHistory>();
+            var loss = Assert.Single(history.Combat(Victim, 10, null));
+            Assert.Equal(OcularImplant, Assert.Single(loss.Items).TypeId);
+            await live.FlushAsync();
+        }
+        using LiveWorld reopened = new(new(f.Db.Path), f.Clock, _ => { });
+        Assert.Equal(auroralItem, Assert.Single(implants.Read(Victim).Implants).ItemId);
+        Assert.Equal(FleetDefinitions.AuroralCapsuleType, f.Db.Store.FindPilot(1000002)!.ShipTypeId);
+        Assert.Equal(savedBody, reopened.Economy.Inspect(world => world.Set<SavedPilotImplant>().Find(StoredImplant)!.CloneId));
     }
 
     [Theory]

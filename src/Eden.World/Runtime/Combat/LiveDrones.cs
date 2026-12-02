@@ -397,7 +397,7 @@ internal sealed partial class LiveCombatRuntime
         }
         foreach (var target in targets.Values)
         {
-            Hostility(target, ship.ShipId, now);
+            Hostility(target, ship, now);
             SetNpc(RepairNpc(target, now));
             _dirtyNpcs.Add(target.Id);
         }
