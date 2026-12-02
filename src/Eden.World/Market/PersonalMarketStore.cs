@@ -4,6 +4,7 @@ using Eden.Data.Catalog;
 using Eden.Data.World.Characters;
 using Eden.Data.World.Market;
 using Eden.Gameplay.Characters;
+using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Market;
 using Eden.Infrastructure.Registration;
@@ -52,7 +53,7 @@ internal sealed class MarketChangeSignal
 
 internal sealed partial class PilotMarketStore
 {
-    public long Revision => signal.Revision;
+    public long Revision => signal.Revision + (Eden.World.Runtime.LiveWorld.Find(database.Path)?.Economy.MarketEventRevision ?? 0);
 
     public long NextExpiry
     {
@@ -117,12 +118,32 @@ internal sealed partial class PilotMarketStore
     public IReadOnlyList<MarketOrder> PersonalOrders(long pilotId, bool history = false) =>
         ReadPersonalOrders(pilotId, history, static order => order.Snapshot());
 
-    public IReadOnlyList<PersonalMarketHistoryEntry> PersonalOrderHistory(long pilotId) =>
-        ReadPersonalOrders(
-            pilotId,
-            history: true,
-            static order => new PersonalMarketHistoryEntry(order.Snapshot(), order.Status, order.ClosedAt)
-        );
+    public IReadOnlyList<PersonalMarketHistoryEntry> PersonalOrderHistory(long pilotId)
+    {
+        static PersonalMarketHistoryEntry Read(SavedPersonalOrder order) => new(order.Snapshot(), order.Status, order.ClosedAt);
+        if (Eden.World.Runtime.LiveWorld.Find(database.Path) is not { } live)
+        {
+            return ReadPersonalOrders(pilotId, history: true, Read);
+        }
+        return live.Economy.Inspect<IReadOnlyList<PersonalMarketHistoryEntry>>(world =>
+        {
+            var own = world.Filter<SavedPersonalOrder>(order => order.PilotId == pilotId).Where(order => order.CorporationId == null);
+            IEnumerable<SavedPersonalOrder> orders = own;
+            if (CorporationMarketViewer(world, pilotId, CorporationRole.Accountant) is { } corporation)
+            {
+                orders = orders.Concat(
+                    world
+                        .Filter<SavedPersonalOrder>(order => order.CorporationId == corporation.Id)
+                        .Where(order => order.WalletDivisionKey.HasValue)
+                );
+            }
+            return orders
+                .Where(order => order.Status != PersonalOrderStatus.Open)
+                .OrderByDescending(order => order.Id)
+                .Select(Read)
+                .ToArray();
+        });
+    }
 
     private IReadOnlyList<TResult> ReadPersonalOrders<TResult>(long pilotId, bool history, Func<SavedPersonalOrder, TResult> project)
     {
@@ -281,7 +302,7 @@ internal sealed partial class PilotMarketStore
 
     private sealed record Candidate(SavedPersonalOrder? Personal, NpcMarketOrder? Npc)
     {
-        public int StationId => Personal?.StationId ?? Npc!.StationId;
+        public long StationId => Personal?.StationId ?? Npc!.StationId;
         internal long Id => Personal?.Id ?? Npc!.Id;
         internal long Owner => Personal?.CorporationId ?? Personal?.PilotId ?? Npc!.OwnerId;
         internal long Price => Personal?.PriceCents ?? Npc!.PriceCents;
@@ -495,25 +516,28 @@ internal sealed partial class PilotMarketStore
             [new(request.TypeId, request.PriceCents, request.Quantity)],
             request.DurationDays,
             request.DurationDays == 0 ? 1 : request.MinimumVolume,
-            request.Range
+            request.Range,
+            request.ExpectedBrokerRate
         );
     }
 
-    public void PlaceSell(long pilotId, IReadOnlyList<MarketSale> items, int durationDays) => ExecuteSell(pilotId, items, durationDays);
+    public void PlaceSell(long pilotId, IReadOnlyList<MarketSale> items, int durationDays, decimal? expectedBrokerRate = null) =>
+        ExecuteSell(pilotId, items, durationDays, expectedBrokerRate);
 
     private MarketResult ExecuteBuy(
         long pilotId,
-        int stationId,
+        long stationId,
         IReadOnlyList<MarketPurchase> items,
         int days,
         int minimumVolume = 1,
-        int range = MarketDefinitions.StationRange
+        int range = MarketDefinitions.StationRange,
+        decimal? expectedBrokerRate = null
     )
     {
         RequireResidentStandardMarket();
         if (Eden.World.Runtime.LiveWorld.Find(database.Path) is { } live)
         {
-            return ResidentBuy(live, pilotId, stationId, items, days, minimumVolume, range);
+            return ResidentBuy(live, pilotId, stationId, items, days, minimumVolume, range, expectedBrokerRate);
         }
         if (range != MarketDefinitions.StationRange)
         {
@@ -537,7 +561,7 @@ internal sealed partial class PilotMarketStore
         WorldDbContext world,
         CatalogDbContext catalog,
         long pilotId,
-        int stationId,
+        long stationId,
         IReadOnlyList<MarketPurchase> items,
         int days
     )
@@ -575,12 +599,12 @@ internal sealed partial class PilotMarketStore
         return BuildResult(catalog, station, Wallet(world, pilotId).Cents, trades, changes);
     }
 
-    private MarketResult ExecuteSell(long pilotId, IReadOnlyList<MarketSale> items, int days)
+    private MarketResult ExecuteSell(long pilotId, IReadOnlyList<MarketSale> items, int days, decimal? expectedBrokerRate = null)
     {
         RequireResidentStandardMarket();
         if (Eden.World.Runtime.LiveWorld.Find(database.Path) is { } live)
         {
-            return ResidentSell(live, pilotId, items, days);
+            return ResidentSell(live, pilotId, items, days, expectedBrokerRate);
         }
         Expire();
         using WorldDbContext world = new(database.Path);
@@ -743,7 +767,7 @@ internal sealed partial class PilotMarketStore
             SettleRestingSales(
                 world,
                 catalog,
-                order.StationId,
+                checked((int)order.StationId),
                 order.TypeId,
                 PersonalMarketRules.MaintenanceBatch,
                 order.Id,

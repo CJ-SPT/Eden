@@ -66,6 +66,7 @@ internal sealed partial class CapsuleerIndustry
                 && row.Status == PersonalOrderStatus.Open
                 && row.Expires > now
                 && row.PriceCents <= available
+                && row.StationId <= int.MaxValue
                 && local.Contains(row.SystemId)
             )
             .OrderBy(row => row.PriceCents)
@@ -76,7 +77,7 @@ internal sealed partial class CapsuleerIndustry
             var route = CapsuleerTrafficRoutes.ToStation(
                 catalog,
                 courier.StationId,
-                offer.StationId,
+                checked((int)offer.StationId),
                 HullClass.Hauler,
                 avoided,
                 Rules.MaximumSupplierJumps,

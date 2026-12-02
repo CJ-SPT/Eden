@@ -347,6 +347,7 @@ internal sealed record InboxNotificationReply(InboxNotification Notification) : 
         : notification.KillRight is { } killRight ? new InboxKillRightData(notification.Type, notification.SenderId, killRight.Right)
         : notification.StructureDelivery is { } delivery ? new InboxStructureDeliveryData(notification.SenderId, delivery)
         : notification.ExpertSystemTypeId is int typeId ? new InboxExpertSystemData(typeId)
+        : notification.Hypernet is { } hypernet ? new InboxHypernetData(hypernet)
         : notification.CorporationWar is { } war ? new InboxCorporationWarData(notification.Type, war, notification.Created)
         : notification.OfficeRentalBill is { } officeBill ? new InboxOfficeRentalBillData(officeBill)
         : notification.MedalAward is { } medal ? new InboxMedalAwardData(medal)
@@ -373,6 +374,20 @@ internal sealed record InboxNotificationReply(InboxNotification Notification) : 
                 ["data"] = Data(Notification),
             }
         );
+}
+
+internal sealed record InboxHypernetData(HypernetInboxContent Offer) : BlueModel
+{
+    public override object ToBlue() =>
+        new Dictionary<string, object?>
+        {
+            ["type_id"] = Offer.TypeId,
+            ["raffle_id"] = Offer.OfferId,
+            ["ticket_price"] = Offer.TicketPrice,
+            ["ticket_count"] = Offer.TicketCount,
+            ["owner_id"] = Offer.OwnerId,
+            ["location_id"] = Offer.StationId,
+        };
 }
 
 internal sealed record InboxOfficeRentalBillData(OfficeRentalBillNotice Bill) : BlueModel

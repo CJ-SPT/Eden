@@ -55,6 +55,9 @@ public enum InboxNotificationType
     WarRetractedByConcord = 239,
     WarMercenaryOfferRetracted = 241,
     WarOfferToAllyRetracted = 242,
+    HypernetOfferCreated = 243,
+    HypernetOfferExpired = 244,
+    HypernetOfferFinished = 245,
     ExpertSystemExpired = 253,
 
     // Build 3662168 notifications.common.notificationconst.
@@ -91,6 +94,8 @@ public enum InboxGroup
 public sealed record ContactNotificationContent(double Level, string Message);
 
 public sealed record MissionOfferExpirationContent(string Header, string Body);
+
+public sealed record HypernetInboxContent(int TypeId, string OfferId, long TicketPrice, int TicketCount, long OwnerId, int StationId);
 
 public sealed record KillRightNotificationContent(KillRight Right);
 
@@ -166,6 +171,7 @@ public sealed record InboxNotification(
     public MissionOfferExpirationContent? MissionOfferExpiration { get; init; }
     public CorporationApplicationNotificationContent? CorporationApplication { get; init; }
     public OfficeRentalBillNotice? OfficeRentalBill { get; init; }
+    public HypernetInboxContent? Hypernet { get; init; }
 }
 
 public sealed record InboxQuery(long AfterId = 0, InboxGroup? Group = null, bool UnreadOnly = false);
@@ -190,6 +196,9 @@ public static class InboxRules
     public const int MaximumUpdated = 100;
     public const int MaximumMessageLength = 120;
     public const int DeliveryBatchSize = 256;
+
+    public static bool IsHypernet(InboxNotificationType type) =>
+        type is >= InboxNotificationType.HypernetOfferCreated and <= InboxNotificationType.HypernetOfferFinished;
 
     public static bool IsCorporationApplication(InboxNotificationType type) =>
         type

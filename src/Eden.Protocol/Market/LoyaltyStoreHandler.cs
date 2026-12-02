@@ -3,14 +3,20 @@ using Eden.Gameplay.Market;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Corporations;
 using Eden.Protocol.Docking;
+using Eden.Protocol.Gateway;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 
 namespace Eden.Protocol.Market;
 
 [Injectable(InjectionType.Scoped)]
-internal sealed class LoyaltyStoreHandler(IPilotLoyaltyStore store, LoyaltyWalletHandler loyalty, CorporationWalletHandler corporateWallet)
-    : ISelectedPilotCallHandler
+internal sealed class LoyaltyStoreHandler(
+    IPilotLoyaltyStore store,
+    LoyaltyWalletHandler loyalty,
+    CorporationWalletHandler corporateWallet,
+    IAnalysisKreditWallet analysis,
+    GatewayRequests gateway
+) : ISelectedPilotCallHandler
 {
     public PilotCallResult Call(
         PilotCallContext context,
@@ -23,7 +29,8 @@ internal sealed class LoyaltyStoreHandler(IPilotLoyaltyStore store, LoyaltyWalle
         bool check =
             service == "corpStationMgr" && method == "DoStandingCheckForStationService" && args is [(long)StationService.LoyaltyStore];
         bool exchange = service == "LPSvc" && method == "ExchangeConcordLP";
-        if (service != "LPStoreMgr" && !check && !exchange)
+        bool kredits = service == "ProjectDiscovery" && method == "get_player_analysis_kredits";
+        if (service != "LPStoreMgr" && !check && !exchange && !kredits)
         {
             return PilotCallResult.Unsupported;
         }
@@ -37,6 +44,12 @@ internal sealed class LoyaltyStoreHandler(IPilotLoyaltyStore store, LoyaltyWalle
             {
                 store.CheckStation(context.Pilot.PilotId, context.Pilot.NpcStationId);
                 return PilotCallResult.None;
+            }
+            if (kredits)
+            {
+                return args.Length == 0
+                    ? (PilotCallResult)analysis.Balance(context.Pilot.PilotId)
+                    : new PilotCallResult.Failure("Read Analysis Kredits without arguments.");
             }
             if (exchange)
             {
@@ -74,6 +87,14 @@ internal sealed class LoyaltyStoreHandler(IPilotLoyaltyStore store, LoyaltyWalle
                     foreach (var change in purchase.Changes)
                     {
                         InventoryChangesWire.NotifyItemChange(context, change);
+                    }
+                    if (purchase.SpentAnalysisKredits)
+                    {
+                        context.Notifications.Add(new AnalysisKreditsChanged());
+                    }
+                    if (purchase.Emblem is { } emblem)
+                    {
+                        gateway.ShipEmblemGranted(context.AccountId, context.Pilot.PilotId, emblem);
                     }
                     if (purchase.CorporationId is int owner && purchase.WalletKey is int key)
                     {
@@ -116,9 +137,14 @@ internal sealed record LoyaltyOfferReply(LoyaltyOffer Offer) : BlueModel
                 ["qty"] = Offer.Quantity,
                 ["lpCost"] = Offer.LpCost,
                 ["iskCost"] = (double)Offer.IskCents / MarketDefinitions.CentsPerIsk,
-                ["akCost"] = 0,
+                ["akCost"] = Offer.AnalysisKredits,
                 ["reqItems"] = Offer.RequiredItems.Select(item => (object?)new object?[] { item.TypeId, item.Quantity }).ToList(),
                 ["requiredStandings"] = null,
             }
         );
+}
+
+internal sealed record AnalysisKreditsChanged() : PilotNotification("OnAnalysisKreditsChange")
+{
+    public override object?[] Arguments => [];
 }

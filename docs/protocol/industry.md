@@ -157,8 +157,8 @@ The native Regional Market and Multibuy can purchase available NPC-station listi
 corporation wallet division. The buyer needs the Trader role and withdrawal access to that division. Purchases use the
 existing same-region quote and matching rules. Items enter the corporation's Market Deliveries at each seller's station,
 including at stations where the corporation has no office. Eligible members can dock there and deliver purchases to a
-corporation member's personal hangar. Resting corporate orders, native corporate sell orders, and
-market service at Upwell structures are outside this implementation.
+corporation member's personal hangar. Later work added [corporation resting orders](corporation-market.md) and
+[Upwell order books](upwell-markets.md).
 [Market Deliveries withdrawal](inventory.md#corporation-market-delivery-withdrawal) ·
 [Immediate corporation market sales](#immediate-corporation-market-sales)
 
@@ -310,9 +310,11 @@ Build **3662168** `invControllers.pyj`, `inventory/plexVault.pyj` and
 `OnPlexDeposited`, `OnPlexItemAddedToInventory`, `OnPlexDepositFailed` or `OnPlexWithdrawFailed` notification.
 `marketsvc.pyj` sends `PlacePlexSellOrder` with one sell entry and uses the ordinary quote fields for `ModifyPlexCharOrder`.
 
-**Sell PLEX** withdraws to the current NPC station and submits to Eden's existing regional market, including normal
-settlement, taxes and sell order expiry. Global order pooling, purchases delivered straight into the vault,
-and New Eden Store spending remain pending. See [PLEX Vault transaction history](#plex-vault-transaction-history).
+**Sell PLEX** withdraws to the current docked location and submits to Eden's regional PLEX book where the market service is
+available, with normal settlement, taxes and expiry. Build 3662168's packaged `global_plex_market_experiment_enabled` flag
+defaults to false. Eden follows the regional physical-delivery workflow, with transfers between purchased stacks and the
+vault available from inventory. The hosted [New Eden Store](characters.md#timed-omega-and-multiple-character-training)
+spends vault balances. See [PLEX Vault transaction history](#plex-vault-transaction-history).
 
 The stock `code.ccp` SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
 EVE.js **261108.1** `invBroker/plexVault.js` (SHA-256 `10a36dd41c2645b56e3ee017f4baec29f75e4642f87750ddbb81a95ee8b21c46`)

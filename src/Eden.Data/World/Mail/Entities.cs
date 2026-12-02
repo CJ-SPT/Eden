@@ -67,6 +67,7 @@ public sealed class SavedInboxNotification
                 : null,
             OfficeRentalBill =
                 Type == InboxNotificationType.OfficeRentalBill ? JsonSerializer.Deserialize<OfficeRentalBillNotice>(Message) : null,
+            Hypernet = InboxRules.IsHypernet(Type) ? JsonSerializer.Deserialize<HypernetInboxContent>(Message) : null,
         };
 }
 

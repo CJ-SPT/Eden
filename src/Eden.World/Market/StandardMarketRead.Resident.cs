@@ -140,7 +140,9 @@ internal sealed partial class PilotMarketStore
                 MinimumVolume: order.MinimumVolume
             ))
             .ToArray();
-        var personal = book.Personal.Where(order => InScope(order.StationId, order.SystemId, order.Bid)).ToArray();
+        var personal = book
+            .Personal.Where(order => order.StationId <= int.MaxValue && InScope(order.StationId, order.SystemId, order.Bid))
+            .ToArray();
         var rows = asks.Concat(personal.Select(order => order.Snapshot()));
         if (scope.HasValue)
         {
@@ -162,7 +164,7 @@ internal sealed partial class PilotMarketStore
                 : Array.AsReadOnly(projected);
         return new(book.PilotId, book.ShipId, book.StationId, book.SystemId, book.RegionId, result, expires, long.MaxValue);
 
-        bool InScope(int station, int system, bool bid) =>
+        bool InScope(long station, int system, bool bid) =>
             scope switch
             {
                 MarketScope.Station => station == book.StationId && !bid,

@@ -356,19 +356,22 @@ public sealed class StructureTests
     }
 
     [Fact]
-    public void UnimplementedServiceCannotConsumeFuelOrAdvertiseAvailability()
+    public void MarketServiceCanConsumeFuelAndAdvertiseAvailability()
     {
         using Fixture f = new();
         var structure = f.Online(35833);
         long module = f.Item(35892);
         f.Structures.FitService(f.PilotId, structure.Id, module, StructureRules.FirstServiceSlot);
-        f.Structures.DepositFuel(f.PilotId, structure.Id, f.Item(4051, 1000), 1000);
-        Assert.Throws<InvalidDataException>(() => f.Structures.SetServiceOnline(f.PilotId, structure.Id, module, true));
-        var unchanged = f.Structures.Read(f.PilotId, structure.Id)!;
-        Assert.False(Assert.Single(unchanged.Modules).Online);
-        Assert.Null(Assert.Single(unchanged.Modules).NextFuelAt);
-        Assert.DoesNotContain(StructureService.Market, unchanged.Services);
-        Assert.Equal(1000, f.Structures.Inventory(f.PilotId, structure.Id).Single(i => i.FlagId == StructureRules.FuelBayFlag).Quantity);
+        f.Structures.DepositFuel(f.PilotId, structure.Id, f.Item(4051, 3000), 3000);
+        var online = f.Structures.SetServiceOnline(f.PilotId, structure.Id, module, true).Structure;
+        Assert.True(Assert.Single(online.Modules).Online);
+        Assert.NotNull(Assert.Single(online.Modules).NextFuelAt);
+        Assert.Contains(StructureService.Market, online.Services);
+        Assert.InRange(
+            f.Structures.Inventory(f.PilotId, structure.Id).Single(i => i.FlagId == StructureRules.FuelBayFlag).Quantity,
+            1,
+            2999
+        );
     }
 
     [Fact]

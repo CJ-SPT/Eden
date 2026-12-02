@@ -248,9 +248,9 @@ internal sealed class LiveMarketSummaries
                 {
                     _ordersRevision++;
                 }
-                foreach (var location in locations.Where(location => !location.Bid))
+                foreach (var location in locations.Where(location => !location.Bid && location.Station < int.MaxValue))
                 {
-                    RemoveView((MarketScope.Station, location.Station));
+                    RemoveView((MarketScope.Station, checked((int)location.Station)));
                     RemoveView((MarketScope.System, location.System));
                     var key = (MarketScope.Region, location.Region);
                     if (

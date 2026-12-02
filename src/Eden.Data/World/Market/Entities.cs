@@ -9,7 +9,7 @@ public sealed class MarketExecution
     public long Id { get; set; }
     public long PilotId { get; set; }
     public long OrderId { get; set; }
-    public int StationId { get; set; }
+    public long StationId { get; set; }
     public long CounterpartyId { get; set; }
     public int TypeId { get; set; }
     public bool IsBuy { get; set; }
@@ -97,9 +97,10 @@ public sealed class SavedMarketPayment
 public sealed class SavedPersonalOrder
 {
     public int? CorporationId { get; set; }
+    public int? WalletDivisionKey { get; set; }
     public long Id { get; set; }
     public long PilotId { get; set; }
-    public int StationId { get; set; }
+    public long StationId { get; set; }
     public int SystemId { get; set; }
     public int RegionId { get; set; }
     public int TypeId { get; set; }
@@ -135,7 +136,11 @@ public sealed class SavedPersonalOrder
             Range,
             MinimumVolume: MinimumVolume,
             IsCorporation: CorporationId.HasValue
-        );
+        )
+        {
+            IssuerId = CorporationId.HasValue ? PilotId : null,
+            WalletDivisionKey = WalletDivisionKey,
+        };
 }
 
 public sealed class SavedRedeemedCurrency

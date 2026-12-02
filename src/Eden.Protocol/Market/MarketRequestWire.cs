@@ -1,4 +1,5 @@
 using Eden.Gameplay.Market;
+using Eden.Gameplay.Structures;
 using Eden.Protocol.Serialization;
 
 namespace Eden.Protocol.Market;
@@ -25,12 +26,23 @@ internal static class MarketRequestWire
             }
         );
 
+    internal static decimal? BrokerRate(long location, object? quote) =>
+        location < StructureRules.FirstStructureId
+            ? null
+            : quote switch
+            {
+                null => null,
+                double rate when rate is >= 0 and <= 1 => (decimal)rate,
+                long rate when rate is 0 or 1 => rate,
+                _ => throw new InvalidDataException("Invalid Upwell market broker rate."),
+            };
+
     internal static MarketSale Sale(object? value)
     {
         var fields = Fields(value);
         return new(
             Id(fields, "itemID"),
-            Number(fields, "stationID"),
+            Id(fields, "stationID"),
             Number(fields, "typeID"),
             Price(fields.GetValueOrDefault("price")),
             Number(fields, "quantity")

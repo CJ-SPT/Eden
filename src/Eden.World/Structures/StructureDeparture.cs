@@ -15,6 +15,7 @@ using Eden.World.Catalog;
 using Eden.World.Characters;
 using Eden.World.Combat;
 using Eden.World.Inventory;
+using Eden.World.Market;
 using Eden.World.Runtime.Economy;
 
 namespace Eden.World.Structures;
@@ -51,6 +52,7 @@ internal static class StructureDeparture
         bool eject =
             !AssetSafetyStore.SafetyEnabled(catalog, structure.SystemId)
             || destroyed && StructureRules.AbandonmentDeadline(structure.TypeId, structure.LowPowerAt, structure.AbandonAt) <= now;
+        PilotMarketStore.CloseStructureMarket(transaction, catalog, structure.Id, now);
         AssetSafetyStore.RelocateDelivered(world, catalog, structure, now, eject);
         StructureCloneFees.RemoveClones(world, structure.Id);
         PilotHomeStationStore.MoveFromStructure(transaction, catalog, structure.Id);

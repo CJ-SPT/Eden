@@ -335,6 +335,7 @@ internal sealed partial class PilotStructureStore(
                     : service == StructureService.JumpBridge ? PilotJumpBridgeStore.CanUse(world, catalog, structure, pilotId, now)
                     : service == StructureService.JumpClone
                         ? StructureCloneFees.AvailableCost(world, catalog, structure, pilotId) is not null
+                    : service == StructureService.Market ? UpwellMarketFees.AvailableRate(world, catalog, structure, pilotId) is not null
                     : service == StructureService.Offices ? UpwellOfficeFees.AvailableCost(world, catalog, structure, pilotId) is not null
                     : ServiceAccess(world, catalog, structure, pilotId) && Snapshot(world, catalog, structure).Services.Contains(service)
                 ),

@@ -1,5 +1,6 @@
 using Eden.Data.World.Characters;
 using Eden.Data.World.Inventory;
+using Eden.Data.World.Structures;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Market;
 using Eden.Infrastructure.Registration;
@@ -7,6 +8,7 @@ using Eden.World.Catalog;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
+using Eden.World.Structures;
 
 namespace Eden.World.Inventory;
 
@@ -95,7 +97,12 @@ internal sealed class PlexVaultStore(WorldDatabase database, TimeProvider clock)
             flagId != (int)InventoryFlag.Hangar
             || locationId != ship.DockedLocationId
             || ship.Position is not null
-            || forMarket && ship.StructureId is not null
+            || forMarket
+                && ship.StructureId is long structureId
+                && (
+                    world.Set<SavedStructure>().Find(structureId) is not { } structure
+                    || UpwellMarketFees.AvailableRate(world, catalog, structure, pilotId) is null
+                )
         )
         {
             throw new PlexVaultRejected(PlexVaultFailure.Location);

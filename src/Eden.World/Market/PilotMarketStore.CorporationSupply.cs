@@ -17,7 +17,7 @@ internal sealed partial class PilotMarketStore
 {
     public CorporationMarketPurchase BuyForCorporation(
         long pilotId,
-        int stationId,
+        long stationId,
         IReadOnlyList<MarketPurchase> items,
         int range = MarketDefinitions.StationRange
     )
@@ -65,16 +65,88 @@ internal sealed partial class PilotMarketStore
         return new(account.Corporation.Id, account.Key, result);
     }
 
+    public void PlaceCorporationBuy(long pilotId, PersonalMarketBuy request)
+    {
+        RequireValidBuyRange(request.Range);
+        if (request.DurationDays <= 0 || request.MinimumVolume < 1 || request.MinimumVolume > request.Quantity)
+        {
+            throw new InvalidDataException("Choose a resting buy duration and a minimum within the order quantity.");
+        }
+        if (LiveWorld.Find(database.Path) is not { } live)
+        {
+            throw new InvalidDataException("Corporation market orders require the resident world.");
+        }
+        Expire();
+        using var world = live.Economy.Begin(new(pilots: [pilotId]));
+        var account = CorporationMarketAuthority(world, pilotId);
+        using CatalogDbContext catalog = new(database.CatalogPath);
+        ExecuteBuyCore(
+            world,
+            catalog,
+            pilotId,
+            request.StationId,
+            [new(request.TypeId, request.PriceCents, request.Quantity)],
+            request.DurationDays,
+            account.Corporation.Id,
+            placedOrders: null,
+            fundedRefit: false,
+            request.MinimumVolume,
+            request.Range,
+            account.Key,
+            request.ExpectedBrokerRate
+        );
+        world.Commit();
+        signal.Changed();
+    }
+
+    public void PlaceCorporationSell(long pilotId, IReadOnlyList<MarketSale> items, int durationDays, decimal? expectedBrokerRate = null)
+    {
+        if (durationDays <= 0)
+        {
+            throw new InvalidDataException("Choose a resting sell duration.");
+        }
+        if (LiveWorld.Find(database.Path) is not { } live)
+        {
+            throw new InvalidDataException("Corporation market orders require the resident world.");
+        }
+        Expire();
+        using var world = live.Economy.Begin(new(pilots: [pilotId]));
+        var account = CorporationMarketAuthority(world, pilotId);
+        using CatalogDbContext catalog = new(database.CatalogPath);
+        ExecuteSellCore(world, catalog, pilotId, items, durationDays, skipUnmatched: false, account, expectedBrokerRate);
+        world.Commit();
+        signal.Changed();
+    }
+
     private sealed record CorporationMarketAccount(SavedCorporation Corporation, CorporationMemberAccess Access, int Key);
 
-    private static CorporationMarketAccount CorporationMarketAuthority(WorldAction world, long pilotId)
+    private static SavedCorporation? CorporationMarketViewer(
+        WorldAction world,
+        long pilotId,
+        CorporationRole roles = CorporationRole.Accountant | CorporationRole.Trader | CorporationRole.JuniorAccountant
+    ) =>
+        world.Set<SavedCorporation>().Find(Pilot(world, pilotId).CorporationId) is { ClosedAt: null } corporation
+        && CorporationRoleStore.Has(world, pilotId, corporation, roles)
+            ? corporation
+            : null;
+
+    private static long CorporationMarketBalance(WorldAction world, int corporationId, int key)
+    {
+        var corporation =
+            world.Set<SavedCorporation>().Find(corporationId) ?? throw new InvalidDataException("Unknown corporation wallet.");
+        return CorporationWalletStore.ReadBalance(world, corporation, key);
+    }
+
+    private static CorporationMarketAccount CorporationMarketAuthority(WorldAction world, long pilotId, int? existingDivision = null)
     {
         var corporation = CorporationRoleStore.Current(world, pilotId);
         var access = CorporationRoleStore.Effective(world, pilotId, corporation);
-        int divisionKey = CorporationWalletStore.SelectedKey(world, pilotId, corporation);
+        int divisionKey = existingDivision ?? CorporationWalletStore.SelectedKey(world, pilotId, corporation);
         if (!access.Roles.Has(CorporationRole.Trader) || !CorporationWalletRules.CanTake(access.Roles, divisionKey))
         {
-            throw new InvalidDataException("Corporation trades require the Trader role and withdrawal access to the selected division.");
+            throw new InvalidDataException(
+                "Corporation trades require the Trader role and withdrawal access to the order's wallet division."
+            );
         }
         return new(corporation, access, divisionKey);
     }
@@ -83,7 +155,7 @@ internal sealed partial class PilotMarketStore
         WorldAction world,
         CorporationMarketAccount account,
         OwnedItem item,
-        int stationId,
+        long stationId,
         long now
     ) =>
         CorporationStorageRules.IsDivision(item.FlagId)
@@ -128,16 +200,7 @@ internal sealed partial class PilotMarketStore
         }
         return live.Economy.Inspect<IReadOnlyList<MarketOrder>>(world =>
         {
-            var pilot = Pilot(world, pilotId);
-            if (
-                world.Set<SavedCorporation>().Find(pilot.CorporationId) is not { ClosedAt: null } corporation
-                || !CorporationRoleStore.Has(
-                    world,
-                    pilotId,
-                    corporation,
-                    CorporationRole.Accountant | CorporationRole.Trader | CorporationRole.JuniorAccountant
-                )
-            )
+            if (CorporationMarketViewer(world, pilotId) is not { } corporation)
             {
                 return [];
             }
@@ -156,7 +219,7 @@ internal sealed partial class PilotMarketStore
         WorldAction world,
         CatalogDbContext catalog,
         long pilotId,
-        int station,
+        long station,
         long price,
         int quantity
     ) => PersonalMarketRules.BrokerFee(price, quantity, BrokerRate(world, catalog, pilotId, Station(catalog, station)));
@@ -168,7 +231,7 @@ internal sealed partial class PilotMarketStore
         WorldAction world,
         CatalogDbContext catalog,
         long pilotId,
-        int station,
+        long station,
         long price,
         int quantity
     )
@@ -181,7 +244,7 @@ internal sealed partial class PilotMarketStore
         EconomyTransaction world,
         CatalogDbContext catalog,
         long pilotId,
-        int station,
+        long station,
         SavedCorporation corporation,
         IReadOnlyList<MarketPurchase> inputs,
         int days = 0,
@@ -197,6 +260,22 @@ internal sealed partial class PilotMarketStore
 
     internal void CancelCorporationBid(EconomyTransaction world, CatalogDbContext catalog, SavedPersonalOrder bid) =>
         Close(world, catalog, bid, PersonalOrderStatus.Cancelled);
+
+    internal void CancelPlayerCorporationOrders(WorldAction world, CatalogDbContext catalog, int corporation, long now)
+    {
+        var orders = world
+            .Filter<SavedPersonalOrder>(order => order.CorporationId == corporation)
+            .Where(order => order.Status == PersonalOrderStatus.Open && order.WalletDivisionKey.HasValue)
+            .ToArray();
+        foreach (var order in orders)
+        {
+            Close(world, catalog, order, PersonalOrderStatus.Cancelled, now);
+        }
+        if (orders.Length > 0)
+        {
+            world.AfterCommit(() => signal.Changed());
+        }
+    }
 
     internal void ListCorporationSupply(
         EconomyTransaction world,

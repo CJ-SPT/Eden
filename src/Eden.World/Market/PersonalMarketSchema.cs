@@ -12,6 +12,7 @@ internal static class PersonalMarketSchema
     internal const int MinimumVolumeVersion = 229;
     internal const int BuyRangeVersion = 234;
     internal const int OrderHistoryVersion = 244;
+    internal const int CorporationWalletDivisionVersion = 265;
 
     internal static void Configure(ModelBuilder model)
     {
@@ -154,6 +155,20 @@ internal static class PersonalMarketSchema
         if (!world.Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('WorldPersonalOrder')").Contains("ClosedAt"))
         {
             world.Database.ExecuteSqlRaw("ALTER TABLE WorldPersonalOrder ADD COLUMN ClosedAt INTEGER");
+        }
+    }
+
+    internal static void UpgradeCorporationWalletDivision(WorldDbContext world)
+    {
+        if (
+            !world
+                .Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('WorldPersonalOrder')")
+                .Contains("WalletDivisionKey")
+        )
+        {
+            world.Database.ExecuteSqlRaw(
+                "ALTER TABLE WorldPersonalOrder ADD COLUMN WalletDivisionKey INTEGER CHECK (WalletDivisionKey BETWEEN 1000 AND 1006)"
+            );
         }
     }
 }

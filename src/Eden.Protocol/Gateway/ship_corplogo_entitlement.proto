@@ -9,3 +9,7 @@ message Identifier {
   .eve_public.character.Identifier character = 1;
   .eve_public.shiptype.Identifier ship_type = 2;
 }
+
+message GrantedNotice {
+  Identifier entitlement = 1;
+}

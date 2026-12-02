@@ -870,6 +870,10 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Mining, industry and markets
 
+- [Resting corporation market orders](protocol/corporation-market.md#resting-corporation-orders)
+- [Upwell order books and profile fees](protocol/upwell-markets.md#orders-and-access)
+- [Loyalty store offer coverage](protocol/loyalty-market.md)
+- [HyperNet Relay](protocol/hypernet.md#native-offer-and-ticket-workflows)
 - [Market Order History status and dates](protocol/industry.md#market-order-history-status-and-dates)
 - [Station and System market ask tuples](protocol/industry.md#station-and-system-market-ask-tuples)
 

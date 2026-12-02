@@ -573,10 +573,9 @@ damage, and Deep Core Mining reduces the chance of a cloud forming.
 ISK and EverMarks redeem rewards now credit their wallets. ISK tokens previously fell through to inventory delivery. ISK gains have native journal entries and balance updates; personal LP reads return saved issuer balances, including Paragon EverMarks. Claims survive restarts, reject duplicates/overflow, and work before pilot selection or in space. Native wallet rendering remains unverified. Corporation donations are implemented; Paragon missions remain pending. See the [currency and loyalty-wallet notes](protocol/industry.md#currency-redemption-and-loyalty-wallets).
 
 NPC loyalty point stores support personal and eligible corporate purchases and personal CONCORD LP conversion. LP, ISK,
-required items and the reward settle together. Offers include earned blueprint copies and published physical ship SKIN licenses.
-Analysis Kredit offers and event-specific access remain open. [LP stores](protocol/industry.md#loyalty-point-stores-november-8-2026) ·
-[Earned blueprint copies](protocol/industry.md#earned-lp-blueprint-copies) ·
-[Ship SKIN licenses](protocol/industry.md#ship-skin-licenses-from-npc-loyalty-stores)
+Analysis Kredits and required items settle with delivery. Offers include blueprint copies, published physical ship SKIN
+licenses, Paragon ship emblem entitlements and four militia blueprint crates. Special issuers have their native outlets.
+[Loyalty store coverage](protocol/loyalty-market.md)
 
 Mine ordinary ore, ice, gas or Mercoxit with equipment admitted for the resource and hull. Modulated ore lasers use compatible
 crystals with saved wear. At stations with reprocessing, preview and refine eligible materials using the station, recipe, and
@@ -613,16 +612,21 @@ The Regional Market's Station and System views can display local best asks.
 Market Order History shows completed, expired and cancelled personal orders with their recorded close dates.
 [Market Order History status and dates](protocol/industry.md#market-order-history-status-and-dates)
 
-Immediate NPC-station purchases and Multibuy can use a corporation wallet. Traders with withdrawal access pay from the
-selected division, with goods collected from the seller station's Market Deliveries and each fill recorded in the
-division's transaction history. [Immediate corporation market purchases](protocol/industry.md#immediate-corporation-market-purchases)
+Corporation traders can use an authorized wallet division for immediate purchases, Multibuy and resting buy and sell orders.
+Resting orders keep the original division for fees, escrow, fills and refunds. Corporation purchases and returned sale
+stock go to Market Deliveries. Sales can use a personal Item Hangar or an authorized corporation office division.
+[Resting corporation orders](protocol/corporation-market.md#resting-corporation-orders)
 
-Immediate corporation sales can fill NPC-station buy orders from a personal Item Hangar or an authorized corporation
-office division. The chosen corporation wallet receives the proceeds and records transaction tax.
-[Immediate corporation market sales](protocol/industry.md#immediate-corporation-market-sales)
+Online Standup Market Hubs expose Upwell buy and sell orders in the regional market. The market checks current
+structure and access-group permissions. Broker fees go to the structure owner, and market escrow follows asset safety
+or loot rules when a structure is unanchored or destroyed. [Upwell markets](protocol/upwell-markets.md#orders-and-access)
+
+HyperNet Relay offers can be public or shared by link. The relay reserves the prize and HyperCores, sells numbered nodes,
+and saves the draw, prize claim or expiry refunds across checkpoints. The New Eden Store supplies HyperCores through
+account redemption. [HyperNet Relay](protocol/hypernet.md#native-offer-and-ticket-workflows)
 
 The account PLEX Vault supports transfers between owned physical stacks and the shared vault balance, plus PLEX listings and
-repricing through the regional market at NPC stations. The Wallet shows transaction history and categorized totals for the
+repricing through the regional market at NPC stations and online Upwell markets. The Wallet shows transaction history and categorized totals for the
 account's pilots. [PLEX Vault and market sale](protocol/industry.md#account-plex-vault-and-market-sale) ·
 [PLEX Vault transaction history](protocol/industry.md#plex-vault-transaction-history)
 Pilots can include vault PLEX with items and ISK in a direct trade. Both vault journals record the trade when it settles.

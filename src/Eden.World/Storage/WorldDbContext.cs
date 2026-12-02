@@ -151,6 +151,7 @@ public sealed partial class WorldDbContext(string path) : DbContext
         Eden.World.Structures.StructureReinforcementDefaultsSchema.Configure(model);
         Eden.World.Structures.StructureCloneFeeSchema.Configure(model);
         Eden.World.Structures.StructureOfficeFeeSchema.Configure(model);
+        Eden.World.Structures.StructureMarketFeeSchema.Configure(model);
         Eden.World.Agents.MissionSchema.Configure(model);
         Eden.World.Capsuleers.TrafficSchema.Configure(model);
         Eden.World.Information.InformationSchema.Configure(model);
@@ -240,6 +241,7 @@ public sealed partial class WorldDbContext(string path) : DbContext
         PersonalSkillPlanSchema.Configure(model);
         ExpertSystemSchema.Configure(model);
         Eden.World.Docking.ShipSkinLicenseSchema.Configure(model);
+        Eden.World.Market.LoyaltyStoreSchema.Configure(model);
         Eden.World.Docking.AppliedShipSkinSchema.Configure(model);
         model.Entity<SavedPilotNote>().ToTable("WorldPilotNote").HasKey(note => new { note.PilotId, note.TargetId });
         model.Entity<SavedPilotNote>().HasOne<Pilot>().WithMany().HasForeignKey(note => note.PilotId);
@@ -288,7 +290,13 @@ public sealed partial class WorldDbContext(string path) : DbContext
         model.Entity<SavedContractChange>().HasOne<Pilot>().WithMany().HasForeignKey(c => c.PilotId);
         model.Entity<SavedContractChange>().HasOne<SavedContract>().WithMany().HasForeignKey(c => c.ContractId);
         model.Entity<SavedContractChange>().HasIndex(c => new { c.PilotId, c.Id });
-        model.Entity<OwnedItem>().HasQueryFilter(i => !Set<SavedContractEscrow>().Any(e => e.ItemId == i.Id));
+        HypernetSchema.Configure(model);
+        model
+            .Entity<OwnedItem>()
+            .HasQueryFilter(item =>
+                !Set<SavedContractEscrow>().Any(escrow => escrow.ItemId == item.Id)
+                && !Set<SavedHypernetEscrow>().Any(escrow => escrow.ItemId == item.Id)
+            );
         model.Entity<Ship>().HasQueryFilter(s => !Set<SavedContractEscrow>().Any(e => e.ItemId == s.Id));
         model.Entity<SavedInboxNotification>().ToTable("WorldInboxNotification").HasKey(n => n.Id);
         model.Entity<SavedInboxNotification>().HasOne<Pilot>().WithMany().HasForeignKey(n => n.ReceiverId);

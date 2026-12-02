@@ -424,11 +424,12 @@ internal sealed partial class CapsuleerIndustry
                 !order.Bid
                 && order.Status == PersonalOrderStatus.Open
                 && order.Remaining > 0
+                && order.StationId <= int.MaxValue
                 && order.StationId != factory
                 && order.Expires > now
                 && order.PriceCents <= need.MaximumUnitPriceCents
             )
-            .Select(order => order.StationId)
+            .Select(order => (int)order.StationId)
             .AsEnumerable()
             .Concat(
                 world

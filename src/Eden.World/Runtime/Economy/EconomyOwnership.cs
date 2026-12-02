@@ -22,6 +22,8 @@ internal static class EconomyOwnership
             MarketExecution trade => trade.PilotId,
             SavedMarketPayment payment => payment.PilotId,
             SavedLoyaltyBalance balance => balance.PilotId,
+            SavedAnalysisKreditWallet wallet => wallet.PilotId,
+            SavedShipEmblemLicense license => license.PilotId,
             SavedMarketChange change => change.PilotId,
             SavedTaskCounter counter => counter.PilotId,
             SavedCharacterSetting setting => setting.PilotId,
