@@ -23,9 +23,10 @@ Subsequent updates revise the scores for
 [Star Map, bookmarks, and Agency](#star-map-bookmarks-and-agency-update-december-1-2026),
 [combat, ship loss, and Crimewatch](#combat-ship-loss-and-crimewatch-update),
 [Fitting and Dogma](#fitting-and-dogma-update-december-1-2026),
-[Capitals and fighters](#capitals-and-fighters-update-december-1-2026), and
-[Abyssal Deadspace](#abyssal-deadspace-update-december-2-2026). The measured inventories and other scores refer
-to the original audit revision.
+[Capitals and fighters](#capitals-and-fighters-update-december-1-2026),
+[Abyssal Deadspace](#abyssal-deadspace-update-december-2-2026), and
+[Market, wallets, LP, and PLEX](#market-wallets-lp-and-plex-update-december-2-2026). The original measured inventories and
+other scores still refer to the original audit revision.
 
 ## Pilot, ship, and combat
 
@@ -59,19 +60,19 @@ to the original audit revision.
 
 | Category | Completion | Implemented | Main gaps |
 | --- | ---: | --- | --- |
-| Market, wallets, LP, and PLEX | **80%** | Regional NPC-station markets, personal resting orders, escrow, matching and expiry, remote trading, Multibuy, wallet journals and divisions, immediate corporation trades, LP stores, and the PLEX Vault. Bots use internal corporation order workflows. | Player-managed corporation resting orders, Upwell order books, full LP offer coverage, and HyperNet. [Market dispatch](../src/Eden.Protocol/Market/MarketHandler.cs) · [Corporation supply](../src/Eden.World/Market/PilotMarketStore.CorporationSupply.cs) · [CCP HyperNet scope](https://support.eveonline.com/hc/en-us/articles/360010743940-HyperNet-Relay) |
+| Market, wallets, LP, and PLEX | **100%** | NPC-station and Upwell markets, personal and corporation resting orders, wallet divisions, escrow, Multibuy, regional PLEX trading and Vault, all captured LP offers, and HyperNet Relay. | Eden-hosted scope complete. [Validation and scope](#market-wallets-lp-and-plex-update-december-2-2026) · [Market protocol](protocol.md#mining-industry-and-markets) |
 | Contracts and direct trade | **70%** | Personal exchanges, auctions and courier contracts, search and notifications, bulk creation and cancellation, durable escrow, and docked trade in items, ISK and vault PLEX. | Corporate contracts, Upwell contracts, and courier subcontracting. [Contracts](protocol/contracts.md) · [Inventory and trade](protocol/inventory.md) |
 | Chat, mail, and social tools | **85%** | TLS XMPP Local, organization, private and help channels, persistent mail and mailing lists, contacts, watchlists, inboxes, calendars, notepad, and personal communication charges. | Persistent custom chat rooms, archives or offline chat, broader moderation, and paid mailing-list communications. [Social services](protocol/social.md) |
 | Fleets | **75%** | Hierarchy and invitations, Finder adverts and approval, roster, warp and regroup, target tags, watchlists, command bursts, and eligible shared loot and rewards. | Persistent fleets and adverts, reconnect grace, offline invitations, saved setups, and formations. [Fleet workflows](protocol/fleets.md) |
 | Corporations, alliances, and wars | **85%** | Recruitment, roles, titles, shares and votes, offices and impound, wallet and asset administration, alliance governance and billing, wars, War HQs, allies, reports, and persistent manual corporation goals. | Automatic goal contributions and payouts, freelance jobs, and some administrative controls. [Corporations](corporations.md) · [Alliances and wars](protocol/alliances.md) · [Corporation goals](protocol/compatibility.md) · [CCP project scope](https://support.eveonline.com/hc/en-us/articles/9583433729308-Corporation-Projects) |
-| Upwell structures | **80%** | Deployment, cores, fuel, access, docking and tether, repair, reinforcement and destruction, gunnery and Standup fighter combat, asset safety, industry, clone services, corporation offices, and deliveries. | Upwell markets, broader service profiles and ownership transfer, some Standup area weapons, full anchoring restrictions, and legacy POS gameplay. [Structures](protocol/structures.md) · [Current profile editor](../src/Eden.Protocol/Structures/StructureHandler.cs) |
+| Upwell structures | **80%** | Deployment, cores, fuel, access, docking and tether, repair, reinforcement and destruction, gunnery and Standup fighter combat, asset safety, industry, clone services, corporation offices, markets, and deliveries. | Broader service profiles and ownership transfer, some Standup area weapons, full anchoring restrictions, and legacy POS gameplay. [Structures](protocol/structures.md) · [Current profile editor](../src/Eden.Protocol/Structures/StructureHandler.cs) |
 | Nullsec sovereignty | **85%** | Hubs, paid Entosis, capture and command-node campaigns, ADM and capital systems, custody and dissolution, power, workforce and reagent upgrades, navigation infrastructure, and Skyhook owner harvesting. | Skyhook theft, transfer and broader combat workflow, plus full stability-generator effects. [Sovereignty](protocol/sovereignty.md) · [Skyhook tests](../tests/Eden.Protocol.Tests/Sovereignty/SovereigntyResourceBoundaryTests.cs) |
 
 ## Client features and emulator platform
 
 | Category | Completion | Implemented | Main gaps |
 | --- | ---: | --- | --- |
-| Cosmetics and character presentation | **35%** | First-party timed and permanent ship SKIN licenses, applying owned SKINs, ship dirt, portraits and post-creation avatar edits, medals, and corporation palette writes. | SKINR creation and sales, ship logo entitlements, structure paintwork, and equipped character titles. [Ship cosmetics](protocol/inventory.md) · [Character and entitlement records](protocol/characters.md) |
+| Cosmetics and character presentation | **35%** | First-party timed and permanent ship SKIN licenses, applying owned SKINs, Paragon emblem entitlements, ship dirt, portraits and post-creation avatar edits, medals, and corporation palette writes. | SKINR creation and sales, equipping ship emblems, structure paintwork, and equipped character titles. [Ship cosmetics](protocol/inventory.md) · [Character and entitlement records](protocol/characters.md) |
 | Guided onboarding, rewards, and live events | **15%** | Career agents provide a working introduction. Eden supports account redemption and basic read adapters for some reward windows. | The native AIR tutorial, tracked AIR Career Program goals and rewards, modern achievement claims, seasonal login campaigns, Project Discovery, and tournament administration. [Compatibility handler](../src/Eden.Protocol/Docking/DockedCompatibilityHandler.cs) · [CCP AIR Career Program](https://support.eveonline.com/hc/en-us/articles/5194673685148-AIR-Career-Program) |
 | Retail external services | **0%** | Eden provides its own launcher and administrator APIs. | Retail-compatible ESI and SSO, payment checkout, retail account transfers, and a native petition backend. [Eden launcher API](launcher.md#authentication) · [Client service inventory](client-routes/README.md) · [CCP ESI](https://developers.eveonline.com/docs/services/esi/overview/) |
 | Autonomous capsuleers | **80%** | Persistent miners, haulers, ratters, explorers, salvagers, industrialists, PvP pilots, and militia patrols. Bots buy, fit and replace ships, move supplies, recruit, form alliances, and contest sovereignty. Eligible work can continue without connected players. | Income-funded replacement pacing needs separate measurement because refit funding is on by default. Broader fit and regional supply variety, unsupported systems, and sustained mixed-load validation remain open. [Population guide](capsuleer-population.md) · [World settings](world-configuration.md#autonomous-population) |
@@ -641,3 +642,65 @@ Not performed; agent client testing is disabled.
 
 - Run a cooperative Abyssal pocket and verify scene transitions, cache and extraction wreck presentation, and reconnect.
 - Enter a Proving Grounds match from two native clients and verify queue, timer, gate, and leaderboard presentation.
+
+## Market, wallets, LP, and PLEX update, December 2, 2026
+
+The **100%** hosted score covers the four workflows pending in the original audit.
+
+- Native corporation buy and sell orders retain the initiating pilot and funding division. Fees, ISK escrow, settlement,
+  returned stock and tax persist through partial fills, relisting, cancellation, expiry and reconnect.
+  [Corporation resting orders](protocol/corporation-market.md#resting-corporation-orders)
+- Online Standup Market Hubs host access-controlled books. Structure owners set broker fees, the SCC surcharge is
+  journaled separately, and unanchoring or destruction settles existing orders before asset safety or loot collection.
+  [Upwell markets](protocol/upwell-markets.md#orders-and-access)
+- The captured LP catalog contains **3,222 distinct offers** across **181 issuers**. Eden covers Analysis Kredit
+  spending, Paragon's **830** emblem entitlements, special loyalty outlets and the four militia scanning blueprint
+  crates. Archived Analysis Kredit balances can be loaded by the operator. Event earning and fitting ship emblems
+  belong to their respective activity and cosmetics features. [Loyalty store coverage](protocol/loyalty-market.md)
+- The native HyperNet Relay supports public and private offers, live ticket and offer updates, winner claims and
+  expiration refunds. HyperCores are available through the market and the hosted New Eden Store.
+  [HyperNet Relay](protocol/hypernet.md#native-offer-and-ticket-workflows)
+
+Build 3662168 defaults to regional PLEX trading. Eden follows that workflow at NPC and online Upwell markets, with
+physical PLEX and balances moving through the account Vault. The hosted store spends vault PLEX.
+[PLEX Vault and market sale](protocol/industry.md#account-plex-vault-and-market-sale)
+
+### Automated validation
+
+The exact Upwell filter passed **4 of 4** in **15.20 seconds** after a **16.42-second** build. The corporation filter passed
+**3 of 3** in **18.41 seconds**, with **100 of 100** in the affected market, corporation and character run in **56.57 seconds**.
+The LP store, LP wallets and gateway selection passed **50 of 50** in **45 seconds**. The production admission check
+evaluated **31,869 of 31,869** issuer/offer associations against the installed catalog in **8.52 seconds**. The HyperNet and account-session
+wire selection passed **4 of 4** in **20.4 seconds**. The follow-up HyperNet, account entitlement, session and character
+deletion selection passed **39 of 39** in **17.12 seconds**.
+
+The final exact filter passed **4 of 4** in **21.56 seconds**. It exercised
+`ResidentSupplyQuotesUseScopedSnapshotsAndSeePrivateChanges`,
+`NativeUpwellOrdersRejectStaleBrokerQuotesBeforeWalletAndInventoryChanges`,
+`UnanchoringClosesMarketEscrowBeforeAssetSafetyCollectsTheReturnedItems`, and
+`InstalledOrReadyBlueprintDoesNotConsumeHypercoresOrEnterCustody`.
+
+The final solution build passed in **21.29 seconds** with zero warnings or errors. The affected selection passed
+**519 of 519** in **316.45 seconds**, with zero failures or skips. It used OR across these fully qualified
+name selectors:
+
+| Area | Test selectors |
+| --- | --- |
+| Orders, LP, PLEX and HyperNet | `Eden.Protocol.Tests.Market.` |
+| Wallets, trade, contracts and session replies | `CorporationWallet`, `CorporationLoyalty`, `LoyaltyWalletServiceTests`, `PlayerTradeTests`, `ContractAssetServiceTests`, `TypedSessionTests` |
+| Structure service and custody | `UpwellJumpCloneTests`, `UpwellOffice`, `UpwellCorporationOfficeTests`, `AssetSafetyTests`, and the exact `StructureTests.MarketServiceCanConsumeFuelAndAdvertiseAvailability` method |
+| Save and account lifecycle | `WorldMigrationTests`, `AccountEntitlementTests`, `CharacterDeletion` |
+
+Catalog setup, formatting policy, and client-route audit passed **9**, **9**, and **20** Python checks respectively.
+CSharpier checked **3,672** files with the ignored artifact archive excluded. The 140-column source check, Git diff
+check, and **28** local documentation links and anchors passed. Validation covered the affected .NET selection.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+- List, reprice and cancel a corporation order after switching wallet divisions. Check the original division's journal.
+- Open the Upwell market from authorized and denied pilots, then buy stock and verify the delivery location.
+- Buy a native LP emblem and open a private HyperNet link to verify entitlement and offer presentation.

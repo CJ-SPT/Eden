@@ -174,6 +174,9 @@ internal sealed class PilotInboxStore(WorldDatabase database, InboxChangeSignal 
                 || n.Type == InboxNotificationType.MilitiaAllianceStandingWarning
                 || n.Type == InboxNotificationType.MilitiaAllianceStandingRemoval
             ),
+            InboxGroup.Raffle => rows.Where(n =>
+                n.Type >= InboxNotificationType.HypernetOfferCreated && n.Type <= InboxNotificationType.HypernetOfferFinished
+            ),
             // Other notification families have no server producers yet.
             _ => rows.Where(n => false),
         };

@@ -53,6 +53,7 @@ internal sealed class CatalogRuntimeSources
         "client/schematics",
         "client/schoolmap",
         "client/schools",
+        "client/shipcosmeticlicenses",
         "client/skillplans",
         "client/skinlicenses",
         "client/skins",

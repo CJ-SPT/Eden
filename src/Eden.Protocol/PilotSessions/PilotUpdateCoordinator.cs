@@ -111,7 +111,8 @@ internal sealed class PilotUpdateCoordinator(
     HomeStationMoveMonitor? homeStations = null,
     AccountEntitlementMonitor? entitlements = null,
     Eden.Protocol.Flight.TravelFilamentHandler? filaments = null,
-    Eden.Protocol.Exploration.ProvingGroundsHandler? proving = null
+    Eden.Protocol.Exploration.ProvingGroundsHandler? proving = null,
+    HypernetMonitor? hypernet = null
 )
 {
     public bool IsAccountMonitoring => redemption.IsMonitoring || entitlements?.IsMonitoring == true;
@@ -144,6 +145,7 @@ internal sealed class PilotUpdateCoordinator(
         || implants.IsMonitoring
         || boosters.IsMonitoring
         || bountyPayouts.IsMonitoring
+        || hypernet?.IsMonitoring == true
         || crimewatch.IsMonitoring
         || naniteRepairs.IsMonitoring
         || assetSafety?.IsMonitoring == true;
@@ -193,6 +195,7 @@ internal sealed class PilotUpdateCoordinator(
         boosters.Enter(context);
         walletBalance.Enter(context);
         personalMarket.Enter(context);
+        hypernet?.Enter(context);
         repairs.Enter(context);
         npcCombat.Enter(context);
         missionTracker.Advance(context);
@@ -206,6 +209,7 @@ internal sealed class PilotUpdateCoordinator(
 
     public void Leave(PilotCallContext context)
     {
+        hypernet?.Reset();
         sovereigntyGateway?.Forget(context.AccountId);
         bountyPayouts.Reset();
         ApplyPlayerDamage(context);
@@ -394,6 +398,7 @@ internal sealed class PilotUpdateCoordinator(
             implants.Advance(context);
             boosters.Advance(context);
             personalMarket.Advance(context);
+            hypernet?.Advance(context);
             walletBalance.Advance(context);
         }
         return beforeAttack;

@@ -29,6 +29,7 @@ internal sealed record BlueNewObject(string Name, object? State)
     internal const string BrainEffectClass = "eve.common.script.dogma.effect.BrainEffect";
     internal const string IndustryLocationClass = "industry.job.Location";
     internal const string ContractClass = "contracts.contractStruct.ContractStruct";
+    internal const string HypernetCreationClass = "raffles.common.raffle_data.RaffleCreationData";
     internal const string StructureHangarClass = "structures.structureHangarViewState.StructureHangarViewState";
     internal const string DotApplicationClass = "dotWeapons.common.dotAppInfo.DotApplicationInfo";
     internal const string RowClass = "carbon.common.script.sys.row.Row";
@@ -319,6 +320,7 @@ internal static class BlueMarshal
                     is BlueNewObject.BrainEffectClass
                         or BlueNewObject.IndustryLocationClass
                         or BlueNewObject.ContractClass
+                        or BlueNewObject.HypernetCreationClass
                         or BlueNewObject.StructureHangarClass
                 && parts[1] is Dictionary<string, object?> state
             )

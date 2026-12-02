@@ -475,19 +475,23 @@ internal sealed partial class CapsuleerIndustry
                 );
             if (part.TypeId != entosisFuel && currentStock.Contains(part.TypeId))
             {
-                foreach (var station in offers.Where(offer => offer.PilotId != courier).GroupBy(offer => offer.StationId))
+                foreach (
+                    var station in offers
+                        .Where(offer => offer.PilotId != courier && offer.StationId <= int.MaxValue)
+                        .GroupBy(offer => (int)offer.StationId)
+                )
                 {
                     var asks = station.OrderBy(offer => offer.PriceCents).ThenBy(offer => offer.Issued).ThenBy(offer => offer.Id);
-                    if (QuoteInput(asks.Select(PilotMarketStore.SupplyListing), part.TypeId, part.Quantity) is { } quote)
+                    if (QuoteInput(asks.Select(PilotMarketStore.ProjectPersonalOrder), part.TypeId, part.Quantity) is { } quote)
                     {
                         AddSource(station.Key, quote);
                     }
                 }
                 continue;
             }
-            foreach (var listing in offers)
+            foreach (var listing in offers.Where(offer => offer.StationId <= int.MaxValue))
             {
-                AddSource(listing.StationId, new(part.TypeId, limit > 0 ? limit : listing.PriceCents, part.Quantity));
+                AddSource((int)listing.StationId, new(part.TypeId, limit > 0 ? limit : listing.PriceCents, part.Quantity));
             }
         }
         var manufactured = shortage.Where(part => !currentStock.Contains(part.TypeId) && limits[part.TypeId] > 0).ToArray();

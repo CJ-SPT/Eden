@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Globalization;
 using System.Text.Json;
 using Eden.Data.Catalog;
@@ -31,8 +32,44 @@ internal sealed class PilotLoyaltyStore(WorldDatabase database, TimeProvider clo
     private const int FederalDefenseUnion = 1000181;
     private const int TribalLiberationForce = 1000182;
 
+    // Build 3662168 loyaltypoints.lpUtil and inventorycommon.const.
+    private const int FulcrumZarzakh = 60015187;
+    private const int MalakimZealots = 1000436;
+    private const int CommandoGuri = 1000437;
+
+    // Build 3662168 resourcewars.common.const and rwService high-security store eligibility.
+    private const int ImperialWarReserves = 1000283;
+    private const int StateMilitaryStockpile = 1000284;
+    private const int FederalStrategicMateriel = 1000285;
+    private const int RepublicFleetOrdnance = 1000286;
+    private const int OuterRingExcavations = 1000129;
+    private const int OuterRingDevelopment = 1000270;
+    private const int OuterRingProspecting = 1000271;
+    private const int OreTechnologies = 1000276;
+    private const int FrostlineLaboratories = 1000277;
+    private const int ShipEmblemGroup = 4471;
+
     private static readonly LoyaltyOfferSnapshot Snapshot = Load();
     private static readonly IReadOnlyDictionary<int, LoyaltyOfferDefinition> Definitions = Snapshot.Offers.ToDictionary(offer => offer.Id);
+    private static readonly CatalogDefinition<FrozenDictionary<int, ShipEmblemLicense>> Emblems = new(
+        "loyalty-store-ship-emblems",
+        LoadEmblems
+    );
+
+    private static FrozenDictionary<int, ShipEmblemLicense> LoadEmblems(CatalogDbContext catalog, int unused) =>
+        catalog
+            .Definitions.Pin(CatalogData.Client.Shipcosmeticlicenses)
+            .Values.Where(record =>
+                record.ShipTypeID is > 0 and <= int.MaxValue
+                && record.ShipCosmeticLicenseTypeID is > 0 and <= int.MaxValue
+                && record.CosmeticType is (long)ShipEmblemKind.Corporation or (long)ShipEmblemKind.Alliance
+                && catalog.Definitions.Items.GetValueOrDefault((int)record.ShipTypeID.Value)?.CategoryId == (int)InventoryCategory.Ship
+                && catalog.Definitions.Items.GetValueOrDefault((int)record.ShipCosmeticLicenseTypeID.Value)?.GroupId == ShipEmblemGroup
+            )
+            .ToFrozenDictionary(
+                record => (int)record.ShipCosmeticLicenseTypeID!.Value,
+                record => new ShipEmblemLicense((int)record.ShipTypeID!.Value, (ShipEmblemKind)record.CosmeticType!.Value)
+            );
 
     private static LoyaltyOfferSnapshot Load()
     {
@@ -50,7 +87,7 @@ internal sealed class PilotLoyaltyStore(WorldDatabase database, TimeProvider clo
         if (
             pilot.ActiveShip is not { Position: null, StructureId: null }
             || station is null
-            || !StationCapabilities.Has(catalog, station.OperationId, StationService.LoyaltyStore)
+            || (station.Id != FulcrumZarzakh && !StationCapabilities.Has(catalog, station.OperationId, StationService.LoyaltyStore))
         )
         {
             throw new InvalidDataException("Use a loyalty point store at your current NPC station while docked.");
@@ -73,14 +110,14 @@ internal sealed class PilotLoyaltyStore(WorldDatabase database, TimeProvider clo
         );
     }
 
-    private IReadOnlyList<LoyaltyOffer> Offers(CatalogDbContext catalog, int corporationId)
+    private IReadOnlyList<LoyaltyOffer> Offers(CatalogDbContext catalog, int corporationId, int? offerId = null)
     {
         if (!catalog.Definitions.NpcCorporations.ContainsKey(corporationId))
         {
             throw new InvalidDataException("Choose a known NPC loyalty point issuer.");
         }
         return StoreDefinitions(catalog, corporationId)
-            .Where(offer => Supported(catalog, offer))
+            .Where(offer => (offerId is null || offer.Id == offerId) && Supported(catalog, corporationId, offer))
             .Select(offer => new LoyaltyOffer(
                 offer.Id,
                 corporationId,
@@ -88,7 +125,8 @@ internal sealed class PilotLoyaltyStore(WorldDatabase database, TimeProvider clo
                 offer.Quantity,
                 offer.LpCost,
                 offer.IskCents,
-                offer.RequiredItems
+                offer.RequiredItems,
+                offer.AnalysisKredits
             ))
             .ToArray();
     }
@@ -129,17 +167,20 @@ internal sealed class PilotLoyaltyStore(WorldDatabase database, TimeProvider clo
         );
     }
 
-    private static bool Supported(CatalogDbContext catalog, LoyaltyOfferDefinition offer)
+    private static bool Supported(CatalogDbContext catalog, int corporationId, LoyaltyOfferDefinition offer)
     {
         // The snapshot's blueprint quantity is the run count of one licensed copy.
         // Physical SKIN licenses use the same catalog identity as native activation.
-        return offer.AnalysisKredits == 0
-            && catalog.Definitions.Items.GetValueOrDefault(offer.TypeId) is { } type
+        return catalog.Definitions.Items.GetValueOrDefault(offer.TypeId) is { } type
             && (
                 (InventoryCategory)type.CategoryId switch
                 {
                     InventoryCategory.Blueprint => offer.Quantity > 0 && ManufacturingCatalog.Recipes(catalog).ContainsKey(offer.TypeId),
                     InventoryCategory.ShipSkin => PilotShipSkinLicenseStore.IsPublishedShipLicense(catalog, type.Id),
+                    InventoryCategory.Personalization => corporationId == CurrencyRewardRules.ParagonCorporation
+                        && offer.Quantity == 1
+                        && catalog.Definitions.GlobalDefinition(Emblems).ContainsKey(type.Id),
+                    InventoryCategory.SpecialEditionAssets => LoyaltyBlueprintCrateRules.IsScanningCrate(type.Id),
                     var category => RedemptionRules.Deliverable(category)
                         || Eden.Gameplay.FactionWarfare.MilitiaObjectiveRules.IsDeployable(type.Id),
                 }
@@ -157,20 +198,64 @@ internal sealed class PilotLoyaltyStore(WorldDatabase database, TimeProvider clo
         return Offers(catalog, corporationId);
     }
 
+    private static bool HasIssuer(CatalogDbContext catalog, CatalogStationDefinition station, int corporationId)
+    {
+        if (station.Id == FulcrumZarzakh)
+        {
+            return corporationId is MalakimZealots or CommandoGuri;
+        }
+        if (station.OwnerId == corporationId)
+        {
+            return true;
+        }
+        // Those issuers share their full ESI inventory with Outer Ring Excavations but have no pinned stations.
+        if (
+            station.OwnerId == OuterRingExcavations
+            && corporationId is OuterRingDevelopment or OuterRingProspecting or OreTechnologies or FrostlineLaboratories
+        )
+        {
+            return true;
+        }
+        if (corporationId is not (ImperialWarReserves or StateMilitaryStockpile or FederalStrategicMateriel or RepublicFleetOrdnance))
+        {
+            return false;
+        }
+        var politics = catalog.SystemPolitics(station.SolarSystemId);
+        return politics.Security >= CrimewatchRules.HighSecurity
+            && (corporationId, politics.FactionId) switch
+            {
+                (ImperialWarReserves, (int)NpcEmpireFaction.Amarr) => true,
+                (StateMilitaryStockpile, (int)NpcEmpireFaction.Caldari) => true,
+                (FederalStrategicMateriel, (int)NpcEmpireFaction.Gallente) => true,
+                (RepublicFleetOrdnance, (int)NpcEmpireFaction.Minmatar) => true,
+                _ => false,
+            };
+    }
+
     public LoyaltyPurchase Purchase(long pilotId, int corporationId, int offerId, int count, bool corporate = false)
     {
         using WorldActionScope transaction = new(database, new(pilots: [pilotId]));
         var world = transaction.World;
         using CatalogDbContext catalog = new(database.CatalogPath);
         var station = Station(world, catalog, pilotId);
-        if (station.OwnerId != corporationId)
+        if (!HasIssuer(catalog, station, corporationId))
         {
-            throw new InvalidDataException("Purchase from the corporation that owns your current station.");
+            throw new InvalidDataException("Purchase from a loyalty store at your current station.");
         }
         var offer =
-            Offers(catalog, corporationId).SingleOrDefault(offer => offer.Id == offerId)
+            Offers(catalog, corporationId, offerId).SingleOrDefault()
             ?? throw new InvalidDataException("This offer is not available from this loyalty store.");
         var rewardCategory = (InventoryCategory)catalog.RequireItem(offer.TypeId).CategoryId;
+        var emblem =
+            rewardCategory == InventoryCategory.Personalization ? catalog.Definitions.GlobalDefinition(Emblems)[offer.TypeId] : null;
+        if (emblem is not null && (count != 1 || world.Set<SavedShipEmblemLicense>().Find(pilotId, offer.TypeId) is not null))
+        {
+            throw new InvalidDataException("A ship emblem can be purchased only once per pilot.");
+        }
+        if (corporate && corporationId == CurrencyRewardRules.ParagonCorporation)
+        {
+            throw new InvalidDataException("This loyalty offer requires your personal wallet.");
+        }
         if (rewardCategory == InventoryCategory.ShipSkin && world is not EconomyTransaction)
         {
             throw new InvalidDataException("Loyalty-store SKIN purchases require the resident world.");
@@ -185,19 +270,23 @@ internal sealed class PilotLoyaltyStore(WorldDatabase database, TimeProvider clo
         var loyalty = corporate ? null : world.Set<SavedLoyaltyBalance>().Find(pilotId, corporationId);
         var corporateLoyalty = owner is null ? null : world.Set<SavedCorporationLoyaltyBalance>().Find(owner.Id, corporationId);
         var wallet = corporate ? null : world.Set<PilotWallet>().Find(pilotId);
+        var kreditWallet = cost.AnalysisKredits == 0 ? null : world.Set<SavedAnalysisKreditWallet>().Find(pilotId);
         long pointsBefore = corporate ? corporateLoyalty?.Points ?? 0 : loyalty?.Points ?? 0;
         long balanceBefore = owner is null ? wallet?.Cents ?? 0 : CorporationWalletStore.ReadBalance(world, owner, key!.Value);
-        LoyaltyStoreRules.CheckFunds(pointsBefore, balanceBefore, cost);
-        var stacks = world
-            .Filter<OwnedItem>(item =>
-                item.OwnerId == pilotId
-                && item.LocationId == station.Id
-                && item.FlagId == (int)InventoryFlag.Hangar
-                && !item.Singleton
-                && item.Quantity > 0
-            )
-            .OrderBy(item => item.Id)
-            .ToArray();
+        LoyaltyStoreRules.CheckFunds(pointsBefore, balanceBefore, cost, kreditWallet?.Balance ?? 0);
+        OwnedItem[] stacks =
+            cost.RequiredItems.Count == 0
+                ? []
+                : world
+                    .Filter<OwnedItem>(item =>
+                        item.OwnerId == pilotId
+                        && item.LocationId == station.Id
+                        && item.FlagId == (int)InventoryFlag.Hangar
+                        && !item.Singleton
+                        && item.Quantity > 0
+                    )
+                    .OrderBy(item => item.Id)
+                    .ToArray();
         foreach (var required in cost.RequiredItems)
         {
             if (stacks.Where(item => item.TypeId == required.TypeId).Sum(item => (long)item.Quantity) < required.Quantity)
@@ -226,7 +315,19 @@ internal sealed class PilotLoyaltyStore(WorldDatabase database, TimeProvider clo
                 }
             }
         }
-        if (rewardCategory == InventoryCategory.Blueprint)
+        if (emblem is not null)
+        {
+            world.Add(
+                new SavedShipEmblemLicense
+                {
+                    PilotId = pilotId,
+                    LicenseTypeId = offer.TypeId,
+                    HullTypeId = emblem.HullTypeId,
+                    Kind = emblem.Kind,
+                }
+            );
+        }
+        else if (rewardCategory == InventoryCategory.Blueprint)
         {
             long first = InventoryPersistence.NextId(world);
             for (int index = 0; index < count; index++)
@@ -272,6 +373,10 @@ internal sealed class PilotLoyaltyStore(WorldDatabase database, TimeProvider clo
         {
             corporateLoyalty.Points -= cost.Points;
         }
+        if (kreditWallet is not null)
+        {
+            kreditWallet.Balance -= cost.AnalysisKredits;
+        }
         long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
         if (owner is not null)
         {
@@ -305,7 +410,16 @@ internal sealed class PilotLoyaltyStore(WorldDatabase database, TimeProvider clo
             );
         }
         transaction.Commit();
-        return new(pointsBefore, pointsBefore - cost.Points, balanceBefore - cost.IskCents, changes, owner?.Id, key);
+        return new(
+            pointsBefore,
+            pointsBefore - cost.Points,
+            balanceBefore - cost.IskCents,
+            changes,
+            owner?.Id,
+            key,
+            cost.AnalysisKredits > 0,
+            emblem
+        );
     }
 
     public LoyaltyExchange ExchangeConcord(long pilotId, int corporationId, long points)

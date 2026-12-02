@@ -29,19 +29,19 @@ internal sealed partial class PilotMarketStore
         ship.Position?.SystemId
         ?? (ship.StructureId is long structure ? world.StructureSystemId(structure) : Station(catalog, ship.StationId).SolarSystemId);
 
-    private static bool DockedAt(Pilot pilot, int stationId) =>
+    private static bool DockedAt(Pilot pilot, long stationId) =>
         pilot.ActiveShip.Position is null && pilot.ActiveShip.DockedLocationId == stationId;
 
     private static void RequireRemoteTradeRange(
         WorldAction world,
         CatalogDbContext catalog,
         Pilot pilot,
-        CatalogStationDefinition station,
+        MarketVenue station,
         MarketSkill skill,
         long now
     )
     {
-        if (!HasMarket(catalog, station))
+        if (station.NpcStation is { } npc && !HasMarket(catalog, npc))
         {
             throw new InvalidDataException("This station does not provide a market.");
         }
@@ -74,30 +74,19 @@ internal sealed partial class PilotMarketStore
         }
     }
 
-    private static CatalogStationDefinition PurchaseStation(WorldAction world, CatalogDbContext catalog, Pilot pilot, int stationId)
-    {
-        var station = Station(catalog, stationId);
-        int systemId = MarketSystem(world, catalog, pilot.ActiveShip);
-        if (catalog.RequireSystem(systemId).RegionId != station.RegionId)
-        {
-            throw new InvalidDataException("Buy from a station in your current region.");
-        }
-        if (!HasMarket(catalog, station))
-        {
-            throw new InvalidDataException("This station does not provide a market.");
-        }
-        return station;
-    }
-
     private void Seed(
         WorldAction world,
         CatalogDbContext catalog,
-        CatalogStationDefinition station,
+        MarketVenue venue,
         int? typeId = null,
         bool includeDemand = true,
         bool scopedDevelopmentSupply = false
     )
     {
+        if (venue.NpcStation is not { } station)
+        {
+            return;
+        }
         if (world.Settings.Economy.StandardMarket)
         {
             SeedStandardOrders(ResidentStandardMarket(world), catalog, station.RegionId, typeId is int type ? [type] : null);
@@ -482,11 +471,11 @@ internal sealed partial class PilotMarketStore
                 && (buyerId == null || o.PilotId != buyerId)
                 && (buyerCorporationId == null || o.CorporationId != buyerCorporationId)
             )
-            .Select(SupplyListing);
+            .Select(ProjectPersonalOrder);
         return SortSupplyOrders(npc.Concat(personal));
     }
 
-    internal static MarketOrder SupplyListing(EconomySavedPersonalOrder order) =>
+    internal static MarketOrder ProjectPersonalOrder(EconomySavedPersonalOrder order) =>
         new(
             order.Id,
             order.StationId,
@@ -494,15 +483,21 @@ internal sealed partial class PilotMarketStore
             order.RegionId,
             order.CorporationId ?? order.PilotId,
             order.TypeId,
-            false,
+            order.Bid,
             order.PriceCents,
             order.Remaining,
             order.Entered,
             order.Issued,
             order.DurationDays,
             order.EscrowCents,
-            IsCorporation: order.CorporationId.HasValue
-        );
+            order.Range,
+            order.MinimumVolume,
+            order.CorporationId.HasValue
+        )
+        {
+            IssuerId = order.CorporationId.HasValue ? order.PilotId : null,
+            WalletDivisionKey = order.WalletDivisionKey,
+        };
 
     private static MarketOrder[] SortSupplyOrders(IEnumerable<MarketOrder> offers) =>
         offers.OrderBy(o => o.PriceCents).ThenBy(o => o.Issued).ThenBy(o => o.Id).ToArray();

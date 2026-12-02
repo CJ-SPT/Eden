@@ -52,18 +52,19 @@ internal sealed class PersonalMarketMonitor(IPersonalMarket market, IPilotWallet
             }
             context.Notifications.Add(
                 new OwnOrdersChanged(
-                    [new(change.Order)],
+                    [new(change.Order, CorporationOwner: change.Order.IsCorporation)],
                     change.Kind switch
                     {
                         MarketOrderChangeKind.Placed => "Add",
                         MarketOrderChangeKind.Modified => "Modify",
                         _ => "Expiry",
-                    }
+                    },
+                    change.Order.IsCorporation
                 )
             );
             _cursor = change.Id;
         }
-        if (changes.Count > 0)
+        if (changes.Any(change => !change.Order.IsCorporation))
         {
             context.Notifications.Add(
                 new AccountBalanceChanged(

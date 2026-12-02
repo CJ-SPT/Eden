@@ -74,6 +74,11 @@ internal sealed partial class EconomyTransaction
                 Eden.World.Skills.PersonalSkillPlanStore.RemoveForPilot(this, removed.Id);
                 RemoveRange(Filter<Eden.Data.World.Skills.SavedExpertSystem>(system => system.PilotId == removed.Id));
                 RemoveRange(Filter<Eden.Data.World.Docking.SavedShipSkinLicense>(license => license.PilotId == removed.Id));
+                RemoveRange(Filter<Eden.Data.World.Market.SavedShipEmblemLicense>(license => license.PilotId == removed.Id));
+                if (Set<Eden.Data.World.Market.SavedAnalysisKreditWallet>().Find(removed.Id) is { } kreditWallet)
+                {
+                    Remove(kreditWallet);
+                }
                 RemoveRange(Filter<Eden.Data.World.Combat.SavedKillRight>(row => row.OwnerId == removed.Id));
                 RemoveRange(Filter<Eden.Data.World.Combat.SavedKillRight>(row => row.TargetId == removed.Id));
                 RemoveRange(Filter<Eden.Data.World.Exploration.SavedIncursionLoyaltyEntry>(row => row.PilotId == removed.Id));
@@ -232,6 +237,7 @@ internal sealed partial class EconomyTransaction
                 RemoveRange(Filter<Eden.Data.World.Calendar.SavedCorporationCalendarEvent>(child => child.CorporationId == removed.Id));
                 RemoveRange(Filter<Eden.Data.World.Structures.SavedStructureCloneFee>(child => child.CorporationId == removed.Id));
                 RemoveRange(Filter<Eden.Data.World.Structures.SavedStructureOfficeFee>(child => child.CorporationId == removed.Id));
+                RemoveRange(Filter<Eden.Data.World.Structures.SavedStructureMarketFee>(child => child.CorporationId == removed.Id));
                 RemoveRange(Filter<Eden.Data.World.Characters.SavedContact>(child => child.ContactId == removed.Id));
                 RemoveRange(Set<Eden.Data.World.Corporations.SavedCorporationVote>().Where(child => child.CorporationId == removed.Id));
                 RemoveRange(Set<Eden.Data.World.Corporations.SavedCorporationTitle>().Where(child => child.CorporationId == removed.Id));

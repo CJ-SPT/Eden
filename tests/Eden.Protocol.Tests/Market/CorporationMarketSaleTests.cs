@@ -18,7 +18,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Eden.Protocol.Tests.Market;
 
-public sealed class CorporationMarketSaleTests
+public sealed partial class CorporationMarketSaleTests
 {
     private const long Ceo = 90000001;
     private const long Member = 90000002;
@@ -208,7 +208,7 @@ public sealed class CorporationMarketSaleTests
             .Services.GetRequiredService<ICorporationRoles>()
             .UpdateMembers(Ceo, [new(Member, null, null, null, new((long)general, 0, (long)headquarters, 0, 0, 0, 0, 0), null, 0)]);
 
-    private static long Stock(LiveWorld live, long owner, long location, int flag)
+    private static long Stock(LiveWorld live, long owner, long location, int flag, int type = Tritanium)
     {
         using var action = live.Economy.Begin();
         var item = action
@@ -219,7 +219,7 @@ public sealed class CorporationMarketSaleTests
                     OwnerId = owner,
                     LocationId = location,
                     FlagId = flag,
-                    TypeId = Tritanium,
+                    TypeId = type,
                     Quantity = 5,
                 }
             )

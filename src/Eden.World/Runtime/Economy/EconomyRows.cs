@@ -495,7 +495,7 @@ internal sealed partial class ResidentEconomy
 internal sealed record EconomySavedPersonalOrder(
     long Id,
     long PilotId,
-    int StationId,
+    long StationId,
     int SystemId,
     int RegionId,
     int TypeId,
@@ -512,7 +512,8 @@ internal sealed record EconomySavedPersonalOrder(
     int? CorporationId,
     int MinimumVolume,
     int Range,
-    long? ClosedAt
+    long? ClosedAt,
+    int? WalletDivisionKey
 );
 
 internal sealed partial class ResidentEconomy
@@ -539,14 +540,16 @@ internal sealed partial class ResidentEconomy
                 world.Database.ExecuteSql(
                     $"""
                     INSERT INTO WorldPersonalOrder(Id,PilotId,StationId,SystemId,RegionId,TypeId,Bid,PriceCents,Remaining,
-                        Entered,Issued,Expires,Modified,DurationDays,EscrowCents,Status,CorporationId,MinimumVolume,Range,ClosedAt)
+                        Entered,Issued,Expires,Modified,DurationDays,EscrowCents,Status,CorporationId,MinimumVolume,Range,ClosedAt,
+                        WalletDivisionKey)
                     SELECT json_extract(value,'$.Id'),json_extract(value,'$.PilotId'),json_extract(value,'$.StationId'),
                         json_extract(value,'$.SystemId'),json_extract(value,'$.RegionId'),json_extract(value,'$.TypeId'),
                         json_extract(value,'$.Bid'),json_extract(value,'$.PriceCents'),json_extract(value,'$.Remaining'),
                         json_extract(value,'$.Entered'),json_extract(value,'$.Issued'),json_extract(value,'$.Expires'),
                         json_extract(value,'$.Modified'),json_extract(value,'$.DurationDays'),json_extract(value,
                         '$.EscrowCents'),json_extract(value,'$.Status'),json_extract(value,'$.CorporationId'),
-                        json_extract(value,'$.MinimumVolume'),json_extract(value,'$.Range'),json_extract(value,'$.ClosedAt')
+                        json_extract(value,'$.MinimumVolume'),json_extract(value,'$.Range'),json_extract(value,'$.ClosedAt'),
+                        json_extract(value,'$.WalletDivisionKey')
                     FROM json_each({values}) WHERE 1
                     ON CONFLICT(Id) DO UPDATE SET PilotId=excluded.PilotId,StationId=excluded.StationId,
                         SystemId=excluded.SystemId,RegionId=excluded.RegionId,TypeId=excluded.TypeId,Bid=excluded.Bid,
@@ -554,7 +557,7 @@ internal sealed partial class ResidentEconomy
                         Issued=excluded.Issued,Expires=excluded.Expires,Modified=excluded.Modified,
                         DurationDays=excluded.DurationDays,EscrowCents=excluded.EscrowCents,Status=excluded.Status,
                         CorporationId=excluded.CorporationId,MinimumVolume=excluded.MinimumVolume,Range=excluded.Range,
-                        ClosedAt=excluded.ClosedAt
+                        ClosedAt=excluded.ClosedAt,WalletDivisionKey=excluded.WalletDivisionKey
                     """
                 );
             }
@@ -606,7 +609,7 @@ internal sealed record EconomyMarketExecution(
     long Id,
     long PilotId,
     long OrderId,
-    int StationId,
+    long StationId,
     long CounterpartyId,
     int TypeId,
     bool IsBuy,
@@ -975,6 +978,7 @@ internal sealed partial class ResidentEconomy
         RegisterProbeScanning();
         RegisterHacking();
         RegisterContracts();
+        RegisterHypernet();
         RegisterCorporationMembership();
         RegisterCorporationAssets();
         RegisterInformationCycles();
@@ -994,6 +998,7 @@ internal sealed partial class ResidentEconomy
         RegisterStructureReinforcementDefaults();
         RegisterStructureCloneFees();
         RegisterStructureOfficeFees();
+        RegisterStructureMarketFees();
         RegisterUpwellOfficeInvoices();
         RegisterCapsuleerOrganizations();
         RegisterCorporationVoting();
@@ -1050,6 +1055,7 @@ internal sealed partial class ResidentEconomy
         RegisterPlexVaultHistory();
         RegisterExpertSystems();
         RegisterShipSkinLicenses();
+        RegisterLoyaltyStoreEntitlements();
         RegisterAppliedShipSkins();
         RegisterRedemption();
         RegisterSavedFittings();
@@ -1487,7 +1493,8 @@ internal sealed partial class ResidentEconomy
                         row.CorporationId,
                         row.MinimumVolume,
                         row.Range,
-                        row.ClosedAt
+                        row.ClosedAt,
+                        row.WalletDivisionKey
                     ),
                 state => new SavedPersonalOrder
                 {
@@ -1511,15 +1518,16 @@ internal sealed partial class ResidentEconomy
                     MinimumVolume = state.MinimumVolume,
                     Range = state.Range,
                     ClosedAt = state.ClosedAt,
+                    WalletDivisionKey = state.WalletDivisionKey,
                 },
                 ProjectSavedPersonalOrder,
                 "Id,PilotId,StationId,SystemId,RegionId,TypeId,Bid,PriceCents,Remaining,Entered,Issued,Expires,Modified,DurationDays,"
-                    + "EscrowCents,Status,CorporationId,MinimumVolume,Range,ClosedAt",
+                    + "EscrowCents,Status,CorporationId,MinimumVolume,Range,ClosedAt,WalletDivisionKey",
                 reader =>
                     new(
                         reader.GetInt64(1),
                         reader.GetInt64(2),
-                        reader.GetInt32(3),
+                        reader.GetInt64(3),
                         reader.GetInt32(4),
                         reader.GetInt32(5),
                         reader.GetInt32(6),
@@ -1536,7 +1544,8 @@ internal sealed partial class ResidentEconomy
                         reader.IsDBNull(17) ? null : reader.GetInt32(17),
                         reader.GetInt32(18),
                         reader.GetInt32(19),
-                        reader.IsDBNull(20) ? null : reader.GetInt64(20)
+                        reader.IsDBNull(20) ? null : reader.GetInt64(20),
+                        reader.IsDBNull(21) ? null : reader.GetInt32(21)
                     ),
                 state => new(state.Id),
                 readOnly: false,
@@ -1548,6 +1557,16 @@ internal sealed partial class ResidentEconomy
                     new("RegionId", row => row.RegionId),
                     new("TypeId", row => row.TypeId),
                     new("Status", row => row.Status),
+                    new(
+                        nameof(EconomyTransaction.UpwellRegionalOrders),
+                        row =>
+                            row.Status == PersonalOrderStatus.Open
+                            && row.StationId >= Eden.Gameplay.Structures.StructureRules.FirstStructureId
+                                ? row.RegionId
+                                : null,
+                        member: EconomyIndexMember.RowId,
+                        indexNull: false
+                    ),
                     new(
                         nameof(EconomyTransaction.RangedRegionalBids),
                         row =>
@@ -1631,7 +1650,7 @@ internal sealed partial class ResidentEconomy
                         reader.GetInt64(1),
                         reader.GetInt64(2),
                         reader.GetInt64(3),
-                        reader.GetInt32(4),
+                        reader.GetInt64(4),
                         reader.GetInt64(5),
                         reader.GetInt32(6),
                         reader.GetBoolean(7),

@@ -11,6 +11,16 @@ using Eden.Protocol.Serialization;
 
 namespace Eden.Protocol.Market;
 
+internal sealed record MarketBrokerQuoteError(decimal ActualRate, decimal ExpectedRate) : BlueModel
+{
+    public override object ToBlue() =>
+        new Dictionary<string, object?>
+        {
+            ["actualBrokerFeePerc"] = (double)(ActualRate * 100),
+            ["expectedBrokerFeePercentage"] = (double)ExpectedRate,
+        };
+}
+
 internal sealed record WalletJournalFilter(int? Year, int? Month)
 {
     public HistoryPeriod Period(DateTime utcNow)
@@ -30,9 +40,9 @@ internal sealed record WalletJournalFilter(int? Year, int? Month)
     }
 }
 
-internal sealed record MarketOrderRow(MarketOrder Order, int? Duration = null) : BlueModel
+internal sealed record MarketOrderRow(MarketOrder Order, int? Duration = null, bool CorporationOwner = false) : BlueModel
 {
-    public override object ToBlue() => MarketWire.Row(Order, Duration);
+    public override object ToBlue() => CorporationOwner ? MarketWire.CorporationRow(Order) : MarketWire.Row(Order, Duration);
 }
 
 internal sealed record MarketBestAsks : BlueModel
@@ -68,6 +78,11 @@ internal sealed record MarketBestAsks : BlueModel
 internal sealed record MarketOrderRows(IReadOnlyList<MarketOrder> Orders) : BlueModel
 {
     public override object ToBlue() => MarketWire.Rows(Orders);
+}
+
+internal sealed record CorporationMarketOrderRows(IReadOnlyList<MarketOrder> Orders) : BlueModel
+{
+    public override object ToBlue() => MarketWire.CorporationRows(Orders);
 }
 
 internal sealed record PersonalMarketHistoryRows(IReadOnlyList<PersonalMarketHistoryEntry> Orders) : BlueModel

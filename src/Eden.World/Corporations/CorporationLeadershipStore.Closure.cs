@@ -63,6 +63,7 @@ internal sealed partial class CorporationLeadershipStore
             CorporationMembershipStore.Move(world, member, destination, now);
         }
         MilitiaOrganizationStore.OrganizationClosed(world, corporation.Id);
+        market.CancelPlayerCorporationOrders(world, catalog, corporation.Id, now);
         corporation.ClosedAt = now;
         corporation.DetailsJson = JsonSerializer.Serialize(after);
         world.SaveChanges();

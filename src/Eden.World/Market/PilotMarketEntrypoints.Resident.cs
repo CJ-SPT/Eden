@@ -7,6 +7,7 @@ using Eden.Data.World.Market;
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Market;
+using Eden.Gameplay.Structures;
 using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
 using Eden.World.Characters;
@@ -29,28 +30,57 @@ internal sealed partial class PilotMarketStore
     private MarketResult ResidentBuy(
         Eden.World.Runtime.LiveWorld live,
         long pilotId,
-        int stationId,
+        long stationId,
         IReadOnlyList<MarketPurchase> items,
         int days,
         int minimumVolume,
-        int range
+        int range,
+        decimal? expectedBrokerRate
     )
     {
         Expire();
         using var world = live.Economy.Begin();
         using CatalogDbContext catalog = new(database.CatalogPath);
-        var result = ExecuteBuy(world, catalog, pilotId, stationId, items, days, minimumVolume: minimumVolume, range: range);
+        var result = ExecuteBuyCore(
+            world,
+            catalog,
+            pilotId,
+            stationId,
+            items,
+            days,
+            corporationId: null,
+            placedOrders: null,
+            fundedRefit: false,
+            minimumVolume,
+            range,
+            expectedBrokerRate: expectedBrokerRate
+        );
         world.Commit();
         signal.Changed();
         return result;
     }
 
-    private MarketResult ResidentSell(Eden.World.Runtime.LiveWorld live, long pilotId, IReadOnlyList<MarketSale> items, int days)
+    private MarketResult ResidentSell(
+        Eden.World.Runtime.LiveWorld live,
+        long pilotId,
+        IReadOnlyList<MarketSale> items,
+        int days,
+        decimal? expectedBrokerRate
+    )
     {
         Expire();
         using var world = live.Economy.Begin();
         using CatalogDbContext catalog = new(database.CatalogPath);
-        var result = ExecuteSell(world, catalog, pilotId, items, days);
+        var result = ExecuteSellCore(
+            world,
+            catalog,
+            pilotId,
+            items,
+            days,
+            skipUnmatched: false,
+            corporationAccount: null,
+            expectedBrokerRate
+        );
         world.Commit();
         signal.Changed();
         return result;
@@ -81,21 +111,24 @@ internal sealed partial class PilotMarketStore
         {
             throw new InvalidDataException("Wait five minutes before modifying this order.");
         }
-        var station = Station(catalog, order.StationId);
+        var station = TradeVenue(world, catalog, pilotId, order.StationId);
         RequireRemoteTradeRange(world, catalog, Pilot(world, pilotId), station, MarketSkill.Daytrading, now);
         Seed(world, catalog, station, order.TypeId);
-        Payment(
+        int brokerLevel = PilotSkillReader.Level(world, catalog, pilotId, (int)MarketSkill.AdvancedBrokerRelations);
+        ChargeBrokerFee(
             world,
             order,
-            WalletEntryType.BrokersFee,
-            -PersonalMarketRules.RelistFee(
+            station,
+            PersonalMarketRules.RelistFee(
                 order.PriceCents,
                 request.PriceCents,
                 order.Remaining,
                 BrokerRate(world, catalog, pilotId, station),
-                PilotSkillReader.Level(world, catalog, pilotId, (int)MarketSkill.AdvancedBrokerRelations)
+                brokerLevel
             ),
-            station.OwnerId
+            station.IsStructure
+                ? PersonalMarketRules.StructureSurcharge(request.PriceCents, order.Remaining, order.PriceCents, brokerLevel)
+                : 0
         );
         if (order.Bid)
         {
@@ -108,13 +141,13 @@ internal sealed partial class PilotMarketStore
         // Reset price/time priority but preserve the original expiration deadline.
         // Issued remains the original client expiration anchor; Modified owns matching priority.
         List<InventoryChange> changes = [];
-        if (!order.Bid)
+        if (!order.Bid && !station.IsStructure)
         {
             // Previously resting listings retain price/time priority over this modification.
             SettleRestingSales(
                 world,
                 catalog,
-                order.StationId,
+                station.NpcStation!.Id,
                 order.TypeId,
                 PersonalMarketRules.MaintenanceBatch,
                 order.Id,
@@ -134,7 +167,7 @@ internal sealed partial class PilotMarketStore
         Expire();
         using var world = live.Economy.Begin();
         using CatalogDbContext catalog = new(database.CatalogPath);
-        var order = OwnedOrder(world, pilotId, orderId);
+        var order = OwnedOrder(world, pilotId, orderId, requireWithdrawal: false);
         if (order.RegionId != regionId)
         {
             throw new InvalidDataException("Choose the order's region.");
@@ -173,7 +206,12 @@ internal sealed partial class PilotMarketStore
             return new WorldEconomySettings(settings.TestingMarket, settings.TestingGrants, settings.InstitutionalStock);
         });
 
-    private static long ResidentObserve(LiveWorld live, long pilotId) => live.Economy.Inspect(world => world.MarketHead(pilotId));
+    private static long ResidentObserve(LiveWorld live, long pilotId) =>
+        live.Economy.Inspect(world =>
+            CorporationMarketViewer(world, pilotId) is { } corporation
+                ? Math.Max(world.MarketHead(pilotId), world.MarketHead(ResidentEconomy.CorporationMarketFeed(corporation.Id)))
+                : world.MarketHead(pilotId)
+        );
 
     private static IReadOnlyList<PersonalMarketChange> ResidentChanges(LiveWorld live, long pilotId, long after)
     {
@@ -182,16 +220,29 @@ internal sealed partial class PilotMarketStore
             return [];
         }
         return live.Economy.Inspect<IReadOnlyList<PersonalMarketChange>>(world =>
-            after >= world.MarketHead(pilotId)
-                ? []
-                : world
-                    .Filter<SavedMarketChange>(c => c.PilotId == pilotId && c.Id > after)
-                    .OrderBy(c => c.Id)
-                    .Take(PersonalMarketRules.ChangeBatch)
-                    .AsEnumerable()
-                    .Select(c => JsonSerializer.Deserialize<PersonalMarketChange>(c.Payload)! with { Id = c.Id })
-                    .ToArray()
-        );
+        {
+            IEnumerable<SavedMarketChange> rows = Read(pilotId);
+            if (CorporationMarketViewer(world, pilotId) is { } corporation)
+            {
+                rows = rows.Concat(Read(ResidentEconomy.CorporationMarketFeed(corporation.Id))).OrderBy(change => change.Id);
+            }
+            return rows.Take(PersonalMarketRules.ChangeBatch)
+                .Select(change =>
+                {
+                    var payload = JsonSerializer.Deserialize<PersonalMarketChange>(change.Payload)!;
+                    var inventory = change.PilotId == pilotId || payload.Order.IssuerId == pilotId ? payload.Inventory : [];
+                    return payload with { Id = change.Id, Inventory = inventory };
+                })
+                .ToArray();
+
+            IEnumerable<SavedMarketChange> Read(long feed) =>
+                after >= world.MarketHead(feed)
+                    ? []
+                    : world
+                        .Filter<SavedMarketChange>(change => change.PilotId == feed && change.Id > after)
+                        .OrderBy(change => change.Id)
+                        .Take(PersonalMarketRules.ChangeBatch);
+        });
     }
 
     private MarketEscrow ResidentEscrow(Eden.World.Runtime.LiveWorld live, long pilotId)
@@ -324,7 +375,12 @@ internal sealed partial class PilotMarketStore
         var personal = world
             .Set<SavedPersonalOrder>()
             .AsNoTracking()
-            .Where(o => o.RegionId == region && o.Status == PersonalOrderStatus.Open && o.Expires > Now);
+            .Where(o =>
+                o.RegionId == region
+                && o.Status == PersonalOrderStatus.Open
+                && o.Expires > Now
+                && o.StationId < StructureRules.FirstStructureId
+            );
         if (typeId.HasValue)
         {
             personal = personal.Where(o => o.TypeId == typeId.Value);
@@ -431,8 +487,11 @@ internal sealed partial class PilotMarketStore
         var executions = trades.Where(t => orders.Find(t.OrderId)?.RegionId == region);
         // Personal fills have two wallet entries, but only the seller contributes
         // regional price/volume. NPC executions already contain just one side.
+        var personalOrders = world.Set<SavedPersonalOrder>();
         var personalFills = trades.Where(t =>
-            t.OrderId > PersonalMarketRules.FirstOrderId && !t.IsBuy && catalog.FindStation(t.StationId)?.RegionId == region
+            t.OrderId > PersonalMarketRules.FirstOrderId
+            && !t.IsBuy
+            && (personalOrders.Find(t.OrderId)?.RegionId ?? VenueRegion(world, catalog, t.StationId)) == region
         );
         var local = executions
             .AsEnumerable()
@@ -492,7 +551,7 @@ internal sealed partial class PilotMarketStore
         int settlementLimit = Math.Min(limit, DemandSettlementsPerTurn);
         // Cheaper asks at the same location take priority, including sellers beyond this page of IDs.
         // Only those sellers can receive a payment. Importing unrelated combat here made a poll grow with every bot system.
-        var locations = page.Select(o => new DemandLocation(o.StationId, o.TypeId)).Distinct().Take(DemandLocationsPerTurn);
+        var locations = page.Select(o => new DemandLocation(checked((int)o.StationId), o.TypeId)).Distinct().Take(DemandLocationsPerTurn);
         var sellers = locations.SelectMany(location => live.Economy.DemandSellers(location.StationId, location.TypeId, now));
         using var world = live.Economy.Begin(new(pilots: sellers));
         using CatalogDbContext catalog = new(database.CatalogPath);
@@ -501,7 +560,7 @@ internal sealed partial class PilotMarketStore
         RegionalMarketStore regional = new(activity);
         foreach (var entry in page)
         {
-            if (attempted.Add(new(entry.StationId, entry.TypeId)))
+            if (attempted.Add(new(checked((int)entry.StationId), entry.TypeId)))
             {
                 if (
                     attempted.Count > DemandLocationsPerTurn
@@ -529,7 +588,7 @@ internal sealed partial class PilotMarketStore
             var demand = live
                 .Economy.OpenSellOrdersAfter(0, now)
                 .Where(o => world.PersonalOrderStillOpen(o.Id))
-                .Select(o => new NpcMarketAssortment(o.StationId, o.TypeId, true, NpcMarketKind.Regional, 0))
+                .Select(o => new NpcMarketAssortment(checked((int)o.StationId), o.TypeId, true, NpcMarketKind.Regional, 0))
                 .ToHashSet();
             if (demand.Count > 0)
             {

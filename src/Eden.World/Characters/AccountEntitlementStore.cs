@@ -4,6 +4,7 @@ using Eden.Data.World.Redemption;
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Market;
 using Eden.Gameplay.Redemption;
 using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
@@ -25,6 +26,8 @@ internal sealed class AccountEntitlementStore(WorldDatabase database, TimeProvid
         new(9200001, EntitlementProduct.Omega30Days, 500),
         new(9200002, EntitlementProduct.MultipleCharacterTrainingCertificate, 485),
         new(9200003, EntitlementProduct.CharacterResculptCertificate, 100),
+        // Build 3662168 derives the value of one HyperCore from one tenth of one PLEX.
+        new(9200004, EntitlementProduct.HyperCorePack, 1, 10),
     ]);
 
     private const int DaysPerOmegaTerm = 30;
@@ -93,6 +96,17 @@ internal sealed class AccountEntitlementStore(WorldDatabase database, TimeProvid
                     quantity,
                     now,
                     "Pilot's Body Resculpt Certificate"
+                );
+                break;
+            case EntitlementProduct.HyperCorePack:
+                IssueCertificate(
+                    world,
+                    accountId,
+                    purchase,
+                    HypernetRules.CoreTypeId,
+                    offer.ProductQuantity * quantity,
+                    now,
+                    "HyperCore Pack"
                 );
                 break;
         }

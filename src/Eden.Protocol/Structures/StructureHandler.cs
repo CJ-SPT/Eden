@@ -22,6 +22,7 @@ internal sealed class StructureHandler(
     ICorporationWars wars,
     IUpwellCloneFees cloneFees,
     IUpwellOfficeFees officeFees,
+    IUpwellMarketFees marketFees,
     ICapitalNavigation? capitalNavigation = null
 ) : ISelectedPilotCallHandler
 {
@@ -202,11 +203,23 @@ internal sealed class StructureHandler(
                     }
                     long? cloneFee = s.Services.Any(StructureServicesReply.IsCloneBayService) ? cloneFees.Quote(pilot, id) : null;
                     long? officeFee = s.Services.Contains(StructureService.Offices) ? officeFees.Quote(pilot, id) : null;
-                    return new StructureServicesReply(s.Services, cloneFee, officeFee);
+                    return new StructureServicesReply(s.Services, cloneFee, officeFee, marketFees.Quote(pilot, id));
                 }
                 if (args is [long settingStructure, long requested] && Enum.IsDefined(typeof(StructureService), checked((int)requested)))
                 {
                     var requestedService = (StructureService)requested;
+                    if (requestedService == StructureService.Market)
+                    {
+                        decimal? rate = marketFees.Quote(pilot, settingStructure);
+                        return method switch
+                        {
+                            "CharacterGetService" => rate.HasValue ? (double)(rate.Value * 100) : PilotCallResult.None,
+                            "CharacterCheckService" => rate.HasValue
+                                ? PilotCallResult.None
+                                : new PilotCallResult.Failure("The structure market is offline or access is denied."),
+                            _ => PilotCallResult.Unsupported,
+                        };
+                    }
                     bool office = requestedService == StructureService.Offices;
                     bool priced = office || StructureServicesReply.IsCloneBayService(requestedService);
                     long? fee =
@@ -274,10 +287,12 @@ internal sealed class StructureHandler(
                 pilot,
                 list.Where(structure => structure.Services.Contains(StructureService.Offices)).Select(structure => structure.Id).ToArray()
             );
+            var rates = marketFees.Quotes(pilot, list.Where(s => s.Services.Contains(StructureService.Market)).Select(s => s.Id).ToArray());
             var entries = list.Select(s => new StructureInfoReply(s, structures.HasService(pilot, s.Id, StructureService.Docking))
                 {
                     CloneFeeCents = fees.TryGetValue(s.Id, out long fee) ? fee : null,
                     OfficeFeeCents = rents.TryGetValue(s.Id, out long rent) ? rent : null,
+                    MarketRate = rates.TryGetValue(s.Id, out decimal rate) ? rate : null,
                     WarIds = warIds.GetValueOrDefault(s.Id) ?? [],
                 })
                 .ToArray();
@@ -305,10 +320,15 @@ internal sealed class StructureHandler(
             switch (method, args)
             {
                 case ("GetProfileSettings", [long profile]):
-                    return new StructureFeeSettings(officeFees.Read(pilot, profile), cloneFees.Read(pilot, profile));
+                    return new StructureFeeSettings(
+                        officeFees.Read(pilot, profile),
+                        cloneFees.Read(pilot, profile),
+                        marketFees.Read(pilot, profile)
+                    );
                 case ("SaveProfileSettings", [long profile, List<object?> rows]):
                     List<UpwellOfficeFee> offices = [];
                     List<UpwellCloneFee> clones = [];
+                    List<UpwellMarketFee> markets = [];
                     foreach (var row in rows)
                     {
                         switch (BlueRead.Tuple(row, 3))
@@ -319,17 +339,31 @@ internal sealed class StructureHandler(
                             case [(long)StructureSetting.CloneBayTax, var isk, long group]:
                                 clones.Add(new(group, FeeIsk(isk, IUpwellCloneFees.MaximumIsk, "clone bay")));
                                 break;
+                            case [(long)StructureSetting.MarketTax, var percent, long group]:
+                                double rate = BlueRead.Number(percent);
+                                if (!double.IsFinite(rate) || rate is < 0 or > 11.5)
+                                {
+                                    throw new InvalidDataException("Choose a market broker rate between 0% and 11.5%.");
+                                }
+                                markets.Add(new(group, checked((long)Math.Round(rate * IUpwellMarketFees.BasisPointsPerPercent))));
+                                break;
                             default:
-                                throw new InvalidDataException("Supply office or clone bay fees as (setting, ISK, access group).");
+                                throw new InvalidDataException("Supply profile fees as (setting, fee, access group).");
                         }
                     }
-                    if (offices.Count == 0 && clones.Count != 0)
+                    if (offices.Count == 0 && clones.Count != 0 && markets.Count == 0)
                     {
                         cloneFees.Save(pilot, profile, clones);
                     }
                     else
                     {
-                        officeFees.Save(pilot, profile, offices, clones.Count != 0 || rows.Count == 0 ? clones : null);
+                        officeFees.Save(
+                            pilot,
+                            profile,
+                            offices.Count != 0 || rows.Count == 0 ? offices : null,
+                            clones.Count != 0 || rows.Count == 0 ? clones : null,
+                            markets.Count != 0 || rows.Count == 0 ? markets : null
+                        );
                     }
                     context.Notifications.Add(new StructureProfileSettingsChanged(profile));
                     return PilotCallResult.None;
@@ -440,7 +474,11 @@ internal sealed class StructureHandler(
     }
 }
 
-internal sealed record StructureFeeSettings(IReadOnlyList<UpwellOfficeFee> Offices, IReadOnlyList<UpwellCloneFee> Clones) : BlueModel
+internal sealed record StructureFeeSettings(
+    IReadOnlyList<UpwellOfficeFee> Offices,
+    IReadOnlyList<UpwellCloneFee> Clones,
+    IReadOnlyList<UpwellMarketFee> Markets
+) : BlueModel
 {
     public override object ToBlue()
     {
@@ -457,14 +495,25 @@ internal sealed record StructureFeeSettings(IReadOnlyList<UpwellOfficeFee> Offic
                 .Select(fee => (object?)new StructureFeeRow(fee.GroupId, fee.Isk))
                 .ToList();
         }
+        if (Markets.Count != 0)
+        {
+            settings[(long)StructureSetting.MarketTax] = Markets
+                .Select(fee =>
+                    (object?)new StructureFeeRow(fee.GroupId, Percent: (double)fee.BasisPoints / IUpwellMarketFees.BasisPointsPerPercent)
+                )
+                .ToList();
+        }
         return settings;
     }
 }
 
-internal sealed record StructureFeeRow(long GroupId, long Isk) : BlueModel
+internal sealed record StructureFeeRow(long GroupId, long Isk = 0, double? Percent = null) : BlueModel
 {
     public override object ToBlue() =>
-        new BlueInstance("util.KeyVal", new Dictionary<string, object?> { ["groupID"] = GroupId, ["value"] = Isk });
+        new BlueInstance(
+            "util.KeyVal",
+            new Dictionary<string, object?> { ["groupID"] = GroupId, ["value"] = Percent is double percent ? (object)percent : Isk }
+        );
 }
 
 internal sealed record StructureProfileSettingsChanged(long ProfileId) : PilotNotification("OnProfileSettingsChange")

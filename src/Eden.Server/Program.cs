@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using Eden.Gameplay.Market;
 using Eden.Gameplay.Redemption;
 using Eden.Infrastructure.Diagnostics;
 using Eden.Protocol.Gateway;
@@ -186,8 +187,9 @@ internal static class Program
             );
         WorldDatabase database = new(worldPath);
         string? redeemPath = Value("--grant-redeem");
+        string? analysisKreditPath = Value("--grant-analysis-kredits");
         string? accountName = Value("--set-account-password");
-        bool online = preparationRoot is null && redeemPath is null && accountName is null;
+        bool online = preparationRoot is null && redeemPath is null && accountName is null && analysisKreditPath is null;
         WorldWipeRequest worldWipe = new(worldPath);
         await ServerLifetime.RunAsync(async startup =>
         {
@@ -274,6 +276,16 @@ internal static class Program
                     ServerLog.Console.Information($"Loading saved world from {worldPath}...");
                 }
                 WorldInitialization.Initialize(database, setup: approval);
+                if (analysisKreditPath is not null)
+                {
+                    var grant =
+                        JsonSerializer.Deserialize<AnalysisKreditGrant>(File.ReadAllText(analysisKreditPath))
+                        ?? throw new InvalidDataException("The Analysis Kredit grant file is empty.");
+                    using var maintenance = ServerServices.Build(database, options: options, liveWorld: false);
+                    long balance = maintenance.GetRequiredService<IAnalysisKreditWallet>().Grant(grant.PilotId, grant.Amount);
+                    Console.WriteLine($"Pilot {grant.PilotId} now has {balance} Analysis Kredits.");
+                    return;
+                }
                 if (online)
                 {
                     using var populationPhase = Eden.Infrastructure.Diagnostics.SessionPerformance.Phase("startup.capsuleerPopulation");
@@ -611,3 +623,5 @@ internal static class Program
         }
     }
 }
+
+internal sealed record AnalysisKreditGrant(long PilotId, long Amount);

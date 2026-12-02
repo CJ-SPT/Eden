@@ -10,7 +10,13 @@ public interface IUpwellOfficeFees
     const long MaximumIsk = 1_000_000_000;
 
     IReadOnlyList<UpwellOfficeFee> Read(long pilotId, long profileId);
-    void Save(long pilotId, long profileId, IReadOnlyList<UpwellOfficeFee> fees, IReadOnlyList<UpwellCloneFee>? cloneFees = null);
+    void Save(
+        long pilotId,
+        long profileId,
+        IReadOnlyList<UpwellOfficeFee>? fees,
+        IReadOnlyList<UpwellCloneFee>? cloneFees = null,
+        IReadOnlyList<UpwellMarketFee>? marketFees = null
+    );
     long? Quote(long pilotId, long structureId);
     IReadOnlyDictionary<long, long> Quotes(long pilotId, IReadOnlyList<long> structureIds);
 }

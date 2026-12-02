@@ -7,7 +7,7 @@ using Eden.World.Runtime.Combat;
 
 namespace Eden.World.Runtime;
 
-internal readonly record struct MarketLocation(int Station, int System, int Region, bool Bid, int TypeId);
+internal readonly record struct MarketLocation(long Station, int System, int Region, bool Bid, int TypeId);
 
 internal sealed partial class LiveWorld
 {
@@ -173,7 +173,7 @@ internal sealed partial class LiveWorld
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
-                locations.Add(new(reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(2), reader.GetBoolean(3), reader.GetInt32(4)));
+                locations.Add(new(reader.GetInt64(0), reader.GetInt32(1), reader.GetInt32(2), reader.GetBoolean(3), reader.GetInt32(4)));
             }
         }
         finally

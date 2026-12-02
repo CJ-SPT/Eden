@@ -207,7 +207,10 @@ internal sealed partial class LiveWorld : IDisposable
         {
             foreach (var location in marketLocations)
             {
-                InstitutionalSupply.Remove(location.Station);
+                if (location.Station <= int.MaxValue)
+                {
+                    InstitutionalSupply.Remove((int)location.Station);
+                }
             }
         }
         if (

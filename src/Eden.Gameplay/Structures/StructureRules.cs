@@ -68,6 +68,7 @@ public static class StructureRules
                 or StructureService.Repair
                 or StructureService.Insurance
                 or StructureService.Reprocessing
+                or StructureService.Market
                 or StructureService.Industry
                 or StructureService.Manufacturing
                 or StructureService.BasicManufacturing

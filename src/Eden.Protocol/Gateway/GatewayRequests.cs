@@ -7,6 +7,7 @@ using Eden.Gameplay.Docking;
 using Eden.Gameplay.FactionWarfare;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Maps;
+using Eden.Gameplay.Market;
 using Eden.Gameplay.Skills;
 using Eden.Infrastructure.Registration;
 using Google.Protobuf;
@@ -31,7 +32,8 @@ public sealed class GatewayRequests(
     IPlexVault? plexVault = null,
     ICorporationAdministration? corporationAdministration = null,
     ICorporationGoals? corporationGoals = null,
-    IAccountEntitlements? accountEntitlements = null
+    IAccountEntitlements? accountEntitlements = null,
+    IShipEmblemLicenses? shipEmblems = null
 )
 {
     internal const int PendingNoticeCapacity = 32;
@@ -115,7 +117,7 @@ public sealed class GatewayRequests(
             ?? EmptyLoginReadRequests.Read(type, payload)
             ?? CharacterTitleRequests.Read(type, payload, request.AuthoritativeContext)
             ?? shipSkins?.Read(type, payload, request.AuthoritativeContext, authenticatedAccount)
-            ?? ShipLogoEntitlementRequests.Read(type, payload, request.AuthoritativeContext, authenticatedAccount)
+            ?? ShipLogoEntitlementRequests.Read(type, payload, request.AuthoritativeContext, authenticatedAccount, shipEmblems)
             ?? (
                 corporationGoals is null
                     ? null
@@ -203,6 +205,21 @@ public sealed class GatewayRequests(
     }
 
     public IReadOnlyList<Notice> SovereigntyNotices(long accountId) => sovereigntyUpdates?.Notices(accountId) ?? [];
+
+    internal void ShipEmblemGranted(long accountId, long pilotId, ShipEmblemLicense emblem) =>
+        QueuePendingNotices(
+            accountId,
+            [
+                new()
+                {
+                    Dispatched = Timestamp.FromDateTimeOffset(clock.GetUtcNow()),
+                    Uuid = ByteString.CopyFrom(Guid.NewGuid().ToByteArray(bigEndian: true)),
+                    InternalOrigin = "eden",
+                    TargetGroup = new() { Character = checked((uint)pilotId) },
+                    Payload = Any.Pack(ShipLogoEntitlementRequests.Granted(pilotId, emblem)),
+                },
+            ]
+        );
 
     public IReadOnlyList<Notice> DrainPendingNotices(long accountId)
     {

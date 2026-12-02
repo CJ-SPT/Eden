@@ -22,11 +22,20 @@ internal sealed class UpwellOfficeFees(WorldDatabase database, TimeProvider cloc
                     .ToArray()
         );
 
-    public void Save(long pilotId, long profileId, IReadOnlyList<UpwellOfficeFee> fees, IReadOnlyList<UpwellCloneFee>? cloneFees = null)
+    public void Save(
+        long pilotId,
+        long profileId,
+        IReadOnlyList<UpwellOfficeFee>? fees,
+        IReadOnlyList<UpwellCloneFee>? cloneFees = null,
+        IReadOnlyList<UpwellMarketFee>? marketFees = null
+    )
     {
         if (
-            fees.Any(fee => fee.GroupId < 0 || fee.Isk is < 0 or > IUpwellOfficeFees.MaximumIsk)
-            || fees.DistinctBy(fee => fee.GroupId).Count() != fees.Count
+            fees is not null
+            && (
+                fees.Any(fee => fee.GroupId < 0 || fee.Isk is < 0 or > IUpwellOfficeFees.MaximumIsk)
+                || fees.DistinctBy(fee => fee.GroupId).Count() != fees.Count
+            )
         )
         {
             throw new InvalidDataException("Choose a valid office fee for each access list.");
@@ -34,8 +43,8 @@ internal sealed class UpwellOfficeFees(WorldDatabase database, TimeProvider cloc
         var live = LiveWorld.Find(database.Path) ?? throw new InvalidDataException("Structure office fees require the resident world.");
         using var world = live.Economy.Begin(new(pilots: [pilotId]));
         int corporation = StructureProfileFees.ManagedProfile(world, pilotId, profileId);
-        var saved = Fees(world, corporation).ToDictionary(row => row.GroupId);
-        foreach (var fee in fees)
+        var saved = (fees is null ? [] : Fees(world, corporation)).ToDictionary(row => row.GroupId);
+        foreach (var fee in fees ?? [])
         {
             if (fee.GroupId != 0 && world.Set<SavedAccessGroup>().Find(fee.GroupId) is null)
             {
@@ -61,6 +70,10 @@ internal sealed class UpwellOfficeFees(WorldDatabase database, TimeProvider cloc
         if (cloneFees is not null)
         {
             StructureCloneFees.Save(world, corporation, cloneFees);
+        }
+        if (marketFees is not null)
+        {
+            UpwellMarketFees.Save(world, corporation, marketFees);
         }
         world.Commit();
     }

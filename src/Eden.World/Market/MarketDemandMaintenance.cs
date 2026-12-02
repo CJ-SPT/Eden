@@ -111,10 +111,12 @@ internal sealed partial class PilotMarketStore
         long cursor = signal.DemandCursor;
         var open = world
             .Set<SavedPersonalOrder>()
-            .Where(o => !o.Bid && o.Status == PersonalOrderStatus.Open && o.Expires > now && o.Remaining > 0);
+            .Where(o =>
+                o.StationId <= int.MaxValue && !o.Bid && o.Status == PersonalOrderStatus.Open && o.Expires > now && o.Remaining > 0
+            );
         var page = open.Where(o => o.Id > cursor).OrderBy(o => o.Id).Take(limit).ToArray();
         int settled = 0;
-        foreach (var location in page.Select(o => new DemandLocation(o.StationId, o.TypeId)).Distinct())
+        foreach (var location in page.Select(o => new DemandLocation(checked((int)o.StationId), o.TypeId)).Distinct())
         {
             Seed(world, catalog, Station(catalog, location.StationId), location.TypeId);
             settled += SettleRestingSales(world, catalog, location.StationId, location.TypeId, limit - settled);

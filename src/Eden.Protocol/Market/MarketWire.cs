@@ -1,3 +1,4 @@
+using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Market;
 using Eden.Protocol.Serialization;
 
@@ -32,6 +33,11 @@ internal static class MarketWire
         ("lastStateChange", BlueColumnType.Int64),
     ]);
 
+    private static readonly BlueConstructor s_corporationOrderDescriptor = BlueRows.Descriptor([
+        .. s_columns,
+        ("keyID", BlueColumnType.Int32),
+    ]);
+
     private enum HistoryState
     {
         // Build 3662168 marketHistory distinguishes completion by zero remaining volume.
@@ -44,11 +50,11 @@ internal static class MarketWire
     internal static BlueConstructor Row(MarketOrder order, int? duration = null) =>
         new("blue.DBRow", [BlueRows.Descriptor(s_columns), OrderValues(order, duration)]);
 
-    private static object?[] OrderValues(MarketOrder order, int? duration = null) =>
+    private static object?[] OrderValues(MarketOrder order, int? duration = null, bool showIssuer = false) =>
         [
             order.Id,
             order.TypeId,
-            order.OwnerId,
+            showIssuer ? order.IssuerId ?? order.OwnerId : order.OwnerId,
             order.RegionId,
             order.StationId,
             order.SystemId,
@@ -68,6 +74,21 @@ internal static class MarketWire
     internal static BlueConstructor Rows(IEnumerable<MarketOrder> orders) =>
         new("carbon.common.script.sys.crowset.CRowset", [BlueRows.Descriptor(s_columns), orders.Select(o => (object?)Row(o)).ToList()]);
 
+    internal static BlueConstructor CorporationRows(IEnumerable<MarketOrder> orders) =>
+        new(
+            "carbon.common.script.sys.crowset.CRowset",
+            [s_corporationOrderDescriptor, orders.Select(order => (object?)CorporationRow(order)).ToList()]
+        );
+
+    internal static BlueConstructor CorporationRow(MarketOrder order) =>
+        new(
+            "blue.DBRow",
+            [
+                s_corporationOrderDescriptor,
+                (object?[])[.. OrderValues(order, showIssuer: true), order.WalletDivisionKey ?? CorporationWalletRules.MasterKey],
+            ]
+        );
+
     internal static BlueConstructor OrderHistory(IReadOnlyList<PersonalMarketHistoryEntry> orders) =>
         new(
             "carbon.common.script.sys.crowset.CRowset",
@@ -82,7 +103,7 @@ internal static class MarketWire
             PersonalOrderStatus.Cancelled => HistoryState.Cancelled,
             _ => throw new InvalidDataException("Expected a closed market order."),
         };
-        object?[] values = [.. OrderValues(entry.Order), (int)state, entry.ClosedAt];
+        object?[] values = [.. OrderValues(entry.Order, showIssuer: true), (int)state, entry.ClosedAt];
         return new("blue.DBRow", [s_orderHistoryDescriptor, values]);
     }
 

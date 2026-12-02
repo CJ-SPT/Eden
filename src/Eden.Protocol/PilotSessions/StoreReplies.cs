@@ -1,4 +1,5 @@
 using Eden.Gameplay.Characters;
+using Eden.Gameplay.Market;
 using Eden.Protocol.Serialization;
 
 namespace Eden.Protocol.PilotSessions;
@@ -72,12 +73,24 @@ internal sealed record StoreOfferDisplay(
         "res:/UI/Texture/Icons/character_resculpt.png"
     );
 
+    private static readonly StoreOfferDisplay HyperCore = new(
+        9100004,
+        HypernetRules.CoreTypeId,
+        NativeStore.AccountServicesCategory,
+        "hypercore_pack",
+        "hypercore-pack",
+        "HyperCore Pack",
+        "Redeem ten HyperCores to create HyperNet Relay offers.",
+        "res:/UI/Texture/WindowIcons/hypernet.png"
+    );
+
     internal static StoreOfferDisplay For(EntitlementProduct product) =>
         product switch
         {
             EntitlementProduct.Omega30Days => Omega,
             EntitlementProduct.MultipleCharacterTrainingCertificate => Training,
             EntitlementProduct.CharacterResculptCertificate => Resculpt,
+            EntitlementProduct.HyperCorePack => HyperCore,
             _ => throw new ArgumentOutOfRangeException(nameof(product)),
         };
 }
@@ -108,7 +121,7 @@ internal sealed record StoreOfferReply(EntitlementOffer Offer, StoreOfferDisplay
                 {
                     ["id"] = Display.ProductId,
                     ["typeId"] = Display.TypeId,
-                    ["quantity"] = 1,
+                    ["quantity"] = Offer.ProductQuantity,
                     ["productName"] = Display.Name,
                     ["imageUrl"] = Display.ImageUrl,
                 },

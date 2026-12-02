@@ -11,10 +11,26 @@ public sealed record LoyaltyOffer(
     int Quantity,
     long LpCost,
     long IskCents,
-    IReadOnlyList<LoyaltyRequiredItem> RequiredItems
+    IReadOnlyList<LoyaltyRequiredItem> RequiredItems,
+    int AnalysisKredits = 0
 );
 
-public sealed record LoyaltyPurchaseCost(long Points, long IskCents, int Quantity, IReadOnlyList<LoyaltyRequiredItem> RequiredItems);
+public sealed record LoyaltyPurchaseCost(
+    long Points,
+    long IskCents,
+    int Quantity,
+    IReadOnlyList<LoyaltyRequiredItem> RequiredItems,
+    long AnalysisKredits = 0
+);
+
+// Build 3662168 client/shipcosmeticlicenses values.
+public enum ShipEmblemKind
+{
+    Corporation = 1,
+    Alliance = 2,
+}
+
+public sealed record ShipEmblemLicense(int HullTypeId, ShipEmblemKind Kind);
 
 public sealed record LoyaltyPurchase(
     long PointsBefore,
@@ -22,7 +38,9 @@ public sealed record LoyaltyPurchase(
     long BalanceCents,
     IReadOnlyList<InventoryChange> Changes,
     int? CorporationId = null,
-    int? WalletKey = null
+    int? WalletKey = null,
+    bool SpentAnalysisKredits = false,
+    ShipEmblemLicense? Emblem = null
 );
 
 public sealed record LoyaltyExchange(long SourceBefore, long SourceAfter, long DestinationBefore, long DestinationAfter);
@@ -33,6 +51,17 @@ public interface IPilotLoyaltyStore
     IReadOnlyList<LoyaltyOffer> Offers(long pilotId, int corporationId);
     LoyaltyPurchase Purchase(long pilotId, int corporationId, int offerId, int count, bool corporate = false);
     LoyaltyExchange ExchangeConcord(long pilotId, int corporationId, long points);
+}
+
+public interface IAnalysisKreditWallet
+{
+    long Balance(long pilotId);
+    long Grant(long pilotId, long amount);
+}
+
+public interface IShipEmblemLicenses
+{
+    IReadOnlyList<ShipEmblemLicense>? ReadOwned(long accountId, long pilotId);
 }
 
 public static class LoyaltyStoreRules
@@ -69,6 +98,7 @@ public static class LoyaltyStoreRules
             || offer.Quantity <= 0
             || offer.LpCost < 0
             || offer.IskCents < 0
+            || offer.AnalysisKredits < 0
             || offer.RequiredItems.Any(item => item.TypeId <= 0 || item.Quantity <= 0)
             || offer.RequiredItems.Select(item => item.TypeId).Distinct().Count() != offer.RequiredItems.Count
         )
@@ -81,7 +111,8 @@ public static class LoyaltyStoreRules
                 checked(offer.LpCost * count),
                 checked(offer.IskCents * count),
                 checked(offer.Quantity * count),
-                offer.RequiredItems.Select(item => item with { Quantity = checked(item.Quantity * count) }).ToArray()
+                offer.RequiredItems.Select(item => item with { Quantity = checked(item.Quantity * count) }).ToArray(),
+                checked((long)offer.AnalysisKredits * count)
             );
         }
         catch (OverflowException error)
@@ -90,11 +121,15 @@ public static class LoyaltyStoreRules
         }
     }
 
-    public static void CheckFunds(long points, long cents, LoyaltyPurchaseCost cost)
+    public static void CheckFunds(long points, long cents, LoyaltyPurchaseCost cost, long analysisKredits = 0)
     {
         if (points < cost.Points || cents < cost.IskCents || points < 0 || cents < 0)
         {
             throw new InvalidDataException("You do not have enough loyalty points or ISK for this purchase.");
+        }
+        if (analysisKredits < cost.AnalysisKredits)
+        {
+            throw new InvalidDataException("You do not have enough Analysis Kredits for this purchase.");
         }
     }
 }

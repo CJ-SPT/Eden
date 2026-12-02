@@ -514,12 +514,13 @@ internal sealed partial class CapsuleerResupply
                     .Set<SavedPersonalOrder>()
                     .Where(o =>
                         o.RegionId == region
+                        && o.StationId <= int.MaxValue
                         && !o.Bid
                         && o.Remaining > 0
                         && o.Status == PersonalOrderStatus.Open
                         && Enumerable.Contains(types, o.TypeId)
                     )
-                    .Select(o => o.StationId)
+                    .Select(o => (int)o.StationId)
                     .ToArray()
             )
             .Distinct()

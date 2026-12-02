@@ -35,6 +35,7 @@ public sealed class TypedSessionTests
             ["userid"] = 1000001L,
             ["role"] = PilotLogin.PlayerRole,
             ["languageID"] = "EN",
+            ["countryCode"] = "ZZ",
             ["userType"] = 1,
         };
         Equal(account, new AccountSessionState(1000001));
