@@ -259,9 +259,15 @@ internal sealed class PilotMailStore(WorldDatabase database, TimeProvider clock)
             }
             audience.UnionWith(organizationAudience);
         }
+        MailContactCharge? listCharge = null;
         if (draft.ListId is long listId)
         {
-            audience.UnionWith(PilotMailingListStore.Audience(world, pilotId, listId));
+            var post = PilotMailingListStore.Post(world, pilotId, listId);
+            audience.UnionWith(post.Audience);
+            if (post.CostIsk > 0)
+            {
+                listCharge = new(listId, post.CostIsk);
+            }
         }
         long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
         long cutoff = checked(now - TimeSpan.TicksPerMinute);
@@ -275,7 +281,7 @@ internal sealed class PilotMailStore(WorldDatabase database, TimeProvider clock)
             var source = Entry(world, pilotId, sourceId.Value);
             source.Status |= draft.ReplyTo.HasValue ? MailStatus.Replied : MailStatus.Forwarded;
         }
-        MailContactPolicyStore.Charge(world, pilotId, draft.Recipients, draft.ApprovedContactCostIsk, now);
+        MailContactPolicyStore.Charge(world, pilotId, draft.Recipients, draft.ApprovedContactCostIsk, now, listCharge);
         long id = Deliver(
             world,
             new(

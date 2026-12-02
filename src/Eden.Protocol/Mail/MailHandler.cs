@@ -126,7 +126,10 @@ internal sealed class MailHandler(IPilotMail mail, TimeProvider clock) : ISelect
                         {
                             ListId = OptionalId(list),
                             OrganizationId = OptionalId(corporation),
-                            ApprovedContactCostIsk = ContactCostWire.Approval(keywords?.GetValueOrDefault("approvedCost")),
+                            ApprovedContactCostIsk = ContactCostWire.Approval(
+                                keywords?.GetValueOrDefault("approvedCost"),
+                                MailContactRules.MaximumMailApprovalIsk
+                            ),
                         },
                         _origin
                     );

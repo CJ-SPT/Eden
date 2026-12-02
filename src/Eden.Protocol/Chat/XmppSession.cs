@@ -8,9 +8,10 @@ using Eden.Protocol.Transport;
 namespace Eden.Protocol.Chat;
 
 [Injectable]
-public sealed class XmppSession(IXmppChat chat, TimeProvider? clock = null)
+public sealed partial class XmppSession(IXmppChat chat, TimeProvider? clock = null)
 {
     private const string MucAdminNamespace = "http://jabber.org/protocol/muc#admin";
+    private readonly IXmppChat _chat = chat;
     private static readonly TimeSpan KeepAliveInterval = TimeSpan.FromMinutes(1);
 
     public async Task RunAsync(Stream stream, CancellationToken cancellation, Action<long>? established = null)
@@ -22,7 +23,7 @@ public sealed class XmppSession(IXmppChat chat, TimeProvider? clock = null)
         XmppChatConnection? connection = null;
         Task? events = null;
         Task? keepAlive = null;
-        string domain = chat.Endpoint.Domain;
+        string domain = _chat.Endpoint.Domain;
         string? jid = null;
         bool opened = false;
         bool ready = false;
@@ -52,22 +53,6 @@ public sealed class XmppSession(IXmppChat chat, TimeProvider? clock = null)
                         break;
                     }
                     await WriteAsync(XmppWire.Xml(XmppWire.Event(delivery, domain, jid!)));
-                    if (
-                        delivery.Event is not ChatEvent.Presence { Room.Kind: ChatRoomKind.Corporation or ChatRoomKind.Alliance }
-                        && delivery is { CorrelationId: not null, Event: ChatEvent.Presence { Available: true } presence }
-                    )
-                    {
-                        await WriteAsync(
-                            XmppWire.Xml(
-                                new XElement(
-                                    "message",
-                                    new XAttribute("from", XmppWire.RoomJid(presence.Room, domain)),
-                                    new XAttribute("type", "groupchat"),
-                                    new XElement("subject")
-                                )
-                            )
-                        );
-                    }
                 }
             }
             finally
@@ -147,7 +132,7 @@ public sealed class XmppSession(IXmppChat chat, TimeProvider? clock = null)
                         {
                             throw new InvalidDataException("Invalid chat authentication identity.");
                         }
-                        connection = chat.Authenticate(fields[1], fields[2]);
+                        connection = _chat.Authenticate(fields[1], fields[2]);
                     }
                     catch (Exception error) when (error is InvalidDataException or FormatException or DecoderFallbackException)
                     {
@@ -215,11 +200,17 @@ public sealed class XmppSession(IXmppChat chat, TimeProvider? clock = null)
                                 }
                                 if ((string?)stanza.Attribute("type") == "unavailable")
                                 {
-                                    chat.Leave(connection.Id, room);
+                                    _chat.Leave(connection.Id, room);
                                 }
                                 else
                                 {
-                                    chat.Join(connection.Id, room, (string?)stanza.Attribute("id"));
+                                    _chat.Join(
+                                        connection.Id,
+                                        room,
+                                        (string?)stanza.Attribute("id"),
+                                        stanza.Element(Muc + "x")?.Element(Muc + "password")?.Value,
+                                        XmppWire.ReadHistorySeconds(stanza)
+                                    );
                                 }
                             }
                             else if ((string?)stanza.Attribute("type") is null or "available")
@@ -235,16 +226,24 @@ public sealed class XmppSession(IXmppChat chat, TimeProvider? clock = null)
                             var body = stanza.Elements().FirstOrDefault(e => e.Name.LocalName == "body");
                             if (body is not null && (string?)stanza.Attribute("type") == "groupchat")
                             {
-                                chat.Send(
+                                _chat.Send(
                                     connection.Id,
                                     messageRoom,
                                     body.Value,
                                     (string?)stanza.Attribute("id") ?? Guid.NewGuid().ToString("N")
                                 );
                             }
+                            else if (
+                                messageRoom.Kind == ChatRoomKind.Player
+                                && (string?)stanza.Attribute("type") == "groupchat"
+                                && stanza.Elements().FirstOrDefault(e => e.Name.LocalName == "subject") is { } subject
+                            )
+                            {
+                                _chat.SetPlayerRoomMotd(connection.Id, messageRoom, subject.Value);
+                            }
                             else if (stanza.Descendants(XName.Get("invite", XmppWire.MucUserNamespace)).FirstOrDefault() is { } invite)
                             {
-                                chat.Invite(connection.Id, messageRoom, XmppWire.ParseUser((string?)invite.Attribute("to") ?? "", domain));
+                                _chat.Invite(connection.Id, messageRoom, XmppWire.ParseUser((string?)invite.Attribute("to") ?? "", domain));
                             }
                             else if (
                                 stanza.Elements(XmppWire.MucUser + "x").Elements(XmppWire.MucUser + "decline").FirstOrDefault() is
@@ -252,7 +251,7 @@ public sealed class XmppSession(IXmppChat chat, TimeProvider? clock = null)
                             )
                             {
                                 long inviter = XmppWire.ParseUser((string?)decline.Attribute("to") ?? "", domain);
-                                chat.Decline(connection.Id, messageRoom, inviter, XmppWire.ReadDeclineReason(decline));
+                                _chat.Decline(connection.Id, messageRoom, inviter, XmppWire.ReadDeclineReason(decline));
                             }
                             else
                             {
@@ -270,6 +269,16 @@ public sealed class XmppSession(IXmppChat chat, TimeProvider? clock = null)
                             throw new InvalidDataException("Unsupported chat stanza.");
                     }
                 }
+                catch (ChatRoomPasswordException error)
+                {
+                    await WriteAsync(XmppWire.Xml(XmppWire.Error(stanza, error.Message, "not-authorized", PasswordRequired, "auth")));
+                }
+                catch (ChatRoomAccessException error)
+                {
+                    await WriteAsync(
+                        XmppWire.Xml(XmppWire.Error(stanza, error.Message, "registration-required", PlayerRoomAccessDenied, "auth"))
+                    );
+                }
                 catch (InvalidDataException error)
                 {
                     await WriteAsync(XmppWire.Xml(XmppWire.Error(stanza, error.Message)));
@@ -280,7 +289,7 @@ public sealed class XmppSession(IXmppChat chat, TimeProvider? clock = null)
         {
             if (connection is not null)
             {
-                chat.Disconnect(connection.Id);
+                _chat.Disconnect(connection.Id);
             }
             await lifetime.CancelAsync();
             try
@@ -298,6 +307,14 @@ public sealed class XmppSession(IXmppChat chat, TimeProvider? clock = null)
             return XmppWire.Error(request, "Missing IQ payload.", "bad-request");
         }
         string ns = payload.Name.NamespaceName;
+        if (ns == MucAdminNamespace && XmppWire.ParseRoom(to, _chat.Endpoint.Domain) is { Kind: ChatRoomKind.Player } moderatedRoom)
+        {
+            return HandleModerationIq(connection.Id, request, payload, moderatedRoom);
+        }
+        if (ns is RestrictionNamespace or RestrictionSearchNamespace)
+        {
+            return HandleRestrictionIq(connection.Id, request, payload, to);
+        }
         if (payload.Name == XName.Get("ping", "urn:xmpp:ping") || payload.Name == XName.Get("query", "jabber:iq:roster"))
         {
             return XmppWire.Result(request, payload.Name.LocalName == "query" ? new XElement(payload.Name) : null);
@@ -305,19 +322,23 @@ public sealed class XmppSession(IXmppChat chat, TimeProvider? clock = null)
         if (ns == XmppWire.EveDataNamespace && (string?)request.Attribute("type") == "get")
         {
             var user =
-                chat.User(XmppWire.ParseUser((string?)payload.Attribute("jid") ?? "", chat.Endpoint.Domain))
+                _chat.User(connection.Id, XmppWire.ParseUser((string?)payload.Attribute("jid") ?? "", _chat.Endpoint.Domain))
                 ?? throw new InvalidDataException("This chat user is offline.");
             return XmppWire.Result(request, new XElement(payload.Name, XmppWire.UserData(user)));
+        }
+        if (payload.Name == MucOwner + "query" && XmppWire.ParseRoom(to, _chat.Endpoint.Domain) is { Kind: ChatRoomKind.Player } ownedRoom)
+        {
+            return HandlePlayerRoomIq(connection.Id, request, payload, ownedRoom);
         }
         if ((string?)request.Attribute("type") != "get")
         {
             return XmppWire.Error(request, "Chat metadata is server-owned.");
         }
-        if (ns == XmppWire.DiscoItemsNamespace && to == "conference." + chat.Endpoint.Domain)
+        if (ns == XmppWire.DiscoItemsNamespace && to == "conference." + _chat.Endpoint.Domain)
         {
             const string nameSearchPrefix = "byname/";
             var discoveryNode = payload.Attribute("node");
-            IEnumerable<ChatRoomInfo> rooms = chat.PublicRooms();
+            IEnumerable<ChatRoomInfo> rooms = _chat.PublicRooms(connection.Id);
             if (discoveryNode is not null && discoveryNode.Value.StartsWith(nameSearchPrefix, StringComparison.OrdinalIgnoreCase))
             {
                 // Build 3662168 escapes the search text before quoting the XML attribute.
@@ -334,18 +355,19 @@ public sealed class XmppSession(IXmppChat chat, TimeProvider? clock = null)
                     discoveryNode,
                     rooms.Select(room => new XElement(
                         XName.Get("item", ns),
-                        new XAttribute("jid", XmppWire.RoomJid(room.Room, chat.Endpoint.Domain)),
+                        new XAttribute("jid", XmppWire.RoomJid(room.Room, _chat.Endpoint.Domain)),
                         // The native browser localizes system names from their numeric channel ID.
-                        new XAttribute("name", room.Room.Kind == ChatRoomKind.Help ? "" : room.Name)
+                        new XAttribute("name", room.Room.Kind == ChatRoomKind.Help ? "" : room.Name),
+                        room.Affiliation is ChatRoomAffiliation.Owner ? new XAttribute("node", "owner") : null
                     ))
                 )
             );
         }
         var target =
-            to == "conference." + chat.Endpoint.Domain && payload.Attribute("node") is { } node
+            to == "conference." + _chat.Endpoint.Domain && payload.Attribute("node") is { } node
                 ? XmppWire.ParseChannel(node.Value)
-                : XmppWire.ParseRoom(to, chat.Endpoint.Domain);
-        var info = chat.RoomInfo(connection.Id, target);
+                : XmppWire.ParseRoom(to, _chat.Endpoint.Domain);
+        var info = _chat.RoomInfo(connection.Id, target);
         if (ns == XmppWire.DiscoInfoNamespace)
         {
             XNamespace data = "jabber:x:data";
@@ -354,7 +376,7 @@ public sealed class XmppSession(IXmppChat chat, TimeProvider? clock = null)
             {
                 try
                 {
-                    occupants = chat.Members(connection.Id, target).Count;
+                    occupants = _chat.Members(connection.Id, target).Count;
                 }
                 catch (InvalidDataException) { }
             }
@@ -403,7 +425,7 @@ public sealed class XmppSession(IXmppChat chat, TimeProvider? clock = null)
         }
         if (ns is XmppWire.DiscoItemsNamespace or MucAdminNamespace)
         {
-            var members = chat.Members(connection.Id, target);
+            var members = _chat.Members(connection.Id, target);
             IEnumerable<(ChatPilot Pilot, string Affiliation)> occupants = members.Select(member => (member, "member"));
             if (ns == MucAdminNamespace && target.Kind == ChatRoomKind.Alliance)
             {
@@ -413,7 +435,7 @@ public sealed class XmppSession(IXmppChat chat, TimeProvider? clock = null)
                 {
                     return XmppWire.Result(request, new XElement(payload.Name));
                 }
-                var editors = chat.AllianceMotdEditors(checked((int)target.Id), members.Select(member => member.Id).ToArray()).ToHashSet();
+                var editors = _chat.AllianceMotdEditors(checked((int)target.Id), members.Select(member => member.Id).ToArray()).ToHashSet();
                 occupants = members
                     .Select(member => (Pilot: member, Affiliation: editors.Contains(member.Id) ? "admin" : "member"))
                     .Where(occupant => affiliation is null || affiliation == occupant.Affiliation);
@@ -424,7 +446,7 @@ public sealed class XmppSession(IXmppChat chat, TimeProvider? clock = null)
                     payload.Name,
                     occupants.Select(occupant => new XElement(
                         XName.Get("item", ns),
-                        new XAttribute("jid", XmppWire.UserJid(occupant.Pilot.Id, chat.Endpoint.Domain)),
+                        new XAttribute("jid", XmppWire.UserJid(occupant.Pilot.Id, _chat.Endpoint.Domain)),
                         new XAttribute("nick", occupant.Pilot.Id),
                         new XAttribute("role", "participant"),
                         new XAttribute("affiliation", occupant.Affiliation),

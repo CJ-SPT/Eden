@@ -125,8 +125,7 @@ internal sealed class MailingListHandler(IPilotMailingLists lists, TimeProvider 
             }
             if (method == "Create" && args is [var name, long createAccess, long createRole, var createCost])
             {
-                Free(createCost);
-                long createdId = lists.Create(pilot, Text(name), Defaults(createAccess, createRole), _origin);
+                long createdId = lists.Create(pilot, Text(name), Defaults(createAccess, createRole, createCost), _origin);
                 _known.Add(createdId);
                 return createdId;
             }
@@ -167,8 +166,7 @@ internal sealed class MailingListHandler(IPilotMailingLists lists, TimeProvider 
                 case ("GetSettings", [_]):
                     return new MailingListSettingsReply(lists.Settings(pilot, id));
                 case ("SetDefaultAccess", [_, long access, long role, var cost]):
-                    Free(cost);
-                    lists.SetDefaults(pilot, id, Defaults(access, role));
+                    lists.SetDefaults(pilot, id, Defaults(access, role, cost));
                     break;
                 case ("SetEntitiesAccess", [_, Dictionary<long, object?> entries]):
                     lists.SetAccess(pilot, id, entries.ToDictionary(e => e.Key, e => Access(e.Value)), _origin);
@@ -207,17 +205,12 @@ internal sealed class MailingListHandler(IPilotMailingLists lists, TimeProvider 
             ? (MailingListAccess)number
             : throw new InvalidDataException("Choose allowed or blocked access.");
 
-    private static MailingListDefaults Defaults(long access, long role) =>
+    private static MailingListDefaults Defaults(long access, long role, object? cost) =>
         new(
             Access(access),
             role is 0 or 1 ? (MailingListRole)role : throw new InvalidDataException("Choose member or muted as the default role.")
-        );
-
-    private static void Free(object? value)
-    {
-        if (value is not (null or 0L or 0d))
+        )
         {
-            throw new InvalidDataException("Paid mailing-list CSPA charges are not available.");
-        }
-    }
+            MailCostIsk = ContactCostWire.Approval(cost, MailContactRules.MaximumCostIsk),
+        };
 }

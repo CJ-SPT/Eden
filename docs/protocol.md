@@ -432,6 +432,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Chat, mail and contacts
 
+- [Persistent player channels and moderation](protocol/social.md#persistent-player-channels-and-moderation)
+- [Native chat history](protocol/social.md#native-chat-history)
 - [Chat certificate required for launch, December 1, 2026](protocol/social.md#chat-certificate-required-for-launch-december-1-2026)
 - [Help and Rookie Help chat](protocol/social.md#help-and-rookie-help-chat)
 - [Chat invitation declines](protocol/social.md#chat-invitation-declines)
@@ -462,6 +464,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - <a id="persistent-personal-calendar"></a>[Persistent personal calendar](protocol/social.md#persistent-personal-calendar)
 - <a id="persistent-notification-inbox-and-contact-messages"></a>[Persistent notification inbox and contact messages](protocol/social.md#persistent-notification-inbox-and-contact-messages)
 - <a id="persistent-mailing-lists"></a>[Persistent mailing lists](protocol/social.md#persistent-mailing-lists)
+- [Paid mailing-list posts](protocol/social.md#paid-mailing-list-posts)
 - <a id="mail-arrival-notification-arity"></a>[Mail arrival notification arity](protocol/social.md#mail-arrival-notification-arity)
 - <a id="mail-compose-optional-source-defaults"></a>[Mail compose optional source defaults](protocol/social.md#mail-compose-optional-source-defaults)
 - <a id="persistent-personal-eve-mail"></a>[Persistent personal EVE Mail](protocol/social.md#persistent-personal-eve-mail)

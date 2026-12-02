@@ -138,6 +138,7 @@ public sealed class SavedMailingList
     public string Name { get; set; } = "";
     public MailingListAccess DefaultAccess { get; set; }
     public MailingListRole DefaultRole { get; set; }
+    public long MailCostIsk { get; set; }
     public bool Deleted { get; set; }
     public string? WelcomeTitle { get; set; }
     public string? WelcomeBody { get; set; }
