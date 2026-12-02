@@ -322,7 +322,7 @@ internal sealed partial class AssetSafetyStore(WorldDatabase database, TimeProvi
         }
     }
 
-    private static int NearestStation(CatalogDbContext catalog, int system) =>
+    internal static int NearestStation(CatalogDbContext catalog, int system) =>
         checked((int)catalog.Definition(s_nearestStations, system).Id);
 
     private static AssetSafetyDestination LoadNearestStation(CatalogDbContext catalog, int system)

@@ -5,6 +5,7 @@ using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Planetary;
 using Eden.World.Bookmarks;
 using Eden.World.Catalog;
+using Eden.World.Contracts;
 using Eden.World.FactionWarfare;
 using Eden.World.Planetary;
 using Eden.World.Runtime.Economy;
@@ -22,6 +23,10 @@ internal sealed partial class CorporationLeadershipStore
         if (world.Pilots.Find(actorId)!.ActiveShip.Position is not null || Successors(world, corporation).Count != 0)
         {
             throw new InvalidDataException("Dock and transfer CEO to an eligible successor before leaving this corporation.");
+        }
+        if (PilotContractStore.HasUnsettledCorporationContracts(world, corporation.Id))
+        {
+            throw new InvalidDataException("Settle your corporation's contracts before closing it.");
         }
         long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
         if (

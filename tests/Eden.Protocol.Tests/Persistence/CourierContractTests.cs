@@ -17,6 +17,7 @@ using Eden.World.Combat;
 using Eden.World.Contracts;
 using Eden.World.Inventory;
 using Eden.World.Market;
+using Eden.World.Runtime;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -30,7 +31,7 @@ internal static class CourierTestData
     internal const long Collateral = 2_000_000;
     internal const long Reward = 25_000;
 
-    internal static void Prepare(TestWorld db)
+    internal static void Prepare(TestWorld db, bool fund = true)
     {
         ContractAssetTestData.AddRemoteStation(db);
         using CatalogDbContext catalog = new(new WorldDatabase(db.Path).CatalogPath, writable: true);
@@ -63,8 +64,11 @@ internal static class CourierTestData
             }
         );
         catalog.SaveChanges();
-        ContractTests.Fund(db, Issuer);
-        ContractTests.Fund(db, Hauler);
+        if (fund)
+        {
+            ContractTests.Fund(db, Issuer);
+            ContractTests.Fund(db, Hauler);
+        }
     }
 
     internal static ContractDraft Draft(long item, int quantity = 7) =>
@@ -100,6 +104,45 @@ internal static class CourierTestData
 
 public sealed class CourierContractTests
 {
+    [Fact]
+    public async Task LostForwardingWrapRemovesBothManifestsWithoutSettlingTheOriginalContract()
+    {
+        using TestWorld db = new(liveWorld: true);
+        CourierTestData.Prepare(db);
+        long goods = ContractAssetTestData.Stack(db);
+        var contracts = db.Services.GetRequiredService<IPilotContracts>();
+        long original = contracts.Create(CourierTestData.Issuer, CourierTestData.Draft(goods, 20));
+        long inner = contracts.Accept(CourierTestData.Hauler, original).Courier!.PackageId!.Value;
+        long forwarding = contracts.Create(
+            CourierTestData.Hauler,
+            CourierTestData.Draft(inner, 1) with
+            {
+                AssigneeId = CourierTestData.Issuer,
+            }
+        );
+        long outer = contracts.Accept(CourierTestData.Issuer, forwarding).Courier!.PackageId!.Value;
+
+        var live = LiveWorld.Find(db.Path)!;
+        using (var state = live.Economy.Begin())
+        {
+            state.Remove(state.Set<OwnedItem>().Find(outer)!);
+            state.Commit();
+        }
+        contracts.Fail(CourierTestData.Issuer, forwarding);
+        Assert.Equal(ContractStatus.InProgress, contracts.Details(CourierTestData.Hauler, original).Contract.Status);
+        Assert.Equal(CourierTestData.Collateral, contracts.Escrow(CourierTestData.Hauler).IskCents);
+        Assert.Null(contracts.Package(CourierTestData.Hauler, inner));
+
+        contracts.Fail(CourierTestData.Hauler, original);
+        Assert.Equal(ContractStatus.Failed, contracts.Details(CourierTestData.Hauler, original).Contract.Status);
+        Assert.Equal(0, contracts.Escrow(CourierTestData.Hauler).IskCents);
+        await live.FlushAsync();
+        using WorldDbContext verify = new(db.Path);
+        Assert.Empty(verify.Set<SavedContractEscrow>());
+        Assert.DoesNotContain(verify.Set<OwnedItem>().IgnoreQueryFilters(), i => i.Id == goods || i.Id == inner || i.Id == outer);
+        Assert.Equal(2, verify.Set<SavedContractPayment>().Count(p => p.Type == WalletEntryType.ContractCollateralPayout));
+    }
+
     [Fact]
     public void ADeliveredFittedHullRetainsItsOwnerNestedHullModulesAndDamage()
     {

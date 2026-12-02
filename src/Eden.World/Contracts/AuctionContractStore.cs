@@ -10,16 +10,20 @@ namespace Eden.World.Contracts;
 
 internal sealed partial class PilotContractStore
 {
-    public void Bid(long pilotId, long contractId, long amountCents) =>
+    public void Bid(long pilotId, long contractId, long amountCents, bool forCorporation = false) =>
         Write(
             (world, catalog) =>
             {
-                Pilot(world, pilotId);
+                var pilot = Pilot(world, pilotId);
                 var contract = Contract(world, pilotId, contractId);
+                var corporation = forCorporation ? RequireManager(world, pilotId) : null;
+                long bidder = corporation?.Id ?? pilotId;
+                int? key = corporation is null ? null : ContractWallet(world, pilotId, corporation);
                 long now = Now;
                 if (
                     contract.Type != ContractType.Auction
-                    || contract.IssuerId == pilotId
+                    || IssuerOwner(contract) == bidder
+                    || (!IsAssigned(world, contract, pilot) && (!Public(contract) || CanManageIssuer(world, contract, pilotId)))
                     || contract.Status != ContractStatus.Outstanding
                     || contract.Expires <= now
                 )
@@ -28,35 +32,39 @@ internal sealed partial class PilotContractStore
                 }
                 AuctionRules.CheckBid(contract.PriceCents, contract.CurrentBidCents, contract.BuyoutCents, amountCents);
                 long previousAmount = contract.CurrentBidCents;
-                long? previous = contract.AcceptorId;
+                long previous = AcceptorOwner(contract);
                 // A leading bidder only tops up the existing hold. A replacement bidder
                 // funds its whole bid before the previous hold is returned atomically.
-                long debit = previous == pilotId ? amountCents - previousAmount : amountCents;
-                Pay(world, contract, pilotId, MarketDefinitions.SccCorporationId, WalletEntryType.ContractAuctionBid, -debit, now);
-                if (previous is { } outbid && outbid != pilotId)
+                bool sameWallet = previous == bidder && contract.AcceptorWalletKey == key;
+                long debit = sameWallet ? amountCents - previousAmount : amountCents;
+                PayParty(world, contract, bidder, key, MarketDefinitions.SccCorporationId, WalletEntryType.ContractAuctionBid, -debit, now);
+                if (previous != 0 && !sameWallet)
                 {
-                    Pay(
+                    PayAcceptor(
                         world,
                         contract,
-                        outbid,
                         MarketDefinitions.SccCorporationId,
                         WalletEntryType.ContractAuctionBidRefund,
                         previousAmount,
                         now
                     );
-                    Change(world, contract.Id, outbid, ContractChangeKind.AuctionOutbid, [], Balance(world, outbid));
+                    if (previous != bidder)
+                    {
+                        ChangeParty(world, contract, issuer: false, ContractChangeKind.AuctionOutbid, [], balance: true);
+                    }
                 }
                 world.Add(
                     new SavedContractBid
                     {
                         ContractId = contractId,
                         BidderId = pilotId,
+                        BidderCorporationId = corporation?.Id,
                         AmountCents = amountCents,
                         Time = now,
                     }
                 );
                 contract.CurrentBidCents = amountCents;
-                contract.AcceptorId = pilotId;
+                SetAcceptor(contract, pilotId, corporation, key);
                 bool buyout = amountCents == contract.BuyoutCents;
                 IReadOnlyList<InventoryChange> delivered = [];
                 if (buyout)
@@ -68,19 +76,19 @@ internal sealed partial class PilotContractStore
                     delivered = DeliverAuctionGoods(world, catalog, contract, pilotId);
                     contract.WinnerCollected = true;
                     contract.Status = ContractStatus.FinishedContractor;
-                    Change(world, contract.Id, contract.IssuerId, ContractChangeKind.AuctionBuyout, [], null);
+                    ChangeParty(world, contract, issuer: true, ContractChangeKind.AuctionBuyout, []);
                 }
                 else
                 {
                     contract.Expires = AuctionRules.ExpiryAfterBid(now, contract.Expires);
                 }
-                Change(
+                ChangeParty(
                     world,
-                    contract.Id,
-                    pilotId,
+                    contract,
+                    issuer: false,
                     buyout ? ContractChangeKind.AuctionBuyout : ContractChangeKind.AuctionBid,
                     delivered,
-                    Balance(world, pilotId)
+                    balance: true
                 );
                 return true;
             }
@@ -96,7 +104,7 @@ internal sealed partial class PilotContractStore
                     contract.Type != ContractType.Auction
                     || contract.AcceptorId is not { } winner
                     || contract.Expires > now
-                    || (issuer ? contract.IssuerId != pilotId : winner != pilotId)
+                    || !(issuer ? CanManageIssuer(world, contract, pilotId) : CanManageAcceptor(world, contract, pilotId))
                     || contract.Status
                         is not (
                             ContractStatus.Outstanding
@@ -115,29 +123,13 @@ internal sealed partial class PilotContractStore
                 contract.Accepted ??= contract.Expires;
                 if (issuer)
                 {
-                    long tax = contract.AssigneeId is null
-                        ? ContractRules.SalesTax(contract.CurrentBidCents, contract.AuctionAccountingLevel)
-                        : 0;
-                    Pay(world, contract, pilotId, winner, WalletEntryType.ContractAuctionSold, contract.CurrentBidCents, now);
-                    Pay(
-                        world,
-                        contract,
-                        pilotId,
-                        MarketDefinitions.SccCorporationId,
-                        WalletEntryType.ContractDepositRefund,
-                        contract.DepositCents,
-                        now
-                    );
-                    Pay(world, contract, pilotId, MarketDefinitions.SccCorporationId, WalletEntryType.ContractSalesTax, -tax, now);
-                    contract.SalesTaxCents = tax;
-                    contract.IssuerCollected = true;
-                    Change(world, contract.Id, pilotId, ContractChangeKind.Reclaimed, [], Balance(world, pilotId));
+                    ClaimAuctionProceeds(world, contract, now);
                 }
                 else
                 {
-                    var delivered = DeliverAuctionGoods(world, catalog, contract, pilotId);
+                    var delivered = DeliverAuctionGoods(world, catalog, contract, winner);
                     contract.WinnerCollected = true;
-                    Change(world, contract.Id, pilotId, ContractChangeKind.Reclaimed, delivered, null);
+                    ChangeParty(world, contract, issuer: false, ContractChangeKind.Reclaimed, delivered);
                 }
                 contract.Status = (contract.IssuerCollected, contract.WinnerCollected) switch
                 {
@@ -149,12 +141,23 @@ internal sealed partial class PilotContractStore
                 {
                     contract.Completed = now;
                     contract.Reclaimed = true;
-                    Change(world, contract.Id, contract.IssuerId, ContractChangeKind.Completed, [], null);
-                    Change(world, contract.Id, winner, ContractChangeKind.Completed, [], null);
+                    ChangeParty(world, contract, issuer: true, ContractChangeKind.Completed, []);
+                    ChangeParty(world, contract, issuer: false, ContractChangeKind.Completed, []);
                 }
                 return true;
             }
         );
+
+    private static void ClaimAuctionProceeds(WorldAction world, SavedContract contract, long now)
+    {
+        long tax = Public(contract) ? ContractRules.SalesTax(contract.CurrentBidCents, contract.AuctionAccountingLevel) : 0;
+        PayIssuer(world, contract, AcceptorOwner(contract), WalletEntryType.ContractAuctionSold, contract.CurrentBidCents, now);
+        PayIssuer(world, contract, MarketDefinitions.SccCorporationId, WalletEntryType.ContractDepositRefund, contract.DepositCents, now);
+        PayIssuer(world, contract, MarketDefinitions.SccCorporationId, WalletEntryType.ContractSalesTax, -tax, now);
+        contract.SalesTaxCents = tax;
+        contract.IssuerCollected = true;
+        ChangeParty(world, contract, issuer: true, ContractChangeKind.Reclaimed, [], balance: true);
+    }
 
     private static IReadOnlyList<InventoryChange> DeliverAuctionGoods(
         WorldAction world,
@@ -164,25 +167,44 @@ internal sealed partial class PilotContractStore
     )
     {
         List<InventoryChange> delivered = [];
+        long owner = AcceptorOwner(contract);
+        var custody = contract.AcceptorCorporationId is null
+            ? new ContractCustody(winner, contract.StationId, (int)InventoryFlag.Hangar)
+            : CorporateDelivery(owner, contract.StationId);
+        var roots = OfferedRoots(world, contract.Id);
         foreach (var entry in world.Set<SavedContractEscrow>().Where(e => e.ContractId == contract.Id).ToArray())
         {
-            delivered.Add(new(Transfer(world, catalog, entry.ItemId, contract.IssuerId, winner), null));
+            delivered.Add(
+                new(
+                    Transfer(world, catalog, entry.ItemId, IssuerOwner(contract), owner, roots.Contains(entry.ItemId) ? custody : null),
+                    null
+                )
+            );
             world.Remove(entry);
         }
         return delivered;
     }
 
-    public IReadOnlyList<ContractDetails> Bids(long pilotId) =>
+    private static IQueryable<SavedContract> Bidding(WorldAction world, long owner) =>
+        world
+            .Set<SavedContract>()
+            .Where(c =>
+                c.Type == ContractType.Auction
+                && world
+                    .Set<SavedContractBid>()
+                    .Any(b => b.ContractId == c.Id && (b.BidderCorporationId ?? b.BidderId) == owner && !b.Dismissed)
+            );
+
+    public IReadOnlyList<ContractDetails> Bids(long pilotId, bool forCorporation = false) =>
         Read(
             (world, _) =>
             {
-                Pilot(world, pilotId);
-                return world
-                    .Set<SavedContract>()
-                    .Where(c =>
-                        c.Type == ContractType.Auction
-                        && world.Set<SavedContractBid>().Any(b => b.ContractId == c.Id && b.BidderId == pilotId && !b.Dismissed)
-                    )
+                var pilot = Pilot(world, pilotId);
+                if (forCorporation && !IsManager(world, pilotId, pilot.CorporationId))
+                {
+                    return Array.Empty<ContractDetails>();
+                }
+                return Bidding(world, forCorporation ? pilot.CorporationId : pilotId)
                     .OrderByDescending(c => c.Id)
                     .AsEnumerable()
                     .Select(c => Details(world, c))
@@ -190,17 +212,24 @@ internal sealed partial class PilotContractStore
             }
         );
 
-    public void ForgetAuction(long pilotId, long contractId) =>
+    public void ForgetAuction(long pilotId, long contractId, bool forCorporation = false) =>
         Write(
             (world, _) =>
             {
                 Pilot(world, pilotId);
+                long owner = forCorporation ? RequireManager(world, pilotId).Id : pilotId;
                 var contract = Contract(world, pilotId, contractId);
-                if (contract.Type != ContractType.Auction || (contract.AcceptorId == pilotId && !contract.WinnerCollected))
+                if (
+                    contract.Type != ContractType.Auction
+                    || (AcceptorOwner(contract) == owner && !contract.WinnerCollected && !contract.Reclaimed)
+                )
                 {
                     throw new InvalidDataException("Collect your winning auction goods before dismissing it.");
                 }
-                var bids = world.Set<SavedContractBid>().Where(b => b.ContractId == contractId && b.BidderId == pilotId).ToArray();
+                var bids = world
+                    .Set<SavedContractBid>()
+                    .Where(b => b.ContractId == contractId && (b.BidderCorporationId ?? b.BidderId) == owner)
+                    .ToArray();
                 if (bids.Length == 0)
                 {
                     throw new InvalidDataException("This pilot has no bid on this auction.");

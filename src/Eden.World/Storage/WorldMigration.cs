@@ -3,6 +3,7 @@ using Eden.World.Characters;
 using Eden.World.Combat;
 using Eden.World.Combat.Npcs;
 using Eden.World.Configuration;
+using Eden.World.Contracts;
 using Eden.World.Corporations;
 using Eden.World.Docking;
 using Eden.World.Drones;
@@ -24,7 +25,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = Eden.World.Planetary.PlanetarySchema.Version;
+    internal const int CurrentVersion = ContractPersistence.OrganizationVersion;
 
     public static void Open(
         WorldDbContext world,
@@ -90,6 +91,7 @@ internal static class WorldMigration
         {
             WorldVersions35To49.Apply(world, version);
             WorldVersions50To68.Apply(world, version);
+            ContractPersistence.UpgradeOrganizations(world);
         }
         if (version < CombatBoosterSchema.Version)
         {

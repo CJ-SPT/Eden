@@ -31,9 +31,18 @@ public enum ContractStatus
     Deleted = 8,
 }
 
+public enum ContractAvailability
+{
+    Public,
+    Private,
+    Corporation,
+    Alliance,
+}
+
 public enum ContractSkill
 {
     Contracting = 25235,
+    CorporationContracting = 25233,
     AdvancedContracting = 73912,
     BrokerRelations = 3446,
     Accounting = 16622,
@@ -69,7 +78,7 @@ public sealed record ContractRequest(int TypeId, int Quantity);
 
 public sealed record ContractDraft(
     long? AssigneeId,
-    int StationId,
+    long StationId,
     int ExpiryMinutes,
     long PriceCents,
     long RewardCents,
@@ -80,12 +89,14 @@ public sealed record ContractDraft(
     ContractType Type = ContractType.ItemExchange,
     CourierTerms? Courier = null,
     AuctionTerms? Auction = null,
-    bool MultiContract = false
+    bool MultiContract = false,
+    bool ForCorporation = false,
+    int DivisionFlag = (int)InventoryFlag.Hangar
 );
 
 public sealed record ContractFees(long BrokerCents, long DepositCents, long SalesTaxCents);
 
-public sealed record ContractSkills(int Contracting, int AdvancedContracting, int BrokerRelations, int Accounting);
+public sealed record ContractSkills(int Contracting, int AdvancedContracting, int BrokerRelations, int Accounting, int Corporation = 0);
 
 public sealed record PersonalContract(
     long Id,
@@ -94,7 +105,7 @@ public sealed record PersonalContract(
     long? AssigneeId,
     long? AcceptorId,
     ContractStatus Status,
-    int StationId,
+    long StationId,
     int SystemId,
     int ConstellationId,
     int RegionId,
@@ -110,7 +121,10 @@ public sealed record PersonalContract(
     ContractFees Fees,
     ContractType Type = ContractType.ItemExchange,
     CourierContract? Courier = null,
-    AuctionState? Auction = null
+    AuctionState? Auction = null,
+    int? IssuerWalletKey = null,
+    int? AcceptorWalletKey = null,
+    ContractAvailability Availability = ContractAvailability.Public
 );
 
 public sealed record ContractItem(
@@ -129,7 +143,12 @@ public sealed record ContractItem(
     int TimeEfficiency = 0
 );
 
-public sealed record ContractDetails(PersonalContract Contract, IReadOnlyList<ContractItem> Items, IReadOnlyList<ContractBid>? Bids = null);
+public sealed record ContractDetails(
+    PersonalContract Contract,
+    IReadOnlyList<ContractItem> Items,
+    IReadOnlyList<ContractBid>? Bids = null,
+    bool ShowCourierManifest = false
+);
 
 public sealed record ContractPayment(
     long Id,
@@ -159,10 +178,24 @@ public sealed record ContractPageInfo(
     IReadOnlyList<PersonalContract> Assigned,
     IReadOnlyList<long> Attention,
     IReadOnlyList<PersonalContract>? InProgress = null,
-    int BiddingOn = 0
+    int BiddingOn = 0,
+    int CorporationOutstanding = 0,
+    int CorporationExternal = 0,
+    int PersonalExternal = 0,
+    IReadOnlyList<long>? CorporationAttention = null,
+    int CorporationBiddingOn = 0,
+    int CorporationInProgress = 0
 );
 
-public sealed record ContractOwnerFilter(long OwnerId, int? Status, int Type, bool? IssuedTo, int Limit, long? BeforeId);
+public sealed record ContractOwnerFilter(
+    long OwnerId,
+    int? Status,
+    int Type,
+    bool? IssuedTo,
+    int Limit,
+    long? BeforeId,
+    bool ForCorporation = false
+);
 
 public sealed record ContractDeletionResult(IReadOnlyList<long> Deleted, IReadOnlyList<long> Failed);
 
@@ -173,19 +206,19 @@ public interface IPilotContracts
     ContractChanges Changes(long pilotId, long after);
     long Create(long pilotId, ContractDraft draft);
     IReadOnlyList<long> CreateBatch(long pilotId, ContractDraft draft);
-    PersonalContract Accept(long pilotId, long contractId);
+    PersonalContract Accept(long pilotId, long contractId, bool forCorporation = false);
     void Reject(long pilotId, long contractId);
     void Delete(long pilotId, long contractId);
     ContractDeletionResult DeleteMany(long pilotId, IReadOnlyList<long> contractIds);
-    void Dismiss(long pilotId, long contractId);
+    void Dismiss(long pilotId, long contractId, bool forCorporation = false);
     void Complete(long pilotId, long contractId);
     void Fail(long pilotId, long contractId);
     CourierPackageInfo? Package(long pilotId, long itemId);
     void BreakPackage(long pilotId, long itemId);
-    void Bid(long pilotId, long contractId, long amountCents);
+    void Bid(long pilotId, long contractId, long amountCents, bool forCorporation = false);
     void FinishAuction(long pilotId, long contractId, bool issuer);
-    void ForgetAuction(long pilotId, long contractId);
-    IReadOnlyList<ContractDetails> Bids(long pilotId);
+    void ForgetAuction(long pilotId, long contractId, bool forCorporation = false);
+    IReadOnlyList<ContractDetails> Bids(long pilotId, bool forCorporation = false);
     ContractDetails Details(long pilotId, long contractId);
     IReadOnlyList<ContractDetails> List(long pilotId, ContractOwnerFilter filter);
     IReadOnlyList<ContractDetails> Available(long pilotId);
@@ -212,6 +245,10 @@ public static class ContractRules
     private const int MinutesPerDay = 1440;
     private const int BaseSlots = 1;
     private const int SlotsPerSkillLevel = 4;
+    public const int OrganizationLimit = 500;
+
+    // Pinned build 3662168 contractscommon.NUM_CONTRACTS_BY_SKILL_CORP.
+    private static readonly int[] s_corporationSlots = [5, 26, 27, 28, 29, 30];
     private const decimal BrokerRate = 0.004m;
     private const decimal BrokerSkillReduction = 0.0002m;
     private const decimal BrokerCapReduction = 0.05m;
@@ -279,6 +316,8 @@ public static class ContractRules
     }
 
     public static int Limit(ContractSkills skills) => BaseSlots + SlotsPerSkillLevel * (skills.Contracting + skills.AdvancedContracting);
+
+    public static int CorporationLimit(ContractSkills skills) => s_corporationSlots[skills.Corporation];
 
     // Native contractscommon.CalcContractFees and CreateContractWnd's private branch.
     // Public fees truncate the base ISK calculation before the duration multiplier.

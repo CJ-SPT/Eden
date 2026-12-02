@@ -164,6 +164,14 @@ internal sealed partial class EconomyTransaction(
         }
     }
 
+    internal void ContractsChanged()
+    {
+        if (database is not null)
+        {
+            AfterCommit(database.NotifyContractsChanged);
+        }
+    }
+
     internal override bool TetherProtected(long ship, long now)
     {
         if (Set<Eden.Data.World.Structures.SavedPilotTether>().Find(ship) is null)

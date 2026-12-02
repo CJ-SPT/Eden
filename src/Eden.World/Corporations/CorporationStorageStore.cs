@@ -529,7 +529,7 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
         return changes;
     }
 
-    private static Ship MoveInactiveHull(
+    internal static Ship MoveInactiveHull(
         WorldAction world,
         Ship hull,
         long ownerId,

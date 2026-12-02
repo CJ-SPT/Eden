@@ -7,17 +7,53 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Eden.World.Contracts;
 
-[Eden.Infrastructure.Registration.Injectable(Eden.Infrastructure.Registration.InjectionType.Singleton)]
-internal sealed class ContractChangeSignal
-{
-    private long _revision;
-    public long Revision => Interlocked.Read(ref _revision);
-
-    public void Publish() => Interlocked.Increment(ref _revision);
-}
-
 internal static class ContractPersistence
 {
+    internal const int OrganizationVersion = 274;
+
+    internal static void UpgradeOrganizations(WorldDbContext world)
+    {
+        var contractColumns = world
+            .Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('WorldContract')")
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (
+            var (name, sql) in new (string, string)[]
+            {
+                ("IssuerWalletKey", "ALTER TABLE WorldContract ADD COLUMN IssuerWalletKey INTEGER"),
+                ("AcceptorWalletKey", "ALTER TABLE WorldContract ADD COLUMN AcceptorWalletKey INTEGER"),
+                ("AcceptorCorporationId", "ALTER TABLE WorldContract ADD COLUMN AcceptorCorporationId INTEGER"),
+                ("OrganizationAssigneeId", "ALTER TABLE WorldContract ADD COLUMN OrganizationAssigneeId INTEGER"),
+                ("Availability", "ALTER TABLE WorldContract ADD COLUMN Availability INTEGER NOT NULL DEFAULT 0"),
+                ("DivisionFlag", "ALTER TABLE WorldContract ADD COLUMN DivisionFlag INTEGER"),
+                ("SourceStorageId", "ALTER TABLE WorldContract ADD COLUMN SourceStorageId INTEGER"),
+            }
+        )
+        {
+            if (!contractColumns.Contains(name))
+            {
+                world.Database.ExecuteSqlRaw(sql);
+            }
+        }
+        if (
+            !world
+                .Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('WorldContractBid')")
+                .AsEnumerable()
+                .Contains("BidderCorporationId")
+        )
+        {
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldContractBid ADD COLUMN BidderCorporationId INTEGER");
+        }
+        world.Database.ExecuteSqlRaw(
+            """
+            CREATE INDEX IF NOT EXISTS IX_WorldContract_OrganizationAssigneeId_Status ON WorldContract(OrganizationAssigneeId,Status);
+            CREATE INDEX IF NOT EXISTS IX_WorldContract_IssuerCorporationId_Status ON WorldContract(IssuerCorporationId,Status);
+            CREATE INDEX IF NOT EXISTS IX_WorldContract_AcceptorCorporationId ON WorldContract(AcceptorCorporationId);
+            CREATE INDEX IF NOT EXISTS IX_WorldContractBid_BidderCorporationId_ContractId
+                ON WorldContractBid(BidderCorporationId,ContractId);
+            """
+        );
+    }
+
     internal static void UpgradeAuctions(WorldDbContext world)
     {
         var columns = world

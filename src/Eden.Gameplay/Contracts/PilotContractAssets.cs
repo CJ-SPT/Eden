@@ -1,3 +1,4 @@
+using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Inventory;
 
@@ -12,14 +13,50 @@ public sealed record ContractAssetStation(long StationId, int ItemCount);
 public interface IPilotContractAssets
 {
     IReadOnlyList<ContractAssetStation> Stations(long pilotId);
-    IReadOnlyList<InventoryItem> Station(long pilotId, int stationId);
-    IReadOnlyList<InventoryItem> Contents(long pilotId, int stationId, long itemId);
-    IReadOnlyList<ContractContainerCount> Counts(long pilotId, int stationId, IReadOnlyList<long> itemIds);
-    IReadOnlyList<InventoryChange> Split(long pilotId, int stationId, long itemId, int quantity);
+    IReadOnlyList<InventoryItem> Station(long pilotId, long stationId, bool forCorporation = false);
+    IReadOnlyList<InventoryItem> Contents(
+        long pilotId,
+        long stationId,
+        long itemId,
+        bool forCorporation = false,
+        int flag = (int)InventoryFlag.Hangar
+    );
+    IReadOnlyList<ContractContainerCount> Counts(
+        long pilotId,
+        long stationId,
+        IReadOnlyList<long> itemIds,
+        bool forCorporation = false,
+        int flag = (int)InventoryFlag.Hangar
+    );
+    IReadOnlyList<InventoryChange> Split(
+        long pilotId,
+        long stationId,
+        long itemId,
+        int quantity,
+        bool forCorporation = false,
+        int flag = (int)InventoryFlag.Hangar
+    );
 }
 
 public static class ContractAssetRules
 {
+    public static int Division(bool forCorporation, int flag)
+    {
+        if (forCorporation && flag == (int)InventoryFlag.Hangar)
+        {
+            return CorporationStorageRules.FirstFlag;
+        }
+        if (
+            forCorporation
+                ? CorporationStorageRules.IsHangarFlag(flag) || flag == CorporationStorageRules.MarketDeliveriesFlag
+                : flag == (int)InventoryFlag.Hangar
+        )
+        {
+            return flag;
+        }
+        throw new InvalidDataException("Choose a valid contract hangar division.");
+    }
+
     // Build 3662168 contractscommon.MAX_NUM_ITEMS bounds a creation selection.
     public const int MaximumSelection = 500;
 

@@ -242,12 +242,16 @@ internal sealed class PlayerTradeStore(WorldDatabase database, TimeProvider cloc
         if (
             item.OwnerId != owner
             || item.Quantity <= 0
-            || item.TypeId is AssetSafetyWrapType or CourierRules.PackageType
+            || item.TypeId == AssetSafetyWrapType
             || restrictions.Any(list => list.Contains(item))
             || PilotIndustryStore.IsInstalled(world, item.Id)
         )
         {
             throw new InvalidDataException("The selected asset or its contents cannot be traded.");
+        }
+        if (item.TypeId == CourierRules.PackageType)
+        {
+            CourierPackageCustody.RequireIntact(world, item);
         }
     }
 

@@ -13,7 +13,8 @@ public sealed class ContractSearchSessionTests
     [InlineData(true)]
     public async Task ProxyAddressedSearchReachesTheHandlerAndReturnsRenderableCurrentRegionResults(bool liveWorld)
     {
-        using TestWorld world = new(liveWorld: liveWorld);
+        // Exercise the buffered RPCs without triggering a periodic simulation frame in the file-backed fixture.
+        using TestWorld world = new(clock: new CheckpointClock(CalendarTestData.Clock()), liveWorld: liveWorld);
         ContractTests.Fund(world, ContractAssetTestData.Pilot);
         long item = ContractAssetTestData.Stack(world);
         long id = world

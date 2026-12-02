@@ -61,7 +61,7 @@ The linked protocol records contain scope, source revisions and validation for i
 - [Travel and navigation](#travel-and-navigation)
 - [Player Upwell structures](#player-upwell-structures)
 - [Inventory, ships and holds](#inventory-ships-and-holds)
-- [Personal contracts](#personal-contracts)
+- [Contracts and direct trade](#contracts-and-direct-trade)
 - [Mining, industry and economy](#mining-industry-and-economy)
 - [Combat and NPC populations](#combat-and-npc-populations)
 - [Fitting, weapons and modules](#fitting-weapons-and-modules)
@@ -552,7 +552,19 @@ The station's **Board my Corvette** button boards a free recovery ship for the p
 
 The Tech I hull goal has a reproducible **275-type** inventory, including faction and special editions. Its verified first cohort added **Merlin, Punisher, Incursus and Rifter**, with native NPC combat and catalog weapon, resistance and local repair bonuses. The verified small-hull expansion covers all 99 qualifying frigates, destroyers, shuttles and corvettes, including Chremoas, Imp, Raiju and Zephyr. Catalog bonuses feed the existing fitting and operation calculations; Dramiel, Chremoas and Mekubal also receive their 75% projectile reload reduction. The generated [per-hull capability record](tech-one-hulls.json) identifies fitting limits, holds and deferred roles such as drones, probes and hacking. See the [small-hull acceptance record](protocol/hulls.md#tech-i-hull-expansion-milestone-2) for all-hull automated checks, eleven additional native flight checks, corvette recovery and restart results. The combat expansion adds all 101 qualifying cruisers, battlecruisers and battleships, with medium/large weapon selectors, attack-battlecruiser fitting reductions and battleship tank roles. The [combat-hull acceptance record](protocol/hulls.md#tech-i-hull-expansion-milestone-3) records 1,477 automated tests and six representative native flight/combat checks. The [industrial and utility expansion](protocol/hulls.md#tech-i-hull-expansion-milestone-4) adds 35 hulls, personal specialized holds, assembled ship transport and ordinary strip miners. Its native checks cover hauling, rejected cargo, stored-ship recovery, barge mining, freighter fitting and a yacht flight. Assembly now admits 235 of the 275 catalog IDs. Capital admission, capsule exceptions and the final audit remain deferred; work stops after milestone 4.
 
-## Personal contracts
+<a id="personal-contracts"></a>
+
+## Contracts and direct trade
+
+Pilots can create item exchanges, auctions and couriers personally or for their corporation at NPC stations and
+Upwell structures. Private contracts can be assigned to a pilot, a player corporation or the issuer's alliance.
+Corporate actions use the authorized wallet division and corporation inventory. Participants can forward intact
+courier packages through another courier contract, an item exchange or docked direct trade. Direct trade also supports
+ISK and vault PLEX.
+[Corporation contracts](protocol/contracts.md#corporation-contracts-and-private-assignments) ·
+[Upwell contracts](protocol/contracts.md#upwell-contract-locations-and-structure-departures) ·
+[Package forwarding](protocol/contracts.md#courier-package-subcontracting) ·
+[Direct trade](protocol/inventory.md#plex-vault-offers-in-direct-trades)
 
 Contract creation rejects capsule roots in personal item exchanges, auctions, couriers and fitted-ship batches. See the [capsule selection rule](protocol/contracts.md#capsule-selection-during-creation).
 
@@ -572,7 +584,11 @@ Personal auctions now support public offers and private assignments, held bids, 
 
 Personal courier contracts now support public offers and private assignments between NPC stations. Acceptance creates a sealed package with its actual cargo volume and holds collateral; delivery settles the reward, collateral and public deposit together. Packages survive restarts and can survive ship destruction and wreck recovery. Failure pays the issuer, while breaking an intact package releases its goods to the hauler. Search, progress lists, wallet history and native calls have automated coverage; client presentation remains unverified. See the [courier notes](protocol/contracts.md#personal-courier-contracts).
 
-Personal item-exchange contracts support public offers and assignments to local pilots, item/ISK escrow, requested packaged items, search, lists, acceptance, rejection, cancellation and expired-escrow collection. Settlement transfers assets and ISK together, retains fitted hulls and nested contents, and records wallet history. Native requests and notifications are covered by automated tests; client presentation remains unverified. Corporation/structure contracts and package subcontracting remain pending. See the [item-exchange notes](protocol/contracts.md#personal-item-exchange-contracts) and [asset preparation notes](protocol/contracts.md#personal-contract-asset-preparation).
+Personal item-exchange contracts support item and ISK escrow, requested packaged items, search, lists, acceptance,
+rejection, cancellation and expired-escrow collection. Settlement transfers assets and ISK together, retains fitted hulls
+and nested contents, and records wallet history.
+[Item-exchange notes](protocol/contracts.md#personal-item-exchange-contracts) ·
+[Asset preparation notes](protocol/contracts.md#personal-contract-asset-preparation)
 
 ## Mining, industry and economy
 

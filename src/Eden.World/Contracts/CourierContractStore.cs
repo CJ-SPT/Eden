@@ -2,9 +2,12 @@ using Eden.Data.Catalog;
 using Eden.Data.World.Characters;
 using Eden.Data.World.Contracts;
 using Eden.Data.World.Inventory;
+using Eden.Data.World.Structures;
 using Eden.Gameplay.Contracts;
+using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Market;
+using Eden.Gameplay.Structures;
 using Eden.World.Catalog;
 using Eden.World.Characters;
 using Eden.World.Insurance;
@@ -34,37 +37,37 @@ internal sealed partial class PilotContractStore
                 new OwnedItem
                 {
                     Id = InventoryPersistence.NextId(world),
-                    OwnerId = pilotId,
+                    OwnerId = AcceptorOwner(contract),
                     TypeId = CourierRules.PackageType,
                     LocationId = contract.StationId,
-                    FlagId = (int)InventoryFlag.Hangar,
+                    FlagId = contract.AcceptorCorporationId is null
+                        ? (int)InventoryFlag.Hangar
+                        : CorporationStorageRules.MarketDeliveriesFlag,
                     Quantity = 1,
                     Singleton = true,
                     VolumeOverride = CourierRules.PackageVolume(contract.Volume),
                 }
             )
             .Entity;
-        Pay(
+        PayAcceptor(
             world,
             contract,
-            pilotId,
             MarketDefinitions.SccCorporationId,
             WalletEntryType.ContractCollateral,
             -contract.CollateralCents,
             now
         );
-        contract.AcceptorId = pilotId;
         contract.Accepted = now;
         contract.PackageId = package.Id;
         contract.Status = ContractStatus.InProgress;
-        Change(world, contract.Id, contract.IssuerId, ContractChangeKind.CourierAccepted, [], null);
-        Change(
+        ChangeParty(world, contract, issuer: true, ContractChangeKind.CourierAccepted, []);
+        ChangeParty(
             world,
-            contract.Id,
-            pilotId,
+            contract,
+            issuer: false,
             ContractChangeKind.CourierAccepted,
             [new(PilotInventoryStore.Read(catalog, package), null)],
-            Balance(world, pilotId)
+            balance: true
         );
         return contract.Snapshot();
     }
@@ -74,15 +77,31 @@ internal sealed partial class PilotContractStore
             (world, catalog) =>
             {
                 Pilot(world, pilotId);
-                var contract = world.Set<SavedContract>().SingleOrDefault(c => c.PackageId == itemId && c.AcceptorId == pilotId);
-                var item = world
-                    .Set<OwnedItem>()
-                    .SingleOrDefault(i => i.Id == itemId && i.OwnerId == pilotId && i.TypeId == CourierRules.PackageType);
-                return contract is null || item is null
-                    ? null
-                    : new CourierPackageInfo(contract.Id, item.Id, pilotId, contract.Status, PilotInventoryStore.Read(catalog, item));
+                var contract = CourierPackageCustody.ContractFor(world, itemId);
+                var item = HeldCourierPackage(world, itemId, pilotId);
+                return contract is not null && item is not null
+                    ? new CourierPackageInfo(
+                        contract.Id,
+                        item.Id,
+                        AcceptorOwner(contract),
+                        contract.Status,
+                        PilotInventoryStore.Read(catalog, item)
+                    )
+                    : null;
             }
         );
+
+    private static bool HoldsCourierPackage(WorldAction world, SavedContract contract, long pilotId) =>
+        contract.Type == ContractType.Courier
+        && contract.Status is ContractStatus.InProgress or ContractStatus.Failed
+        && contract.PackageId is long packageId
+        && HeldCourierPackage(world, packageId, pilotId) is not null;
+
+    private static OwnedItem? HeldCourierPackage(WorldAction world, long itemId, long pilotId) =>
+        world.Set<OwnedItem>().Find(itemId) is { TypeId: CourierRules.PackageType, Singleton: true, Quantity: 1 } item
+        && item.OwnerId == pilotId
+            ? item
+            : null;
 
     private static Pilot CourierPilot(WorldAction world, long pilotId, bool docked)
     {
@@ -126,7 +145,7 @@ internal sealed partial class PilotContractStore
             (world, catalog) =>
             {
                 var contract = Contract(world, pilotId, contractId);
-                if (contract.Type != ContractType.Courier || contract.AcceptorId != pilotId)
+                if (contract.Type != ContractType.Courier || !IsAcceptor(world, contract, pilotId))
                 {
                     throw new InvalidDataException("Only the courier can deliver this contract.");
                 }
@@ -138,38 +157,33 @@ internal sealed partial class PilotContractStore
                 {
                     throw new InvalidDataException("This courier contract is not in progress.");
                 }
-                var pilot = CourierPilot(world, pilotId, docked: true);
-                if (pilot.ActiveShip.DockedLocationId != contract.EndStationId)
-                {
-                    throw new InvalidDataException("Deliver the package at the contract's destination station.");
-                }
-                var package = AccessiblePackage(world, contract, pilot);
+                long now = Now;
+                var pilot = Pilot(world, pilotId);
+                var package = DeliveryPackage(world, catalog, contract, pilot, now);
                 var previous = PilotInventoryStore.Read(catalog, package);
+                long issuer = IssuerOwner(contract);
                 var deliveries = ReleaseCourierGoods(
                     world,
                     catalog,
                     contract,
-                    contract.IssuerId,
-                    contract.IssuerId,
+                    issuer,
+                    issuer,
                     contract.EndStationId,
-                    (int)InventoryFlag.Hangar
+                    contract.IssuerWalletKey is null ? (int)InventoryFlag.Hangar : CorporationStorageRules.MarketDeliveriesFlag
                 );
                 world.Remove(package);
-                long now = Now;
-                Pay(world, contract, pilotId, contract.IssuerId, WalletEntryType.ContractReward, contract.RewardCents, now);
-                Pay(
+                PayAcceptor(world, contract, issuer, WalletEntryType.ContractReward, contract.RewardCents, now);
+                PayAcceptor(
                     world,
                     contract,
-                    pilotId,
                     MarketDefinitions.SccCorporationId,
                     WalletEntryType.ContractCollateralRefund,
                     contract.CollateralCents,
                     now
                 );
-                Pay(
+                PayIssuer(
                     world,
                     contract,
-                    contract.IssuerId,
                     MarketDefinitions.SccCorporationId,
                     WalletEntryType.ContractDepositRefund,
                     contract.DepositCents,
@@ -178,18 +192,58 @@ internal sealed partial class PilotContractStore
                 contract.Status = ContractStatus.Finished;
                 contract.Completed = now;
                 contract.Reclaimed = true;
-                Change(world, contractId, contract.IssuerId, ContractChangeKind.Completed, deliveries, Balance(world, contract.IssuerId));
-                Change(
-                    world,
-                    contractId,
-                    pilotId,
-                    ContractChangeKind.Completed,
-                    [new(previous with { Quantity = 0 }, previous)],
-                    Balance(world, pilotId)
-                );
+                ChangeParty(world, contract, issuer: true, ContractChangeKind.Completed, deliveries, balance: true);
+                InventoryChange removed = new(previous with { Quantity = 0 }, previous);
+                if (
+                    contract.AcceptorCorporationId is not null
+                    && (contract.AcceptorId != pilotId || !CanManageAcceptor(world, contract, pilotId))
+                )
+                {
+                    Change(world, contractId, pilotId, ContractChangeKind.Completed, [removed], null);
+                    ChangeParty(world, contract, issuer: false, ContractChangeKind.Completed, []);
+                }
+                else
+                {
+                    ChangeParty(world, contract, issuer: false, ContractChangeKind.Completed, [removed], balance: true);
+                }
                 return true;
             }
         );
+
+    private static OwnedItem DeliveryPackage(WorldAction world, CatalogDbContext catalog, SavedContract contract, Pilot pilot, long now)
+    {
+        long destination = contract.EndStationId;
+        ContractLocation.Resolve(world, catalog, destination);
+        bool upwell = destination >= StructureRules.FirstStructureId;
+        if (
+            upwell
+            && (
+                world.Set<SavedStructure>().Find(destination) is not { HasCore: true } structure
+                || structure.UnanchorAt <= now
+                || !world.Filter<SavedStructureService>(m => m.StructureId == destination && m.Online).Any()
+            )
+        )
+        {
+            throw new InvalidDataException("The destination structure's delivery hangar is offline.");
+        }
+        if (
+            contract.PackageId is not long id
+            || world.Set<OwnedItem>().Find(id) is not { TypeId: CourierRules.PackageType, Singleton: true, Quantity: 1 } package
+            || package.OwnerId != pilot.Id
+            || !(
+                package.LocationId == destination
+                    && (package.FlagId == (int)InventoryFlag.Hangar || upwell && package.FlagId == (int)InventoryFlag.StructureDeliveries)
+                || pilot.ActiveShip is { Position: null } ship
+                    && ship.DockedLocationId == destination
+                    && package.LocationId == ship.Id
+                    && package.FlagId == (int)InventoryFlag.Cargo
+            )
+        )
+        {
+            throw new InvalidDataException("Deliver the intact courier package at the contract's destination.");
+        }
+        return package;
+    }
 
     public void Fail(long pilotId, long contractId) =>
         Write(
@@ -203,11 +257,8 @@ internal sealed partial class PilotContractStore
 
     private static void FailCourier(WorldAction world, CatalogDbContext catalog, SavedContract contract, long pilotId, long now)
     {
-        if (
-            contract.Type != ContractType.Courier
-            || contract.AcceptorId is not { } acceptor
-            || (pilotId != acceptor && pilotId != contract.IssuerId)
-        )
+        bool hauler = CanManageAcceptor(world, contract, pilotId);
+        if (contract.Type != ContractType.Courier || contract.AcceptorId is null || (!hauler && !CanManageIssuer(world, contract, pilotId)))
         {
             throw new InvalidDataException("Only a party to this courier contract can mark it failed.");
         }
@@ -217,27 +268,61 @@ internal sealed partial class PilotContractStore
         }
         if (
             contract.Status != ContractStatus.InProgress
-            || (pilotId == contract.IssuerId && now <= CourierRules.Deadline(contract.Accepted!.Value, contract.DurationDays))
+            || (!hauler && now <= CourierRules.Deadline(contract.Accepted!.Value, contract.DurationDays))
         )
         {
             throw new InvalidDataException("The courier can fail a delivery; the issuer must wait until it is overdue.");
         }
-        bool packageExists = world
-            .Set<OwnedItem>()
-            .Any(i => i.Id == contract.PackageId && i.OwnerId == acceptor && i.TypeId == CourierRules.PackageType);
-        foreach (var entry in world.Set<SavedContractEscrow>().Where(e => e.ContractId == contract.Id).ToArray())
+        SettleCourierFailure(world, catalog, contract, now);
+    }
+
+    private static void SettleCourierFailure(WorldAction world, CatalogDbContext catalog, SavedContract contract, long now)
+    {
+        // The wrap can be in another pilot's custody or reserved by a forwarding contract.
+        var package = contract.PackageId is long packageId ? world.Set<OwnedItem>().FindUnfiltered(new(packageId)) : null;
+        if (package is { TypeId: CourierRules.PackageType, Singleton: true, Quantity: 1 })
         {
-            if (packageExists)
+            foreach (var entry in world.Filter<SavedContractEscrow>(e => e.ContractId == contract.Id).ToArray())
             {
                 // Collateral purchases the failed shipment. Keep it sealed until
                 // its current holder breaks the intact package at its real location.
-                Transfer(world, catalog, entry.ItemId, contract.IssuerId, acceptor);
+                Transfer(world, catalog, entry.ItemId, IssuerOwner(contract), AcceptorOwner(contract));
             }
-            else
+        }
+        else
+        {
+            RemoveLostCourierGoods(world, contract.Id);
+        }
+        PayIssuer(
+            world,
+            contract,
+            MarketDefinitions.SccCorporationId,
+            WalletEntryType.ContractCollateralPayout,
+            contract.CollateralCents,
+            now
+        );
+        PayIssuer(world, contract, MarketDefinitions.SccCorporationId, WalletEntryType.ContractRewardRefund, contract.RewardCents, now);
+        contract.Status = ContractStatus.Failed;
+        contract.Completed = now;
+        contract.Reclaimed = true;
+        ChangeParty(world, contract, issuer: true, ContractChangeKind.Failed, [], balance: true);
+        ChangeParty(world, contract, issuer: false, ContractChangeKind.Failed, [], balance: true);
+    }
+
+    private static void RemoveLostCourierGoods(WorldAction world, long contractId)
+    {
+        Queue<long> lost = new([contractId]);
+        while (lost.TryDequeue(out long id))
+        {
+            foreach (var entry in world.Filter<SavedContractEscrow>(e => e.ContractId == id).ToArray())
             {
                 var item = world.Set<OwnedItem>().FindUnfiltered(new(entry.ItemId));
                 if (item is not null)
                 {
+                    if (item.TypeId == CourierRules.PackageType && CourierPackageCustody.ContractFor(world, item.Id) is { } inner)
+                    {
+                        lost.Enqueue(inner.Id);
+                    }
                     world.Remove(item);
                 }
                 else if (world.Ships.FindUnfiltered(new(entry.ItemId)) is { } hull)
@@ -248,29 +333,6 @@ internal sealed partial class PilotContractStore
                 world.Remove(entry);
             }
         }
-        Pay(
-            world,
-            contract,
-            contract.IssuerId,
-            MarketDefinitions.SccCorporationId,
-            WalletEntryType.ContractCollateralPayout,
-            contract.CollateralCents,
-            now
-        );
-        Pay(
-            world,
-            contract,
-            contract.IssuerId,
-            MarketDefinitions.SccCorporationId,
-            WalletEntryType.ContractRewardRefund,
-            contract.RewardCents,
-            now
-        );
-        contract.Status = ContractStatus.Failed;
-        contract.Completed = now;
-        contract.Reclaimed = true;
-        Change(world, contract.Id, contract.IssuerId, ContractChangeKind.Failed, [], Balance(world, contract.IssuerId));
-        Change(world, contract.Id, acceptor, ContractChangeKind.Failed, [], Balance(world, acceptor));
     }
 
     public void BreakPackage(long pilotId, long itemId) =>
@@ -278,14 +340,9 @@ internal sealed partial class PilotContractStore
             (world, catalog) =>
             {
                 var contract =
-                    world.Set<SavedContract>().SingleOrDefault(c => c.PackageId == itemId && c.AcceptorId == pilotId)
-                    ?? throw new InvalidDataException("Unknown owned courier package.");
+                    CourierPackageCustody.ContractFor(world, itemId) ?? throw new InvalidDataException("Unknown owned courier package.");
                 var pilot = CourierPilot(world, pilotId, docked: false);
                 var package = AccessiblePackage(world, contract, pilot);
-                if (contract.Status is not (ContractStatus.InProgress or ContractStatus.Failed))
-                {
-                    throw new InvalidDataException("This courier package is no longer available.");
-                }
                 if (package.LocationId == pilot.ActiveShipId)
                 {
                     var roots = world
@@ -301,10 +358,18 @@ internal sealed partial class PilotContractStore
                 }
                 if (contract.Status == ContractStatus.InProgress)
                 {
-                    FailCourier(world, catalog, contract, pilotId, Now);
+                    SettleCourierFailure(world, catalog, contract, Now);
                 }
                 var previous = PilotInventoryStore.Read(catalog, package);
-                var contents = ReleaseCourierGoods(world, catalog, contract, pilotId, pilotId, package.LocationId, package.FlagId);
+                var contents = ReleaseCourierGoods(
+                    world,
+                    catalog,
+                    contract,
+                    AcceptorOwner(contract),
+                    pilotId,
+                    package.LocationId,
+                    package.FlagId
+                );
                 world.Remove(package);
                 Change(
                     world,
@@ -350,9 +415,13 @@ internal sealed partial class PilotContractStore
                 {
                     var hull =
                         world.Ships.FindUnfiltered(new(entry.ItemId)) ?? throw new InvalidDataException("The escrow hull is unavailable.");
-                    hull.StationId = checked((int)location);
-                    hull.StoredInId = null;
-                    hull.StorageFlagId = (int)InventoryFlag.Hangar;
+                    hull.StructureId = location >= StructureRules.FirstStructureId ? location : null;
+                    if (hull.StructureId is null)
+                    {
+                        hull.StationId = checked((int)location);
+                    }
+                    hull.StoredInId = flag == (int)InventoryFlag.Hangar ? null : location;
+                    hull.StorageFlagId = flag;
                     item = item with { LocationId = location, FlagId = flag };
                 }
             }

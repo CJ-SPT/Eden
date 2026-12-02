@@ -26,8 +26,8 @@ internal sealed record ContractRow(PersonalContract Contract) : BlueModel
                 ["type"] = (int)Contract.Type,
                 ["issuerID"] = Contract.IssuerId,
                 ["issuerCorpID"] = Contract.IssuerCorporationId,
-                ["forCorp"] = false,
-                ["availability"] = Contract.AssigneeId is null ? 0 : 1,
+                ["forCorp"] = Contract.IssuerWalletKey is not null,
+                ["availability"] = (int)Contract.Availability,
                 ["assigneeID"] = Contract.AssigneeId ?? 0,
                 ["acceptorID"] = Contract.AcceptorId ?? 0,
                 ["status"] = (int)Contract.Status,
@@ -56,8 +56,8 @@ internal sealed record ContractRow(PersonalContract Contract) : BlueModel
                 ["crateID"] = Contract.Courier?.PackageId,
                 ["title"] = new BlueUnicode(Contract.Title),
                 ["description"] = new BlueUnicode(Contract.Description),
-                ["issuerWalletKey"] = (int)WalletAccountKey.Cash,
-                ["acceptorWalletKey"] = (int)WalletAccountKey.Cash,
+                ["issuerWalletKey"] = Contract.IssuerWalletKey ?? (int)WalletAccountKey.Cash,
+                ["acceptorWalletKey"] = Contract.AcceptorWalletKey ?? (int)WalletAccountKey.Cash,
             }
         );
 }
@@ -120,14 +120,14 @@ internal sealed record ContractListReply(IReadOnlyList<ContractDetails> Contract
         );
 }
 
-internal sealed record ContractAttentionRow(long ContractId) : BlueModel
+internal sealed record ContractAttentionRow(long ContractId, bool ForCorporation) : BlueModel
 {
     public override object ToBlue() =>
         new BlueConstructor(
             "blue.DBRow",
             [
                 BlueRows.Descriptor([("contractID", BlueColumnType.Int64), ("forCorp", BlueColumnType.Boolean)]),
-                new object?[] { ContractId, false },
+                new object?[] { ContractId, ForCorporation },
             ]
         );
 }
@@ -140,7 +140,9 @@ internal sealed record ContractLoginReply(ContractPageInfo Page) : BlueModel
             {
                 ["assignedToMe"] = new BlueList<ContractRow>(Page.Assigned.Select(c => new ContractRow(c)).ToArray()),
                 ["needsAttention"] = new BlueList<ContractAttentionRow>(
-                    Page.Attention.Select(id => new ContractAttentionRow(id)).ToArray()
+                    Page.Attention.Select(id => new ContractAttentionRow(id, false))
+                        .Concat((Page.CorporationAttention ?? []).Select(id => new ContractAttentionRow(id, true)))
+                        .ToArray()
                 ),
                 ["inProgress"] = new BlueList<CourierProgressRow>((Page.InProgress ?? []).Select(c => new CourierProgressRow(c)).ToArray()),
             }
@@ -154,14 +156,14 @@ internal sealed record ContractPageReply(ContractPageInfo Page) : BlueModel
             new()
             {
                 ["numOutstandingContractsNonCorp"] = Page.Outstanding,
-                ["numOutstandingContractsForCorp"] = 0,
-                ["numOutstandingContracts"] = Page.Outstanding,
+                ["numOutstandingContractsForCorp"] = Page.CorporationOutstanding,
+                ["numOutstandingContracts"] = Page.Outstanding + Page.CorporationOutstanding,
                 ["numRequiresAttention"] = Page.Attention.Count,
-                ["numRequiresAttentionCorp"] = 0,
+                ["numRequiresAttentionCorp"] = Page.CorporationAttention?.Count ?? 0,
                 ["numBiddingOn"] = Page.BiddingOn,
-                ["numBiddingOnCorp"] = 0,
-                ["numInProgress"] = Page.InProgress?.Count ?? 0,
-                ["numInProgressCorp"] = 0,
+                ["numBiddingOnCorp"] = Page.CorporationBiddingOn,
+                ["numInProgress"] = (Page.InProgress?.Count ?? 0) - Page.CorporationInProgress,
+                ["numInProgressCorp"] = Page.CorporationInProgress,
                 ["outstandingContracts"] = Page
                     .Assigned.Select(c => (object?)new object?[] { c.IssuerId, c.IssuerCorporationId, c.AssigneeId, (int)c.Type })
                     .ToList(),
@@ -169,16 +171,16 @@ internal sealed record ContractPageReply(ContractPageInfo Page) : BlueModel
         );
 }
 
-internal sealed record ContractLimitsReply(int Outstanding) : BlueModel
+internal sealed record ContractLimitsReply(ContractPageInfo Page) : BlueModel
 {
     public override object ToBlue() =>
         ContractWire.Fields(
             new()
             {
-                ["myCharTotal"] = Outstanding,
-                ["nonCorpForMyChar"] = Outstanding,
-                ["myCorpTotal"] = 0,
-                ["nonCorpForMyCorp"] = 0,
+                ["myCharTotal"] = Page.Outstanding,
+                ["nonCorpForMyChar"] = Page.PersonalExternal,
+                ["myCorpTotal"] = Page.CorporationOutstanding,
+                ["nonCorpForMyCorp"] = Page.CorporationExternal,
             }
         );
 }
