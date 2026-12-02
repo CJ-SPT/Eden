@@ -1,4 +1,5 @@
 using Eden.Gameplay.Corporations;
+using Eden.Gameplay.Inventory;
 using Eden.Protocol.Calendar;
 using Eden.Protocol.Docking;
 using Eden.Protocol.PilotSessions;
@@ -47,6 +48,10 @@ internal sealed partial class CorporationHandler
         }
         foreach (var change in membership.Changes(context.Pilot.PilotId, _cursor))
         {
+            if (change.Storage is { CapsuleerDelivery: true } capsuleer && context.Pilot.Position is null)
+            {
+                DrainCapsuleerDeliveries(context, capsuleer.Items);
+            }
             if (change.Storage is { MarketDelivery: true } or { RentalChanged: true })
             {
                 foreach (var item in change.Storage.Items.Where(item => item.Item.OwnerId == context.Pilot.PilotId))
@@ -143,6 +148,15 @@ internal sealed partial class CorporationHandler
                         );
                     }
                 }
+                else if (administrationChange.Before.AggressionSettings != administrationChange.After.AggressionSettings)
+                {
+                    if (administrationChange.CorporationId == corporations.Identity(context.Pilot.PilotId).Id)
+                    {
+                        context.Notifications.Add(
+                            new CorporationAggressionSettingsChanged(CorporationAggressionSettings.From(administrationChange.After))
+                        );
+                    }
+                }
                 else
                 {
                     context.Notifications.Add(new CorporationDetailsChanged(administrationChange));
@@ -185,6 +199,31 @@ internal sealed partial class CorporationHandler
         }
     }
 
+    private void DrainCapsuleerDeliveries(PilotCallContext context, IReadOnlyList<InventoryChange> items)
+    {
+        var identity = corporations.Identity(context.Pilot.PilotId);
+        if (identity.Access?.Roles.Has(CorporationRole.ProjectManager) != true)
+        {
+            return;
+        }
+        foreach (var change in items)
+        {
+            if (Visible(change.Item))
+            {
+                InventoryChangesWire.NotifyItemChange(context, change);
+            }
+            else if (change.Previous is { } previous && Visible(previous))
+            {
+                InventoryChangesWire.NotifyItemChange(context, new(previous with { Quantity = 0 }, previous));
+            }
+        }
+
+        bool Visible(InventoryItem item) =>
+            item.OwnerId == identity.Id
+            && item.LocationId == context.Pilot.DockedLocationId
+            && item.FlagId == CorporationStorageRules.CapsuleerDeliveriesFlag;
+    }
+
     private PilotCallResult CallMembership(
         PilotCallContext context,
         string service,
@@ -207,7 +246,7 @@ internal sealed partial class CorporationHandler
                     CorporationAggressionReply
                 >(
                     corporations
-                        .ReadFriendlyFire(ids.Order().Select(id => (int)id).ToArray())
+                        .ReadAggressionSettings(ids.Order().Select(id => (int)id).ToArray())
                         .ToDictionary(pair => (long)pair.Key, pair => new CorporationAggressionReply(pair.Value))
                 ),
                 ("GetAggressionSettingsForCorps", _, _) => new PilotCallResult.Failure("Choose a set of up to 1,000 corporations."),
@@ -339,7 +378,7 @@ internal sealed partial class CorporationHandler
     }
 
     private CorporationAggressionReply ReadAggressionSettings(int corporation) =>
-        new(corporations.Read(corporation)?.Details.FriendlyFireEnabled ?? false);
+        new(CorporationAggressionSettings.From(corporations.Read(corporation) is { ClosedAt: null } player ? player.Details : null));
 }
 
 internal sealed record CorporationMemberRemovalReply(CorporationMemberRemovalResult Result) : BlueModel
@@ -436,11 +475,17 @@ internal sealed record CorporationMemberPage(IReadOnlyList<CorporationMember> Me
         );
 }
 
-internal sealed record CorporationAggressionReply(bool Enabled) : BlueModel
+internal sealed record CorporationAggressionReply(CorporationAggressionSettings Settings) : BlueModel
 {
     public override object ToBlue() =>
         new BlueInstance(
             "crimewatch.corp_aggression.settings.AggressionSettings",
-            new Dictionary<string, object?> { ["_enableAfter"] = Enabled ? 0L : null, ["_disableAfter"] = Enabled ? null : 0L }
+            new Dictionary<string, object?> { ["_enableAfter"] = Settings.EnableAfter, ["_disableAfter"] = Settings.DisableAfter }
         );
+}
+
+internal sealed record CorporationAggressionSettingsChanged(CorporationAggressionSettings Settings)
+    : PilotNotification("OnCorpAggressionSettingsChange")
+{
+    public override object?[] Arguments => [new CorporationAggressionReply(Settings).ToBlue()];
 }

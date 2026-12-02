@@ -959,6 +959,15 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
         world.SaveChanges();
         long? balance = PayCharge(world, pilotId, station, job, charge, account, supplyCorporation, now);
         PilotTaskTrackingStore.Record(world, catalog, pilotId, now, TaskEvents.IndustryStarted);
+        RecordManufacturing(
+            world,
+            catalog,
+            job,
+            station.SolarSystemId,
+            ProjectContributionKind.InstallManufacturingJob,
+            job.OutputQuantity,
+            now
+        );
         return new(ReadJob(world, catalog, job), changes, balance, account);
     }
 
@@ -1104,8 +1113,43 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
         {
             MarketProgressionStore.Claim(world, catalog, job);
             PilotTaskTrackingStore.Record(world, catalog, pilotId, job.CompletedAt.Value, TaskEvents.IndustryDelivered);
+            RecordManufacturing(world, catalog, job, systemId, ProjectContributionKind.CompleteManufacturingJob, 1, now);
+            RecordManufacturing(world, catalog, job, systemId, ProjectContributionKind.ManufactureItem, job.OutputQuantity, now);
         }
         world.SaveChanges();
         return new(ReadJob(world, catalog, job), changes);
+    }
+
+    private static void RecordManufacturing(
+        WorldAction world,
+        CatalogDbContext catalog,
+        IndustryJob job,
+        int systemId,
+        ProjectContributionKind kind,
+        int quantity,
+        long now
+    )
+    {
+        int corporation = job.CorporationId ?? world.Pilots.Find(job.PilotId)?.CorporationId ?? 0;
+        long office =
+            corporation >= CorporationRules.FirstCorporationId ? IndustryOffice(world, corporation, job.StationId, now)?.Id ?? 0 : 0;
+        ProjectContributions.Record(
+            world,
+            catalog,
+            new(
+                kind,
+                job.PilotId,
+                quantity,
+                TypeId: job.ProductTypeId,
+                SolarSystemId: systemId,
+                LocationId: job.StationId,
+                TargetId: job.Id,
+                TargetCorporationId: job.CorporationId ?? 0,
+                OfficeId: office,
+                OnBehalfOfCorporation: job.CorporationId is not null,
+                BlueprintTypeId: job.BlueprintTypeId
+            ),
+            now
+        );
     }
 }

@@ -2,18 +2,288 @@ syntax = "proto3";
 package eve_public.freelance.project.api;
 option csharp_namespace = "Eden.Protocol.Gateway.Freelance";
 
-import "envelope.proto";
+// Pinned build 3662168 eve_public/freelance/project/api/requests.proto.
+import "freelance_acl_acl.proto";
+import "freelance_career_career.proto";
+import "public_character.proto";
+import "freelance_corporation_corporation.proto";
+import "freelance_contributionmethod_configuration.proto";
+import "freelance_contributionmethod_itemdelivery_itemdelivery.proto";
 import "freelance_project.proto";
+import "envelope.proto";
 import "solar_system.proto";
 import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
 
-message GetAllActiveRequest {}
-
-message GetAllActiveResponse {
-  repeated eve_public.freelance.project.Identifier projects = 1;
+message CreateRequest {
+  string name = 1;
+  string description = 2;
+  uint64 target_progress = 3;
+  .eve_public.career.Path career = 4;
+  .google.protobuf.Timestamp deadline = 5;
+  .eve_public.freelance.contributionmethod.Configuration configuration = 6;
+  .eve_public.freelance.project.ContributionModifiers contribution_modifiers = 7;
+  .eve_public.freelance.project.ParticipationRestrictions participation_restrictions = 8;
+  .eve_public.freelance.project.BroadcastLocations broadcast_locations = 9;
+  .eve_public.freelance.project.Reward reward = 10;
+  .eve_public.freelance.project.CreationCost expected_cost = 11;
+  oneof access {
+    .eve_public.acl.Identifier acl = 12;
+    bool no_acl = 13;
+  }
 }
 
-message GetCreationLimitsRequest {}
+message CreateResponse {
+  message Created {
+    .eve_public.freelance.project.Identifier project = 1;
+  }
+  message MaxActiveProjectsPerCorporationReached {
+    uint32 limit = 1;
+  }
+  message InvalidBroadcastingLocations {
+    repeated .eve_public.solarsystem.Identifier solar_systems = 1;
+  }
+  message CannotManageProjects {
+  }
+  message MaxBroadcastProjectsPerSolarSystemReached {
+    uint32 limit = 1;
+    repeated .eve_public.solarsystem.Identifier solar_systems = 2;
+  }
+  message OutdatedContributionMethodConfiguration {
+  }
+  message OutdatedProjectCost {
+  }
+  message CannotManageACL {
+  }
+  message InvalidDeliveryLocations {
+    repeated .eve_public.freelance.contributionmethod.itemdelivery.DeliveryLocation not_found = 1;
+    repeated .eve_public.freelance.contributionmethod.itemdelivery.DeliveryLocation no_active_office = 2;
+    repeated .eve_public.freelance.contributionmethod.itemdelivery.DeliveryLocation not_in_full_power = 3;
+  }
+  oneof result {
+    .eve_public.freelance.project.api.CreateResponse.Created created = 1;
+    bool unspecified_error = 2;
+    .eve_public.freelance.project.api.CreateResponse.MaxActiveProjectsPerCorporationReached max_active_projects_per_corporation_reached = 3;
+    .eve_public.freelance.project.api.CreateResponse.InvalidBroadcastingLocations invalid_broadcasting_locations = 4;
+    .eve_public.freelance.project.api.CreateResponse.CannotManageProjects cannot_manage_projects = 5;
+    .eve_public.freelance.project.api.CreateResponse.MaxBroadcastProjectsPerSolarSystemReached max_active_projects_broadcast_per_system_reached = 6;
+    .eve_public.freelance.project.api.CreateResponse.OutdatedContributionMethodConfiguration outdated_contribution_methods = 7;
+    .eve_public.freelance.project.api.CreateResponse.OutdatedProjectCost outdated_project_cost = 8;
+    .eve_public.freelance.project.api.CreateResponse.InvalidDeliveryLocations invalid_delivery_locations = 9;
+    .eve_public.freelance.project.api.CreateResponse.CannotManageACL cannot_manage_acl = 10;
+  }
+}
+
+message CloseRequest {
+  .eve_public.freelance.project.Identifier project = 1;
+}
+
+message CloseResponse {
+  message Closed {
+  }
+  message CannotManageProjects {
+  }
+  message InvalidProjectState {
+  }
+  oneof result {
+    .eve_public.freelance.project.api.CloseResponse.Closed closed = 1;
+    bool unspecified_error = 2;
+    .eve_public.freelance.project.api.CloseResponse.CannotManageProjects cannot_manage_projects = 3;
+    .eve_public.freelance.project.api.CloseResponse.InvalidProjectState invalid_project_state = 4;
+  }
+}
+
+message CommitRequest {
+  .eve_public.freelance.project.Identifier project = 1;
+}
+
+message CommitResponse {
+  message Committed {
+  }
+  message InvalidProjectState {
+  }
+  message InvalidParticipationState {
+  }
+  message MaxCommittedParticipantsPerProject {
+  }
+  message MaxProjectsCommittedPerParticipant {
+  }
+  message InvalidCharacterAge {
+    .eve_public.freelance.project.CharacterAgeRestriction character_age_restriction = 1;
+  }
+  message Restricted {
+  }
+  oneof result {
+    .eve_public.freelance.project.api.CommitResponse.Committed committed = 1;
+    bool unspecified_error = 2;
+    .eve_public.freelance.project.api.CommitResponse.InvalidProjectState invalid_project_state = 3;
+    .eve_public.freelance.project.api.CommitResponse.InvalidParticipationState invalid_participation_state = 4;
+    .eve_public.freelance.project.api.CommitResponse.MaxCommittedParticipantsPerProject max_committed_participants_per_project = 5;
+    .eve_public.freelance.project.api.CommitResponse.MaxProjectsCommittedPerParticipant max_projects_committed_per_participant = 6;
+    .eve_public.freelance.project.api.CommitResponse.InvalidCharacterAge invalid_character_age = 7;
+    .eve_public.freelance.project.api.CommitResponse.Restricted restricted = 8;
+  }
+}
+
+message ResignRequest {
+  .eve_public.freelance.project.Identifier project = 1;
+}
+
+message ResignResponse {
+  message Resigned {
+  }
+  message InvalidProjectState {
+  }
+  message InvalidParticipationState {
+  }
+  oneof result {
+    .eve_public.freelance.project.api.ResignResponse.Resigned resigned = 1;
+    bool unspecified_error = 2;
+    .eve_public.freelance.project.api.ResignResponse.InvalidProjectState invalid_project_state = 3;
+    .eve_public.freelance.project.api.ResignResponse.InvalidParticipationState invalid_participation_state = 4;
+  }
+}
+
+message KickRequest {
+  .eve_public.freelance.project.Identifier project = 1;
+  .eve_public.character.Identifier participant = 2;
+}
+
+message KickResponse {
+  message Kicked {
+  }
+  message CannotManageProjects {
+  }
+  message InvalidProjectState {
+  }
+  message InvalidParticipationState {
+  }
+  oneof result {
+    .eve_public.freelance.project.api.KickResponse.Kicked kicked = 1;
+    bool unspecified_error = 2;
+    .eve_public.freelance.project.api.KickResponse.CannotManageProjects cannot_manage_projects = 3;
+    .eve_public.freelance.project.api.KickResponse.InvalidProjectState invalid_project_state = 4;
+    .eve_public.freelance.project.api.KickResponse.InvalidParticipationState invalid_participation_state = 5;
+  }
+}
+
+message RedeemRewardRequest {
+  .eve_public.freelance.project.Identifier project = 1;
+}
+
+message RedeemRewardResponse {
+}
+
+message GetRequest {
+  .eve_public.freelance.project.Identifier project = 1;
+}
+
+message GetResponse {
+  .eve_public.freelance.project.Attributes project = 1;
+  .eve_public.freelance.project.ParticipationState state = 2;
+  uint64 progress = 3;
+  uint64 units_unredeemed = 4;
+}
+
+message GetForManagerRequest {
+  .eve_public.freelance.project.Identifier project = 1;
+}
+
+message GetForManagerResponse {
+  .eve_public.freelance.project.Attributes project = 1;
+  .eve_public.freelance.project.AdminDetails admin_project_details = 2;
+  .eve_public.freelance.project.ParticipationState state = 3;
+  uint64 progress = 4;
+  uint64 units_unredeemed = 5;
+}
+
+message GetAllBroadcastedRequest {
+  repeated .eve_public.solarsystem.Identifier solar_systems = 1;
+}
+
+message GetAllBroadcastedResponse {
+  message Broadcasted {
+    .eve_public.solarsystem.Identifier solar_system = 1;
+    repeated .eve_public.freelance.project.Identifier projects = 2;
+  }
+  repeated .eve_public.freelance.project.api.GetAllBroadcastedResponse.Broadcasted broadcasted = 1;
+}
+
+message GetAllCommittedRequest {
+}
+
+message GetAllCommittedResponse {
+  repeated .eve_public.freelance.project.Identifier projects = 1;
+}
+
+message GetAllUnredeemedRequest {
+  .eve_public.Page page = 1;
+}
+
+message GetAllUnredeemedResponse {
+  repeated .eve_public.freelance.project.Identifier projects = 1;
+  .eve_public.NextPage next_page = 2;
+}
+
+message GetAllActiveForCorporationRequest {
+  .eve_public.corporation.Identifier corporation = 1;
+}
+
+message GetAllActiveForCorporationResponse {
+  repeated .eve_public.freelance.project.Identifier projects = 1;
+}
+
+message GetAllActiveRequest {
+}
+
+message GetAllActiveResponse {
+  repeated .eve_public.freelance.project.Identifier projects = 1;
+}
+
+message GetAllInactiveRequest {
+  .google.protobuf.Timestamp start_time = 1;
+  .google.protobuf.Duration duration = 2;
+  .eve_public.Page page = 3;
+}
+
+message GetAllInactiveResponse {
+  repeated .eve_public.freelance.project.Identifier projects = 1;
+  .eve_public.NextPage next_page = 2;
+}
+
+message GetParticipationDetailsRequest {
+  .eve_public.freelance.project.Identifier project = 1;
+  .eve_public.Page page = 2;
+}
+
+message GetParticipationDetailsResponse {
+  message LimitedParticipantView {
+    .eve_public.character.Identifier character = 1;
+    .eve_public.freelance.project.ParticipationState state = 2;
+    uint64 progress = 3;
+  }
+  repeated .eve_public.freelance.project.api.GetParticipationDetailsResponse.LimitedParticipantView participants = 1;
+  .eve_public.NextPage next_page = 2;
+}
+
+message GetStatsRequest {
+  repeated .eve_public.freelance.project.Identifier projects = 1;
+}
+
+message GetStatsResponse {
+  message ProjectStats {
+    .eve_public.freelance.project.Identifier project = 1;
+    uint64 current_progress = 2;
+    uint32 committed_participants = 3;
+    uint32 total_participants = 4;
+    uint32 total_contributors = 5;
+  }
+  repeated .eve_public.freelance.project.api.GetStatsResponse.ProjectStats project_stats = 1;
+  repeated .eve_public.freelance.project.Identifier redacted = 2;
+}
+
+message GetCreationLimitsRequest {
+}
 
 message GetCreationLimitsResponse {
   uint32 max_active_projects_per_corporation = 1;
@@ -22,35 +292,20 @@ message GetCreationLimitsResponse {
   uint32 max_broadcasting_locations_per_project = 4;
   uint32 max_committed_participants_per_project = 5;
   double max_contribution_multiplier = 6;
-  google.protobuf.Duration max_project_duration = 7;
+  .google.protobuf.Duration max_project_duration = 7;
 }
 
-message GetCreationPricesRequest {}
+message GetCreationPricesRequest {
+}
 
 message GetCreationPricesResponse {
-  eve_public.freelance.project.CreationPrices prices = 1;
+  .eve_public.freelance.project.CreationPrices prices = 1;
 }
 
-// Pinned requests_pb2.pyj: the Show Info repository reads repeated projects.
-message GetAllActiveForCorporationResponse {
-  repeated eve_public.freelance.project.Identifier projects = 1;
+message GetCommitLimitsRequest {
 }
 
-// Pinned requests_pb2.pyj: the Opportunities repository accepts empty results for all three stores.
-message GetAllBroadcastedResponse {
-  message Broadcasted {
-    eve_public.solarsystem.Identifier solar_system = 1;
-    repeated eve_public.freelance.project.Identifier projects = 2;
-  }
-
-  repeated Broadcasted broadcasted = 1;
-}
-
-message GetAllCommittedResponse {
-  repeated eve_public.freelance.project.Identifier projects = 1;
-}
-
-message GetAllUnredeemedResponse {
-  repeated eve_public.freelance.project.Identifier projects = 1;
-  eve_public.NextPage next_page = 2;
+message GetCommitLimitsResponse {
+  uint32 max_active_projects_per_participant = 1;
+  uint32 max_committed_participants_per_project = 2;
 }

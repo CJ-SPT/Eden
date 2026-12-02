@@ -204,7 +204,7 @@ internal sealed partial class PilotStructureWeaponStore
                         continue;
                     }
                     var result = PilotHealthStore.Apply(world, id, defense, module.Damage, now);
-                    PilotInteractionHistoryStore.Damage(world, id, party, result.Applied);
+                    PilotInteractionHistoryStore.Damage(world, catalog, victim!, party, result.Applied, source.SystemId, now);
                     CrimewatchPersistence.PlayerImpact(world, token.PilotId, victim!.Id, source.SystemId, now);
                     var loss = result.Remaining.Destroyed
                         ? losses.Apply(world, catalog, victim!, id, source.SystemId, victim!.ActiveShip.Position!, now, party)

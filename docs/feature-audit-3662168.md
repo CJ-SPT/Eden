@@ -31,8 +31,9 @@ Subsequent updates revise the scores for
 [Wormholes](#wormholes-update-december-2-2026),
 [Industry and reprocessing](#industry-and-reprocessing-update-december-2-2026),
 [Planetary industry](#planetary-industry-update-december-2-2026),
-[Contracts and direct trade](#contracts-and-direct-trade-update-december-2-2026), and
-[Chat, mail, and social tools](#chat-mail-and-social-tools-update-december-2-2026). The measured inventories
+[Contracts and direct trade](#contracts-and-direct-trade-update-december-2-2026),
+[Chat, mail, and social tools](#chat-mail-and-social-tools-update-december-2-2026), and
+[Corporations, alliances, and wars](#corporations-alliances-and-wars-update-december-2-2026). The measured inventories
 and other scores refer to the original audit revision.
 
 ## Pilot, ship, and combat
@@ -71,7 +72,7 @@ and other scores refer to the original audit revision.
 | Contracts and direct trade | **100%** | Personal and corporate item exchanges, auctions and couriers, organization assignments, NPC station and Upwell settlement, sealed package forwarding, bulk offers and cancellation, and docked trade in items, ISK and vault PLEX. | Eden-hosted scope complete. [Scope and validation](#contracts-and-direct-trade-update-december-2-2026) · [Contracts](protocol/contracts.md) · [Inventory and trade](protocol/inventory.md) |
 | Chat, mail, and social tools | **100%** | TLS XMPP Local, organization, private and help channels, persistent player channels with access controls and moderation, authorized chat history, mail including paid list posts, contacts, watchlists, inboxes, calendars, and notepad. | Eden-hosted scope complete. [Scope and validation](#chat-mail-and-social-tools-update-december-2-2026) · [Social services](protocol/social.md) |
 | Fleets | **75%** | Hierarchy and invitations, Finder adverts and approval, roster, warp and regroup, target tags, watchlists, command bursts, and eligible shared loot and rewards. | Persistent fleets and adverts, reconnect grace, offline invitations, saved setups, and formations. [Fleet workflows](protocol/fleets.md) |
-| Corporations, alliances, and wars | **85%** | Recruitment, roles, titles, shares and votes, offices and impound, wallet and asset administration, alliance governance and billing, wars, War HQs, allies, reports, and persistent manual corporation goals. | Automatic goal contributions and payouts, freelance jobs, and some administrative controls. [Corporations](corporations.md) · [Alliances and wars](protocol/alliances.md) · [Corporation goals](protocol/compatibility.md) · [CCP project scope](https://support.eveonline.com/hc/en-us/articles/9583433729308-Corporation-Projects) |
+| Corporations, alliances, and wars | **100%** | Recruitment, roles and titles, shares and votes, wallets and assets, offices and impound, friendly-fire scheduling and transfer preferences, alliance governance and billing, wars, War HQs, allies and reports, automatic corporation goals with ISK rewards, and freelance jobs with Capsuleer Deliveries. | Eden-hosted scope complete. [Scope and validation](#corporations-alliances-and-wars-update-december-2-2026) · [Corporations](corporations.md) · [Alliances and wars](protocol/alliances.md) |
 | Upwell structures | **80%** | Deployment, cores, fuel, access, docking and tether, repair, reinforcement and destruction, gunnery and Standup fighter combat, asset safety, industry, clone services, corporation offices, markets, and deliveries. | Broader service profiles and ownership transfer, some Standup area weapons, full anchoring restrictions, and legacy POS gameplay. [Structures](protocol/structures.md) · [Current profile editor](../src/Eden.Protocol/Structures/StructureHandler.cs) |
 | Nullsec sovereignty | **85%** | Hubs, paid Entosis, capture and command-node campaigns, ADM and capital systems, custody and dissolution, power, workforce and reagent upgrades, navigation infrastructure, and Skyhook owner harvesting. | Skyhook theft, transfer and broader combat workflow, plus full stability-generator effects. [Sovereignty](protocol/sovereignty.md) · [Skyhook tests](../tests/Eden.Protocol.Tests/Sovereignty/SovereigntyResourceBoundaryTests.cs) |
 
@@ -1076,3 +1077,59 @@ Not performed; agent client testing is disabled.
 - Rename a password-protected channel with two pilots joined and verify the other pilot's caption refreshes.
 - Mute a pilot, verify the native reason, and reconnect after the mute expires to check history.
 - Post to a list with a configured fee and inspect the native CSPA approval and wallet journal.
+
+## Corporations, alliances, and wars update (December 2, 2026)
+
+Corporation Projects track eligible activity, including mining, combat and logistics, manufacturing, scanning,
+Faction Warfare, salvage, loyalty points, and physical item deliveries. Managers can set an ISK reward per contribution,
+review individual progress, and close a project. Members claim earned rewards through Opportunities. Schema **276** preserves
+existing goals, restores the selectors on old automatic goals and checkpoints earned rewards and project custody.
+[Corporation projects](protocol/corporations.md#corporation-projects-and-freelance-jobs)
+
+Freelance Jobs cover the pinned catalog's **ten published contribution methods**. Corporations can fund work, advertise
+it from eligible offices, restrict access, and manage participants. Pilots can find and accept jobs, contribute, resign,
+and claim earned rewards. Deliveries enter the corporation's separate Capsuleer Deliveries hangar at NPC stations or
+Upwell structures. Identical creation retries from the same authenticated character and client instance reuse the committed
+receipt for 30 seconds.
+[Freelance evidence](protocol/corporations.md#corporation-projects-and-freelance-jobs) ·
+[CCP Capsuleer Deliveries](https://www.eveonline.com/news/view/patch-notes-version-23-01)
+
+The corporation's **24-hour** friendly-fire change is durable and applied by Crimewatch at the deadline. CEOs and directors
+can opt in to inbound structure transfers. The existing customs-office transfer checks that preference.
+[Administration evidence](protocol/corporations.md#friendly-fire-and-structure-transfer-preferences)
+
+### Automated validation
+
+The published Gateway inventory reproduced from the signed build **3662168** archive matched the tracked request list byte
+for byte. It identifies **39** matching goal and freelance request types, each with an Eden handler candidate. Coverage
+through gameplay and the native protocol was checked separately with focused tests.
+
+The organization and warmed runtime selection passed **469 of 470** in **148.45 seconds**. The existing opt-in native
+title-row test was skipped. The filter covered `Eden.Protocol.Tests.Alliances`, `PilotSessions.Corporation`,
+`PilotSessions.PlayerCorporation`, `CrimewatchTests`, `PlayerCustomsOfficeTests` and the four warmed runtime methods below.
+The exact delivery, gateway, migration and mining selection passed **11** cases in **7 seconds** of test execution
+after a **15.22-second** build.
+
+Tool and solution restore passed. The final solution build took **11.84 seconds** with zero warnings and errors.
+The final affected selection passed **307 tests** in **148.56 seconds** after a **1.41-second** feature build, with zero
+skips. `Test-Feature.ps1` joined these `FullyQualifiedName~` selectors with OR.
+
+| Area | Selectors |
+| --- | --- |
+| Gateway and corporation workflows | `Eden.Protocol.Tests.Gateway`, `CorporationStorageTests`, `CorporationClosureTests`, `CorporationAdministrationTests`, `CorporationDeliveriesTests` |
+| Activity and inventory integrations | `MiningSkillPointRewardTests`, `UpwellCorporationOfficeTests`, `StructureDeliveryTests`, `AssetSafetyTests`, `MilitiaComplexTests`, `ProbeScanningTests`, `HackingWorldTests`, `CorporationIndustryTests` |
+| Warmed runtime | `WarmPilotVolleysKeepPaymentsAndHostilityResidentWithoutSql`, `WarmPilotCombatAndObserversUseNoSqlAndCheckpointDamageWithDeadlines`, `WarmMiningAndObserverReadsUseNoSqlOrFittingCalculations`, `WarmRemoteRepairPaysAndSettlesOnceOnResidentWorld` |
+
+The catalog and formatting policy suites passed nine cases each. SDK style, line width, documentation links and anchors,
+and Git whitespace checks passed. CSharpier checked **3,778** source and project files successfully. The checkout-wide
+`Format.ps1 -Check` reported six XML formatting differences in an ignored local NuGet cache under `.artifacts`.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+- Create a funded mining project, contribute on another pilot, and claim its reward in Opportunities.
+- Deliver a freelance stack to an Upwell office and withdraw it through Capsuleer Deliveries.
+- Schedule a friendly-fire setting change and verify the pending deadline in Corporation Details.

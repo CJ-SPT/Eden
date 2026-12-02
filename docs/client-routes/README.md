@@ -39,6 +39,9 @@ A source candidate may represent a different guard branch. Argument/location/rol
 The Capitals and fighters update resolves the two historical `fighterMgr` gaps below. The movement, abandonment and
 recovery calls have focused gameplay validation. [Fighter lifecycle](../protocol/capital-logistics.md#fighter-movement-recovery-and-refuelling)
 
+The corporation administration update resolves the historical `RegisterNewAcceptStructureSettings` and
+`RegisterNewAggressionSettings` gaps. [Corporation administration preferences](../protocol/corporations.md#friendly-fire-and-structure-transfer-preferences)
+
 ## No handler found, grouped by service
 
 | Service | Count | Methods |

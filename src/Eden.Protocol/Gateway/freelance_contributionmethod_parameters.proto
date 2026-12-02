@@ -1,0 +1,36 @@
+syntax = "proto3";
+package eve_public.freelance.contributionmethod;
+option csharp_namespace = "Eden.Protocol.Gateway.Freelance.Contributionmethod";
+
+// Pinned build 3662168 eve_public/freelance/contributionmethod/parameters.proto.
+
+message MatcherParameterConfiguration {
+  message ValueEntry {
+    string value_type = 1;
+    repeated string values = 2;
+  }
+  repeated .eve_public.freelance.contributionmethod.MatcherParameterConfiguration.ValueEntry values = 1;
+}
+
+message OptionsParameterConfiguration {
+  repeated string selected = 1;
+}
+
+message BooleanParameterConfiguration {
+  bool value = 1;
+}
+
+message CorporationItemDeliveryConfiguration {
+  .eve_public.freelance.contributionmethod.MatcherParameterConfiguration item_type = 1;
+  .eve_public.freelance.contributionmethod.MatcherParameterConfiguration corporation_office_location = 2;
+}
+
+message ParameterConfiguration {
+  string key = 1;
+  oneof class {
+    .eve_public.freelance.contributionmethod.MatcherParameterConfiguration matcher = 2;
+    .eve_public.freelance.contributionmethod.OptionsParameterConfiguration options = 3;
+    .eve_public.freelance.contributionmethod.BooleanParameterConfiguration boolean = 4;
+    .eve_public.freelance.contributionmethod.CorporationItemDeliveryConfiguration corporation_item_delivery = 5;
+  }
+}

@@ -181,6 +181,8 @@ internal sealed class NoticeStream(GatewayRequests requests, IGatewayAuthenticat
                 foreach (
                     var notice in requests
                         .DrainPendingNotices(account)
+                        .Concat(requests.CorporationGoalNotices(account))
+                        .Concat(requests.FreelanceProjectNotices(account))
                         .Concat(requests.SovereigntyNotices(account))
                         .Concat(requests.FactionActivityNotices(account))
                         .Concat(requests.ShipSkinNotices(account, skinNotices))

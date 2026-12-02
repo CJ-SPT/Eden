@@ -2,6 +2,7 @@ using Eden.Data.World.Corporations;
 using Eden.Data.World.Inventory;
 using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Structures;
 using Eden.World.Catalog;
 using Eden.World.Inventory;
 using Eden.World.Runtime;
@@ -130,7 +131,8 @@ internal sealed partial class CorporationStorageStore
     public IReadOnlyList<CorporationDeliveryAssetLocation> DeliveryAssetLocations(
         long actorId,
         int corporationId,
-        CorporationOfficeAssetSearch? search = null
+        CorporationOfficeAssetSearch? search = null,
+        CorporationDeliveryBucket bucket = CorporationDeliveryBucket.Market
     )
     {
         if (search is not null)
@@ -149,13 +151,12 @@ internal sealed partial class CorporationStorageStore
                 {
                     return [];
                 }
-                throw new InvalidDataException("Only corporation directors and accountants can search Market Deliveries.");
+                throw new InvalidDataException("Only corporation directors and accountants can search delivery assets.");
             }
             using CatalogDbContext catalog = new(database.CatalogPath);
+            int flag = CorporationStorageRules.DeliveryFlag(bucket);
             return world
-                .Filter<OwnedItem>(row =>
-                    row.OwnerId == corporationId && row.FlagId == CorporationStorageRules.MarketDeliveriesFlag && row.Quantity > 0
-                )
+                .Filter<OwnedItem>(row => row.OwnerId == corporationId && row.FlagId == flag && row.Quantity > 0)
                 .Select(row => new
                 {
                     row.LocationId,
@@ -164,25 +165,30 @@ internal sealed partial class CorporationStorageStore
                 })
                 .AsEnumerable()
                 .Concat(
-                    world
-                        .Filter<Ship>(row =>
-                            row.OwnerId == corporationId && row.StorageFlagId == CorporationStorageRules.MarketDeliveriesFlag
-                        )
-                        .AsEnumerable()
-                        .Where(ShipStoragePersistence.InMarketDeliveries)
-                        .Select(row => new
-                        {
-                            LocationId = row.DockedLocationId,
-                            row.TypeId,
-                            Quantity = 1,
-                        })
+                    bucket == CorporationDeliveryBucket.Capsuleer
+                        ? []
+                        : world
+                            .Filter<Ship>(row =>
+                                row.OwnerId == corporationId && row.StorageFlagId == CorporationStorageRules.MarketDeliveriesFlag
+                            )
+                            .AsEnumerable()
+                            .Where(ShipStoragePersistence.InMarketDeliveries)
+                            .Select(row => new
+                            {
+                                LocationId = row.DockedLocationId,
+                                row.TypeId,
+                                Quantity = 1,
+                            })
                 )
                 .Where(row => search is null || MatchesAssetSearch(catalog, search, row.TypeId, row.Quantity))
                 .GroupBy(row => row.LocationId)
                 .Select(group =>
                     catalog.FindStation(group.Key) is { } station
                         ? new CorporationDeliveryAssetLocation(station.Id, station.SolarSystemId, station.TypeId, group.Count())
-                        : null
+                    : bucket == CorporationDeliveryBucket.Capsuleer
+                    && world.Structure(group.Key) is { State: not StructureState.Destroyed } structure
+                        ? new CorporationDeliveryAssetLocation(structure.Id, structure.SystemId, structure.TypeId, group.Count())
+                    : null
                 )
                 .OfType<CorporationDeliveryAssetLocation>()
                 .OrderBy(location => location.SystemId)
@@ -191,7 +197,7 @@ internal sealed partial class CorporationStorageStore
         });
     }
 
-    public IReadOnlyList<InventoryItem> DeliveryAssets(long actorId, int corporationId, int stationId)
+    public IReadOnlyList<InventoryItem> DeliveryAssets(long actorId, int corporationId, long stationId, CorporationDeliveryBucket bucket)
     {
         var live =
             LiveWorld.Find(database.Path)
@@ -200,14 +206,20 @@ internal sealed partial class CorporationStorageStore
         {
             if (!CanReadDeliveryAssetReport(world, actorId, corporationId))
             {
-                throw new InvalidDataException("Only corporation directors and accountants can view Market Deliveries reports.");
+                throw new InvalidDataException("Only corporation directors and accountants can view delivery asset reports.");
             }
             using CatalogDbContext catalog = new(database.CatalogPath);
-            if (catalog.FindStation(stationId) is null)
+            if (
+                catalog.FindStation(stationId) is null
+                && (
+                    bucket != CorporationDeliveryBucket.Capsuleer
+                    || world.Structure(stationId) is not { State: not StructureState.Destroyed }
+                )
+            )
             {
                 return [];
             }
-            return ReadMarketDeliveries(world, catalog, corporationId, stationId);
+            return ReadDeliveries(world, catalog, corporationId, stationId, bucket);
         });
     }
 

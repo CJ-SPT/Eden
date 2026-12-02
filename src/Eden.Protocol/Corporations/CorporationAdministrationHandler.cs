@@ -24,6 +24,9 @@ internal sealed partial class CorporationHandler
                     or "UpdateDivisionNames"
                     or "DoesCorpRestrictCorpMails"
                     or "RegisterNewCorpMailRestrictionSettings"
+                    or "DoesMyCorpAcceptStructures"
+                    or "RegisterNewAcceptStructureSettings"
+                    or "RegisterNewAggressionSettings"
                 )
         )
         {
@@ -38,6 +41,15 @@ internal sealed partial class CorporationHandler
             long actor = context.Pilot.PilotId;
             switch (method, args)
             {
+                case ("DoesMyCorpAcceptStructures", []):
+                    return administration.AcceptsStructureTransfers(actor);
+                case ("RegisterNewAcceptStructureSettings", [var accepts]):
+                    administration.SetAcceptStructureTransfers(actor, BlueRead.Boolean(accepts));
+                    break;
+                case ("RegisterNewAggressionSettings", [var enabled]):
+                    var settings = administration.SetFriendlyFire(actor, BlueRead.Boolean(enabled));
+                    Advance(context);
+                    return new CorporationAggressionReply(settings);
                 case ("DoesCorpRestrictCorpMails", []):
                     return administration.RestrictsCorpMails(actor);
                 case ("RegisterNewCorpMailRestrictionSettings", [var restricted]):
@@ -151,6 +163,7 @@ internal sealed record CorporationDetailsChanged(CorporationAdministrationChange
             ["taxRate"] = details.TaxRate,
             ["loyaltyPointTaxRate"] = details.LoyaltyPointTaxRate,
             ["isRecruiting"] = details.ApplicationsEnabled,
+            ["acceptStructures"] = details.AcceptsStructureTransfers,
             ["shape1"] = logo.Shape1,
             ["shape2"] = logo.Shape2,
             ["shape3"] = logo.Shape3,

@@ -1,0 +1,9 @@
+syntax = "proto3";
+package eve_public.corporation;
+option csharp_namespace = "Eden.Protocol.Gateway.Freelance.Corporation";
+
+// Pinned build 3662168 eve_public/corporation/corporation.proto.
+
+message Identifier {
+  uint32 sequential = 1;
+}

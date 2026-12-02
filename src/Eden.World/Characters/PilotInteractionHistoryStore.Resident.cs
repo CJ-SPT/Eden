@@ -7,6 +7,7 @@ using Eden.Data.World.Combat.Npcs;
 using Eden.Data.World.Inventory;
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.Combat;
+using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Dogma;
 using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
@@ -48,6 +49,33 @@ internal sealed partial class PilotInteractionHistoryStore
             ?? world.Add(new SavedCombatDamage { VictimId = victimId, AttackerId = attacker.EntityId }).Entity;
         row.PartyJson = JsonSerializer.Serialize(attacker);
         row.Damage += damage;
+    }
+
+    internal static void Damage(
+        WorldAction world,
+        CatalogDbContext catalog,
+        Pilot victim,
+        CombatParty attacker,
+        double damage,
+        int system,
+        long now
+    )
+    {
+        Damage(world, victim.ActiveShipId, attacker, damage);
+        if (attacker.CharacterId is long source)
+        {
+            ProjectContributions.RecordPilotTarget(
+                world,
+                catalog,
+                ProjectContributionKind.DamageShip,
+                source,
+                victim,
+                damage,
+                system,
+                now,
+                isPvp: true
+            );
+        }
     }
 
     internal static Pilot[] DamagePilots(WorldAction world, long victimId) =>
@@ -109,6 +137,10 @@ internal sealed partial class PilotInteractionHistoryStore
             KillRightSupplierId: killRightSupplier
         );
         var saved = Save(world, sourceKey, report);
+        if (catalog is not null && shareWithAttackers && victim.CharacterId == pilotId)
+        {
+            ProjectContributions.RecordShipLoss(world, catalog, report);
+        }
         if (catalog is not null && CorporationWarStore.WarForLoss(world, catalog, report) is { } war)
         {
             CorporationWarReportStore.Save(world, catalog, report with { Id = saved.Id }, war);

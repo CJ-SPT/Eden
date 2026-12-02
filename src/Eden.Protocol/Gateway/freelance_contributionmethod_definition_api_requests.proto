@@ -1,0 +1,40 @@
+syntax = "proto3";
+package eve_public.freelance.contributionmethod.definition.api;
+option csharp_namespace = "Eden.Protocol.Gateway.Freelance.ContributionmethodDefinitionApi";
+
+// Pinned build 3662168 eve_public/freelance/contributionmethod/definition/api/requests.proto.
+import "freelance_contributionmethod_definition_definition.proto";
+import "semanticversion.proto";
+
+message GetAllLatestRequest {
+  oneof current_version {
+    .eve_public.semanticversion.Specification known_version = 1;
+    bool no_known_version = 2;
+  }
+}
+
+message GetAllLatestResponse {
+  message Definition {
+    .eve_public.freelance.contributionmethod.definition.Identifier id = 1;
+    .eve_public.freelance.contributionmethod.definition.Attributes attributes = 2;
+  }
+  .eve_public.semanticversion.Specification version = 1;
+  repeated .eve_public.freelance.contributionmethod.definition.api.GetAllLatestResponse.Definition definitions = 2;
+}
+
+message GetAllLatestWithinMajorRequest {
+  uint32 major = 1;
+  oneof current_version {
+    .eve_public.semanticversion.Specification known_version = 2;
+    bool no_known_version = 3;
+  }
+}
+
+message GetAllLatestWithinMajorResponse {
+  message Definition {
+    .eve_public.freelance.contributionmethod.definition.Identifier id = 1;
+    .eve_public.freelance.contributionmethod.definition.Attributes attributes = 2;
+  }
+  .eve_public.semanticversion.Specification version = 1;
+  repeated .eve_public.freelance.contributionmethod.definition.api.GetAllLatestWithinMajorResponse.Definition definitions = 2;
+}

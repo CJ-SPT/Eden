@@ -60,6 +60,7 @@ internal static class UnhandledClientRoutes
             or CargoContainerHandler.InventoryPrefix
             or CorporationStorageHandler.InventoryPrefix
             or "@corporationDeliveries"
+            or CorporationDeliveriesHandler.CapsuleerDeliveriesService
             or "@structure-inventory:"
             or AssetSafetyHandler.InventoryPrefix
             or WreckWireDefinitions.BindingPrefix

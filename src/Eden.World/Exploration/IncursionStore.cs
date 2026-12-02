@@ -604,6 +604,11 @@ internal sealed partial class IncursionStore(WorldDatabase database) : IIncursio
                 world.Set<SavedLoyaltyBalance>().Find(pilotId, issuer)
                 ?? world.Add(new SavedLoyaltyBalance { PilotId = pilotId, IssuerCorporationId = issuer }).Entity;
             wallet.Points = checked(wallet.Points + points);
+            ProjectContributions.Record(
+                world,
+                new(ProjectContributionKind.EarnLoyaltyPoints, pilotId, points, TargetId: taleId, TargetCorporationId: issuer),
+                now
+            );
             RecordLoyaltyClose(world, pilotId, taleId, ForTale(taleId).Headquarters, IncursionLoyaltyEvent.Paid, points, now);
         }
         world.RemoveRange(contributions);

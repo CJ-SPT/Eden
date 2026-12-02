@@ -299,7 +299,7 @@ internal sealed partial class LiveCombatRuntime
     )
     {
         using var ownership = owner.Enter();
-        if (!CanRun || overloaded)
+        if (!CanRun || overloaded || owner.Economy.TracksProjectDamage(pilot, now))
         {
             return null;
         }

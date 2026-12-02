@@ -8,6 +8,7 @@ using Eden.Gameplay.Agents;
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Configuration;
+using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Fleets;
 using Eden.Gameplay.Flight;
@@ -16,6 +17,7 @@ using Eden.Gameplay.Ships;
 using Eden.World.Agents;
 using Eden.World.Catalog;
 using Eden.World.Characters;
+using Eden.World.Corporations;
 using Eden.World.Exploration;
 using Eden.World.FactionWarfare;
 using Eden.World.Inventory;
@@ -61,7 +63,19 @@ internal static partial class NpcDamagePersistence
         }
         if (npc.Role == NpcRole.MilitiaHub)
         {
-            return MilitiaHubStore.Apply(world, npc, pilot, attributes, damage, now, bypassResistances);
+            var hit = MilitiaHubStore.Apply(world, npc, pilot, attributes, damage, now, bypassResistances);
+            ProjectContributions.RecordStructureDamage(
+                world,
+                catalog,
+                pilot.Id,
+                npc.Id,
+                npc.TypeId,
+                npc.SystemId,
+                npc.CorporationId,
+                hit.Applied,
+                now
+            );
+            return hit;
         }
         if (!MilitiaObjectiveStore.CanAttack(world, npc, pilot))
         {
@@ -107,6 +121,20 @@ internal static partial class NpcDamagePersistence
             attacker = attacker with { ShipTypeId = sourceType };
         }
         PilotInteractionHistoryStore.Damage(world, npc.Id, attacker, result.Applied);
+        if (npc.Role is NpcRole.MissionStructure or NpcRole.MilitiaObjective)
+        {
+            ProjectContributions.RecordStructureDamage(
+                world,
+                catalog,
+                pilot.Id,
+                npc.Id,
+                npc.TypeId,
+                npc.SystemId,
+                npc.CorporationId,
+                result.Applied,
+                now
+            );
+        }
         npc.ShieldCharge = result.Remaining.Shield;
         npc.ArmorDamage = defense.Armor - result.Remaining.Armor;
         npc.StructureDamage = defense.Structure - result.Remaining.Structure;
@@ -145,6 +173,21 @@ internal static partial class NpcDamagePersistence
             if (npc.Role != NpcRole.MissionStructure)
             {
                 PilotTaskTrackingStore.Record(world, catalog, pilot.Id, now, TaskEvents.NpcDestroyed);
+                ProjectContributions.Record(
+                    world,
+                    catalog,
+                    new(
+                        ProjectContributionKind.KillNpc,
+                        pilot.Id,
+                        1,
+                        TypeId: npc.TypeId,
+                        SolarSystemId: npc.SystemId,
+                        TargetId: npc.Id,
+                        TargetCorporationId: npc.CorporationId,
+                        TargetFactionId: npc.FactionId
+                    ),
+                    now
+                );
             }
             MilitiaObjectiveStore.Destroyed(world, catalog, npc, pilot, now);
             if (npc.AnchorKind == NpcAnchorKind.Abyssal)

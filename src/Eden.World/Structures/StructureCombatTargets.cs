@@ -156,6 +156,17 @@ internal static class StructureCombatTargets
     {
         var defense = StructureBattlePersistence.Profile(world, catalog, structure).Defense;
         var hit = StructureBattlePersistence.Apply(world, catalog, structure, damage, now);
+        ProjectContributions.RecordStructureDamage(
+            world,
+            catalog,
+            attacker.CharacterId,
+            structure.Id,
+            structure.TypeId,
+            structure.SystemId,
+            structure.CorporationId,
+            hit.Applied,
+            now
+        );
         bool destroyed = hit.Battle.State == StructureState.Destroyed;
         if (hit.Applied > 0 && CorporationWarStore.ParticipatesInActiveWar(world, structure.CorporationId, now))
         {

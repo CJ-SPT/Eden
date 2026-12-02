@@ -6,13 +6,12 @@ using Eden.Protocol.Gateway.CorporationGoals;
 using Eden.Protocol.Gateway.Goals;
 using Google.Protobuf;
 using Google.Protobuf.WellKnownTypes;
-using ContributionKind = Eden.Protocol.Gateway.Goals.GoalContributionConfiguration.KindOneofCase;
 using CorporationGoalTypes = Eden.Protocol.Gateway.CorporationGoals;
 using GoalTypes = Eden.Protocol.Gateway.Goals;
 
 namespace Eden.Protocol.Gateway;
 
-internal static class CorporationGoalRequests
+internal static partial class CorporationGoalRequests
 {
     private const string Api = "eve_public.corporationgoal.api.";
     private const string GoalApi = "eve_public.goal.api.";
@@ -48,7 +47,12 @@ internal static class CorporationGoalRequests
                 Api + "GetAllRequest" => ReadAll(payload, owner, goals),
                 Api + "GetActiveRequest" => ReadActive(payload, owner, goals),
                 Api + "GetInactiveRequest" => ReadInactive(payload, owner, goals),
-                Api + "GetMineWithRewardsRequest" => ReadMineWithRewards(payload),
+                Api + "GetMineWithRewardsRequest" => ReadMineWithRewards(payload, owner, goals),
+                Api + "GetContributorSummariesForGoalRequest" => ReadContributors(payload, owner, goals),
+                Api + "GetMyContributorSummaryForGoalRequest" => ReadMyContributor(payload, owner, goals),
+                Api + "GetMyContributorSummariesRequest" => ReadMyContributors(payload, owner, goals),
+                Api + "RedeemMyRewardsRequest" => Redeem(payload, owner, goals, clock, all: false),
+                Api + "RedeemAllMyRewardsRequest" => Redeem(payload, owner, goals, clock, all: true),
                 GoalApi + "CreateRequest" => Create(payload, owner, goals, clock),
                 GoalApi + "GetRequest" => ReadGoal(payload, owner, goals),
                 GoalApi + "GetAllRequest" => ReadAllStates(payload, owner, goals),
@@ -59,22 +63,25 @@ internal static class CorporationGoalRequests
                 _ => null,
             };
         }
-        catch (UnauthorizedAccessException)
+        catch (UnauthorizedAccessException error)
         {
-            return new(HttpStatusCode.Forbidden);
+            return new(HttpStatusCode.Forbidden, StatusMessage: error.Message);
         }
-        catch (KeyNotFoundException)
+        catch (KeyNotFoundException error)
         {
-            return new(HttpStatusCode.NotFound);
+            return new(HttpStatusCode.NotFound, StatusMessage: error.Message);
         }
-        catch (InvalidOperationException)
+        catch (InvalidOperationException error)
         {
-            return new(HttpStatusCode.Conflict);
+            return new(HttpStatusCode.Conflict, StatusMessage: error.Message);
         }
         catch (Exception error)
             when (error is InvalidDataException or InvalidProtocolBufferException or OverflowException or ArgumentException)
         {
-            return new(HttpStatusCode.BadRequest);
+            return new(
+                HttpStatusCode.BadRequest,
+                StatusMessage: error is InvalidDataException ? error.Message : "Invalid corporation goal request."
+            );
         }
     }
 
@@ -84,6 +91,11 @@ internal static class CorporationGoalRequests
                 or Api + "GetActiveRequest"
                 or Api + "GetInactiveRequest"
                 or Api + "GetMineWithRewardsRequest"
+                or Api + "GetContributorSummariesForGoalRequest"
+                or Api + "GetMyContributorSummaryForGoalRequest"
+                or Api + "GetMyContributorSummariesRequest"
+                or Api + "RedeemMyRewardsRequest"
+                or Api + "RedeemAllMyRewardsRequest"
                 or GoalApi + "CreateRequest"
                 or GoalApi + "GetRequest"
                 or GoalApi + "GetAllRequest"
@@ -138,19 +150,9 @@ internal static class CorporationGoalRequests
         return new(HttpStatusCode.OK, response);
     }
 
-    private static GatewayReply ReadMineWithRewards(ByteString payload)
-    {
-        _ = CorporationGoalTypes.GetMineWithRewardsRequest.Parser.ParseFrom(payload);
-        return new(HttpStatusCode.OK, new CorporationGoalTypes.GetMineWithRewardsResponse());
-    }
-
     private static GatewayReply Create(ByteString payload, CorporationGoalOwner owner, ICorporationGoals goals, TimeProvider clock)
     {
         var request = GoalTypes.CreateRequest.Parser.ParseFrom(payload);
-        if (request.Rewards.Count > 0 || request.RewardPools.Count > 0)
-        {
-            return new(HttpStatusCode.NotImplemented);
-        }
         CorporationGoal goal = goals.Create(owner, ReadDraft(request));
         var goalId = WriteId(goal.Id);
         return new(
@@ -162,10 +164,7 @@ internal static class CorporationGoalRequests
 
     private static CorporationGoalDraft ReadDraft(GoalTypes.CreateRequest request)
     {
-        if (!HasDisplayableContribution(request.ContributionConfiguration))
-        {
-            throw new InvalidDataException("Choose a supported goal contribution method.");
-        }
+        var criteria = CorporationGoalSelectors.Read(request.ContributionConfiguration, requireDisplayable: true);
         long? expiresAt = request.ExpiryCase switch
         {
             GoalTypes.CreateRequest.ExpiryOneofCase.NoExpiry => null,
@@ -201,7 +200,9 @@ internal static class CorporationGoalRequests
             expiresAt,
             participationLimit,
             contributionLimit,
-            multiplier
+            multiplier,
+            criteria,
+            RewardPerUnit(request)
         );
     }
 
@@ -309,9 +310,12 @@ internal static class CorporationGoalRequests
     }
 
     private static Notice Notice(long pilotId, IMessage payload, TimeProvider clock) =>
+        Notice(pilotId, payload, Timestamp.FromDateTimeOffset(clock.GetUtcNow()));
+
+    private static Notice Notice(long pilotId, IMessage payload, Timestamp time) =>
         new()
         {
-            Dispatched = Timestamp.FromDateTimeOffset(clock.GetUtcNow()),
+            Dispatched = time,
             Uuid = ByteString.CopyFrom(Guid.NewGuid().ToByteArray(bigEndian: true)),
             InternalOrigin = "eden",
             TargetGroup = new() { Character = checked((uint)pilotId) },
@@ -321,10 +325,8 @@ internal static class CorporationGoalRequests
     private static GoalTypes.Attributes WriteAttributes(CorporationGoal goal)
     {
         var contribution = ByteString.CopyFrom(goal.ContributionConfiguration.AsSpan());
-        var organization = new GoalTypes.OrganizationPayload
-        {
-            Corporation = new() { Sequential = checked((uint)goal.CorporationId) },
-        }.ToByteString();
+        var organization = new GoalTypes.OrganizationPayload { Corporation = new() { Sequential = checked((uint)goal.CorporationId) } };
+        var organizationBytes = organization.ToByteString();
         var attributes = new GoalTypes.Attributes
         {
             Created = Timestamp.FromDateTime(DateTime.FromFileTimeUtc(goal.CreatedAt)),
@@ -335,11 +337,15 @@ internal static class CorporationGoalRequests
             State = (uint)goal.State,
             // Older saves can contain malformed or unsupported display settings. Keep the goal manageable.
             ContributionConfig = HasDisplayableContribution(contribution) ? contribution : s_manualContribution,
-            Organization = organization,
-            Assigner = organization,
-            Assignee = organization,
+            Organization = organizationBytes,
+            Assigner = organizationBytes,
+            Assignee = organizationBytes,
             Career = goal.Career,
         };
+        if (goal.RewardPerUnitCents > 0)
+        {
+            attributes.Payment.Add(WritePayment(goal, organization));
+        }
         if (goal.State == CorporationGoalState.Active)
         {
             attributes.NotFinished = true;
@@ -387,37 +393,10 @@ internal static class CorporationGoalRequests
     {
         try
         {
-            var configuration = GoalContributionConfiguration.Parser.ParseFrom(payload);
-            // The pinned formatter indexes the first method for the older repeated-method variants.
-            return configuration switch
-            {
-                {
-                    KindCase: ContributionKind.Manual
-                        or ContributionKind.CompleteGoal
-                        or ContributionKind.MinedOre
-                        or ContributionKind.DamagedShip
-                        or ContributionKind.PvpDestroyedShip
-                        or ContributionKind.EarnedLoyaltypoints
-                        or ContributionKind.ShipInsurance
-                } => true,
-                { DeliverItem.ContributionMethods.Count: > 0 }
-                or { KillNpc.ContributionMethods.Count: > 0 }
-                or { DamageShip.ContributionMethods.Count: > 0 }
-                or { MineOre.ContributionMethods.Count: > 0 }
-                or { DestroyPlayerShip.ContributionMethods.Count: > 0 }
-                or { FwCapture.ContributionMethods.Count: > 0 }
-                or { FwDefend.ContributionMethods.Count: > 0 }
-                or { RemoteArmorRepair.ContributionMethods.Count: > 0 }
-                or { RemoteShieldRepair.ContributionMethods.Count: > 0 }
-                or { ScanSignature.ContributionMethods.Count: > 0 }
-                or { InstallManufacturingJob.ContributionMethods.Count: > 0 }
-                or { SalvageWreck.ContributionMethods.Count: > 0 }
-                or { EarnLoyaltyPoints.ContributionMethods.Count: > 0 }
-                or { ShipLostPvp.ContributionMethods.Count: > 0 } => true,
-                _ => false,
-            };
+            _ = CorporationGoalSelectors.Read(payload, requireDisplayable: true);
+            return true;
         }
-        catch (InvalidProtocolBufferException)
+        catch (Exception error) when (error is InvalidDataException or InvalidProtocolBufferException)
         {
             return false;
         }
@@ -437,7 +416,7 @@ internal static class CorporationGoalRequests
 
     private static long TimestampFileTime(Timestamp timestamp) => timestamp.ToDateTime().ToFileTimeUtc();
 
-    private static (IReadOnlyList<CorporationGoal> Items, string? Next) Slice(IReadOnlyList<CorporationGoal> goals, Page? page)
+    private static (IReadOnlyList<T> Items, string? Next) Slice<T>(IReadOnlyList<T> items, Page? page)
     {
         int size = page is null || page.Size == 0 ? DefaultPageSize : checked((int)page.Size);
         if (size is < 1 or > MaximumPageSize)
@@ -452,8 +431,8 @@ internal static class CorporationGoalRequests
                 throw new InvalidDataException("Choose a valid page token.");
             }
         }
-        var items = goals.Skip(offset).Take(size).ToArray();
-        string? next = offset + items.Length < goals.Count ? (offset + items.Length).ToString(CultureInfo.InvariantCulture) : null;
-        return (items, next);
+        var selected = items.Skip(offset).Take(size).ToArray();
+        string? next = offset + selected.Length < items.Count ? (offset + selected.Length).ToString(CultureInfo.InvariantCulture) : null;
+        return (selected, next);
     }
 }

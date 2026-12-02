@@ -1,0 +1,19 @@
+syntax = "proto3";
+package eve_public.corporationgoal.api;
+option csharp_namespace = "Eden.Protocol.Gateway.CorporationGoals";
+
+import "corporation_goal.proto";
+
+message RewardEarnedNotice {
+  eve_public.goal.Identifier goal = 1;
+  uint64 quantity = 2;
+}
+
+message RedeemedNotice {
+  eve_public.goal.Identifier goal = 1;
+  uint64 quantity = 2;
+}
+
+message ExpiredNotice {
+  eve_public.goal.Identifier goal = 1;
+}

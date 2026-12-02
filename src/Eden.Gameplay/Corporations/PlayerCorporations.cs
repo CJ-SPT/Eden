@@ -27,7 +27,9 @@ public sealed record CorporationDetails(
     long GovernanceRevision = 0,
     IReadOnlyList<MilitiaFaction>? AllowedMilitiaFactions = null,
     bool RestrictCorpMails = false,
-    CorporationPaletteState? Palette = null
+    CorporationPaletteState? Palette = null,
+    CorporationAggressionSettings? AggressionSettings = null,
+    bool AcceptsStructureTransfers = false
 );
 
 public sealed record PlayerCorporation(
@@ -77,7 +79,7 @@ public sealed record CorporationIdentity(
 public interface IPlayerCorporations
 {
     PlayerCorporation? Read(int corporationId);
-    IReadOnlyDictionary<int, bool> ReadFriendlyFire(IReadOnlyList<int> corporationIds);
+    IReadOnlyDictionary<int, CorporationAggressionSettings> ReadAggressionSettings(IReadOnlyList<int> corporationIds);
     CorporationCreation Create(long pilotId, CorporationDetails details);
     IReadOnlyList<CorporationMember> Members(long viewerId);
     IReadOnlyList<CorporationMemberName> MemberNames(long viewerId);

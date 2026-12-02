@@ -25,7 +25,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = 275;
+    internal const int CurrentVersion = 276;
 
     public static void Open(
         WorldDbContext world,
@@ -196,6 +196,7 @@ internal static class WorldMigration
         CorporationStorageSchema.Upgrade(world);
         CorporationCalendarSchema.Upgrade(world);
         CorporationGoalSchema.Upgrade(world);
+        FreelanceProjectSchema.Upgrade(world);
         RemoteRepairSchema.Upgrade(world);
         WorldConfigurationSchema.Upgrade(world);
         Eden.World.Modding.ModStateSchema.Upgrade(world);

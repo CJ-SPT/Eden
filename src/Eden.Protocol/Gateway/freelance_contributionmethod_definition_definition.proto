@@ -1,0 +1,72 @@
+syntax = "proto3";
+package eve_public.freelance.contributionmethod.definition;
+option csharp_namespace = "Eden.Protocol.Gateway.Freelance.ContributionmethodDefinition";
+
+// Pinned build 3662168 eve_public/freelance/contributionmethod/definition/definition.proto.
+import "freelance_contributionmethod_definition_parameters.proto";
+import "plex_vault_localization_message.proto";
+import "freelance_ui_contenttag.proto";
+import "freelance_ui_icon.proto";
+
+message Identifier {
+  string name = 1;
+}
+
+message BaseUIRepresentation {
+  .eve_public.ui.icon.Identifier icon = 2;
+  .eve_public.localization.message.Identifier title = 3;
+  .eve_public.localization.message.Identifier description = 4;
+  .eve_public.localization.message.Identifier unset_description = 5;
+}
+
+message ContributionMultiplier {
+  .eve_public.freelance.contributionmethod.definition.BaseUIRepresentation representation = 1;
+  double maximum_value = 4;
+  double minimum_value = 5;
+  oneof default_input_content {
+    double value = 2;
+    bool no_default_value = 3;
+  }
+}
+
+message MaxContributionsPerParticipant {
+  .eve_public.freelance.contributionmethod.definition.BaseUIRepresentation representation = 1;
+  oneof default_input_content {
+    uint64 value = 2;
+    bool no_default_value = 3;
+  }
+}
+
+message MaxProgressPerContribution {
+  .eve_public.freelance.contributionmethod.definition.BaseUIRepresentation representation = 1;
+  oneof default_input_content {
+    uint64 value = 2;
+    bool no_default_value = 3;
+  }
+}
+
+message Attributes {
+  .eve_public.localization.message.Identifier title = 1;
+  .eve_public.localization.message.Identifier description = 2;
+  .eve_public.localization.message.Identifier progress_description = 3;
+  .eve_public.localization.message.Identifier target_description = 4;
+  .eve_public.localization.message.Identifier reward_description = 5;
+  .eve_public.ui.icon.Identifier icon = 6;
+  repeated .eve_public.ui.contenttag.Identifier content_tags = 7;
+  bool contribution_multiplier_allowed = 8;
+  bool max_contributions_per_participant_allowed = 9;
+  bool max_progress_per_contribution_allowed = 10;
+  repeated .eve_public.freelance.contributionmethod.definition.Parameter parameters = 11;
+  oneof contribution_multiplier_field_allowed {
+    .eve_public.freelance.contributionmethod.definition.ContributionMultiplier contribution_multiplier = 12;
+    bool contribution_multiplier_disabled = 13;
+  }
+  oneof max_contributions_per_participant_field_allowed {
+    .eve_public.freelance.contributionmethod.definition.MaxContributionsPerParticipant max_contributions_per_participant = 14;
+    bool max_contributions_per_participant_disabled = 15;
+  }
+  oneof max_progress_per_contribution_field_allowed {
+    .eve_public.freelance.contributionmethod.definition.MaxProgressPerContribution max_progress_per_contribution = 16;
+    bool max_progress_per_contribution_disabled = 17;
+  }
+}

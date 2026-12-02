@@ -48,6 +48,7 @@ internal sealed partial class AssetSafetyStore
                     owner != structure.CorporationId
                     || i.FlagId == (int)InventoryFlag.Hangar
                     || i.FlagId == CorporationStorageRules.MarketDeliveriesFlag
+                    || i.FlagId == CorporationStorageRules.CapsuleerDeliveriesFlag
                     || CorporationStorageRules.IsHangarFlag(i.FlagId)
                 )
             )
@@ -379,7 +380,12 @@ internal sealed partial class AssetSafetyStore
                         var item = items[index];
                         if (
                             !CorporationStorageRules.IsHangarFlag(item.FlagId)
-                            && item.FlagId is not (CorporationStorageRules.MarketDeliveriesFlag or (int)InventoryFlag.StructureDeliveries)
+                            && item.FlagId
+                                is not (
+                                    CorporationStorageRules.MarketDeliveriesFlag
+                                    or CorporationStorageRules.CapsuleerDeliveriesFlag
+                                    or (int)InventoryFlag.StructureDeliveries
+                                )
                         )
                         {
                             items[index] = item with { FlagId = CorporationStorageRules.MarketDeliveriesFlag };

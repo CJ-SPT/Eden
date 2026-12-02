@@ -5,6 +5,7 @@ using Eden.Data.World.Fittings;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Propulsion;
 using Eden.Gameplay.Combat;
+using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
@@ -14,6 +15,7 @@ using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
 using Eden.World.Combat;
 using Eden.World.Combat.Npcs;
+using Eden.World.Corporations;
 using Eden.World.Fittings;
 using Eden.World.Inventory;
 using Eden.World.Runtime;
@@ -198,6 +200,20 @@ internal sealed partial class PilotTackleStore(WorldDatabase database, TimeProvi
         {
             var row = world.Set<WorldTackle>().Find(moduleId) ?? world.Set<WorldTackle>().Add(new() { ModuleId = moduleId }).Entity;
             Eden.World.Drones.DroneCombatPersistence.Module(world, pilot.ActiveShipId, target!.Id, aggression is not null, now);
+            if (module.Strength > 0 && (row.TargetId != target.Id || row.ExpiresAt < now) && world.Pilots.Find(victimId) is { } victim)
+            {
+                ProjectContributions.RecordPilotTarget(
+                    world,
+                    catalog,
+                    ProjectContributionKind.WarpScramble,
+                    pilotId,
+                    victim,
+                    1,
+                    system,
+                    now,
+                    isPvp: true
+                );
+            }
             row.PilotId = pilotId;
             row.SourceShipId = pilot.ActiveShipId;
             row.TypeId = item.TypeId;

@@ -257,7 +257,8 @@ internal sealed class CorporationStorageHandler(ICorporationStorage storage, Car
             args is not [var idsValue, long source]
             || keywords?.Keys.Any(k => k is not ("flag" or "qty")) == true
             || keywords?.GetValueOrDefault("flag") is not long flag
-            || flag is < CorporationStorageRules.FirstFlag or > CorporationStorageRules.LastFlag
+            || flag is < int.MinValue or > int.MaxValue
+            || !CorporationStorageRules.IsHangarFlag((int)flag)
         )
         {
             throw new InvalidDataException("Choose an office destination division and local source items.");

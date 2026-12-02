@@ -185,7 +185,7 @@ internal sealed partial class PilotCombatStore
                 var result = PilotHealthStore.Apply(world, arc.Id, defense, damage, now);
                 var health = new ShipHealth(arc.Id, defense, result.Remaining);
                 DroneCombatPersistence.Incoming(world, arc.Id, sourceShip, now);
-                PilotInteractionHistoryStore.Damage(world, arc.Id, attacker, result.Applied);
+                PilotInteractionHistoryStore.Damage(world, catalog, pilot, attacker, result.Applied, system, now);
                 var loss = health.Remaining.Destroyed
                     ? losses.Apply(world, catalog, pilot, arc.Id, system, pilot.ActiveShip.Position!, now, attacker)
                     : null;

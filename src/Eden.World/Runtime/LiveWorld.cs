@@ -5,9 +5,11 @@ using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.Combat;
+using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Exploration;
 using Eden.Infrastructure.Diagnostics;
 using Eden.World.Capsuleers;
+using Eden.World.Corporations;
 using Eden.World.Runtime.Combat;
 using Eden.World.Storage;
 using Microsoft.Data.Sqlite;
@@ -433,6 +435,8 @@ internal sealed partial class LiveWorld : IDisposable
     internal Dictionary<long, long> CapsuleerHullRevisions { get; } = [];
     internal long CapsuleerInputReset { get; private set; }
     internal Eden.World.Runtime.Economy.ResidentEconomy Economy { get; }
+    internal ProjectNoticeQueue<CorporationGoalChange> CorporationGoalNotices { get; } = new();
+    internal ProjectNoticeQueue<FreelanceProjectChange> FreelanceProjectNotices { get; } = new();
     internal LiveCapsuleerRoutines CapsuleerRoutines { get; }
     internal Dictionary<long, CapsuleerJob> CapsuleerJobs { get; } = [];
 

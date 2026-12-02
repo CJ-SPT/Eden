@@ -11,10 +11,12 @@
 | [Wallets](protocol/corporations.md#shared-corporation-isk-wallets-and-bounty-taxation) | Seven shared ISK divisions, journals, transfers, bounty tax, LP and EverMark balances. The client can read bills and corporate market history and save autopay preferences. |
 | [Office and asset storage](protocol/corporations.md#corporation-offices-and-shared-storage-november-6-2026) | Rent and renew offices, use shared hangars, read asset reports, and [recover NPC station impounds](protocol/corporations.md#npc-office-renewal-and-impound). |
 | [Shares and governance](protocol/corporations.md#general-and-share-creation-votes-november-15-2026) | Transfer shares, pay dividends, hold polls and share-creation votes, vote on member expulsion and blueprint locks, elect successors and close a corporation. |
+| [Projects and freelance jobs](protocol/corporations.md#corporation-projects-and-freelance-jobs) | Create goals, fund and track contributions, accept eligible freelance jobs, and claim earned ISK. |
+| [Administration preferences](protocol/corporations.md#friendly-fire-and-structure-transfer-preferences) | Schedule friendly-fire changes and set whether the corporation accepts inbound structure transfers. |
 | [Corporation and alliance wars](protocol/corporations.md#corporation-and-alliance-wars) | Declare and fund wars, accept mutual invitations, hire defender allies, negotiate surrender, and review War Report losses. |
 
-Corporate market orders remain open. See the
-[inventory ownership notes](inventory-ownership.md) for the schema-78 migration and isolation rules. See
+[Corporate market orders](feature-notes.md#mining-industry-and-economy) use authorized wallet divisions. See the
+[inventory ownership notes](inventory-ownership.md) for the schema-78 migration and isolation rules, and see
 [alliances](protocol/alliances.md), [sovereignty](protocol/sovereignty.md), and
 [Faction Warfare organization enlistment](protocol/faction-warfare.md#organization-enlistment-and-militia-communications--november-20-2026)
 for related organization features.

@@ -100,28 +100,79 @@ internal sealed class CorporationAdministrationStore(WorldDatabase database, Tim
         action.Commit();
     }
 
+    public bool AcceptsStructureTransfers(long actorId) =>
+        WorldActionScope.Inspect(
+            database,
+            world =>
+            {
+                var actor = world.Pilots.Find(actorId) ?? throw new InvalidDataException("Unknown pilot.");
+                return world.Set<SavedCorporation>().Find(actor.CorporationId) is { ClosedAt: null } corporation
+                    && AcceptsStructureTransfers(corporation);
+            }
+        );
+
+    internal static bool AcceptsStructureTransfers(SavedCorporation corporation) =>
+        !string.IsNullOrEmpty(corporation.DetailsJson) && corporation.Snapshot(0).Details.AcceptsStructureTransfers;
+
+    public void SetAcceptStructureTransfers(long actorId, bool accepts) =>
+        ChangeSettings(actorId, details => details with { AcceptsStructureTransfers = accepts });
+
+    public CorporationAggressionSettings SetFriendlyFire(long actorId, bool enabled) =>
+        CorporationAggressionSettings.From(
+            ChangeSettings(
+                actorId,
+                details =>
+                {
+                    var previous = CorporationAggressionSettings.From(details);
+                    var next = previous.Schedule(enabled, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
+                    return previous == next ? details : details with { AggressionSettings = next };
+                }
+            )
+        );
+
+    private LiveWorld Resident =>
+        LiveWorld.Find(database.Path) ?? throw new InvalidDataException("Corporation settings require the resident world.");
+
+    private CorporationDetails ChangeSettings(long actorId, Func<CorporationDetails, CorporationDetails> update)
+    {
+        using var world = Resident.Economy.Begin(TransactionParticipants.None);
+        var after = Change(world, actorId, update);
+        world.Commit();
+        return after;
+    }
+
     private void Change(long actorId, Func<CorporationDetails, CorporationDetails> update, long? accountId = null)
     {
         using WorldActionScope transaction = new(database, TransactionParticipants.None);
-        var world = transaction.World;
+        Change(transaction.World, actorId, details => CorporationRules.Validate(update(details)), accountId);
+        transaction.Commit();
+    }
+
+    private static CorporationDetails Change(
+        WorldAction world,
+        long actorId,
+        Func<CorporationDetails, CorporationDetails> update,
+        long? accountId = null
+    )
+    {
         var actor = world.Pilots.Find(actorId) ?? throw new InvalidDataException("Unknown pilot.");
         if (accountId is long expectedAccountId && actor.AccountId != expectedAccountId)
         {
             throw new UnauthorizedAccessException("The selected pilot does not belong to the authenticated account.");
         }
-        var corporation =
-            world.Set<SavedCorporation>().Find(actor.CorporationId)
-            ?? throw new InvalidDataException("Join a player corporation before editing its details.");
+        if (world.Set<SavedCorporation>().Find(actor.CorporationId) is not { ClosedAt: null } corporation)
+        {
+            throw new InvalidDataException("Join a player corporation before editing its details.");
+        }
         CorporationRoleStore.RequireDirector(world, actorId, corporation);
         var before = corporation.Snapshot(0).Details;
-        var after = CorporationRules.Validate(update(before));
-        if (before == after)
+        var after = update(before);
+        if (before != after)
         {
-            return;
+            corporation.DetailsJson = JsonSerializer.Serialize(after);
+            Publish(world, new(corporation.Id, before, after));
         }
-        corporation.DetailsJson = JsonSerializer.Serialize(after);
-        Publish(world, new(corporation.Id, before, after));
-        transaction.Commit();
+        return after;
     }
 
     private static void Publish(WorldAction world, CorporationAdministrationChange change)

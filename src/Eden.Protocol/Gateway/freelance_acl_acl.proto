@@ -1,0 +1,9 @@
+syntax = "proto3";
+package eve_public.acl;
+option csharp_namespace = "Eden.Protocol.Gateway.Freelance.Acl";
+
+// Pinned build 3662168 eve_public/acl/acl.proto.
+
+message Identifier {
+  uint32 sequential = 1;
+}

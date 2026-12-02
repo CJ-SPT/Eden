@@ -417,6 +417,7 @@ internal sealed partial class PilotRemoteRepairStore(WorldDatabase database, IRe
         double restored = RemoteRepairRules.RestoredHp(module.Kind, target.Health.Remaining, health.Remaining);
         var pilot = target.Pilot!;
         IncursionStore.RecordRepair(world, catalog, source, pilot, module.Kind, restored, now);
+        Eden.World.Corporations.ProjectContributions.RecordRemoteRepair(world, catalog, source, pilot, module.Kind, restored, now);
         var saved = world.Set<ShipHealthState>().Find(health.ShipId) ?? world.Add(new ShipHealthState { ShipId = health.ShipId }).Entity;
         saved.ShieldCharge = health.Remaining.Shield;
         if (module.Kind == RemoteRepairKind.Armor)

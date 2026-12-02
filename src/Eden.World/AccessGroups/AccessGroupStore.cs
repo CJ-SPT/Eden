@@ -178,6 +178,7 @@ internal sealed class AccessGroupStore(WorldDatabase database, TimeProvider cloc
                     folder.ViewGroupId = null;
                 }
             }
+            Eden.World.Corporations.FreelanceProjectStore.AccessListDeleted(world, groupId, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
             world.Remove(group);
             return true;
         });

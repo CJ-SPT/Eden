@@ -63,6 +63,36 @@ public sealed record CorporationAdministrationChange(
 
 public sealed record CorporationHeadquartersChange(int PreviousStationId, int PreviousSystemId, int StationId, int SystemId);
 
+public readonly record struct CorporationAggressionSettings(long? EnableAfter, long? DisableAfter)
+{
+    // EVE.js aggressionSettingsState; the pinned client uses strict "in past" FILETIME comparisons.
+    public static readonly TimeSpan ChangeDelay = TimeSpan.FromDays(1);
+
+    public static CorporationAggressionSettings From(CorporationDetails? details) =>
+        details?.AggressionSettings ?? (details?.FriendlyFireEnabled == true ? new(0, null) : new(null, 0));
+
+    public bool FriendlyFireLegal(long now) =>
+        DisableAfter is not long disabled || disabled >= now || EnableAfter is long enabled && enabled < now && disabled < enabled;
+
+    public CorporationAggressionSettings Schedule(bool enabled, long now)
+    {
+        if (EnableAfter >= now || DisableAfter >= now)
+        {
+            if (enabled != (EnableAfter >= now))
+            {
+                throw new InvalidDataException("A friendly-fire change is already scheduled.");
+            }
+            return this;
+        }
+        if (enabled == FriendlyFireLegal(now))
+        {
+            return this;
+        }
+        long due = checked(now + ChangeDelay.Ticks);
+        return enabled ? new(due, 0) : new(0, due);
+    }
+}
+
 public interface ICorporationHeadquarters
 {
     void MoveHere(long actorId);
@@ -77,4 +107,7 @@ public interface ICorporationAdministration
     void UpdateDivisions(long actorId, CorporationDivisions divisions);
     bool RestrictsCorpMails(long actorId);
     void SetCorpMailRestriction(long actorId, bool restricted);
+    bool AcceptsStructureTransfers(long actorId);
+    void SetAcceptStructureTransfers(long actorId, bool accepts);
+    CorporationAggressionSettings SetFriendlyFire(long actorId, bool enabled);
 }

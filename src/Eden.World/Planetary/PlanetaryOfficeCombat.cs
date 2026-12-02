@@ -69,7 +69,13 @@ internal static class PlanetaryOfficeCombat
                     CrimewatchFlag.None,
                     false,
                     false,
-                    CorporationWarTarget: CorporationWarStore.HasActiveWar(world, pilot.CorporationId, office.CorporationId, now)
+                    CorporationWarTarget: CorporationWarStore.HasActiveWar(world, pilot.CorporationId, office.CorporationId, now),
+                    CorporationFriendlyFire: CrimewatchPersistence.CorporationFriendlyFire(
+                        world,
+                        pilot.CorporationId,
+                        office.CorporationId,
+                        now
+                    )
                 )
             )
             .Flag;
@@ -203,6 +209,17 @@ internal static class PlanetaryOfficeCombat
         if (hit.Applied > 0)
         {
             SaveHealth(office, hit.Remaining, now, reinforce ? ReinforcementEnd(catalog, office, id, now) : 0);
+            ProjectContributions.RecordStructureDamage(
+                world,
+                catalog,
+                attacker.CharacterId,
+                id,
+                type,
+                office.SystemId,
+                office.CorporationId,
+                hit.Applied,
+                now
+            );
             if (PlayerOwned(office))
             {
                 PilotInteractionHistoryStore.Damage(world, id, attacker, hit.Applied);

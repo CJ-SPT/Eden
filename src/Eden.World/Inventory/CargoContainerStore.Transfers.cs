@@ -80,6 +80,7 @@ internal sealed partial class CargoContainerStore
         }
         var sourceOffice = Office(request.SourceId);
         var targetOffice = Office(destination);
+        bool goalDelivery = targetOffice is not null && request.FlagId == CorporationStorageRules.GoalDeliveriesFlag;
         var sourceShip = PilotInventoryStore.InventoryShip(world, pilot, request.SourceId);
         var targetShip = PilotInventoryStore.InventoryShip(world, pilot, destination);
         bool sourceHangar = ship.Position is null && request.SourceId == ship.DockedLocationId;
@@ -93,7 +94,9 @@ internal sealed partial class CargoContainerStore
             || request.Quantity is <= 0
             || request.Quantity.HasValue && request.ItemIds.Count != 1
             || targetHangar && request.FlagId != (int)InventoryFlag.Hangar
-            || targetOffice is not null && !CorporationStorageRules.IsDivision(request.FlagId)
+            || targetOffice is not null && !CorporationStorageRules.IsHangarFlag(request.FlagId)
+            || goalDelivery
+                && (sourceContainer?.OwnerId != pilotId || spaceTake || request.ItemIds.Count > CorporationStorageRules.MaximumBatch)
             || targetShip is not null && !ShipHoldRules.IsHold(request.FlagId)
             || targetShip is not null && ship.Position is not null && request.FlagId != (int)InventoryFlag.Cargo
             || targetContainer is not null
@@ -138,6 +141,16 @@ internal sealed partial class CargoContainerStore
         if (hold is not null && items.Any(item => !hold.Allows(PilotInventoryStore.Read(catalog, item))))
         {
             throw new InvalidDataException("This hold does not permit the requested cargo.");
+        }
+        if (goalDelivery)
+        {
+            CorporationStorageStore.RecordGoalDelivery(
+                world,
+                pilotId,
+                targetOffice!,
+                items.Select(item => (item.TypeId, request.Quantity ?? item.Quantity)),
+                now
+            );
         }
         if (!sameLocation && (targetContainer is not null || targetShip is not null))
         {
