@@ -29,8 +29,9 @@ Subsequent updates revise the scores for
 [Mining, compression, and salvage](#mining-compression-and-salvage-update-december-2-2026),
 [Scanning, hacking, and exploration](#scanning-hacking-and-exploration-update-december-2-2026),
 [Wormholes](#wormholes-update-december-2-2026),
-[Industry and reprocessing](#industry-and-reprocessing-update-december-2-2026), and
-[Planetary industry](#planetary-industry-update-december-2-2026). The measured inventories
+[Industry and reprocessing](#industry-and-reprocessing-update-december-2-2026),
+[Planetary industry](#planetary-industry-update-december-2-2026), and
+[Contracts and direct trade](#contracts-and-direct-trade-update-december-2-2026). The measured inventories
 and other scores refer to the original audit revision.
 
 ## Pilot, ship, and combat
@@ -66,7 +67,7 @@ and other scores refer to the original audit revision.
 | Category | Completion | Implemented | Main gaps |
 | --- | ---: | --- | --- |
 | Market, wallets, LP, and PLEX | **100%** | NPC-station and Upwell markets, personal and corporation resting orders, wallet divisions, escrow, Multibuy, regional PLEX trading and Vault, all captured LP offers, and HyperNet Relay. | Eden-hosted scope complete. [Validation and scope](#market-wallets-lp-and-plex-update-december-2-2026) · [Market protocol](protocol.md#mining-industry-and-markets) |
-| Contracts and direct trade | **70%** | Personal exchanges, auctions and courier contracts, search and notifications, bulk creation and cancellation, durable escrow, and docked trade in items, ISK and vault PLEX. | Corporate contracts, Upwell contracts, and courier subcontracting. [Contracts](protocol/contracts.md) · [Inventory and trade](protocol/inventory.md) |
+| Contracts and direct trade | **100%** | Personal and corporate item exchanges, auctions and couriers, organization assignments, NPC station and Upwell settlement, sealed package forwarding, bulk offers and cancellation, and docked trade in items, ISK and vault PLEX. | Eden-hosted scope complete. [Scope and validation](#contracts-and-direct-trade-update-december-2-2026) · [Contracts](protocol/contracts.md) · [Inventory and trade](protocol/inventory.md) |
 | Chat, mail, and social tools | **85%** | TLS XMPP Local, organization, private and help channels, persistent mail and mailing lists, contacts, watchlists, inboxes, calendars, notepad, and personal communication charges. | Persistent custom chat rooms, archives or offline chat, broader moderation, and paid mailing-list communications. [Social services](protocol/social.md) |
 | Fleets | **75%** | Hierarchy and invitations, Finder adverts and approval, roster, warp and regroup, target tags, watchlists, command bursts, and eligible shared loot and rewards. | Persistent fleets and adverts, reconnect grace, offline invitations, saved setups, and formations. [Fleet workflows](protocol/fleets.md) |
 | Corporations, alliances, and wars | **85%** | Recruitment, roles, titles, shares and votes, offices and impound, wallet and asset administration, alliance governance and billing, wars, War HQs, allies, reports, and persistent manual corporation goals. | Automatic goal contributions and payouts, freelance jobs, and some administrative controls. [Corporations](corporations.md) · [Alliances and wars](protocol/alliances.md) · [Corporation goals](protocol/compatibility.md) · [CCP project scope](https://support.eveonline.com/hc/en-us/articles/9583433729308-Corporation-Projects) |
@@ -975,3 +976,55 @@ Not performed; agent client testing is disabled.
 - Launch and upgrade a gantry, then compare its displayed tax and both wallet charges in high security.
 - Export a routed factory template with quotes in its description and preview it on a second colony.
 - Survey the same deposit with two pilots before and after one extraction cycle completes.
+
+## Contracts and direct trade update, December 2, 2026
+
+The audit assigns **100%** to the Eden-hosted Contracts and direct trade category for client build **3662168**. This
+milestone starts from `6de50a36`.
+
+- Contract Managers can issue, accept and bid for their corporation. Settlement uses the saved wallet division and
+  checks the relevant hangar permissions. Corporation and alliance assignments have matching search, lists and
+  notifications. A corporate courier package can be delivered to a member for hauling. World version **274** keeps
+  corporate custody, wallet and bid identity across checkpoints and preserves existing personal contracts.
+  [Corporation contracts](protocol/contracts.md#corporation-contracts-and-private-assignments)
+- Upwell exchanges, auctions and couriers use full location IDs from the asset picker through settlement. Couriers can
+  complete from Cargo Deposit. Structure departure resolves auction funds and goods, releases outstanding escrow and
+  reroutes affected deliveries where Asset Safety is available.
+  [Upwell contracts](protocol/contracts.md#upwell-contract-locations-and-structure-departures)
+- Another courier contract, an item exchange or docked direct trade can forward an intact package. The original
+  delivery keeps its own deadline, responsible party and collateral. Direct trade settles items, ISK and vault PLEX, and the
+  fitted-hull and ISK regression exercises both NPC station and Upwell hangars through checkpoint reopen.
+  [Courier package subcontracting](protocol/contracts.md#courier-package-subcontracting) ·
+  [Direct trade protocol](protocol/inventory.md#direct-player-trading)
+
+### Automated validation
+
+Tool and solution restore passed. The solution build took **23.05 seconds** with zero warnings and errors. The combined
+focused run passed **360 of 360** cases with no skips in **132.27 seconds**. It used these `FullyQualifiedName~` selectors
+joined with OR.
+
+| Area | Selectors |
+| --- | --- |
+| Contract and trade workflows | `Contract`, `Courier`, `Auction`, `PlayerTradeTests` |
+| Immediate integrations | `CorporationStorageTests`, `CorporationClosureTests`, `AssetSafetyTests`, `StructureServiceTests`, `UpwellOfficeMigrationTests`, `Eden.Protocol.Tests.Hosting` |
+
+The seven exact cases for bounded contract-search SQL, the version 273 upgrade and native NPC station and Upwell
+direct trade passed in **17.76 seconds** after a **17.47-second** build. The file-backed search kept its **four SQL
+commands** and resident search used **zero**. The proxy-addressed search packet fixture now uses a controlled clock to
+prevent unrelated periodic simulation frames. Both routing cases passed again in **10.65 seconds** after that change.
+Separate exact checks passed for Upwell settlement and structure departure, package forwarding and cargo scans, and
+corporation closure.
+
+Both Python policy suites passed nine cases each. SDK style, line width, **1,827** local documentation links and
+anchors, and Git whitespace checks passed. CSharpier checked **3,731** source and project files after the repository-wide
+command found formatting in an ignored local NuGet cache. The test selection covered the category and its dependencies.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+- Issue a corporate contract with a non-master wallet division, then settle it through another authorized manager.
+- Forward an intact courier package, then complete both contracts through the native contract window.
+- Complete a courier delivery from Cargo Deposit at an Upwell structure without docking.

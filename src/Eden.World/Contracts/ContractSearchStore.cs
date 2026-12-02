@@ -20,13 +20,13 @@ internal sealed partial class PilotContractStore
         var result = Read<ContractSearchResult>(
             (world, catalog) =>
             {
-                bool known =
-                    LiveWorld.Find(database.Path)?.OwnerDirectory.Snapshot.Pilots.ContainsKey(pilotId)
-                    ?? world.Pilots.Any(pilot => pilot.Id == pilotId);
-                if (!known)
-                {
-                    throw new InvalidDataException("Unknown pilot.");
-                }
+                var directory = LiveWorld.Find(database.Path)?.OwnerDirectory.Snapshot;
+                int corporation =
+                    directory is null
+                        ? world.Pilots.Where(p => p.Id == pilotId).Select(p => (int?)p.CorporationId).SingleOrDefault()
+                            ?? throw new InvalidDataException("Unknown pilot.")
+                    : directory.Pilots.TryGetValue(pilotId, out var pilot) ? pilot.CorporationId
+                    : throw new InvalidDataException("Unknown pilot.");
                 long now = Now;
                 if (
                     search.Type
@@ -37,7 +37,6 @@ internal sealed partial class PilotContractStore
                             or (int)ContractType.AuctionAndItemExchange
                             or (int)ContractType.All
                         )
-                    || search.Availability > 1
                     || search.Hint == 2
                 )
                 {
@@ -52,10 +51,18 @@ internal sealed partial class PilotContractStore
                 {
                     rows = rows.Where(c => c.Type == ContractType.ItemExchange || c.Type == ContractType.Auction);
                 }
-                rows = search.Availability == 0 ? rows.Where(c => c.AssigneeId == null) : rows.Where(c => c.AssigneeId == pilotId);
+                int? alliance = search.Availability == (int)ContractAvailability.Alliance ? Alliance(world, corporation) : null;
+                rows = (ContractAvailability)search.Availability switch
+                {
+                    ContractAvailability.Public => rows.Where(c => c.AssigneeId == null && c.OrganizationAssigneeId == null),
+                    ContractAvailability.Private => rows.Where(c => c.AssigneeId == pilotId),
+                    ContractAvailability.Corporation => rows.Where(c => c.OrganizationAssigneeId == corporation),
+                    ContractAvailability.Alliance when alliance is not null => rows.Where(c => c.OrganizationAssigneeId == alliance),
+                    _ => rows.Take(0),
+                };
                 if (search.IssuerId is { } issuer)
                 {
-                    rows = rows.Where(c => c.IssuerId == issuer);
+                    rows = rows.Where(c => (c.IssuerWalletKey == null ? c.IssuerId : c.IssuerCorporationId) == issuer);
                 }
                 if (search.LocationId is { } location)
                 {
@@ -231,7 +238,7 @@ internal sealed partial class PilotContractStore
                 c.Type == ContractType.Auction ? c.BuyoutCents
                 : c.Type == ContractType.Courier ? c.CollateralCents
                 : 0,
-            ContractSort.Assignee => c => c.AssigneeId ?? 0,
+            ContractSort.Assignee => c => c.OrganizationAssigneeId ?? c.AssigneeId ?? 0,
             _ => throw new InvalidDataException("Unknown contract sort order."),
         };
         return (search.Descending ? rows.OrderByDescending(key) : rows.OrderBy(key)).ThenBy(c => c.Id);

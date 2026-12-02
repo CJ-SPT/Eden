@@ -18,7 +18,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 | [Corporations](protocol/corporations.md) | Membership, governance, offices, wallets, shared assets and wars. |
 | [Alliances](protocol/alliances.md) | Membership, governance, bills, diplomacy and shared services. |
 | [Cooperative fleets](protocol/fleets.md) | Membership, command roles, chat, broadcasts, travel and rewards. |
-| [Personal contracts](protocol/contracts.md) | Item exchange, couriers, auctions and bulk offers. |
+| [Contracts](protocol/contracts.md) | Personal and corporate item exchanges, couriers, auctions and bulk offers at stations and Upwell structures. |
 | [Inventory and ship ownership](protocol/inventory.md) | Item transfer, holds, ship ownership, insurance and recovery. |
 
 **Flight and combat**
@@ -1059,6 +1059,10 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - <a id="shared-ship-motion-and-collision-correction"></a>[Shared ship motion and collision correction](protocol/navigation.md#shared-ship-motion-and-collision-correction)
 
 ### Personal contracts
+
+- [Corporation contracts and private assignments](protocol/contracts.md#corporation-contracts-and-private-assignments)
+- [Upwell contract locations and structure departures](protocol/contracts.md#upwell-contract-locations-and-structure-departures)
+- [Courier package subcontracting](protocol/contracts.md#courier-package-subcontracting)
 
 - [NPC station contract hull location](protocol/contracts.md#npc-station-contract-hull-location)
 - [Capsule selection during creation](protocol/contracts.md#capsule-selection-during-creation)

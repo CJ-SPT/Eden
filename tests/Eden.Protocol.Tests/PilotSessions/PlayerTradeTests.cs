@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using Eden.Data.World.Economy;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Market;
+using Eden.Gameplay.Contracts;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Market;
@@ -26,40 +27,86 @@ public sealed partial class PlayerTradeTests
     private const string Service = PlayerTradeHandler.Service;
 
     [Fact]
-    public void NativeTradeSettlesItemsAndMoneyOnceAndSurvivesReopen()
+    public void NativeTradeTransfersSealedCourierPackageAndHolderCanBreakIt()
+    {
+        using TestWorld world = new(liveWorld: true);
+        CourierTestData.Prepare(world);
+        long goods = ContractAssetTestData.Stack(world);
+        using Client issuer = new(world, Pilot);
+        using Client acceptor = new(world, Partner);
+        var contracts = world.Services.GetRequiredService<IPilotContracts>();
+        long id = contracts.Create(Pilot, CourierTestData.Draft(goods));
+        long wrap = contracts.Accept(Partner, id).Courier!.PackageId!.Value;
+        var balanceAfterCollateral = acceptor.Wallet.Balance(Partner);
+
+        Start(issuer, acceptor);
+        Assert.True(acceptor.CallBound("Add", [wrap, Station]).Value());
+        var terms = issuer.List();
+        var offered = Assert.Single(terms.Items.Rows);
+        Assert.Equal(CourierRules.PackageType, offered.TypeId);
+        Assert.Equal(-3500, offered.Quantity);
+        Assert.True(issuer.Accept(terms));
+        Assert.True(acceptor.Accept(terms));
+
+        Assert.Null(contracts.Package(Partner, wrap));
+        var carried = Assert.IsType<CourierPackageInfo>(contracts.Package(Pilot, wrap));
+        Assert.Equal(Partner, carried.AcceptorId);
+        Assert.Equal(ContractStatus.InProgress, carried.Status);
+        Assert.Throws<InvalidDataException>(() => contracts.Complete(Pilot, id));
+        Assert.Throws<InvalidDataException>(() => contracts.BreakPackage(Partner, wrap));
+        contracts.BreakPackage(Pilot, wrap);
+
+        Assert.Null(contracts.Package(Pilot, wrap));
+        Assert.Equal(ContractStatus.Failed, contracts.Details(Pilot, id).Contract.Status);
+        Assert.Equal(balanceAfterCollateral, acceptor.Wallet.Balance(Partner));
+        Assert.Contains(issuer.Inventory.List(Pilot, Station), i => i.TypeId == InventoryDefinitions.CivilianMinerType && i.Quantity == 7);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NativeTradeSettlesItemsAndMoneyOnceAndSurvivesReopen(bool upwell)
     {
         TestClock clock = new();
         using TestWorld world = new(clock: clock, liveWorld: true);
-        var live = LiveWorld.Find(world.Path)!;
-        long stack = Stack(world);
-        long hull = Hull(world);
+        var live = upwell ? UpwellContractTests.Prepare(world) : LiveWorld.Find(world.Path)!;
+        long location = upwell ? UpwellContractTests.StructureId : Station;
+        if (upwell)
+        {
+            using var docking = live.Economy.Begin(new(pilots: [Pilot, Partner]));
+            docking.Pilots.Find(Pilot)!.ActiveShip.StructureId = location;
+            docking.Pilots.Find(Partner)!.ActiveShip.StructureId = location;
+            docking.Commit();
+        }
+        long stack = Stack(world, location: location);
+        long hull = Hull(world, upwell ? location : null);
         long module = Stack(world, 1, hull, flag: InventoryFlag.HighSlot0);
-        long payment = Stack(world, 2, owner: Partner);
+        long payment = Stack(world, 2, location, owner: Partner);
         SetBalance(world, Pilot, 50_000);
         SetBalance(world, Partner, 30_000);
         using Client first = new(world, Pilot);
         using Client second = new(world, Partner);
         var tradeStore = world.Services.GetRequiredService<IPlayerTradeStore>();
         // Warm the immutable catalog records for the assets and trade restrictions.
-        tradeStore.Quote(Pilot, Station, new([stack, hull], Station, (int)InventoryFlag.Hangar, null));
-        tradeStore.Quote(Partner, Station, new([payment], Station, (int)InventoryFlag.Hangar, null));
-        first.Inventory.List(Pilot, Station);
+        tradeStore.Quote(Pilot, location, new([stack, hull], location, (int)InventoryFlag.Hangar, null));
+        tradeStore.Quote(Partner, location, new([payment], location, (int)InventoryFlag.Hangar, null));
+        first.Inventory.List(Pilot, location);
         List<string> commands = [];
         long id;
         using (var metrics = SessionPerformance.Begin("resident player trade", _ => { }, force: true, command: commands.Add)!)
         {
             id = Start(first, second);
             Assert.True(first.Accept(first.List()));
-            Assert.True(first.CallBound("Add", [stack, Station], new() { ["qty"] = 7L, ["flag"] = 0L }).Value());
-            Assert.True(first.CallBound("MultiAdd", [new List<object?> { hull }, Station], new() { ["flag"] = 0L }).Value());
-            Assert.True(second.CallBound("Add", [payment, Station]).Value());
+            Assert.True(first.CallBound("Add", [stack, location], new() { ["qty"] = 7L, ["flag"] = 0L }).Value());
+            Assert.True(first.CallBound("MultiAdd", [new List<object?> { hull }, location], new() { ["flag"] = 0L }).Value());
+            Assert.True(second.CallBound("Add", [payment, location]).Value());
             first.CallBound("OfferMoney", [123.45d]).Value();
             second.CallBound("OfferMoney", [20L]).Value();
             var terms = second.List();
             Assert.Equal(new TradeAmounts(12345, 2000), terms.Money);
             Assert.Equal(3, terms.Items.Rows.Count);
             Assert.Null(terms.State.Initiator);
-            Assert.Equal(20, Assert.Single(first.Inventory.List(Pilot, Station), i => i.Id == stack).Quantity);
+            Assert.Equal(20, Assert.Single(first.Inventory.List(Pilot, location), i => i.Id == stack).Quantity);
             Assert.Equal(50_000, first.Wallet.Balance(Pilot));
 
             Assert.True(second.Accept(terms));
@@ -83,6 +130,7 @@ public sealed partial class PlayerTradeTests
             Assert.Equal(13, state.Set<OwnedItem>().Find(stack)!.Quantity);
             Assert.Equal(Pilot, state.Set<OwnedItem>().Find(payment)!.OwnerId);
             Assert.Equal(Partner, state.Ships.Find(hull)!.OwnerId);
+            Assert.Equal(location, state.Ships.Find(hull)!.DockedLocationId);
             Assert.Equal(Partner, state.Set<OwnedItem>().Find(module)!.OwnerId);
             Assert.Equal(hull, state.Set<OwnedItem>().Find(module)!.LocationId);
             return state
@@ -90,7 +138,7 @@ public sealed partial class PlayerTradeTests
                 .OrderBy(entry => entry.Id)
                 .ToArray();
         });
-        var received = Assert.Single(second.Inventory.List(Partner, Station), i => i.Quantity == 7);
+        var received = Assert.Single(second.Inventory.List(Partner, location), i => i.Quantity == 7);
         Assert.Equal(Partner, received.OwnerId);
         Assert.Collection(
             journal,
@@ -99,6 +147,7 @@ public sealed partial class PlayerTradeTests
                 Assert.Equal(-12345, debit.AmountCents);
                 Assert.Equal(37_655, debit.BalanceCents);
                 Assert.Equal(Partner, debit.CounterpartyId);
+                Assert.Equal(location, debit.ContextId);
             },
             credit =>
             {
@@ -214,7 +263,7 @@ public sealed partial class PlayerTradeTests
         return id;
     }
 
-    private static long Hull(TestWorld world)
+    private static long Hull(TestWorld world, long? structure = null)
     {
         using var action = LiveWorld.Find(world.Path)!.Economy.Begin(new(pilots: [Pilot]));
         long id = action.NextItemId();
@@ -225,6 +274,7 @@ public sealed partial class PlayerTradeTests
                 OwnerId = Pilot,
                 TypeId = 601,
                 StationId = (int)Station,
+                StructureId = structure,
                 Name = "Trade hull",
             }
         );

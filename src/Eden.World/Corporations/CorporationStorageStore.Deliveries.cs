@@ -7,6 +7,7 @@ using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Structures;
 using Eden.World.Catalog;
+using Eden.World.Contracts;
 using Eden.World.Industry;
 using Eden.World.Inventory;
 using Eden.World.Runtime;
@@ -215,6 +216,7 @@ internal sealed partial class CorporationStorageStore
         foreach (long id in ids)
         {
             var before = ReadDeliveryAsset(world, catalog, id);
+            bool courierHandoff = market && destination.Owner != corporation.Id && before.TypeId == CourierRules.PackageType;
             if (
                 before.OwnerId != corporation.Id
                 || before.LocationId != source.Location
@@ -222,10 +224,14 @@ internal sealed partial class CorporationStorageStore
                 || before is not { Quantity: > 0, Online: false }
                 || quantity > before.Quantity
                 || before.Singleton && quantity is not (null or 1)
-                || IsProtectedTransferAsset(world, before.Id, before.TypeId)
+                || IsProtectedTransferAsset(world, before.Id, before.TypeId, courierHandoff)
             )
             {
                 throw new InvalidDataException("A requested asset is unavailable in the selected local corporation hangar.");
+            }
+            if (courierHandoff)
+            {
+                CourierPackageCustody.RequireIntact(world, before);
             }
             if (
                 !market
@@ -336,8 +342,9 @@ internal sealed partial class CorporationStorageStore
         return items;
     }
 
-    internal static bool IsProtectedTransferAsset(WorldAction world, long id, int typeId) =>
-        typeId is CourierRules.PackageType or AssetSafetyRules.WrapTypeId
+    internal static bool IsProtectedTransferAsset(WorldAction world, long id, int typeId, bool allowCourier = false) =>
+        typeId == AssetSafetyRules.WrapTypeId
+        || (typeId == CourierRules.PackageType && !allowCourier)
         || world.Set<SavedCorporationBlueprintLock>().Find(id) is not null
         || PilotIndustryStore.IsInstalled(world, id);
 

@@ -21,9 +21,10 @@ namespace Eden.Protocol.Tests.Information;
 public sealed partial class InformationTests
 {
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void NativeCargoScanShowsOnlyImmediateCourierEscrowAssets(bool failed)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void NativeCargoScanShowsOnlyImmediateCourierEscrowAssets(bool failed, bool forwarded)
     {
         const int standardContainer = 3297;
         const int tritanium = 34;
@@ -94,14 +95,21 @@ public sealed partial class InformationTests
             }
         }
         var contracts = f.Db.Services.GetRequiredService<IPilotContracts>();
+        long acceptor = forwarded ? ContractAssetTestData.Pilot : target.PilotId;
         long contract = contracts.Create(
             issuer,
             CourierTestData.Draft(visible) with
             {
+                AssigneeId = acceptor,
                 Items = [new(visible, 25), new(outer, 1), new(original, 1), new(copy, 1), new(blueprintStack, 2)],
             }
         );
-        long package = contracts.Accept(target.PilotId, contract).Courier!.PackageId!.Value;
+        long package = contracts.Accept(acceptor, contract).Courier!.PackageId!.Value;
+        if (forwarded)
+        {
+            long forwarding = contracts.Create(ContractAssetTestData.Pilot, CourierTestData.Draft(package, 1));
+            package = contracts.Accept(target.PilotId, forwarding).Courier!.PackageId!.Value;
+        }
         Assert.Equal(target.ShipId, CourierTestData.Load(f.Db, package).LocationId);
         if (failed)
         {
@@ -122,12 +130,23 @@ public sealed partial class InformationTests
         handler.Advance(source);
         handler.Advance(source);
         var cargo = Assert.Single(source.Notifications.OfType<CargoScanCompleted>()).Scan.Cargo;
-        Assert.Contains(new ScanItem(tritanium, 25), cargo);
-        Assert.Contains(new ScanItem(standardContainer, 1), cargo);
-        Assert.Contains(new ScanItem(originalBlueprint, -1), cargo);
-        Assert.Contains(new ScanItem(copyBlueprint, -2), cargo);
-        Assert.Contains(new ScanItem(originalBlueprint, 2), cargo);
-        Assert.DoesNotContain(cargo, row => row.TypeId is CourierRules.PackageType or veldspar);
+        if (forwarded)
+        {
+            Assert.Contains(new ScanItem(CourierRules.PackageType, 1), cargo);
+            Assert.DoesNotContain(
+                cargo,
+                row => row.TypeId is tritanium or standardContainer or originalBlueprint or copyBlueprint or veldspar
+            );
+        }
+        else
+        {
+            Assert.Contains(new ScanItem(tritanium, 25), cargo);
+            Assert.Contains(new ScanItem(standardContainer, 1), cargo);
+            Assert.Contains(new ScanItem(originalBlueprint, -1), cargo);
+            Assert.Contains(new ScanItem(copyBlueprint, -2), cargo);
+            Assert.Contains(new ScanItem(originalBlueprint, 2), cargo);
+            Assert.DoesNotContain(cargo, row => row.TypeId is CourierRules.PackageType or veldspar);
+        }
         Assert.Empty(recipient.Notifications.OfType<CargoScanCompleted>());
 
         WorldActionScope.Inspect(

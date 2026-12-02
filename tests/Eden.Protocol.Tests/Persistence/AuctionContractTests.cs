@@ -69,6 +69,46 @@ internal static class AuctionTestData
 public sealed class AuctionContractTests
 {
     [Fact]
+    public void AVersion273WorldPreservesPrivateAuctionEscrowAndBidsThroughTheCorporationUpgrade()
+    {
+        using AuctionTestData.Fixture f = new();
+        long id = f.Create(AuctionTestData.Bidder);
+        f.Contracts.Bid(AuctionTestData.Bidder, id, AuctionTestData.Starting);
+        var before = f.Contracts.Details(AuctionTestData.Issuer, id);
+        using (WorldDbContext world = new(f.Db.Path))
+        {
+            world.Database.ExecuteSqlRaw(
+                """
+                DROP INDEX IX_WorldContract_OrganizationAssigneeId_Status;
+                DROP INDEX IX_WorldContract_IssuerCorporationId_Status;
+                DROP INDEX IX_WorldContract_AcceptorCorporationId;
+                DROP INDEX IX_WorldContractBid_BidderCorporationId_ContractId;
+                ALTER TABLE WorldContract DROP COLUMN IssuerWalletKey;
+                ALTER TABLE WorldContract DROP COLUMN AcceptorWalletKey;
+                ALTER TABLE WorldContract DROP COLUMN AcceptorCorporationId;
+                ALTER TABLE WorldContract DROP COLUMN OrganizationAssigneeId;
+                ALTER TABLE WorldContract DROP COLUMN Availability;
+                ALTER TABLE WorldContract DROP COLUMN DivisionFlag;
+                ALTER TABLE WorldContract DROP COLUMN SourceStorageId;
+                ALTER TABLE WorldContractBid DROP COLUMN BidderCorporationId;
+                PRAGMA user_version=273;
+                """
+            );
+        }
+        WorldInitialization.Open(f.Db.Path);
+        var upgraded = f.Contracts.Details(AuctionTestData.Issuer, id);
+        Assert.Equal(before.Contract, upgraded.Contract);
+        Assert.Equal(before.Items, upgraded.Items);
+        Assert.Equal(before.Bids, upgraded.Bids);
+        Assert.Equal(ContractAvailability.Private, upgraded.Contract.Availability);
+        f.End(id);
+        f.Contracts.FinishAuction(AuctionTestData.Issuer, id, true);
+        f.Contracts.FinishAuction(AuctionTestData.Bidder, id, false);
+        Assert.Equal(ContractStatus.Finished, f.Contracts.Details(AuctionTestData.Bidder, id).Contract.Status);
+        Assert.Equal(AuctionTestData.Funds - AuctionTestData.Starting, f.Balance(AuctionTestData.Bidder));
+    }
+
+    [Fact]
     public void AuctionSearchFiltersAndSortsCurrentBidsAndCanExcludeOffersWithoutBuyout()
     {
         using AuctionTestData.Fixture f = new();

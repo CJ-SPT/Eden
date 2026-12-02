@@ -35,25 +35,41 @@ internal sealed class ContractAssetHandler(IPilotContractAssets assets) : ISelec
             switch (method, args)
             {
                 case ("GetItemsInDockableLocation", [long station, var corporation]):
-                    Personal(corporation);
-                    return Rows(assets.Station(pilot, Station(station)));
+                    return Rows(assets.Station(pilot, Station(station), ContractRequestWire.Flag(corporation)));
                 case ("GetItemsInContainer", [long station, long container, var corporation, var flag]):
-                    Personal(corporation);
-                    Hangar(flag);
-                    return Rows(assets.Contents(pilot, Station(station), container));
+                    return Rows(
+                        assets.Contents(
+                            pilot,
+                            Station(station),
+                            container,
+                            ContractRequestWire.Flag(corporation),
+                            ContractRequestWire.Number(flag)
+                        )
+                    );
                 case ("GetNumItemsInContainers", [long station, List<object?> items, var corporation, var flag]):
-                    Personal(corporation);
-                    Hangar(flag);
                     if (items.Count > ContractAssetRules.MaximumSelection || items.Any(i => i is not long))
                     {
                         throw new InvalidDataException("Invalid contract asset selection.");
                     }
-                    return new ContractContainerCounts(assets.Counts(pilot, Station(station), items.Cast<long>().ToArray()));
+                    return new ContractContainerCounts(
+                        assets.Counts(
+                            pilot,
+                            Station(station),
+                            items.Cast<long>().ToArray(),
+                            ContractRequestWire.Flag(corporation),
+                            ContractRequestWire.Number(flag)
+                        )
+                    );
                 case ("SplitStack", [long station, long item, long quantity, var corporation, var flag])
                     when quantity is > 0 and <= int.MaxValue:
-                    Personal(corporation);
-                    Hangar(flag);
-                    var changes = assets.Split(pilot, Station(station), item, (int)quantity);
+                    var changes = assets.Split(
+                        pilot,
+                        Station(station),
+                        item,
+                        (int)quantity,
+                        ContractRequestWire.Flag(corporation),
+                        ContractRequestWire.Number(flag)
+                    );
                     foreach (var change in changes)
                     {
                         InventoryChangesWire.NotifyItemChange(context, change);
@@ -63,30 +79,13 @@ internal sealed class ContractAssetHandler(IPilotContractAssets assets) : ISelec
                     return new PilotCallResult.Failure("Invalid contract asset request.");
             }
         }
-        catch (InvalidDataException error)
+        catch (Exception error) when (error is InvalidDataException or OverflowException)
         {
             return new PilotCallResult.Failure(error.Message);
         }
     }
 
-    private static int Station(long value) =>
-        value is > 0 and <= int.MaxValue ? (int)value : throw new InvalidDataException("Choose a valid contract station.");
-
-    private static void Personal(object? corporation)
-    {
-        if (corporation is not (false or 0L))
-        {
-            throw new InvalidDataException("Corporation contract assets are not available yet.");
-        }
-    }
-
-    private static void Hangar(object? flag)
-    {
-        if (flag is not ((long)InventoryFlag.Hangar))
-        {
-            throw new InvalidDataException("Choose the personal station hangar.");
-        }
-    }
+    private static long Station(long value) => value > 0 ? value : throw new InvalidDataException("Choose a valid contract location.");
 
     private static BlueList<InventoryRow> Rows(IReadOnlyList<InventoryItem> items) => new(items.Select(InventoryRow.From).ToArray());
 }

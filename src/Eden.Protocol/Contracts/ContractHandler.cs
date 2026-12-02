@@ -152,10 +152,9 @@ internal sealed class ContractHandler(IPilotContracts contracts, IPilotWalletRea
                     );
                 case ("GetContract", [long id]):
                     var details = contracts.Details(pilot, id);
-                    return new ContractDetailsReply(details, details.Contract.IssuerId == pilot);
+                    return new ContractDetailsReply(details, details.ShowCourierManifest);
                 case ("AcceptContract", [long id, var corporation]):
-                    Personal(corporation);
-                    return new ContractRow(contracts.Accept(pilot, id));
+                    return new ContractRow(contracts.Accept(pilot, id, ContractRequestWire.Flag(corporation)));
                 case ("CompleteContract", [long id, (long)ContractStatus.Rejected]):
                     contracts.Reject(pilot, id);
                     return true;
@@ -173,8 +172,7 @@ internal sealed class ContractHandler(IPilotContracts contracts, IPilotWalletRea
                 case ("GetCourierContractFromItemID", [long id]):
                     return contracts.Package(pilot, id) is { } package ? new CourierPackageReply(package) : PilotCallResult.None;
                 case ("DeleteNotification", [long id, var corporation]):
-                    Personal(corporation);
-                    contracts.Dismiss(pilot, id);
+                    contracts.Dismiss(pilot, id, ContractRequestWire.Flag(corporation));
                     return PilotCallResult.None;
                 case ("GetLoginInfo", []):
                     var page = contracts.Page(pilot);
@@ -186,7 +184,7 @@ internal sealed class ContractHandler(IPilotContracts contracts, IPilotWalletRea
                 case ("CollectMyPageInfo", []):
                     return new ContractPageReply(contracts.Page(pilot));
                 case ("NumOutstandingContracts", []):
-                    return new ContractLimitsReply(contracts.Page(pilot).Outstanding);
+                    return new ContractLimitsReply(contracts.Page(pilot));
                 case ("GetContractListForOwner", [long owner, var status, var type, var issuedTo]):
                     return new ContractListReply(
                         contracts.List(
@@ -204,49 +202,50 @@ internal sealed class ContractHandler(IPilotContracts contracts, IPilotWalletRea
                         )
                     );
                 case ("GetMyExpiredContractList", [var corporation]):
-                    if (ContractRequestWire.Flag(corporation))
-                    {
-                        return new ContractListReply([]);
-                    }
                     return new ContractListReply(
                         contracts.List(
                             pilot,
-                            new(pilot, (int)ContractStatus.RequiresAttention, 0, false, ContractAssetRules.MaximumSelection, null)
+                            new(
+                                pilot,
+                                (int)ContractStatus.RequiresAttention,
+                                0,
+                                false,
+                                ContractAssetRules.MaximumSelection,
+                                null,
+                                ContractRequestWire.Flag(corporation)
+                            )
                         )
                     );
                 case ("GetMyCurrentContractList", [var accepted, var corporation]):
                     bool forCorp = ContractRequestWire.Flag(corporation);
                     bool isAccepted = ContractRequestWire.Flag(accepted);
                     return new ContractListReply(
-                        forCorp
-                            ? []
-                            : contracts.List(
+                        contracts.List(
+                            pilot,
+                            new(
                                 pilot,
-                                new(
-                                    pilot,
-                                    (int)ContractStatus.InProgress,
-                                    (int)ContractType.Courier,
-                                    isAccepted,
-                                    ContractAssetRules.MaximumSelection,
-                                    null
-                                )
+                                (int)ContractStatus.InProgress,
+                                (int)ContractType.Courier,
+                                isAccepted,
+                                ContractAssetRules.MaximumSelection,
+                                null,
+                                forCorp
                             )
+                        )
                     );
                 case ("GetMyBids", [var corporation]):
-                    return new ContractListReply(ContractRequestWire.Flag(corporation) ? [] : contracts.Bids(pilot));
+                    return new ContractListReply(contracts.Bids(pilot, ContractRequestWire.Flag(corporation)));
                 case ("PlaceBid", [long id, var amount, var corporation]):
-                    Personal(corporation);
-                    contracts.Bid(pilot, id, ContractRequestWire.Amount(amount));
+                    contracts.Bid(pilot, id, ContractRequestWire.Amount(amount), ContractRequestWire.Flag(corporation));
                     return true;
                 case ("FinishAuction", [long id, var issuer]):
                     contracts.FinishAuction(pilot, id, ContractRequestWire.Flag(issuer));
                     return true;
                 case ("DeleteContractNotification", [long id, var corporation]):
-                    Personal(corporation);
-                    contracts.ForgetAuction(pilot, id);
+                    contracts.ForgetAuction(pilot, id, ContractRequestWire.Flag(corporation));
                     return PilotCallResult.None;
                 default:
-                    return new PilotCallResult.Failure("Invalid personal contract request.");
+                    return new PilotCallResult.Failure("Invalid contract request.");
             }
         }
         catch (InvalidDataException error)
@@ -256,14 +255,6 @@ internal sealed class ContractHandler(IPilotContracts contracts, IPilotWalletRea
         catch (OverflowException)
         {
             return new PilotCallResult.Failure("This contract amount or identifier is too large.", ShowInformationDialog: true);
-        }
-    }
-
-    private static void Personal(object? corporation)
-    {
-        if (ContractRequestWire.Flag(corporation))
-        {
-            throw new InvalidDataException("Corporation contracts are not available yet.");
         }
     }
 }

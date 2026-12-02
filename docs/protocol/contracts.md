@@ -1,8 +1,8 @@
-# Personal contracts
+# Contracts
 
 [Documentation](../README.md) / [Protocol index](../protocol.md)
 
-Wizard compatibility, item exchange, courier contracts, auctions and bulk offers.
+Personal and corporate item exchanges, courier contracts, auctions, bulk offers and direct-trade handoffs.
 
 These records preserve milestone evidence and historical observations. Dates, schema versions, test results and live acceptance apply to the recorded change; they do not establish acceptance of later changes.
 
@@ -10,6 +10,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 - [NPC station contract hull location](#npc-station-contract-hull-location)
 - [Capsule selection during creation](#capsule-selection-during-creation)
+- [Courier package subcontracting](#courier-package-subcontracting)
 - [Courier package Show Info volume](#courier-package-show-info-volume--november-9-2026)
 - [Contract search endpoint access](#contract-search-endpoint-access)
 - [Contract search endpoint metadata](#contract-search-endpoint-metadata)
@@ -23,6 +24,8 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Personal auction contracts](#personal-auction-contracts)
 - [Bulk fitted-ship contract creation](#bulk-fitted-ship-contract-creation)
 - [Bulk personal contract cancellation](#bulk-personal-contract-cancellation)
+- [Corporation contracts and private assignments](#corporation-contracts-and-private-assignments)
+- [Upwell contract locations and structure departures](#upwell-contract-locations-and-structure-departures)
 
 ## NPC station contract hull location
 
@@ -64,6 +67,45 @@ inventory, available contracts, contract revision and client notifications uncha
 **Live acceptance.** Not performed; agent client testing is disabled.
 
 **Optional maintainer checks.** None.
+
+## Courier package subcontracting
+
+An intact Plastic Wrap can be forwarded inside a new courier contract, handed off through item exchange, or transferred
+in a docked direct trade. These transfers preserve its item ID, volume and original contract. The original acceptor
+remains responsible for the delivery and collateral. The accepting pilot or a member of the accepting corporation
+can complete it with the unopened package in their custody at the destination. A forwarded package can be delivered to the issuer's remote
+hangar, where the original acceptor can finish the first contract without making a second trip.
+
+Each accepted courier contract holds one physical package. A forwarding contract escrows the earlier package as an
+ordinary reserved item. It returns the same package on cancellation and releases it intact at the new destination on
+successful delivery. The outer package's saved volume includes the inner package's real volume. The outer manifest can
+identify the inner wrapper without reading the inner manifest, and cargo scans reveal only the outer package's first
+layer. Breaking a package fails its in-progress contract and releases its contents to the current holder. When a lost
+outer package makes an inner package unrecoverable, the lost goods are removed and each contract keeps its own
+settlement and collateral. The custody links use the existing unique package ID and escrow item ID.
+
+Build **3662168** `CreateContractWnd.BuildPage2_AddCourierOptions` reads `GetCourierContractFromItemID` and `GetContract`
+to fill the destination when the only selected item is a Plastic Wrap. `FinishStep1` obtains the container preview and
+calculates volume through `inventorycommon.util.GetItemVolume`. `ContractsSvc.CompleteContract` sends the ID and native
+finished status to the same proxy for independent completion. The pinned archive SHA-256 is
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. Pinned client restriction lists **36**, **142** and
+**337** permit Plastic Wrap type **3468** for contract and trade selection. EVE.js **261108.1**
+`contractRuntimeState.js` (`CB0A86AB657EDCAE`) checks the selected inventory item and includes its saved volume in the
+courier validation. [CCP's forwarding patch notes](https://www.eveonline.com/news/view/patch-notes-for-incursion-1.2-1) ·
+[EVE University item-exchange handoff](https://wiki.eveuniversity.org/Moving_your_items#Accepting_&_Completing_a_Corporation_Courier_Contract) ·
+[EVE University cargo scanning](https://wiki.eveuniversity.org/Cargo_scanning)
+
+**Automated validation.** Seven cases passed in 23.55 seconds after a 27.01-second build. The exact method filter selected
+`NativeCourierForwardingReturnsTheOriginalSealedPackageAndSettlesBothContracts`,
+`NativeItemExchangesHandOffAnIntactWrapAndReturnItAtTheDestination`, `NativeTradeTransfersSealedCourierPackageAndHolderCanBreakIt`,
+`LostForwardingWrapRemovesBothManifestsWithoutSettlingTheOriginalContract` and `NativeCargoScanShowsOnlyImmediateCourierEscrowAssets`.
+These cases exercise cancellation, custody and payout authorization, one-layer scans, lost escrow, checkpoint reopening
+and negative native volume encoding in direct trade.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Use the native wizard to forward a sole Plastic Wrap and verify the filled destination.
+Complete the forwarding contract and then settle the original from the contracts window.
 
 ## Courier package Show Info volume — November 9, 2026
 
@@ -353,3 +395,77 @@ formatting verification passed.
 **Live acceptance.** Not performed. Agent client testing is disabled.
 
 **Optional maintainer checks.** None.
+
+## Corporation contracts and private assignments
+
+The native creation wizard can issue an item exchange, auction or courier on behalf of a player corporation. Contract
+Managers use a division whose assets they can withdraw, and fees, deposits and rewards settle against their selected
+corporation wallet division. Read access to the asset picker follows division query authority. The saved wallet key
+keeps payments and refunds tied to that division across changes to the acting pilot's role or wallet selection.
+Corporate receipts go to Corporation Deliveries. Requested goods and reclaimed offers return to the issuer's original
+division while its office is active, with Corporation Deliveries as the fallback.
+
+Private contracts can be assigned to a local pilot, player corporation or the issuer's alliance. Members can accept a
+contract assigned to their organization using a personal wallet. Corporate acceptance and bidding require Contract
+Manager authority. Authorized managers can reclaim, reject, bid, collect or fail eligible corporate contracts for
+their corporation. An ordinary member who receives the corporate courier wrap can complete delivery. Corporate and
+personal limits, owner lists, bid and courier progress, attention rows and assignment notices follow the corresponding
+owner. The courier manifest stays restricted to the issuer and authorized managers of the issuing corporation.
+Eden requires unsettled corporate issues, acceptances and leading bids to resolve before the corporation can close.
+
+Build **3662168** sets effective Corporation Contracting skill slots to **5, 26, 27, 28, 29, 30** and the organization
+ceiling to **500**. The wizard's `CreateContractWnd` and `contracts.contractStruct` send a `forCorp` flag and inventory
+division. `ContractsSvc.AcceptContract` and `DoPlaceBid` pass the acting scope, while `FinishAuction`, `DeleteContract`
+and `CompleteContract` infer it from the saved owner. `ContractsSvc.CollectMyPageInfo` and `contractPanels.py` consume
+separate corporate counts and assignment owner IDs. `contractscommon.IsPlayerAllowedToRejectContract` describes
+corporation and alliance rejection rights. `base_corporation.py` takes the selected wallet key from the session.
+The original client `code.ccp` SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+EVE.js **261108.1** `contractRuntimeState.js` (`cb0a86ab657e`) provides a comparison for role checks, corporate wallet
+references and delivery flags. The pinned slot table takes precedence for this build.
+[CCP corporation roles](https://support.eveonline.com/hc/en-us/articles/203217712-Roles-Listing) ·
+[EVE University contracts](https://wiki.eveuniversity.org/Contracts) ·
+[EVE University corporation logistics](https://wiki.eveuniversity.org/Corporation_logistics)
+
+World version **274** adds organization assignments, issuer and acceptor wallet keys, source division and custody,
+and the corporate bidder identity. Both old and new contracts use the resident transaction and checkpoint path.
+[Integrated validation](../feature-audit-3662168.md#contracts-and-direct-trade-update-december-2-2026)
+
+## Upwell contract locations and structure departures
+
+The creation wizard uses the same dockable-location picker for NPC stations and Upwell structures. Eden retains full
+64-bit Upwell IDs in the request, escrow, search endpoints, route geography, and replies. Personal pickers inspect items
+in the selected hangar. An assembled hull docked in a structure belongs to that structure's inventory even when its
+saved ship record preserves the last NPC station. The client uses the docking service check to filter unreachable offers
+and can prompt before accepting or bidding at an Upwell endpoint.
+
+An intact courier wrap can be completed in the destination hangar or in the hauler's active cargo while docked there.
+At an Upwell destination the hauler can also use Cargo Deposit, then complete the contract from the deposited wrap
+without docking. Delivery requires the destination's quantum core and online service power. Completion releases the
+original shipment, including fitted hulls and contents, at the recorded delivery location.
+
+Unanchoring and destruction reclaim outstanding contracts before the existing structure departure moves exposed goods
+to Asset Safety or local loot. The current bidder's hold is refunded if an auction is still running. Ended auctions settle
+any unclaimed goods and proceeds before custody moves. Accepted courier contracts keep their wrap and use the existing
+default Asset Safety destination when the drop-off is removed. They fail where Asset Safety is unavailable. Structure
+departure and contract settlement commit together. [CCP item exchange](https://support.eveonline.com/hc/en-us/articles/206758389-Item-Exchange-Contract) ·
+[CCP auctions](https://support.eveonline.com/hc/en-us/articles/203280371-Auction-Contracts) ·
+[CCP couriers](https://support.eveonline.com/hc/en-us/articles/203218982-Courier-Contracts) ·
+[EVE University structure services](https://wiki.eveuniversity.org/Upwell_structures#Upwell_Structure_Services)
+
+The preserved build **3662168** archive `.eden-original-code.ccp` has SHA-256
+`37FB2AF4FA0EC5C8FA320F34CD28C8B7DBF4917418336B38CBA20A7860DB0368`. Inert inspection covered
+`createContractWnd`'s endpoint search, `structureDirectory.CanContractFrom`, `contracts.CheckEndpointAccess`,
+`contracts.IsStationInaccessible`, and `contracts.CompleteContract`. Local EVE.js **261108.1** comparison used
+`contractRuntimeState.js` (SHA-256 prefix `CB0A86AB657EDCAE`) for dockable endpoints, hangar custody, and the exact-location
+wrap check. Eden uses the existing 64-bit integer wire adapter. [Carbon Blue `Marshal.cpp` at `fcbf0c2`](https://github.com/carbonengine/blue/blob/fcbf0c2e7f092568adb82edb7b8fb97df75ad4ae/src/Marshal.cpp)
+
+**Automated validation.** Six cases passed in 15 seconds using exact `FullyQualifiedName` filters for
+`ContractServiceTests.NativeUpwellExchangeCarriesTheFullLocationThroughPickersSearchAndSettlement` and the three
+`UpwellContractTests` methods. Coverage includes the native picker and exchange settlement, docking-access denial and
+successful Cargo Deposit, rejection while the delivery hangar is offline, fitted hulls and checkpoint reopening,
+outstanding escrow recovery and live bid refunds, and automatic reroute or settlement at structure departure.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Buy an exchange at an Upwell structure. Use Cargo Deposit to deliver a courier wrap to
+an online Upwell structure without docking access.

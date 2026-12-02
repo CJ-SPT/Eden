@@ -2,9 +2,9 @@ using Eden.Gameplay.Inventory;
 
 namespace Eden.Gameplay.Contracts;
 
-public sealed record CourierTerms(int DestinationStationId, int DurationDays, long CollateralCents);
+public sealed record CourierTerms(long DestinationStationId, int DurationDays, long CollateralCents);
 
-public sealed record ContractDestination(int StationId, int SystemId, int ConstellationId, int RegionId);
+public sealed record ContractDestination(long StationId, int SystemId, int ConstellationId, int RegionId);
 
 public sealed record CourierContract(ContractDestination Destination, int DurationDays, long CollateralCents, long? PackageId);
 

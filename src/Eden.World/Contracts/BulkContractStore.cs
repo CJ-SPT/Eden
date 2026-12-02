@@ -14,12 +14,13 @@ internal sealed partial class PilotContractStore
         return Write<IReadOnlyList<long>>(
             (world, catalog) =>
             {
-                var assets = PilotContractAssetStore.Assets(world, catalog, pilotId, draft.StationId).ToDictionary(i => i.Id);
+                var source = PilotContractAssetStore.Source(world, pilotId, draft.StationId, draft.ForCorporation, draft.DivisionFlag, Now);
+                var assets = PilotContractAssetStore.Assets(world, catalog, source).ToDictionary(i => i.Id);
                 foreach (var offer in draft.Items)
                 {
                     if (!assets.TryGetValue(offer.ItemId, out var hull))
                     {
-                        throw new InvalidDataException("Select available ships in your personal station hangar.");
+                        throw new InvalidDataException("Select available ships in the selected contract hangar.");
                     }
                     BulkContractRules.CheckShip(hull);
                 }
