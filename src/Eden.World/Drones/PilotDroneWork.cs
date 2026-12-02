@@ -9,6 +9,7 @@ using Eden.Data.World.Loot;
 using Eden.Data.World.Propulsion;
 using Eden.Gameplay.Agents;
 using Eden.Gameplay.Combat;
+using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Drones;
 using Eden.Gameplay.Flight;
@@ -20,6 +21,7 @@ using Eden.Gameplay.Ships;
 using Eden.World.Catalog;
 using Eden.World.Combat;
 using Eden.World.Combat.Npcs;
+using Eden.World.Corporations;
 using Eden.World.Exploration;
 using Eden.World.Fittings;
 using Eden.World.Flight;
@@ -489,7 +491,7 @@ internal sealed partial class PilotDroneStore
                     }
                     else
                     {
-                        work = SalvageWork(world, catalog, endpoint.Wreck!, profile, work, now);
+                        work = SalvageWork(world, catalog, pilot.Id, endpoint.Wreck!, profile, work, now);
                     }
                     work = work with
                     {
@@ -571,6 +573,7 @@ internal sealed partial class PilotDroneStore
     private static DroneWork SalvageWork(
         WorldAction world,
         CatalogDbContext catalog,
+        long pilotId,
         WorldWreck wreck,
         UtilityDroneProfile profile,
         DroneWork work,
@@ -591,6 +594,12 @@ internal sealed partial class PilotDroneStore
         }
         var drops = JsonSerializer.Deserialize<ScanItem[]>(wreck.SalvageJson!)!;
         wreck.SalvagedAt = now;
+        ProjectContributions.Record(
+            world,
+            catalog,
+            new(ProjectContributionKind.SalvageWreck, pilotId, 1, TypeId: wreck.TypeId, SolarSystemId: wreck.SystemId, TargetId: wreck.Id),
+            now
+        );
         bool occupied = world.Filter<OwnedItem>(i => i.LocationId == wreck.Id).Any() || world.Ships.Any(s => s.StoredInId == wreck.Id);
         if (occupied)
         {
@@ -643,6 +652,7 @@ internal sealed partial class PilotDroneStore
         );
         double restored = RemoteRepairRules.RestoredHp(kind, before.Remaining, after.Remaining);
         IncursionStore.RecordRepair(world, catalog, source, pilot, kind, restored, now);
+        ProjectContributions.RecordRemoteRepair(world, catalog, source, pilot, kind, restored, now);
         var saved = world.Set<ShipHealthState>().Find(after.ShipId) ?? world.Add(new ShipHealthState { ShipId = after.ShipId }).Entity;
         saved.ShieldCharge = after.Remaining.Shield;
         saved.ArmorDamage = after.Defense.Armor - after.Remaining.Armor;

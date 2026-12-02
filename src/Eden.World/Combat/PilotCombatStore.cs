@@ -416,7 +416,7 @@ internal sealed partial class PilotCombatStore(
             var defense = ShipHealth.DefenseFrom(target.Attributes);
             var applied = PilotHealthStore.Apply(world, targetId, defense, combined, now);
             var attacker = PilotInteractionHistoryStore.Player(world, pilot, pilot.ActiveShipId, paid[0].Weapon.TypeId);
-            PilotInteractionHistoryStore.Damage(world, targetId, attacker, applied.Applied);
+            PilotInteractionHistoryStore.Damage(world, catalog, victim, attacker, applied.Applied, target.SystemId, now);
             if (applied.Remaining.Destroyed)
             {
                 loss = losses.Apply(world, catalog, victim, targetId, target.SystemId, victim.ActiveShip.Position!, now, attacker);

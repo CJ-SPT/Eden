@@ -197,7 +197,8 @@ internal sealed partial class PilotPlanetaryIndustryStore
                 if (
                     oldOwner != office.CorporationId
                     || newOwner == oldOwner
-                    || world.Set<SavedCorporation>().Find(newOwner) is not { ClosedAt: null }
+                    || world.Set<SavedCorporation>().Find(newOwner) is not { ClosedAt: null } recipient
+                    || !CorporationAdministrationStore.AcceptsStructureTransfers(recipient)
                     || !PlanetaryOrbitStore.OfficeOnline(office, now)
                     || !PlanetaryOfficeCombat.CanTransfer(world, oldOwner, newOwner, now)
                 )

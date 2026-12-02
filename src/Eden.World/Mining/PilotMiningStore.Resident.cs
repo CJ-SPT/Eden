@@ -8,6 +8,7 @@ using Eden.Gameplay.Ammunition;
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Configuration;
+using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
@@ -406,6 +407,19 @@ internal sealed partial class PilotMiningStore
             );
             ActivityRewardTickStore.RecordMining(world, pilotId, points, now);
             PilotTaskTrackingStore.RecordMining(world, catalog, pilotId, now, extracted + bonus);
+            var contribution = new ProjectContribution(
+                ProjectContributionKind.MineOre,
+                pilotId,
+                extracted + bonus,
+                TypeId: product,
+                SolarSystemId: asteroid.SystemId,
+                TargetId: asteroid.Id
+            );
+            ProjectContributions.Record(world, catalog, contribution, now);
+            if (laser.Family == MiningFamily.Gas)
+            {
+                ProjectContributions.Record(world, catalog, contribution with { Kind = ProjectContributionKind.HarvestGas }, now);
+            }
         }
         if (laser.Family != MiningFamily.Gas && !MissionMiningRules.IsDeposit(asteroid.Id))
         {

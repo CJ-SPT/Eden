@@ -9,6 +9,7 @@ using Eden.Data.World.Structures;
 using Eden.Gameplay.Agents;
 using Eden.Gameplay.Ammunition;
 using Eden.Gameplay.Combat;
+using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
@@ -20,6 +21,7 @@ using Eden.World.Agents;
 using Eden.World.Ammunition;
 using Eden.World.Catalog;
 using Eden.World.Combat;
+using Eden.World.Corporations;
 using Eden.World.Fittings;
 using Eden.World.Inventory;
 using Eden.World.Runtime;
@@ -710,6 +712,20 @@ internal sealed partial class PilotProbeScanningStore(
                         SiteId = result.Site.Id,
                         SystemId = authoritative.SystemId,
                     }
+                );
+                ProjectContributions.Record(
+                    world,
+                    catalog,
+                    new(
+                        ProjectContributionKind.ScanSignature,
+                        pilotId,
+                        1,
+                        SolarSystemId: authoritative.SystemId,
+                        TargetId: result.Site.Id,
+                        TargetFactionId: result.Site.FactionId,
+                        VariantId: ProbeScanRules.SignatureTypeOf(result.Site)
+                    ),
+                    now
                 );
             }
         }

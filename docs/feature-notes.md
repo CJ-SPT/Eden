@@ -299,10 +299,12 @@ recruitment, shares, dividends, voting and CEO succession. Alliance members can 
 executor, and the executor can transfer EverMarks to member corporations.
 [Corporation features](corporations.md) · [Alliance EverMark eligibility](protocol/alliances.md#alliance-membership-age-and-evermark-donations)
 
-Corporation Project Managers can create persistent goals, manually update their progress, close them and remove them.
-Goal definitions and state appear to corporation members after reconnect. Automatic contribution tracking and goal
-rewards are not implemented.
-[Corporation goal protocol](protocol/compatibility.md#corporation-goal-creation-and-persistence-november-29-2026)
+Corporation Project Managers can create manual and automatic goals, fund ISK rewards, and review member contributions.
+Members can deliver eligible items into the Projects hangar and claim earned rewards in Opportunities. Corporations can
+also publish freelance jobs with funded rewards, office broadcasts, age and access restrictions, and participant management.
+Directors and CEOs can schedule changes to friendly fire and control inbound structure transfers.
+[Projects and freelance jobs](protocol/corporations.md#corporation-projects-and-freelance-jobs) ·
+[Administration controls](protocol/corporations.md#friendly-fire-and-structure-transfer-preferences)
 
 Corporations can rent offices at eligible Upwell structures. Station Managers can set office fees by access list.
 Members use the corporation's shared divisions at the structure, and closing an office moves its contents through

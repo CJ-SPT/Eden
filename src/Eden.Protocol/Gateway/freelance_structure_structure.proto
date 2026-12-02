@@ -1,0 +1,9 @@
+syntax = "proto3";
+package eve_public.structure;
+option csharp_namespace = "Eden.Protocol.Gateway.Freelance.Structure";
+
+// Pinned build 3662168 eve_public/structure/structure.proto.
+
+message Identifier {
+  uint64 sequential = 1;
+}

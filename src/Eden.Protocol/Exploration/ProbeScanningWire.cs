@@ -84,20 +84,7 @@ internal static class ProbeScanningWire
                 ["scanGroupID"] = ProbeScanRules.SignatureScanGroup,
                 ["groupID"] = ProbeScanRules.SignatureGroup,
                 ["typeID"] = name ? ProbeScanRules.SignatureType : null,
-                ["strengthAttributeID"] = group
-                    ? result.Site.Wormhole
-                        ? WormholeRules.StrengthAttribute
-                        : result.Site.Mining == Eden.Gameplay.Mining.MiningFamily.Gas
-                            ? Eden.Gameplay.Mining.MiningSiteRules.GasStrengthAttribute
-                            : result.Site.Mining == Eden.Gameplay.Mining.MiningFamily.Ore
-                                ? Eden.Gameplay.Mining.MiningSiteRules.OreStrengthAttribute
-                                : result.Site.Exploration switch
-                                {
-                                    ExplorationKind.Data or ExplorationKind.Ghost => HackingRules.DataStrengthAttribute,
-                                    ExplorationKind.Relic => HackingRules.RelicStrengthAttribute,
-                                    _ => CombatAnomalyRules.CombatStrengthAttribute,
-                                }
-                    : null,
+                ["strengthAttributeID"] = group ? ProbeScanRules.SignatureTypeOf(result.Site) : null,
                 ["dungeonID"] = name && (!result.Site.Wormhole || result.Site.DungeonId != 0) ? result.Site.DungeonId : null,
                 ["dungeonNameID"] = name && (!result.Site.Wormhole || result.Site.NameId != 0) ? result.Site.NameId : null,
                 ["archetypeID"] = group

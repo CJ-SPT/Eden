@@ -10,6 +10,7 @@ namespace Eden.Protocol.Corporations;
 internal sealed class CorporationDeliveriesHandler(ICorporationStorage storage) : ISelectedPilotCallHandler
 {
     private const string DeliveriesService = "@corporationDeliveries";
+    internal const string CapsuleerDeliveriesService = "@capsuleerDeliveries";
 
     public PilotCallResult Call(
         PilotCallContext context,
@@ -20,14 +21,25 @@ internal sealed class CorporationDeliveriesHandler(ICorporationStorage storage) 
     )
     {
         bool bind =
-            service == "invbroker" && method == "GetInventory" && args is [(long)CorporationStorageRules.MarketDeliveriesContainer, ..];
+            service == "invbroker"
+            && method == "GetInventory"
+            && args
+                is [
+                    (long)CorporationStorageRules.MarketDeliveriesContainer
+                    or (long)CorporationStorageRules.CapsuleerDeliveriesContainer,
+                    ..,
+                ];
         bool deliver = service == "invbroker" && method is "DeliverToCorpMember" or "DeliverToCorpHangar";
-        if (!bind && !deliver && service != DeliveriesService)
+        if (!bind && !deliver && service is not (DeliveriesService or CapsuleerDeliveriesService))
         {
             return PilotCallResult.Unsupported;
         }
         try
         {
+            bool capsuleer =
+                service == CapsuleerDeliveriesService || bind && (long)args[0]! == CorporationStorageRules.CapsuleerDeliveriesContainer;
+            var bucket = capsuleer ? CorporationDeliveryBucket.Capsuleer : CorporationDeliveryBucket.Market;
+            long deliveryListFlag = CorporationStorageRules.DeliveryFlag(bucket);
             if (deliver)
             {
                 if (
@@ -86,22 +98,22 @@ internal sealed class CorporationDeliveriesHandler(ICorporationStorage storage) 
                 {
                     throw new InvalidDataException("Invalid corporation deliveries binding.");
                 }
-                _ = storage.Deliveries(context.Pilot.PilotId);
-                return context.Reference(DeliveriesService, PilotBindingLifetime.Location);
+                _ = storage.Deliveries(context.Pilot.PilotId, bucket);
+                return context.Reference(capsuleer ? CapsuleerDeliveriesService : DeliveriesService, PilotBindingLifetime.Location);
             }
             if (
                 method == "List"
-                && (args is [] or [null] or [(long)CorporationStorageRules.MarketDeliveriesFlag])
+                && (args is [] or [null] || args is [long selectedFlag] && selectedFlag == deliveryListFlag)
                 && (
                     keywords is null or { Count: 0 }
                     || args.Length == 0
                         && keywords.Count == 1
                         && keywords.TryGetValue("flag", out var flag)
-                        && flag is null or (long)CorporationStorageRules.MarketDeliveriesFlag
+                        && (flag is null || Equals(flag, deliveryListFlag))
                 )
             )
             {
-                return new BlueList<InventoryRow>(storage.Deliveries(context.Pilot.PilotId).Select(InventoryRow.From).ToArray());
+                return new BlueList<InventoryRow>(storage.Deliveries(context.Pilot.PilotId, bucket).Select(InventoryRow.From).ToArray());
             }
             throw new InvalidDataException("Invalid corporation deliveries request.");
         }

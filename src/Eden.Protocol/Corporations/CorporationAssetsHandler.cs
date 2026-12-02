@@ -14,6 +14,7 @@ internal sealed class CorporationAssetsHandler(ICorporationStorage storage, IPil
     private const string Offices = "offices";
     private const string Impounded = "impounded";
     private const string Deliveries = "deliveries";
+    private const string CapsuleerDeliveries = "capsuleerdeliveries";
     private const string AssetWraps = "assetwraps";
 
     public PilotCallResult Call(
@@ -47,20 +48,21 @@ internal sealed class CorporationAssetsHandler(ICorporationStorage storage, IPil
                     OptionalInt(type),
                     args[4] as long? ?? 0
                 );
-                return BlueRead.Text(searchSelector) switch
+                string categoryBucket = BlueRead.Text(searchSelector);
+                return categoryBucket switch
                 {
                     Offices => new CorporationAssetSearchReply(storage.SearchOfficeAssets(actor, search)),
                     Impounded => new CorporationAssetSearchReply(storage.SearchImpoundedAssets(actor, search)),
-                    Deliveries => new CorporationAssetSearchReply(
+                    Deliveries or CapsuleerDeliveries => new CorporationAssetSearchReply(
                         storage
-                            .DeliveryAssetLocations(actor, context.Pilot.CorpId, search)
-                            .Select(location => (long)location.StationId)
+                            .DeliveryAssetLocations(actor, context.Pilot.CorpId, search, DeliveryBucket(categoryBucket))
+                            .Select(location => location.StationId)
                             .ToArray()
                     ),
                     AssetWraps => new CorporationAssetSearchReply(
                         safety.SearchCorporationWrapLocations(actor, context.Pilot.CorpId, search)
                     ),
-                    _ => throw new InvalidDataException("Choose office assets, impounded assets, Market Deliveries, or Asset Safety."),
+                    _ => throw new InvalidDataException("Choose a corporation asset category."),
                 };
             }
             if (
@@ -74,7 +76,8 @@ internal sealed class CorporationAssetsHandler(ICorporationStorage storage, IPil
             }
             if (method == "GetAssetInventory" && args is [_, var selector])
             {
-                switch (BlueRead.Text(selector))
+                string bucketName = BlueRead.Text(selector);
+                switch (bucketName)
                 {
                     case Offices:
                         storage.Assets(actor, (int)corporation, context.Pilot.DockedLocationId);
@@ -86,8 +89,10 @@ internal sealed class CorporationAssetsHandler(ICorporationStorage storage, IPil
                         );
                     case Impounded:
                         return new CorporationImpoundedAssetLocationsReply(storage.ImpoundedOffices(actor));
-                    case Deliveries:
-                        return new CorporationDeliveryAssetLocationsReply(storage.DeliveryAssetLocations(actor, (int)corporation));
+                    case Deliveries or CapsuleerDeliveries:
+                        return new CorporationDeliveryAssetLocationsReply(
+                            storage.DeliveryAssetLocations(actor, (int)corporation, bucket: DeliveryBucket(bucketName))
+                        );
                     case AssetWraps:
                         return new CorporationAssetSafetyLocationsReply(safety.CorporationLocations(actor, (int)corporation));
                 }
@@ -109,20 +114,26 @@ internal sealed class CorporationAssetsHandler(ICorporationStorage storage, IPil
                             : storage.Assets(actor, (int)corporation, location);
                     return new CorporationAssetDetailsReply(items.Select(InventoryRow.From).ToArray());
                 }
-                if (bucket == Deliveries && location <= int.MaxValue)
+                if (bucket == CapsuleerDeliveries || bucket == Deliveries && location <= int.MaxValue)
                 {
                     return new CorporationAssetDetailsReply(
-                        storage.DeliveryAssets(actor, (int)corporation, (int)location).Select(InventoryRow.From).ToArray()
+                        storage
+                            .DeliveryAssets(actor, (int)corporation, location, DeliveryBucket(bucket))
+                            .Select(InventoryRow.From)
+                            .ToArray()
                     );
                 }
             }
-            throw new InvalidDataException("Choose office assets, impounded assets, Market Deliveries, or Asset Safety.");
+            throw new InvalidDataException("Choose a corporation asset category and valid location.");
         }
         catch (InvalidDataException error)
         {
             return new PilotCallResult.Failure(error.Message);
         }
     }
+
+    private static CorporationDeliveryBucket DeliveryBucket(string bucket) =>
+        bucket == CapsuleerDeliveries ? CorporationDeliveryBucket.Capsuleer : CorporationDeliveryBucket.Market;
 
     private static InventoryRow AssetWrapRow(CorporationAssetSafetyWrap wrap) =>
         new(
@@ -195,7 +206,7 @@ internal sealed record CorporationDeliveryAssetLocationsReply(IReadOnlyList<Corp
                                     s_header,
                                     new object?[]
                                     {
-                                        (long)location.StationId,
+                                        location.StationId,
                                         (long)location.ItemCount,
                                         (long)location.SystemId,
                                         location.TypeId,

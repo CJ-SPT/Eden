@@ -18,6 +18,8 @@ internal sealed class CorporationMaintenance(
     IMilitiaOrganizations militia,
     ICorporationWarMaintenance wars,
     ICorporationOfficeBillingMaintenance officeBilling,
+    ICorporationGoals goals,
+    IFreelanceProjects freelance,
     IPilotOperationScope? operations = null
 ) : IDisposable
 {
@@ -60,6 +62,8 @@ internal sealed class CorporationMaintenance(
         long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
         wars.Advance(now);
         officeBilling.Advance(now);
+        goals.SettleExpired();
+        freelance.SettleExpired();
     }
 
     public void Dispose()

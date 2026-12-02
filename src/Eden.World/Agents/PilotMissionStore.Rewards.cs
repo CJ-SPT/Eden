@@ -8,12 +8,14 @@ using Eden.Gameplay.Agents;
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Configuration;
+using Eden.Gameplay.Corporations;
 using Eden.Gameplay.FactionWarfare;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Market;
 using Eden.Gameplay.Notifications;
 using Eden.World.Catalog;
 using Eden.World.Characters;
+using Eden.World.Corporations;
 using Eden.World.FactionWarfare;
 using Eden.World.Mail;
 using Eden.World.Runtime;
@@ -502,6 +504,18 @@ internal sealed partial class PilotMissionStore
         {
             lp ??= world.Add(new SavedLoyaltyBalance { PilotId = pilotId, IssuerCorporationId = issuer }).Entity;
             lp.Points = checked(lp.Points + points);
+            ProjectContributions.Record(
+                world,
+                new(
+                    ProjectContributionKind.EarnLoyaltyPoints,
+                    pilotId,
+                    points,
+                    SolarSystemId: mission.SystemId,
+                    TargetId: mission.Id,
+                    TargetCorporationId: issuer
+                ),
+                now
+            );
         }
         return new(wallet.Cents, before, world.Set<SavedLoyaltyBalance>().Find(pilotId, issuer)?.Points ?? 0);
     }

@@ -1010,6 +1010,8 @@ internal sealed partial class ResidentEconomy
         RegisterCorporationWars();
         RegisterWarReports();
         RegisterCorporationGoals();
+        RegisterCorporationGoalContributors();
+        RegisterFreelanceProjects();
         RegisterCorporationMedals();
         RegisterCorporationBlueprintLocks();
         RegisterCorporationRemovals();

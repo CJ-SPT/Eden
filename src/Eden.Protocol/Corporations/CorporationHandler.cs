@@ -99,11 +99,7 @@ internal sealed partial class CorporationHandler(
         {
             return memberResult;
         }
-        if (
-            service != "corpRegistry"
-            || method
-                is not ("AddCorporation" or "GetSuggestedTickerNames" or "GetEveOwners" or "GetMember" or "DoesMyCorpAcceptStructures")
-        )
+        if (service != "corpRegistry" || method is not ("AddCorporation" or "GetSuggestedTickerNames" or "GetEveOwners" or "GetMember"))
         {
             return PilotCallResult.Unsupported;
         }
@@ -156,8 +152,6 @@ internal sealed partial class CorporationHandler(
                         corporations.Members(context.Pilot.PilotId).SingleOrDefault(m => m.PilotId == pilot)
                         ?? throw new InvalidDataException("That pilot is not a member of your corporation.");
                     return new PlayerCorporationMemberReply(member);
-                case ("DoesMyCorpAcceptStructures", []):
-                    return false;
                 default:
                     throw new InvalidDataException("Invalid corporation request.");
             }

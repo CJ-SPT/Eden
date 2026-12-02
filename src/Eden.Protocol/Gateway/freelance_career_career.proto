@@ -1,0 +1,13 @@
+syntax = "proto3";
+package eve_public.career;
+option csharp_namespace = "Eden.Protocol.Gateway.Freelance.Career";
+
+// Pinned build 3662168 eve_public/career/career.proto.
+
+enum Path {
+  CAREER_UNSPECIFIED = 0;
+  CAREER_EXPLORATION = 1;
+  CAREER_INDUSTRIALIST = 2;
+  CAREER_ENFORCER = 3;
+  CAREER_SOLDIER_OF_FORTUNE = 4;
+}

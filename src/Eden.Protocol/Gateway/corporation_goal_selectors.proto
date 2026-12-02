@@ -1,0 +1,665 @@
+syntax = "proto3";
+package eve_public.goal;
+option csharp_namespace = "Eden.Protocol.Gateway.Goals";
+
+import "google/protobuf/duration.proto";
+
+// Build 3662168 contribution configuration and matcher wire shapes. Identifier payloads share field 1.
+message GoalSelectorIdentifier {
+  uint64 sequential = 1;
+}
+
+message GoalContributionConfiguration {
+  message ManualContributionConfiguration {
+  }
+  message DeliverItemContributionConfiguration {
+    message DeliverItemContributionMethod {
+      GoalSelectorIdentifier delivered_item_type = 1;
+      oneof match_office {
+        bool free_office = 2;
+        GoalSelectorIdentifier office = 3;
+      }
+    }
+    repeated GoalContributionConfiguration.DeliverItemContributionConfiguration.DeliverItemContributionMethod contribution_methods = 1;
+  }
+  message KillNPCContributionConfiguration {
+    message KillNPCContributionMethod {
+      oneof match_solar_system {
+        bool free_solar_system = 3;
+        GoalSelectorIdentifier solar_system = 4;
+      }
+    }
+    repeated GoalContributionConfiguration.KillNPCContributionConfiguration.KillNPCContributionMethod contribution_methods = 1;
+  }
+  message DamageShipContributionConfiguration {
+    message DamageShipContributionMethod {
+      oneof match_solar_system {
+        bool free_solar_system = 1;
+        GoalSelectorIdentifier solar_system = 2;
+      }
+      oneof match_ship_type {
+        bool free_ship_type = 3;
+        GoalSelectorIdentifier ship_type = 4;
+      }
+      oneof match_organization_type {
+        bool free_organization_type = 5;
+        GoalSelectorIdentifier character = 6;
+        GoalSelectorIdentifier corporation = 7;
+        GoalSelectorIdentifier alliance = 8;
+        GoalSelectorIdentifier faction = 9;
+      }
+    }
+    repeated GoalContributionConfiguration.DamageShipContributionConfiguration.DamageShipContributionMethod contribution_methods = 1;
+  }
+  message MineOreContributionConfiguration {
+    message MineOreContributionMethod {
+      oneof match_solar_system {
+        bool free_solar_system = 1;
+        GoalSelectorIdentifier solar_system = 2;
+      }
+      oneof match_ore_type {
+        bool free_ore_type = 3;
+        GoalSelectorIdentifier ore = 4;
+      }
+    }
+    repeated GoalContributionConfiguration.MineOreContributionConfiguration.MineOreContributionMethod contribution_methods = 1;
+  }
+  message DestroyPlayerShip {
+    message Method {
+      LegacyGoalSolarSystem solar_system = 1;
+      LegacyGoalShipType ship_type = 2;
+      LegacyGoalIdentity identity = 3;
+    }
+    repeated GoalContributionConfiguration.DestroyPlayerShip.Method contribution_methods = 4;
+  }
+  message CaptureFacWarComplex {
+    message Method {
+      LegacyGoalFaction previous_owner = 1;
+      LegacyGoalSolarSystem solar_system = 2;
+      LegacyGoalDeadspaceArchetype archetype = 3;
+    }
+    repeated GoalContributionConfiguration.CaptureFacWarComplex.Method contribution_methods = 4;
+  }
+  message DefendFacWarComplex {
+    message Method {
+      LegacyGoalFaction owner = 1;
+      LegacyGoalSolarSystem solar_system = 2;
+      LegacyGoalDeadspaceArchetype archetype = 3;
+    }
+    repeated GoalContributionConfiguration.DefendFacWarComplex.Method contribution_methods = 4;
+  }
+  message RemoteArmorRepair {
+    message Method {
+      LegacyGoalSolarSystem solar_system = 1;
+      LegacyGoalShipType ship_type = 2;
+      LegacyGoalIdentity identity = 3;
+    }
+    repeated GoalContributionConfiguration.RemoteArmorRepair.Method contribution_methods = 4;
+  }
+  message RemoteShieldRepair {
+    message Method {
+      LegacyGoalSolarSystem solar_system = 1;
+      LegacyGoalShipType ship_type = 2;
+      LegacyGoalIdentity identity = 3;
+    }
+    repeated GoalContributionConfiguration.RemoteShieldRepair.Method contribution_methods = 4;
+  }
+  message Manufacturing {
+    message Method {
+      GoalSelectorIdentifier manufactured_type = 1;
+      LegacyGoalOwnerType blueprint_owner = 2;
+      LegacyGoalOffice office = 4;
+    }
+    repeated GoalContributionConfiguration.Manufacturing.Method contribution_methods = 3;
+  }
+  message ScanSignature {
+    message Method {
+      LegacyGoalSignatureType signature_type = 1;
+      LegacyGoalSolarSystem solar_system = 2;
+    }
+    repeated GoalContributionConfiguration.ScanSignature.Method contribution_methods = 3;
+  }
+  message CompleteManufacturingJob {
+    message Method {
+      GoalSelectorIdentifier manufactured_type = 1;
+      LegacyGoalOwnerType job_owner_type = 2;
+      LegacyGoalJobLocation job_location = 3;
+    }
+    repeated GoalContributionConfiguration.CompleteManufacturingJob.Method contribution_methods = 3;
+  }
+  message InstallManufacturingJob {
+    message Method {
+      GoalSelectorIdentifier manufactured_type = 1;
+      LegacyGoalOwnerType job_owner_type = 2;
+      LegacyGoalJobLocation job_location = 3;
+      LegacyGoalItemType item_type = 4;
+    }
+    repeated GoalContributionConfiguration.InstallManufacturingJob.Method contribution_methods = 3;
+  }
+  message CompleteGoal {
+  }
+  message SalvageWreck {
+    message Method {
+      LegacyGoalSolarSystem solar_system = 1;
+    }
+    repeated GoalContributionConfiguration.SalvageWreck.Method contribution_methods = 1;
+  }
+  message EarnLoyaltyPoints {
+    message Method {
+      LegacyGoalCorporation corporation = 1;
+    }
+    repeated GoalContributionConfiguration.EarnLoyaltyPoints.Method contribution_methods = 1;
+  }
+  message ShipLostPVP {
+    message Method {
+      LegacyGoalSolarSystem solar_system = 1;
+      LegacyGoalShipType ship_type = 2;
+      LegacyGoalIdentity identity = 3;
+    }
+    repeated GoalContributionConfiguration.ShipLostPVP.Method contribution_methods = 1;
+  }
+  oneof kind {
+    GoalContributionConfiguration.ManualContributionConfiguration manual = 1;
+    GoalContributionConfiguration.DeliverItemContributionConfiguration deliver_item = 2;
+    GoalContributionConfiguration.KillNPCContributionConfiguration kill_npc = 3;
+    GoalContributionConfiguration.DamageShipContributionConfiguration damage_ship = 4;
+    GoalContributionConfiguration.MineOreContributionConfiguration mine_ore = 5;
+    GoalContributionConfiguration.DestroyPlayerShip destroy_player_ship = 6;
+    GoalContributionConfiguration.CaptureFacWarComplex fw_capture = 7;
+    GoalContributionConfiguration.DefendFacWarComplex fw_defend = 8;
+    GoalContributionConfiguration.RemoteArmorRepair remote_armor_repair = 9;
+    GoalContributionConfiguration.RemoteShieldRepair remote_shield_repair = 10;
+    GoalContributionConfiguration.Manufacturing manufacturing = 11;
+    GoalContributionConfiguration.ScanSignature scan_signature = 12;
+    GoalContributionConfiguration.CompleteManufacturingJob complete_manufacturing_job = 13;
+    GoalContributionConfiguration.InstallManufacturingJob install_manufacturing_job = 14;
+    GoalContributionConfiguration.CompleteGoal complete_goal = 15;
+    GoalContributionConfiguration.SalvageWreck salvage_wreck = 16;
+    GoalContributionConfiguration.EarnLoyaltyPoints earn_loyalty_points = 17;
+    GoalContributionConfiguration.ShipLostPVP ship_lost_pvp = 18;
+    GoalSelectorEarnEverMarks earn_ever_marks = 19;
+    GoalSelectorShipLostPVE ship_lost_pve = 20;
+    GoalSelectorHackContainer hack_container = 21;
+    GoalSelectorHarvestGas harvest_gas = 22;
+    GoalSelectorWarpScramble warp_scramble = 23;
+    GoalSelectorDamageStructure damage_structure = 24;
+    GoalSelectorMineOre mined_ore = 25;
+    GoalSelectorDamageShip damaged_ship = 26;
+    GoalSelectorDestroyPlayerShip pvp_destroyed_ship = 27;
+    GoalSelectorScanSignature scanned_signature = 28;
+    GoalSelectorEarnLoyaltyPoints earned_loyaltypoints = 29;
+    GoalSelectorShipInsurance ship_insurance = 30;
+    GoalSelectorKillNPC killed_npc = 31;
+    GoalSelectorRepairArmor repaired_armor = 32;
+    GoalSelectorRepairShield repaired_shield = 33;
+    GoalSelectorCaptureFactionWarfareComplex captured_complex = 34;
+    GoalSelectorDefendFactionWarfareComplex defended_complex = 35;
+    GoalSelectorSalvageWreck salvaged_wreck = 36;
+    GoalSelectorDeliverItem delivered_item = 37;
+    GoalSelectorManufacture manufactured_item = 38;
+  }
+}
+
+message LegacyGoalAlliance {
+  oneof match_alliance {
+    bool any = 1;
+    GoalSelectorIdentifier match_value = 2;
+  }
+}
+
+message LegacyGoalCorporation {
+  oneof match_corporation {
+    bool any = 1;
+    GoalSelectorIdentifier match_value = 2;
+  }
+}
+
+message LegacyGoalCharacter {
+  oneof match_character {
+    bool any = 1;
+    GoalSelectorIdentifier match_value = 2;
+  }
+}
+
+message LegacyGoalDeadspaceArchetype {
+  oneof match_archetype {
+    bool any = 1;
+    GoalSelectorIdentifier match_value = 2;
+  }
+}
+
+message LegacyGoalSignatureType {
+  oneof match_signature_type {
+    bool any = 1;
+    GoalSelectorIdentifier match_value = 2;
+  }
+}
+
+message LegacyGoalFaction {
+  oneof match_faction {
+    bool any = 1;
+    GoalSelectorIdentifier match_value = 2;
+  }
+}
+
+message LegacyGoalIdentity {
+  oneof identity {
+    bool any = 1;
+    GoalSelectorIdentifier match_character_value = 2;
+    GoalSelectorIdentifier match_corporation_value = 3;
+    GoalSelectorIdentifier match_alliance_value = 4;
+    GoalSelectorIdentifier match_faction_value = 5;
+  }
+}
+
+message LegacyGoalShipType {
+  oneof match_ship_type {
+    bool any = 1;
+    GoalSelectorIdentifier match_value = 2;
+  }
+}
+
+message LegacyGoalSolarSystem {
+  oneof match_solar_system {
+    bool any = 1;
+    GoalSelectorIdentifier match_value = 2;
+  }
+}
+
+message LegacyGoalOffice {
+  oneof match_office {
+    bool any = 1;
+    GoalSelectorIdentifier match_value = 2;
+  }
+}
+
+message LegacyGoalOwnerType {
+  oneof match_owner_type {
+    bool match_any_character = 1;
+    bool match_any_corporation = 2;
+  }
+}
+
+message LegacyGoalJobLocation {
+  oneof match_job_location {
+    bool any = 1;
+    GoalSelectorIdentifier station = 2;
+    GoalSelectorIdentifier structure = 3;
+  }
+}
+
+message LegacyGoalItemType {
+  oneof match_item_type {
+    bool any = 1;
+    GoalSelectorIdentifier item_type = 2;
+  }
+}
+
+message GoalCorporation {
+  oneof match_corporation {
+    bool any = 1;
+    GoalSelectorIdentifier match_value = 2;
+  }
+}
+
+message GoalIdentity {
+  oneof identity {
+    bool any = 1;
+    GoalSelectorIdentifier match_character_value = 2;
+    GoalSelectorIdentifier match_corporation_value = 3;
+    GoalSelectorIdentifier match_alliance_value = 4;
+    GoalSelectorIdentifier match_faction_value = 5;
+  }
+}
+
+message GoalSolarSystem {
+  oneof match_solar_system {
+    bool any = 1;
+    GoalSelectorIdentifier match_value = 2;
+  }
+}
+
+message GoalShipType {
+  oneof match_ship_type {
+    bool any = 1;
+    GoalSelectorIdentifier match_value = 2;
+  }
+}
+
+message GoalOreType {
+  oneof match_ore_type {
+    bool any = 1;
+    GoalSelectorIdentifier ore = 2;
+  }
+}
+
+message GoalSignatureType {
+  oneof match_signature_type {
+    bool any = 1;
+    GoalSelectorIdentifier match_value = 2;
+  }
+}
+
+message GoalStructures {
+  message Set {
+    repeated GoalSelectorIdentifier ids = 1;
+  }
+  oneof match {
+    bool all = 1;
+    GoalStructures.Set set = 2;
+  }
+}
+
+message GoalDockingLocations {
+  oneof match {
+    bool all = 1;
+    GoalDockingLocationSets sets = 2;
+  }
+}
+
+message GoalDockingLocationSets {
+  message Cardinality {
+    oneof id {
+      GoalSelectorIdentifier structure = 1;
+      GoalSelectorIdentifier station = 2;
+    }
+  }
+  repeated GoalDockingLocationSets.Cardinality sets = 1;
+}
+
+message GoalStructureTypes {
+  oneof match {
+    bool all = 1;
+    GoalStructureSets sets = 2;
+  }
+}
+
+message GoalStructureSets {
+  message Cardinality {
+    oneof id {
+      GoalSelectorIdentifier structure_type = 1;
+      GoalSelectorIdentifier structure_group = 2;
+    }
+  }
+  repeated GoalStructureSets.Cardinality structures = 1;
+}
+
+message GoalCorporations {
+  message Set {
+    repeated GoalSelectorIdentifier ids = 1;
+  }
+  oneof match {
+    bool all = 1;
+    GoalCorporations.Set set = 2;
+  }
+}
+
+message GoalFactions {
+  message Set {
+    repeated GoalSelectorIdentifier ids = 1;
+  }
+  oneof match {
+    bool all = 1;
+    GoalFactions.Set set = 2;
+  }
+}
+
+message GoalIdentities {
+  oneof match {
+    bool all = 1;
+    GoalCharacterSets sets = 2;
+  }
+}
+
+message GoalCharacterSets {
+  message Cardinality {
+    oneof id {
+      GoalSelectorIdentifier character = 1;
+      GoalSelectorIdentifier corporation = 2;
+      GoalSelectorIdentifier alliance = 3;
+      GoalSelectorIdentifier faction = 4;
+    }
+  }
+  repeated GoalCharacterSets.Cardinality characters = 1;
+}
+
+message GoalSolarSystems {
+  oneof match {
+    bool all = 1;
+    GoalSolarSystemSets sets = 2;
+  }
+}
+
+message GoalSolarSystemSets {
+  message Cardinality {
+    oneof id {
+      GoalSelectorIdentifier solar_system = 1;
+      GoalSelectorIdentifier constellation = 2;
+      GoalSelectorIdentifier region = 3;
+    }
+  }
+  repeated GoalSolarSystemSets.Cardinality systems = 4;
+}
+
+message GoalShips {
+  oneof match {
+    bool all = 1;
+    GoalShipSets sets = 2;
+  }
+}
+
+message GoalShipSets {
+  message Cardinality {
+    oneof id {
+      GoalSelectorIdentifier ship_type = 1;
+      GoalSelectorIdentifier ship_class = 2;
+    }
+  }
+  repeated GoalShipSets.Cardinality ships = 3;
+}
+
+message GoalAnalyzerGroup {
+  oneof match_analyzer_group {
+    bool any = 1;
+    GoalAnalyzer analyzer_group = 3;
+  }
+}
+
+message GoalAnalyzer {
+  oneof kind {
+    bool data = 1;
+    bool relic = 2;
+  }
+}
+
+message GoalOres {
+  oneof match {
+    bool all = 1;
+    GoalOreSets sets = 2;
+  }
+}
+
+message GoalOreSets {
+  message Cardinality {
+    oneof id {
+      GoalSelectorIdentifier ore_type = 1;
+      GoalSelectorIdentifier ore_group = 2;
+    }
+  }
+  repeated GoalOreSets.Cardinality ores = 3;
+}
+
+message GoalItems {
+  oneof match {
+    bool all = 1;
+    GoalItemSets sets = 2;
+  }
+}
+
+message GoalItemSets {
+  message Cardinality {
+    oneof id {
+      GoalSelectorIdentifier item_type = 1;
+      GoalSelectorIdentifier item_group = 2;
+    }
+  }
+  repeated GoalItemSets.Cardinality items = 3;
+}
+
+message GoalSignatures {
+  message Set {
+    repeated GoalSelectorIdentifier signature_types = 1;
+  }
+  oneof match {
+    bool all = 1;
+    GoalSignatures.Set set = 2;
+  }
+}
+
+message GoalArchetypes {
+  message Set {
+    repeated GoalSelectorIdentifier archetypes = 1;
+  }
+  oneof match {
+    bool all = 1;
+    GoalArchetypes.Set set = 2;
+  }
+}
+
+message GoalDuration {
+  oneof duration_minimum {
+    bool any = 1;
+    google.protobuf.Duration duration = 2;
+  }
+}
+
+message GoalConflictType {
+  oneof interaction {
+    bool all = 1;
+    bool pvp = 2;
+    bool pve = 3;
+  }
+}
+
+message GoalOwnerType {
+  oneof interaction {
+    bool all = 1;
+    bool character = 2;
+    bool corporation = 3;
+  }
+}
+
+message GoalSelectorEarnEverMarks {
+  message Method {
+    GoalCorporation corporation = 1;
+  }
+  repeated GoalSelectorEarnEverMarks.Method contribution_methods = 1;
+}
+
+message GoalSelectorShipLostPVE {
+  message Method {
+    GoalSolarSystem solar_system = 1;
+    GoalShipType ship_type = 2;
+  }
+  repeated GoalSelectorShipLostPVE.Method contribution_methods = 1;
+}
+
+message GoalSelectorHackContainer {
+  GoalSolarSystems solar_systems = 2;
+  GoalAnalyzerGroup analyzer_group = 3;
+}
+
+message GoalSelectorHarvestGas {
+  GoalSolarSystems solar_systems = 2;
+  GoalOres ores = 3;
+}
+
+message GoalSelectorWarpScramble {
+  GoalSolarSystems solar_systems = 2;
+  GoalShips ships = 3;
+  GoalIdentities identities = 4;
+}
+
+message GoalSelectorDamageStructure {
+  GoalStructures structures = 2;
+  GoalIdentities owner_identities = 3;
+  GoalSolarSystems solar_systems = 4;
+  GoalStructureTypes structure_types = 5;
+}
+
+message GoalSelectorMineOre {
+  GoalSolarSystems solar_systems = 1;
+  GoalOres ores = 2;
+}
+
+message GoalSelectorDamageShip {
+  GoalSolarSystems solar_systems = 1;
+  GoalShips ships = 2;
+  GoalIdentities attacked_identities = 3;
+}
+
+message GoalSelectorDestroyPlayerShip {
+  GoalSolarSystems solar_systems = 1;
+  GoalShips ships = 2;
+  GoalIdentities destroyed_identities = 3;
+}
+
+message GoalSelectorScanSignature {
+  GoalSolarSystems solar_systems = 1;
+  GoalSignatures signatures = 2;
+}
+
+message GoalSelectorEarnLoyaltyPoints {
+  GoalCorporations corporations = 1;
+}
+
+message GoalSelectorShipInsurance {
+  GoalSolarSystems solar_systems = 1;
+  GoalShips ships = 2;
+  GoalIdentities killer_identities = 3;
+  GoalConflictType conflict_type = 4;
+  bool include_implants = 5;
+}
+
+message GoalSelectorKillNPC {
+  GoalSolarSystems solar_systems = 1;
+}
+
+message GoalSelectorRepairArmor {
+  GoalSolarSystems solar_systems = 1;
+  GoalShips ships = 2;
+  GoalIdentities identities = 3;
+}
+
+message GoalSelectorRepairShield {
+  GoalSolarSystems solar_systems = 1;
+  GoalShips ships = 2;
+  GoalIdentities identities = 3;
+}
+
+message GoalSelectorCaptureFactionWarfareComplex {
+  GoalFactions new_owners = 1;
+  GoalSolarSystems solar_systems = 2;
+  GoalArchetypes archetypes = 3;
+}
+
+message GoalSelectorDefendFactionWarfareComplex {
+  GoalFactions owners = 1;
+  GoalSolarSystems solar_systems = 2;
+  GoalArchetypes archetypes = 3;
+}
+
+message GoalSelectorSalvageWreck {
+  GoalSolarSystems solar_systems = 1;
+}
+
+message GoalSelectorDeliverItem {
+  GoalItems items = 1;
+  GoalDockingLocations office_locations = 2;
+}
+
+message GoalSelectorManufacture {
+  GoalItems items = 1;
+  GoalOwnerType owner_type = 2;
+  GoalDockingLocations locations = 3;
+}

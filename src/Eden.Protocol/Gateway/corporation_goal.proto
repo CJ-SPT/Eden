@@ -3,7 +3,7 @@ package eve_public.goal;
 option csharp_namespace = "Eden.Protocol.Gateway.Goals";
 
 import "google/protobuf/timestamp.proto";
-import "google/protobuf/empty.proto";
+import "isk.proto";
 
 message Identifier {
   bytes uuid = 1;
@@ -14,57 +14,49 @@ message Progress {
   uint64 current = 2;
 }
 
-// Build 3662168 contribution selector. Method parameters remain opaque to Eden.
-message GoalContributionConfiguration {
-  message MethodsAtOne {
-    repeated google.protobuf.Empty contribution_methods = 1;
-  }
-  message MethodsAtThree {
-    repeated google.protobuf.Empty contribution_methods = 3;
-  }
-  message MethodsAtFour {
-    repeated google.protobuf.Empty contribution_methods = 4;
-  }
-  oneof kind {
-    google.protobuf.Empty manual = 1;
-    MethodsAtOne deliver_item = 2;
-    MethodsAtOne kill_npc = 3;
-    MethodsAtOne damage_ship = 4;
-    MethodsAtOne mine_ore = 5;
-    MethodsAtFour destroy_player_ship = 6;
-    MethodsAtFour fw_capture = 7;
-    MethodsAtFour fw_defend = 8;
-    MethodsAtFour remote_armor_repair = 9;
-    MethodsAtFour remote_shield_repair = 10;
-    google.protobuf.Empty manufacturing = 11;
-    MethodsAtThree scan_signature = 12;
-    google.protobuf.Empty complete_manufacturing_job = 13;
-    MethodsAtThree install_manufacturing_job = 14;
-    google.protobuf.Empty complete_goal = 15;
-    MethodsAtOne salvage_wreck = 16;
-    MethodsAtOne earn_loyalty_points = 17;
-    MethodsAtOne ship_lost_pvp = 18;
-    google.protobuf.Empty earn_ever_marks = 19;
-    google.protobuf.Empty ship_lost_pve = 20;
-    google.protobuf.Empty hack_container = 21;
-    google.protobuf.Empty harvest_gas = 22;
-    google.protobuf.Empty warp_scramble = 23;
-    google.protobuf.Empty damage_structure = 24;
-    google.protobuf.Empty mined_ore = 25;
-    google.protobuf.Empty damaged_ship = 26;
-    google.protobuf.Empty pvp_destroyed_ship = 27;
-    google.protobuf.Empty scanned_signature = 28;
-    google.protobuf.Empty earned_loyaltypoints = 29;
-    google.protobuf.Empty ship_insurance = 30;
-    google.protobuf.Empty killed_npc = 31;
-    google.protobuf.Empty repaired_armor = 32;
-    google.protobuf.Empty repaired_shield = 33;
-    google.protobuf.Empty captured_complex = 34;
-    google.protobuf.Empty defended_complex = 35;
-    google.protobuf.Empty salvaged_wreck = 36;
-    google.protobuf.Empty delivered_item = 37;
-    google.protobuf.Empty manufactured_item = 38;
-  }
+enum PaymentPeriod {
+  PAYMENT_PERIOD_UNSPECIFIED = 0;
+  PAYMENT_PERIOD_CONTRIBUTION = 1;
+  PAYMENT_PERIOD_COMPLETION = 2;
+}
+
+message GoalRewardPool {
+  PaymentPeriod period = 1;
+  GoalIsk isk = 2;
+}
+
+message GoalIsk {
+  eve_public.isk.Currency amount = 1;
+}
+
+message GoalPayment {
+  Identifier asset = 1;
+  PaymentPeriod period = 2;
+  bool unspecified = 4;
+  OrganizationPayload benefactor = 5;
+  GoalRewardCapacity capacity = 6;
+  GoalIsk unit = 7;
+}
+
+message GoalRewardCapacity {
+  uint64 original = 1;
+  uint64 remaining = 2;
+}
+
+message ContributorSummary {
+  CharacterIdentifierPayload contributor = 1;
+  uint64 progress = 2;
+  Identifier goal = 3;
+  repeated Earning earnings = 4;
+}
+
+message Earning {
+  RewardQuantity quantity = 1;
+}
+
+message RewardQuantity {
+  uint64 total = 1;
+  uint64 redeemed = 2;
 }
 
 message Attributes {
@@ -82,7 +74,7 @@ message Attributes {
     google.protobuf.Timestamp finished = 11;
   }
   uint32 career = 12;
-  repeated bytes payment = 13;
+  repeated GoalPayment payment = 13;
   oneof due_timestamp {
     bool no_due_timestamp = 14;
     google.protobuf.Timestamp due = 15;

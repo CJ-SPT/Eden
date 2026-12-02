@@ -1,0 +1,9 @@
+syntax = "proto3";
+package eve_public.inventory;
+option csharp_namespace = "Eden.Protocol.Gateway.Freelance.Inventory";
+
+// Pinned build 3662168 eve_public/inventory/inventory.proto.
+
+message LocationFlag {
+  uint64 value = 1;
+}

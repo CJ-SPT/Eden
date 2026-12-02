@@ -38,6 +38,57 @@ public sealed class CorporationAdministrationTests
         return corporation;
     }
 
+    [Fact]
+    public async Task NativeFriendlyFireAndStructureTransferControlsEnforceRolesAndPersist()
+    {
+        const long ceoId = 90000001;
+        const long memberId = 90000002;
+        TestClock clock = new();
+        using TestWorld world = new(clock: clock, liveWorld: true);
+        int id = CreateAndJoin(world);
+        long due = clock.Now + CorporationAggressionSettings.ChangeDelay.Ticks;
+        using (CorporationTestClient ceo = new(world, 1000001))
+        using (CorporationTestClient member = new(world, 1000002))
+        {
+            Assert.Equal(false, member.Reply("DoesMyCorpAcceptStructures", []));
+            Assert.IsType<PilotCallResult.Failure>(member.Call("RegisterNewAcceptStructureSettings", [true]));
+            Assert.IsType<PilotCallResult.Failure>(member.Call("RegisterNewAggressionSettings", [true]));
+            Assert.IsType<PilotCallResult.Failure>(ceo.Call("RegisterNewAggressionSettings", [1L]));
+            Assert.IsType<PilotCallResult.Failure>(
+                ceo.Call("RegisterNewAcceptStructureSettings", [true], new() { ["corporationID"] = id })
+            );
+            Assert.Empty(ceo.Context.Notifications);
+
+            var scheduled = Assert.IsType<BlueInstance>(ceo.Reply("RegisterNewAggressionSettings", [true]));
+            var fields = BlueRead.Fields(scheduled.State);
+            Assert.Equal(due, fields["_enableAfter"]);
+            Assert.Equal(0L, fields["_disableAfter"]);
+            Assert.Equal(BlueMarshal.Encode(scheduled), BlueMarshal.Encode(member.Reply("GetAggressionSettings", [])));
+            Assert.IsType<PilotCallResult.Failure>(ceo.Call("RegisterNewAggressionSettings", [false]));
+            Assert.Equal(BlueMarshal.Encode(scheduled), BlueMarshal.Encode(ceo.Reply("RegisterNewAggressionSettings", [true])));
+
+            member.Advance();
+            var notice = Assert.Single(member.Context.Notifications.OfType<CorporationAggressionSettingsChanged>());
+            Assert.Equal("OnCorpAggressionSettingsChange", notice.Name);
+            Assert.Equal(BlueMarshal.Encode(scheduled), BlueMarshal.Encode(Assert.Single(notice.Arguments)));
+
+            world
+                .Services.GetRequiredService<ICorporationRoles>()
+                .UpdateMembers(ceoId, [new(memberId, null, null, null, new((long)CorporationRole.Director, 0, 0, 0, 0, 0, 0, 0), null, 0)]);
+            Assert.Null(member.Reply("RegisterNewAcceptStructureSettings", [true]));
+            Assert.Equal(true, ceo.Reply("DoesMyCorpAcceptStructures", []));
+        }
+        await world.Services.GetRequiredService<LiveWorld>().FlushAsync();
+        world.Services.Dispose();
+        using var reopened = ServerServices.Build(new(world.Path), clock, liveWorld: true);
+        var saved = reopened.GetRequiredService<IPlayerCorporations>().ReadAggressionSettings([id])[id];
+        Assert.False(saved.FriendlyFireLegal(due));
+        Assert.True(saved.FriendlyFireLegal(due + 1));
+        Assert.True(reopened.GetRequiredService<ICorporationAdministration>().AcceptsStructureTransfers(memberId));
+        reopened.GetRequiredService<ICorporationAdministration>().SetAcceptStructureTransfers(ceoId, false);
+        Assert.False(reopened.GetRequiredService<ICorporationAdministration>().AcceptsStructureTransfers(memberId));
+    }
+
     [Theory]
     [InlineData(5, 12600)]
     [InlineData(0, 0)]

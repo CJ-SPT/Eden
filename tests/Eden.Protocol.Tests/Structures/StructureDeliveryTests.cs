@@ -5,6 +5,7 @@ using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Notifications;
 using Eden.Gameplay.Structures;
+using Eden.Protocol.Corporations;
 using Eden.Protocol.Docking;
 using Eden.Protocol.Flight;
 using Eden.Protocol.Notifications;
@@ -22,6 +23,69 @@ namespace Eden.Protocol.Tests.Structures;
 
 public sealed class StructureDeliveryTests
 {
+    [Fact]
+    public void NativeUpwellCapsuleerDeliveriesUseSharedInventoryAndLongAssetLocations()
+    {
+        const int flag = CorporationStorageRules.CapsuleerDeliveriesFlag;
+        using Fixture f = new(liveWorld: true);
+        var structure = f.Online();
+        Assert.True(structure.Id > int.MaxValue);
+        var services = f.Db.Services;
+        services.GetRequiredService<IStationDocking>().Dock(f.PilotId, f.ShipId, structure.Id);
+        long id;
+        using (var stock = services.GetRequiredService<LiveWorld>().Economy.Begin())
+        {
+            id = stock.NextItemId();
+            stock.Add(
+                new OwnedItem
+                {
+                    Id = id,
+                    OwnerId = f.CorporationId,
+                    LocationId = structure.Id,
+                    FlagId = flag,
+                    TypeId = 34,
+                    Quantity = 5,
+                }
+            );
+            stock.Commit();
+        }
+        using CorporationTestClient manager = new(f.Db, 1000001);
+        var binding = Assert.IsType<PilotCallResult.Success>(
+            manager.CallService("invbroker", "GetInventory", [(long)InventoryContainerId.Structure, (long)f.CorporationId])
+        );
+        string service = manager.Context.ResolveReference(Assert.IsType<BlueObjectReference>(binding.Reply.ToBlue()).Id)!;
+        var rows = Assert
+            .IsType<BlueList<InventoryRow>>(
+                Assert.IsType<PilotCallResult.Success>(manager.CallService(service, "List", [], new() { ["flag"] = (long)flag })).Reply
+            )
+            .Items;
+        Assert.Equal(id, Assert.Single(rows).Id);
+        var locations = Assert.IsType<CorporationDeliveryAssetLocationsReply>(
+            Assert
+                .IsType<PilotCallResult.Success>(
+                    manager.CallService("corpmgr", "GetAssetInventory", [(long)f.CorporationId, "capsuleerdeliveries"])
+                )
+                .Reply
+        );
+        Assert.Equal(structure.Id, Assert.Single(locations.Locations).StationId);
+        var detail = Assert.IsType<CorporationAssetDetailsReply>(
+            Assert
+                .IsType<PilotCallResult.Success>(
+                    manager.CallService(
+                        "corpmgr",
+                        "GetAssetInventoryForLocation",
+                        [(long)f.CorporationId, structure.Id, "capsuleerdeliveries"]
+                    )
+                )
+                .Reply
+        );
+        Assert.Equal(id, Assert.Single(detail.Items).Id);
+        Assert.Same(PilotCallResult.None, manager.CallService(service, "Add", [id, structure.Id]));
+        Assert.Empty(services.GetRequiredService<ICorporationStorage>().Deliveries(f.PilotId, CorporationDeliveryBucket.Capsuleer));
+        var personal = Assert.Single(services.GetRequiredService<IPilotInventory>().List(f.PilotId, structure.Id), item => item.Id == id);
+        Assert.Equal((int)InventoryFlag.Hangar, personal.FlagId);
+    }
+
     [Fact]
     public async Task NativeUpwellDeliveryAcceptsLocalCorporationSourcesAndHoldsTheHullUntilItIsClaimed()
     {

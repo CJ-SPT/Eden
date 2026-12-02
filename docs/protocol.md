@@ -593,6 +593,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Corporations
 
+- [Corporation projects and freelance jobs](protocol/corporations.md#corporation-projects-and-freelance-jobs)
+- [Friendly fire and structure transfer preferences](protocol/corporations.md#friendly-fire-and-structure-transfer-preferences)
 - [Logout session role-mask clearing, November 29, 2026](protocol/social.md#logout-session-role-mask-clearing-november-29-2026)
 - [Corporation and alliance UI audit](protocol/corporations.md#corporation-and-alliance-ui-audit)
 - [Alliance contacts, applications and calendar audit](protocol/alliances.md#alliance-contacts-applications-and-calendar-audit)

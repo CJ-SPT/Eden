@@ -208,7 +208,7 @@ internal sealed class SmartbombStore(
             var result = PilotHealthStore.Apply(world, id, defense, module.Damage, now);
             DroneCombatPersistence.Module(world, shipId, id, true, now);
             DroneCombatPersistence.Incoming(world, id, shipId, now);
-            PilotInteractionHistoryStore.Damage(world, id, attacker, result.Applied);
+            PilotInteractionHistoryStore.Damage(world, catalog, victim, attacker, result.Applied, system, now);
             var loss = result.Remaining.Destroyed
                 ? losses.Apply(world, catalog, victim, id, system, victim.ActiveShip.Position!, now, attacker)
                 : null;

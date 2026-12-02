@@ -17,10 +17,16 @@ namespace Eden.World.Runtime;
 
 internal sealed record LocalPilotIdentity(CharacterIdentity Identity, int CorporationId);
 
-internal sealed record LocalCorporationIdentity(int Id, string SearchName, string DetailsJson)
+internal sealed record LocalCorporationIdentity(int Id, string SearchName, string DetailsJson, long? ClosedAt)
 {
     private readonly Lazy<CorporationDirectoryEntry> _entry = new(() => Read(Id, DetailsJson));
+    private readonly Lazy<CorporationAggressionSettings> _aggression = new(() =>
+        CorporationAggressionSettings.From(
+            ClosedAt is null && !string.IsNullOrEmpty(DetailsJson) ? JsonSerializer.Deserialize<CorporationDetails>(DetailsJson) : null
+        )
+    );
     internal CorporationDirectoryEntry Entry => _entry.Value;
+    internal CorporationAggressionSettings Aggression => _aggression.Value;
 
     private static CorporationDirectoryEntry Read(int id, string json)
     {
@@ -51,6 +57,10 @@ internal sealed record OwnerDirectorySnapshot(
             ?? (OrganizationMilitias.TryGetValue(owner, out var organization) ? (MilitiaFaction?)organization : null)
             ?? (DirectMilitias.TryGetValue(id, out var direct) ? direct : null);
     }
+
+    internal bool CorporationFriendlyFire(int sourceCorporation, int targetCorporation, long now) =>
+        sourceCorporation == targetCorporation
+        && Corporations.GetValueOrDefault(sourceCorporation)?.Aggression.FriendlyFireLegal(now) == true;
 }
 
 // Published identities contain committed public fields only. Readers never acquire persistence or system ownership.
@@ -68,7 +78,12 @@ internal sealed class LiveOwnerDirectory(WorldDbContext world)
         var corporations = world
             .Set<SavedCorporation>()
             .AsNoTracking()
-            .Select(corporation => new LocalCorporationIdentity(corporation.Id, corporation.Name, corporation.DetailsJson))
+            .Select(corporation => new LocalCorporationIdentity(
+                corporation.Id,
+                corporation.Name,
+                corporation.DetailsJson,
+                corporation.ClosedAt
+            ))
             .ToImmutableDictionary(corporation => corporation.Id);
         var alliances = world
             .Set<SavedAllianceMember>()
@@ -167,11 +182,11 @@ internal sealed class LiveOwnerDirectory(WorldDbContext world)
             int key = checked((int)id);
             var before = corporations.GetValueOrDefault(key);
             var row = foundCorporations.GetValueOrDefault(key);
-            if (before?.SearchName == row?.Name && before?.DetailsJson == row?.DetailsJson)
+            if (before?.SearchName == row?.Name && before?.DetailsJson == row?.DetailsJson && before?.ClosedAt == row?.ClosedAt)
             {
                 continue;
             }
-            LocalCorporationIdentity? after = row is null ? null : new(row.Id, row.Name, row.DetailsJson);
+            LocalCorporationIdentity? after = row is null ? null : new(row.Id, row.Name, row.DetailsJson, row.ClosedAt);
             corporationNamesChanged |= before?.SearchName != after?.SearchName;
             corporations = after is null ? corporations.Remove(key) : corporations.SetItem(key, after);
         }

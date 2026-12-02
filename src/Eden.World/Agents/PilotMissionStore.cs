@@ -709,7 +709,7 @@ internal sealed partial class PilotMissionStore(
                 if (mission.Paragon)
                 {
                     RequireAgentAccess(world, catalog, pilot, agent, now);
-                    payment = PayParagon(world, pilot, row);
+                    payment = PayParagon(world, pilot, row, now);
                     retiredAgentIds = RetireParagonOffers(world, catalog, row, now);
                 }
                 else if (researchProject is not null)

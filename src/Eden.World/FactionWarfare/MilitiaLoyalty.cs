@@ -2,7 +2,9 @@ using Eden.Data.World.Characters;
 using Eden.Data.World.Corporations;
 using Eden.Data.World.FactionWarfare;
 using Eden.Data.World.Market;
+using Eden.Gameplay.Corporations;
 using Eden.Gameplay.FactionWarfare;
+using Eden.World.Corporations;
 using Eden.World.Runtime.Economy;
 
 namespace Eden.World.FactionWarfare;
@@ -54,6 +56,11 @@ internal static class MilitiaLoyalty
                 world.Set<SavedLoyaltyBalance>().Find(pilot.Id, issuer)
                 ?? world.Add(new SavedLoyaltyBalance { PilotId = pilot.Id, IssuerCorporationId = issuer }).Entity;
             personal.Points = checked(personal.Points + points - tax);
+            ProjectContributions.Record(
+                world,
+                new(ProjectContributionKind.EarnLoyaltyPoints, pilot.Id, points - tax, TargetId: sourceId, TargetCorporationId: issuer),
+                now
+            );
         }
     }
 }

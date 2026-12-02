@@ -163,6 +163,14 @@ public enum WalletEntryType
     HypernetPayout = 144,
     HypernetTax = 145,
     HypernetRefund = 146,
+
+    // Build 3662168 appConst.refFreelance*.
+    FreelanceCreationBaseFee = 186,
+    FreelanceCreationBroadcastingFee = 187,
+    FreelanceCreationRewardsDeposit = 188,
+    FreelanceContributionRewards = 189,
+    FreelanceClosingRefunds = 190,
+
     MarketTransaction = 2,
     MarketEscrow = 42,
     BrokersFee = 46,
@@ -176,6 +184,9 @@ public enum WalletEntryType
     KillRightPurchase = 116,
     SecurityTagProcessingFee = 117,
     CorporationAccountWithdrawal = 37,
+
+    // Build 3662168 appConst.refProjectPayouts.
+    CorporationProjectPayout = 170,
     BountyPrizeCorporationTax = 92,
     CorporationRegistration = 39,
 

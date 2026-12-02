@@ -1,0 +1,64 @@
+syntax = "proto3";
+package eve_public.freelance.project.api;
+option csharp_namespace = "Eden.Protocol.Gateway.Freelance";
+
+// Pinned build 3662168 eve_public/freelance/project/api/notices.proto.
+import "freelance_acl_acl.proto";
+import "public_character.proto";
+import "freelance_project.proto";
+
+message CreatedNotice {
+  .eve_public.freelance.project.Identifier project = 1;
+  .eve_public.freelance.project.Attributes attributes = 2;
+  .eve_public.freelance.project.AdminDetails admin_project_details = 3;
+}
+
+message CompletedNotice {
+  .eve_public.freelance.project.Identifier project = 1;
+}
+
+message ClosedNotice {
+  .eve_public.freelance.project.Identifier project = 1;
+}
+
+message ExpiredNotice {
+  .eve_public.freelance.project.Identifier project = 1;
+}
+
+message ProgressedNotice {
+  .eve_public.freelance.project.Identifier project = 1;
+  uint64 total_project_progress = 2;
+  uint32 total_contributors = 3;
+}
+
+message ParticipantAddedNotice {
+  .eve_public.freelance.project.Identifier project = 1;
+  uint32 committed_participants = 2;
+  uint32 total_participants = 3;
+}
+
+message ParticipantRemovedNotice {
+  .eve_public.freelance.project.Identifier project = 1;
+  uint32 committed_participants = 2;
+}
+
+message ParticipantContributedNotice {
+  .eve_public.freelance.project.Identifier project = 1;
+  .eve_public.character.Identifier participant = 2;
+  uint64 total_participant_progress = 3;
+}
+
+message ParticipantRewardRedeemedNotice {
+  .eve_public.freelance.project.Identifier project = 1;
+  .eve_public.character.Identifier participant = 2;
+}
+
+message ParticipantKickedNotice {
+  .eve_public.freelance.project.Identifier project = 1;
+  .eve_public.character.Identifier participant = 2;
+}
+
+message AclDeletedNotice {
+  .eve_public.freelance.project.Identifier project = 1;
+  .eve_public.acl.Identifier acl = 2;
+}

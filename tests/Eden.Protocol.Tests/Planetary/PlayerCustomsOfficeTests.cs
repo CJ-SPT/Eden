@@ -1,8 +1,10 @@
+using System.Text.Json;
 using Eden.Data.Catalog;
 using Eden.Data.World.Corporations;
 using Eden.Data.World.Economy;
 using Eden.Data.World.Market;
 using Eden.Gameplay.Characters;
+using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Loot;
 using Eden.Gameplay.Market;
@@ -11,6 +13,7 @@ using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Planetary;
 using Eden.Protocol.Serialization;
 using Eden.Protocol.Tests.Fixtures;
+using Eden.Protocol.Tests.PilotSessions;
 using Eden.World.Catalog;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
@@ -52,6 +55,7 @@ public sealed class PlayerCustomsOfficeTests
         using (WorldDbContext world = new(f.Db.Path))
         {
             world.Pilots.Find(f.PilotId)!.CorporationId = owner;
+            world.Pilots.Find(newCeo)!.CorporationId = recipient;
             world.Add(
                 new SavedCorporation
                 {
@@ -70,6 +74,7 @@ public sealed class PlayerCustomsOfficeTests
                     CreatorId = newCeo,
                     Name = "New Operators",
                     Ticker = "NEW",
+                    DetailsJson = JsonSerializer.Serialize(PlayerCorporationTests.Details()),
                 }
             );
             world.SaveChanges();
@@ -160,6 +165,9 @@ public sealed class PlayerCustomsOfficeTests
         using (LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { }))
         {
             Assert.Equal(policy, customs.ReadSettings(f.PilotId, office));
+            Assert.Throws<InvalidDataException>(() => customs.Transfer(f.PilotId, office, owner, recipient));
+            Assert.Equal(owner, Assert.Single(wrecks.List(system, f.Clock.Now)).CorporationId);
+            f.Db.Services.GetRequiredService<ICorporationAdministration>().SetAcceptStructureTransfers(newCeo, true);
             customs.Transfer(f.PilotId, office, owner, recipient);
             Assert.Null(industry.CustomsTaxQuote(f.PilotId, office));
             Assert.Equal(recipient, Assert.Single(wrecks.List(system, f.Clock.Now)).CorporationId);

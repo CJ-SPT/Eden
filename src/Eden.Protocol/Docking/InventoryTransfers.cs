@@ -53,6 +53,15 @@ internal sealed class InventoryTransfers(
         try
         {
             if (
+                context.Pilot.Position is null
+                && source == context.Pilot.DockedLocationId
+                && corporationStorage.TryWithdrawCapsuleerDeliveries(context.Pilot.PilotId, destination, request) is { } deliveries
+            )
+            {
+                CorporationStorageHandler.NotifyItems(context, deliveries);
+                return PilotCallResult.None;
+            }
+            if (
                 shared > 0
                 || context.Pilot.Position is not null
                     && destination == context.Pilot.ShipId

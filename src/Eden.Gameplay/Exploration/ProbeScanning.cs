@@ -127,6 +127,18 @@ public interface IPilotProbeScanning
 
 public static class ProbeScanRules
 {
+    // Build 3662168 probescanning.explorationSites uses the strength attribute as the signature type.
+    public static int SignatureTypeOf(CombatAnomaly site) =>
+        site.Wormhole ? WormholeRules.StrengthAttribute
+        : site.Mining == Mining.MiningFamily.Gas ? Mining.MiningSiteRules.GasStrengthAttribute
+        : site.Mining == Mining.MiningFamily.Ore ? Mining.MiningSiteRules.OreStrengthAttribute
+        : site.Exploration switch
+        {
+            ExplorationKind.Data or ExplorationKind.Ghost => HackingRules.DataStrengthAttribute,
+            ExplorationKind.Relic => HackingRules.RelicStrengthAttribute,
+            _ => CombatAnomalyRules.CombatStrengthAttribute,
+        };
+
     // Eden flight policy for autonomous scanner probes, rounded to whole milliseconds on the wire.
     private const double TransitAuPerSecond = 8;
     private const double MinimumTransitSeconds = 1;

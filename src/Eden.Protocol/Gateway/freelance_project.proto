@@ -2,14 +2,114 @@ syntax = "proto3";
 package eve_public.freelance.project;
 option csharp_namespace = "Eden.Protocol.Gateway.Freelance";
 
+// Pinned build 3662168 eve_public/freelance/project/project.proto.
+import "freelance_acl_acl.proto";
+import "freelance_career_career.proto";
+import "public_character.proto";
+import "freelance_corporation_corporation.proto";
+import "freelance_contributionmethod_configuration.proto";
 import "isk.proto";
+import "solar_system.proto";
+import "google/protobuf/timestamp.proto";
 
-// Pinned build 3662168 freelance/project/project_pb2.pyj.
+enum State {
+  STATE_UNSPECIFIED = 0;
+  STATE_ACTIVE = 1;
+  STATE_CLOSED = 2;
+  STATE_COMPLETED = 3;
+  STATE_EXPIRED = 4;
+}
+
+enum ParticipationState {
+  PARTICIPATION_STATE_UNSPECIFIED = 0;
+  PARTICIPATION_STATE_COMMITTED = 1;
+  PARTICIPATION_STATE_KICKED = 2;
+  PARTICIPATION_STATE_RESIGNED = 3;
+}
+
 message Identifier {
   bytes uuid = 1;
 }
 
+message Attributes {
+  .eve_public.corporation.Identifier owner = 1;
+  .eve_public.character.Identifier creator = 2;
+  .eve_public.freelance.project.State state = 3;
+  string name = 4;
+  string description = 5;
+  .eve_public.career.Path career = 6;
+  .google.protobuf.Timestamp deadline = 7;
+  .google.protobuf.Timestamp created = 8;
+  uint64 target_progress = 11;
+  uint64 current_progress = 12;
+  uint32 committed_participants = 13;
+  uint32 total_participants = 14;
+  uint32 total_contributors = 15;
+  .eve_public.freelance.project.ContributionModifiers contribution_modifiers = 16;
+  .eve_public.freelance.project.ParticipationRestrictions participation_restrictions = 17;
+  .eve_public.freelance.project.BroadcastLocations broadcast_locations = 18;
+  .eve_public.freelance.project.Reward reward = 19;
+  .eve_public.freelance.contributionmethod.Configuration configuration = 20;
+  oneof finished {
+    bool not_finished = 9;
+    .google.protobuf.Timestamp finish_time = 10;
+  }
+}
+
+message Reward {
+  .eve_public.isk.Currency payout_per_unit = 1;
+}
+
+message ParticipationRestrictions {
+  .eve_public.freelance.project.CharacterAgeRestriction age_restriction = 1;
+  uint32 max_committed_participants = 2;
+}
+
+message ContributionModifiers {
+  oneof max_contributions_per_participant {
+    bool contributions_per_participant_unlimited = 1;
+    uint64 contributions_per_participant_limit = 2;
+  }
+  oneof max_progress_per_contribution {
+    bool progress_per_contribution_unlimited = 3;
+    uint64 progress_per_contribution_limit = 4;
+  }
+  oneof contribution_multiplier {
+    bool default_multiplier = 5;
+    double scalar_multiplier = 6;
+  }
+}
+
+message BroadcastLocations {
+  repeated .eve_public.solarsystem.Identifier solar_systems = 1;
+}
+
+message CharacterAgeRestriction {
+  oneof max_restriction {
+    bool no_max_age = 1;
+    uint64 max_age = 2;
+  }
+  oneof min_restriction {
+    bool no_min_age = 3;
+    uint64 min_age = 4;
+  }
+}
+
+message CreationCost {
+  .eve_public.isk.Currency base_fee = 1;
+  .eve_public.isk.Currency broadcasting_fee = 2;
+  .eve_public.isk.Currency reward_deposit = 3;
+  .eve_public.isk.Currency total_cost = 4;
+}
+
 message CreationPrices {
-  eve_public.isk.Currency base_fee_per_day = 1;
-  eve_public.isk.Currency broadcasting_fee_per_day_per_location = 2;
+  .eve_public.isk.Currency base_fee_per_day = 1;
+  .eve_public.isk.Currency broadcasting_fee_per_day_per_location = 2;
+}
+
+message AdminDetails {
+  oneof access {
+    bool no_acl = 1;
+    .eve_public.acl.Identifier acl = 2;
+  }
 }

@@ -40,6 +40,20 @@ internal sealed class InventoryHandler(
 
     private static InventoryRow Item(InventoryItem item) => InventoryRow.From(item);
 
+    private PilotCallResult ListCapsuleerDeliveries(long pilotId)
+    {
+        try
+        {
+            return new BlueList<InventoryRow>(
+                corporationStorage.Deliveries(pilotId, CorporationDeliveryBucket.Capsuleer).Select(Item).ToArray()
+            );
+        }
+        catch (InvalidDataException error)
+        {
+            return new PilotCallResult.Failure(error.Message);
+        }
+    }
+
     // Build 3662168 invCacheContainer.List normally forwards the requested flag as a keyword.
     internal static long? ListFlag(object?[] args, Dictionary<string, object?>? keywords) =>
         (args.Length == 0 ? keywords?.GetValueOrDefault("flag") : args[0]) as long?;
@@ -638,6 +652,8 @@ internal sealed class InventoryHandler(
                 $"{Eden.Protocol.Contracts.CourierPackageHandler.InventoryPrefix}{id}",
                 PilotBindingLifetime.Location
             ),
+            ("@hangar", "List") when pilot.InStructure && ListFlag(args, keywords) == CorporationStorageRules.CapsuleerDeliveriesFlag =>
+                ListCapsuleerDeliveries(pilot.PilotId),
             ("@hangar", "List") => List(pilot, service, ListFlag(args, keywords)),
             ("@ship", "List") => List(pilot, service, args.FirstOrDefault() as long?),
             ("@ship", "GetAvailableTurretSlots") => AvailableTurrets(pilot, pilot.ShipId, args, keywords),

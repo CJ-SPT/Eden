@@ -15,10 +15,15 @@ using Google.Protobuf.WellKnownTypes;
 
 namespace Eden.Protocol.Gateway;
 
-internal sealed record GatewayReply(HttpStatusCode Status, IMessage? Payload = null, IReadOnlyList<Notice>? Notifications = null);
+internal sealed record GatewayReply(
+    HttpStatusCode Status,
+    IMessage? Payload = null,
+    IReadOnlyList<Notice>? Notifications = null,
+    string StatusMessage = ""
+);
 
 [Injectable(InjectionType.Singleton)]
-public sealed class GatewayRequests(
+public sealed partial class GatewayRequests(
     TimeProvider clock,
     ICelestialResourceDirectory celestialResources,
     ICharacterDirectory characters,
@@ -33,7 +38,8 @@ public sealed class GatewayRequests(
     ICorporationAdministration? corporationAdministration = null,
     ICorporationGoals? corporationGoals = null,
     IAccountEntitlements? accountEntitlements = null,
-    IShipEmblemLicenses? shipEmblems = null
+    IShipEmblemLicenses? shipEmblems = null,
+    IFreelanceProjects? freelance = null
 )
 {
     internal const int PendingNoticeCapacity = 32;
@@ -52,7 +58,6 @@ public sealed class GatewayRequests(
     private readonly OrderedDictionary<long, PendingNoticeQueue> _pendingNotices = new();
 
     private readonly ByteString _instanceId = ByteString.CopyFrom(Guid.NewGuid().ToByteArray());
-    private const string FreelanceProjects = "eve_public.freelance.project.api.";
 
     public static bool IsKnownClientRequestType(string type) => ClientRequests.Types.Contains(type);
 
@@ -130,7 +135,7 @@ public sealed class GatewayRequests(
                         clock
                     )
             )
-            ?? FreelanceProjectRequests.Read(type, payload)
+            ?? ReadFreelance(request, type, payload, authenticatedAccount)
             ?? PirateInsurgencyRequests.Read(type, payload)
             ?? (plexVault is null ? null : PlexVaultLogRequests.Read(type, payload, authenticatedAccount, plexVault))
             ?? CorporationPaletteRequests.Read(
@@ -163,11 +168,6 @@ public sealed class GatewayRequests(
                     {
                         Balance = PlexCurrency(ReadPlex(authenticatedAccount)),
                     },
-                    // Opportunities and Corporation Show Info share the freelance repository. Eden publishes no projects.
-                    FreelanceProjects + "GetAllActiveForCorporationRequest" => new Freelance.GetAllActiveForCorporationResponse(),
-                    FreelanceProjects + "GetAllBroadcastedRequest" => new Freelance.GetAllBroadcastedResponse(),
-                    FreelanceProjects + "GetAllCommittedRequest" => new Freelance.GetAllCommittedResponse(),
-                    FreelanceProjects + "GetAllUnredeemedRequest" => new Freelance.GetAllUnredeemedResponse(),
                     // The empty-space menu primes the activity cache synchronously until this read succeeds.
                     "eve_public.sovereignty.mercenaryden.activity.api.GetAllRequest" => new MercenaryDenActivity.GetAllResponse(),
                     _ => null,
@@ -180,6 +180,7 @@ public sealed class GatewayRequests(
                 : result is null ? 501u
                 : 200u,
             CorrelationUuid = request.CorrelationUuid,
+            StatusMessage = reply?.StatusMessage ?? "",
             ApplicationInstanceUuid = request.ApplicationInstanceUuid,
             GatewayInstanceUuid = _instanceId,
             InternalOrigin = "eden",
@@ -205,6 +206,12 @@ public sealed class GatewayRequests(
     }
 
     public IReadOnlyList<Notice> SovereigntyNotices(long accountId) => sovereigntyUpdates?.Notices(accountId) ?? [];
+
+    public IReadOnlyList<Notice> CorporationGoalNotices(long accountId) =>
+        corporationGoals?.DrainNotices(accountId).Select(CorporationGoalRequests.WriteChange).ToArray() ?? [];
+
+    public IReadOnlyList<Notice> FreelanceProjectNotices(long accountId) =>
+        freelance?.DrainNotices(accountId).Select(FreelanceProjectRequests.WriteChange).ToArray() ?? [];
 
     internal void ShipEmblemGranted(long accountId, long pilotId, ShipEmblemLicense emblem) =>
         QueuePendingNotices(

@@ -165,7 +165,7 @@ internal sealed partial class AreaWeaponStore
         var defense = ShipHealth.DefenseFrom(target.Attributes);
         var hit = PilotHealthStore.Apply(world, target.Id, defense, damage, now);
         var attacker = paidAttacker ?? PilotInteractionHistoryStore.Player(world, source, row.SourceShipId, weapon);
-        PilotInteractionHistoryStore.Damage(world, target.Id, attacker, hit.Applied);
+        PilotInteractionHistoryStore.Damage(world, catalog, victim, attacker, hit.Applied, row.SystemId, now);
         var loss = hit.Remaining.Destroyed
             ? losses.Apply(world, catalog, victim, target.Id, row.SystemId, victim.ActiveShip.Position!, now, attacker)
             : null;

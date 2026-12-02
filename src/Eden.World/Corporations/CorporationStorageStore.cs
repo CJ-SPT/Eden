@@ -358,8 +358,10 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
         var destinationShip = PilotInventoryStore.InventoryShip(world, pilot, destinationId);
         bool fromOffice = request.SourceId == office.Id;
         bool toOffice = destinationId == office.Id;
+        bool goalDelivery = toOffice && request.FlagId == CorporationStorageRules.GoalDeliveriesFlag;
         if (
             (!fromOffice && !toOffice)
+            || goalDelivery && (fromOffice || world is not EconomyTransaction)
             || request.ItemIds.Count is 0 or > CorporationStorageRules.MaximumBatch
             || request.ItemIds.Distinct().Count() != request.ItemIds.Count
             || request.Quantity is <= 0
@@ -367,7 +369,7 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
             || (!fromOffice && request.SourceId != station && sourceShip is null)
             || (!toOffice && destinationId != station && destinationShip is null)
             || (
-                toOffice ? !CorporationStorageRules.IsDivision(request.FlagId)
+                toOffice ? !CorporationStorageRules.IsHangarFlag(request.FlagId)
                 : destinationId == station ? request.FlagId != (int)InventoryFlag.Hangar
                 : !ShipHoldRules.IsHold(request.FlagId)
             )
@@ -429,6 +431,10 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
             {
                 throw new InvalidDataException("The source asset, quantity or hangar withdrawal permission is unavailable.");
             }
+        }
+        if (goalDelivery)
+        {
+            RecordGoalDelivery(world, actorId, office, source.Select(item => (item.TypeId, request.Quantity ?? item.Quantity)), now);
         }
         if (!toOffice && destinationShip is not null)
         {
@@ -527,6 +533,32 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
         Notify(world, new(actorId, Snapshot(world, catalog, office), false, changes));
         transaction.Commit();
         return changes;
+    }
+
+    internal static void RecordGoalDelivery(
+        WorldAction world,
+        long pilotId,
+        SavedCorporationOffice office,
+        IEnumerable<(int TypeId, int Quantity)> items,
+        long now
+    )
+    {
+        foreach (var group in items.GroupBy(item => item.TypeId))
+        {
+            CorporationGoalStore.RecordDelivery(
+                world,
+                new(
+                    ProjectContributionKind.DeliverItem,
+                    pilotId,
+                    group.Sum(item => (long)item.Quantity),
+                    TypeId: group.Key,
+                    SolarSystemId: office.SystemId,
+                    LocationId: office.StationId,
+                    OfficeId: office.Id
+                ),
+                now
+            );
+        }
     }
 
     internal static Ship MoveInactiveHull(

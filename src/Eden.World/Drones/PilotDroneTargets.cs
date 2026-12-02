@@ -143,7 +143,7 @@ internal sealed partial class PilotDroneStore
         long attackerShip = sourceStructure?.Id ?? source.ActiveShipId;
         DroneCombatPersistence.Incoming(world, shipId, attackerShip, now);
         var party = FighterAttacker(world, source, profile.TypeId, sourceStructure);
-        PilotInteractionHistoryStore.Damage(world, shipId, party, result.Applied);
+        PilotInteractionHistoryStore.Damage(world, catalog, victim, party, result.Applied, drone.SystemId!.Value, now);
         var loss = result.Remaining.Destroyed
             ? losses.Apply(world, catalog, victim, shipId, drone.SystemId!.Value, victim.ActiveShip.Position!, now, party)
             : null;

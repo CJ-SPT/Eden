@@ -29,6 +29,8 @@ internal sealed partial class CorporationLeadershipStore
             throw new InvalidDataException("Settle your corporation's contracts before closing it.");
         }
         long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+        CorporationGoalStore.EndCorporationGoals(world, corporation.Id, now);
+        FreelanceProjectStore.CloseCorporation(world, corporation.Id, now);
         if (
             world is EconomyTransaction
             && world.Set<Eden.Data.World.Alliances.SavedAllianceMember>().Find(corporation.Id) is { } allianceMember

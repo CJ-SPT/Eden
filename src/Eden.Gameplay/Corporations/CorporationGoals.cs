@@ -22,7 +22,9 @@ public sealed record CorporationGoalDraft(
     long? ExpiresAt,
     ulong? ParticipationLimit,
     ulong? ContributionLimit,
-    double? Multiplier
+    double? Multiplier,
+    CorporationGoalCriteria? Criteria = null,
+    long RewardPerUnitCents = 0
 );
 
 public sealed record CorporationGoal(
@@ -41,7 +43,43 @@ public sealed record CorporationGoal(
     ulong? ContributionLimit,
     double? Multiplier,
     CorporationGoalState State,
-    long? FinishedAt
+    long? FinishedAt,
+    CorporationGoalCriteria? Criteria = null,
+    long RewardPerUnitCents = 0,
+    ulong RewardCapacity = 0,
+    ulong UnallocatedRewardUnits = 0,
+    int RewardWallet = CorporationWalletRules.MasterKey,
+    bool Deleted = false
+);
+
+public readonly record struct CorporationGoalContributor(
+    Guid GoalId,
+    long PilotId,
+    ulong Progress,
+    ulong UnclaimedUnits,
+    ulong RedeemedUnits,
+    long LastContributionAt,
+    decimal FractionalProgress = 0
+);
+
+public readonly record struct CorporationGoalRedemption(Guid GoalId, ulong Units);
+
+public enum CorporationGoalChangeKind
+{
+    Contributed,
+    Completed,
+    RewardEarned,
+    Expired,
+}
+
+public readonly record struct CorporationGoalChange(
+    long PilotId,
+    Guid GoalId,
+    CorporationGoalChangeKind Kind,
+    long Time,
+    long ContributorId = 0,
+    ulong Previous = 0,
+    ulong Current = 0
 );
 
 public interface ICorporationGoals
@@ -53,6 +91,16 @@ public interface ICorporationGoals
     void Close(CorporationGoalOwner owner, Guid goalId);
     void Delete(CorporationGoalOwner owner, Guid goalId);
     int ActiveCount(CorporationGoalOwner owner);
+    IReadOnlyList<CorporationGoalContributor> Contributors(CorporationGoalOwner owner, Guid goalId);
+    IReadOnlyList<CorporationGoalContributor> MyContributions(CorporationGoalOwner owner);
+    IReadOnlyList<CorporationGoalRedemption> Redeem(CorporationGoalOwner owner, Guid? goalId);
+    IReadOnlyList<CorporationGoalChange> DrainNotices(long accountId);
+    void SettleExpired();
+}
+
+public interface ICorporationGoalCriteriaDecoder
+{
+    CorporationGoalCriteria? DecodeSavedConfiguration(ImmutableArray<byte> configuration);
 }
 
 public static class CorporationGoalRules
@@ -75,6 +123,9 @@ public static class CorporationGoalRules
             || draft.ParticipationLimit is 0
             || draft.ContributionLimit is 0
             || draft.Multiplier is double multiplier && (!double.IsFinite(multiplier) || multiplier <= 0 || multiplier > 1)
+            || draft.RewardPerUnitCents < 0
+            || draft.RewardPerUnitCents > 0 && (draft.Criteria is null || draft.InitialProgress != 0)
+            || draft.RewardPerUnitCents > 0 && draft.DesiredProgress > (ulong)(long.MaxValue / draft.RewardPerUnitCents)
         )
         {
             throw new InvalidDataException("Choose valid corporation goal details and limits.");
