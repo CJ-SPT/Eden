@@ -26,6 +26,7 @@ public enum InboxNotificationType
     ContactEdited = 90,
     OrbitalAttacked = 93,
     OrbitalReinforced = 94,
+    StructureOwnershipTransferred = 95,
     MilitiaAllianceStandingWarning = 96,
     MilitiaAllianceStandingRemoval = 97,
     WarMercenaryOffer = 102,
@@ -49,6 +50,7 @@ public enum InboxNotificationType
 
     // Build 3662168 eve.common.script.util.notificationconst.
     StructureItemsDelivered = 199,
+    StructureReinforcementChanged = 209,
     WarMutualInvitation = 229,
     WarMutualRejected = 230,
     WarMutualAccepted = 231,
@@ -133,6 +135,16 @@ public sealed record CorporationWarNotificationContent(
 
 public sealed record StructureDeliveryQuantity(int TypeId, long Quantity);
 
+public sealed record StructureOwnershipTransferContent(
+    long StructureId,
+    int StructureTypeId,
+    int SystemId,
+    int ReceivingCorporationId,
+    int PreviousCorporationId,
+    long ActorId,
+    string StructureName
+);
+
 public sealed record OrbitalCombatNotificationContent(
     int PlanetId,
     int PlanetTypeId,
@@ -144,6 +156,10 @@ public sealed record OrbitalCombatNotificationContent(
     double ShieldLevel,
     long? ReinforceExitTime
 );
+
+public sealed record StructureReinforcementNoticeEntry(long StructureId, string Name, int TypeId);
+
+public sealed record StructureReinforcementNotice(StructureReinforcementNoticeEntry[] Structures, int Weekday, int Hour, long AppliesAt);
 
 public sealed record StructureDeliveryContent(
     long StructureId,
@@ -178,6 +194,8 @@ public sealed record InboxNotification(
 )
 {
     public StructureDeliveryContent? StructureDelivery { get; init; }
+    public StructureOwnershipTransferContent? StructureOwnershipTransfer { get; init; }
+    public StructureReinforcementNotice? StructureReinforcement { get; init; }
     public OrbitalCombatNotificationContent? OrbitalCombat { get; init; }
     public AllianceMaintenanceBillNotificationContent? AllianceMaintenanceBill { get; init; }
     public int? ExpertSystemTypeId { get; init; }

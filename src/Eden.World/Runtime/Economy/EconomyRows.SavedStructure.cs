@@ -28,7 +28,10 @@ internal sealed record EconomySavedStructure(
     double Z,
     long? DeployStartedAt,
     long? DeployEndsAt,
-    long? AbandonAt
+    long? AbandonAt,
+    int? NextReinforceWeekday,
+    int? NextReinforceHour,
+    long? NextReinforceApply
 );
 
 internal sealed partial class ResidentEconomy
@@ -59,7 +62,7 @@ internal sealed partial class ResidentEconomy
                     INSERT INTO WorldStructure(
                         Id,CorporationId,DeployedAt,Description,HasCore,LowPowerAt,MoonId,Name,PublicAccess,ReinforceHour,
                         ReinforceWeekday,State,StateEndsAt,StateStartedAt,SystemId,TypeId,UnanchorAt,X,Y,Yaw,Z,
-                        DeployStartedAt,DeployEndsAt,AbandonAt
+                        DeployStartedAt,DeployEndsAt,AbandonAt,NextReinforceWeekday,NextReinforceHour,NextReinforceApply
                     )
                     SELECT
                         json_extract(value,'$.Id'),json_extract(value,'$.CorporationId'),json_extract(value,'$.DeployedAt'),
@@ -71,7 +74,8 @@ internal sealed partial class ResidentEconomy
                         json_extract(value,'$.SystemId'),json_extract(value,'$.TypeId'),json_extract(value,'$.UnanchorAt'),
                         json_extract(value,'$.X'),json_extract(value,'$.Y'),json_extract(value,'$.Yaw'),
                         json_extract(value,'$.Z'),json_extract(value,'$.DeployStartedAt'),json_extract(value,'$.DeployEndsAt'),
-                        json_extract(value,'$.AbandonAt')
+                        json_extract(value,'$.AbandonAt'),json_extract(value,'$.NextReinforceWeekday'),
+                        json_extract(value,'$.NextReinforceHour'),json_extract(value,'$.NextReinforceApply')
                     FROM json_each({values}) WHERE 1
                     ON CONFLICT(Id) DO UPDATE SET
                         CorporationId=excluded.CorporationId,DeployedAt=excluded.DeployedAt,
@@ -81,7 +85,9 @@ internal sealed partial class ResidentEconomy
                         State=excluded.State,StateEndsAt=excluded.StateEndsAt,StateStartedAt=excluded.StateStartedAt,
                         SystemId=excluded.SystemId,TypeId=excluded.TypeId,UnanchorAt=excluded.UnanchorAt,X=excluded.X,
                         Y=excluded.Y,Yaw=excluded.Yaw,Z=excluded.Z,DeployStartedAt=excluded.DeployStartedAt,
-                        DeployEndsAt=excluded.DeployEndsAt,AbandonAt=excluded.AbandonAt
+                        DeployEndsAt=excluded.DeployEndsAt,AbandonAt=excluded.AbandonAt,
+                        NextReinforceWeekday=excluded.NextReinforceWeekday,NextReinforceHour=excluded.NextReinforceHour,
+                        NextReinforceApply=excluded.NextReinforceApply
                     """
                 );
             }

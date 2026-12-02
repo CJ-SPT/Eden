@@ -49,7 +49,8 @@ internal sealed class StructureInventoryHandler(
                 if (
                     context.Pilot.InStructure
                     && context.Pilot.DockedLocationId == structureId
-                    && !structures.CanControl(context.Pilot.PilotId, structureId)
+                    && context.ControlledStructureId != structureId
+                    && !structures.CanManage(context.Pilot.PilotId, structureId)
                 )
                 {
                     return PilotCallResult.Unsupported;

@@ -34,7 +34,8 @@ public sealed record DoomsdayFieldContact(
     long VisualAt,
     long VisualEndsAt,
     SpacePosition? StartOffset = null,
-    SpacePosition? EndOffset = null
+    SpacePosition? EndOffset = null,
+    bool BeaconOnly = false
 );
 
 public static class DoomsdayFieldRules

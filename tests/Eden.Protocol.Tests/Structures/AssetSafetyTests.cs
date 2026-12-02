@@ -34,6 +34,38 @@ public sealed partial class AssetSafetyTests
     private const long Budget = 1_000_000_000;
 
     [Fact]
+    public void NativeGameMasterActionPostponesBothPendingDeliveryDeadlines()
+    {
+        using Fixture fixture = Prepare();
+        var structure = fixture.Online();
+        _ = Item(fixture, structure.Id, 34, 20);
+        var safety = fixture.Db.Services.GetRequiredService<IPilotAssetSafety>();
+        var pending = safety.Move(fixture.PilotId, Fixture.SystemId, structure.Id, false)!;
+        var pilot = fixture.Db.Store.FindPilot(1000001)!;
+        using var scope = fixture.Db.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        var router = services.GetRequiredService<PilotCallRouter>();
+        var factory = services.GetRequiredService<FlightSessionFactory>();
+        PilotCallResult Call(PilotRole role, long days)
+        {
+            using PilotCallContext context = new(1000001, pilot.Account, [pilot], factory.Create, 91, SignedSettings.Empty)
+            {
+                Roles = (long)role,
+            };
+            context.Select(pilot);
+            return router.Call(context, "structureAssetSafety", "MoveEjectTimeGM", new object?[] { pending.Id, days }, _ => { });
+        }
+
+        Assert.IsType<PilotCallResult.Failure>(Call(PilotRole.Player, 5));
+        Assert.IsType<PilotCallResult.Failure>(Call(PilotRole.GameMasterLow, 1));
+        Assert.Equal(pending, Assert.Single(safety.List(fixture.PilotId, false)));
+        Assert.Same(PilotCallResult.None, Call(PilotRole.GameMasterLow, 5));
+        var delayed = Assert.Single(safety.List(fixture.PilotId, false));
+        Assert.Equal(pending.ManualAt + TimeSpan.FromDays(5).Ticks, delayed.ManualAt);
+        Assert.Equal(pending.AutomaticAt + TimeSpan.FromDays(5).Ticks, delayed.AutomaticAt);
+    }
+
+    [Fact]
     public async Task NativeSafetyPreservesNestedAssetsAndShipsThenChargesAtomicPartialRecoveryAfterReopen()
     {
         using Fixture f = Prepare();

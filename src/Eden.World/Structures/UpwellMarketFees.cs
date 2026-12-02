@@ -69,6 +69,10 @@ internal sealed class UpwellMarketFees(WorldDatabase database) : IUpwellMarketFe
         {
             return null;
         }
+        if (StructureAccessProfileStore.ForStructure(world, structure) != structure.CorporationId)
+        {
+            return Fraction(StructureAccessProfileStore.Price(world, structure, pilotId, StructureSetting.MarketTax));
+        }
         var fees = Fees(world, structure.CorporationId);
         if (fees.Length == 0)
         {
@@ -76,8 +80,11 @@ internal sealed class UpwellMarketFees(WorldDatabase database) : IUpwellMarketFe
             return 0.01m;
         }
         long? scaled = StructureProfileFees.Cost(world, pilotId, fees.Select(fee => (fee.GroupId, fee.BasisPoints)));
-        return scaled / (decimal)(MarketDefinitions.CentsPerIsk * IUpwellMarketFees.BasisPointsPerPercent * 100);
+        return Fraction(scaled);
     }
+
+    private static decimal? Fraction(long? scaled) =>
+        scaled / (decimal)(MarketDefinitions.CentsPerIsk * IUpwellMarketFees.BasisPointsPerPercent * 100);
 
     internal static void Save(WorldAction world, int corporation, IReadOnlyList<UpwellMarketFee> fees)
     {

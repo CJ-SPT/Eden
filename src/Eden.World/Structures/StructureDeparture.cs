@@ -188,8 +188,53 @@ internal static class StructureDeparture
         }
         if (!destroyed)
         {
+            EjectUnanchoredEquipment(world, catalog, structure, profile, now);
             StructureCombatTargets.ClearContributions(world, structure.Id);
         }
+    }
+
+    internal static void EjectUnanchoredEquipment(
+        WorldAction world,
+        CatalogDbContext catalog,
+        SavedStructure structure,
+        StructureProfile profile,
+        long now
+    )
+    {
+        world.RemoveRange(world.Filter<SavedStructureService>(module => module.StructureId == structure.Id).ToArray());
+        long? container = null;
+        foreach (
+            var item in world
+                .Filter<OwnedItem>(item => item.LocationId == structure.Id && item.OwnerId == structure.CorporationId)
+                .ToArray()
+        )
+        {
+            if (
+                item.TypeId == profile.BuiltinCoreTypeId
+                || item.TypeId == profile.BuiltinModuleTypeId
+                || InventoryDefinitions.IsRigSlot(item.FlagId)
+            )
+            {
+                StructureLootStore.DestroyContents(world, item.Id);
+                world.Remove(item);
+                continue;
+            }
+            container ??= AssetSafetyStore.CreateLoot(world, catalog, structure, structure.CorporationId, now);
+            if (InventoryDefinitions.IsFittedSlot(item.FlagId))
+            {
+                foreach (var charge in world.Filter<OwnedItem>(child => child.LocationId == item.Id).ToArray())
+                {
+                    charge.LocationId = container.Value;
+                    charge.FlagId = (int)InventoryFlag.Cargo;
+                }
+            }
+            item.LocationId = container.Value;
+            item.FlagId = (int)InventoryFlag.Cargo;
+            item.Online = false;
+        }
+        structure.HasCore = false;
+        structure.PublicAccess = false;
+        StructureAccessProfileStore.Reset(world, structure.Id);
     }
 
     private static CombatLostItem ReportItem(WorldAction world, OwnedItem item, bool lost) =>

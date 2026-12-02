@@ -252,7 +252,7 @@ internal sealed partial class CapsuleerIndustry
         }
         var product = catalog.Definitions.Items[batch.Recipe.ProductTypeId];
         var service = StructureIndustryRules.Required(IndustryActivity.Manufacturing, product.CategoryId, product.GroupId);
-        if (UpwellIndustryFees.Rate(world, structure.CorporationId, pilot.PilotId, service) is not decimal tax)
+        if (UpwellIndustryFees.Rate(world, structure, pilot.PilotId, service) is not decimal tax)
         {
             return;
         }

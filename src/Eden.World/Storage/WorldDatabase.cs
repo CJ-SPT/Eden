@@ -64,6 +64,7 @@ public sealed record WorldDatabase(string Path)
     {
         Interlocked.Increment(ref _accessGroupRevision);
         NotifyBookmarksChanged();
+        Eden.World.Runtime.LiveWorld.Find(Path)?.Economy.RefreshIndustryFacilities();
     }
 
     internal ConcurrentDictionary<int, long> CorporationContactStamps { get; } = new();

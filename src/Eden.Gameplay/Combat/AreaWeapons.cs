@@ -14,6 +14,9 @@ public enum AreaWeaponKind
     Projector,
     Doomsday,
     DoomsdayField,
+    StructureProjector,
+    StructureDoomsday,
+    GuidedBombImpact,
 }
 
 public sealed record AreaWeaponProfile(
@@ -32,8 +35,12 @@ public sealed record AreaWeaponProfile(
     int FuelQuantity,
     NpcEwarPower Power,
     DoomsdayCharge? Doomsday = null,
-    DoomsdayFieldProfile? Field = null
+    DoomsdayFieldProfile? Field = null,
+    StructureArcingProfile? Arcing = null,
+    MissileWarhead? GuidedWarhead = null
 );
+
+public sealed record StructureArcingProfile(DamageVector Damage, int MaximumTargets, double ArcRange, double RetainedDamage);
 
 public sealed record BombProfile(
     int TypeId,
@@ -107,6 +114,7 @@ public static class AreaWeaponRules
     public const int ProjectorSkill = 27911;
     public const int BurstJammerGroup = 80;
     public const int ProjectorGroup = 842;
+    public const int StructureProjectorGroup = 1331;
     public const int BombLauncherGroup = 862;
     public const int DefenderLauncherGroup = 512;
     public const int DefenderChargeGroup = 88;
@@ -153,6 +161,7 @@ public static class AreaWeaponRules
         {
             BurstJammerGroup when effect == DogmaEffect.BurstJammer => AreaWeaponKind.BurstJammer,
             ProjectorGroup when IsProjector(effect) => AreaWeaponKind.Projector,
+            StructureProjectorGroup when IsProjector(effect) => AreaWeaponKind.StructureProjector,
             DoomsdayRules.Group when DoomsdayRules.EffectForType(type) == effect => DoomsdayFieldRules.IsEffect(effect)
                 ? AreaWeaponKind.DoomsdayField
                 : AreaWeaponKind.Doomsday,
@@ -194,7 +203,9 @@ public static class AreaWeaponRules
             type,
             kind,
             effect,
-            Value(durationAttribute),
+            kind == AreaWeaponKind.StructureProjector && Value(DogmaAttributeId.Duration) > 0
+                ? Value(DogmaAttributeId.Duration)
+                : Value(durationAttribute),
             Value(DogmaAttributeId.CapacitorNeed),
             Value(DogmaAttributeId.ModuleReactivationDelay),
             Value(kind == AreaWeaponKind.BurstJammer ? DogmaAttributeId.EcmBurstRange : DogmaAttributeId.MaxRange),
@@ -225,6 +236,14 @@ public static class AreaWeaponRules
             || kind == AreaWeaponKind.DoomsdayField && result.Range <= 0
             || kind == AreaWeaponKind.Projector
                 && (result.Range <= 0 || result.Radius <= 0 || result.Delay <= 0 || result.FuelType <= 0 || result.FuelQuantity <= 0)
+            || kind == AreaWeaponKind.StructureProjector
+                && (
+                    result.Range <= 0
+                    || result.Radius <= 0
+                    || result.Delay <= 0
+                    || result.EffectDuration <= 0 && effect != DogmaEffect.ProjectorNeutralizer
+                    || Value(DogmaAttributeId.DoomsdayAreaShape) != (int)DoomsdayFieldShape.Sphere
+                )
         )
         {
             throw new InvalidDataException("Invalid area weapon profile.");

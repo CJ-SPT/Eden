@@ -4,6 +4,7 @@ using Eden.Data.World.Inventory;
 using Eden.Data.World.Loot;
 using Eden.Data.World.Structures;
 using Eden.Gameplay.Corporations;
+using Eden.Gameplay.Flight;
 using Eden.Gameplay.Industry;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Loot;
@@ -231,13 +232,26 @@ internal sealed partial class AssetSafetyStore
         }
     }
 
-    internal static long CreateLoot(WorldAction world, CatalogDbContext catalog, SavedStructure structure, long owner, long now)
+    internal static long CreateLoot(
+        WorldAction world,
+        CatalogDbContext catalog,
+        SavedStructure structure,
+        long owner,
+        long now,
+        bool fuelCan = false
+    )
     {
         long id = world.Next("WorldStructureLoot", AssetSafetyRules.FirstLootContainerId - 1);
         if (id >= AssetSafetyRules.LootContainerLimit)
         {
             throw new InvalidDataException("No cargo container identities remain.");
         }
+        double radius = StructureCatalog.Require(catalog, structure.TypeId).Radius;
+        var fuelType = fuelCan ? catalog.RequireItem(JetcanRules.TypeId) : null;
+        var origin = new SpacePosition(structure.X, structure.Y, structure.Z);
+        var position = fuelType is null
+            ? origin + new SpacePosition(radius, 0, 0)
+            : JetcanRules.LaunchPosition(origin, radius, fuelType.Radius ?? 0);
         world.Add(
             new SavedStructureLoot
             {
@@ -246,11 +260,13 @@ internal sealed partial class AssetSafetyStore
                 CorporationId = structure.CorporationId,
                 StructureId = structure.Id,
                 SystemId = structure.SystemId,
-                Name = structure.Name + " assets",
-                X = structure.X + StructureCatalog.Require(catalog, structure.TypeId).Radius,
-                Y = structure.Y,
-                Z = structure.Z,
+                Name = fuelType?.Name ?? structure.Name + " assets",
+                X = position.X,
+                Y = position.Y,
+                Z = position.Z,
                 ExpiresAt = checked(now + JetcanRules.Lifetime),
+                TypeId = fuelType?.Id,
+                Abandoned = !fuelCan,
             }
         );
         return id;

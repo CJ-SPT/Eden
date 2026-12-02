@@ -1,6 +1,7 @@
 using Eden.Gameplay.Ammunition;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Dogma;
+using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Propulsion;
 
@@ -16,7 +17,8 @@ public sealed record StructureWeaponCycle(
     int Repeats,
     bool Stopping = false,
     DogmaEffect Effect = DogmaEffect.UseMissiles,
-    long ReactivationAt = 0
+    long ReactivationAt = 0,
+    SpacePosition? Aim = null
 )
 {
     public bool Active(long now) => ReactivationAt == 0 || ReadyAt > now;
@@ -28,7 +30,8 @@ public sealed record StructureWeaponActivation(
     CapacitorActivation? Neutralization = null,
     TackleActivation? Tackle = null,
     ElectronicWarfareActivation? ElectronicWarfare = null,
-    StructurePointDefensePulse? PointDefense = null
+    StructurePointDefensePulse? PointDefense = null,
+    double? AreaCapacitor = null
 );
 
 public sealed record StructurePointDefensePulse(Magazine Magazine, double Capacitor, double Range);
@@ -43,7 +46,8 @@ public interface IPilotStructureWeapons
         long targetId,
         int repeats,
         int stamp,
-        DogmaEffect effect = DogmaEffect.UseMissiles
+        DogmaEffect effect = DogmaEffect.UseMissiles,
+        SpacePosition? point = null
     );
     void Deactivate(StructureControlToken token, long moduleId, DogmaEffect? effect = null);
     StructureWeaponFrame Advance(StructureControlToken token, int stamp);
@@ -54,8 +58,12 @@ public static class StructureWeaponRules
 {
     // Build 3662168: Standup anticapital and multirole launchers use the standard useMissiles effect.
     public const int AnticapitalLauncherGroup = 1327;
+    public const int GuidedBombLauncherGroup = 1328;
     public const int MultiroleLauncherGroup = 1562;
+    public const int FestivalLauncherGroup = 1974;
     public const int PointDefenseGroup = 1330;
+    public const int ArcingVortonGroup = 1333;
+    public const int DoomsdayOperationSkill = 37797;
     public const int EcmGroup = 1332;
     public const int ElectronicDefenseGroup = 1719;
     public const int WebifierGroup = 1441;
@@ -65,6 +73,10 @@ public static class StructureWeaponRules
     public const int EngineeringSystemsSkill = 37799;
     public const int MissileSystemsSkill = 37796;
     public const DogmaAttributeId MissileSkillBonus = (DogmaAttributeId)292;
+    public const DogmaAttributeId DoomsdaySkillBonus = (DogmaAttributeId)66;
+    public const DogmaAttributeId ArcingTargetCount = (DogmaAttributeId)2104;
+    public const DogmaAttributeId ArcingTargetRange = (DogmaAttributeId)2105;
+    public const DogmaAttributeId ArcingDamageRetained = (DogmaAttributeId)2106;
 
     public static bool UsesElectronicSystems(int group) => group is EcmGroup or WebifierGroup or WarpDisruptorGroup;
 
@@ -124,7 +136,57 @@ public static class StructureWeaponRules
         return roll < chance ? module.Power : null;
     }
 
-    public static bool MissileLauncher(int group) => group is AnticapitalLauncherGroup or MultiroleLauncherGroup;
+    public static bool MissileLauncher(int group) =>
+        group is AnticapitalLauncherGroup or MultiroleLauncherGroup or GuidedBombLauncherGroup or FestivalLauncherGroup;
+
+    public static AreaWeaponProfile ArcingVorton(
+        long item,
+        int type,
+        IReadOnlyDictionary<DogmaAttributeId, double> attributes,
+        double cycle
+    )
+    {
+        double Read(DogmaAttributeId attribute) => attributes.GetValueOrDefault(attribute);
+        DamageVector damage = new(
+            Read(DogmaAttributeId.EmDamage),
+            Read(DogmaAttributeId.ExplosiveDamage),
+            Read(DogmaAttributeId.KineticDamage),
+            Read(DogmaAttributeId.ThermalDamage)
+        );
+        int targets = checked((int)Read(ArcingTargetCount));
+        double arc = Read(ArcingTargetRange);
+        double retained = Read(ArcingDamageRetained);
+        double capacitor = Read(DogmaAttributeId.CapacitorNeed);
+        double delay = Read(DogmaAttributeId.DamageDelayDuration);
+        if (
+            !damage.IsValid
+            || damage.Total <= 0
+            || targets <= 0
+            || !double.IsFinite(retained)
+            || retained is < 0 or > 1
+            || new[] { cycle, capacitor, delay, arc }.Any(value => !double.IsFinite(value) || value <= 0)
+        )
+        {
+            throw new InvalidDataException("Invalid Standup Arcing Vorton Projector profile.");
+        }
+        return new(
+            item,
+            type,
+            AreaWeaponKind.StructureDoomsday,
+            DogmaEffect.StructureArcingVorton,
+            cycle,
+            capacitor,
+            0,
+            0,
+            0,
+            delay,
+            0,
+            0,
+            0,
+            new(),
+            Arcing: new(damage, targets, arc, retained)
+        );
+    }
 
     public static double DamageMultiplier(int level, double bonusPercent)
     {

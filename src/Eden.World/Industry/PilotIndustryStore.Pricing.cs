@@ -16,7 +16,7 @@ internal sealed partial class PilotIndustryStore
     private static decimal FacilityTax(WorldAction world, IndustryStation station, long pilot, StructureService service) =>
         station.StructureServices is null
             ? EconomicRules.NpcFacilityTax
-            : UpwellIndustryFees.Rate(world, station.OwnerId, pilot, service)
+            : UpwellIndustryFees.Rate(world, PilotStructureStore.Require(world, station.Id), pilot, service)
                 ?? throw new InvalidDataException("Your access lists do not allow this industry activity at the facility.");
 
     private static long? PayCharge(

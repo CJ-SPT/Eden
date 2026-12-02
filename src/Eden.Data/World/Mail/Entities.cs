@@ -52,6 +52,14 @@ public sealed class SavedInboxNotification
                 Type == InboxNotificationType.StructureItemsDelivered
                     ? JsonSerializer.Deserialize<StructureDeliveryContent>(Message)
                     : null,
+            StructureOwnershipTransfer =
+                Type == InboxNotificationType.StructureOwnershipTransferred
+                    ? JsonSerializer.Deserialize<StructureOwnershipTransferContent>(Message)
+                    : null,
+            StructureReinforcement =
+                Type == InboxNotificationType.StructureReinforcementChanged
+                    ? JsonSerializer.Deserialize<StructureReinforcementNotice>(Message)
+                    : null,
             OrbitalCombat = Type is InboxNotificationType.OrbitalAttacked or InboxNotificationType.OrbitalReinforced
                 ? JsonSerializer.Deserialize<OrbitalCombatNotificationContent>(Message)
                 : null,

@@ -337,7 +337,7 @@ internal sealed class PilotJumpBridgeStore(WorldDatabase database, SqliteWorld s
         world.Pilots.Find(pilotId) is { } pilot
         && world.Set<SavedAllianceMember>().Find(pilot.CorporationId) is { } membership
         && world.Set<SavedSovereigntyClaim>().Find(source.Structure.SystemId)?.AllianceId == membership.AllianceId
-        && PilotStructureStore.ServiceAccess(world, catalog, source.Structure, pilotId);
+        && PilotStructureStore.ServiceAccess(world, catalog, source.Structure, pilotId, StructureSetting.JumpBridgeActivation);
 
     private static JumpBridgeEndpoint Endpoint(Bridge bridge) =>
         new(

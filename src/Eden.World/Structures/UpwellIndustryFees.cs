@@ -21,20 +21,50 @@ internal sealed class UpwellIndustryFees(WorldDatabase database) : IUpwellIndust
                     .ToArray()
         );
 
-    internal static decimal? Rate(WorldAction world, int corporationId, long pilotId, StructureService service)
+    public IReadOnlyDictionary<StructureService, decimal> Quotes(
+        long pilotId,
+        long structureId,
+        IReadOnlyList<StructureService> availableServices
+    )
+    {
+        var applicable = availableServices.Where(service => UpwellIndustryFeeRules.Kind(service) is not null).ToArray();
+        if (applicable.Length == 0)
+        {
+            return new Dictionary<StructureService, decimal>();
+        }
+        return WorldActionScope.Inspect(
+            database,
+            world =>
+                world.Set<SavedStructure>().Find(structureId) is { } structure
+                    ? applicable
+                        .Select(service => (Service: service, Rate: Rate(world, structure, pilotId, service)))
+                        .Where(quote => quote.Rate.HasValue)
+                        .ToDictionary(quote => quote.Service, quote => quote.Rate!.Value)
+                    : new Dictionary<StructureService, decimal>()
+        );
+    }
+
+    internal static decimal? Rate(WorldAction world, SavedStructure structure, long pilotId, StructureService service)
     {
         if (UpwellIndustryFeeRules.Kind(service) is not { } kind)
         {
             return null;
         }
-        var rows = Fees(world, corporationId).Where(row => row.Kind == kind).ToArray();
+        if (StructureAccessProfileStore.ForStructure(world, structure) != structure.CorporationId)
+        {
+            return Fraction(StructureAccessProfileStore.Price(world, structure, pilotId, (StructureSetting)kind));
+        }
+        var rows = Fees(world, structure.CorporationId).Where(row => row.Kind == kind).ToArray();
         if (rows.Length == 0)
         {
             return kind == UpwellIndustryFeeKind.Reprocessing ? 0 : EconomicRules.NpcFacilityTax;
         }
         long? scaled = StructureProfileFees.Cost(world, pilotId, rows.Select(row => (row.GroupId, row.BasisPoints)));
-        return scaled / (decimal)(MarketDefinitions.CentsPerIsk * UpwellIndustryFeeRules.BasisPointsPerPercent * 100);
+        return Fraction(scaled);
     }
+
+    private static decimal? Fraction(long? scaled) =>
+        scaled / (decimal)(MarketDefinitions.CentsPerIsk * UpwellIndustryFeeRules.BasisPointsPerPercent * 100);
 
     internal static void Save(WorldAction world, int corporationId, IReadOnlyList<UpwellIndustryFee> fees)
     {

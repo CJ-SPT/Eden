@@ -218,7 +218,7 @@ internal sealed partial class CapsuleerIndustry
         int formula = batch.Formula.TypeId;
         if (
             EconomicStore.Enabled(world) && EconomicStore.AdjustedPrice(world, formula) <= 0
-            || UpwellIndustryFees.Rate(world, structure.CorporationId, pilot.PilotId, batch.Recipe.Service) is not decimal tax
+            || UpwellIndustryFees.Rate(world, structure, pilot.PilotId, batch.Recipe.Service) is not decimal tax
         )
         {
             return false;

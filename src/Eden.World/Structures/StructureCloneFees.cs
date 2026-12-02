@@ -75,6 +75,10 @@ internal static class StructureCloneFees
 
     internal static long? Cost(WorldAction world, SavedStructure structure, long pilotId)
     {
+        if (StructureAccessProfileStore.ForStructure(world, structure) != structure.CorporationId)
+        {
+            return StructureAccessProfileStore.Price(world, structure, pilotId, StructureSetting.CloneBayTax);
+        }
         var fees = Fees(world, structure.CorporationId);
         if (fees.Length == 0)
         {

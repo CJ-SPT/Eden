@@ -4,6 +4,7 @@ using Eden.Data.World.Inventory;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Flight;
+using Eden.Gameplay.Inventory;
 using Eden.World.Catalog;
 using Eden.World.Combat.Npcs;
 using Eden.World.Drones;
@@ -28,34 +29,34 @@ internal sealed partial class AreaWeaponStore
                 .AsEnumerable()
                 .Select(row => (Row: row, Flight: row.Flight()))
                 .Where(pair =>
-                    !pair.Flight.Active
-                    && pair.Flight.Module.Field is { } field
-                    && now < AreaWeaponRules.Deadline(pair.Flight.StartedAt, pair.Flight.Module.Delay + field.DamageDuration)
+                    pair.Flight.Module.Kind == AreaWeaponKind.StructureProjector
+                        && now
+                            < AreaWeaponRules.Deadline(pair.Flight.StartedAt, pair.Flight.Module.Delay + pair.Flight.Module.EffectDuration)
+                    || !pair.Flight.Active
+                        && pair.Flight.Module.Field is { } field
+                        && now < AreaWeaponRules.Deadline(pair.Flight.StartedAt, pair.Flight.Module.Delay + field.DamageDuration)
                 )
                 .Select(pair =>
                 {
                     var (row, flight) = pair;
+                    if (flight.Module.Kind == AreaWeaponKind.StructureProjector)
+                    {
+                        return new DoomsdayFieldContact(
+                            row.Id,
+                            Beacon(row, flight),
+                            flight.Origin,
+                            row.SourceShipId,
+                            row.ModuleId,
+                            flight.Module.TypeId,
+                            flight.StartedAt,
+                            AreaWeaponRules.Deadline(flight.StartedAt, flight.Module.Delay + flight.Module.EffectDuration),
+                            BeaconOnly: true
+                        );
+                    }
                     var field = flight.Module.Field!;
                     long active = AreaWeaponRules.Deadline(flight.StartedAt, flight.Module.Delay);
                     long end = AreaWeaponRules.Deadline(active, field.DamageDuration);
-                    StaticSpaceObject? beacon = null;
-                    if (field.Shape == DoomsdayFieldShape.Cylinder)
-                    {
-                        var type = catalog.RequireItem(DoomsdayFieldRules.BeaconType);
-                        beacon = new StaticSpaceObject(
-                            row.Id,
-                            type.Id,
-                            type.GroupId,
-                            type.CategoryId,
-                            checked((int)row.PilotId),
-                            flight.Point,
-                            (float)(type.Radius ?? 250)
-                        )
-                        {
-                            Solid = false,
-                            Name = type.Name,
-                        };
-                    }
+                    var beacon = field.Shape == DoomsdayFieldShape.Cylinder ? Beacon(row, flight) : null;
                     var first = beacon is null ? flight.Point - flight.Origin : null;
                     var second = flight.EndPoint is { } point ? point - flight.Origin : first;
                     long visualAt = field.Shape == DoomsdayFieldShape.Sweep ? active : flight.StartedAt;
@@ -75,6 +76,21 @@ internal sealed partial class AreaWeaponStore
                 })
                 .ToArray()
         );
+
+        StaticSpaceObject Beacon(SavedAreaWeapon row, AreaWeaponFlight flight)
+        {
+            var type = catalog.RequireItem(DoomsdayFieldRules.BeaconType);
+            bool interdiction = flight.Module is { Kind: AreaWeaponKind.StructureProjector, Effect: DogmaEffect.ProjectorBubble };
+            long starts = AreaWeaponRules.Deadline(flight.StartedAt, flight.Module.Delay);
+            return new(row.Id, type.Id, type.GroupId, type.CategoryId, checked((int)row.PilotId), flight.Point, (float)(type.Radius ?? 250))
+            {
+                Solid = false,
+                Name = type.Name,
+                InterdictionRadius = interdiction ? flight.Module.Radius : null,
+                InterdictionStartedAt = interdiction ? starts : null,
+                InterdictionExpiresAt = interdiction ? AreaWeaponRules.Deadline(starts, flight.Module.EffectDuration) : null,
+            };
+        }
     }
 
     private void NeutralizeNearDoomsday(

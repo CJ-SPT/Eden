@@ -11,6 +11,11 @@
     "server/src/services/structure/structureServiceModules.js": "fa3b71de0f25c5c746b171b6b5773098e8dd44166d9b6389de44eee57758eeea",
     "server/src/services/structure/structureHangarViewState.js": "bd561fc881245f81dc2991b5eb5573983474f28b9bf917cf25b0cda153f12777",
     "server/src/services/structure/structureProfilesService.js": "59c021a1c2da614763c9c3c580cd8e56c1682d5445462a1d73cea4fb5940241e",
+    "server/src/services/structure/structureProfilesState.js": "7ab3a4531ee0c5ba1e089b6c9ca94b67dab5bb2ac3c54947c9b504557162a328",
+    "server/src/services/structure/structureService.js": "91dfcc769d7109c550a7632e3f562bb92a8d24c224339c0c1aba771ac5f602dd",
+    "server/src/services/structure/structureAssetSafetyState.js": "349e08bc458e56d9991cc3f7ae168f632ec2f232610a4f62d75f0d31fc993cdb",
+    "server/src/services/structure/structureState.js": "e12d487e9e2e0e5486ce03a60b1178eaadc5a74c0be39813b026f16206376c1c",
+    "server/src/services/structure/structureVulnerabilityService.js": "0d8ac14765e18d30b1638e09561d6f8ad86fca0b8d98e6268fc575520a0e283b",
     "server/src/services/_shared/guestLists.js": "54b70eb92e74331f7dd945f5a7ea48f374baa48e941f631d02cdd883f64a7984"
   },
   "use": "Read-only behavior and wire reference. No evejs source or content files are distributed by this change."

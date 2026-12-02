@@ -2,12 +2,23 @@ namespace Eden.Gameplay.Flight;
 
 public static class CelestialWarpPoint
 {
+    // Build 3662168 ballpark.GetWarpinPoints. Belts and wrecks have no fixed celestial warp-in point.
+    private const int CelestialCategory = 2;
+    private const int AsteroidBeltGroup = 9;
+    private const int WreckGroup = 186;
+    private const double MinimumFixedWarpInRadius = 90_000;
+
+    public static bool HasFixedWarpInPoint(StaticSpaceObject body) =>
+        body.CategoryId == CelestialCategory
+        && body.GroupId is not (AsteroidBeltGroup or WreckGroup)
+        && body.Radius >= MinimumFixedWarpInRadius;
+
     // EVE's published warp-in formulas use system coordinates and radii in metres.
     public static SpacePosition Resolve(StaticSpaceObject body, SpacePosition origin)
     {
         var center = body.Position;
         double radius = body.Radius;
-        if (body.CategoryId == 2 && body.GroupId == 7 && radius > 0)
+        if (body.CategoryId == CelestialCategory && body.GroupId == 7 && radius > 0)
         {
             double jitter = (PlanetRandom((uint)body.Id) - 1) / 3;
             double longitude = Math.Atan2(center.Z * Math.Sign(center.X), Math.Abs(center.X)) + jitter;
@@ -16,11 +27,11 @@ public static class CelestialWarpPoint
             return center
                 + new SpacePosition(distance * Math.Sin(longitude), radius * Math.Sin(jitter) / 2, -distance * Math.Cos(longitude));
         }
-        if (body.CategoryId == 2 && body.GroupId == 6)
+        if (body.CategoryId == CelestialCategory && body.GroupId == 6)
         {
             return center + new SpacePosition((radius + 100_000) * Math.Cos(radius), 0.2 * radius, -(radius + 100_000) * Math.Sin(radius));
         }
-        if (body.CategoryId == 2 && body.GroupId != 186 && radius >= 90_000)
+        if (body.CategoryId == CelestialCategory && body.GroupId != WreckGroup && radius >= MinimumFixedWarpInRadius)
         {
             return center
                 + new SpacePosition((radius + 5_000_000) * Math.Cos(radius), 1.3 * radius - 7500, -(radius + 5_000_000) * Math.Sin(radius));

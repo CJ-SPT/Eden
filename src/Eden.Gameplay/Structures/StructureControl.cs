@@ -14,5 +14,6 @@ public interface IPilotStructureControl
 {
     IStructureControlLease Acquire(long structureId, long pilotId, long sessionId);
     long? Pilot(long structureId);
+    bool IsActive(StructureControlToken token);
     StructureSnapshot Require(StructureControlToken token);
 }

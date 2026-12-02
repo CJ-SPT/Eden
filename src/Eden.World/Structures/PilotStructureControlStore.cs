@@ -69,6 +69,9 @@ internal sealed class PilotStructureControlStore(
         }
         return structures.AuthorizeControl(token.PilotId, token.StructureId);
     }
+
+    public bool IsActive(StructureControlToken token) =>
+        LiveWorld.Find(database.Path)?.StructureControllers.GetValueOrDefault(token.StructureId)?.Token == token;
 }
 
 internal sealed class ResidentStructureControl(

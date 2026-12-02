@@ -19,6 +19,11 @@ public sealed record UpwellIndustryFee(UpwellIndustryFeeKind Kind, long GroupId,
 public interface IUpwellIndustryFees
 {
     IReadOnlyList<UpwellIndustryFee> Read(long pilotId, long profileId);
+    IReadOnlyDictionary<StructureService, decimal> Quotes(
+        long pilotId,
+        long structureId,
+        IReadOnlyList<StructureService> availableServices
+    );
 }
 
 public static class UpwellIndustryFeeRules

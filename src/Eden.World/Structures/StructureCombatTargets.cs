@@ -77,18 +77,17 @@ internal static class StructureCombatTargets
             pilot is not null
             && context.Security >= StructureRules.HighSecurityBoundary
             && CorporationWarStore.HasActiveWar(world, pilot.CorporationId, structure.CorporationId, now);
-        StructureCombatRules.CheckAttack(context.Structure, context.Security, battle, retaliation, warTarget);
+        StructureCombatRules.CheckAttack(context.Structure, context.Security, battle, now, retaliation, warTarget);
     }
 
     internal static bool Available(WorldAction world, CatalogDbContext catalog, SavedStructure structure, long now) =>
-        StructureCombatRules.Vulnerable(
-            StructureCombatRules
-                .Advance(
-                    StructureBattlePersistence.Context(world, catalog, structure, now),
-                    StructureBattlePersistence.Read(world, catalog, structure),
-                    now
-                )
-                .State
+        StructureCombatRules.VulnerableAt(
+            StructureCombatRules.Advance(
+                StructureBattlePersistence.Context(world, catalog, structure, now),
+                StructureBattlePersistence.Read(world, catalog, structure),
+                now
+            ),
+            now
         );
 
     internal static bool Available(WorldAction world, CatalogDbContext catalog, StructureCombatTarget target, long now) =>
