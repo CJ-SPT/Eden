@@ -23,8 +23,9 @@ Subsequent updates revise the scores for
 [Star Map, bookmarks, and Agency](#star-map-bookmarks-and-agency-update-december-1-2026),
 [combat, ship loss, and Crimewatch](#combat-ship-loss-and-crimewatch-update),
 [Fitting and Dogma](#fitting-and-dogma-update-december-1-2026),
-[Capitals and fighters](#capitals-and-fighters-update-december-1-2026), and
-[Abyssal Deadspace](#abyssal-deadspace-update-december-2-2026). The measured inventories and other scores refer
+[Capitals and fighters](#capitals-and-fighters-update-december-1-2026),
+[Abyssal Deadspace](#abyssal-deadspace-update-december-2-2026), and
+[Mining, compression, and salvage](#mining-compression-and-salvage-update-december-2-2026). The measured inventories and other scores refer
 to the original audit revision.
 
 ## Pilot, ship, and combat
@@ -51,7 +52,7 @@ to the original audit revision.
 | Abyssal Deadspace | **100%** | All **35** PvE filaments, **20** seeded encounter families, solo and cooperative pockets, optional extraction loot, renewable survey-database buyers, **441** published mutation programs, and rotating solo, team, and free-for-all Proving Grounds with persistent results and rewards. | Eden-hosted scope complete. [Validation and scope](#abyssal-deadspace-update-december-2-2026) · [Abyssal Deadspace](protocol/abyssal.md#seeded-rooms-acquisition-and-proving-grounds) |
 | Sansha Incursions | **85%** | **15** site identities, rotating high-, low-, and nullsec focuses, objectives and gates, damage and logistics participation, ISK and banked LP, mothership rewards, an LP journal, and roaming Sansha. | Authored rooms, waves, loot and balance approximate retail. Some specialist weapon effects have narrower coverage. [Incursion campaigns](protocol/incursions.md#security-campaigns-and-system-effects) |
 | Empire Faction Warfare | **80%** | Both warzones, pilot and organization enlistment, frontline state, complexes, battlefields, Advantage, hub conquest, militia missions, rank and LP, bot patrols, and travel through the four empire shipcasters. | Limited mission and encounter variants, construction and combat damage for shipcaster beacons, and parts of reward and upgrade parity. Pirate Insurgency reads expose a zero-progress baseline. [Faction Warfare](protocol/faction-warfare.md) · [Compatibility records](protocol/compatibility.md) |
-| Mining, compression, and salvage | **80%** | Ore, ice, gas, Mercoxit, crystals and residue, renewable deposits and mining ledgers, mining drones and Excavators, moon extraction, refinery and Rorqual compression, tractors, and module and drone salvage. | Selective resource distributions, some fleet compression paths outside the Rorqual, Metenox harvesting, and the Bulwark reserve lifecycle. [Mining and economy](feature-notes.md#mining-industry-and-economy) · [Structures](protocol/structures.md) |
+| Mining, compression, and salvage | **100%** | Renewable ore, ice and gas sites, Mercoxit, crystals and residue, mining drones and Excavators, ledgers, refinery and fleet compression, manual and automatic moon harvesting, Bulwark reserves, tractors, and module and drone salvage. | Eden-hosted scope complete. [Scope and validation](#mining-compression-and-salvage-update-december-2-2026) · [Mining and economy](feature-notes.md#mining-industry-and-economy) |
 | Industry and reprocessing | **80%** | Manufacturing, ME and TE research, copying, invention including ancient relics, reactions, reprocessing, remote personal jobs, and supercapital construction at qualifying Sotiyos. | Native corporation job management, complete input supply chains, and broader facility, rig and cost-index behavior. [Industry dispatch](../src/Eden.Protocol/Industry/IndustryHandler.cs) · [Production catalog](production-catalog.json) |
 | Planetary industry | **75%** | Persistent colonies, surveying, extraction, routing, processing across **68 schematics**, launches, Interbus customs transfers, and configurable tax. | Player-owned customs offices and their combat and tax policies, colony templates, and richer resource geography and depletion. [Planetary industry](protocol/planetary.md) · [CCP customs office scope](https://support.eveonline.com/hc/en-us/articles/203269921-Customs-Offices) |
 
@@ -362,8 +363,9 @@ Not performed; agent client testing is disabled.
 
 The score covers the Eden-hosted discovery, map and bookmark workflows for build **3662168**. The hosted encounter
 profiles use Eden-authored combat and mining objectives. Broader Homefront and Pochven encounters, pirate FOBs
-and campaign dashboard markers, Bulwark reserve generation, and ESS and Dynamic Bounty gameplay remain open in
-the corresponding gameplay categories. The custom Agency feed has no active custom content.
+and campaign dashboard markers, and ESS and Dynamic Bounty gameplay remain open in the corresponding gameplay categories.
+The mining update adds [Bulwark reserve generation](protocol/agency.md#bulwark-mining-reserves). The custom Agency feed
+has no active custom content.
 
 ### Automated validation
 
@@ -641,3 +643,58 @@ Not performed; agent client testing is disabled.
 
 - Run a cooperative Abyssal pocket and verify scene transitions, cache and extraction wreck presentation, and reconnect.
 - Enter a Proving Grounds match from two native clients and verify queue, timer, gate, and leaderboard presentation.
+
+## Mining, compression, and salvage update, December 2, 2026
+
+This update uses client build **3662168** and Eden baseline `29067f26`. The score covers the documented Eden-hosted mining,
+compression, and salvage workflows. It closes the four gaps recorded in the November 30 audit.
+
+- **Resource geography.** The catalog supplies 54 public ore, 17 ice and 74 gas layouts across known space, Pochven and
+  wormholes. Ore, ice and gas share persistent discovery, depletion and replacement. Nullsec gas sites include hazardous
+  clouds and defenders. Wormhole ore and shattered ice use the resident Sleeper encounter lifecycle.
+  [Mining site distribution](protocol/industry.md#mining-site-distribution) · [Gas defenders](protocol/industry.md#known-space-gas-defenders)
+- **Fleet compression.** All seven pinned Porpoise and Orca compressors join the five Rorqual modules. A paid core,
+  an active compatible compressor and current fleet and range eligibility govern compression. Active cycles retain their
+  deadlines across restart. [Porpoise and Orca fleet compression](protocol/capital-logistics.md#porpoise-and-orca-fleet-compression)
+- **Metenox.** Native deployment, boarding, onlining, deposit and withdrawal cover the automatic moon harvesting workflow.
+  Each funded hour commits fuel blocks, Magmatic Gas, output and the next deadline together. Access, cargo capacity,
+  reinforcement and starvation govern the material bay and drill. [Metenox moon harvesting](protocol/metenox.md)
+- **Bulwark reserves.** All eight pinned layouts rotate across 40 systems. The map reports active or available reserves and
+  resumes their replacement deadlines after a checkpoint. The scanner and Agency share the active anomaly IDs.
+  [Bulwark mining reserves](protocol/agency.md#bulwark-mining-reserves)
+
+Eden sets the hosted rotation cadence and calibrated gas blast chance and uses faction patrols where the pinned catalog
+only supplies NPC grouping IDs. Starter gated layouts, phased fields, rare escalations and campaign-wide scoring belong
+to separate encounter and campaign workflows.
+
+### Automated validation
+
+The focused resource distribution methods passed **9** cases in **14.76 seconds** after a **19.38-second** build.
+The Bulwark test passed in **7.54 seconds**, and the nullsec gas defender case passed in **14.73 seconds**. The subcapital
+compression matrix passed **7** cases in **19.25 seconds**, and the compressor restart case passed in **15.32 seconds**.
+The Metenox and adjacent structure filter passed **23** cases in **34.59 seconds**. The final native boarding case passed
+separately in **10 seconds**.
+
+The final solution build passed in **1.26 seconds** with zero warnings or errors. The focused run passed **210 of 210**
+cases in **146.92 seconds**. The catalog and formatting policy suites passed **9** checks each. The focused run used
+the following `FullyQualifiedName~` selectors joined by OR.
+
+| Area | Selectors |
+| --- | --- |
+| Resource distribution and discovery | `AsteroidFieldTests`, `IceMiningTests`, `GasMiningTests`, `GasNebulaGuardTests`, `MiningPollutionTests`, `ResourceRenewalTests`, `AgencyTests`, `AgencyOreTests`, `SleeperGuardedSiteTests`, `WormholeTravelTests`, `SovereigntySiteUpgradeTests`, `AutoMiningOrePickerListsSpawnableGradesAndTargetsTheSavedType` |
+| Compression and moon extraction | `MetenoxTests`, `Structures.StructureTests`, `StructureCompressionTests`, `MoonExtractionTests`, `IndustrialCommandShipsAdvertiseAndCompressTheirCatalogResources`, `CompactCoreDeadlineExpiresItsCompressorAcrossRestartWithoutRevival`, `RorqualAdvertisesPaidFleetCompressionAndRejectsAtTheExactDeadline`, `RorqualPaysForIndustrialCoreAndImprovesExcavatorYield` |
+| Tractors and salvage | `InformationTests.SuccessfulSalvage`, `InformationTests.TractorRejectsOthersWrecks`, `InformationBoundaryTests.FullCargoRejectsSalvage`, `InformationBoundaryTests.ForeignWreckSalvage`, `UtilityDroneIntegrationTests.Salvage`, `UtilityDroneIntegrationTests.AutomaticSalvage` |
+
+Repository formatting passed across **3,660** files, and all **28** changed local documentation links and anchors resolved.
+The mining and wormhole exports reproduced byte for byte. A read-only catalog check matched the eight Bulwark layouts,
+the 40 system anchors and their 3,600-second entry timers. [Mining exporter](../tools/Export-MiningCatalog.py) ·
+[Wormhole exporter](../tools/Export-WormholeCatalog.py)
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+- Find a Bulwark reserve on the native map, warp to it from the scanner, and reprocess some of its ore.
+- Board and fuel a Metenox, then withdraw moon materials from the native output bay.

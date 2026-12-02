@@ -26,7 +26,11 @@ internal static class StructureEquipmentCatalog
     {
         var type = catalog.RequireItem(typeId);
         var native = catalog.Read(CatalogData.Client.Types, (long)typeId);
-        if (type.CategoryId != StructureRules.ServiceCategoryId || native?.Published != 1)
+        if (
+            type.CategoryId != StructureRules.ServiceCategoryId
+            || native is null
+            || native.Published != 1 && typeId != MetenoxRules.DrillType
+        )
         {
             throw new InvalidDataException("Choose published Upwell structure equipment.");
         }

@@ -167,34 +167,66 @@ internal sealed class MiningPollutionStore(
                 continue;
             }
             cloud.NextPulseAt = MiningPollutionRules.NextPulse(cloud.StartedAt, profile.Interval, now);
-            Pulse(world, catalog, cloud, profile, now);
+            Pulse(
+                world,
+                catalog,
+                cloud.SystemId,
+                cloud.Id,
+                MiningPollutionRules.TypeId,
+                Center(cloud),
+                profile.Radius,
+                profile.Damage,
+                now
+            );
         }
         world.Commit();
     }
 
-    private void Pulse(
+    internal bool Blast(WorldAction world, CatalogDbContext catalog, WorldAsteroid cloud, DamageVector damage, long ship, long now) =>
+        Pulse(
+            world,
+            catalog,
+            cloud.SystemId,
+            cloud.Id,
+            cloud.TypeId,
+            new(cloud.X, cloud.Y, cloud.Z),
+            cloud.Radius + MiningSiteRules.GasBlastRange,
+            damage,
+            now,
+            ship
+        );
+
+    private bool Pulse(
         WorldAction world,
         CatalogDbContext catalog,
-        SavedMiningPollutionCloud cloud,
-        MiningPollutionProfile profile,
-        long now
+        int system,
+        long sourceId,
+        int sourceType,
+        SpacePosition center,
+        double radius,
+        DamageVector damage,
+        long now,
+        long harvestingShip = 0
     )
     {
-        var center = Center(cloud);
-        int system = cloud.SystemId;
-        var nearby = presence
-            .NearbyShips(system, center)
+        IEnumerable<long> ships = presence.NearbyShips(system, center);
+        if (harvestingShip != 0)
+        {
+            ships = ships.Append(harvestingShip);
+        }
+        var nearby = ships
             .Concat(
                 world
                     .Filter<FlightPosition>(row => row.SystemId == system)
                     .AsEnumerable()
-                    .Where(row => MiningPollutionRules.Contains(center, profile.Radius, new(row.X, row.Y, row.Z)))
+                    .Where(row => MiningPollutionRules.Contains(center, radius, new(row.X, row.Y, row.Z)))
                     .Select(row => row.ShipId)
             )
             .Distinct()
             .Order()
             .ToArray();
-        var source = new CombatParty(cloud.Id, null, 0, null, MiningPollutionRules.TypeId, MiningPollutionRules.TypeId, null, 0);
+        var source = new CombatParty(sourceId, null, 0, null, sourceType, sourceType, null, 0);
+        bool harvesterDestroyed = false;
         foreach (long ship in nearby)
         {
             var pilot = world.Filter<Pilot>(row => row.ActiveShipId == ship).SingleOrDefault();
@@ -218,29 +250,32 @@ internal sealed class MiningPollutionStore(
             {
                 continue;
             }
-            var position = presence.FindArea(system, ship)?.Position ?? (logoff is null ? null : new(saved.X, saved.Y, saved.Z));
-            if (position is null || !MiningPollutionRules.Contains(center, profile.Radius, position))
+            var position =
+                presence.FindArea(system, ship)?.Position
+                ?? (logoff is not null || ship == harvestingShip ? new(saved.X, saved.Y, saved.Z) : null);
+            if (position is null || !MiningPollutionRules.Contains(center, radius, position))
             {
                 continue;
             }
             var defense = ShipHealth.DefenseFrom(PilotFittingStore.ShipAttributes(world, catalog, pilot));
-            var result = PilotHealthStore.Apply(world, ship, defense, profile.Damage, now);
+            var result = PilotHealthStore.Apply(world, ship, defense, damage, now);
             PilotInteractionHistoryStore.Damage(world, ship, source, result.Applied);
             var loss = result.Remaining.Destroyed ? losses.Apply(world, catalog, pilot, ship, system, saved, now, source) : null;
             if (loss is not null)
             {
                 world.SaveChanges();
+                harvesterDestroyed |= ship == harvestingShip;
             }
             var replacement = loss is null ? null : lookup.FindPilot(world, pilot.AccountId, pilot.Id);
             PilotDamage notification = new(
                 pilot.Id,
                 0,
-                cloud.Id,
+                sourceId,
                 new(ship, defense, result.Remaining),
-                profile.Damage,
+                damage,
                 result.Applied,
                 1,
-                MiningPollutionRules.TypeId,
+                sourceType,
                 false,
                 replacement,
                 loss?.Insurance
@@ -252,11 +287,12 @@ internal sealed class MiningPollutionStore(
         }
         foreach (var drone in world.Filter<WorldDrone>(drone => drone.SystemId == system).ToArray())
         {
-            if (MiningPollutionRules.Contains(center, profile.Radius, new(drone.X, drone.Y, drone.Z)))
+            if (MiningPollutionRules.Contains(center, radius, new(drone.X, drone.Y, drone.Z)))
             {
-                SmartbombStore.DamageDrone(world, drone, PilotDroneStore.Contact(world, catalog, drone), profile.Damage, now);
+                SmartbombStore.DamageDrone(world, drone, PilotDroneStore.Contact(world, catalog, drone), damage, now);
             }
         }
+        return harvesterDestroyed;
     }
 
     private static SpacePosition Center(SavedMiningPollutionCloud cloud) => new(cloud.X, cloud.Y, cloud.Z);

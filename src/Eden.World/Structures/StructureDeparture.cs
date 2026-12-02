@@ -149,9 +149,11 @@ internal static class StructureDeparture
             long? container = industrialLoot;
             foreach (var item in world.Filter<OwnedItem>(i => i.LocationId == structure.Id).OrderBy(i => i.Id).ToArray())
             {
-                bool builtin = item.TypeId == profile.BuiltinCoreTypeId || item.TypeId == profile.BuiltinModuleTypeId;
-                bool core = item.TypeId == profile.CoreTypeId;
-                bool lost = builtin || InventoryDefinitions.IsRigSlot(item.FlagId) || !core && !loot.Survives();
+                bool metenox = profile.Family == StructureFamily.MoonDrill;
+                bool core = item.TypeId == profile.CoreTypeId || metenox && item.TypeId == profile.BuiltinCoreTypeId;
+                bool builtin = item.TypeId == profile.BuiltinModuleTypeId || !metenox && item.TypeId == profile.BuiltinCoreTypeId;
+                bool salvage = metenox && item.FlagId == (int)InventoryFlag.MoonMaterialBay;
+                bool lost = builtin || InventoryDefinitions.IsRigSlot(item.FlagId) || !core && !salvage && !loot.Survives();
                 if (warReportItems is not null && !builtin)
                 {
                     warReportItems.Add(ReportItem(world, item, lost));

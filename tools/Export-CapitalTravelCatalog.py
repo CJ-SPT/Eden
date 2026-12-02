@@ -40,6 +40,8 @@ def export(source, destination):
                    23735, 23757, 23911, 23915, 24242, 24483,
                    *range(41515, 41532), 41548, 41549, 41550, 41551,
                    42522, 16272, 28352, 28583, 42890, 41030, 43681, 1230, 62516, 62453, 62632, 62633, 62634, 62635, 62636,
+                   28606, 42244, 58945, 58950, 62590, 62591, 62622, 62624, 62625, 62626, 62628, 62630, 62631,
+                   11396, 16264, 28433, 30370, 45492, 62399, 62454, 62586,
                    20280, 4292, 27951, 4294, 20444, 17686, 20701, 24569,
                    34122, 34124, 34126, 1531, 2016, 3456, 21610, 21611, 21603}
         pending.update(type_id for (type_id,) in catalog.execute(
@@ -78,7 +80,8 @@ def export(source, destination):
         for attribute in (359, 2401, 2426, 2433, 2610, 2620, 2621, 2622, 2623, 2624, 3319, 3320, 3321, 3322, 3324, 3325,
                           5682, 5728, 5732, 5734, 6182, 6183, 6350):
             keep('client/dogmaattributes', attribute)
-        keep('client/compressibletypes', 1230)
+        for compressible in (1230, 11396, 16264, 30370, 45492):
+            keep('client/compressibletypes', compressible)
         for buff in (3, 4, 5, 6, 8, 9, *range(39, 55), 55, 56, 57, 58, 59, 61):
             records['client/dbuffcollections', str(buff)] = read('client/dbuffcollections', json.dumps(str(buff)))
         for deployable in (33476, 35841, 57319, 59630):

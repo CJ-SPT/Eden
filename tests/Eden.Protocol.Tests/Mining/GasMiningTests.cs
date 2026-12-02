@@ -1,4 +1,5 @@
 using Eden.Data.World.Mining;
+using Eden.Gameplay.Combat;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
@@ -81,6 +82,52 @@ public sealed class GasMiningTests
             }
         );
         world.SaveChanges();
+    }
+
+    [Fact]
+    public async Task CytoserocinBlastAppliesOnceWithPaidFullCycleAndCheckpointsTogether()
+    {
+        const int CrystalNebula = 1415;
+        using Fixture f = Create();
+        long module = f.Fit(Scoop);
+        var profile = MiningSiteCatalog.Find(CrystalNebula)!;
+        var deposit = profile.Deposits[0];
+        CloudAtShip(f, type: deposit.TypeId);
+        int system = f.Db.Store.FindPilot(1000001)!.SystemId;
+        using (WorldDbContext world = new(f.Db.Path))
+        {
+            world.Add(
+                new SavedMiningSite
+                {
+                    Id = MiningSiteRules.FirstSiteId,
+                    SystemId = system,
+                    Family = MiningFamily.Gas,
+                    DungeonId = CrystalNebula,
+                    ExpiresAt = f.Clock.Now + MiningSiteRules.Lifetime,
+                }
+            );
+            world.Add(new SavedMiningDeposit { Id = Cloud, SiteId = MiningSiteRules.FirstSiteId });
+            world.SaveChanges();
+        }
+        var mining = f.Db.Services.GetRequiredService<IPilotMining>();
+        var health = f.Db.Services.GetRequiredService<IPilotHealth>();
+        var blast = Rolls with { GasBlast = 0 };
+        var before = health.Read(f.PilotId, f.Clock.Now);
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        mining.Begin(f.PilotId, module, Cloud, f.Clock.Now);
+        Assert.Equal(0, mining.Collect(f.PilotId, module, Cloud, new(.5, false, blast)).Extracted);
+        Assert.Equal(before.Remaining, health.Read(f.PilotId, f.Clock.Now).Remaining);
+        mining.Begin(f.PilotId, module, Cloud, f.Clock.Now);
+        var result = mining.Collect(f.PilotId, module, Cloud, new(1, true, blast));
+        Assert.Equal(1, result.Extracted);
+        Assert.False(result.ShipDestroyed);
+        var after = health.Read(f.PilotId, f.Clock.Now);
+        Assert.Equal(CombatDamage.Apply(before.Remaining, before.Defense, deposit.GasBlast!).Remaining, after.Remaining);
+        Assert.Throws<InvalidDataException>(() => mining.Collect(f.PilotId, module, Cloud, new(1, true, blast)));
+        Assert.Equal(after.Remaining, health.Read(f.PilotId, f.Clock.Now).Remaining);
+        await live.FlushAsync();
+        using WorldDbContext saved = new(f.Db.Path);
+        Assert.Equal(99, saved.Set<WorldAsteroid>().Find(Cloud)!.Quantity);
     }
 
     [Fact]
@@ -273,10 +320,7 @@ public sealed class GasMiningTests
         Assert.NotEqual(site.TargetId, replacement.TargetId);
         using WorldDbContext saved = new(f.Db.Path);
         Assert.DoesNotContain(saved.Set<WorldAsteroid>(), a => deposits.Contains(a.Id));
-        Assert.Equal(
-            16,
-            MiningSiteCatalog.Sites.Count(s => s.Family == MiningFamily.Gas && !s.LowSecurityOnly && s.WormholeClasses is null)
-        );
+        Assert.Equal(16, MiningSiteCatalog.Sites.Count(s => s.Family == MiningFamily.Gas && !s.LowSecurityOnly && s.Regions.Count > 0));
     }
 
     [Theory]

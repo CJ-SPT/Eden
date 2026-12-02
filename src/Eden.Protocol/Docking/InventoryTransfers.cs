@@ -35,7 +35,8 @@ internal sealed class InventoryTransfers(
     Eden.Gameplay.Structures.IPilotStructureAmmunition? structureAmmunition = null,
     IPilotShipSharing? sharing = null,
     IPilotMobileRefitting? mobileRefitting = null,
-    IIncursionCargo? incursionCargo = null
+    IIncursionCargo? incursionCargo = null,
+    Eden.Gameplay.Structures.IMetenoxHarvesting? metenox = null
 )
 {
     internal PilotCallResult Move(PilotCallContext context, string service, InventoryMoveRequest request, string? passwordBinding = null)
@@ -105,6 +106,21 @@ internal sealed class InventoryTransfers(
                 {
                     fittingOperations.NotifyOnlineChanges(context, containerChanges);
                     fittingOperations.NotifyShipAttributes(context, banksBefore);
+                }
+                return PilotCallResult.None;
+            }
+            if (
+                source >= Eden.Gameplay.Structures.StructureRules.FirstStructureId
+                && metenox?.CanRead(context.Pilot.PilotId, source) == true
+                && destination == context.Pilot.ShipId
+                && flag == (int)InventoryFlag.Cargo
+                && metenox.Materials(context.Pilot.PilotId, source).Any(i => ids.Contains(i.Id))
+            )
+            {
+                CargoContainerHandler.CheckpointDeployedAccess(context);
+                foreach (var change in metenox.Withdraw(context.Pilot.PilotId, source, ids, quantity).Changes)
+                {
+                    InventoryChangesWire.NotifyItemChange(context, change);
                 }
                 return PilotCallResult.None;
             }

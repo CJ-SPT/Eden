@@ -71,6 +71,7 @@ internal sealed class AgencyHandler(
             "GetOreAnomalyInstances" => new AnomalyDirectory(directory.Ore(now).Known),
             "GetOreAnomaliesCount" => new AgencyCounts(directory.Ore(now).Available),
             "GetOreAnomaliesCountInRange" => new AgencyCounts(directory.OreInRange(context.Pilot.SystemId, now)),
+            "GetBulwarkMiningSiteCounts" => new AgencyCounts(directory.Bulwark(now)),
             "GetDynamicResourceSettings" => new AgencyEssSettings(),
             "get_content_data" => BlueEmpty.List,
             // Preserve the native collection shape of dormant providers.

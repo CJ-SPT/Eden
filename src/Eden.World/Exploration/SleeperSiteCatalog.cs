@@ -4,6 +4,7 @@ using Eden.Data.Catalog.Exploration;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
+using Eden.Gameplay.Mining;
 using Eden.World.Catalog;
 
 namespace Eden.World.Exploration;
@@ -125,6 +126,10 @@ internal static class SleeperSiteCatalog
                         o.Type is { CategoryId: 2 or 25 }
                         && o.Source.ObjectID != dungeon.EntryObjectID
                         && o.Type.GroupId != InvisibleBeaconGroup
+                        && (
+                            report.WormholeKind != WormholeSiteKind.Mining
+                            || !MiningDefinitions.IsResource(o.Type.CategoryId, o.Type.GroupId)
+                        )
                     )
                     .Select(o =>
                         new StaticSpaceObject(
@@ -168,24 +173,22 @@ internal static class SleeperSiteCatalog
                         SpawnAnchors = anchors,
                         WormholeClass = report.WormholeClass,
                         WormholeKind = report.WormholeKind,
-                        ArrivalDelayMinimum =
-                            report.WormholeKind == WormholeSiteKind.Gas
-                                ? checked(
-                                    (int)(
-                                        entry.GuardCommand?.EntityMinRespawnDelay
-                                        ?? throw new InvalidDataException("Missing native gas defender minimum delay.")
-                                    )
+                        ArrivalDelayMinimum = report.WormholeKind is WormholeSiteKind.Gas or WormholeSiteKind.Mining
+                            ? checked(
+                                (int)(
+                                    entry.GuardCommand?.EntityMinRespawnDelay
+                                    ?? throw new InvalidDataException("Missing native gas defender minimum delay.")
                                 )
-                                : 0,
-                        ArrivalDelayMaximum =
-                            report.WormholeKind == WormholeSiteKind.Gas
-                                ? checked(
-                                    (int)(
-                                        entry.GuardCommand?.EntityMaxRespawnDelay
-                                        ?? throw new InvalidDataException("Missing native gas defender maximum delay.")
-                                    )
+                            )
+                            : 0,
+                        ArrivalDelayMaximum = report.WormholeKind is WormholeSiteKind.Gas or WormholeSiteKind.Mining
+                            ? checked(
+                                (int)(
+                                    entry.GuardCommand?.EntityMaxRespawnDelay
+                                    ?? throw new InvalidDataException("Missing native gas defender maximum delay.")
                                 )
-                                : 0,
+                            )
+                            : 0,
                     }
                 );
             }

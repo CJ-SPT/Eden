@@ -1797,6 +1797,82 @@ that observation identifies the original guard and does not establish acceptance
 Optional maintainer checks: After restarting with the update, buy a distant regional listing while docked and in space,
 then confirm its station in Personal Assets and collect it at the selling station.
 
+## Mining site distribution
+
+The build 3662168 catalog supplies **54 public ore**, **17 ice** and **74 gas** layouts. Ordinary ore
+uses separate high-, low- and null-security pools. Border sites use stargate neighbors and displayed
+security, A0 sites use the small blue star type, and Pochven sites use home systems and constellation
+links. Wormhole ore and Fullerite depend on class and the positive shattered-system roster.
+Ordinary ore and sovereignty ore have independent resident views and keep their original saved identities.
+
+Ice includes all four empire families across security bands, former empire systems in Pochven, and
+the Shattered Ice Field. The reproducible input includes 117 high-security, 106 low-security,
+596 nullsec and Pochven, and 100 shattered locations. Historical DOTLAN observations supply the nullsec
+composition, with the original empire quarter as the Pochven fallback. Observations in all 383 reachable
+DOTLAN region-list results were cross-checked against this ice roster. Ten ore and ice profiles use the
+shared resident Sleeper defender owner and their pinned warp-start delay. Gas includes the 41 nullsec
+Cytoserocin nebulae in their documented regions or constellations.
+
+The exporter reads pinned dungeon archetypes, room-local deposit positions and whole resource units.
+An eligible system has one ordinary site slot per family. Ore and gas retain a three-day lifetime and a
+ten-minute replacement cooldown. Empire, nullsec and former empire ice remains until depletion and
+returns six hours later. Shattered ice uses a finite lifetime with the same six-hour replacement cooldown.
+Replacement, harvesting and defender retirement commit together. Remote Agency ore counts reveal the
+availability of eligible systems without spawning their sites. The scanner publishes the local ore and
+ice anomalies and probe-resolved gas signatures under their native archetypes.
+
+On a full paid Cytoserocin cycle, a blast profile can damage nearby ships and drones through the same
+resistance, loss settlement and notifications as other environmental damage. The blast and harvested
+inventory settle together. Elemental damage values come from observed nebula behavior. Eden uses a 10%
+roll and a 15 km reach from the cloud surface as local calibration. The larger two Spacious Nebula
+clouds carry its reported hazardous variant. Thick, Vaporous, Small and Saintly lack a confirmed blast
+profile. The catalog does not provide Tranquility's global spawn rates, exact blast geometry or proc
+probabilities. Gated beginner mining layouts, phased fields and rare mining escalations remain separate
+encounter mechanics.
+
+[CCP Catalyst mining content](https://www.eveonline.com/news/view/catalyst-expansion-notes#Mining-Content) ·
+[CCP resource realignment](https://www.eveonline.com/news/view/resources-realigned) ·
+[UniWiki ore anomalies](https://wiki.eveuniversity.org/Asteroids_and_ore#Ore_anomalies) ·
+[UniWiki ice distribution](https://wiki.eveuniversity.org/Ice_harvesting#Ice_distribution) ·
+[DOTLAN systems](https://evemaps.dotlan.net/region) ·
+[UniWiki shattered system roster](https://wiki.eveuniversity.org/List_of_Shattered_Systems) ·
+[UniWiki wormhole sites](https://wiki.eveuniversity.org/Wormhole_sites) ·
+[UniWiki Pochven](https://wiki.eveuniversity.org/Pochven#Mining_sites_in_Pochven) ·
+[UniWiki Cytoserocin observations](https://wiki.eveuniversity.org/Gas_cloud_harvesting#Cytoserocin)
+
+EVE.js 261108.1 supplied the behavioral comparison for ice, ore and gas admission. Reviewed
+`iceSystemAuthority.js` SHA-256 prefix `9018F1373F6D6A5B`, `oreAnomalySecurityAuthority.js`
+`BCA5D8C8F6FD390A`, and `kspaceGasPlacementAuthority.js` `75914D7B6623D68F`. The archived DOTLAN
+ice roster SHA-256 prefix is `98A179602A4AFD2F`. Build 3662168
+`evedungeons/client/anomalyTracker.py` SHA-256 prefix `92028E6EA8F86B72` confirms the local dungeon
+archetype and the remote known-site versus count distinction. `tools/Export-MiningCatalog.py` reproduces
+the site and fixture data from a read-only pinned SQLite catalog.
+
+**Automated validation.** The exact border ore, ice catalog and paid gas blast cases passed. They exercise Agency
+discovery and identity, resource geometry, depletion, restart, and explosion timing and damage. The build and test
+details are recorded in the [feature audit](../feature-audit-3662168.md#mining-compression-and-salvage-update-december-2-2026).
+
+## Known-space gas defenders
+
+Twenty-three build-3662168 nebula layouts contain NPC entity anchors. Eden attaches their defenders to the saved gas
+site using the same encounter owner as guarded wormhole reservoirs. The catalog supplies positions, acquisition ranges
+and fixed sentry types. Crab Spider, Thick, Frosty, Snowy Owl, Moth and Arctic Fox use authored patrols assembled from
+the pinned NPC types. The other layouts use faction patrols placed at the pinned anchors because their client records
+give grouping IDs without the member tables.
+
+The initial patrol appears on arrival where the encounter calls for a warp-in defense. The first paid harvest at
+Frosty starts a fifteen-minute response deadline. Removing 500 units at Snowy Owl brings its patrol. Defenders and
+pending responses retire with the last cloud or the site's expiry. Their internal encounter is excluded from remote
+signature and combat site directories. The larger COSMOS layouts use their initial defense with Eden patrols;
+scripted reinforcement thresholds belong to the individual encounters.
+[Crab Spider](https://wiki.eveuniversity.org/Crab_Spider_Nebula) · [Thick](https://wiki.eveuniversity.org/Thick_Nebula) ·
+[Frosty](https://wiki.eveuniversity.org/Frosty_Nebula) · [Snowy Owl](https://wiki.eveuniversity.org/Snowy_Owl_Nebula) ·
+[Arctic Fox](https://wiki.eveuniversity.org/Arctic_Fox_Nebula)
+
+**Automated validation.** `GasNebulaGuardTests.CrabSpiderDefendersSpawnOnceOnArrivalAndRetireWithTheLastCloud` passed in
+14.73 seconds after a 13-second build. It verifies the reported transport and escort roster, once-only arrival,
+parent deadline, checkpoint reopen and last-cloud retirement.
+
 ## Ice harvesting and public ice fields (November 9, 2026)
 
 All **six static ice tools** in build 3662168 now fit and operate: Ice Harvester I/II/ORE

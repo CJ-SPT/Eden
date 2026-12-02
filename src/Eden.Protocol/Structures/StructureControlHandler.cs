@@ -85,17 +85,32 @@ internal sealed class StructureControlHandler(
                     context.Flight.Snapshot();
                     return PilotCallResult.None;
                 }
-                if (method == "BoardStructure")
+                if (method == "BoardStructure" && args is [long drillId] && drillId >= StructureRules.FirstStructureId)
                 {
-                    throw new InvalidDataException("Dock in the structure before taking control.");
+                    var flight = context.Flight;
+                    if (
+                        !flight.CanUseSelfModules
+                        || flight.InWarp
+                        || flight.PreparingWarp
+                        || flight.Cloaked
+                        || structures.Read(pilot, drillId)?.Profile.TypeId != MetenoxRules.StructureType
+                    )
+                    {
+                        throw new InvalidDataException("Board a nearby Metenox from a capsule outside warp and cloak.");
+                    }
+                    flight.Checkpoint();
+                    context.TakeStructureControl(controllers.Acquire(drillId, pilot, context.SessionId));
+                    flight.RefreshStructures(contacts.Contacts(context.Pilot.SystemId));
+                    flight.Snapshot();
+                    return PilotCallResult.None;
                 }
                 throw new InvalidDataException("Choose a valid structure control operation.");
             }
-            if (service != "dogmaIM" || !context.Pilot.InStructure)
+            if (service != "dogmaIM" || !context.Pilot.InStructure && context.ControlledStructureId is null)
             {
                 return PilotCallResult.Unsupported;
             }
-            long id = context.Pilot.DockedLocationId;
+            long id = context.ControlledStructureId ?? context.Pilot.DockedLocationId;
             if (method == "GetAllInfo" && !DogmaFittingBrain.IsRequested(pilot, args, keywords))
             {
                 return dogma.AllInfo(
@@ -184,11 +199,7 @@ internal sealed class StructureControlHandler(
         {
             return;
         }
-        if (
-            !context.Pilot.InStructure
-            || context.Pilot.DockedLocationId != structureId
-            || !structures.CanControl(context.Pilot.PilotId, structureId)
-        )
+        if (!structures.CanControl(context.Pilot.PilotId, structureId))
         {
             context.ReleaseStructureControl();
             return;

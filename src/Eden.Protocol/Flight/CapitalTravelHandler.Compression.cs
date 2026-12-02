@@ -1,6 +1,5 @@
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
-using Eden.Gameplay.Drones;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Protocol.Docking;
@@ -43,7 +42,7 @@ internal sealed partial class CapitalTravelHandler
                 || flight.MicroJumpSpooling
             )
             {
-                return new PilotCallResult.Failure("Activate a fitted compressor on your own Rorqual outside warp.");
+                return new PilotCallResult.Failure("Activate a fitted compressor on your own industrial command ship outside warp.");
             }
             flight.Checkpoint();
             var result = compression.Activate(pilot.PilotId, pilot.ShipId, module);
@@ -102,8 +101,9 @@ internal sealed partial class CapitalTravelHandler
             _compressors = [];
             return;
         }
-        IReadOnlyList<ShipCompressorCycle> current =
-            context.Pilot.ShipTypeId == UtilityDroneRules.Rorqual ? travel.Compressors(context.Pilot.ShipId) : [];
+        IReadOnlyList<ShipCompressorCycle> current = ShipCompressionRules.SupportsHull(context.Pilot.ShipTypeId)
+            ? travel.Compressors(context.Pilot.ShipId)
+            : [];
         foreach (var ended in _compressors.Except(current))
         {
             context.NotificationsBeforeFlight.Add(new ShipEffectChanged(Effect(ended), Now, false, false, Now));

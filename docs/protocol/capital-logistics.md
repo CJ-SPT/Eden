@@ -471,6 +471,45 @@ passed in 66.69 seconds with `CapitalTravelTests`, `StructureCompressionTests`, 
 
 **Optional maintainer checks.** Check the core and compressor HUD timers and compress ore from the fleet member's hold.
 
+## Porpoise and Orca fleet compression
+
+The Porpoise uses Medium Industrial Core I and II (`62590`, `62591`) with a 75-second paid cycle. Its two
+compressors accept asteroid ore and gas at a base range of 44 km and cost 100 GJ per activation. The Orca uses
+Large Industrial Core I and II (`58945`, `58950`) with a 150-second paid cycle. Its five compressors accept
+asteroid ore, gas, ice, Mercoxit and moon ore at 83 km and cost 200 GJ per activation. The fitting adapter checks the
+catalog's hull and skill requirements. Industrial Reconfiguration reduces core fuel by 20 Heavy Water per level.
+The Orca's Industrial Command Ships bonus then reduces that amount by 5% per level. The core takes fuel from the
+fuel bay before cargo and applies its pinned fitting modifiers for the paid interval.
+[CCP shipboard compression release notes](https://www.eveonline.com/news/view/patch-notes-version-20-03) ·
+[EVE University compression](https://wiki.eveuniversity.org/Compression)
+
+Build 3662168 identifies the two subcapital core sizes by the shared `industrialCompactCoreEffect2` (`8119`)
+and shipboard compressors by `industrialItemCompression` (`8364`). The native client uses
+`itemcompression/client/inSpaceCompression.pyj` to read `compression_facility_typelists` and check surface
+distance. `itemCompression.pyj` sends `inSpaceCompressionMgr.CompressItemInSpace(itemID, facilityBallID)`.
+The resident World operation checks that the owner or a fleet member is in range, then converts eligible stacks
+in their own ship's hold with quantity and identity preserved. Fleet Compression Logistics extends range by 10% per
+level. Each activation buys a single cycle. An advertised compressor expires at its own 60-second deadline or its
+core's earlier deadline and requires a fresh activation after a new core cycle starts.
+
+The EVE.js build 3396210 files `industrialCore.js` (`3e07a389d343`), `miningIndustry.js` (`db43b0480f1d`),
+and `inSpaceCompressionMgrService.js` (`543e7197be71`) corroborate the dependent core, resource families,
+slim item and the six-value settlement reply. The hashes identify the local reference files.
+[EVE.js reference](https://github.com/evejs-emu/evejs)
+
+**Automated validation.** The exact `IndustrialCommandShipsAdvertiseAndCompressTheirCatalogResources` filter
+passed all seven cases in 19.25 seconds after a warning-free 16.06-second build. It covers all seven subcapital
+compressors, all four compact cores, the fuel shortfall and fuel-bay priority, fleet restrictions, slim item ranges,
+and conversion by resource family. The exact `CompactCoreDeadlineExpiresItsCompressorAcrossRestartWithoutRevival`
+filter passed in 15.32 seconds after a warning-free 20.60-second build. The combined `CapitalTravelTests` and
+`StructureCompressionTests` filter passed 166 cases in 289.36 seconds after a 17.59-second build. The installed
+market case was skipped because its external catalog and snapshot were unavailable. These checks used an isolated source copy.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Fit and run a Large Industrial Core and Large Moon Ore Compressor on an Orca.
+Compress moon ore in a nearby fleet member's mining hold and confirm that Compress disappears at the paid deadline.
+
 ## P.A.N.I.C. fleet protection
 
 The Rorqual's Pulse Activated Nexus Invulnerability Core requires a completed lock on a live ore or ice asteroid.

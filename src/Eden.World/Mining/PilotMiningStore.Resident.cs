@@ -309,8 +309,9 @@ internal sealed partial class PilotMiningStore
         long moduleId,
         long asteroidId,
         MiningCollection collection,
-        long now
-    ) => CollectPaid(world, catalog, pilotId, moduleId, asteroidId, collection, now, 1);
+        long now,
+        MiningPollutionStore? hazards = null
+    ) => CollectPaid(world, catalog, pilotId, moduleId, asteroidId, collection, now, 1, hazards: hazards);
 
     private static MiningYield CollectPaid(
         WorldAction world,
@@ -322,7 +323,8 @@ internal sealed partial class PilotMiningStore
         long now,
         int cycles,
         ValidatedMining? validated = null,
-        bool droneCargo = false
+        bool droneCargo = false,
+        MiningPollutionStore? hazards = null
     )
     {
         CombatAnomalyStore.RequireIncursionOre(world, asteroidId, now);
@@ -348,6 +350,15 @@ internal sealed partial class PilotMiningStore
             ? Math.Ceiling(laser.Volume / oreVolume) * oreVolume
             : Available(world, catalog, pilotId, pilot.ActiveShipId, capacity, hold);
         var collected = MiningRules.Collect(asteroid.Quantity, available, oreVolume, laser, collection);
+        var gasBlast =
+            hazards is not null
+            && world is EconomyTransaction
+            && laser.Family == MiningFamily.Gas
+            && collection.Completed
+            && collected.Extracted > 0
+            && collection.Rolls.GasBlast < MiningSiteRules.GasBlastChance
+                ? MiningSiteCatalog.Blast(world, asteroidId)
+                : null;
         Magazine? crystalState = null;
         if (PilotAmmunitionStore.Contents(world, moduleId) is { } crystal)
         {
@@ -408,6 +419,10 @@ internal sealed partial class PilotMiningStore
         {
             world.Remove(cooldown);
         }
+        if (laser.Family == MiningFamily.Gas && extracted > 0 && world.Set<SavedMiningDeposit>().Find(asteroidId) is { } gasDeposit)
+        {
+            CombatAnomalyStore.StartMiningDefenders(world, catalog, gasDeposit.SiteId, now);
+        }
         world.SaveChanges();
         bool depleted = asteroid.Quantity == 0;
         if (MissionMiningRules.IsDeposit(asteroid.Id))
@@ -424,8 +439,9 @@ internal sealed partial class PilotMiningStore
             CombatAnomalyStore.AgencyIceDepleted(world, asteroid.Id, now);
             world.SaveChanges();
         }
+        bool shipDestroyed = gasBlast is not null && hazards!.Blast(world, catalog, asteroid, gasBlast, pilot.ActiveShipId, now);
         return new(
-            change,
+            shipDestroyed ? null : change,
             asteroid.TypeId,
             extracted,
             bonus,
@@ -433,7 +449,8 @@ internal sealed partial class PilotMiningStore
             depleted,
             collected.CargoFull,
             crystalState,
-            new(capacity, capacity - available + (extracted + bonus) * oreVolume)
+            new(capacity, capacity - available + (extracted + bonus) * oreVolume),
+            shipDestroyed
         );
     }
 

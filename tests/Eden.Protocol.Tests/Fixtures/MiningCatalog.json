@@ -2,6 +2,182 @@
   "build": 3662168,
   "types": [
     {
+      "id": 19,
+      "name": "Spodumain",
+      "groupId": 461,
+      "groupName": "Spodumain",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60380.0
+        },
+        {
+          "id": 1980,
+          "value": 0.425
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 1.0
+        },
+        {
+          "id": 2711,
+          "value": 19.0
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "name": "Kernite",
+      "groupId": 457,
+      "groupName": "Kernite",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60378.0
+        },
+        {
+          "id": 1980,
+          "value": 0.5
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 1.0
+        },
+        {
+          "id": 2711,
+          "value": 20.0
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "name": "Hedbergite",
+      "groupId": 454,
+      "groupName": "Hedbergite",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60378.0
+        },
+        {
+          "id": 1980,
+          "value": 0.5
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 1.0
+        },
+        {
+          "id": 2711,
+          "value": 21.0
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "name": "Arkonor",
+      "groupId": 450,
+      "groupName": "Arkonor",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60380.0
+        },
+        {
+          "id": 1980,
+          "value": 0.425
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 1.0
+        },
+        {
+          "id": 2711,
+          "value": 22.0
+        }
+      ]
+    },
+    {
       "id": 482,
       "name": "Miner II",
       "groupId": 54,
@@ -550,6 +726,270 @@
       ]
     },
     {
+      "id": 1224,
+      "name": "Pyroxeres",
+      "groupId": 459,
+      "groupName": "Pyroxeres",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60377.0
+        },
+        {
+          "id": 1980,
+          "value": 0.5
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 1.0
+        },
+        {
+          "id": 2711,
+          "value": 1224.0
+        }
+      ]
+    },
+    {
+      "id": 1225,
+      "name": "Crokite",
+      "groupId": 452,
+      "groupName": "Crokite",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60379.0
+        },
+        {
+          "id": 1980,
+          "value": 0.425
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 1.0
+        },
+        {
+          "id": 2711,
+          "value": 1225.0
+        }
+      ]
+    },
+    {
+      "id": 1226,
+      "name": "Jaspet",
+      "groupId": 456,
+      "groupName": "Jaspet",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60378.0
+        },
+        {
+          "id": 1980,
+          "value": 0.5
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 1.0
+        },
+        {
+          "id": 2711,
+          "value": 1226.0
+        }
+      ]
+    },
+    {
+      "id": 1227,
+      "name": "Omber",
+      "groupId": 469,
+      "groupName": "Omber",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60378.0
+        },
+        {
+          "id": 1980,
+          "value": 0.5
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 1.0
+        },
+        {
+          "id": 2711,
+          "value": 1227.0
+        }
+      ]
+    },
+    {
+      "id": 1228,
+      "name": "Scordite",
+      "groupId": 460,
+      "groupName": "Scordite",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60377.0
+        },
+        {
+          "id": 1980,
+          "value": 0.5
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 1.0
+        },
+        {
+          "id": 2711,
+          "value": 1228.0
+        },
+        {
+          "id": 3236,
+          "value": 0.0
+        },
+        {
+          "id": 6108,
+          "value": 0.0
+        }
+      ]
+    },
+    {
+      "id": 1229,
+      "name": "Gneiss",
+      "groupId": 467,
+      "groupName": "Gneiss",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60379.0
+        },
+        {
+          "id": 1980,
+          "value": 0.425
+        },
+        {
+          "id": 1981,
+          "value": 400.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 1.0
+        },
+        {
+          "id": 2711,
+          "value": 1229.0
+        }
+      ]
+    },
+    {
       "id": 1230,
       "name": "Veldspar",
       "groupId": 462,
@@ -586,6 +1026,94 @@
         {
           "id": 2711,
           "value": 1230.0
+        }
+      ]
+    },
+    {
+      "id": 1231,
+      "name": "Hemorphite",
+      "groupId": 455,
+      "groupName": "Hemorphite",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60378.0
+        },
+        {
+          "id": 1980,
+          "value": 0.5
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 1.0
+        },
+        {
+          "id": 2711,
+          "value": 1231.0
+        }
+      ]
+    },
+    {
+      "id": 1232,
+      "name": "Dark Ochre",
+      "groupId": 453,
+      "groupName": "Dark Ochre",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60379.0
+        },
+        {
+          "id": 1980,
+          "value": 0.425
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 1.0
+        },
+        {
+          "id": 2711,
+          "value": 1232.0
         }
       ]
     },
@@ -1793,6 +2321,182 @@
       ]
     },
     {
+      "id": 16266,
+      "name": "Glare Crust",
+      "groupId": 465,
+      "groupName": "Ice",
+      "categoryId": 25,
+      "mass": 1000.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 16281.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 18025.0
+        },
+        {
+          "id": 1980,
+          "value": 80.0
+        },
+        {
+          "id": 1981,
+          "value": 1000.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 1.0
+        },
+        {
+          "id": 2711,
+          "value": 16266.0
+        }
+      ]
+    },
+    {
+      "id": 16267,
+      "name": "Dark Glitter",
+      "groupId": 465,
+      "groupName": "Ice",
+      "categoryId": 25,
+      "mass": 1000.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 16281.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 18025.0
+        },
+        {
+          "id": 1980,
+          "value": 80.0
+        },
+        {
+          "id": 1981,
+          "value": 1000.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 1.0
+        },
+        {
+          "id": 2711,
+          "value": 16267.0
+        }
+      ]
+    },
+    {
+      "id": 16268,
+      "name": "Gelidus",
+      "groupId": 465,
+      "groupName": "Ice",
+      "categoryId": 25,
+      "mass": 1000.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 16281.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 18025.0
+        },
+        {
+          "id": 1980,
+          "value": 80.0
+        },
+        {
+          "id": 1981,
+          "value": 1000.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 1.0
+        },
+        {
+          "id": 2711,
+          "value": 16268.0
+        }
+      ]
+    },
+    {
+      "id": 16269,
+      "name": "Krystallos",
+      "groupId": 465,
+      "groupName": "Ice",
+      "categoryId": 25,
+      "mass": 1000.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 16281.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 18025.0
+        },
+        {
+          "id": 1980,
+          "value": 80.0
+        },
+        {
+          "id": 1981,
+          "value": 1000.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 1.0
+        },
+        {
+          "id": 2711,
+          "value": 16269.0
+        }
+      ]
+    },
+    {
       "id": 16278,
       "name": "Ice Harvester I",
       "groupId": 464,
@@ -1913,6 +2617,974 @@
         {
           "id": 780,
           "value": -5.0
+        }
+      ]
+    },
+    {
+      "id": 17425,
+      "name": "Arkonor II-Grade",
+      "groupId": 450,
+      "groupName": "Arkonor",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60380.0
+        },
+        {
+          "id": 1980,
+          "value": 0.425
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 2.0
+        },
+        {
+          "id": 2711,
+          "value": 22.0
+        }
+      ]
+    },
+    {
+      "id": 17426,
+      "name": "Arkonor III-Grade",
+      "groupId": 450,
+      "groupName": "Arkonor",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60380.0
+        },
+        {
+          "id": 1980,
+          "value": 0.425
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 3.0
+        },
+        {
+          "id": 2711,
+          "value": 22.0
+        }
+      ]
+    },
+    {
+      "id": 17428,
+      "name": "Bistot II-Grade",
+      "groupId": 451,
+      "groupName": "Bistot",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60380.0
+        },
+        {
+          "id": 1980,
+          "value": 0.425
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 2.0
+        },
+        {
+          "id": 2711,
+          "value": 1223.0
+        }
+      ]
+    },
+    {
+      "id": 17429,
+      "name": "Bistot III-Grade",
+      "groupId": 451,
+      "groupName": "Bistot",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60380.0
+        },
+        {
+          "id": 1980,
+          "value": 0.425
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 3.0
+        },
+        {
+          "id": 2711,
+          "value": 1223.0
+        }
+      ]
+    },
+    {
+      "id": 17432,
+      "name": "Crokite II-Grade",
+      "groupId": 452,
+      "groupName": "Crokite",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60379.0
+        },
+        {
+          "id": 1980,
+          "value": 0.425
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 2.0
+        },
+        {
+          "id": 2711,
+          "value": 1225.0
+        }
+      ]
+    },
+    {
+      "id": 17433,
+      "name": "Crokite III-Grade",
+      "groupId": 452,
+      "groupName": "Crokite",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60379.0
+        },
+        {
+          "id": 1980,
+          "value": 0.425
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 3.0
+        },
+        {
+          "id": 2711,
+          "value": 1225.0
+        }
+      ]
+    },
+    {
+      "id": 17436,
+      "name": "Dark Ochre II-Grade",
+      "groupId": 453,
+      "groupName": "Dark Ochre",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60379.0
+        },
+        {
+          "id": 1980,
+          "value": 0.425
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 2.0
+        },
+        {
+          "id": 2711,
+          "value": 1232.0
+        }
+      ]
+    },
+    {
+      "id": 17437,
+      "name": "Dark Ochre III-Grade",
+      "groupId": 453,
+      "groupName": "Dark Ochre",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60379.0
+        },
+        {
+          "id": 1980,
+          "value": 0.425
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 3.0
+        },
+        {
+          "id": 2711,
+          "value": 1232.0
+        }
+      ]
+    },
+    {
+      "id": 17440,
+      "name": "Hedbergite II-Grade",
+      "groupId": 454,
+      "groupName": "Hedbergite",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60378.0
+        },
+        {
+          "id": 1980,
+          "value": 0.5
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 2.0
+        },
+        {
+          "id": 2711,
+          "value": 21.0
+        }
+      ]
+    },
+    {
+      "id": 17441,
+      "name": "Hedbergite III-Grade",
+      "groupId": 454,
+      "groupName": "Hedbergite",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60378.0
+        },
+        {
+          "id": 1980,
+          "value": 0.5
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 3.0
+        },
+        {
+          "id": 2711,
+          "value": 21.0
+        }
+      ]
+    },
+    {
+      "id": 17444,
+      "name": "Hemorphite II-Grade",
+      "groupId": 455,
+      "groupName": "Hemorphite",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60378.0
+        },
+        {
+          "id": 1980,
+          "value": 0.5
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 2.0
+        },
+        {
+          "id": 2711,
+          "value": 1231.0
+        }
+      ]
+    },
+    {
+      "id": 17445,
+      "name": "Hemorphite III-Grade",
+      "groupId": 455,
+      "groupName": "Hemorphite",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60378.0
+        },
+        {
+          "id": 1980,
+          "value": 0.5
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 3.0
+        },
+        {
+          "id": 2711,
+          "value": 1231.0
+        }
+      ]
+    },
+    {
+      "id": 17448,
+      "name": "Jaspet II-Grade",
+      "groupId": 456,
+      "groupName": "Jaspet",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60378.0
+        },
+        {
+          "id": 1980,
+          "value": 0.5
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 2.0
+        },
+        {
+          "id": 2711,
+          "value": 1226.0
+        }
+      ]
+    },
+    {
+      "id": 17449,
+      "name": "Jaspet III-Grade",
+      "groupId": 456,
+      "groupName": "Jaspet",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60378.0
+        },
+        {
+          "id": 1980,
+          "value": 0.5
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 3.0
+        },
+        {
+          "id": 2711,
+          "value": 1226.0
+        }
+      ]
+    },
+    {
+      "id": 17452,
+      "name": "Kernite II-Grade",
+      "groupId": 457,
+      "groupName": "Kernite",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60378.0
+        },
+        {
+          "id": 1980,
+          "value": 0.5
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 2.0
+        },
+        {
+          "id": 2711,
+          "value": 20.0
+        }
+      ]
+    },
+    {
+      "id": 17453,
+      "name": "Kernite III-Grade",
+      "groupId": 457,
+      "groupName": "Kernite",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60378.0
+        },
+        {
+          "id": 1980,
+          "value": 0.5
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 3.0
+        },
+        {
+          "id": 2711,
+          "value": 20.0
+        }
+      ]
+    },
+    {
+      "id": 17459,
+      "name": "Pyroxeres II-Grade",
+      "groupId": 459,
+      "groupName": "Pyroxeres",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60377.0
+        },
+        {
+          "id": 1980,
+          "value": 0.5
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 2.0
+        },
+        {
+          "id": 2711,
+          "value": 1224.0
+        }
+      ]
+    },
+    {
+      "id": 17460,
+      "name": "Pyroxeres III-Grade",
+      "groupId": 459,
+      "groupName": "Pyroxeres",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60377.0
+        },
+        {
+          "id": 1980,
+          "value": 0.5
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 3.0
+        },
+        {
+          "id": 2711,
+          "value": 1224.0
+        }
+      ]
+    },
+    {
+      "id": 17463,
+      "name": "Scordite II-Grade",
+      "groupId": 460,
+      "groupName": "Scordite",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60377.0
+        },
+        {
+          "id": 1980,
+          "value": 0.5
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 2.0
+        },
+        {
+          "id": 2711,
+          "value": 1228.0
+        },
+        {
+          "id": 3236,
+          "value": 0.0
+        },
+        {
+          "id": 6108,
+          "value": 0.0
+        }
+      ]
+    },
+    {
+      "id": 17464,
+      "name": "Scordite III-Grade",
+      "groupId": 460,
+      "groupName": "Scordite",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60377.0
+        },
+        {
+          "id": 1980,
+          "value": 0.5
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 3.0
+        },
+        {
+          "id": 2711,
+          "value": 1228.0
+        },
+        {
+          "id": 3236,
+          "value": 0.0
+        },
+        {
+          "id": 6108,
+          "value": 0.0
+        }
+      ]
+    },
+    {
+      "id": 17466,
+      "name": "Spodumain II-Grade",
+      "groupId": 461,
+      "groupName": "Spodumain",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60380.0
+        },
+        {
+          "id": 1980,
+          "value": 0.425
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 2.0
+        },
+        {
+          "id": 2711,
+          "value": 19.0
+        }
+      ]
+    },
+    {
+      "id": 17467,
+      "name": "Spodumain III-Grade",
+      "groupId": 461,
+      "groupName": "Spodumain",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60380.0
+        },
+        {
+          "id": 1980,
+          "value": 0.425
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 3.0
+        },
+        {
+          "id": 2711,
+          "value": 19.0
         }
       ]
     },
@@ -3257,6 +4929,182 @@
       ]
     },
     {
+      "id": 17865,
+      "name": "Gneiss II-Grade",
+      "groupId": 467,
+      "groupName": "Gneiss",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60379.0
+        },
+        {
+          "id": 1980,
+          "value": 0.425
+        },
+        {
+          "id": 1981,
+          "value": 400.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 2.0
+        },
+        {
+          "id": 2711,
+          "value": 1229.0
+        }
+      ]
+    },
+    {
+      "id": 17866,
+      "name": "Gneiss III-Grade",
+      "groupId": 467,
+      "groupName": "Gneiss",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60379.0
+        },
+        {
+          "id": 1980,
+          "value": 0.425
+        },
+        {
+          "id": 1981,
+          "value": 400.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 3.0
+        },
+        {
+          "id": 2711,
+          "value": 1229.0
+        }
+      ]
+    },
+    {
+      "id": 17867,
+      "name": "Omber II-Grade",
+      "groupId": 469,
+      "groupName": "Omber",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60378.0
+        },
+        {
+          "id": 1980,
+          "value": 0.5
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 2.0
+        },
+        {
+          "id": 2711,
+          "value": 1227.0
+        }
+      ]
+    },
+    {
+      "id": 17868,
+      "name": "Omber III-Grade",
+      "groupId": 469,
+      "groupName": "Omber",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60378.0
+        },
+        {
+          "id": 1980,
+          "value": 0.5
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 3.0
+        },
+        {
+          "id": 2711,
+          "value": 1227.0
+        }
+      ]
+    },
+    {
       "id": 17869,
       "name": "Mercoxit II-Grade",
       "groupId": 468,
@@ -3517,6 +5365,182 @@
         {
           "id": 1047,
           "value": 1.0
+        }
+      ]
+    },
+    {
+      "id": 17975,
+      "name": "Blue Ice IV-Grade",
+      "groupId": 465,
+      "groupName": "Ice",
+      "categoryId": 25,
+      "mass": 1000.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 16281.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 18025.0
+        },
+        {
+          "id": 1980,
+          "value": 80.0
+        },
+        {
+          "id": 1981,
+          "value": 1000.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 4.0
+        },
+        {
+          "id": 2711,
+          "value": 16264.0
+        }
+      ]
+    },
+    {
+      "id": 17976,
+      "name": "White Glaze IV-Grade",
+      "groupId": 465,
+      "groupName": "Ice",
+      "categoryId": 25,
+      "mass": 1000.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 16281.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 18025.0
+        },
+        {
+          "id": 1980,
+          "value": 80.0
+        },
+        {
+          "id": 1981,
+          "value": 1000.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 4.0
+        },
+        {
+          "id": 2711,
+          "value": 16265.0
+        }
+      ]
+    },
+    {
+      "id": 17977,
+      "name": "Glacial Mass IV-Grade",
+      "groupId": 465,
+      "groupName": "Ice",
+      "categoryId": 25,
+      "mass": 1000.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 16281.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 18025.0
+        },
+        {
+          "id": 1980,
+          "value": 80.0
+        },
+        {
+          "id": 1981,
+          "value": 1000.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 4.0
+        },
+        {
+          "id": 2711,
+          "value": 16263.0
+        }
+      ]
+    },
+    {
+      "id": 17978,
+      "name": "Clear Icicle IV-Grade",
+      "groupId": 465,
+      "groupName": "Ice",
+      "categoryId": 25,
+      "mass": 1000.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 16281.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 18025.0
+        },
+        {
+          "id": 1980,
+          "value": 80.0
+        },
+        {
+          "id": 1981,
+          "value": 1000.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 4.0
+        },
+        {
+          "id": 2711,
+          "value": 16262.0
         }
       ]
     },
@@ -7731,6 +9755,818 @@
         },
         {
           "id": 3161,
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "id": 46675,
+      "name": "Dark Ochre IV-Grade",
+      "groupId": 453,
+      "groupName": "Dark Ochre",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60379.0
+        },
+        {
+          "id": 1980,
+          "value": 0.55
+        },
+        {
+          "id": 1981,
+          "value": 700.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 4.0
+        },
+        {
+          "id": 2711,
+          "value": 46675.0
+        },
+        {
+          "id": 2727,
+          "value": 5000.0
+        }
+      ]
+    },
+    {
+      "id": 46676,
+      "name": "Bistot IV-Grade",
+      "groupId": 451,
+      "groupName": "Bistot",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60380.0
+        },
+        {
+          "id": 1980,
+          "value": 1.0
+        },
+        {
+          "id": 1981,
+          "value": 800.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 4.0
+        },
+        {
+          "id": 2711,
+          "value": 1223.0
+        },
+        {
+          "id": 2727,
+          "value": 5000.0
+        }
+      ]
+    },
+    {
+      "id": 46677,
+      "name": "Crokite IV-Grade",
+      "groupId": 452,
+      "groupName": "Crokite",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60379.0
+        },
+        {
+          "id": 1980,
+          "value": 1.0
+        },
+        {
+          "id": 1981,
+          "value": 800.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 4.0
+        },
+        {
+          "id": 2711,
+          "value": 46677.0
+        },
+        {
+          "id": 2727,
+          "value": 5000.0
+        }
+      ]
+    },
+    {
+      "id": 46678,
+      "name": "Arkonor IV-Grade",
+      "groupId": 450,
+      "groupName": "Arkonor",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60380.0
+        },
+        {
+          "id": 1980,
+          "value": 1.0
+        },
+        {
+          "id": 1981,
+          "value": 800.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 4.0
+        },
+        {
+          "id": 2711,
+          "value": 22.0
+        },
+        {
+          "id": 2727,
+          "value": 5000.0
+        }
+      ]
+    },
+    {
+      "id": 46679,
+      "name": "Gneiss IV-Grade",
+      "groupId": 467,
+      "groupName": "Gneiss",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60379.0
+        },
+        {
+          "id": 1980,
+          "value": 0.35
+        },
+        {
+          "id": 1981,
+          "value": 650.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 4.0
+        },
+        {
+          "id": 2711,
+          "value": 46679.0
+        },
+        {
+          "id": 2727,
+          "value": 5000.0
+        }
+      ]
+    },
+    {
+      "id": 46680,
+      "name": "Hedbergite IV-Grade",
+      "groupId": 454,
+      "groupName": "Hedbergite",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60378.0
+        },
+        {
+          "id": 1980,
+          "value": 0.225
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 4.0
+        },
+        {
+          "id": 2711,
+          "value": 46680.0
+        },
+        {
+          "id": 2727,
+          "value": 5000.0
+        }
+      ]
+    },
+    {
+      "id": 46683,
+      "name": "Kernite IV-Grade",
+      "groupId": 457,
+      "groupName": "Kernite",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60378.0
+        },
+        {
+          "id": 1980,
+          "value": 0.09
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 4.0
+        },
+        {
+          "id": 2711,
+          "value": 46683.0
+        },
+        {
+          "id": 2727,
+          "value": 5000.0
+        }
+      ]
+    },
+    {
+      "id": 46684,
+      "name": "Omber IV-Grade",
+      "groupId": 469,
+      "groupName": "Omber",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60378.0
+        },
+        {
+          "id": 1980,
+          "value": 0.045
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 4.0
+        },
+        {
+          "id": 2711,
+          "value": 46684.0
+        },
+        {
+          "id": 2727,
+          "value": 5000.0
+        }
+      ]
+    },
+    {
+      "id": 46686,
+      "name": "Pyroxeres IV-Grade",
+      "groupId": 459,
+      "groupName": "Pyroxeres",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60377.0
+        },
+        {
+          "id": 1980,
+          "value": 0.0225
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 4.0
+        },
+        {
+          "id": 2711,
+          "value": 46686.0
+        },
+        {
+          "id": 2727,
+          "value": 5000.0
+        }
+      ]
+    },
+    {
+      "id": 46687,
+      "name": "Scordite IV-Grade",
+      "groupId": 460,
+      "groupName": "Scordite",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60377.0
+        },
+        {
+          "id": 1980,
+          "value": 0.011
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 4.0
+        },
+        {
+          "id": 2711,
+          "value": 46687.0
+        },
+        {
+          "id": 2727,
+          "value": 5000.0
+        },
+        {
+          "id": 3236,
+          "value": 0.0
+        },
+        {
+          "id": 6108,
+          "value": 0.0
+        }
+      ]
+    },
+    {
+      "id": 52306,
+      "name": "Talassonite",
+      "groupId": 4029,
+      "groupName": "Talassonite",
+      "categoryId": 25,
+      "mass": 0.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60381.0
+        },
+        {
+          "id": 1980,
+          "value": 15.0
+        },
+        {
+          "id": 1981,
+          "value": 1000.0
+        },
+        {
+          "id": 2699,
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "id": 52315,
+      "name": "Rakovene",
+      "groupId": 4030,
+      "groupName": "Rakovene",
+      "categoryId": 25,
+      "mass": 0.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60381.0
+        },
+        {
+          "id": 1980,
+          "value": 15.0
+        },
+        {
+          "id": 1981,
+          "value": 1000.0
+        },
+        {
+          "id": 2699,
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "id": 52316,
+      "name": "Bezdnacine",
+      "groupId": 4031,
+      "groupName": "Bezdnacine",
+      "categoryId": 25,
+      "mass": 0.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60381.0
+        },
+        {
+          "id": 1980,
+          "value": 15.0
+        },
+        {
+          "id": 1981,
+          "value": 1000.0
+        },
+        {
+          "id": 2699,
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "id": 56625,
+      "name": "Talassonite II-Grade",
+      "groupId": 4029,
+      "groupName": "Talassonite",
+      "categoryId": 25,
+      "mass": 0.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60381.0
+        },
+        {
+          "id": 1980,
+          "value": 15.0
+        },
+        {
+          "id": 1981,
+          "value": 1000.0
+        },
+        {
+          "id": 2699,
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "id": 56626,
+      "name": "Talassonite III-Grade",
+      "groupId": 4029,
+      "groupName": "Talassonite",
+      "categoryId": 25,
+      "mass": 0.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60381.0
+        },
+        {
+          "id": 1980,
+          "value": 15.0
+        },
+        {
+          "id": 1981,
+          "value": 1000.0
+        },
+        {
+          "id": 2699,
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "id": 56627,
+      "name": "Bezdnacine II-Grade",
+      "groupId": 4031,
+      "groupName": "Bezdnacine",
+      "categoryId": 25,
+      "mass": 0.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60381.0
+        },
+        {
+          "id": 1980,
+          "value": 15.0
+        },
+        {
+          "id": 1981,
+          "value": 1000.0
+        },
+        {
+          "id": 2699,
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "id": 56628,
+      "name": "Bezdnacine III-Grade",
+      "groupId": 4031,
+      "groupName": "Bezdnacine",
+      "categoryId": 25,
+      "mass": 0.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60381.0
+        },
+        {
+          "id": 1980,
+          "value": 15.0
+        },
+        {
+          "id": 1981,
+          "value": 1000.0
+        },
+        {
+          "id": 2699,
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "id": 56629,
+      "name": "Rakovene II-Grade",
+      "groupId": 4030,
+      "groupName": "Rakovene",
+      "categoryId": 25,
+      "mass": 0.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60381.0
+        },
+        {
+          "id": 1980,
+          "value": 15.0
+        },
+        {
+          "id": 1981,
+          "value": 1000.0
+        },
+        {
+          "id": 2699,
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "id": 56630,
+      "name": "Rakovene III-Grade",
+      "groupId": 4030,
+      "groupName": "Rakovene",
+      "categoryId": 25,
+      "mass": 0.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60381.0
+        },
+        {
+          "id": 1980,
+          "value": 15.0
+        },
+        {
+          "id": 1981,
+          "value": 1000.0
+        },
+        {
+          "id": 2699,
           "value": 1.0
         }
       ]
@@ -13420,6 +16256,542 @@
       ]
     },
     {
+      "id": 74521,
+      "name": "Mordunium",
+      "groupId": 4513,
+      "groupName": "Mordunium",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60377.0
+        },
+        {
+          "id": 1980,
+          "value": 0.5
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 1.0
+        },
+        {
+          "id": 2711,
+          "value": 74521.0
+        },
+        {
+          "id": 3236,
+          "value": 0.0
+        },
+        {
+          "id": 6108,
+          "value": 0.0
+        }
+      ]
+    },
+    {
+      "id": 74522,
+      "name": "Mordunium II-Grade",
+      "groupId": 4513,
+      "groupName": "Mordunium",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60377.0
+        },
+        {
+          "id": 1980,
+          "value": 0.5
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 2.0
+        },
+        {
+          "id": 2711,
+          "value": 74521.0
+        },
+        {
+          "id": 3236,
+          "value": 0.0
+        },
+        {
+          "id": 6108,
+          "value": 0.0
+        }
+      ]
+    },
+    {
+      "id": 74523,
+      "name": "Mordunium III-Grade",
+      "groupId": 4513,
+      "groupName": "Mordunium",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60377.0
+        },
+        {
+          "id": 1980,
+          "value": 0.5
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 3.0
+        },
+        {
+          "id": 2711,
+          "value": 74521.0
+        },
+        {
+          "id": 3236,
+          "value": 0.0
+        },
+        {
+          "id": 6108,
+          "value": 0.0
+        }
+      ]
+    },
+    {
+      "id": 74524,
+      "name": "Mordunium IV-Grade",
+      "groupId": 4513,
+      "groupName": "Mordunium",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60377.0
+        },
+        {
+          "id": 1980,
+          "value": 0.0075
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 4.0
+        },
+        {
+          "id": 2711,
+          "value": 74521.0
+        },
+        {
+          "id": 2727,
+          "value": 5000.0
+        },
+        {
+          "id": 3236,
+          "value": 0.0
+        },
+        {
+          "id": 6108,
+          "value": 0.0
+        }
+      ]
+    },
+    {
+      "id": 74525,
+      "name": "Ytirium",
+      "groupId": 4514,
+      "groupName": "Ytirium",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60378.0
+        },
+        {
+          "id": 1980,
+          "value": 0.5
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 1.0
+        },
+        {
+          "id": 2711,
+          "value": 74525.0
+        },
+        {
+          "id": 3236,
+          "value": 0.0
+        },
+        {
+          "id": 6108,
+          "value": 0.0
+        }
+      ]
+    },
+    {
+      "id": 74528,
+      "name": "Ytirium IV-Grade",
+      "groupId": 4514,
+      "groupName": "Ytirium",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60378.0
+        },
+        {
+          "id": 1980,
+          "value": 0.045
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 4.0
+        },
+        {
+          "id": 2711,
+          "value": 74525.0
+        },
+        {
+          "id": 2727,
+          "value": 5000.0
+        },
+        {
+          "id": 3236,
+          "value": 0.0
+        },
+        {
+          "id": 6108,
+          "value": 0.0
+        }
+      ]
+    },
+    {
+      "id": 74529,
+      "name": "Eifyrium",
+      "groupId": 4515,
+      "groupName": "Eifyrium",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60380.0
+        },
+        {
+          "id": 1980,
+          "value": 0.425
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 1.0
+        },
+        {
+          "id": 2711,
+          "value": 74529.0
+        },
+        {
+          "id": 3236,
+          "value": 0.0
+        },
+        {
+          "id": 6108,
+          "value": 0.0
+        }
+      ]
+    },
+    {
+      "id": 74532,
+      "name": "Eifyrium IV-Grade",
+      "groupId": 4515,
+      "groupName": "Eifyrium",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60380.0
+        },
+        {
+          "id": 1980,
+          "value": 1.0
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 4.0
+        },
+        {
+          "id": 2711,
+          "value": 74529.0
+        },
+        {
+          "id": 2727,
+          "value": 5000.0
+        },
+        {
+          "id": 3236,
+          "value": 0.0
+        },
+        {
+          "id": 6108,
+          "value": 0.0
+        }
+      ]
+    },
+    {
+      "id": 74533,
+      "name": "Ducinium",
+      "groupId": 4516,
+      "groupName": "Ducinium",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60380.0
+        },
+        {
+          "id": 1980,
+          "value": 0.425
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 1.0
+        },
+        {
+          "id": 2711,
+          "value": 74533.0
+        },
+        {
+          "id": 3236,
+          "value": 0.0
+        },
+        {
+          "id": 6108,
+          "value": 0.0
+        }
+      ]
+    },
+    {
+      "id": 74536,
+      "name": "Ducinium IV-Grade",
+      "groupId": 4516,
+      "groupName": "Ducinium",
+      "categoryId": 25,
+      "mass": 1e+35,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 790,
+          "value": 60380.0
+        },
+        {
+          "id": 1980,
+          "value": 1.0
+        },
+        {
+          "id": 1981,
+          "value": 600.0
+        },
+        {
+          "id": 2115,
+          "value": 0.0
+        },
+        {
+          "id": 2699,
+          "value": 4.0
+        },
+        {
+          "id": 2711,
+          "value": 74533.0
+        },
+        {
+          "id": 2727,
+          "value": 5000.0
+        },
+        {
+          "id": 3236,
+          "value": 0.0
+        },
+        {
+          "id": 6108,
+          "value": 0.0
+        }
+      ]
+    },
+    {
       "id": 87562,
       "name": "ORE Deep Core Strip Miner",
       "groupId": 464,
@@ -18479,6 +21851,23 @@
     },
     {
       "dataset": "client/dogmaattributes",
+      "key": 2727,
+      "data": {
+        "stackable": 1,
+        "description": "max visual size for asteroids to fit moon chunk",
+        "dataType": 5,
+        "defaultValue": 16255.0,
+        "unitID": 9,
+        "attributeID": 2727,
+        "published": 0,
+        "highIsGood": 1,
+        "displayWhenZero": 0,
+        "categoryID": 31,
+        "name": "asteroidMaxRadius "
+      }
+    },
+    {
+      "dataset": "client/dogmaattributes",
       "key": 2768,
       "data": {
         "stackable": 1,
@@ -19027,6 +22416,22 @@
     },
     {
       "dataset": "client/dogmaattributes",
+      "key": 3236,
+      "data": {
+        "stackable": 0,
+        "description": "If set to true, this results in no mining waste.",
+        "dataType": 3,
+        "defaultValue": 0.0,
+        "attributeID": 3236,
+        "published": 0,
+        "highIsGood": 0,
+        "displayWhenZero": 0,
+        "categoryID": 51,
+        "name": "ignoreMiningWaste"
+      }
+    },
+    {
+      "dataset": "client/dogmaattributes",
       "key": 3237,
       "data": {
         "stackable": 1,
@@ -19357,6 +22762,22 @@
         "displayWhenZero": 0,
         "categoryID": 51,
         "name": "shipRoleBonusPerseveranceIceMiningCriticalHitChance"
+      }
+    },
+    {
+      "dataset": "client/dogmaattributes",
+      "key": 6108,
+      "data": {
+        "stackable": 0,
+        "description": "If set to true, this results in no mining crits when mining this typeID",
+        "dataType": 3,
+        "defaultValue": 0.0,
+        "attributeID": 6108,
+        "published": 0,
+        "highIsGood": 0,
+        "displayWhenZero": 0,
+        "categoryID": 51,
+        "name": "ignoreMiningCrits"
       }
     },
     {
@@ -22093,6 +25514,170 @@
     },
     {
       "dataset": "client/typedogma",
+      "key": 19,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60380.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.425
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 1.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 19.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 20,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60378.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.5
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 1.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 20.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 21,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60378.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.5
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 1.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 21.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 22,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60380.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.425
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 1.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 22.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
       "key": 482,
       "data": {
         "dogmaAttributes": [
@@ -22692,6 +26277,252 @@
     },
     {
       "dataset": "client/typedogma",
+      "key": 1224,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60377.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.5
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 1.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 1224.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 1225,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60379.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.425
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 1.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 1225.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 1226,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60378.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.5
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 1.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 1226.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 1227,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60378.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.5
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 1.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 1227.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 1228,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60377.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.5
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 1.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 1228.0
+          },
+          {
+            "attributeID": 3236,
+            "value": 0.0
+          },
+          {
+            "attributeID": 6108,
+            "value": 0.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 1229,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60379.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.425
+          },
+          {
+            "attributeID": 1981,
+            "value": 400.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 1.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 1229.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
       "key": 1230,
       "data": {
         "dogmaAttributes": [
@@ -22722,6 +26553,88 @@
           {
             "attributeID": 2711,
             "value": 1230.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 1231,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60378.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.5
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 1.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 1231.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 1232,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60379.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.425
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 1.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 1232.0
           }
         ],
         "dogmaEffects": []
@@ -24100,6 +28013,170 @@
     },
     {
       "dataset": "client/typedogma",
+      "key": 16266,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 16281.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 18025.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 80.0
+          },
+          {
+            "attributeID": 1981,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 1.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 16266.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 16267,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 16281.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 18025.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 80.0
+          },
+          {
+            "attributeID": 1981,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 1.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 16267.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 16268,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 16281.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 18025.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 80.0
+          },
+          {
+            "attributeID": 1981,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 1.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 16268.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 16269,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 16281.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 18025.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 80.0
+          },
+          {
+            "attributeID": 1981,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 1.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 16269.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
       "key": 16278,
       "data": {
         "dogmaAttributes": [
@@ -24240,6 +28317,908 @@
             "isDefault": 0
           }
         ]
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 17425,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60380.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.425
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 2.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 22.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 17426,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60380.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.425
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 3.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 22.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 17428,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60380.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.425
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 2.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 1223.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 17429,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60380.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.425
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 3.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 1223.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 17432,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60379.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.425
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 2.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 1225.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 17433,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60379.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.425
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 3.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 1225.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 17436,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60379.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.425
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 2.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 1232.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 17437,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60379.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.425
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 3.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 1232.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 17440,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60378.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.5
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 2.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 21.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 17441,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60378.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.5
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 3.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 21.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 17444,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60378.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.5
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 2.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 1231.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 17445,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60378.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.5
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 3.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 1231.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 17448,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60378.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.5
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 2.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 1226.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 17449,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60378.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.5
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 3.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 1226.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 17452,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60378.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.5
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 2.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 20.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 17453,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60378.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.5
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 3.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 20.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 17459,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60377.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.5
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 2.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 1224.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 17460,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60377.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.5
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 3.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 1224.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 17463,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60377.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.5
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 2.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 1228.0
+          },
+          {
+            "attributeID": 3236,
+            "value": 0.0
+          },
+          {
+            "attributeID": 6108,
+            "value": 0.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 17464,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60377.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.5
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 3.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 1228.0
+          },
+          {
+            "attributeID": 3236,
+            "value": 0.0
+          },
+          {
+            "attributeID": 6108,
+            "value": 0.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 17466,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60380.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.425
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 2.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 19.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 17467,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60380.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.425
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 3.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 19.0
+          }
+        ],
+        "dogmaEffects": []
       }
     },
     {
@@ -25680,6 +30659,170 @@
     },
     {
       "dataset": "client/typedogma",
+      "key": 17865,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60379.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.425
+          },
+          {
+            "attributeID": 1981,
+            "value": 400.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 2.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 1229.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 17866,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60379.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.425
+          },
+          {
+            "attributeID": 1981,
+            "value": 400.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 3.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 1229.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 17867,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60378.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.5
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 2.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 1227.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 17868,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60378.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.5
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 3.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 1227.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
       "key": 17869,
       "data": {
         "dogmaAttributes": [
@@ -25982,6 +31125,170 @@
             "isDefault": 0
           }
         ]
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 17975,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 16281.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 18025.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 80.0
+          },
+          {
+            "attributeID": 1981,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 4.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 16264.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 17976,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 16281.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 18025.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 80.0
+          },
+          {
+            "attributeID": 1981,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 4.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 16265.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 17977,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 16281.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 18025.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 80.0
+          },
+          {
+            "attributeID": 1981,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 4.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 16263.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 17978,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 16281.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 18025.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 80.0
+          },
+          {
+            "attributeID": 1981,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 4.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 16262.0
+          }
+        ],
+        "dogmaEffects": []
       }
     },
     {
@@ -30532,6 +35839,761 @@
             "isDefault": 0
           }
         ]
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 46675,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60379.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.55
+          },
+          {
+            "attributeID": 1981,
+            "value": 700.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 4.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 46675.0
+          },
+          {
+            "attributeID": 2727,
+            "value": 5000.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 46676,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60380.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1981,
+            "value": 800.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 4.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 1223.0
+          },
+          {
+            "attributeID": 2727,
+            "value": 5000.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 46677,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60379.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1981,
+            "value": 800.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 4.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 46677.0
+          },
+          {
+            "attributeID": 2727,
+            "value": 5000.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 46678,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60380.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1981,
+            "value": 800.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 4.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 22.0
+          },
+          {
+            "attributeID": 2727,
+            "value": 5000.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 46679,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60379.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.35
+          },
+          {
+            "attributeID": 1981,
+            "value": 650.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 4.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 46679.0
+          },
+          {
+            "attributeID": 2727,
+            "value": 5000.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 46680,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60378.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.225
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 4.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 46680.0
+          },
+          {
+            "attributeID": 2727,
+            "value": 5000.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 46683,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60378.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.09
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 4.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 46683.0
+          },
+          {
+            "attributeID": 2727,
+            "value": 5000.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 46684,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60378.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.045
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 4.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 46684.0
+          },
+          {
+            "attributeID": 2727,
+            "value": 5000.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 46686,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60377.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.0225
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 4.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 46686.0
+          },
+          {
+            "attributeID": 2727,
+            "value": 5000.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 46687,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60377.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.011
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 4.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 46687.0
+          },
+          {
+            "attributeID": 2727,
+            "value": 5000.0
+          },
+          {
+            "attributeID": 3236,
+            "value": 0.0
+          },
+          {
+            "attributeID": 6108,
+            "value": 0.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 52306,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60381.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 15.0
+          },
+          {
+            "attributeID": 1981,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 1.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 52315,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60381.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 15.0
+          },
+          {
+            "attributeID": 1981,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 1.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 52316,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60381.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 15.0
+          },
+          {
+            "attributeID": 1981,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 1.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 56625,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60381.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 15.0
+          },
+          {
+            "attributeID": 1981,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 1.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 56626,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60381.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 15.0
+          },
+          {
+            "attributeID": 1981,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 1.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 56627,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60381.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 15.0
+          },
+          {
+            "attributeID": 1981,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 1.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 56628,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60381.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 15.0
+          },
+          {
+            "attributeID": 1981,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 1.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 56629,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60381.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 15.0
+          },
+          {
+            "attributeID": 1981,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 1.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 56630,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60381.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 15.0
+          },
+          {
+            "attributeID": 1981,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 1.0
+          }
+        ],
+        "dogmaEffects": []
       }
     },
     {
@@ -36800,6 +42862,512 @@
     },
     {
       "dataset": "client/typedogma",
+      "key": 74521,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60377.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.5
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 1.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 74521.0
+          },
+          {
+            "attributeID": 3236,
+            "value": 0.0
+          },
+          {
+            "attributeID": 6108,
+            "value": 0.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 74522,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60377.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.5
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 2.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 74521.0
+          },
+          {
+            "attributeID": 3236,
+            "value": 0.0
+          },
+          {
+            "attributeID": 6108,
+            "value": 0.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 74523,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60377.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.5
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 3.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 74521.0
+          },
+          {
+            "attributeID": 3236,
+            "value": 0.0
+          },
+          {
+            "attributeID": 6108,
+            "value": 0.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 74524,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60377.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.0075
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 4.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 74521.0
+          },
+          {
+            "attributeID": 2727,
+            "value": 5000.0
+          },
+          {
+            "attributeID": 3236,
+            "value": 0.0
+          },
+          {
+            "attributeID": 6108,
+            "value": 0.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 74525,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60378.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.5
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 1.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 74525.0
+          },
+          {
+            "attributeID": 3236,
+            "value": 0.0
+          },
+          {
+            "attributeID": 6108,
+            "value": 0.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 74528,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60378.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.045
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 4.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 74525.0
+          },
+          {
+            "attributeID": 2727,
+            "value": 5000.0
+          },
+          {
+            "attributeID": 3236,
+            "value": 0.0
+          },
+          {
+            "attributeID": 6108,
+            "value": 0.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 74529,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60380.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.425
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 1.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 74529.0
+          },
+          {
+            "attributeID": 3236,
+            "value": 0.0
+          },
+          {
+            "attributeID": 6108,
+            "value": 0.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 74532,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60380.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 4.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 74529.0
+          },
+          {
+            "attributeID": 2727,
+            "value": 5000.0
+          },
+          {
+            "attributeID": 3236,
+            "value": 0.0
+          },
+          {
+            "attributeID": 6108,
+            "value": 0.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 74533,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60380.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 0.425
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 1.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 74533.0
+          },
+          {
+            "attributeID": 3236,
+            "value": 0.0
+          },
+          {
+            "attributeID": 6108,
+            "value": 0.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 74536,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 790,
+            "value": 60380.0
+          },
+          {
+            "attributeID": 1980,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1981,
+            "value": 600.0
+          },
+          {
+            "attributeID": 2115,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2699,
+            "value": 4.0
+          },
+          {
+            "attributeID": 2711,
+            "value": 74533.0
+          },
+          {
+            "attributeID": 2727,
+            "value": 5000.0
+          },
+          {
+            "attributeID": 3236,
+            "value": 0.0
+          },
+          {
+            "attributeID": 6108,
+            "value": 0.0
+          }
+        ],
+        "dogmaEffects": []
+      }
+    },
+    {
+      "dataset": "client/typedogma",
       "key": 87562,
       "data": {
         "dogmaAttributes": [
@@ -39280,6 +45848,85 @@
     },
     {
       "dataset": "client/types",
+      "key": 19,
+      "data": {
+        "descriptionID": 1030783,
+        "typeID": 19,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "typeNameID": 1030782,
+        "iconID": 1274,
+        "published": 1,
+        "marketGroupID": 517,
+        "volume": 16.0,
+        "mass": 1e+35,
+        "basePrice": 1149400.0,
+        "portionSize": 100,
+        "groupID": 461
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 20,
+      "data": {
+        "descriptionID": 1030785,
+        "typeID": 20,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 1030784,
+        "iconID": 1270,
+        "published": 1,
+        "marketGroupID": 523,
+        "volume": 1.2,
+        "mass": 1e+35,
+        "basePrice": 74916.0,
+        "portionSize": 100,
+        "groupID": 457
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 21,
+      "data": {
+        "descriptionID": 1030787,
+        "typeID": 21,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "typeNameID": 1030786,
+        "iconID": 1269,
+        "published": 1,
+        "marketGroupID": 527,
+        "volume": 3.0,
+        "mass": 1e+35,
+        "basePrice": 337408.0,
+        "portionSize": 100,
+        "groupID": 454
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 22,
+      "data": {
+        "descriptionID": 1030789,
+        "typeID": 22,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "typeNameID": 1030788,
+        "iconID": 1277,
+        "published": 1,
+        "marketGroupID": 512,
+        "volume": 16.0,
+        "mass": 1e+35,
+        "basePrice": 3068504.0,
+        "portionSize": 100,
+        "groupID": 450
+      }
+    },
+    {
+      "dataset": "client/types",
       "key": 482,
       "data": {
         "descriptionID": 94336,
@@ -39381,6 +46028,124 @@
     },
     {
       "dataset": "client/types",
+      "key": 1224,
+      "data": {
+        "descriptionID": 1031405,
+        "typeID": 1224,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 1031404,
+        "iconID": 231,
+        "published": 1,
+        "marketGroupID": 515,
+        "volume": 0.3,
+        "mass": 1e+35,
+        "basePrice": 11632.0,
+        "portionSize": 100,
+        "groupID": 459
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 1225,
+      "data": {
+        "descriptionID": 1031135,
+        "typeID": 1225,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "typeNameID": 1031134,
+        "iconID": 1272,
+        "published": 1,
+        "marketGroupID": 521,
+        "volume": 16.0,
+        "mass": 1e+35,
+        "basePrice": 1527958.0,
+        "portionSize": 100,
+        "groupID": 452
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 1226,
+      "data": {
+        "descriptionID": 1031137,
+        "typeID": 1226,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "typeNameID": 1031136,
+        "iconID": 1279,
+        "published": 1,
+        "marketGroupID": 529,
+        "volume": 2.0,
+        "mass": 1e+35,
+        "basePrice": 168158.0,
+        "portionSize": 100,
+        "groupID": 456
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 1227,
+      "data": {
+        "descriptionID": 1031139,
+        "typeID": 1227,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 1031138,
+        "iconID": 1271,
+        "published": 1,
+        "marketGroupID": 526,
+        "volume": 0.6,
+        "mass": 1e+35,
+        "basePrice": 40894.0,
+        "portionSize": 100,
+        "groupID": 469
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 1228,
+      "data": {
+        "descriptionID": 1030811,
+        "typeID": 1228,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 1030810,
+        "iconID": 1356,
+        "published": 1,
+        "marketGroupID": 519,
+        "volume": 0.15,
+        "mass": 1e+35,
+        "basePrice": 4994.0,
+        "portionSize": 100,
+        "groupID": 460
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 1229,
+      "data": {
+        "descriptionID": 1031143,
+        "typeID": 1229,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "isDynamicType": 0,
+        "typeNameID": 1031142,
+        "iconID": 1377,
+        "published": 1,
+        "marketGroupID": 525,
+        "volume": 5.0,
+        "mass": 1e+35,
+        "basePrice": 399926.0,
+        "portionSize": 100,
+        "groupID": 467
+      }
+    },
+    {
+      "dataset": "client/types",
       "key": 1230,
       "data": {
         "descriptionID": 1031141,
@@ -39396,6 +46161,46 @@
         "basePrice": 2000.0,
         "portionSize": 100,
         "groupID": 462
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 1231,
+      "data": {
+        "descriptionID": 1031145,
+        "typeID": 1231,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "typeNameID": 1031144,
+        "iconID": 1282,
+        "published": 1,
+        "marketGroupID": 528,
+        "volume": 3.0,
+        "mass": 1e+35,
+        "basePrice": 301992.0,
+        "portionSize": 100,
+        "groupID": 455
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 1232,
+      "data": {
+        "descriptionID": 1031147,
+        "typeID": 1232,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "typeNameID": 1031146,
+        "iconID": 1275,
+        "published": 1,
+        "marketGroupID": 522,
+        "volume": 8.0,
+        "mass": 1e+35,
+        "basePrice": 768500.0,
+        "portionSize": 100,
+        "groupID": 453
       }
     },
     {
@@ -39920,6 +46725,82 @@
     },
     {
       "dataset": "client/types",
+      "key": 16266,
+      "data": {
+        "descriptionID": 1031397,
+        "typeID": 16266,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 1031396,
+        "iconID": 2559,
+        "published": 1,
+        "marketGroupID": 1855,
+        "volume": 1000.0,
+        "mass": 1000.0,
+        "basePrice": 1525000.0,
+        "portionSize": 1,
+        "groupID": 465
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 16267,
+      "data": {
+        "descriptionID": 1031399,
+        "typeID": 16267,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 1031398,
+        "iconID": 2557,
+        "published": 1,
+        "marketGroupID": 1855,
+        "volume": 1000.0,
+        "mass": 1000.0,
+        "basePrice": 1550000.0,
+        "portionSize": 1,
+        "groupID": 465
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 16268,
+      "data": {
+        "descriptionID": 1031401,
+        "typeID": 16268,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 1031400,
+        "iconID": 2558,
+        "published": 1,
+        "marketGroupID": 1855,
+        "volume": 1000.0,
+        "mass": 1000.0,
+        "basePrice": 825000.0,
+        "portionSize": 1,
+        "groupID": 465
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 16269,
+      "data": {
+        "descriptionID": 1031403,
+        "typeID": 16269,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 1031402,
+        "iconID": 2560,
+        "published": 1,
+        "marketGroupID": 1855,
+        "volume": 1000.0,
+        "mass": 1000.0,
+        "basePrice": 450000.0,
+        "portionSize": 1,
+        "groupID": 465
+      }
+    },
+    {
+      "dataset": "client/types",
       "key": 16278,
       "data": {
         "descriptionID": 94807,
@@ -39960,6 +46841,450 @@
         "basePrice": 400000.0,
         "portionSize": 1,
         "groupID": 1218
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 17425,
+      "data": {
+        "descriptionID": 1030949,
+        "typeID": 17425,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "isDynamicType": 0,
+        "typeNameID": 1030948,
+        "iconID": 1277,
+        "published": 1,
+        "marketGroupID": 512,
+        "volume": 16.0,
+        "mass": 1e+35,
+        "basePrice": 3224182.0,
+        "portionSize": 100,
+        "groupID": 450
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 17426,
+      "data": {
+        "descriptionID": 1030951,
+        "typeID": 17426,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "typeNameID": 1030950,
+        "iconID": 1277,
+        "published": 1,
+        "marketGroupID": 512,
+        "volume": 16.0,
+        "mass": 1e+35,
+        "basePrice": 3373716.0,
+        "portionSize": 100,
+        "groupID": 450
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 17428,
+      "data": {
+        "descriptionID": 1030953,
+        "typeID": 17428,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "isDynamicType": 0,
+        "typeNameID": 1030952,
+        "iconID": 1273,
+        "published": 1,
+        "marketGroupID": 514,
+        "volume": 16.0,
+        "mass": 1e+35,
+        "basePrice": 2200984.0,
+        "portionSize": 100,
+        "groupID": 451
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 17429,
+      "data": {
+        "descriptionID": 1030955,
+        "typeID": 17429,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "isDynamicType": 0,
+        "typeNameID": 1030954,
+        "iconID": 1273,
+        "published": 1,
+        "marketGroupID": 514,
+        "volume": 16.0,
+        "mass": 1e+35,
+        "basePrice": 2301400.0,
+        "portionSize": 100,
+        "groupID": 451
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 17432,
+      "data": {
+        "descriptionID": 1030957,
+        "typeID": 17432,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "isDynamicType": 0,
+        "typeNameID": 1030956,
+        "iconID": 1272,
+        "published": 1,
+        "marketGroupID": 521,
+        "volume": 16.0,
+        "mass": 1e+35,
+        "basePrice": 1604280.0,
+        "portionSize": 100,
+        "groupID": 452
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 17433,
+      "data": {
+        "descriptionID": 1030959,
+        "typeID": 17433,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "typeNameID": 1030958,
+        "iconID": 1272,
+        "published": 1,
+        "marketGroupID": 521,
+        "volume": 16.0,
+        "mass": 1e+35,
+        "basePrice": 1680088.0,
+        "portionSize": 100,
+        "groupID": 452
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 17436,
+      "data": {
+        "descriptionID": 1030961,
+        "typeID": 17436,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "isDynamicType": 0,
+        "typeNameID": 1030960,
+        "iconID": 1275,
+        "published": 1,
+        "marketGroupID": 522,
+        "volume": 8.0,
+        "mass": 1e+35,
+        "basePrice": 807950.0,
+        "portionSize": 100,
+        "groupID": 453
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 17437,
+      "data": {
+        "descriptionID": 1030963,
+        "typeID": 17437,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "isDynamicType": 0,
+        "typeNameID": 1030962,
+        "iconID": 1275,
+        "published": 1,
+        "marketGroupID": 522,
+        "volume": 8.0,
+        "mass": 1e+35,
+        "basePrice": 845350.0,
+        "portionSize": 100,
+        "groupID": 453
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 17440,
+      "data": {
+        "descriptionID": 1030965,
+        "typeID": 17440,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "typeNameID": 1030964,
+        "iconID": 1269,
+        "published": 1,
+        "marketGroupID": 527,
+        "volume": 3.0,
+        "mass": 1e+35,
+        "basePrice": 355200.0,
+        "portionSize": 100,
+        "groupID": 454
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 17441,
+      "data": {
+        "descriptionID": 1030967,
+        "typeID": 17441,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "typeNameID": 1030966,
+        "iconID": 1269,
+        "published": 1,
+        "marketGroupID": 527,
+        "volume": 3.0,
+        "mass": 1e+35,
+        "basePrice": 370560.0,
+        "portionSize": 100,
+        "groupID": 454
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 17444,
+      "data": {
+        "descriptionID": 1030969,
+        "typeID": 17444,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "typeNameID": 1030968,
+        "iconID": 1282,
+        "published": 1,
+        "marketGroupID": 528,
+        "volume": 3.0,
+        "mass": 1e+35,
+        "basePrice": 316222.0,
+        "portionSize": 100,
+        "groupID": 455
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 17445,
+      "data": {
+        "descriptionID": 1030971,
+        "typeID": 17445,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "typeNameID": 1030970,
+        "iconID": 1282,
+        "published": 1,
+        "marketGroupID": 528,
+        "volume": 3.0,
+        "mass": 1e+35,
+        "basePrice": 332370.0,
+        "portionSize": 100,
+        "groupID": 455
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 17448,
+      "data": {
+        "descriptionID": 1030973,
+        "typeID": 17448,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "isDynamicType": 0,
+        "typeNameID": 1030972,
+        "iconID": 1279,
+        "published": 1,
+        "marketGroupID": 529,
+        "volume": 2.0,
+        "mass": 1e+35,
+        "basePrice": 175776.0,
+        "portionSize": 100,
+        "groupID": 456
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 17449,
+      "data": {
+        "descriptionID": 1030975,
+        "typeID": 17449,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "typeNameID": 1030974,
+        "iconID": 1279,
+        "published": 1,
+        "marketGroupID": 529,
+        "volume": 2.0,
+        "mass": 1e+35,
+        "basePrice": 185442.0,
+        "portionSize": 100,
+        "groupID": 456
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 17452,
+      "data": {
+        "descriptionID": 1030977,
+        "typeID": 17452,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 1030976,
+        "iconID": 1270,
+        "published": 1,
+        "marketGroupID": 523,
+        "volume": 1.2,
+        "mass": 1e+35,
+        "basePrice": 78634.0,
+        "portionSize": 100,
+        "groupID": 457
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 17453,
+      "data": {
+        "descriptionID": 1030979,
+        "typeID": 17453,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 1030978,
+        "iconID": 1270,
+        "published": 1,
+        "marketGroupID": 523,
+        "volume": 1.2,
+        "mass": 1e+35,
+        "basePrice": 82450.0,
+        "portionSize": 100,
+        "groupID": 457
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 17459,
+      "data": {
+        "descriptionID": 1030985,
+        "typeID": 17459,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 1030984,
+        "iconID": 231,
+        "published": 1,
+        "marketGroupID": 515,
+        "volume": 0.3,
+        "mass": 1e+35,
+        "basePrice": 12444.0,
+        "portionSize": 100,
+        "groupID": 459
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 17460,
+      "data": {
+        "descriptionID": 1030987,
+        "typeID": 17460,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "isDynamicType": 0,
+        "typeNameID": 1030986,
+        "iconID": 231,
+        "published": 1,
+        "marketGroupID": 515,
+        "volume": 0.3,
+        "mass": 1e+35,
+        "basePrice": 12744.0,
+        "portionSize": 100,
+        "groupID": 459
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 17463,
+      "data": {
+        "descriptionID": 1030993,
+        "typeID": 17463,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 1030992,
+        "iconID": 1356,
+        "published": 1,
+        "marketGroupID": 519,
+        "volume": 0.15,
+        "mass": 1e+35,
+        "basePrice": 5246.0,
+        "portionSize": 100,
+        "groupID": 460
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 17464,
+      "data": {
+        "descriptionID": 1030995,
+        "typeID": 17464,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "isDynamicType": 0,
+        "typeNameID": 1030994,
+        "iconID": 1356,
+        "published": 1,
+        "marketGroupID": 519,
+        "volume": 0.15,
+        "mass": 1e+35,
+        "basePrice": 5496.0,
+        "portionSize": 100,
+        "groupID": 460
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 17466,
+      "data": {
+        "descriptionID": 1030999,
+        "typeID": 17466,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "isDynamicType": 0,
+        "typeNameID": 1030998,
+        "iconID": 1274,
+        "published": 1,
+        "marketGroupID": 517,
+        "volume": 16.0,
+        "mass": 1e+35,
+        "basePrice": 1206870.0,
+        "portionSize": 100,
+        "groupID": 461
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 17467,
+      "data": {
+        "descriptionID": 1031001,
+        "typeID": 17467,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "typeNameID": 1031000,
+        "iconID": 1274,
+        "published": 1,
+        "marketGroupID": 517,
+        "volume": 16.0,
+        "mass": 1e+35,
+        "basePrice": 1264340.0,
+        "portionSize": 100,
+        "groupID": 461
       }
     },
     {
@@ -40090,6 +47415,87 @@
     },
     {
       "dataset": "client/types",
+      "key": 17865,
+      "data": {
+        "descriptionID": 1031163,
+        "typeID": 17865,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "isDynamicType": 0,
+        "typeNameID": 1031162,
+        "iconID": 1377,
+        "published": 1,
+        "marketGroupID": 525,
+        "volume": 5.0,
+        "mass": 1e+35,
+        "basePrice": 420840.0,
+        "portionSize": 100,
+        "groupID": 467
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 17866,
+      "data": {
+        "descriptionID": 1031165,
+        "typeID": 17866,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "isDynamicType": 0,
+        "typeNameID": 1031164,
+        "iconID": 1377,
+        "published": 1,
+        "marketGroupID": 525,
+        "volume": 5.0,
+        "mass": 1e+35,
+        "basePrice": 439672.0,
+        "portionSize": 100,
+        "groupID": 467
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 17867,
+      "data": {
+        "descriptionID": 1031167,
+        "typeID": 17867,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "isDynamicType": 0,
+        "typeNameID": 1031166,
+        "iconID": 1271,
+        "published": 1,
+        "marketGroupID": 526,
+        "volume": 0.6,
+        "mass": 1e+35,
+        "basePrice": 42892.0,
+        "portionSize": 100,
+        "groupID": 469
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 17868,
+      "data": {
+        "descriptionID": 1031169,
+        "typeID": 17868,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 1031168,
+        "iconID": 1271,
+        "published": 1,
+        "marketGroupID": 526,
+        "volume": 0.6,
+        "mass": 1e+35,
+        "basePrice": 45020.0,
+        "portionSize": 100,
+        "groupID": 469
+      }
+    },
+    {
+      "dataset": "client/types",
       "key": 17869,
       "data": {
         "descriptionID": 1031171,
@@ -40169,6 +47575,82 @@
         "basePrice": 750000.0,
         "portionSize": 1,
         "groupID": 257
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 17975,
+      "data": {
+        "descriptionID": 1031207,
+        "typeID": 17975,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 1031206,
+        "iconID": 2554,
+        "published": 1,
+        "marketGroupID": 1855,
+        "volume": 1000.0,
+        "mass": 1000.0,
+        "basePrice": 116000.0,
+        "portionSize": 1,
+        "groupID": 465
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 17976,
+      "data": {
+        "descriptionID": 1031209,
+        "typeID": 17976,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 1031208,
+        "iconID": 2561,
+        "published": 1,
+        "marketGroupID": 1855,
+        "volume": 1000.0,
+        "mass": 1000.0,
+        "basePrice": 116000.0,
+        "portionSize": 1,
+        "groupID": 465
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 17977,
+      "data": {
+        "descriptionID": 1031211,
+        "typeID": 17977,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 1031210,
+        "iconID": 2555,
+        "published": 1,
+        "marketGroupID": 1855,
+        "volume": 1000.0,
+        "mass": 1000.0,
+        "basePrice": 116000.0,
+        "portionSize": 1,
+        "groupID": 465
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 17978,
+      "data": {
+        "descriptionID": 1031213,
+        "typeID": 17978,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 1031212,
+        "iconID": 2556,
+        "published": 1,
+        "marketGroupID": 1855,
+        "volume": 1000.0,
+        "mass": 1000.0,
+        "basePrice": 466000.0,
+        "portionSize": 1,
+        "groupID": 465
       }
     },
     {
@@ -41650,6 +49132,401 @@
         "portionSize": 1,
         "techLevel": 2,
         "groupID": 482
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 46675,
+      "data": {
+        "descriptionID": 1031215,
+        "typeID": 46675,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "isDynamicType": 0,
+        "typeNameID": 1031214,
+        "iconID": 1275,
+        "published": 1,
+        "marketGroupID": 522,
+        "volume": 8.0,
+        "mass": 1e+35,
+        "basePrice": 1350.0,
+        "portionSize": 100,
+        "groupID": 453
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 46676,
+      "data": {
+        "descriptionID": 1031217,
+        "typeID": 46676,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "isDynamicType": 0,
+        "typeNameID": 1031216,
+        "iconID": 1273,
+        "published": 1,
+        "marketGroupID": 514,
+        "volume": 16.0,
+        "mass": 1e+35,
+        "basePrice": 4700.0,
+        "portionSize": 100,
+        "groupID": 451
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 46677,
+      "data": {
+        "descriptionID": 1031219,
+        "typeID": 46677,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "isDynamicType": 0,
+        "typeNameID": 1031218,
+        "iconID": 1272,
+        "published": 1,
+        "marketGroupID": 521,
+        "volume": 16.0,
+        "mass": 1e+35,
+        "basePrice": 3500.0,
+        "portionSize": 100,
+        "groupID": 452
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 46678,
+      "data": {
+        "descriptionID": 1031221,
+        "typeID": 46678,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "isDynamicType": 0,
+        "typeNameID": 1031220,
+        "iconID": 1277,
+        "published": 1,
+        "marketGroupID": 512,
+        "volume": 16.0,
+        "mass": 1e+35,
+        "basePrice": 5100.0,
+        "portionSize": 100,
+        "groupID": 450
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 46679,
+      "data": {
+        "descriptionID": 1031223,
+        "typeID": 46679,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "isDynamicType": 0,
+        "typeNameID": 1031222,
+        "iconID": 1377,
+        "published": 1,
+        "marketGroupID": 525,
+        "volume": 5.0,
+        "mass": 1e+35,
+        "basePrice": 1400.0,
+        "portionSize": 100,
+        "groupID": 467
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 46680,
+      "data": {
+        "descriptionID": 1031225,
+        "typeID": 46680,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "isDynamicType": 0,
+        "typeNameID": 1031224,
+        "iconID": 1269,
+        "published": 1,
+        "marketGroupID": 527,
+        "volume": 3.0,
+        "mass": 1e+35,
+        "basePrice": 510.0,
+        "portionSize": 100,
+        "groupID": 454
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 46683,
+      "data": {
+        "descriptionID": 1031231,
+        "typeID": 46683,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "isDynamicType": 0,
+        "typeNameID": 1031230,
+        "iconID": 1270,
+        "published": 1,
+        "marketGroupID": 523,
+        "volume": 1.2,
+        "mass": 1e+35,
+        "basePrice": 310.0,
+        "portionSize": 100,
+        "groupID": 457
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 46684,
+      "data": {
+        "descriptionID": 1031233,
+        "typeID": 46684,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "isDynamicType": 0,
+        "typeNameID": 1031232,
+        "iconID": 1271,
+        "published": 1,
+        "marketGroupID": 526,
+        "volume": 0.6,
+        "mass": 1e+35,
+        "basePrice": 100.0,
+        "portionSize": 100,
+        "groupID": 469
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 46686,
+      "data": {
+        "descriptionID": 1031237,
+        "typeID": 46686,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "isDynamicType": 0,
+        "typeNameID": 1031236,
+        "iconID": 231,
+        "published": 1,
+        "marketGroupID": 515,
+        "volume": 0.3,
+        "mass": 1e+35,
+        "basePrice": 55.0,
+        "portionSize": 100,
+        "groupID": 459
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 46687,
+      "data": {
+        "descriptionID": 1031239,
+        "typeID": 46687,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "isDynamicType": 0,
+        "typeNameID": 1031238,
+        "iconID": 1356,
+        "published": 1,
+        "marketGroupID": 519,
+        "volume": 0.15,
+        "mass": 1e+35,
+        "basePrice": 23.0,
+        "portionSize": 100,
+        "groupID": 460
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 52306,
+      "data": {
+        "descriptionID": 1031047,
+        "typeID": 52306,
+        "graphicID": 24434,
+        "capacity": 0.0,
+        "isDynamicType": 0,
+        "typeNameID": 1031046,
+        "iconID": 24136,
+        "published": 1,
+        "radius": 1.0,
+        "marketGroupID": 2540,
+        "volume": 16.0,
+        "mass": 0.0,
+        "basePrice": 234353.0,
+        "portionSize": 100,
+        "groupID": 4029
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 52315,
+      "data": {
+        "descriptionID": 1031065,
+        "typeID": 52315,
+        "graphicID": 24446,
+        "capacity": 0.0,
+        "isDynamicType": 0,
+        "typeNameID": 1031064,
+        "iconID": 24144,
+        "published": 1,
+        "radius": 1.0,
+        "marketGroupID": 2539,
+        "volume": 16.0,
+        "mass": 0.0,
+        "basePrice": 401168.0,
+        "portionSize": 100,
+        "groupID": 4030
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 52316,
+      "data": {
+        "descriptionID": 1031067,
+        "typeID": 52316,
+        "graphicID": 24452,
+        "capacity": 0.0,
+        "isDynamicType": 0,
+        "typeNameID": 1031066,
+        "iconID": 24143,
+        "published": 1,
+        "radius": 1.0,
+        "marketGroupID": 2538,
+        "volume": 16.0,
+        "mass": 0.0,
+        "basePrice": 449945.0,
+        "portionSize": 100,
+        "groupID": 4031
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 56625,
+      "data": {
+        "descriptionID": 1031149,
+        "typeID": 56625,
+        "graphicID": 24434,
+        "capacity": 0.0,
+        "isDynamicType": 0,
+        "typeNameID": 1031148,
+        "iconID": 24136,
+        "published": 1,
+        "radius": 1.0,
+        "marketGroupID": 2540,
+        "volume": 16.0,
+        "mass": 0.0,
+        "basePrice": 234353.0,
+        "portionSize": 100,
+        "groupID": 4029
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 56626,
+      "data": {
+        "descriptionID": 1031151,
+        "typeID": 56626,
+        "graphicID": 24434,
+        "capacity": 0.0,
+        "isDynamicType": 0,
+        "typeNameID": 1031150,
+        "iconID": 24136,
+        "published": 1,
+        "radius": 1.0,
+        "marketGroupID": 2540,
+        "volume": 16.0,
+        "mass": 0.0,
+        "basePrice": 234353.0,
+        "portionSize": 100,
+        "groupID": 4029
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 56627,
+      "data": {
+        "descriptionID": 1031153,
+        "typeID": 56627,
+        "graphicID": 24452,
+        "capacity": 0.0,
+        "isDynamicType": 0,
+        "typeNameID": 1031152,
+        "iconID": 24143,
+        "published": 1,
+        "radius": 1.0,
+        "marketGroupID": 2538,
+        "volume": 16.0,
+        "mass": 0.0,
+        "basePrice": 449945.0,
+        "portionSize": 100,
+        "groupID": 4031
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 56628,
+      "data": {
+        "descriptionID": 1031155,
+        "typeID": 56628,
+        "graphicID": 24452,
+        "capacity": 0.0,
+        "isDynamicType": 0,
+        "typeNameID": 1031154,
+        "iconID": 24143,
+        "published": 1,
+        "radius": 1.0,
+        "marketGroupID": 2538,
+        "volume": 16.0,
+        "mass": 0.0,
+        "basePrice": 449945.0,
+        "portionSize": 100,
+        "groupID": 4031
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 56629,
+      "data": {
+        "descriptionID": 1031157,
+        "typeID": 56629,
+        "graphicID": 24446,
+        "capacity": 0.0,
+        "isDynamicType": 0,
+        "typeNameID": 1031156,
+        "iconID": 24144,
+        "published": 1,
+        "radius": 1.0,
+        "marketGroupID": 2539,
+        "volume": 16.0,
+        "mass": 0.0,
+        "basePrice": 401168.0,
+        "portionSize": 100,
+        "groupID": 4030
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 56630,
+      "data": {
+        "descriptionID": 1031159,
+        "typeID": 56630,
+        "graphicID": 24446,
+        "capacity": 0.0,
+        "isDynamicType": 0,
+        "typeNameID": 1031158,
+        "iconID": 24144,
+        "published": 1,
+        "radius": 1.0,
+        "marketGroupID": 2539,
+        "volume": 16.0,
+        "mass": 0.0,
+        "basePrice": 401168.0,
+        "portionSize": 100,
+        "groupID": 4030
       }
     },
     {
@@ -43167,6 +51044,205 @@
         "portionSize": 1,
         "techLevel": 2,
         "groupID": 482
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 74521,
+      "data": {
+        "descriptionID": 1030917,
+        "typeID": 74521,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 1030916,
+        "iconID": 232,
+        "published": 1,
+        "marketGroupID": 3487,
+        "volume": 0.1,
+        "mass": 1e+35,
+        "basePrice": 640.0,
+        "portionSize": 100,
+        "groupID": 4513
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 74522,
+      "data": {
+        "descriptionID": 1030919,
+        "typeID": 74522,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "isDynamicType": 0,
+        "typeNameID": 1030918,
+        "iconID": 232,
+        "published": 1,
+        "marketGroupID": 3487,
+        "volume": 0.1,
+        "mass": 1e+35,
+        "basePrice": 672.0,
+        "portionSize": 100,
+        "groupID": 4513
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 74523,
+      "data": {
+        "descriptionID": 1030921,
+        "typeID": 74523,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 1030920,
+        "iconID": 232,
+        "published": 1,
+        "marketGroupID": 3487,
+        "volume": 0.1,
+        "mass": 1e+35,
+        "basePrice": 704.0,
+        "portionSize": 100,
+        "groupID": 4513
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 74524,
+      "data": {
+        "descriptionID": 1030923,
+        "typeID": 74524,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "isDynamicType": 0,
+        "typeNameID": 1030922,
+        "iconID": 232,
+        "published": 1,
+        "marketGroupID": 3487,
+        "volume": 0.1,
+        "mass": 1e+35,
+        "basePrice": 736.0,
+        "portionSize": 100,
+        "groupID": 4513
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 74525,
+      "data": {
+        "descriptionID": 1030925,
+        "typeID": 74525,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "typeNameID": 1030924,
+        "iconID": 1271,
+        "published": 1,
+        "marketGroupID": 3488,
+        "volume": 0.6,
+        "mass": 1e+35,
+        "basePrice": 30720.0,
+        "portionSize": 100,
+        "groupID": 4514
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 74528,
+      "data": {
+        "descriptionID": 1030931,
+        "typeID": 74528,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "isDynamicType": 0,
+        "typeNameID": 1030930,
+        "iconID": 1271,
+        "published": 1,
+        "marketGroupID": 3488,
+        "volume": 0.6,
+        "mass": 1e+35,
+        "basePrice": 35328.0,
+        "portionSize": 100,
+        "groupID": 4514
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 74529,
+      "data": {
+        "descriptionID": 1030933,
+        "typeID": 74529,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "typeNameID": 1030932,
+        "iconID": 1277,
+        "published": 1,
+        "marketGroupID": 3489,
+        "volume": 16.0,
+        "mass": 1e+35,
+        "basePrice": 544768.0,
+        "portionSize": 100,
+        "groupID": 4515
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 74532,
+      "data": {
+        "descriptionID": 1030939,
+        "typeID": 74532,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "isDynamicType": 0,
+        "typeNameID": 1030938,
+        "iconID": 1277,
+        "published": 1,
+        "marketGroupID": 3489,
+        "volume": 16.0,
+        "mass": 1e+35,
+        "basePrice": 626688.0,
+        "portionSize": 100,
+        "groupID": 4515
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 74533,
+      "data": {
+        "descriptionID": 1030941,
+        "typeID": 74533,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "typeNameID": 1030940,
+        "iconID": 1274,
+        "published": 1,
+        "marketGroupID": 3490,
+        "volume": 16.0,
+        "mass": 1e+35,
+        "basePrice": 1392640.0,
+        "portionSize": 100,
+        "groupID": 4516
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 74536,
+      "data": {
+        "descriptionID": 1030947,
+        "typeID": 74536,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "raceID": 4,
+        "isDynamicType": 0,
+        "typeNameID": 1030946,
+        "iconID": 1274,
+        "published": 1,
+        "marketGroupID": 3490,
+        "volume": 16.0,
+        "mass": 1e+35,
+        "basePrice": 1605632.0,
+        "portionSize": 100,
+        "groupID": 4516
       }
     },
     {

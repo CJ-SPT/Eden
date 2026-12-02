@@ -29,7 +29,7 @@ internal sealed partial class PilotAutoMiningStore(WorldDatabase database, TimeP
         return
             saved?.Split(':') is [var family, var order, var approach, var jettison]
             && Enum.TryParse(family, out MiningFamily parsedFamily)
-            && Enum.IsDefined(parsedFamily)
+            && parsedFamily is MiningFamily.Ore or MiningFamily.Ice or MiningFamily.Gas
             && Enum.TryParse(order, out AutoMiningTargetOrder parsedOrder)
             && Enum.IsDefined(parsedOrder)
             && bool.TryParse(approach, out bool parsedApproach)

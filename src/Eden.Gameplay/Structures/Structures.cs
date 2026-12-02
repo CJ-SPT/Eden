@@ -144,6 +144,7 @@ public sealed record StructureContact(
     public StructureBattle? Battle { get; init; }
     public Combat.HullDamage? DamageFractions { get; init; }
     public StructureDeploymentTimer? DeploymentTimer { get; init; }
+    public MetenoxContact? Metenox { get; init; }
     public long? TimerEnd => Battle?.RepairAt ?? StateEndsAt;
     public long? TimerPausedAt => Battle is { PausedUntil: > 0 } b ? b.PausedUntil - StructureCombatRules.DamageWindow : null;
 }

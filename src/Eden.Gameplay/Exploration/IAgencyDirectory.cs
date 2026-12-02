@@ -11,5 +11,6 @@ public interface IAgencyDirectory
     AgencyIceDirectory Ice(long now);
     AgencyOreDirectory Ore(long now);
     IReadOnlyList<AgencySystemCount> OreInRange(int systemId, long now);
+    IReadOnlyList<AgencySystemCount> Bulwark(long now);
     IReadOnlyList<AgencySystemCount> Signatures(long now);
 }

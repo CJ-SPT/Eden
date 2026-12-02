@@ -157,6 +157,7 @@ internal sealed partial class CombatAnomalyStore
             site.IncursionTaleId.HasValue ? IncursionDefinition(catalog, site)?.Encounter
             : AgencyActivityCatalog.Manages(site.Slot)
                 ? AgencyActivityCatalog.Read(catalog).Profiles.GetValueOrDefault(site.DungeonId)?.Encounter
+            : site.Slot == SleeperRules.GuardedSiteSlot && MiningGasGuardCatalog.Find(catalog, site.DungeonId) is { } gas ? gas
             : CombatAnomalyCatalog.Find(catalog, site.DungeonId);
         return definition ?? throw new InvalidDataException($"Anomaly definition {site.DungeonId} is missing.");
     }

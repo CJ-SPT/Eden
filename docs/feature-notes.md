@@ -579,11 +579,25 @@ Analysis Kredit offers and event-specific access remain open. [LP stores](protoc
 [Ship SKIN licenses](protocol/industry.md#ship-skin-licenses-from-npc-loyalty-stores)
 
 Mine ordinary ore, ice, gas or Mercoxit with equipment admitted for the resource and hull. Modulated ore lasers use compatible
-crystals with saved wear. At stations with reprocessing, preview and refine eligible materials using the station, recipe, and
+crystals with saved wear. The scanner discovers renewable ore and ice fields, gas signatures, and faction Bulwark reserves.
+Use the Bulwark Mining map filter to find active or available reserves. Some gas clouds damage ships during a harvest,
+and defenders can arrive on warp-in or in response to harvesting. Use an active compressor on a Porpoise, Orca, or Rorqual
+to compress supported material in the holds of nearby fleetmates. A fueled Metenox drill produces moon materials at an
+eligible corporation moon and delivers them to its material bay.
+[Bulwark mining reserves](protocol/agency.md#bulwark-mining-reserves) ·
+[Shipboard fleet compression](protocol/capital-logistics.md#porpoise-and-orca-fleet-compression) ·
+[Metenox moon harvesting](protocol/metenox.md)
+
+At stations with reprocessing, preview and refine eligible materials using the station, recipe, and
 trained skill modifiers. Packaged ships, packaged modules, and Metal Scraps use Scrapmetal Processing at eligible NPC
 stations and Upwell facilities.
 [Mining and refining records](protocol/industry.md) ·
 [Packaged equipment reprocessing](protocol/industry.md#packaged-equipment-and-metal-scraps-reprocessing)
+
+The onboard scanner finds ore and ice across the eligible security bands, Pochven and wormhole systems. Use core probes
+for gas signatures. Nullsec Cytoserocin clouds can release damaging blasts after a full cycle, and some sites have
+defenders. Resource stock, replacement timers and delayed defenders survive a checkpoint and reopen.
+[Mining site distribution](protocol/industry.md#mining-site-distribution)
 
 Personal manufacturing at NPC stations uses supported published recipes, including Tech I/II/III items, capitals
 where security allows, and packaged structures. Supercapital construction uses eligible player shipyards. Refineries

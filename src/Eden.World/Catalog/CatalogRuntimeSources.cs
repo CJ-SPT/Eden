@@ -76,6 +76,7 @@ internal sealed class CatalogRuntimeSources
         "sde/mapSolarSystems",
         "sde/mapStargates",
         "sde/mapStars",
+        "sde/metenoxMoonDrill",
         "sde/missions",
         "sde/npcCharacters",
         "sde/npcCorporations",
