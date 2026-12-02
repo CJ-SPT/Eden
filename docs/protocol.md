@@ -1079,6 +1079,10 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Planetary industry
 
+- [Corporation customs offices, deployment and taxes](protocol/planetary.md#corporation-customs-offices)
+- [Orbital combat, reinforcement and repair](protocol/planetary-customs-combat.md#pinned-combat-and-presentation)
+- [Native colony templates](protocol/planetary-templates.md#native-colony-templates)
+- [Shared resource depletion and recovery](protocol/planetary-resources.md#shared-depletion-and-recovery)
 - [QA planetary simulation verification](protocol/planetary.md#qa-planetary-simulation-verification)
 - [Customs access, tax quotes and transit routes](protocol/planetary.md#customs-access-tax-quotes-and-transit-routes)
 - [PI customs quantities and transfer refresh](protocol/planetary.md#customs-quantity-parsing-and-staged-transfer-refresh--november-16-2026)

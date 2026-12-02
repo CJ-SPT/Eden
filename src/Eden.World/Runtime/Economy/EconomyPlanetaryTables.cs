@@ -21,12 +21,27 @@ internal sealed record EconomySavedPlanetaryLaunch(
     double Z
 );
 
-internal sealed record EconomySavedPlanetaryOffice(int PlanetId, int SystemId, double X, double Y, double Z);
+internal sealed record EconomySavedPlanetaryOffice(
+    int PlanetId,
+    int SystemId,
+    double X,
+    double Y,
+    double Z,
+    int CorporationId,
+    Eden.Gameplay.Planetary.PlanetaryOfficeStage Stage,
+    long StageEndsAt,
+    int ReinforceHour,
+    string PolicyJson,
+    string CombatJson,
+    long ReinforcedUntil,
+    long OwnershipStartedAt
+);
 
 internal sealed partial class ResidentEconomy
 {
     private void RegisterPlanetaryTables()
     {
+        RegisterPlanetaryResources();
         Register(
             new EconomyTable<SavedPlanetaryColony, EconomySavedPlanetaryColony>(
                 "WorldPlanetaryColony",
@@ -104,7 +119,22 @@ internal sealed partial class ResidentEconomy
             new EconomyTable<SavedPlanetaryOffice, EconomySavedPlanetaryOffice>(
                 "WorldPlanetaryOffice",
                 row => new(row.PlanetId),
-                row => new(row.PlanetId, row.SystemId, row.X, row.Y, row.Z),
+                row =>
+                    new(
+                        row.PlanetId,
+                        row.SystemId,
+                        row.X,
+                        row.Y,
+                        row.Z,
+                        row.CorporationId,
+                        row.Stage,
+                        row.StageEndsAt,
+                        row.ReinforceHour,
+                        row.PolicyJson,
+                        row.CombatJson,
+                        row.ReinforcedUntil,
+                        row.OwnershipStartedAt
+                    ),
                 state => new SavedPlanetaryOffice
                 {
                     PlanetId = state.PlanetId,
@@ -112,12 +142,36 @@ internal sealed partial class ResidentEconomy
                     X = state.X,
                     Y = state.Y,
                     Z = state.Z,
+                    CorporationId = state.CorporationId,
+                    Stage = state.Stage,
+                    StageEndsAt = state.StageEndsAt,
+                    ReinforceHour = state.ReinforceHour,
+                    PolicyJson = state.PolicyJson,
+                    CombatJson = state.CombatJson,
+                    ReinforcedUntil = state.ReinforcedUntil,
+                    OwnershipStartedAt = state.OwnershipStartedAt,
                 },
                 ProjectSavedPlanetaryOffice,
-                "PlanetId,SystemId,X,Y,Z",
-                reader => new(reader.GetInt32(1), reader.GetInt32(2), reader.GetDouble(3), reader.GetDouble(4), reader.GetDouble(5)),
+                "PlanetId,SystemId,X,Y,Z,CorporationId,Stage,StageEndsAt,ReinforceHour,PolicyJson,"
+                    + "CombatJson,ReinforcedUntil,OwnershipStartedAt",
+                reader =>
+                    new(
+                        reader.GetInt32(1),
+                        reader.GetInt32(2),
+                        reader.GetDouble(3),
+                        reader.GetDouble(4),
+                        reader.GetDouble(5),
+                        reader.GetInt32(6),
+                        (Eden.Gameplay.Planetary.PlanetaryOfficeStage)reader.GetInt32(7),
+                        reader.GetInt64(8),
+                        reader.GetInt32(9),
+                        reader.GetString(10),
+                        reader.GetString(11),
+                        reader.GetInt64(12),
+                        reader.GetInt64(13)
+                    ),
                 state => new(state.PlanetId),
-                indexes: [new("SystemId", row => row.SystemId)],
+                indexes: [new("SystemId", row => row.SystemId), new("CorporationId", row => row.CorporationId)],
                 primaryColumn: "PlanetId",
                 rowIdIsKey: true
             )
@@ -246,15 +300,21 @@ internal sealed partial class ResidentEconomy
             world.Database.ExecuteSql(
                 $"""
                 INSERT INTO WorldPlanetaryOffice(
-                        PlanetId,SystemId,X,Y,Z
+                        PlanetId,SystemId,X,Y,Z,CorporationId,Stage,StageEndsAt,ReinforceHour,PolicyJson,CombatJson,
+                        ReinforcedUntil,OwnershipStartedAt
                 )
                 SELECT
                         json_extract(value,'$.PlanetId'),json_extract(value,'$.SystemId'),json_extract(value,'$.X'),
-                        json_extract(value,'$.Y'),json_extract(value,'$.Z')
+                        json_extract(value,'$.Y'),json_extract(value,'$.Z'),json_extract(value,'$.CorporationId'),
+                        json_extract(value,'$.Stage'),json_extract(value,'$.StageEndsAt'),json_extract(value,'$.ReinforceHour'),
+                        json_extract(value,'$.PolicyJson'),json_extract(value,'$.CombatJson'),json_extract(value,'$.ReinforcedUntil'),
+                        json_extract(value,'$.OwnershipStartedAt')
                 FROM json_each({values}) WHERE 1
                 ON CONFLICT(PlanetId) DO UPDATE SET
                         SystemId=excluded.SystemId,X=excluded.X,Y=excluded.Y,
-                        Z=excluded.Z
+                        Z=excluded.Z,CorporationId=excluded.CorporationId,Stage=excluded.Stage,StageEndsAt=excluded.StageEndsAt,
+                        ReinforceHour=excluded.ReinforceHour,PolicyJson=excluded.PolicyJson,CombatJson=excluded.CombatJson,
+                        ReinforcedUntil=excluded.ReinforcedUntil,OwnershipStartedAt=excluded.OwnershipStartedAt
                 """
             );
         }

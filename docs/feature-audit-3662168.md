@@ -28,8 +28,9 @@ Subsequent updates revise the scores for
 [Market, wallets, LP, and PLEX](#market-wallets-lp-and-plex-update-december-2-2026),
 [Mining, compression, and salvage](#mining-compression-and-salvage-update-december-2-2026),
 [Scanning, hacking, and exploration](#scanning-hacking-and-exploration-update-december-2-2026),
-[Wormholes](#wormholes-update-december-2-2026), and
-[Industry and reprocessing](#industry-and-reprocessing-update-december-2-2026). The measured inventories
+[Wormholes](#wormholes-update-december-2-2026),
+[Industry and reprocessing](#industry-and-reprocessing-update-december-2-2026), and
+[Planetary industry](#planetary-industry-update-december-2-2026). The measured inventories
 and other scores refer to the original audit revision.
 
 ## Pilot, ship, and combat
@@ -58,7 +59,7 @@ and other scores refer to the original audit revision.
 | Empire Faction Warfare | **80%** | Both warzones, pilot and organization enlistment, frontline state, complexes, battlefields, Advantage, hub conquest, militia missions, rank and LP, bot patrols, and travel through the four empire shipcasters. | Limited mission and encounter variants, construction and combat damage for shipcaster beacons, and parts of reward and upgrade parity. Pirate Insurgency reads expose a zero-progress baseline. [Faction Warfare](protocol/faction-warfare.md) · [Compatibility records](protocol/compatibility.md) |
 | Mining, compression, and salvage | **100%** | Renewable ore, ice and gas sites, Mercoxit, crystals and residue, mining drones and Excavators, ledgers, refinery and fleet compression, manual and automatic moon harvesting, Bulwark reserves, tractors, and module and drone salvage. | Eden-hosted scope complete. [Scope and validation](#mining-compression-and-salvage-update-december-2-2026) · [Mining and economy](feature-notes.md#mining-industry-and-economy) |
 | Industry and reprocessing | **100%** | Personal and corporation production, research, copying, invention and reactions, skill-based remote jobs, refinery and engineering rigs, access-list fees, activity-specific indices, all 119 reaction formulas, erratic refining, and supercapital construction at qualifying Sotiyos. | Eden-hosted scope complete. [Scope and validation](#industry-and-reprocessing-update-december-2-2026) · [Industry protocol](protocol/industry.md#corporation-jobs-facility-pricing-and-production-inputs) |
-| Planetary industry | **75%** | Persistent colonies, surveying, extraction, routing, processing across **68 schematics**, launches, Interbus customs transfers, and configurable tax. | Player-owned customs offices and their combat and tax policies, colony templates, and richer resource geography and depletion. [Planetary industry](protocol/planetary.md) · [CCP customs office scope](https://support.eveonline.com/hc/en-us/articles/203269921-Customs-Offices) |
+| Planetary industry | **100%** | Persistent colonies, **68** processing schematics, shared resource geography with depletion and recovery, native colony templates, launches, and corporation customs offices with deployment, transfers, taxes, combat, reinforcement and repairs. | Eden-hosted scope complete. [Scope and validation](#planetary-industry-update-december-2-2026) · [Planetary industry](protocol/planetary.md) |
 
 ## Economy, organizations, and territory
 
@@ -923,3 +924,54 @@ Not performed; agent client testing is disabled.
 - Open the Corporation Industry tab with two members and deliver a job from a second authorized account.
 - Change an Upwell profile rate and compare the preview, submitted price, and owner receipt.
 - Scan a Phased Field, mine and compress Prismaticite, then refine it or start an Unrefined Mineral reaction.
+
+## Planetary industry update, December 2, 2026
+
+The audit assigns **100%** to the Eden-hosted Planetary industry category for build **3662168**. This update starts
+from `77d351c3` and retains the eight ordinary planet profiles and all **68** pinned processing schematics.
+
+- Corporations can launch, anchor, stock and upgrade customs gantries, configure standings, set tax rates, and
+  transfer their offices. High-security settlements split corporation revenue and the skill-adjusted CONCORD fee.
+  Interbus continues to use the world's configured rate. Combat includes targeted damage, reinforcement, remote
+  repair, corporation notifications, and destruction that clears orbital cargo and preserves the surface colony.
+  [Deployment and fees](protocol/planetary.md#corporation-customs-offices) ·
+  [Combat and repair](protocol/planetary-customs-combat.md#pinned-combat-and-presentation)
+- The native template workflow supports file, clipboard, and chat-link exchange. The signed client adapter
+  preserves JSON escaping and checks network references before preview. Applying a template uses the same
+  atomic colony edit and validation path as manual construction.
+  [Native colony templates](protocol/planetary-templates.md#native-colony-templates)
+- Seeded resource hotspots reflect security bands and rotating concentrations. Completed extractor cycles build
+  local shared pressure that recovers over time. Installed extraction forecasts survive migration and checkpoints,
+  and simulated capsuleers use current resource data when choosing new heads.
+  [Shared depletion and recovery](protocol/planetary-resources.md#shared-depletion-and-recovery)
+
+Eden uses its own deterministic resource geography and orbital placement. Vacated orbitals stay available for
+corporation deployment. Skyhooks fall under [sovereignty](protocol/sovereignty.md).
+
+### Automated validation
+
+Tool and solution restore passed. The final solution build completed in **0.75 seconds** with zero warnings and
+errors. The exact gantry, payment and transfer test passed in **9.61 seconds**. The combined focused run passed
+**233 of 233** cases with no skips in **119.62 seconds**. It used the following `FullyQualifiedName~` selectors joined
+with OR.
+
+| Area | Selectors |
+| --- | --- |
+| Planetary industry and client | `Eden.Protocol.Tests.Planetary.`, `PlanetaryMarketTests`, `ConcordOverviewTests`, `BotsProduceAndHaulPlanetaryInputsAcrossRestarts`, `CustomsTaxControlAcceptsZeroAndFractionalPercentagesAndReportsRevisionChanges` |
+| Deployment and war | `NativeDeploymentTargetingAndEntosisPublishEffectsAndRetainPaidRestrictions`, `MilitiaAdvantageTests`, `Eden.Protocol.Tests.Alliances.CorporationWarTests` |
+| Combat and logistics | `Eden.Protocol.Tests.Combat.RemoteRepairTests`, `LaunchPaysBeforeFlightAndOneImpactNotifiesTheVictimWithoutNpcRewards`, `DroneFlightAndCombatAdvanceOncePerIntervalAndSettleOneKill`, `TurretDamagePersistsAndDestructionRetiresFleetDeployable` |
+
+A separate exact-method run covered customs combat and remote repair plus existing Upwell turret, missile and
+drone attacks. All **12** cases passed in **16 seconds**. Both Python policy suites passed nine cases each. SDK
+style, line width, **1,796** local documentation links and anchors, and Git whitespace checks passed. CSharpier
+checked **3,721** source and project files after the repository-wide command reported formatting in an ignored local NuGet cache.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+- Launch and upgrade a gantry, then compare its displayed tax and both wallet charges in high security.
+- Export a routed factory template with quotes in its description and preview it on a second colony.
+- Survey the same deposit with two pilots before and after one extraction cycle completes.

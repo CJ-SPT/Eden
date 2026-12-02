@@ -10,6 +10,7 @@ using Eden.Gameplay.Loot;
 using Eden.Gameplay.Mining;
 using Eden.Gameplay.Propulsion;
 using Eden.Gameplay.Ships;
+using Eden.Protocol.Combat;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Targeting;
 using ZLinq;
@@ -192,7 +193,10 @@ internal sealed class FlightScene(
         {
             return new(id, drone.Profile.TypeId, drone.Position, drone.Profile.Radius);
         }
-        if (_wrecks.FirstOrDefault(w => w.Id == id) is { } wreck)
+        if (
+            _wrecks.FirstOrDefault(w => w.Id == id) is { } wreck
+            && wreck.Orbital?.State != Eden.Gameplay.Planetary.PlanetaryOrbitalState.ShieldReinforce
+        )
         {
             return new(id, wreck.TypeId, wreck.Position, wreck.Radius);
         }
@@ -502,7 +506,18 @@ internal sealed class FlightScene(
                 }
                 else
                 {
-                    update(new DestinyCommand.OnSlimItemChange(wreck.Id, Ballpark.WreckSlim(wreck)));
+                    if (
+                        previous with { Orbital = wreck.Orbital } != wreck
+                        || previous.Orbital?.State != wreck.Orbital?.State
+                        || previous.Orbital?.EndsAt != wreck.Orbital?.EndsAt
+                    )
+                    {
+                        update(new DestinyCommand.OnSlimItemChange(wreck.Id, Ballpark.WreckSlim(wreck)));
+                    }
+                    if (wreck.Orbital?.Health is { } health && previous.Orbital?.Health != health)
+                    {
+                        update(new DestinyCommand.OnDamageStateChange(wreck.Id, health.DamageState()));
+                    }
                     bool fixedInSpace = CargoContainerAnchorRules.IsFixed(wreck.AnchorState);
                     if (fixedInSpace != CargoContainerAnchorRules.IsFixed(previous.AnchorState))
                     {

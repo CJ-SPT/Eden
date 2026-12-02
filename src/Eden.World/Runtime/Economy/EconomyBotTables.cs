@@ -4483,9 +4483,14 @@ internal sealed partial class EconomyTransaction
             {
                 throw new InvalidDataException("Missing resident Ship reference.");
             }
-            if (Set<Eden.Data.World.Inventory.Ship>().FindUnfiltered(new(row.TargetId)) is null)
+            bool missing = Eden.Gameplay.Planetary.PlanetaryRules.IsOffice(row.TargetId)
+                ? Set<Eden.Data.World.Planetary.SavedPlanetaryOffice>()
+                    .FindUnfiltered(new(Eden.Gameplay.Planetary.PlanetaryRules.OfficePlanet(row.TargetId)))
+                    is null
+                : Set<Eden.Data.World.Inventory.Ship>().FindUnfiltered(new(row.TargetId)) is null;
+            if (missing)
             {
-                throw new InvalidDataException("Missing resident Ship reference.");
+                throw new InvalidDataException("Missing resident remote repair target reference.");
             }
         }
         foreach (var row in Retained<Eden.Data.World.Skills.SavedFreeSkillPoints>())

@@ -1,9 +1,12 @@
 using System.Text.Json;
 using Eden.Data.World.Corporations;
+using Eden.Data.World.Planetary;
 using Eden.Gameplay.Corporations;
+using Eden.Gameplay.Planetary;
 using Eden.World.Bookmarks;
 using Eden.World.Catalog;
 using Eden.World.FactionWarfare;
+using Eden.World.Planetary;
 using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
 
@@ -56,6 +59,14 @@ internal sealed partial class CorporationLeadershipStore
         foreach (var office in world.Set<SavedCorporationOffice>().Where(row => row.CorporationId == corporation.Id))
         {
             CorporationStorageStore.Notify(world, new(actorId, office.Snapshot(), true, []));
+        }
+        foreach (
+            var orbital in world.Filter<SavedPlanetaryOffice>(row =>
+                row.CorporationId == corporation.Id && row.Stage != PlanetaryOfficeStage.Destroyed
+            )
+        )
+        {
+            PlanetaryOrbitStore.RetireOffice(world, orbital, now);
         }
         foreach (var member in members)
         {

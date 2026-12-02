@@ -161,6 +161,9 @@ internal sealed class PilotInboxStore(WorldDatabase database, InboxChangeSignal 
                 || n.Type == InboxNotificationType.WarMercenaryOfferRetracted
                 || n.Type == InboxNotificationType.WarOfferToAllyRetracted
             ),
+            InboxGroup.Structures => rows.Where(n =>
+                n.Type == InboxNotificationType.OrbitalAttacked || n.Type == InboxNotificationType.OrbitalReinforced
+            ),
             InboxGroup.Miscellaneous => rows.Where(n =>
                 n.Type == InboxNotificationType.StructureItemsDelivered
                 || n.Type == InboxNotificationType.ExpertSystemExpired

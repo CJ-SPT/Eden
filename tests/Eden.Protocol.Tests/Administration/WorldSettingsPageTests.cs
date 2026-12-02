@@ -60,7 +60,7 @@ public sealed class WorldSettingsPageTests
         }
         Assert.Contains(
             ConfigurationDisplay.Compare(new(), new() { Settings = form.Build() }),
-            change => change.Field == "Customs tax (%)" && change.Before == "17" && change.After == "100"
+            change => change.Field == "Interbus customs tax (%)" && change.Before == "17" && change.After == "100"
         );
         foreach (decimal value in new[] { -.1m, 100.1m })
         {

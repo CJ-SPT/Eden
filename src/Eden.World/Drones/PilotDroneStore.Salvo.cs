@@ -203,7 +203,7 @@ internal sealed partial class PilotDroneStore
         Pilot? Player = null,
         AggressionDecision? Decision = null,
         WorldNpc? Npc = null,
-        SavedStructure? Structure = null,
+        StructureCombatTarget? Structure = null,
         FighterCompanionTarget? Companion = null
     );
 
@@ -267,7 +267,7 @@ internal sealed partial class PilotDroneStore
                 Npc: npc
             );
         }
-        if (StructureCombatTargets.Find(world, target) is { } structure && structure.SystemId == system)
+        if (StructureCombatTargets.Find(world, target, now) is { } structure && structure.SystemId == system)
         {
             if (source is null)
             {
@@ -275,7 +275,7 @@ internal sealed partial class PilotDroneStore
             }
             return new(
                 target,
-                StructureCombatTargets.Position(structure),
+                structure.Position,
                 SpacePosition.Zero,
                 catalog.RequireItem(structure.TypeId).Radius ?? 0,
                 catalog.FittingAttributes(structure.TypeId),
@@ -433,7 +433,7 @@ internal sealed partial class PilotDroneStore
         }
         else
         {
-            StructureCombatTargets.Aggress(world, pilot.Id, target.Id, system, now, end);
+            StructureCombatTargets.Aggress(world, catalog, pilot.Id, target.Structure!, now, end);
         }
     }
 }

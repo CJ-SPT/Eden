@@ -1,5 +1,6 @@
 using System.Globalization;
 using Eden.Gameplay.Configuration;
+using Eden.Gameplay.Planetary;
 
 namespace Eden.Protocol.PilotSessions;
 
@@ -21,7 +22,9 @@ internal static class LoginClient
             + $"'{Number(policy.ExtractionYieldMultiplier)}', '{Number(policy.StorageCapacityMultiplier)}', "
             + $"'{Number(policy.FactorySpeedMultiplier)}')\n"
             + $"eden_planetary_maximum = {policy.MaximumPlanets.ToString(CultureInfo.InvariantCulture)}\n"
-            + $"eden_planetary_customs_type = {Eden.Gameplay.Planetary.PlanetaryRules.CustomsOfficeType}\n";
+            + $"eden_planetary_customs_type = {PlanetaryRules.CustomsOfficeType}\n"
+            + $"eden_planetary_link_maximum = {PlanetaryRules.MaximumLinkLevel}\n"
+            + $"eden_planetary_path_maximum = {PlanetaryRules.MaximumPathPins}\n";
     }
 
     private static byte[] Create(PlanetaryPolicy policy, decimal trainingSpeedMultiplier) =>
@@ -40,7 +43,8 @@ internal static class LoginClient
             "Eden.Protocol.Skills.free_points_client.py",
             "Eden.Protocol.Skills.training_speed_client.py",
             "Eden.Protocol.Planetary.planetary_client.py",
-            "Eden.Protocol.Planetary.customs_transfer_client.py"
+            "Eden.Protocol.Planetary.customs_transfer_client.py",
+            "Eden.Protocol.Planetary.colony_template_client.py"
         );
 
     internal static byte[] Expression => s_expression.Value;

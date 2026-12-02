@@ -335,7 +335,8 @@ public sealed class PlanetaryConfigurationTests
             var colony = Deploy(f);
             var extractor = colony.Pins.Single(p => p.TypeId == Extractor);
             var catalog = Catalog(f);
-            PlanetaryPlanet planet = new(PlanetId, 1, PlanetaryResources.Barren, 1, 6000000, SpacePosition.Zero, true);
+            var industry = PlanetaryIndustryTests.Industry(f);
+            var planet = industry.Read(f.PilotId, PlanetId).Planet;
             var normal = PlanetaryRules.Quote(
                 planet,
                 catalog,
@@ -343,10 +344,10 @@ public sealed class PlanetaryConfigurationTests
                 PlanetaryResources.AqueousLiquids,
                 extractor.Heads!,
                 PlanetaryRules.MinimumHeadRadius,
-                colony.Pins
+                colony.Pins,
+                now: f.Clock.Now
             );
             Assert.Equal(normal.BaseQuantity * 2, extractor.Program!.BaseQuantity);
-            var industry = PlanetaryIndustryTests.Industry(f);
             var quote = industry.Quote(
                 f.PilotId,
                 PlanetId,

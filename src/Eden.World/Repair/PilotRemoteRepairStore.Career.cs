@@ -11,6 +11,7 @@ using Eden.World.Agents;
 using Eden.World.Catalog;
 using Eden.World.Combat.Npcs;
 using Eden.World.Fittings;
+using Eden.World.Planetary;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
@@ -20,9 +21,9 @@ namespace Eden.World.Repair;
 internal sealed partial class PilotRemoteRepairStore
 {
     private static TransactionParticipants RemoteRepairParticipants(WorldAction world, long pilotId, long targetId) =>
-        world.Set<WorldNpc>().Find(targetId) is null
-            ? new(pilots: [pilotId], ships: [targetId])
-            : new(pilots: [pilotId], resources: [new(SharedSimulationResource.Npc, targetId)]);
+        PlanetaryOfficeCombat.Find(world, targetId) is { } office ? new(systems: [office.SystemId], pilots: [pilotId])
+        : world.Set<WorldNpc>().Find(targetId) is null ? new(pilots: [pilotId], ships: [targetId])
+        : new(pilots: [pilotId], resources: [new(SharedSimulationResource.Npc, targetId)]);
 
     private static RemoteRepairActivation StartCareerRepair(
         WorldAction world,

@@ -292,7 +292,7 @@ public sealed class SettingsForm
     public decimal PlanetaryPowergridMultiplier { get; set; } = 1;
 
     [Range(typeof(decimal), "0", "100", ParseLimitsInInvariantCulture = true)]
-    [Display(Name = "Customs tax (%)")]
+    [Display(Name = "Interbus customs tax (%)")]
     public decimal PlanetaryCustomsTaxPercent { get; set; } = 17;
 
     [Range(0, Eden.Gameplay.Planetary.PlanetaryRules.MaximumConfiguredPlanets)]

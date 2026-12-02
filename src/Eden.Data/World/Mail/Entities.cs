@@ -52,6 +52,9 @@ public sealed class SavedInboxNotification
                 Type == InboxNotificationType.StructureItemsDelivered
                     ? JsonSerializer.Deserialize<StructureDeliveryContent>(Message)
                     : null,
+            OrbitalCombat = Type is InboxNotificationType.OrbitalAttacked or InboxNotificationType.OrbitalReinforced
+                ? JsonSerializer.Deserialize<OrbitalCombatNotificationContent>(Message)
+                : null,
             ExpertSystemTypeId = Type == InboxNotificationType.ExpertSystemExpired ? JsonSerializer.Deserialize<int>(Message) : null,
             MissionOfferExpiration =
                 Type == InboxNotificationType.MissionOfferExpired

@@ -3,6 +3,7 @@ using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Planetary;
 using Eden.Gameplay.Ships;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Docking;
@@ -21,7 +22,8 @@ internal sealed partial class CapitalTravelHandler(
     IPilotFitting? fitting = null,
     IPilotShipCompression? compression = null,
     Eden.Protocol.Targeting.TargetingHandler? targeting = null,
-    PropulsionHandler? propulsion = null
+    PropulsionHandler? propulsion = null,
+    IPlanetaryCustomsOffices? customs = null
 ) : ISelectedPilotCallHandler, IModuleEffectSource, IDisposable
 {
     internal const string CynoEffectName = "cynosuralGeneration";
@@ -211,6 +213,19 @@ internal sealed partial class CapitalTravelHandler(
         try
         {
             flight.Checkpoint();
+            if (
+                customs is not null
+                && ids is [long item]
+                && owner is long corporation
+                && corporation == pilot.CorpId
+                && customs.LaunchGantry(pilot.PilotId, pilot.ShipId, item, corporation) is { } gantry
+            )
+            {
+                SafeLogoffHandler.Cancel(context, SafeLogoffBlocker.Launching);
+                InventoryChangesWire.NotifyItemChange(context, gantry.Item, beforeFlight: true);
+                flight.RefreshWrecks();
+                return new BlueMap<long, BlueList<long>>(new Dictionary<long, BlueList<long>> { [item] = new([gantry.OfficeId]) });
+            }
             var deployment = travel.Deploy(pilot.PilotId, pilot.ShipId, ids, flight.Heading, owner as long?);
             if (deployment.Launched.Count != 0)
             {

@@ -76,6 +76,7 @@ public enum InventoryFlag
     AmmoHold = 143,
     CommandCenterHold = 148,
     PlanetaryCommoditiesHold = 149,
+    SpecializedMaterialBay = 151,
     QuafeBay = 154,
     FleetHangar = 155,
     HiddenModifiers = 156,

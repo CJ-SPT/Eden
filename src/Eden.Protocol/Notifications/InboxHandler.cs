@@ -346,6 +346,7 @@ internal sealed record InboxNotificationReply(InboxNotification Notification) : 
         : notification.AllianceId is int alliance ? new InboxAllianceData(alliance, notification.AllianceMaintenanceBill?.DueAt)
         : notification.KillRight is { } killRight ? new InboxKillRightData(notification.Type, notification.SenderId, killRight.Right)
         : notification.StructureDelivery is { } delivery ? new InboxStructureDeliveryData(notification.SenderId, delivery)
+        : notification.OrbitalCombat is { } orbital ? new InboxOrbitalCombatData(orbital)
         : notification.ExpertSystemTypeId is int typeId ? new InboxExpertSystemData(typeId)
         : notification.Hypernet is { } hypernet ? new InboxHypernetData(hypernet)
         : notification.CorporationWar is { } war ? new InboxCorporationWarData(notification.Type, war, notification.Created)
@@ -462,6 +463,23 @@ internal sealed record InboxAllianceData(int AllianceId, long? DueAt) : BlueMode
         }
         return fields;
     }
+}
+
+internal sealed record InboxOrbitalCombatData(OrbitalCombatNotificationContent Content) : BlueModel
+{
+    public override object ToBlue() =>
+        new Dictionary<string, object?>
+        {
+            ["planetID"] = Content.PlanetId,
+            ["planetTypeID"] = Content.PlanetTypeId,
+            ["typeID"] = Content.TypeId,
+            ["solarSystemID"] = Content.SystemId,
+            ["aggressorID"] = Content.AttackerId,
+            ["aggressorCorpID"] = Content.AttackerCorporationId,
+            ["aggressorAllianceID"] = Content.AttackerAllianceId,
+            ["shieldLevel"] = Content.ShieldLevel,
+            ["reinforceExitTime"] = Content.ReinforceExitTime,
+        };
 }
 
 internal sealed record InboxStructureDeliveryData(long SenderId, StructureDeliveryContent Content) : BlueModel

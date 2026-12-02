@@ -21,6 +21,10 @@ internal sealed class MilitiaDeploymentHandler(IMilitiaObjectiveDeployment deplo
         {
             return PilotCallResult.Unsupported;
         }
+        if (args is [_, long corporation, _] && corporation == context.Pilot.CorpId)
+        {
+            return PilotCallResult.Unsupported;
+        }
         if (
             args is not [List<object?> items, long owner, bool _]
             || items.Count is < 1 or > 3

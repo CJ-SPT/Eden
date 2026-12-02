@@ -1,5 +1,6 @@
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Planetary;
 
 namespace Eden.Gameplay.Loot;
 
@@ -23,7 +24,8 @@ public sealed record WreckContact(
     double OwnerSecurityStatus = 0,
     CargoContainerAnchorState? AnchorState = null,
     long? AnchorStartedAt = null,
-    long? AnchorCompletesAt = null
+    long? AnchorCompletesAt = null,
+    PlanetaryOrbitalContact? Orbital = null
 );
 
 public sealed record WreckInventory(InventoryItem Container, IReadOnlyList<InventoryItem> Items, double? Capacity = null);
