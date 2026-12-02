@@ -11,10 +11,11 @@ public static class ReactionRules
         int activeJobs,
         IReadOnlyList<IndustryCharacterBonus> bonuses,
         IReadOnlyList<ManufacturingMaterial> ingredients,
-        double facilityTime
+        double facilityTime,
+        double facilityMaterial = 1
     )
     {
-        var plan = Plan(request.Runs, baseSeconds, activeJobs, bonuses, ingredients, facilityTime);
+        var plan = Plan(request.Runs, baseSeconds, activeJobs, bonuses, ingredients, facilityTime, facilityMaterial);
         if (plan.DurationSeconds != request.QuotedSeconds)
         {
             throw new InvalidDataException("Reaction time changed; reopen the formula to refresh the quote.");
@@ -29,7 +30,8 @@ public static class ReactionRules
         int activeJobs,
         IReadOnlyList<IndustryCharacterBonus> bonuses,
         IReadOnlyList<ManufacturingMaterial> ingredients,
-        double facilityTime
+        double facilityTime,
+        double facilityMaterial = 1
     )
     {
         int slots = checked(1 + (int)bonuses.Where(b => b.Additive && b.Attribute == DogmaAttributeId.ReactionSlotLimit).Sum(b => b.Value));
@@ -52,6 +54,6 @@ public static class ReactionRules
             throw new InvalidDataException("The job exceeds the reaction run-length limit.");
         }
         long seconds = Math.Max(IndustryDefinitions.MinimumJobSeconds, EconomicRules.ClientRound(secondsPerRun * runs, 0));
-        return new(seconds, IndustryMaterials.Calculate(ingredients, runs));
+        return new(seconds, IndustryMaterials.Calculate(ingredients, runs, facilityMultiplier: facilityMaterial));
     }
 }

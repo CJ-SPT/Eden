@@ -89,12 +89,14 @@ internal static class ProbeScanningWire
                         ? WormholeRules.StrengthAttribute
                         : result.Site.Mining == Eden.Gameplay.Mining.MiningFamily.Gas
                             ? Eden.Gameplay.Mining.MiningSiteRules.GasStrengthAttribute
-                            : result.Site.Exploration switch
-                            {
-                                ExplorationKind.Data or ExplorationKind.Ghost => HackingRules.DataStrengthAttribute,
-                                ExplorationKind.Relic => HackingRules.RelicStrengthAttribute,
-                                _ => CombatAnomalyRules.CombatStrengthAttribute,
-                            }
+                            : result.Site.Mining == Eden.Gameplay.Mining.MiningFamily.Ore
+                                ? Eden.Gameplay.Mining.MiningSiteRules.OreStrengthAttribute
+                                : result.Site.Exploration switch
+                                {
+                                    ExplorationKind.Data or ExplorationKind.Ghost => HackingRules.DataStrengthAttribute,
+                                    ExplorationKind.Relic => HackingRules.RelicStrengthAttribute,
+                                    _ => CombatAnomalyRules.CombatStrengthAttribute,
+                                }
                     : null,
                 ["dungeonID"] = name && (!result.Site.Wormhole || result.Site.DungeonId != 0) ? result.Site.DungeonId : null,
                 ["dungeonNameID"] = name && (!result.Site.Wormhole || result.Site.NameId != 0) ? result.Site.NameId : null,

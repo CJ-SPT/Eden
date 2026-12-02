@@ -12,5 +12,5 @@ internal sealed class IndustryMapStore(WorldDatabase database) : IIndustryMap
         LiveWorld.Find(database.Path)?.Economy.IndustryMapJobs(activity) ?? [];
 
     public IReadOnlyList<IndustryMapCostModifier> CostModifiers(IndustryActivity activity) =>
-        LiveWorld.Find(database.Path)?.Economy.IndustryMapCosts() ?? [];
+        LiveWorld.Find(database.Path)?.Economy.IndustryMapCosts(activity) ?? [];
 }

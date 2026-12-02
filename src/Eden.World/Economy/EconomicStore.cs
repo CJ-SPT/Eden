@@ -14,6 +14,7 @@ using Eden.Gameplay.Mining;
 using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
 using Eden.World.Characters;
+using Eden.World.Corporations;
 using Eden.World.Industry;
 using Eden.World.Market;
 using Eden.World.Mining;
@@ -59,10 +60,12 @@ internal sealed class EconomicStore(WorldDatabase database) : IEconomicPrices
 
     internal static bool Enabled(WorldAction world) => world.Set<SavedEconomicPolicy>().Single().ChargeServiceCosts;
 
-    internal static decimal Index(WorldDbContext world, int system) => Index(new SqlWorldAction(world), system);
+    internal static decimal Index(WorldDbContext world, int system) =>
+        world.Set<SavedManufacturingIndex>().Find(system)?.Index ?? Policy(world).DefaultManufacturingIndex;
 
-    internal static decimal Index(WorldAction world, int system) =>
-        world.Set<SavedManufacturingIndex>().Find(system)?.Index ?? world.Set<SavedEconomicPolicy>().Single().DefaultManufacturingIndex;
+    internal static decimal Index(WorldAction world, int system, IndustryActivity activity, long now) =>
+        world.Set<SavedManufacturingIndex>().Find(system)?.Index
+        ?? world.IndustryCostIndex(system, activity, now, world.Set<SavedEconomicPolicy>().Single().DefaultManufacturingIndex);
 
     internal static decimal AdjustedPrice(WorldAction world, int typeId) => world.Set<SavedAdjustedPrice>().Find(typeId)?.PriceIsk ?? 0;
 
@@ -214,7 +217,9 @@ internal sealed class EconomicStore(WorldDatabase database) : IEconomicPrices
         int system,
         IReadOnlyDictionary<int, int> materials,
         long now,
-        double security = 0
+        double security = 0,
+        double facilityCostMultiplier = 1,
+        decimal facilityTax = EconomicRules.NpcFacilityTax
     )
     {
         if (!Enabled(world))
@@ -231,9 +236,11 @@ internal sealed class EconomicStore(WorldDatabase database) : IEconomicPrices
                     .OfType<SavedAdjustedPrice>()
                     .ToDictionary(p => p.TypeId, p => p.PriceIsk)
             ),
-            (double)Index(world, system),
+            (double)Index(world, system, IndustryActivity.Manufacturing, now),
             alpha,
-            security
+            security,
+            facilityCostMultiplier: facilityCostMultiplier,
+            facilityTax: facilityTax
         );
     }
 
@@ -245,7 +252,9 @@ internal sealed class EconomicStore(WorldDatabase database) : IEconomicPrices
         IndustryActivity activity,
         long now,
         double security,
-        double blueprintCostMultiplier = 1
+        double blueprintCostMultiplier = 1,
+        double facilityCostMultiplier = 1,
+        decimal facilityTax = EconomicRules.NpcFacilityTax
     )
     {
         if (!Enabled(world))
@@ -256,10 +265,13 @@ internal sealed class EconomicStore(WorldDatabase database) : IEconomicPrices
         bool alpha = world.Set<Account>().Find(account)!.GradeAt(now) == AccountCloneGrade.Alpha;
         return EconomicRules.ManufacturingFromClientValue(
             value,
-            (double)Index(world, system) * blueprintCostMultiplier,
+            (double)Index(world, system, activity, now),
             alpha,
             security,
-            activity is IndustryActivity.ResearchMaterial or IndustryActivity.ResearchTime
+            activity is IndustryActivity.ResearchMaterial or IndustryActivity.ResearchTime,
+            blueprintCostMultiplier,
+            facilityCostMultiplier,
+            facilityTax
         );
     }
 
@@ -298,4 +310,14 @@ internal sealed class EconomicStore(WorldDatabase database) : IEconomicPrices
         }
         return wallet.Cents;
     }
+
+    internal static long? PayFacilityTax(
+        WorldAction world,
+        int corporation,
+        long payer,
+        long context,
+        WalletEntryType kind,
+        long cents,
+        long now
+    ) => cents > 0 ? CorporationWalletStore.Pay(world, corporation, payer, context, kind, cents, now) : null;
 }

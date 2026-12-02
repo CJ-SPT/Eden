@@ -38,6 +38,8 @@ public static class RegionalMarketRules
     private const int Morphite = 11399;
     private const int FirstMolecularCondenser = 57445;
     private const int LastMolecularCondenser = 57448;
+    private const int MetaMolecularCombiner = 57443;
+    private const int IsotropicDepositionGuide = 57452;
     private const int MagmaticGasGroup = 4729;
 
     private enum IndustrialGroup
@@ -64,7 +66,7 @@ public static class RegionalMarketRules
         published && onMarket && category != InventoryCategory.Blueprint && groupId is not (TitanGroup or SupercarrierGroup);
 
     public static bool IsPlayerSuppliedIndustryInput(int typeId, InventoryCategory category, int groupId) =>
-        typeId is Morphite or >= FirstMolecularCondenser and <= LastMolecularCondenser
+        typeId is Morphite or MetaMolecularCombiner or IsotropicDepositionGuide or >= FirstMolecularCondenser and <= LastMolecularCondenser
         || category switch
         {
             InventoryCategory.Asteroid => groupId == MiningDefinitions.MercoxitGroup

@@ -138,7 +138,7 @@ public sealed class SleeperEscalationTests
             var persisted = restarted.Economy.Inspect(world => world.Set<WorldNpc>().Find(drifterId)!);
             Assert.Equal(drifterId, Assert.Single(Active(restarted, persisted.EncounterId), n => n.TypeId is Recon or Response).Id);
             Attack(f, restarted, persisted, ship, lethal: true);
-            AssertWreck(restarted, drifterId, 37531, drifterLoot);
+            AssertWreck(restarted, drifterId, 37531, drifterLoot, drifterType == Response);
         }
     }
 
@@ -333,17 +333,18 @@ public sealed class SleeperEscalationTests
         action.Commit();
     }
 
-    private static void AssertWreck(LiveWorld live, long npc, int wreckType, long value)
+    private static void AssertWreck(LiveWorld live, long npc, int wreckType, long value, bool antikythera = false)
     {
-        var (type, total) = live.Economy.Inspect(world =>
+        const int AntikytheraElement = 34575;
+        var (type, total, elements) = live.Economy.Inspect(world =>
         {
             var wreck = world.Filter<WorldWreck>(w => w.NpcId == npc).Single();
-            long total = world
-                .Filter<OwnedItem>(i => i.LocationId == wreck.Id)
-                .Sum(item => item.Quantity * SleeperRules.BlueLootPriceCents(item.TypeId)!.Value);
-            return (wreck.TypeId, total);
+            var loot = world.Filter<OwnedItem>(i => i.LocationId == wreck.Id).ToArray();
+            long total = loot.Sum(item => item.Quantity * SleeperRules.BlueLootPriceCents(item.TypeId).GetValueOrDefault());
+            return (wreck.TypeId, total, loot.Where(item => item.TypeId == AntikytheraElement).Sum(item => item.Quantity));
         });
         Assert.Equal(wreckType, type);
         Assert.Equal(value * 100, total);
+        Assert.Equal(antikythera ? 1 : 0, elements);
     }
 }

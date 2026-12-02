@@ -37,6 +37,52 @@ namespace Eden.Protocol.Tests.Mining;
 
 public sealed partial class MiningTests
 {
+    [Fact]
+    public void PhasedFieldYieldsRawPrismaticiteAtTenPercentAndRenews()
+    {
+        using Fixture f = new(useTestClock: true);
+        var pilot = f.Db.Store.FindPilot(1000001)!;
+        string path = new WorldDatabase(f.Db.Path).CatalogPath;
+        PassiveCatalogFixture.LoadMining(path);
+        using (CatalogDbContext catalog = new(path, writable: true))
+        {
+            catalog.Database.ExecuteSqlRaw(
+                """
+                INSERT OR REPLACE INTO SourceRecord VALUES ('client/solarsystemcontent','30000142','{{"security":0.4}}');
+                UPDATE TypeAttribute SET Value=400 WHERE ItemTypeId=3651 AND AttributeId=77;
+                """
+            );
+        }
+        long now = f.Clock.Now;
+        var sites = f.Db.Services.GetRequiredService<IMiningSites>();
+        var site = Assert.Single(sites.Signatures(pilot.SystemId, now), row => row.DungeonId == PhasedMiningRules.Dungeon);
+        Assert.True(site.IsSignature);
+        Assert.Equal(PhasedMiningRules.Archetype, site.ArchetypeId);
+        Assert.DoesNotContain(sites.Anomalies(pilot.SystemId, now), row => row.Id == site.Id);
+        var field = f.Db.Services.GetRequiredService<IAsteroidField>();
+        var rocks = field.List(pilot.SystemId).Where(rock => PhasedMiningRules.IsAsteroid(rock.TypeId)).ToArray();
+        Assert.Equal(4, rocks.Length);
+        var rock = rocks[0];
+        var (context, _, _, module) = f.Client(locked: false, initialPosition: rock.Position + new SpacePosition(8000, 0, 0));
+        var normalMiningVolume = f.Store.ModuleAttributes(
+            pilot.PilotId,
+            f.Inventory.List(pilot.PilotId, pilot.ShipId).Single(i => i.Id == module)
+        )[DogmaAttributeId.MiningAmount];
+        var cycle = f.Store.Begin(pilot.PilotId, module, rock.Id, now);
+        Assert.Equal(normalMiningVolume * 0.1, cycle.Laser.Volume);
+        f.Clock.Milliseconds += (long)cycle.Laser.DurationMilliseconds;
+        var yield = f.Store.Collect(pilot.PilotId, module, rock.Id, new(1, true, new(0, .99, .99, .99, .99)));
+        Assert.Equal(PhasedMiningRules.Prismaticite, yield.TypeId);
+        Assert.Equal(PhasedMiningRules.Prismaticite, yield.Cargo!.Item.TypeId);
+        f.Disconnect(context);
+        Assert.DoesNotContain(sites.Signatures(pilot.SystemId, now + MiningSiteRules.Lifetime), row => row.Id == site.Id);
+        var renewed = Assert.Single(
+            sites.Signatures(pilot.SystemId, now + MiningSiteRules.Lifetime + MiningSiteRules.ReplacementDelay),
+            row => row.DungeonId == PhasedMiningRules.Dungeon
+        );
+        Assert.NotEqual(site.Id, renewed.Id);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

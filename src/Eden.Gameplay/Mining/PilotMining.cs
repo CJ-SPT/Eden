@@ -88,7 +88,8 @@ public static class MiningDefinitions
     public const double IceBlockVolume = 1000;
 
     public static bool IsResource(int category, int group) =>
-        category == AsteroidDefinitions.Category || category == GasCloudCategory && group == GasCloudGroup;
+        category == AsteroidDefinitions.Category
+        || category == GasCloudCategory && group is GasCloudGroup or PhasedMiningRules.AsteroidGroup;
 
     public static bool MatchesFamily(MiningFamily family, int category, int group) =>
         family switch

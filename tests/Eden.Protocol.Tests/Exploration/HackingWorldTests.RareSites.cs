@@ -125,7 +125,19 @@ public sealed partial class HackingWorldTests
             Assert.True(health.Read(f.PilotId, f.Clock.Now).Remaining.Shield < shield);
             Assert.Null(live.Economy.Inspect(world => world.Set<SavedExplorationSite>().Find(site.Id)!.ResponseAt));
             WinResident(store, live, f.PilotId, module, target.Id, f.Clock.Now);
-            Assert.Contains(store.Read(f.PilotId, target.Id, f.Clock.Now).Items, item => item.TypeId == 25309 && item.Singleton);
+            var loot = store.Read(f.PilotId, target.Id, f.Clock.Now).Items;
+            Assert.Contains(loot, item => item.TypeId == 25309 && item.Singleton);
+            var formula = Assert.Single(loot, item => item.TypeId is >= 46219 and <= 46251);
+            var recipe = definitions.Require(CatalogData.Client.Blueprints, formula.TypeId.ToString()).Activities!.Reaction!;
+            int material = checked((int)Assert.Single(recipe.Products!.Value).TypeID!.Value);
+            Assert.Contains(
+                loot,
+                item =>
+                    item.Singleton
+                    && definitions
+                        .Require(CatalogData.Client.Blueprints, item.TypeId.ToString())
+                        .Activities!.Manufacturing!.Materials!.Value.Any(input => input.TypeID == material)
+            );
             return;
         }
         Assert.Equal(3, live.Economy.Inspect(world => world.Filter<WorldNpc>(npc => npc.EncounterId == site.Id).Count()));

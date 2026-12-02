@@ -1,14 +1,17 @@
 using System.Linq.Expressions;
 using Eden.Data.World.Characters;
 using Eden.Data.World.Docking;
+using Eden.Data.World.Industry;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Market;
 using Eden.Data.World.Structures;
 using Eden.Gameplay.Configuration;
 using Eden.Gameplay.Dogma;
+using Eden.Gameplay.Industry;
 using Eden.Gameplay.Market;
 using Eden.World.Catalog;
 using Eden.World.Fittings;
+using Eden.World.Industry;
 using Eden.World.Inventory;
 using Eden.World.Market;
 using Eden.World.Storage;
@@ -33,6 +36,38 @@ internal sealed class SqlWorldAction(WorldDbContext world) : WorldAction
     internal override long ActiveTicks => world.Set<Eden.Data.World.Capsuleers.SavedCapsuleerClock>().Single().ElapsedTicks;
     internal override long NextExpiry =>
         world.Set<SavedPersonalOrder>().Where(o => o.Status == PersonalOrderStatus.Open).Min(o => (long?)o.Expires) ?? long.MaxValue;
+
+    internal override decimal IndustryCostIndex(int system, IndustryActivity activity, long now, decimal minimum)
+    {
+        long cutoff = now - IndustryCostRules.LookbackTicks;
+        var work = world
+            .Set<IndustryJob>()
+            .AsNoTracking()
+            .Where(job => job.Activity == activity && job.StartTime > cutoff && job.StartTime <= now && job.DurationSeconds > 0)
+            .GroupBy(job => job.StationId)
+            .Select(facility => new { Id = facility.Key, Duration = facility.Sum(job => job.DurationSeconds) })
+            .ToArray();
+        if (work.Length == 0)
+        {
+            return minimum;
+        }
+        var catalog = new WorldDatabase(WorldPath).Catalog;
+        decimal local = 0;
+        decimal total = 0;
+        foreach (var facility in work)
+        {
+            int location = catalog.FindStation(facility.Id)?.SolarSystemId ?? Structure(facility.Id)?.SystemId ?? 0;
+            if (catalog.Systems.ContainsKey(location))
+            {
+                total += facility.Duration;
+                if (location == system)
+                {
+                    local += facility.Duration;
+                }
+            }
+        }
+        return IndustryCostRules.Index(local, total, minimum);
+    }
 
     internal override long MarketHead(long pilot) =>
         world.Set<SavedMarketChange>().Where(c => c.PilotId == pilot).Max(c => (long?)c.Id) ?? 0;

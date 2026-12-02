@@ -197,14 +197,45 @@ internal sealed partial class PirateExplorationStore
         {
             yield return new(condenser.TypeId, condenser.Quantity);
         }
+        if (definition.Kind == ExplorationKind.Data)
+        {
+            if (
+                ExplorationLootRules.HighTechComponent(container.LootSeed) is { } component
+                && catalog.Read(CatalogData.Client.Types, (long)component.TypeId)?.Published == 1
+            )
+            {
+                yield return new(component.TypeId, component.Quantity);
+            }
+            if (
+                ExplorationLootRules.IntegratedAnalyzerBlueprint(container.LootSeed, definition.Containers[container.Index].TypeId)
+                    is int blueprint
+                && catalog.Read(CatalogData.Client.Types, (long)blueprint)?.Published == 1
+                && catalog.Read(CatalogData.Client.Blueprints, blueprint.ToString(CultureInfo.InvariantCulture))?.Activities?.Manufacturing
+                    is not null
+            )
+            {
+                yield return new(blueprint, 1, BlueprintRuns: 1);
+            }
+        }
+        if (
+            definition.Kind == ExplorationKind.Relic
+            && ExplorationLootRules.RelicComponent(container.LootSeed) is { } sensor
+            && catalog.Read(CatalogData.Client.Types, (long)sensor.TypeId)?.Published == 1
+        )
+        {
+            yield return new(sensor.TypeId, sensor.Quantity);
+        }
     }
 
     private const int NeuralNetworkAnalyzer = 30744;
+    private const int IsotropicDepositionGuide = 57452;
     private const int EliteDroneAi = 21815;
     private const int BrokenDroneTransceiver = 25596;
     private const int GasCloudHarvesting = 25544;
     private const int FirstPolarizedBlueprint = 34273;
     private const int FirstIntegratedDroneBlueprint = 28263;
+    private const int AugmentedIceHarvestingDroneBlueprint = 43913;
+    private const int AugmentedMiningDroneBlueprint = 43914;
     private const int BlueprintFamilies = 12;
     private const int ElectroNeuralSignaller = 57450;
     private const int FirstAegisReport = 60750;
@@ -229,6 +260,10 @@ internal sealed partial class PirateExplorationStore
                 {
                     yield return new(FirstPolarizedBlueprint + 2 * random.Next(BlueprintFamilies), 1, BlueprintRuns: 1);
                 }
+                if (site.Band > 0 && definition.Difficulty >= 4 && random.Next(6 - site.Band) == 0)
+                {
+                    yield return new(IsotropicDepositionGuide, 1);
+                }
                 break;
             case RareExplorationKind.DroneResearch:
                 yield return definition.Difficulty >= 4
@@ -236,6 +271,12 @@ internal sealed partial class PirateExplorationStore
                     : new(BrokenDroneTransceiver, random.Next(2, 6));
                 if (definition.Difficulty >= 2)
                 {
+                    if (site.DungeonId is 2600 or 2603 or 2606 && random.Next(8) == 0)
+                    {
+                        int mining = random.Next(2) == 0 ? AugmentedIceHarvestingDroneBlueprint : AugmentedMiningDroneBlueprint;
+                        yield return new(mining, 1, BlueprintRuns: 10);
+                        break;
+                    }
                     int family = random.Next(BlueprintFamilies);
                     int grade = definition.Difficulty >= 4 ? 2 : 0;
                     yield return new(
@@ -259,6 +300,12 @@ internal sealed partial class PirateExplorationStore
                     _ => throw new InvalidDataException("Unknown Chemical Lab faction."),
                 };
                 yield return new(blueprint, 1, BlueprintRuns: 1);
+                var recipe = ChemicalLabLootRules.Select((NpcPirateFaction)site.FactionId, container.LootSeed);
+                yield return new(recipe.Formula, 1);
+                if (recipe.Copy != blueprint)
+                {
+                    yield return new(recipe.Copy, 1, BlueprintRuns: 1);
+                }
                 break;
             case RareExplorationKind.AegisVault:
                 yield return new(ElectroNeuralSignaller, 1);

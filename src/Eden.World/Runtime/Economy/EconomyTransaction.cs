@@ -38,6 +38,9 @@ internal sealed partial class EconomyTransaction(
     private readonly Dictionary<string, long> _sequences = new(StringComparer.Ordinal);
     private readonly Dictionary<int, InstitutionalPreparation> _preparations = [];
 
+    internal override decimal IndustryCostIndex(int system, IndustryActivity activity, long now, decimal minimum) =>
+        store.IndustryCostIndex(system, activity, now, minimum);
+
     internal IEnumerable<long> TimedModules(long ship) => store.TimedModules(ship);
 
     internal bool MayHaveIndustrialProtection(long now) =>

@@ -15,7 +15,8 @@ public interface IUpwellOfficeFees
         long profileId,
         IReadOnlyList<UpwellOfficeFee>? fees,
         IReadOnlyList<UpwellCloneFee>? cloneFees = null,
-        IReadOnlyList<UpwellMarketFee>? marketFees = null
+        IReadOnlyList<UpwellMarketFee>? marketFees = null,
+        IReadOnlyList<UpwellIndustryFee>? industryFees = null
     );
     long? Quote(long pilotId, long structureId);
     IReadOnlyDictionary<long, long> Quotes(long pilotId, IReadOnlyList<long> structureIds);

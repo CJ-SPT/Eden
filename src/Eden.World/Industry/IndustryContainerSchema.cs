@@ -29,5 +29,24 @@ internal static class IndustryContainerSchema
         {
             world.Database.ExecuteSqlRaw("ALTER TABLE WorldIndustryJob ADD COLUMN CapsuleerSuspendedTicks INTEGER");
         }
+        if (!columns.Contains("CorporationId"))
+        {
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldIndustryJob ADD COLUMN CorporationId INTEGER");
+        }
+        if (!columns.Contains("BlueprintLocationId"))
+        {
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldIndustryJob ADD COLUMN BlueprintLocationId INTEGER");
+        }
+        if (!columns.Contains("BlueprintLocationFlagId"))
+        {
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldIndustryJob ADD COLUMN BlueprintLocationFlagId INTEGER");
+        }
+        if (!columns.Contains("CompletedBy"))
+        {
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldIndustryJob ADD COLUMN CompletedBy INTEGER");
+        }
+        world.Database.ExecuteSqlRaw(
+            "CREATE INDEX IF NOT EXISTS IX_WorldIndustryJob_CorporationId_Status ON WorldIndustryJob(CorporationId,Status)"
+        );
     }
 }

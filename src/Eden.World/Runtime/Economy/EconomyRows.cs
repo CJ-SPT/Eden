@@ -934,7 +934,11 @@ internal sealed record EconomyIndustryJob(
     long CostCents,
     int? OutputCorporationId,
     long? CapsuleerEndTicks,
-    long? CapsuleerSuspendedTicks
+    long? CapsuleerSuspendedTicks,
+    int? CorporationId,
+    long? BlueprintLocationId,
+    int? BlueprintLocationFlagId,
+    long? CompletedBy
 );
 
 internal sealed record EconomySavedContractEscrow(long ItemId, long ContractId);
@@ -999,6 +1003,7 @@ internal sealed partial class ResidentEconomy
         RegisterStructureCloneFees();
         RegisterStructureOfficeFees();
         RegisterStructureMarketFees();
+        RegisterStructureIndustryFees();
         RegisterUpwellOfficeInvoices();
         RegisterCapsuleerOrganizations();
         RegisterCorporationVoting();
@@ -1894,13 +1899,20 @@ internal sealed partial class ResidentEconomy
                         row.CostCents,
                         row.OutputCorporationId,
                         row.CapsuleerEndTicks,
-                        row.CapsuleerSuspendedTicks
+                        row.CapsuleerSuspendedTicks,
+                        row.CorporationId,
+                        row.BlueprintLocationId,
+                        row.BlueprintLocationFlagId,
+                        row.CompletedBy
                     ),
                 state => new IndustryJob
                 {
                     OutputLocationId = state.OutputLocationId,
                     OutputFlagId = state.OutputFlagId,
                     OutputCorporationId = state.OutputCorporationId,
+                    CorporationId = state.CorporationId,
+                    BlueprintLocationId = state.BlueprintLocationId,
+                    BlueprintLocationFlagId = state.BlueprintLocationFlagId,
                     SuspendedAt = state.SuspendedAt,
                     Activity = state.Activity,
                     LicensedRuns = state.LicensedRuns,
@@ -1926,6 +1938,7 @@ internal sealed partial class ResidentEconomy
                     DurationSeconds = state.DurationSeconds,
                     Status = state.Status,
                     CompletedAt = state.CompletedAt,
+                    CompletedBy = state.CompletedBy,
                     MaterialsJson = state.MaterialsJson,
                     CostCents = state.CostCents,
                 },
@@ -1933,7 +1946,8 @@ internal sealed partial class ResidentEconomy
                 "SuspendedAt,Activity,LicensedRuns,BlueprintCopy,MaterialEfficiency,TimeEfficiency,OutputRuns,Probability,"
                     + "SuccessfulRuns,OptionalTypeId,Id,PilotId,BlueprintId,BlueprintTypeId,StationId,ProductTypeId,Runs,OutputQuantity,"
                     + "StartTime,EndTime,DurationSeconds,Status,CompletedAt,MaterialsJson,CostCents,OutputLocationId,OutputFlagId,"
-                    + "OutputCorporationId,CapsuleerEndTicks,CapsuleerSuspendedTicks",
+                    + "OutputCorporationId,CapsuleerEndTicks,CapsuleerSuspendedTicks,CorporationId,BlueprintLocationId,"
+                    + "BlueprintLocationFlagId,CompletedBy",
                 reader =>
                     new(
                         reader.IsDBNull(26) ? null : reader.GetInt64(26),
@@ -1965,18 +1979,27 @@ internal sealed partial class ResidentEconomy
                         reader.GetInt64(25),
                         reader.IsDBNull(28) ? null : reader.GetInt32(28),
                         reader.IsDBNull(29) ? null : reader.GetInt64(29),
-                        reader.IsDBNull(30) ? null : reader.GetInt64(30)
+                        reader.IsDBNull(30) ? null : reader.GetInt64(30),
+                        reader.IsDBNull(31) ? null : reader.GetInt32(31),
+                        reader.IsDBNull(32) ? null : reader.GetInt64(32),
+                        reader.IsDBNull(33) ? null : reader.GetInt32(33),
+                        reader.IsDBNull(34) ? null : reader.GetInt64(34)
                     ),
                 state => new(state.Id),
                 indexes:
                 [
                     new("PilotId", row => row.PilotId),
                     new("OutputCorporationId", row => row.OutputCorporationId),
+                    new("CorporationId", row => row.CorporationId),
                     new("BlueprintId", row => row.BlueprintId),
                     new("StationId", row => row.StationId),
                     new("Status", row => row.Status),
                 ],
-                changed: IndustryJobChanged,
+                changed: (before, after) =>
+                {
+                    IndustryJobChanged(before, after);
+                    RecordCorporationJobChange(before, after);
+                },
                 primaryColumn: "Id"
             )
         );

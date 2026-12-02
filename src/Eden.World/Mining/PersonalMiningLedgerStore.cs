@@ -43,6 +43,7 @@ internal sealed partial class PersonalMiningLedgerStore(WorldDatabase database, 
             return;
         }
         long day = MiningLedgerRules.Day(now);
+        int product = PhasedMiningRules.HarvestedType(resource.TypeId);
         var saved = world
             .Set<SavedPersonalMiningLog>()
             .SingleOrDefault(l =>
@@ -50,7 +51,7 @@ internal sealed partial class PersonalMiningLedgerStore(WorldDatabase database, 
                 && l.Day == day
                 && l.CorporationId == pilot.CorporationId
                 && l.SystemId == resource.SystemId
-                && l.TypeId == resource.TypeId
+                && l.TypeId == product
             );
         if (saved is null)
         {
@@ -66,7 +67,7 @@ internal sealed partial class PersonalMiningLedgerStore(WorldDatabase database, 
                         Day = day,
                         CorporationId = pilot.CorporationId,
                         SystemId = resource.SystemId,
-                        TypeId = resource.TypeId,
+                        TypeId = product,
                     }
                 )
                 .Entity;

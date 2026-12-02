@@ -1,5 +1,7 @@
+using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Industry;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Structures;
 using Eden.Protocol.Docking;
 using Eden.Protocol.Serialization;
 
@@ -17,33 +19,37 @@ internal static class IndustryWire
             ["ownerID"] = facility.OwnerId,
             ["solarSystemID"] = facility.SystemId,
             ["online"] = true,
-            ["tax"] = facility.Tax,
+            ["tax"] = facility.ServiceAccess is null ? facility.Tax : null,
             ["sccTaxModifier"] = 1d,
-            ["serviceAccess"] = new Dictionary<long, object?>(),
-            ["rigModifiers"] = new Dictionary<long, object?>(),
+            ["serviceAccess"] =
+                facility.ServiceAccess?.ToDictionary(entry => (long)entry.Key, entry => (object?)entry.Value)
+                ?? new Dictionary<long, object?>(),
+            ["rigModifiers"] = facility
+                .Modifiers.Where(modifier => modifier.RigTypeId.HasValue && Supports(facility, modifier.Activity))
+                .GroupBy(modifier => modifier.RigTypeId!.Value)
+                .ToDictionary(
+                    group => (long)group.Key,
+                    group => (object?)group.Select(modifier => (long)modifier.Activity).Distinct().Order().Cast<object?>().ToList()
+                ),
             ["globalModifiers"] = new Dictionary<string, object?>
             {
                 ["faction"] = 1d,
-                ["system"] = IndustryDefinitions.Activities.ToDictionary(a => (long)a, _ => (object?)facility.CostIndex),
+                ["system"] = IndustryDefinitions.Activities.ToDictionary(
+                    a => (long)a,
+                    a => (object?)(facility.ActivityCostIndices?.GetValueOrDefault(a) ?? facility.CostIndex)
+                ),
             },
             ["activities"] = IndustryDefinitions
-                .Activities.Where(a =>
-                    a switch
-                    {
-                        IndustryActivity.Manufacturing => facility.Manufacturing,
-                        IndustryActivity.Reaction => facility.ReactionProducts is { Count: > 0 },
-                        _ => facility.Laboratory,
-                    }
-                )
+                .Activities.Where(a => Supports(facility, a))
                 .ToDictionary(
                     a => (long)a,
                     a =>
                         (object?)
                             new object?[]
                             {
-                                Modifiers(a == IndustryActivity.Reaction ? facility.ReactionTimeMultiplier : facility.TimeMultiplier),
-                                Modifiers(a == IndustryActivity.Manufacturing ? facility.MaterialMultiplier : 1),
-                                new List<object?>(),
+                                Modifiers(facility, a, IndustryModifierKind.Time),
+                                Modifiers(facility, a, IndustryModifierKind.Material),
+                                Modifiers(facility, a, IndustryModifierKind.Cost),
                                 a is IndustryActivity.Manufacturing or IndustryActivity.Reaction
                                     ? new List<object?>()
                                     : scienceCategories.Cast<object?>().ToList(),
@@ -58,9 +64,35 @@ internal static class IndustryWire
                 ),
         };
 
-    // industryCommon.Facility consumes five-value modifier tuples; Reference.HULL is 12 in build 3662168.
-    private static List<object?> Modifiers(double multiplier) =>
-        multiplier == 1 ? [] : [new object?[] { multiplier, null, null, null, 12L }];
+    private static bool Supports(IndustryFacility facility, IndustryActivity activity) =>
+        activity switch
+        {
+            IndustryActivity.Manufacturing => facility.Manufacturing,
+            IndustryActivity.Reaction => facility.ReactionProducts is { Count: > 0 },
+            _ => facility.Laboratory,
+        };
+
+    // industryCommon.Facility consumes (multiplier, category, group, type, reference).
+    private static List<object?> Modifiers(IndustryFacility facility, IndustryActivity activity, IndustryModifierKind kind)
+    {
+        var modifiers = facility
+            .Modifiers.Where(modifier => modifier.Activity == activity && modifier.Kind == kind)
+            .Select(modifier =>
+                (object?)new object?[] { modifier.Multiplier, modifier.CategoryId, modifier.GroupId, null, (long)modifier.Reference }
+            )
+            .ToList();
+        // industryCommon skips 0 and 1 in globalModifiers.system. The gauge reads the system modifier's amount.
+        if (
+            kind == IndustryModifierKind.Cost
+            && facility.ActivityCostIndices?.GetValueOrDefault(activity) is double index
+            && index is 0d or 1d
+        )
+        {
+            const long systemModifierReference = 4;
+            modifiers.Insert(0, new object?[] { index, null, null, null, systemModifierReference });
+        }
+        return modifiers;
+    }
 
     internal static BlueInstance Blueprint(OwnedBlueprint blueprint)
     {
@@ -75,7 +107,7 @@ internal static class IndustryWire
                 ["timeEfficiency"] = blueprint.TimeEfficiency,
                 ["materialEfficiency"] = blueprint.MaterialEfficiency,
                 ["runs"] = blueprint.RunsRemaining,
-                ["locationID"] = item.LocationId,
+                ["locationID"] = blueprint.LocationId ?? item.LocationId,
                 ["locationTypeID"] = blueprint.LocationTypeId ?? blueprint.Facility.TypeId,
                 ["locationFlagID"] = blueprint.LocationFlagId ?? item.FlagId,
                 ["flagID"] = item.FlagId,
@@ -92,19 +124,19 @@ internal static class IndustryWire
             new()
             {
                 ["jobID"] = job.Id,
-                ["ownerID"] = job.PilotId,
+                ["ownerID"] = job.OwnerId,
                 ["installerID"] = job.PilotId,
                 ["blueprintID"] = job.BlueprintId,
                 ["blueprintTypeID"] = job.BlueprintTypeId,
                 ["blueprintCopy"] = job.BlueprintCopy,
                 ["blueprintLocationID"] = job.BlueprintLocationId ?? job.Facility.Id,
-                ["blueprintLocationFlagID"] = (int)InventoryFlag.Hangar,
+                ["blueprintLocationFlagID"] = job.BlueprintFlagId,
                 ["facilityID"] = job.Facility.Id,
                 ["stationID"] = job.Facility.Id,
                 ["solarSystemID"] = job.Facility.SystemId,
                 ["activityID"] = (int)job.Activity,
                 ["status"] = (int)job.Status,
-                ["completedCharacterID"] = job.CompletedAt.HasValue ? job.PilotId : null,
+                ["completedCharacterID"] = job.CompletedAt.HasValue ? job.CompletedBy ?? job.PilotId : null,
                 ["startDate"] = job.StartTime,
                 ["endDate"] = job.EndTime,
                 ["pauseDate"] = job.SuspendedAt,
@@ -117,8 +149,13 @@ internal static class IndustryWire
                 ["productTypeID"] = job.ProductTypeId,
                 ["optionalTypeID"] = job.OptionalTypeId,
                 ["optionalTypeID2"] = null,
-                ["outputLocationID"] = job.OutputLocationId ?? job.Facility.Id,
-                ["outputFlagID"] = (int)InventoryFlag.Hangar,
+                ["outputLocationID"] =
+                    job.CorporationId.HasValue
+                    && job.Facility.Id >= StructureRules.FirstStructureId
+                    && CorporationStorageRules.IsDivision(job.OutputFlagId)
+                        ? job.Facility.Id
+                        : job.OutputLocationId ?? job.Facility.Id,
+                ["outputFlagID"] = job.CorporationId.HasValue ? job.OutputFlagId : (int)InventoryFlag.Hangar,
             }
         );
 
@@ -135,7 +172,7 @@ internal static class IndustryWire
                 ["ownerID"] = location.OwnerId,
                 ["flagID"] = location.FlagId,
                 ["canView"] = true,
-                ["canTake"] = true,
+                ["canTake"] = location.CanTake,
                 ["solarSystemID"] = location.SystemId,
             }
         );

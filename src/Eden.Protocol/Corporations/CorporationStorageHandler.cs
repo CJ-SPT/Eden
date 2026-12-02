@@ -15,7 +15,7 @@ internal sealed class CorporationStorageHandler(ICorporationStorage storage, Car
 {
     internal const string InventoryPrefix = "@corporationOffice:";
     internal const string ManagerPrefix = "@officeManager:";
-    internal const int OfficeTypeId = 27;
+    internal const int OfficeTypeId = CorporationStorageRules.OfficeTypeId;
     internal const int OfficeGroupId = 16;
     internal const int OfficeCategoryId = 1;
     internal const int OfficeFolderFlag = 2;

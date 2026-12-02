@@ -23,10 +23,16 @@ internal sealed partial class MiningSiteStore(WorldDatabase database, Eden.Gamep
     private const int IcePlacement = 26;
     private const int OrePlacement = 27;
     private const int ShatteredDebrisPlacement = 31;
+    private const int PhasedFieldPlacement = 37;
     private const int PlacementSteps = 97;
     private const double PlacementScale = 100;
 
-    public IReadOnlyList<CombatAnomaly> Signatures(int systemId, long now) => Get(systemId, now, MiningFamily.Gas);
+    public IReadOnlyList<CombatAnomaly> Signatures(int systemId, long now)
+    {
+        var gas = Get(systemId, now, MiningFamily.Gas);
+        var phased = Get(systemId, now, MiningFamily.Phased);
+        return phased.Count == 0 ? gas : [.. gas, .. phased];
+    }
 
     private readonly System.Collections.Concurrent.ConcurrentDictionary<
         int,
@@ -175,6 +181,7 @@ internal sealed partial class MiningSiteStore(WorldDatabase database, Eden.Gamep
                     {
                         MiningFamily.Gas => GasPlacement,
                         MiningFamily.Ice => IcePlacement + (id - MiningSiteRules.FirstSiteId) % PlacementSteps / PlacementScale,
+                        MiningFamily.Phased => PhasedFieldPlacement,
                         _ => (definition.DungeonId == MiningSiteCatalog.ShatteredDebrisDungeon ? ShatteredDebrisPlacement : OrePlacement)
                             + (id - MiningSiteRules.FirstSiteId) % PlacementSteps / PlacementScale,
                     }
@@ -234,6 +241,7 @@ internal sealed partial class MiningSiteStore(WorldDatabase database, Eden.Gamep
             factionId = (int)guards.Faction;
             started = world.Set<Eden.Data.World.Exploration.SavedSleeperSite>().Find(encounter.Id)!.ActivatedAt.HasValue;
         }
+        bool phased = family == MiningFamily.Phased;
         var contact = new CombatAnomaly(
             site.Id,
             ScannerTargetIds.FromMiningSequence(site.Id - MiningSiteRules.FirstSiteId),
@@ -245,9 +253,12 @@ internal sealed partial class MiningSiteStore(WorldDatabase database, Eden.Gamep
             started,
             scenery,
             FactionId: factionId,
-            IsSignature: family == MiningFamily.Gas,
-            Mining: site.Family
-        );
+            IsSignature: family == MiningFamily.Gas || phased,
+            Mining: phased ? MiningFamily.Ore : site.Family
+        )
+        {
+            ArchetypeId = phased ? PhasedMiningRules.Archetype : null,
+        };
         return new(deadline, [contact]);
     }
 

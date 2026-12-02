@@ -872,6 +872,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Mining, industry and markets
 
+- [Corporation jobs, facility pricing and production inputs](protocol/industry.md#corporation-jobs-facility-pricing-and-production-inputs)
 - [Resting corporation market orders](protocol/corporation-market.md#resting-corporation-orders)
 - [Upwell order books and profile fees](protocol/upwell-markets.md#orders-and-access)
 - [Loyalty store offer coverage](protocol/loyalty-market.md)

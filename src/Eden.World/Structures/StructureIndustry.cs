@@ -83,7 +83,8 @@ internal static class StructureIndustry
         var required = StructureIndustryRules.Required(activity, type?.CategoryId ?? 0, type?.GroupId ?? 0);
         return (required != StructureService.SupercapitalManufacturing || SupercapitalConstruction(world, catalog, structure))
             && PilotStructureStore.ServiceAccess(world, catalog, structure, pilotId)
-            && PilotStructureStore.Snapshot(world, catalog, structure).Services.Contains(required);
+            && PilotStructureStore.Snapshot(world, catalog, structure).Services.Contains(required)
+            && UpwellIndustryFees.Rate(world, structure.CorporationId, pilotId, required) is not null;
     }
 
     internal static void Synchronize(WorldAction world, CatalogDbContext catalog, SavedStructure structure, long at)
@@ -94,7 +95,7 @@ internal static class StructureIndustry
             var type = catalog.RequireItem(job.ProductTypeId);
             var required =
                 job.Activity == IndustryActivity.Reaction
-                    ? ReactionCatalog.Service(job.BlueprintTypeId, catalog.RequireItem(job.BlueprintTypeId).GroupId)
+                    ? ReactionCatalog.Service(catalog.RequireItem(job.BlueprintTypeId).GroupId)
                     : StructureIndustryRules.Required(job.Activity, type.CategoryId, type.GroupId);
             bool available = required is { } service && services.Contains(service);
             if (!available && job.SuspendedAt is null && !PilotIndustryStore.Ready(world, job, at))

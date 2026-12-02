@@ -15,6 +15,9 @@ SAMPLES = [
     "Raven", "Tengu", "Astrahus", "Naglfar", "Ark", "Anshar", "Nomad", "Rhea",
 ]
 
+# Build 3662168 Producer career stage-eight gifts. Matches ManufacturingCatalog.IsCivilianShuttleRecipe.
+CIVILIAN_SHUTTLE_RECIPES = {(27300, 27299), (27302, 27301), (27304, 27303), (27306, 27305)}
+
 
 def export(path, output):
     with sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True) as db:
@@ -43,12 +46,13 @@ def export(path, output):
             product_id = product.get("typeID", 0)
             materials = activity.get("materials", [])
             skills = activity.get("skills", [])
+            career_shuttle = (bp, product_id) in CIVILIAN_SHUTTLE_RECIPES
             reason = None
             if len(products) != 1 or not 0 < product.get("quantity", 0) <= 2147483647 or activity.get("time", 0) <= 0:
                 reason = "invalid-output-or-time"
-            elif definitions.get(bp, {}).get("published") != 1:
+            elif definitions.get(bp, {}).get("published") != 1 and not career_shuttle:
                 reason = "unpublished-blueprint"
-            elif definitions.get(product_id, {}).get("published") != 1:
+            elif definitions.get(product_id, {}).get("published") != 1 and not career_shuttle:
                 reason = "unpublished-product"
             elif types.get(bp, {}).get("categoryId") != 9 or product_id not in types:
                 reason = "invalid-type"

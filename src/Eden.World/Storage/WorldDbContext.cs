@@ -152,6 +152,7 @@ public sealed partial class WorldDbContext(string path) : DbContext
         Eden.World.Structures.StructureCloneFeeSchema.Configure(model);
         Eden.World.Structures.StructureOfficeFeeSchema.Configure(model);
         Eden.World.Structures.StructureMarketFeeSchema.Configure(model);
+        Eden.World.Structures.StructureIndustryFeeSchema.Configure(model);
         Eden.World.Agents.MissionSchema.Configure(model);
         Eden.World.Capsuleers.TrafficSchema.Configure(model);
         Eden.World.Information.InformationSchema.Configure(model);
@@ -486,6 +487,7 @@ public sealed partial class WorldDbContext(string path) : DbContext
         model.Entity<IndustryJob>().Property(j => j.Probability).HasDefaultValue(1d);
         model.Entity<IndustryJob>().HasOne<Pilot>().WithMany().HasForeignKey(j => j.PilotId);
         model.Entity<IndustryJob>().HasIndex(j => new { j.PilotId, j.Status });
+        model.Entity<IndustryJob>().HasIndex(j => new { j.CorporationId, j.Status });
         model.Entity<IndustryJob>().HasIndex(j => j.BlueprintId);
         model
             .Entity<WorldWreck>()

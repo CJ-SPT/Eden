@@ -349,7 +349,7 @@ public sealed class GasMiningTests
 
         long module = f.Fit(Scoop);
         var sites = f.Db.Services.GetRequiredService<IMiningSites>();
-        var first = Assert.Single(sites.Signatures(system, f.Clock.Now));
+        var first = Assert.Single(sites.Signatures(system, f.Clock.Now), site => site.Mining == MiningFamily.Gas);
         if (!expected)
         {
             Assert.NotEqual(banditNebula, first.DungeonId);
@@ -359,7 +359,7 @@ public sealed class GasMiningTests
         for (int i = 0; i < MiningSiteCatalog.Sites.Count && first.DungeonId != banditNebula; i++)
         {
             f.Clock.AdvanceWallTime(TimeSpan.FromTicks(MiningSiteRules.Lifetime + MiningSiteRules.ReplacementDelay));
-            first = Assert.Single(sites.Signatures(system, f.Clock.Now));
+            first = Assert.Single(sites.Signatures(system, f.Clock.Now), site => site.Mining == MiningFamily.Gas);
         }
         Assert.Equal(banditNebula, first.DungeonId);
         WorldAsteroid cloud;

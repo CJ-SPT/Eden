@@ -1,5 +1,6 @@
 using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Flight;
+using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Market;
 using Eden.Gameplay.Structures;
 using Eden.Infrastructure.Registration;
@@ -23,6 +24,7 @@ internal sealed class StructureHandler(
     IUpwellCloneFees cloneFees,
     IUpwellOfficeFees officeFees,
     IUpwellMarketFees marketFees,
+    IUpwellIndustryFees industryFees,
     ICapitalNavigation? capitalNavigation = null
 ) : ISelectedPilotCallHandler
 {
@@ -323,12 +325,14 @@ internal sealed class StructureHandler(
                     return new StructureFeeSettings(
                         officeFees.Read(pilot, profile),
                         cloneFees.Read(pilot, profile),
-                        marketFees.Read(pilot, profile)
+                        marketFees.Read(pilot, profile),
+                        industryFees.Read(pilot, profile)
                     );
                 case ("SaveProfileSettings", [long profile, List<object?> rows]):
                     List<UpwellOfficeFee> offices = [];
                     List<UpwellCloneFee> clones = [];
                     List<UpwellMarketFee> markets = [];
+                    List<UpwellIndustryFee> industries = [];
                     foreach (var row in rows)
                     {
                         switch (BlueRead.Tuple(row, 3))
@@ -347,11 +351,35 @@ internal sealed class StructureHandler(
                                 }
                                 markets.Add(new(group, checked((long)Math.Round(rate * IUpwellMarketFees.BasisPointsPerPercent))));
                                 break;
+                            case [long setting, var percent, long group]
+                                when setting is >= int.MinValue and <= int.MaxValue && Enum.IsDefined((UpwellIndustryFeeKind)setting):
+                                var kind = (UpwellIndustryFeeKind)setting;
+                                double industryRate = BlueRead.Number(percent);
+                                if (
+                                    !double.IsFinite(industryRate)
+                                    || industryRate < 0
+                                    || industryRate > UpwellIndustryFeeRules.MaximumPercent(kind)
+                                )
+                                {
+                                    throw new InvalidDataException(
+                                        "Choose an industry rate within the service's supported percentage range."
+                                    );
+                                }
+                                industries.Add(
+                                    new(kind, group, checked((long)Math.Round(industryRate * UpwellIndustryFeeRules.BasisPointsPerPercent)))
+                                );
+                                break;
                             default:
                                 throw new InvalidDataException("Supply profile fees as (setting, fee, access group).");
                         }
                     }
-                    if (offices.Count == 0 && clones.Count != 0 && markets.Count == 0)
+                    if (
+                        offices.Count == 0
+                        && clones.Count != 0
+                        && markets.Count == 0
+                        && industries.Count == 0
+                        && industryFees.Read(pilot, profile).Count == 0
+                    )
                     {
                         cloneFees.Save(pilot, profile, clones);
                     }
@@ -362,7 +390,8 @@ internal sealed class StructureHandler(
                             profile,
                             offices.Count != 0 || rows.Count == 0 ? offices : null,
                             clones.Count != 0 || rows.Count == 0 ? clones : null,
-                            markets.Count != 0 || rows.Count == 0 ? markets : null
+                            markets.Count != 0 || rows.Count == 0 ? markets : null,
+                            industries
                         );
                     }
                     context.Notifications.Add(new StructureProfileSettingsChanged(profile));
@@ -467,17 +496,30 @@ internal sealed class StructureHandler(
             InventoryChangesWire.NotifyItemChange(context, change);
         }
         context.Notifications.Add(new StructureServicesChanged(result.Structure.Id));
+        if (result.Changes.Any(change => FacilityEquipment(change.Item) || FacilityEquipment(change.Previous)))
+        {
+            context.Notifications.Add(new StructureIndustryFacilityChanged(result.Structure.Id));
+        }
         if (context.Pilot.InStructure && context.Pilot.DockedLocationId == result.Structure.Id)
         {
             context.Notifications.Add(new StructureHangarChanged(result.Structure));
         }
+
+        bool FacilityEquipment(InventoryItem? item) =>
+            item?.LocationId == result.Structure.Id
+            && (
+                InventoryDefinitions.IsRigSlot(item.FlagId)
+                || item.FlagId >= StructureRules.FirstServiceSlot
+                    && item.FlagId < StructureRules.FirstServiceSlot + StructureRules.MaximumServiceSlots
+            );
     }
 }
 
 internal sealed record StructureFeeSettings(
     IReadOnlyList<UpwellOfficeFee> Offices,
     IReadOnlyList<UpwellCloneFee> Clones,
-    IReadOnlyList<UpwellMarketFee> Markets
+    IReadOnlyList<UpwellMarketFee> Markets,
+    IReadOnlyList<UpwellIndustryFee> Industry
 ) : BlueModel
 {
     public override object ToBlue()
@@ -503,6 +545,15 @@ internal sealed record StructureFeeSettings(
                 )
                 .ToList();
         }
+        foreach (var group in Industry.GroupBy(fee => fee.Kind))
+        {
+            settings[(long)group.Key] = group
+                .Select(fee =>
+                    (object?)
+                        new StructureFeeRow(fee.GroupId, Percent: (double)fee.BasisPoints / UpwellIndustryFeeRules.BasisPointsPerPercent)
+                )
+                .ToList();
+        }
         return settings;
     }
 }
@@ -524,6 +575,11 @@ internal sealed record StructureProfileSettingsChanged(long ProfileId) : PilotNo
 internal sealed record StructureServicesChanged(long StructureId) : PilotNotification("OnStructureServiceChanged")
 {
     public override object?[] Arguments => [StructureId];
+}
+
+internal sealed record StructureIndustryFacilityChanged(long StructureId) : PilotNotification("OnFacilitiesUpdated")
+{
+    public override object?[] Arguments => [new BlueList<long>([StructureId])];
 }
 
 internal sealed record StructureHangarChanged(StructureSnapshot Structure) : PilotNotification("OnHangarViewStateUpdated")

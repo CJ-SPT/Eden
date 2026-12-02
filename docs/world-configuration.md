@@ -398,7 +398,13 @@ policy remains in the [historical protocol record](protocol/industry.md#progress
 
 ## Overrides and compatibility
 
-Supported overrides change the server-supplied **adjusted price** for an existing catalog item or the **manufacturing index** for an existing system. The client obtains these values through `config.GetAverageMarketPrices` and the industry facility response. IDs must exist in the installed catalog, prices must be positive, indices must be within zero and one, and entries cannot repeat. Enabling service costs requires adjusted prices for catalog materials with positive source base prices.
+Supported overrides change the server-supplied **adjusted price** for a catalog item or fix the index for all six industry
+activities in one system. In other systems, the saved default index is a floor for the activity rate. Eden derives the
+activity rate from the system's share of hosted job time over the last 28 days. The client obtains prices through
+`config.GetAverageMarketPrices` and rates through the industry facility response. IDs must exist in the installed catalog,
+prices must be positive, indices must be within zero and one, and entries cannot repeat. Enabling service costs requires
+adjusted prices for catalog materials with positive source base prices.
+[Industry pricing rules](protocol/industry.md#corporation-jobs-facility-pricing-and-production-inputs)
 
 The same native price feed exposes a separate `averagePrice` for inventory and other estimated values, even with service
 costs disabled. It uses the existing snapshot midpoint or sole observed quote side. Simulated reference history

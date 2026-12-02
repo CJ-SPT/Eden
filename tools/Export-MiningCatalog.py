@@ -8,6 +8,10 @@ import sqlite3
 
 BUILD = 3662168
 MERCOXIT = {11396, 17869, 17870}
+PHASED_FIELD = 13447
+PRISMATICITE = 90041
+# Pinned phase asteroid sizes have zero static dungeon stock. These are Eden's hosted stock quantities.
+PHASED_STOCK = {90042: 500, 90445: 1000, 90446: 2000}
 GROUPS = {54, 464, 483, 482, 663, 737, 4138}
 
 # Positive high-security locations from the four UniWiki ice-belt pages, November 9, 2026.
@@ -253,6 +257,7 @@ def export(catalog_path, output, sites_output):
                    if group in GROUPS and record('client/types', type_id).get('published') == 1}
         pending.update({601, 1230, 1223, 17478, 17480, 17476, 32880, 32918, 3410, 90727, 90728, 25268, 91174, 33697, 28444})
         pending.update(MERCOXIT | {11546})
+        pending.update({PRISMATICITE, 90040, 90307})
         for ore in MERCOXIT:
             pending.update(material['materialTypeID'] for material in record('client/typematerials', ore)['materials'])
         regions = {name: region_id for region_id, name in catalog.execute('SELECT Id,Name FROM Region')}
@@ -274,16 +279,17 @@ def export(catalog_path, output, sites_output):
             dungeon_id = int(key)
             ice = dungeon_id in ice_systems
             ore = dungeon_id in ore_dungeons
+            phased = dungeon_id == PHASED_FIELD
             cyto = name in CYTO_REGIONS
             null_cyto = dungeon_id in null_cyto_systems
             reservoir = RESERVOIRS.get(dungeon_id)
-            if ((not (ice or ore or cyto or null_cyto or reservoir or name in MYKO_REGIONS))
-                    or dungeon.get('archetypeID') != (28 if ice else 27 if ore else 30)
+            if ((not (ice or ore or phased or cyto or null_cyto or reservoir or name in MYKO_REGIONS))
+                    or dungeon.get('archetypeID') != (81 if phased else 28 if ice else 27 if ore else 30)
                     or len(dungeon.get('rooms', {})) != 1):
                 continue
             objects = list(next(iter(dungeon['rooms'].values())).get('objects', {}).values())
             has_defenders = any(o.get('entities') for o in objects)
-            if reservoir is None and not (ore or null_cyto) and dungeon_id not in GUARDED_MINING and has_defenders:
+            if reservoir is None and not (ore or phased or null_cyto) and dungeon_id not in GUARDED_MINING and has_defenders:
                 raise ValueError('Unexpected defenders in ' + name)
             entry = next(o['position'] for o in objects if o.get('objectID') == dungeon.get('entryObjectID'))
             deposits = []
@@ -295,6 +301,12 @@ def export(catalog_path, output, sites_output):
                 if not row:
                     continue
                 group, category = row[1], row[3]
+                if phased:
+                    if type_id in PHASED_STOCK:
+                        deposits.append(dict(typeId=type_id, quantity=PHASED_STOCK[type_id], radius=row[2],
+                                             position={axis: obj['position'].get(axis, 0) - entry.get(axis, 0) for axis in 'xyz'}))
+                        pending.add(type_id)
+                    continue
                 resource = category == 25 and group != 465 if ore else group == (465 if ice else 711)
                 if not resource:
                     continue
@@ -314,9 +326,9 @@ def export(catalog_path, output, sites_output):
                 if dungeon_id in CYTO_BLASTS and (dungeon_id != 1360 or quantity == 2000):
                     deposits[-1]['gasBlast'] = CYTO_BLASTS[dungeon_id]
                 pending.add(type_id)
-            site = dict(dungeonId=dungeon_id, nameId=name_id, name=name, family=1 if ice else 0 if ore else 2,
+            site = dict(dungeonId=dungeon_id, nameId=name_id, name=name, family=4 if phased else 1 if ice else 0 if ore else 2,
                         difficulty=dungeon.get('difficulty', 1),
-                        regions=[] if ice or ore or reservoir or null_cyto else
+                        regions=[] if ice or ore or phased or reservoir or null_cyto else
                         [regions[r] for r in ([CYTO_REGIONS[name]] if cyto else MYKO_REGIONS[name])],
                         deposits=deposits)
             if cyto:
@@ -327,6 +339,8 @@ def export(catalog_path, output, sites_output):
                 site['systems'] = ice_systems[dungeon_id]
             if ore and dungeon_id in distribution:
                 site['distribution'] = distribution[dungeon_id]
+            if phased:
+                site['distribution'] = 4
             if ore and dungeon_id in ore_systems:
                 site['systems'] = ore_systems[dungeon_id]
             classes = WORMHOLE_ORES.get(dungeon_id)
@@ -339,7 +353,7 @@ def export(catalog_path, output, sites_output):
             if dungeon_id in GUARDED_MINING or null_cyto and has_defenders:
                 site['guarded'] = True
             sites.append(site)
-        expected = sum(map(len, (MYKO_REGIONS, CYTO_REGIONS, ice_systems, RESERVOIRS, ore_dungeons, NULL_CYTO_LOCATIONS)))
+        expected = 1 + sum(map(len, (MYKO_REGIONS, CYTO_REGIONS, ice_systems, RESERVOIRS, ore_dungeons, NULL_CYTO_LOCATIONS)))
         if len(sites) != expected or any('systems' in site and not site['systems'] for site in sites):
             raise ValueError('Missing or ambiguous mining site templates')
         types, records, attributes, effects = [], {}, set(), set()

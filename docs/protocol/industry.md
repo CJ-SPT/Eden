@@ -7,6 +7,84 @@ Asteroids, mining, reprocessing, manufacturing, markets, loyalty balances and LP
 [Planetary industry](planetary.md) now covers surface colonies, extraction, all 68 processing schematics,
 command launches and NPC customs import/export. Earlier milestone scope statements below remain historical.
 
+## Corporation jobs, facility pricing and production inputs
+
+Eden's Industry window supports personal and corporation jobs through the same six activity routes. Members with Rent
+Factory or Rent Research can see blueprints in divisions they have permission to query. Factory Managers can see all
+divisions, list corporation jobs, and cancel or deliver another member's work. Installation requires Factory Manager,
+the activity's Rent Factory or Rent Research role, input Take or Container Take when the job consumes materials, and
+Take on the selected corporation wallet division. The office, blueprint, input and output all resolve to the
+same facility and owner. Output can go to an office division, an eligible container, or Corporation Deliveries. Each job
+retains its installer, owning corporation and final actor, and still occupies the installer's activity slots. Successful
+installations, cancellation and delivery queue native job and inventory updates. Other authorized managers observing the
+corporation receive the native job event after the transaction commits.
+
+Pinned `industrySvc.pyj` calls the owner-based job and blueprint services with the corporation ID, sends the selected wallet
+account tuple and resolves facility locations by owner. `industryCommon.pyj` separates blueprint visibility and permission to
+take inputs. Eden compared EVE.js 261108.1 `industryAccess.js` (`abc08423de1b`), `industryRuntimeState.js` (`bf6ab290bd62`)
+and `industryManagerService.js` (`07f55314ec86`). The published role descriptions distinguish management, activity rental,
+division Take and wallet access. [CCP corporation roles](https://support.eveonline.com/hc/en-us/articles/203217712-Roles-Listing) ·
+[EVE University corporation role reference](https://wiki.eveuniversity.org/Managing_corporation_members)
+
+System indices now use 28 days of committed job starts weighted by recorded duration, with separate totals for each of the
+six activities. Eden takes the square root of each system's share of hosted activity, applies the saved default as a floor,
+and honors explicit per-system overrides for all activities. Jobs contribute through cancellation and delivery until their
+original start expires. Player, corporation and bot jobs share the index. The same rates feed the native map and facility
+gauges, server quotes and installation debits. Free-service worlds display zero. Restart rebuilds the index from saved jobs,
+and quotes reuse the indexed resident totals. Eden follows the public CCP formula as a hosted policy. CCP announced a later
+volatility adjustment without publishing its formula in the patch notes. [CCP's published formula](https://www.eveonline.com/news/view/eve-industry-all-you-want-to-know) ·
+[CCP's later cost-index patch note](https://www.eveonline.com/news/view/patch-notes-version-21-05-2)
+
+The unchanged build 3662168 archive has SHA-256 `37FB2AF4FA0EC5C8FA320F34CD28C8B7DBF4917418336B38CBA20A7860DB0368`.
+Inert inspection verified `FacilityService.OnSystemActivityUpdated` in `facilitySvc.pyj` (`945bde60e9b8`) and
+`FacilityMixin.GetCostIndexByActivityID` in `mixins.pyj` (`a326966ff2c3`). Clients that opened a facility receive
+`OnSystemActivityUpdated()` after system rates, structure profile rates, fitting or service availability change. The client
+reloads its cached regional facilities and gauge bounds.
+`industryCommon.pyj` (`e15dd8b647e3`) ignores 0 and 1 in the global table, so Eden also sends an explicit system modifier at
+those endpoints. `industry/job.pyj` (`a27a8d4a7a24`) applies cost factors to the unrounded value before adding the Alpha
+component and derives tax separately. `industry/activity.pyj` (`7688d660dc5c`) selects the Upwell tax from the service map
+when the global tax is None. Local EVE.js `industrySystemCostIndex.js` (`aac9a2d045a0`) corroborates the per-activity lookup
+boundary and uses a static approximation in that release.
+
+Industry and refinery bonuses use the pinned modifier sources and target filters. The facility reply carries the same
+activity, product filter and security-band factors used by the resident installation and refining rules. The native
+structure profile accepts setting 3 for reprocessing and settings 26–33 for the three reactor types, three manufacturing
+classes, research/copying, and invention. An access list selects the applicable rate. Quote and settlement enforce that
+service's access. In paid worlds, the customer's charge and the owning corporation's facility credit commit with the job
+or refining operation. Industry facility receipts use journal entry 120, reactions use 135, and reprocessing uses 127.
+NPC station tax and standings behavior follow their existing rules. The pinned `structures/settings.py` and
+`structures/services.py` supply the settings and service IDs. The catalog includes 220 `sde/industryModifierSources`
+records and 18 `sde/industryTargetFilters` records. EVE.js 261108.1 `industryFacilityModifiers.js` (`36b8785be2bc`) and
+`reprocessingRuntime.js` (`5dc0522d36b9`) provide comparison vectors for structure bonuses. The older Configure Facility
+menu is limited by the pinned client to POS assembly arrays and mobile laboratories. Eden's hosted facilities comprise
+NPC stations and Upwell structures. [Structure profile configuration](structures.md) ·
+[CCP industry taxes](https://www.eveonline.com/news/view/viridian-expansion-notes)
+
+The production input model admits all 119 published formulas in the supported reaction families. It includes 58 moon
+composites, 8 Unrefined Mineral formulas, 9 fullerene hybrids, 32 booster formulas, and 12 molecular-forged formulas.
+Chemical Labs supply booster formulas and licensed copies. Ghost Sites, Sleeper records and pirate data sites contribute
+specialist manufacturing inputs. Rogue drone wrecks and drone research sites supply components and licensed mining
+drone copies, and high-class Drifter response battleships can supply Antikythera Elements.
+
+Low- and null-security space can host the probe-scannable Phased Asteroid Field identity 13447. The resident site
+renews its deposits and supports the 10% breached-asteroid yield, which supplies raw Prismaticite. The current field
+uses that yield throughout its lifetime. Compressed Prismaticite and atmospheric gases feed the eight composite
+reactions. Raw ore, compressed ore and the Unrefined Mineral outputs use catalog-defined erratic refining. Quotes show
+the possible output ranges and expected tax. A successful refine samples once per complete batch and commits the output,
+remaining ore and charge together. The source uses the existing scanning and ore extraction loop.
+[CCP Catalyst resource and refining notes](https://www.eveonline.com/news/view/catalyst-expansion-notes)
+
+The refreshed Tech II model closes **1,100 of 1,188** published product paths. This is modeled reachability across
+supported acquisition paths. The remaining product rows record their specific unresolved source IDs, including seasonal
+and retired rewards and inputs governed by the Agents and missions, Pochven, and live-event categories. World versions
+271 and 272 add corporation job attribution, reconcile production prices for existing economy worlds, and persist Upwell
+industry profile rates. The manufacturing export now accounts for the four unpublished Civilian Shuttle recipes already
+admitted by the Producer career workflow, giving **4,053** admitted recipes including **4,049** with published source and
+output types. [Tech II source audit](../tech-two-supply-audit.json) · [Manufacturing admission audit](../production-catalog.json)
+
+The feature audit records the focused filters, fixture reproduction and live-acceptance scope.
+[Industry and reprocessing validation](../feature-audit-3662168.md#industry-and-reprocessing-update-december-2-2026)
+
 ## Facility tax reads
 
 Build 3662168's `eve/client/script/industry/facilitySvc.pyj` calls
