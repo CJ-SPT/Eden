@@ -997,6 +997,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Memory reclamation after runtime churn](protocol/performance.md#memory-reclamation-after-runtime-churn)
 - [Compact resident rows and map history](protocol/performance.md#compact-resident-rows-and-map-history)
 - [Resident retention and checkpoint stall on HostCram](protocol/performance.md#resident-retention-and-checkpoint-stall-on-hostcram)
+- [HostCram probe scan checkpoint memory](protocol/performance.md#hostcram-probe-scan-checkpoint-memory)
 - [Sustained map activity checkpoints](protocol/performance.md#sustained-map-activity-checkpoints)
 - [Native map navigation support](protocol/navigation.md#native-map-navigation-support-november-9-2026)
 - [Personal map visit history](protocol/navigation.md#personal-map-visit-history)

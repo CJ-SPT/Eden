@@ -600,6 +600,80 @@ public sealed partial class ProbeScanningTests
     }
 
     [Fact]
+    public void DetachedCheckpointBindsLargePendingScanPayloadsDirectly()
+    {
+        using TestWorld db = new();
+        const long newPilot = 90000001;
+        const long updatedPilot = 90000002;
+        const long removedPilot = 90000003;
+        using (WorldDbContext saved = new(db.Path))
+        {
+            saved.Add(
+                new SavedProbeScan
+                {
+                    PilotId = updatedPilot,
+                    StartedAt = 1,
+                    ReadyAt = 2,
+                    ScanJson = "{}",
+                }
+            );
+            saved.Add(
+                new SavedProbeScan
+                {
+                    PilotId = removedPilot,
+                    StartedAt = 1,
+                    ReadyAt = 2,
+                    ScanJson = "{}",
+                }
+            );
+            saved.SaveChanges();
+        }
+
+        const string result = """{"Site":{"TargetId":"Scène d'hiver \"雪\" \\"},"Certainty":0.7,"Position":{"X":1,"Y":2,"Z":3}}""";
+        string results = string.Join(',', Enumerable.Repeat(result, 2048));
+        string insertedJson = $$"""{"Results":[{{results}}]}""";
+        string updatedJson = $$"""{"Results":[{{results}}],"CombatPlacements":[]}""";
+        using LiveWorld live = new(new(db.Path), new TestClock(), _ => { });
+        using (var action = live.Economy.Begin(TransactionParticipants.None))
+        {
+            var scans = action.Set<SavedProbeScan>();
+            action.Add(
+                new SavedProbeScan
+                {
+                    PilotId = newPilot,
+                    StartedAt = 10,
+                    ReadyAt = 20,
+                    ScanJson = insertedJson,
+                }
+            );
+            var updated = scans.Find(updatedPilot)!;
+            updated.StartedAt = 30;
+            updated.ReadyAt = 40;
+            updated.ScanJson = updatedJson;
+            action.Remove(scans.Find(removedPilot)!);
+            action.Commit();
+        }
+
+        using var snapshot = Assert.IsType<WorldSnapshot>(live.CaptureSnapshot());
+        List<string> commands = [];
+        using (SessionPerformance.Begin("probe scan checkpoint", _ => { }, force: true, command: commands.Add))
+        {
+            snapshot.Project();
+        }
+        var upserts = commands.Where(sql => sql.Contains("INSERT INTO WorldProbeScan", StringComparison.Ordinal)).ToArray();
+        Assert.NotEmpty(upserts);
+        Assert.All(upserts, sql => Assert.DoesNotContain("json_each", sql, StringComparison.OrdinalIgnoreCase));
+
+        using WorldDbContext captured = new(snapshot.Database);
+        var savedScans = captured.Set<SavedProbeScan>().OrderBy(row => row.PilotId).ToArray();
+        Assert.Collection(
+            savedScans,
+            row => Assert.Equal((newPilot, 10L, 20L, insertedJson), (row.PilotId, row.StartedAt, row.ReadyAt, row.ScanJson)),
+            row => Assert.Equal((updatedPilot, 30L, 40L, updatedJson), (row.PilotId, row.StartedAt, row.ReadyAt, row.ScanJson))
+        );
+    }
+
+    [Fact]
     public void LeavingTheSystemBeforeCompletionPreventsDisclosureAndResolution()
     {
         using var f = Prepare();

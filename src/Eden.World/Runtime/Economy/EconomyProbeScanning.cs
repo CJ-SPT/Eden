@@ -181,15 +181,14 @@ internal sealed partial class ResidentEconomy
             string removed = JsonSerializer.Serialize(batch.Select(change => change.Key.Id));
             world.Database.ExecuteSql($"DELETE FROM WorldProbeScan WHERE PilotId IN (SELECT value FROM json_each({removed}))");
         }
-        foreach (var batch in changes.Where(change => change.Value is not null).Select(change => change.Value).Chunk(ProjectionBatchSize))
+        // Bind the serialized scan directly. Escaping it inside a second JSON document
+        // can allocate large temporary buffers while projecting a checkpoint.
+        foreach (var scan in changes.Select(change => change.Value).OfType<EconomyProbeScan>())
         {
-            string values = JsonSerializer.Serialize(batch);
             world.Database.ExecuteSql(
                 $"""
                 INSERT INTO WorldProbeScan(PilotId,StartedAt,ReadyAt,ScanJson)
-                SELECT json_extract(value,'$.PilotId'), json_extract(value,'$.StartedAt'), json_extract(value,'$.ReadyAt'),
-                    json_extract(value,'$.ScanJson')
-                FROM json_each({values}) WHERE 1
+                VALUES ({scan.PilotId},{scan.StartedAt},{scan.ReadyAt},{scan.ScanJson})
                 ON CONFLICT(PilotId) DO UPDATE SET StartedAt=excluded.StartedAt,ReadyAt=excluded.ReadyAt,ScanJson=excluded.ScanJson
                 """
             );
