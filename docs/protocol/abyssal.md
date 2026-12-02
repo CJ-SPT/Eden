@@ -2,18 +2,18 @@
 
 ## Seeded rooms, acquisition and Proving Grounds
 
-Build 3662168 supports all 35 Abyssal filaments, tiers 0â€“6 and the cruiser, frigate and destroyer admission paths.
+Build 3662168 supports all 35 Abyssal filaments, tiers 0–6 and the cruiser, frigate and destroyer admission paths.
 New runs save a room content version. The saved seed, weather, tier and room determine the layout and encounter.
 Three Eden-authored layouts have four orientations, with pinned scenery, dungeon and room identities. The 20
 encounter families use pinned Rogue Drone, Triglavian, Sleeper, Drifter, Sansha, Angel and CONCORD or EDENCOM types.
 Abyssal hostiles use resident damage, EWAR and repairs. Triglavian attacks spool across consecutive cycles and
 EDENCOM weapons use their pinned damage application. Runs saved before the change retain their geometry and object
-identities, including when they advance after reopening. [Room content](../../src/Eden.Gameplay/Exploration/AbyssalRoomLayout.cs) Â·
+identities, including when they advance after reopening. [Room content](../../src/Eden.Gameplay/Exploration/AbyssalRoomLayout.cs) ·
 [Encounter families](../../src/Eden.Gameplay/Exploration/AbyssalEncounters.cs)
 
 Opening-tier filaments come from data sites. Primary caches issue seeded tier-dependent rewards, including durable
 blueprint copies, materials, skillbooks, mutaplasmids, and PvE and Proving filaments. Frigate and destroyer filament
-costs scale the primary cache. Tier 1â€“6 extraction nodes and subnodes use their own tier-scaled distribution.
+costs scale the primary cache. Tier 1–6 extraction nodes and subnodes use their own tier-scaled distribution.
 Destroying and looting them is optional and follows the native wreck and cargo loop. CONCORD, the SCC and DED
 renew purchase orders for Triglavian Survey Databases at 100,000 ISK each in Eden's institutional economy.
 [Cache and node rules](../../src/Eden.Gameplay/Exploration/AbyssalLootRules.cs)
@@ -23,7 +23,7 @@ distinct published donor types. Tests include fighter support on an actual launc
 reopen. The native crafting call uses an owned item in the personal hangar or active ship's cargo and places
 the result at the mutaplasmid's location. Cargo capacity is checked before consumption. Reprocessing an owned
 mutated singleton yields its pinned materials and residue. Consumption, mutation metadata removal and outputs
-commit together. [CCP mutaplasmid guide](https://support.eveonline.com/hc/en-us/articles/360000848365-Mutaplasmids) Â·
+commit together. [CCP mutaplasmid guide](https://support.eveonline.com/hc/en-us/articles/360000848365-Mutaplasmids) ·
 [CCP Revenant notes](https://www.eveonline.com/news/view/revenant-expansion-notes)
 
 Eden rotates the 81 match formats from the pinned non-QA CCP schedule over four-day weekly events beginning
@@ -34,7 +34,7 @@ nothing. The saved match owns the participants' distinct return points, 15-minut
 The boundary deals increasing damage outside safe space. The arena weakens resistances at eight minutes.
 A surviving team opens the native Proving Conduit and receives loot. An unresolved match collapses with ship
 and capsule loss and a draw for every participant. The leaderboard ranks wins per event, and qualifying top-100
-prizes go through account redemption once. [Proving Grounds design](https://www.eveonline.com/news/view/proving-of-kybernauts-for-glorification-in-the-flow-unfolds) Â·
+prizes go through account redemption once. [Proving Grounds design](https://www.eveonline.com/news/view/proving-of-kybernauts-for-glorification-in-the-flow-unfolds) ·
 [Proving Grounds schedule and rules](../../src/Eden.World/Exploration/ProvingCatalog.cs)
 
 The original client archive fingerprint appears below. Build 3662168's `pvpFilamentSvc.py`,
@@ -43,7 +43,7 @@ nine service calls, event dictionaries keyed by match and schedule, Python dates
 queue notifications. `crimewatchTimers.py` uses timer type 14. Type 49563 uses the PvP exit call.
 The build contains 86 match definitions and 118 schedules across all regions. CCP removed the old
 PvE-to-PvP conduit in version 18.07 and placed the standalone retail events on hiatus in 2024.
-Eden serves a local calendar based on the pinned competitive formats. [CCP removal notes](https://www.eveonline.com/news/view/patch-notes-for-version-18-07) Â·
+Eden serves a local calendar based on the pinned competitive formats. [CCP removal notes](https://www.eveonline.com/news/view/patch-notes-for-version-18-07) ·
 [CCP hiatus announcement](https://forums.eveonline.com/t/proving-grounds-what-is-the-status-of-them/453277/13)
 
 The local EVE.js encounter and reward registries were checked for encounter families and obtainable loot.
@@ -53,8 +53,8 @@ Fingerprints for `qsnaAbyssalSpawnTables.generated.json`, `abyssalRewardTables.g
 `dfbc8a69f8172f806133925ff38949fd251169067d9c802c7f9f4617f8b05c21`.
 Eden authors the geometry, reward odds, arena placement and vulnerability strength. Specialty historical
 event modifiers and some alternate NPC abilities, including EDENCOM secondary arcs and dynamic NPC drone
-launching, have narrower coverage. [Abyssal Deadspace reference](https://wiki.eveuniversity.org/Abyssal_Deadspace) Â·
-[Encounter reference](https://wiki.eveuniversity.org/Possible_rooms_in_Abyssal_Deadspace) Â·
+launching, have narrower coverage. [Abyssal Deadspace reference](https://wiki.eveuniversity.org/Abyssal_Deadspace) ·
+[Encounter reference](https://wiki.eveuniversity.org/Possible_rooms_in_Abyssal_Deadspace) ·
 [Automated validation](../feature-audit-3662168.md#abyssal-deadspace-update-december-2-2026)
 
 ## Per-item mutation coverage
