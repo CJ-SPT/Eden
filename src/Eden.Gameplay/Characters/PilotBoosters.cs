@@ -48,7 +48,7 @@ public sealed record BoosterChange(BoosterSnapshot Snapshot, TrainingState Train
 public interface IPilotBoosters
 {
     BoosterSnapshot Read(long pilotId);
-    IReadOnlyList<BoosterDogmaBonus> DogmaBonuses(long pilotId);
+    IReadOnlyList<BoosterDogmaBonus> DogmaBonuses(long pilotId, long shipId);
     BoosterChange Consume(long pilotId, long itemId, long expectedLocation);
 }
 

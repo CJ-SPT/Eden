@@ -120,7 +120,7 @@ internal sealed partial class PilotJumpCloneStore
         var timer = world.Set<SavedJumpCloneTimer>().Find(pilotId);
         JumpCloneRules.CheckTimer(false, timer?.Time, Skills(world, catalog, pilot, now), now);
         long balance = SettleVatFee(world, pilotId, host.Id, shipId, quotedCents, now, installation: false);
-        var type = catalog.RequireItem(FleetDefinitions.CapsuleType);
+        var type = CapsuleCatalog.Preferred(world, catalog, pilotId);
         var arrival =
             position
             + new SpacePosition((catalog.RequireItem(hull.TypeId).Radius ?? 0) + (type.Radius ?? 0) + VatRange(catalog, hull), 0, 0);

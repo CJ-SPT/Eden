@@ -1,6 +1,7 @@
 using Eden.Data.World.Combat;
 using Eden.Data.World.Combat.Npcs;
 using Eden.Gameplay.Combat;
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Thermal;
@@ -238,7 +239,7 @@ internal sealed partial class LiveCombatRuntime(
                 _internal--;
             }
         }
-        Hostility(target, ship.ShipId, now);
+        Hostility(target, ship, now);
         RecordDroneModule(ship.ShipId, target.Id, now);
         _ships[pilotId] = plan.Ship;
         SetNpc(RepairNpc(plan.Target, now));
@@ -328,9 +329,12 @@ internal sealed partial class LiveCombatRuntime(
         }
     }
 
-    private void Hostility(LiveCombatNpc attacked, long shipId, long now)
+    private void Hostility(LiveCombatNpc attacked, LiveCombatShip ship, long now)
     {
-        if (attacked.Role is NpcRole.Convoy or NpcRole.MissionStructure or NpcRole.Sentry)
+        if (
+            attacked.Role is NpcRole.Convoy or NpcRole.MissionStructure or NpcRole.Sentry
+            || SleeperRules.IgnoresHull(ship.TypeId, attacked.SystemId, attacked.FactionId, attacked.TypeId)
+        )
         {
             return;
         }
@@ -378,7 +382,7 @@ internal sealed partial class LiveCombatRuntime(
                 throw new InvalidDataException("Invalid NPC reaction delay.");
             }
             long ready = checked(now + (long)Math.Ceiling(member.ReactionMilliseconds * TimeSpan.TicksPerMillisecond));
-            additions.Add(new(id, shipId, ready, ready, null));
+            additions.Add(new(id, ship.ShipId, ready, ready, null));
         }
         foreach (var addition in additions)
         {

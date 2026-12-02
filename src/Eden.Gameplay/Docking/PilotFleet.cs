@@ -13,6 +13,7 @@ public static class FleetDefinitions
     public const int CorvetteGroup = 237;
     public const int CapsuleGroup = 29;
     public const int CapsuleType = 670;
+    public const int AuroralCapsuleType = 33328;
 }
 
 public interface IPilotFleet

@@ -33,6 +33,29 @@ internal static class EntosisCatalog
     internal const DogmaAttributeId SpeedLimitAttribute = (DogmaAttributeId)2033;
     private const DogmaAttributeId FuelType = (DogmaAttributeId)713;
     private const DogmaAttributeId FuelQuantity = (DogmaAttributeId)714;
+    private const int CpuAdditionEffect = 6171;
+
+    private static readonly CatalogDefinition<PassiveModifier?> s_cpuModifier = new(
+        "entosis-cpu-modifier",
+        (catalog, typeId) =>
+        {
+            var effect = PassiveCatalog.Effects(catalog, typeId).SingleOrDefault(e => e.EffectID == CpuAdditionEffect);
+            return
+                effect is { EffectCategory: (int)PassiveEffectPhase.Fitted, ModifierInfo: { Length: 1 } modifiers }
+                && PassiveCatalog.Parse(modifiers[0], (int)PassiveEffectPhase.Fitted)
+                    is {
+                        Domain: ModifierDomain.Item,
+                        Selector: ModifierSelector.Item,
+                        Attribute: DogmaAttributeId.Cpu,
+                        SourceAttribute: DogmaAttributeId.EntosisCpuAddition,
+                        Operation: DogmaOperation.Add,
+                    } modifier
+                ? modifier
+                : null;
+        }
+    );
+
+    internal static PassiveModifier? CpuModifier(CatalogDbContext catalog, int typeId) => catalog.Definition(s_cpuModifier, typeId);
 
     internal static HubDeploymentProfile Hub(CatalogDbContext catalog)
     {

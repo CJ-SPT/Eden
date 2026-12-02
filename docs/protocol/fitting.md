@@ -2932,3 +2932,43 @@ rack cooling while docked. The local EveJS 261108.1 `moduleHeat.js`, SHA-256 pre
 also tracks rack cooling and burnout as separate effects.
 
 **Live acceptance.** Not performed. Agent client testing is disabled.
+
+## Published hull completion
+
+The build 3662168 exporter evaluates every published ship type against its assembly or capsule recovery path and its
+catalog roles. A hull with a fleet hangar uses the same capacity and permission rules regardless of ship class. Freighter,
+industrial-command and subcapital maintenance bays supply the same mobile fitting service as capital maintenance bays.
+The Orca has its own compact industrial core cycle. Barges and exhumers check the fitted Modulated Strip Miner II
+and Modulated Deep Core Strip Miner II, compatible crystals and the Mercoxit cloud profile.
+[Fleet hangars](capital-logistics.md#shared-fleet-hangars) · [Mobile refitting](capital-logistics.md#mobile-refitting) ·
+[Porpoise and Orca fleet compression](capital-logistics.md#porpoise-and-orca-fleet-compression)
+
+Zephyr type **2078** fits Prototype Iris Probe Launcher **2083**. Passive acquisition by Sleeper drones in wormhole
+systems skips the Zephyr. Echelon type **3532** fits Purloined Sansha Data Analyzer **3581** and can use it on data
+containers. The native type-bonus records and the fitting selectors in `client/typedogma` identify both exclusive fits.
+[CCP Zephyr announcement](https://www.eveonline.com/news/view/holiday-gift-for-all-capsuleers-the-zephyr) ·
+[CCP September 24, 2026 notes](https://www.eveonline.com/news/view/patch-notes-version-24-01#patch-notes-for-2026-09-24.1)
+
+The Covert Ops survey bonus reads the fitted charge's flight delay using effects **4479** and **4480**. The Entosis
+fitting graph applies the interceptor CPU penalty from effect **6170** through fitted effect **6171** and the existing
+activation restriction still applies. Effect **6993** reduces the Virtuoso and Victor's active booster penalty magnitudes
+and preserves the saved side-effect draws. The Geri and Bestla use effect **11518** for the maximum velocity of their
+webification drones.
+[CCP survey probe notes](https://www.eveonline.com/de/news/view/patch-notes-for-119.5-release) ·
+[CCP Virtuoso and Victor roles](https://www.eveonline.com/news/view/at-xv-prizes) ·
+[CCP Geri and Bestla roles](https://www.eveonline.com/fr/news/view/alliance-tournament-xviii-wrap-up)
+
+Capsule types **670** and **33328** enter the world through boarding and recovery. The active clone's **33329** AU-79
+implant selects the Auroral variant. Capsule assembly and module fitting remain disallowed. The implant and capsule
+type follow clone changes, and the implant survives capsule destruction as specified by its pinned non-destructible
+attribute. In space, Eden publishes the new slim item for the existing Destiny ball ID.
+[Golden Pod implant record](characters.md#auroral-capsule-and-clone-implant) ·
+[Carbon Destiny ballpark at 27ee40b](https://raw.githubusercontent.com/carbonengine/destiny/27ee40b38a563d29054b32f64c3ebc87fabaec1f/src/Thunkers.cpp)
+
+The catalog source fingerprint is `45BBDCA5C79ECA0353BF05854CDE25042DA02CA3D4607C34BAFE10693C33B2EA`. The comparison used
+EVE.js 261108.1 `shipService.js` (`C34C3573C11C`), `shipServiceAccess.js` (`376873BFABED`), `moduleOperation.js`
+(`C27F281DEB63`), `dogmaService.js` (`2D54D3DB0E48`), `surveyProbeRuntime.js` (`0A9EA2C4CA85`),
+`boosterRuntime.js` (`CC232B05E67C`), `entosisLinkRuntime.js` (`AFE03A1E9E0F`) and `droneDogma.js` (`8334D41D1F95`).
+[Exported coverage](../ship-content-coverage.json) ·
+[Regeneration commands](../feature-notes.md#ship-and-module-completion-program) ·
+[Validation results](../feature-audit-3662168.md#ships-marked-complete-update-december-2-2026)

@@ -11,11 +11,13 @@ using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Industry;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Ships;
 using Eden.Infrastructure.Diagnostics;
 using Eden.Protocol.Exploration;
 using Eden.Protocol.Flight;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
+using Eden.Protocol.Tests.Persistence;
 using Eden.World.Ammunition;
 using Eden.World.Catalog;
 using Eden.World.Combat.Npcs;
@@ -287,7 +289,7 @@ public sealed partial class ProbeScanningTests
         using var f = Prepare();
         using CatalogDbContext catalog = new(f.CatalogPath);
         var launchers = catalog.Set<Eden.Data.Catalog.ItemType>().Where(t => t.GroupId == ProbeScanRules.LauncherGroup).ToArray();
-        Assert.Equal(7, launchers.Length);
+        Assert.Equal(8, launchers.Length);
         foreach (var type in launchers)
         {
             Assert.True(ProbeCatalog.Launcher(catalog, type.Id, type.GroupId), type.Name);
@@ -296,6 +298,26 @@ public sealed partial class ProbeScanningTests
         var probes = catalog.Set<Eden.Data.Catalog.ItemType>().Where(t => t.GroupId == ProbeScanRules.ProbeGroup).ToArray();
         Assert.Equal(6, probes.Length);
         Assert.All(probes, p => Assert.True(ProbeCatalog.Probe(catalog, p.Id, p.GroupId), p.Name));
+    }
+
+    [Fact]
+    public void ZephyrFitsItsDedicatedLauncherAndDeploysCoreProbes()
+    {
+        using var f = Prepare();
+        int hull = (int)TechOneHullType.Zephyr;
+        int launcher = ProbeScanRules.PrototypeIrisLauncher;
+        PassiveCatalogFixture.LoadSmallHull(f.CatalogPath, hull);
+        Assert.Throws<InvalidDataException>(() => f.Fit(launcher));
+        long ship = SmallHullTests.Board(f, hull);
+        long module = Load(f, launcher);
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        var scanning = f.Db.Services.GetRequiredService<IPilotProbeScanning>();
+        var launch = scanning.Launch(f.PilotId, module, ProbeScanRules.MaximumProbes, f.Clock.Now);
+        Assert.Equal(ship, f.ShipId);
+        Assert.Equal(0, launch.Magazine.Quantity);
+        Assert.Equal(ProbeScanRules.MaximumProbes, launch.Probes.Count);
+        Assert.All(launch.Probes, probe => Assert.Equal(30013, probe.TypeId));
+        Assert.Equal(launch.Probes, scanning.List(f.PilotId, CombatAnomalyRules.SystemId, f.Clock.Now));
     }
 
     [Fact]

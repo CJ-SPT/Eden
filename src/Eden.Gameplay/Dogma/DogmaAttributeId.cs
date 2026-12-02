@@ -346,6 +346,7 @@ public enum DogmaAttributeId
     CpuOutput = 48,
     CpuLoad = 49,
     Cpu = 50,
+    EntosisCpuAddition = 2041,
     WeaponCycleTime = 51,
     MaxRange = 54,
     ChargeRate = 56,

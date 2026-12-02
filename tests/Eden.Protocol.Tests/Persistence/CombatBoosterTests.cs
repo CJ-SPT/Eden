@@ -2,6 +2,7 @@ using Eden.Data.Catalog;
 using Eden.Data.World.Characters;
 using Eden.Data.World.Skills;
 using Eden.Gameplay.Characters;
+using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Skills;
@@ -160,6 +161,50 @@ public sealed class CombatBoosterTests
         HomeStationTestData.Travel(db, HomeStationTestData.Other);
         db.Services.GetRequiredService<IPilotHomeStation>().SelfDestruct(BoosterTestData.Pilot, returned.Pilot.ShipId);
         Assert.Equal(WisdomOfGheinok, Assert.Single(boosters.Read(BoosterTestData.Pilot).Boosters).TypeId);
+    }
+
+    [Theory]
+    [InlineData(45530, .85)]
+    [InlineData(45531, .86)]
+    public void BoosterPenaltyUsesCurrentSpecialistHullAndKeepsOriginalRolls(int type, double factor)
+    {
+        using PassiveFittingTests.Fixture f = new();
+        PassiveCatalogFixture.LoadTechTwoHulls(f.CatalogPath);
+        PassiveCatalogFixture.LoadCombatBoosters(f.CatalogPath, new HashSet<int> { StandardBluePill, BoosterRules.BiologySkill });
+        using (WorldDbContext sql = new(f.Db.Path))
+        {
+            sql.Set<Account>().Find(1000001L)!.CloneGrade = AccountCloneGrade.Omega;
+            sql.SaveChanges();
+        }
+        SmallHullTests.TrainCatalog(f);
+        double Shield() => f.Fitting.ShipAttributes(f.PilotId)[DogmaAttributeId.ShieldCapacity];
+        long previous = f.ShipId;
+        double previousShield = Shield();
+        long ship = SmallHullTests.Board(f, type);
+        double specialistShield = Shield();
+        long booster = f.Grant(StandardBluePill);
+        WorldDatabase database = new(f.Db.Path);
+        using LiveWorld live = new(database, f.Clock, _ => { });
+        Roll roll = new(0, 0, 0, 0);
+        PilotBoosterStore boosters = new(database, f.Db.Services.GetRequiredService<PilotTrainingStore>(), f.Clock, roll);
+        var activated = Assert.Single(boosters.Consume(f.PilotId, booster, f.StationId).Snapshot.Boosters);
+        Assert.Equal(specialistShield * factor, Shield(), 8);
+        Assert.Equal((factor - 1) * 100, ShieldPenalty(ship), 8);
+        var fleet = f.Db.Services.GetRequiredService<IPilotFleet>();
+        fleet.Board(f.PilotId, previous, ship);
+        Assert.Equal(previousShield * .8, Shield(), 8);
+        Assert.Equal(-20, ShieldPenalty(previous), 8);
+        fleet.Board(f.PilotId, ship, previous);
+        Assert.Equal(specialistShield * factor, Shield(), 8);
+        var current = Assert.Single(boosters.Read(f.PilotId).Boosters);
+        Assert.Equal(activated.ExpiresAt, current.ExpiresAt);
+        Assert.Equal(activated.Effects!.SideEffectIds.AsEnumerable(), current.Effects!.SideEffectIds.AsEnumerable());
+        Assert.Equal(4, roll.Count);
+
+        double ShieldPenalty(long hull) =>
+            Assert
+                .Single(boosters.DogmaBonuses(f.PilotId, hull), bonus => bonus.Modifier.Attribute == DogmaAttributeId.ShieldCapacity)
+                .Value;
     }
 
     private sealed class Roll(params double[] fractions) : ICombatBoosterRoll

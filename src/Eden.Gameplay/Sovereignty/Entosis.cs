@@ -81,6 +81,7 @@ public static class EntosisRules
     private readonly record struct ContributionChange(long At, int AllianceId, int Count);
 
     public const int ModuleGroup = 1313;
+    public const int LinkOne = 34593;
     public const int HubTypeId = 32458;
     public const int NeutralCorporationId = 1000132;
     public const int InterceptorGroup = 831;

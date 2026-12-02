@@ -151,6 +151,17 @@ internal sealed class ImplantHandler(
                 {
                     InventoryChangesWire.NotifyItemChange(context, change);
                 }
+                if (result.Capsule is { } capsule && context.Flight.ChangeCapsuleType(capsule))
+                {
+                    fittings.NotifyShipAttributes(context);
+                }
+                if (
+                    result.Snapshot.Implants.Any(i => i.Profile.TypeId == ImplantRules.AuroralType)
+                    != _observed!.Implants.Any(i => i.Profile.TypeId == ImplantRules.AuroralType)
+                )
+                {
+                    context.Notifications.Add(new JumpCloneCacheInvalidated());
+                }
                 Notify(context, result.Snapshot, result.Training);
                 return PilotCallResult.None;
             }

@@ -147,6 +147,11 @@ internal static class ImplantCatalog
             modifiers = [];
             return false;
         }
+        if (typeId == ImplantRules.AuroralType && CapsuleCatalog.SupportsAuroralImplant(catalog))
+        {
+            modifiers = [];
+            return true;
+        }
         if (IsLearningEffects(typeEffects.Value))
         {
             modifiers = [];

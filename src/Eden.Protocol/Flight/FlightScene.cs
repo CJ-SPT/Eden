@@ -1192,7 +1192,8 @@ internal sealed class FlightScene(
                 notify?.Invoke(new PeerSelfDestructMessage(change, ship.Pilot.PilotId, ship.Pilot.ShipTypeId, Math.Max(0, deadline - now)));
             }
             if (
-                ship.DirtTime != previous.DirtTime
+                ship.Pilot.ShipTypeId != previous.Pilot.ShipTypeId
+                || ship.DirtTime != previous.DirtTime
                 || ship.TacticalStance != previous.TacticalStance
                 || selfDestructChanged
                 || ship.Pilot.CorpId != previous.Pilot.CorpId

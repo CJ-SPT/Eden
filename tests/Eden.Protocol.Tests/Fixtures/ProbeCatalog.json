@@ -1521,6 +1521,90 @@
       ]
     },
     {
+      "id": 2083,
+      "name": "Prototype Iris Probe Launcher",
+      "groupId": 481,
+      "groupName": "Scan Probe Launcher",
+      "categoryId": 7,
+      "mass": 5.0,
+      "radius": 1.0,
+      "capacity": 0.8,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 40.0
+        },
+        {
+          "id": 30,
+          "value": 0.0
+        },
+        {
+          "id": 47,
+          "value": 1.0
+        },
+        {
+          "id": 50,
+          "value": 0.0
+        },
+        {
+          "id": 51,
+          "value": 2000.0
+        },
+        {
+          "id": 73,
+          "value": 10000.0
+        },
+        {
+          "id": 182,
+          "value": 3412.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 422,
+          "value": 1.0
+        },
+        {
+          "id": 604,
+          "value": 479.0
+        },
+        {
+          "id": 633,
+          "value": 4.0
+        },
+        {
+          "id": 763,
+          "value": 1.0
+        },
+        {
+          "id": 1014,
+          "value": 1.0
+        },
+        {
+          "id": 1298,
+          "value": 1022.0
+        },
+        {
+          "id": 1544,
+          "value": 1.0
+        },
+        {
+          "id": 1795,
+          "value": 10000.0
+        },
+        {
+          "id": 6118,
+          "value": 1.0
+        },
+        {
+          "id": 6119,
+          "value": 1.0
+        }
+      ]
+    },
+    {
       "id": 3300,
       "name": "Gunnery",
       "groupId": 255,
@@ -6747,6 +6831,25 @@
     },
     {
       "dataset": "client/dogmaattributes",
+      "key": 1298,
+      "data": {
+        "stackable": 1,
+        "iconID": 1443,
+        "displayNameID": 233514,
+        "dataType": 12,
+        "defaultValue": 0.0,
+        "unitID": 115,
+        "name": "canFitShipGroup01",
+        "attributeID": 1298,
+        "published": 1,
+        "highIsGood": 1,
+        "displayWhenZero": 0,
+        "categoryID": 1,
+        "description": ""
+      }
+    },
+    {
+      "dataset": "client/dogmaattributes",
       "key": 1370,
       "data": {
         "stackable": 1,
@@ -10569,6 +10672,108 @@
     },
     {
       "dataset": "client/typedogma",
+      "key": 2083,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 40.0
+          },
+          {
+            "attributeID": 30,
+            "value": 0.0
+          },
+          {
+            "attributeID": 47,
+            "value": 1.0
+          },
+          {
+            "attributeID": 50,
+            "value": 0.0
+          },
+          {
+            "attributeID": 51,
+            "value": 2000.0
+          },
+          {
+            "attributeID": 73,
+            "value": 10000.0
+          },
+          {
+            "attributeID": 182,
+            "value": 3412.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 422,
+            "value": 1.0
+          },
+          {
+            "attributeID": 604,
+            "value": 479.0
+          },
+          {
+            "attributeID": 633,
+            "value": 4.0
+          },
+          {
+            "attributeID": 763,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1014,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1298,
+            "value": 1022.0
+          },
+          {
+            "attributeID": 1544,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1795,
+            "value": 10000.0
+          },
+          {
+            "attributeID": 6118,
+            "value": 1.0
+          },
+          {
+            "attributeID": 6119,
+            "value": 1.0
+          }
+        ],
+        "dogmaEffects": [
+          {
+            "effectID": 12,
+            "isDefault": 0
+          },
+          {
+            "effectID": 16,
+            "isDefault": 0
+          },
+          {
+            "effectID": 101,
+            "isDefault": 1
+          },
+          {
+            "effectID": 12838,
+            "isDefault": 0
+          },
+          {
+            "effectID": 12839,
+            "isDefault": 0
+          }
+        ]
+      }
+    },
+    {
+      "dataset": "client/typedogma",
       "key": 3300,
       "data": {
         "dogmaAttributes": [
@@ -13908,6 +14113,27 @@
         "basePrice": 2750000.0,
         "portionSize": 1,
         "groupID": 105
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 2083,
+      "data": {
+        "descriptionID": 92929,
+        "typeID": 2083,
+        "radius": 1.0,
+        "capacity": 0.8,
+        "metaLevel": 4,
+        "isDynamicType": 0,
+        "typeNameID": 103721,
+        "iconID": 2677,
+        "published": 1,
+        "volume": 5.0,
+        "mass": 5.0,
+        "basePrice": 6000.0,
+        "portionSize": 1,
+        "techLevel": 1,
+        "groupID": 481
       }
     },
     {

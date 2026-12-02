@@ -2,6 +2,8 @@ using Eden.Data.World.Combat;
 using Eden.Data.World.Combat.Npcs;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Dogma;
+using Eden.Gameplay.Exploration;
+using Eden.Gameplay.Ships;
 using Eden.World.Catalog;
 using Eden.World.Fittings;
 using Eden.World.Mining;
@@ -55,7 +57,11 @@ internal static partial class NpcHostility
         }
         // Hostility includes weapons and EWAR; conditional Sleeper reinforcements share this boundary.
         Eden.World.Exploration.CombatAnomalyStore.SleeperAggressed(world, catalog, attacked, now);
-        if (attacked.Role is NpcRole.Convoy or NpcRole.MissionStructure or NpcRole.Sentry)
+        if (
+            attacked.Role is NpcRole.Convoy or NpcRole.MissionStructure or NpcRole.Sentry
+            || SleeperRules.IsWormholeDrone(attacked.SystemId, attacked.FactionId, attacked.TypeId)
+                && world.Ships.Find(shipId)?.TypeId == (int)TechOneHullType.Zephyr
+        )
         {
             return;
         }

@@ -54,7 +54,11 @@ internal sealed class PilotLossSettlement(PilotTrainingStore training, IShipLoot
         var implants = PilotImplantStore.ActiveImplants(world, pilot.Id);
         var lostItems = PilotInteractionHistoryStore
             .LostItems(shipId, items, new HashSet<long>())
-            .Concat(implants.Select(i => new CombatLostItem(i.TypeId, (int)InventoryFlag.Implant, true, 0, 1, [])))
+            .Concat(
+                implants
+                    .Where(i => i.TypeId != ImplantRules.AuroralType)
+                    .Select(i => new CombatLostItem(i.TypeId, (int)InventoryFlag.Implant, true, 0, 1, []))
+            )
             .ToArray();
         var replacement = PilotHomeStationStore.ReplacementCapsule(world, catalog, pilot, home);
         world.Add(

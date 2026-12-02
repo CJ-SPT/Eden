@@ -106,7 +106,7 @@ public sealed class CombatAnomalyWorldTests
                 GroupId = AnomalyEncounterRules.SentryGroup,
                 AcquisitionRange = 100_000,
             };
-            LiveNpcTarget target = new(42, npc.SystemId, new(50_000, 0, 0), 1);
+            LiveNpcTarget target = new(42, npc.SystemId, new(50_000, 0, 0), 1, 601);
             var aggression = Assert.Single(LiveNpcAcquisitionRules.Acquire([npc], [target], new HashSet<long>(), 1));
             Assert.Equal(target.Id, aggression.ShipId);
             var moved = LiveSystemMotionRules.Move(npc, attributes, new(42, 0, 0, 0, 0, target.Position, 1), 0, TimeSpan.TicksPerSecond, 1);

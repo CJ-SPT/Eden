@@ -6,6 +6,7 @@ using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Inventory;
 using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
+using Eden.World.Fittings;
 
 namespace Eden.World.Characters;
 
@@ -18,9 +19,36 @@ internal sealed class CombatBoosterRoll : ICombatBoosterRoll
 internal static class CombatBoosterCatalog
 {
     private static readonly CatalogDefinition<ImmutableArray<CombatBoosterEffect>> s_effects = new("booster-effects", LoadEffects);
+    private static readonly CatalogDefinition<ImmutableDictionary<DogmaAttributeId, double>> s_hullPenalties = new(
+        "booster-hull-penalties",
+        (catalog, hull) =>
+            HullCatalog
+                .Modifiers(catalog, hull)
+                .Where(m =>
+                    m.Domain == ModifierDomain.Character && m.Selector == ModifierSelector.Group && m.SelectionId == BoosterRules.Group
+                )
+                .ToImmutableDictionary(
+                    m => m.Attribute,
+                    m => 1 + catalog.FittingAttributes(hull).GetValueOrDefault(m.SourceAttribute) / 100
+                )
+    );
 
     internal static ImmutableArray<CombatBoosterEffect> Effects(CatalogDbContext catalog, int typeId) =>
         catalog.Definition(s_effects, typeId);
+
+    // Build 3662168 role effect 6993 scales penalty magnitudes independently of their application chances.
+    internal static bool HullPenaltyModifier(ClientDogmaeffectsModifierInfoItem modifier) =>
+        modifier
+            is {
+                Domain: "charID",
+                Func: "LocationGroupModifier",
+                GroupID: BoosterRules.Group,
+                ModifiedAttributeID: 616 or (>= 1141 and <= 1151),
+                Operation: (int)DogmaOperation.PostPercent,
+            };
+
+    internal static IReadOnlyDictionary<DogmaAttributeId, double> HullPenaltyMultipliers(CatalogDbContext catalog, int hull) =>
+        catalog.Definition(s_hullPenalties, hull);
 
     private static ImmutableArray<CombatBoosterEffect> LoadEffects(CatalogDbContext catalog, int typeId)
     {

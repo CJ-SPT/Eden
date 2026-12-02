@@ -138,10 +138,12 @@ public sealed partial class CapitalTravelTests
             );
     }
 
-    [Fact]
-    public async Task VentureRefitsAtRorqualAndRespectsRangeAndWeaponsDeadline()
+    [Theory]
+    [InlineData(UtilityDroneRules.Rorqual)]
+    [InlineData(ShipCompressionRules.Orca)]
+    public async Task MobileRefittingRespectsRangeAndWeaponsDeadline(int hull)
     {
-        using Fixture fixture = new(UtilityDroneRules.Rorqual, Oxygen, armed: true);
+        using Fixture fixture = new(hull, Oxygen, armed: true);
         var owner = fixture.Db.Store.FindPilot(1000001)!;
         var guest = fixture.Db.Store.FindPilot(1000002)!;
         var point = new SpacePosition(10_000_000, 0, 0);
@@ -155,7 +157,7 @@ public sealed partial class CapitalTravelTests
         Assert.IsType<PilotCallResult.Failure>(Move(InventoryFlag.AutoFit));
         Assert.Equal((int)InventoryFlag.Cargo, Item().FlagId);
 
-        var nearby = point + new SpacePosition(6000, 0, 0);
+        var nearby = point + new SpacePosition(5500, 0, 0);
         fixture.Db.Store.SetPosition(guest.ShipId, nearby, Jan);
         fixture.Db.Services.GetRequiredService<IPilotCombatPresence>().Displace(Jan, guest.ShipId, nearby);
         miner.Context.Flight.Checkpoint();

@@ -29,7 +29,8 @@ public static class DroneEquipmentRules
             (int)HullBonusSkill.PropulsionJamming => attribute
                 is DogmaAttributeId.ShieldCapacity
                     or DogmaAttributeId.ArmorHitPoints
-                    or DogmaAttributeId.StructureHitPoints,
+                    or DogmaAttributeId.StructureHitPoints
+                    or DogmaAttributeId.MaxVelocity,
             FighterOperationSkill => attribute
                 is DogmaAttributeId.MaxVelocity
                     or DogmaAttributeId.ShieldCapacity

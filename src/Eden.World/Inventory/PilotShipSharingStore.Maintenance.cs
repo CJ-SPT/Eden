@@ -9,6 +9,7 @@ using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Ships;
 using Eden.World.Catalog;
+using Eden.World.Characters;
 using Eden.World.Combat;
 using Eden.World.Corporations;
 using Eden.World.Docking;
@@ -79,7 +80,7 @@ internal sealed partial class PilotShipSharingStore
         }
         var position = current.Position!;
         int system = CrimewatchPersistence.System(catalog, current);
-        var type = catalog.RequireItem(FleetDefinitions.CapsuleType);
+        var type = CapsuleCatalog.Preferred(world, catalog, pilotId);
         var capsule = world
             .Add(
                 new Ship

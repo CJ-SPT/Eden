@@ -22,6 +22,31 @@ namespace Eden.Protocol.Tests.Combat;
 
 public sealed class UtilityDroneTests
 {
+    [Theory]
+    [InlineData(74141)]
+    [InlineData(74316)]
+    public void TournamentHullIncreasesLaunchedWebDronesMaximumVelocity(int hull)
+    {
+        const int droneType = 23731;
+        using Fixture f = Prepare();
+        PassiveCatalogFixture.LoadTechTwoHulls(f.Base.CatalogPath);
+        long ship = SmallHullTests.Board(f.Base, hull);
+        using CatalogDbContext catalog = new(f.Base.CatalogPath);
+        var basis = DroneCatalog.Profile(catalog, droneType);
+        var skilled = DroneRules.ApplySkills(
+            basis,
+            new Dictionary<DroneSkill, int> { [DroneSkill.DroneNavigation] = 5 },
+            new HashSet<int> { (int)DroneSkill.Drones }
+        );
+        long stack = f.Bay(droneType, 1);
+        f.Space();
+        using LiveWorld live = new(new(f.Base.Db.Path), f.Base.Clock, _ => { });
+        long drone = f.Drones.Launch(f.Pilot, [new(stack, 1)], f.Now).Launches.Single().DroneIds.Single();
+        var contact = Assert.Single(f.Drones.List(30000144, f.Now), contact => contact.Id == drone);
+        Assert.Equal(ship, contact.ShipId);
+        Assert.Equal(skilled.MaximumSpeed * 1.5f, contact.Profile.MaximumSpeed);
+    }
+
     [Fact]
     public void UtilityStrengthAndMiningSkillsHaveSeparateConsumers()
     {

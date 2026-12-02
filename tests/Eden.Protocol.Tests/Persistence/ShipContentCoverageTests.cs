@@ -2,7 +2,9 @@ using System.Text.Json;
 using Eden.Data.Catalog;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Content;
+using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Mining;
 using Eden.Gameplay.Propulsion;
 using Eden.Gameplay.Ships;
 using Eden.Gameplay.Thermal;
@@ -103,6 +105,10 @@ public sealed class ShipContentCoverageTests
         AssertRole(52907, HullCapability.Smartbombs); // Zirnitra
         AssertRole(37604, HullCapability.CombatDrones); // Apostle
         AssertRole(28352, HullCapability.IndustrialCores); // Rorqual
+        AssertRole(ShipCompressionRules.Orca, HullCapability.IndustrialCores);
+        AssertRole(ShipCompressionRules.Orca, HullCapability.FleetAccess);
+        AssertRole(ShipCompressionRules.Orca, HullCapability.FleetRefitting);
+        AssertRole(ShipCompressionRules.Porpoise, HullCapability.FleetAccess);
         foreach (int hull in new[] { 23757, 23915, 23911, 24483, 92822, 92823, 92824, 92825 })
         {
             AssertRole(hull, HullCapability.Fighters);
@@ -113,6 +119,43 @@ public sealed class ShipContentCoverageTests
 
         void AssertRole(int hull, HullCapability role) =>
             Assert.True(Assert.Single(entries[hull].Checks, check => check.Role == role).Implemented, $"Hull {hull} role {role}");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void MiningBargeRoleChecksRequireSupportedCrystalsAndEligibleMiners(bool hasCrystals)
+    {
+        using CatalogFixture fixture = new();
+        PassiveCatalogFixture.LoadUtilityHulls(fixture.Path);
+        PassiveCatalogFixture.LoadTechTwoHulls(fixture.Path);
+        PassiveCatalogFixture.LoadMining(fixture.Path);
+        if (!hasCrystals)
+        {
+            using CatalogDbContext writable = new(fixture.Path, writable: true);
+            writable.Database.ExecuteSql(
+                $"""
+                DELETE FROM SourceRecord WHERE Dataset='client/types'
+                AND Key IN ({MiningCrystalRules.SimpleTypeAOne.ToString()}, {MiningCrystalRules.MercoxitTypeAOne.ToString()})
+                """
+            );
+        }
+
+        using CatalogDbContext catalog = new(fixture.Path);
+        var barges = ShipContentAudit
+            .Read(catalog)
+            .Entries.Where(entry => entry.GroupId is (int)HullClass.MiningBarge or (int)HullClass.Exhumer)
+            .ToArray();
+        Assert.Equal(6, barges.Length);
+        Assert.All(
+            barges,
+            barge =>
+            {
+                Assert.True(barge.Admitted);
+                Assert.Equal(hasCrystals, Assert.Single(barge.Checks, check => check.Role == HullCapability.MiningCrystals).Implemented);
+                Assert.Equal(hasCrystals, Assert.Single(barge.Checks, check => check.Role == HullCapability.DeepCoreMining).Implemented);
+            }
+        );
     }
 
     [Fact]
