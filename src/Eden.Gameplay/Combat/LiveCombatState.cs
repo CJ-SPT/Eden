@@ -155,7 +155,8 @@ public sealed record LiveAggression(
     long ReadyAt,
     long MissileReadyAt,
     long? LastShotAt,
-    long? LastTargetId = null
+    long? LastTargetId = null,
+    int SustainedCycles = 0
 );
 
 public sealed record TurretDraw(double Accuracy, double Crystal);

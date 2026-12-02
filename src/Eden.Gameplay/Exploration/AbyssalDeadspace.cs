@@ -38,7 +38,8 @@ public sealed record AbyssalRun(
     AbyssalStatus Status,
     long ExpiresAt,
     long ConduitId,
-    int NebulaGraphicId
+    int NebulaGraphicId,
+    AbyssalRoomLayout Layout
 );
 
 public sealed record AbyssalTransition(DockedPilot Pilot, AbyssalRun Run, IReadOnlyList<InventoryChange> Items);
@@ -109,9 +110,9 @@ public static class AbyssalRules
         }
     }
 
-    public static void RequireConduit(SpacePosition position, int room, bool hostilesRemain)
+    public static void RequireConduit(SpacePosition position, SpacePosition conduit, bool hostilesRemain)
     {
-        if (position.DistanceTo(ConduitPosition(room)) > ActivationRange)
+        if (position.DistanceTo(conduit) > ActivationRange)
         {
             throw new InvalidDataException("Approach the Abyssal conduit before activating it.");
         }

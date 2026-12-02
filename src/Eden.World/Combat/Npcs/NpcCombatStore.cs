@@ -396,20 +396,27 @@ internal sealed partial class NpcCombatStore(
             pilot.AccountId == CapsuleerCommunityStore.MinerAccountId,
             world.Settings.Capsuleers.RatDamageReductionPercent
         );
-        damage = damage.Scale(attributes.GetValueOrDefault(DogmaAttributeId.DamageMultiplier) * reduction);
-        double chance = CombatDamage.HitChance(
+        var spool = NpcDirectWeaponRules.Disintegrator(
+            attributes,
+            aggression.SustainedCycles,
+            aggression.LastTargetId,
+            shipId,
+            aggression.ReadyAt,
+            now
+        );
+        damage = damage.Scale(attributes.GetValueOrDefault(DogmaAttributeId.DamageMultiplier) * reduction * spool.Multiplier);
+        double quality = NpcDirectWeaponRules.Quality(
+            attributes,
             range,
             CombatDamage.AngularVelocity(separation, velocity - NpcMotion.Velocity(npc)),
             target.GetValueOrDefault(DogmaAttributeId.SignatureRadius),
-            attributes.GetValueOrDefault(DogmaAttributeId.MaxRange),
-            attributes.GetValueOrDefault(DogmaAttributeId.AccuracyFalloff),
-            attributes.GetValueOrDefault(DogmaAttributeId.TrackingSpeed),
-            attributes.GetValueOrDefault(DogmaAttributeId.WeaponSignatureResolution)
+            velocity.Length,
+            roll
         );
-        double quality = CombatDamage.ShotQuality(chance, roll);
         var result = ApplyPlayerDamage(world, catalog, npc, pilot, defense, damage.Scale(quality), now);
         aggression.LastShotAt = now;
         aggression.LastTargetId = shipId;
+        aggression.SustainedCycles = spool.Cycles;
         Eden.World.Drones.DroneCombatPersistence.Incoming(world, shipId, npcId, now);
         aggression.ReadyAt = checked(now + (long)Math.Ceiling(duration * TimeSpan.TicksPerMillisecond));
         CrimewatchPersistence.Npc(world, pilotId, system, aggression.ReadyAt);

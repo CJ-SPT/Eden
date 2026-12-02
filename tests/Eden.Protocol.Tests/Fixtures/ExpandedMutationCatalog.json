@@ -1069,6 +1069,242 @@
           "value": 1.0
         }
       ]
+    },
+    {
+      "id": 24283,
+      "name": "Fighter Support Unit I",
+      "groupId": 407,
+      "groupName": "Fighter Support Unit",
+      "categoryId": 7,
+      "mass": 200.0,
+      "radius": 100.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 40.0
+        },
+        {
+          "id": 30,
+          "value": 75000.0
+        },
+        {
+          "id": 50,
+          "value": 75.0
+        },
+        {
+          "id": 182,
+          "value": 24613.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 422,
+          "value": 1.0
+        },
+        {
+          "id": 633,
+          "value": 0.0
+        },
+        {
+          "id": 1298,
+          "value": 547.0
+        },
+        {
+          "id": 1299,
+          "value": 659.0
+        },
+        {
+          "id": 1300,
+          "value": 5120.0
+        },
+        {
+          "id": 1302,
+          "value": 45647.0
+        },
+        {
+          "id": 1303,
+          "value": 45649.0
+        },
+        {
+          "id": 2335,
+          "value": 1.05
+        },
+        {
+          "id": 2336,
+          "value": 1.05
+        },
+        {
+          "id": 2337,
+          "value": 0.95
+        },
+        {
+          "id": 2338,
+          "value": 0.95
+        }
+      ]
+    },
+    {
+      "id": 24613,
+      "name": "Fighter Hangar Management",
+      "groupId": 273,
+      "groupName": "Drones",
+      "categoryId": 16,
+      "mass": 0.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 180,
+          "value": 166.0
+        },
+        {
+          "id": 181,
+          "value": 167.0
+        },
+        {
+          "id": 182,
+          "value": 23069.0
+        },
+        {
+          "id": 275,
+          "value": 8.0
+        },
+        {
+          "id": 277,
+          "value": 1.0
+        },
+        {
+          "id": 280,
+          "value": 0.0
+        },
+        {
+          "id": 2340,
+          "value": 5.0
+        }
+      ]
+    },
+    {
+      "id": 60477,
+      "name": "Radical Fighter Support Unit Mutaplasmid",
+      "groupId": 1964,
+      "groupName": "Mutaplasmids",
+      "categoryId": 17,
+      "mass": 1.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": []
+    },
+    {
+      "id": 60483,
+      "name": "Mutated Fighter Support Unit",
+      "groupId": 407,
+      "groupName": "Fighter Support Unit",
+      "categoryId": 7,
+      "mass": 200.0,
+      "radius": 100.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 40.0
+        },
+        {
+          "id": 30,
+          "value": 90000.0
+        },
+        {
+          "id": 50,
+          "value": 75.0
+        },
+        {
+          "id": 182,
+          "value": 24613.0
+        },
+        {
+          "id": 277,
+          "value": 4.0
+        },
+        {
+          "id": 422,
+          "value": 2.0
+        },
+        {
+          "id": 633,
+          "value": 5.0
+        },
+        {
+          "id": 1298,
+          "value": 547.0
+        },
+        {
+          "id": 1299,
+          "value": 659.0
+        },
+        {
+          "id": 1300,
+          "value": 5120.0
+        },
+        {
+          "id": 1302,
+          "value": 45647.0
+        },
+        {
+          "id": 1303,
+          "value": 45649.0
+        },
+        {
+          "id": 2335,
+          "value": 1.06
+        },
+        {
+          "id": 2336,
+          "value": 1.06
+        },
+        {
+          "id": 2337,
+          "value": 0.94
+        },
+        {
+          "id": 2338,
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 85395,
+      "name": "Weapon Upgrade Mutaplasmid Residue",
+      "groupId": 1996,
+      "groupName": "Abyssal Materials",
+      "categoryId": 4,
+      "mass": 0.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": []
+    },
+    {
+      "id": 85397,
+      "name": "Small Mutaplasmid Residue",
+      "groupId": 1996,
+      "groupName": "Abyssal Materials",
+      "categoryId": 4,
+      "mass": 0.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": []
+    },
+    {
+      "id": 85698,
+      "name": "Glorified Radical Fighter Support Unit Mutaplasmid",
+      "groupId": 1964,
+      "groupName": "Mutaplasmids",
+      "categoryId": 17,
+      "mass": 1.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": []
     }
   ],
   "records": [
@@ -3476,6 +3712,661 @@
         "displayWhenZero": 1,
         "categoryID": 51,
         "description": "The probability of volume getting wasted every cycle"
+      }
+    },
+    {
+      "dataset": "client/dogmaeffects",
+      "key": 12,
+      "data": {
+        "descriptionID": 107005,
+        "isAssistance": 0,
+        "displayNameID": 109442,
+        "isOffensive": 0,
+        "effectCategory": 0,
+        "iconID": 293,
+        "isWarpSafe": 0,
+        "electronicChance": 0,
+        "rangeChance": 0,
+        "disallowAutoRepeat": 0,
+        "effectName": "hiPower",
+        "propulsionChance": 0,
+        "effectID": 12,
+        "guid": "",
+        "published": 1
+      }
+    },
+    {
+      "dataset": "client/dogmaeffects",
+      "key": 6566,
+      "data": {
+        "isAssistance": 0,
+        "isOffensive": 0,
+        "effectCategory": 4,
+        "isWarpSafe": 0,
+        "electronicChance": 0,
+        "rangeChance": 0,
+        "disallowAutoRepeat": 0,
+        "effectID": 6566,
+        "modifierInfo": [
+          {
+            "domain": "charID",
+            "modifiedAttributeID": 2233,
+            "modifyingAttributeID": 2337,
+            "func": "OwnerRequiredSkillModifier",
+            "operation": 4,
+            "skillTypeID": 23069
+          },
+          {
+            "domain": "charID",
+            "modifiedAttributeID": 2177,
+            "modifyingAttributeID": 2337,
+            "func": "OwnerRequiredSkillModifier",
+            "operation": 4,
+            "skillTypeID": 23069
+          },
+          {
+            "domain": "charID",
+            "modifiedAttributeID": 2182,
+            "modifyingAttributeID": 2337,
+            "func": "OwnerRequiredSkillModifier",
+            "operation": 4,
+            "skillTypeID": 23069
+          },
+          {
+            "domain": "charID",
+            "modifiedAttributeID": 37,
+            "modifyingAttributeID": 2336,
+            "func": "OwnerRequiredSkillModifier",
+            "operation": 4,
+            "skillTypeID": 23069
+          },
+          {
+            "domain": "charID",
+            "modifiedAttributeID": 263,
+            "modifyingAttributeID": 2335,
+            "func": "OwnerRequiredSkillModifier",
+            "operation": 4,
+            "skillTypeID": 23069
+          },
+          {
+            "domain": "charID",
+            "modifiedAttributeID": 479,
+            "modifyingAttributeID": 2338,
+            "func": "OwnerRequiredSkillModifier",
+            "operation": 4,
+            "skillTypeID": 23069
+          }
+        ],
+        "effectName": "moduleBonusFighterSupportUnit",
+        "guid": "",
+        "propulsionChance": 0,
+        "published": 0
+      }
+    },
+    {
+      "dataset": "client/dogmaeffects",
+      "key": 6569,
+      "data": {
+        "isAssistance": 0,
+        "isOffensive": 0,
+        "effectCategory": 0,
+        "isWarpSafe": 0,
+        "electronicChance": 0,
+        "rangeChance": 0,
+        "disallowAutoRepeat": 0,
+        "effectID": 6569,
+        "modifierInfo": [
+          {
+            "domain": "itemID",
+            "modifiedAttributeID": 2340,
+            "operation": 0,
+            "modifyingAttributeID": 280,
+            "func": "ItemModifier"
+          }
+        ],
+        "effectName": "skillMultiplierFighterHangarSize",
+        "guid": "",
+        "propulsionChance": 0,
+        "published": 0
+      }
+    },
+    {
+      "dataset": "client/dogmaeffects",
+      "key": 6570,
+      "data": {
+        "isAssistance": 0,
+        "isOffensive": 0,
+        "effectCategory": 0,
+        "isWarpSafe": 0,
+        "electronicChance": 0,
+        "rangeChance": 0,
+        "disallowAutoRepeat": 0,
+        "effectID": 6570,
+        "modifierInfo": [
+          {
+            "domain": "shipID",
+            "modifiedAttributeID": 2055,
+            "operation": 6,
+            "modifyingAttributeID": 2340,
+            "func": "ItemModifier"
+          }
+        ],
+        "effectName": "skillBonusFighterHangarManagement",
+        "guid": "",
+        "propulsionChance": 0,
+        "published": 0
+      }
+    },
+    {
+      "dataset": "client/dynamicitemattributes",
+      "key": 60477,
+      "data": {
+        "inputOutputMapping": [
+          {
+            "resultingType": 60483,
+            "applicableTypes": [
+              24283,
+              41415,
+              41414,
+              41417,
+              32951,
+              32953,
+              32955,
+              32957,
+              88264
+            ]
+          }
+        ],
+        "attributeIDs": {
+          "2336": {
+            "max": 1.0119999647140503,
+            "min": 0.9879999756813049
+          },
+          "2337": {
+            "max": 1.1319999694824219,
+            "min": 0.9909999966621399
+          },
+          "2338": {
+            "max": 1.0119999647140503,
+            "min": 0.9879999756813049
+          },
+          "50": {
+            "max": 1.5,
+            "min": 0.699999988079071
+          },
+          "30": {
+            "max": 1.5,
+            "min": 0.699999988079071
+          },
+          "2335": {
+            "max": 1.0119999647140503,
+            "min": 0.9879999756813049
+          }
+        }
+      }
+    },
+    {
+      "dataset": "client/dynamicitemattributes",
+      "key": 85698,
+      "data": {
+        "inputOutputMapping": [
+          {
+            "resultingType": 60483,
+            "applicableTypes": [
+              24283,
+              41415,
+              41414,
+              41417,
+              32951,
+              32953,
+              32955,
+              32957,
+              88264
+            ]
+          }
+        ],
+        "attributeIDs": {
+          "2336": {
+            "max": 1.0149999856948853,
+            "min": 0.9850000143051147
+          },
+          "2337": {
+            "max": 1.149999976158142,
+            "min": 0.9900000095367432
+          },
+          "2338": {
+            "max": 1.0149999856948853,
+            "min": 0.9850000143051147
+          },
+          "50": {
+            "max": 1.5499999523162842,
+            "min": 0.6499999761581421
+          },
+          "30": {
+            "max": 1.5499999523162842,
+            "min": 0.6499999761581421
+          },
+          "2335": {
+            "max": 1.0149999856948853,
+            "min": 0.9850000143051147
+          }
+        }
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 24283,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 40.0
+          },
+          {
+            "attributeID": 30,
+            "value": 75000.0
+          },
+          {
+            "attributeID": 50,
+            "value": 75.0
+          },
+          {
+            "attributeID": 182,
+            "value": 24613.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 422,
+            "value": 1.0
+          },
+          {
+            "attributeID": 633,
+            "value": 0.0
+          },
+          {
+            "attributeID": 1298,
+            "value": 547.0
+          },
+          {
+            "attributeID": 1299,
+            "value": 659.0
+          },
+          {
+            "attributeID": 1300,
+            "value": 5120.0
+          },
+          {
+            "attributeID": 1302,
+            "value": 45647.0
+          },
+          {
+            "attributeID": 1303,
+            "value": 45649.0
+          },
+          {
+            "attributeID": 2335,
+            "value": 1.05
+          },
+          {
+            "attributeID": 2336,
+            "value": 1.05
+          },
+          {
+            "attributeID": 2337,
+            "value": 0.95
+          },
+          {
+            "attributeID": 2338,
+            "value": 0.95
+          }
+        ],
+        "dogmaEffects": [
+          {
+            "effectID": 12,
+            "isDefault": 0
+          },
+          {
+            "effectID": 16,
+            "isDefault": 0
+          },
+          {
+            "effectID": 6566,
+            "isDefault": 0
+          }
+        ]
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 24613,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 180,
+            "value": 166.0
+          },
+          {
+            "attributeID": 181,
+            "value": 167.0
+          },
+          {
+            "attributeID": 182,
+            "value": 23069.0
+          },
+          {
+            "attributeID": 275,
+            "value": 8.0
+          },
+          {
+            "attributeID": 277,
+            "value": 1.0
+          },
+          {
+            "attributeID": 280,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2340,
+            "value": 5.0
+          }
+        ],
+        "dogmaEffects": [
+          {
+            "effectID": 132,
+            "isDefault": 1
+          },
+          {
+            "effectID": 6569,
+            "isDefault": 0
+          },
+          {
+            "effectID": 6570,
+            "isDefault": 0
+          }
+        ]
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 60483,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 40.0
+          },
+          {
+            "attributeID": 30,
+            "value": 90000.0
+          },
+          {
+            "attributeID": 50,
+            "value": 75.0
+          },
+          {
+            "attributeID": 182,
+            "value": 24613.0
+          },
+          {
+            "attributeID": 277,
+            "value": 4.0
+          },
+          {
+            "attributeID": 422,
+            "value": 2.0
+          },
+          {
+            "attributeID": 633,
+            "value": 5.0
+          },
+          {
+            "attributeID": 1298,
+            "value": 547.0
+          },
+          {
+            "attributeID": 1299,
+            "value": 659.0
+          },
+          {
+            "attributeID": 1300,
+            "value": 5120.0
+          },
+          {
+            "attributeID": 1302,
+            "value": 45647.0
+          },
+          {
+            "attributeID": 1303,
+            "value": 45649.0
+          },
+          {
+            "attributeID": 2335,
+            "value": 1.06
+          },
+          {
+            "attributeID": 2336,
+            "value": 1.06
+          },
+          {
+            "attributeID": 2337,
+            "value": 0.94
+          },
+          {
+            "attributeID": 2338,
+            "value": 0.94
+          }
+        ],
+        "dogmaEffects": [
+          {
+            "effectID": 12,
+            "isDefault": 0
+          },
+          {
+            "effectID": 16,
+            "isDefault": 0
+          },
+          {
+            "effectID": 6566,
+            "isDefault": 0
+          }
+        ]
+      }
+    },
+    {
+      "dataset": "client/typematerials",
+      "key": 49722,
+      "data": {
+        "materials": [
+          {
+            "materialTypeID": 34,
+            "quantity": 8050
+          },
+          {
+            "materialTypeID": 35,
+            "quantity": 1459
+          },
+          {
+            "materialTypeID": 85395,
+            "quantity": 10
+          },
+          {
+            "materialTypeID": 85397,
+            "quantity": 10
+          }
+        ]
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 24283,
+      "data": {
+        "descriptionID": 92900,
+        "typeID": 24283,
+        "radius": 100.0,
+        "capacity": 0.0,
+        "metaLevel": 0,
+        "typeNameID": 103692,
+        "volume": 4000.0,
+        "iconID": 2987,
+        "published": 1,
+        "marketGroupID": 938,
+        "metaGroupID": 1,
+        "mass": 200.0,
+        "basePrice": 15000000.0,
+        "portionSize": 1,
+        "techLevel": 1,
+        "groupID": 407
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 24613,
+      "data": {
+        "descriptionID": 90331,
+        "typeID": 24613,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "isDynamicType": 0,
+        "typeNameID": 99993,
+        "iconID": 33,
+        "published": 1,
+        "marketGroupID": 366,
+        "volume": 0.01,
+        "mass": 0.0,
+        "basePrice": 20000000.0,
+        "portionSize": 1,
+        "groupID": 273
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 60477,
+      "data": {
+        "descriptionID": 587886,
+        "typeID": 60477,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "metaLevel": 0,
+        "isDynamicType": 0,
+        "typeNameID": 587885,
+        "volume": 1.0,
+        "iconID": 24905,
+        "published": 1,
+        "marketGroupID": 3724,
+        "metaGroupID": 1,
+        "isisGroupID": 4,
+        "mass": 1.0,
+        "basePrice": 1000.0,
+        "portionSize": 1,
+        "techLevel": 1,
+        "groupID": 1964
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 60483,
+      "data": {
+        "descriptionID": 587898,
+        "typeID": 60483,
+        "radius": 100.0,
+        "capacity": 0.0,
+        "metaLevel": 10,
+        "isDynamicType": 1,
+        "typeNameID": 587897,
+        "volume": 4000.0,
+        "iconID": 2987,
+        "published": 1,
+        "metaGroupID": 15,
+        "mass": 200.0,
+        "variationParentTypeID": 24283,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "techLevel": 2,
+        "groupID": 407
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 85395,
+      "data": {
+        "descriptionID": 728166,
+        "typeID": 85395,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "isDynamicType": 0,
+        "typeNameID": 728165,
+        "iconID": 26467,
+        "published": 1,
+        "marketGroupID": 2479,
+        "volume": 0.01,
+        "mass": 0.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 1996
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 85397,
+      "data": {
+        "descriptionID": 728170,
+        "typeID": 85397,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "isDynamicType": 0,
+        "typeNameID": 728169,
+        "iconID": 26472,
+        "published": 1,
+        "marketGroupID": 2479,
+        "volume": 0.01,
+        "mass": 0.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "groupID": 1996
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 85698,
+      "data": {
+        "descriptionID": 729017,
+        "typeID": 85698,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "metaLevel": 0,
+        "isDynamicType": 0,
+        "typeNameID": 729016,
+        "volume": 1.0,
+        "iconID": 24905,
+        "published": 1,
+        "marketGroupID": 3724,
+        "metaGroupID": 15,
+        "isisGroupID": 4,
+        "mass": 1.0,
+        "basePrice": 1000.0,
+        "portionSize": 1,
+        "techLevel": 1,
+        "groupID": 1964
+      }
+    },
+    {
+      "dataset": "client/dogmaattributes",
+      "key": 2033,
+      "data": {
+        "stackable": 1,
+        "description": "",
+        "dataType": 5,
+        "defaultValue": 1000000.0,
+        "unitID": 11,
+        "attributeID": 2033,
+        "published": 0,
+        "highIsGood": 1,
+        "displayWhenZero": 0,
+        "categoryID": 17,
+        "name": "speedLimit"
       }
     }
   ]

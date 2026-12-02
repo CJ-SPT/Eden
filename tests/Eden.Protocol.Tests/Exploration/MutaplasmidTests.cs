@@ -14,6 +14,7 @@ using Eden.World.Catalog;
 using Eden.World.Fittings;
 using Eden.World.Runtime;
 using Eden.World.Storage;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Fixture = Eden.Protocol.Tests.Persistence.PassiveFittingTests.Fixture;
 
@@ -227,15 +228,79 @@ public sealed class MutaplasmidTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task NativeMutationLeavesTheResultWhereTheMutaplasmidWas(bool inSpace)
+    {
+        using Fixture f = new();
+        PassiveCatalogFixture.LoadAbyssal(f.CatalogPath);
+        long source = f.Grant(526, cargo: inSpace);
+        long mutator = f.Grant(47699, cargo: true);
+        long ship = f.ShipId;
+        if (inSpace)
+        {
+            f.Db.Store.SetPosition(ship, new(1, 2, 3));
+        }
+        var pilot = f.Db.Store.FindPilot(1000001)!;
+        var service = f.Db.Services.GetRequiredService<IMutaplasmids>();
+        long resultId;
+        using (LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { }))
+        {
+            using PilotCallContext context = new(
+                1000001,
+                pilot.Account,
+                [pilot],
+                p => new FlightSession(f.Db.Store, p, f.Clock, new(), []),
+                1,
+                new([], [])
+            );
+            context.Select(pilot);
+            var created = Assert.IsType<PilotCallResult.Success>(
+                new MutaplasmidHandler(service).Call(context, "dynamicItemService", "CreateDynamicItem", [mutator, source])
+            );
+            resultId = Assert.IsType<long>(created.Reply.ToBlue());
+            Assert.Equal(3, context.Notifications.OfType<ItemChanged>().Count());
+            Assert.True(live.Economy.Inspect(w => w.Set<OwnedItem>().Find(mutator) is null && w.Set<OwnedItem>().Find(source) is null));
+            await live.FlushAsync();
+        }
+        using (LiveWorld reopened = new(new(f.Db.Path), f.Clock, _ => { }))
+        {
+            Assert.Equal(source, service.Read(resultId)!.SourceItemId);
+            var cargo = Assert.Single(f.Inventory.List(f.PilotId, ship), item => item.Id == resultId);
+            Assert.Equal(((int)InventoryFlag.Cargo, 47702, true), (cargo.FlagId, cargo.TypeId, cargo.Singleton));
+        }
+    }
+
+    [Fact]
+    public void CargoMutationWithInsufficientRoomPreservesBothInputs()
+    {
+        using Fixture f = new();
+        PassiveCatalogFixture.LoadAbyssal(f.CatalogPath);
+        long source = f.Grant(526);
+        long mutator = f.Grant(47699, cargo: true);
+        long ship = f.ShipId;
+        int type = f.Db.Store.FindPilot(1000001)!.ShipTypeId;
+        using (CatalogDbContext catalog = new(f.CatalogPath, writable: true))
+        {
+            catalog.Database.ExecuteSql($"UPDATE ItemType SET Capacity=0.1 WHERE Id={type}");
+        }
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        var service = f.Db.Services.GetRequiredService<IMutaplasmids>();
+        Assert.Throws<CargoCapacityException>(() => service.Create(f.PilotId, mutator, source));
+        Assert.Equal(1, Assert.Single(f.Inventory.List(f.PilotId, f.StationId), item => item.Id == source).Quantity);
+        Assert.Equal(1, Assert.Single(f.Inventory.List(f.PilotId, ship), item => item.Id == mutator).Quantity);
+        Assert.Empty(live.Economy.Inspect(world => world.Filter<SavedMutatedItem>(_ => true).ToArray()));
+    }
+
+    [Theory]
     [InlineData("wrongOwner")]
-    [InlineData("cargo")]
     [InlineData("incompatible")]
     [InlineData("space")]
     public void RejectedMutationLeavesBothInputsAndNoOutput(string reason)
     {
         using Fixture f = new();
         PassiveCatalogFixture.LoadAbyssal(f.CatalogPath);
-        long source = f.Grant(reason == "incompatible" ? 621 : 526, cargo: reason == "cargo");
+        long source = f.Grant(reason == "incompatible" ? 621 : 526);
         long mutator = f.Grant(47699);
         if (reason == "space")
         {

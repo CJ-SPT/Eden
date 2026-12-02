@@ -8,7 +8,8 @@
   shows stored, paid and forfeited loyalty points.
   [Fitting and modules](#fitting-weapons-and-modules) · [Supported missions](missions.md) ·
   [Sansha Incursion LP journal](protocol/incursions.md#incursion-loyalty-point-journal)
-- **Exploration.** Scan and hack data and relic sites, explore wormholes with mass and lifetime limits, and run Abyssal pockets.
+- **Exploration.** Scan and hack data and relic sites, explore wormholes with mass and lifetime limits, run seeded Abyssal pockets,
+  and compete in rotating Proving Grounds events.
   [Scanning and hacking](protocol/information.md) · [Wormholes](protocol/wormholes.md) · [Abyssal Deadspace](protocol/abyssal.md)
 - **Industry and trade.** Mine resources, operate planetary colonies and moon refineries, run blueprint and production jobs,
   and trade under the world's market preset. [Industry](#mining-industry-and-economy) · [Planetary industry](protocol/planetary.md)

@@ -57,9 +57,9 @@ internal sealed class MutaplasmidStore(WorldDatabase database, TimeProvider cloc
         using var tx = Live.Economy.Begin(new(pilots: [pilotId]));
         using CatalogDbContext catalog = new(database.CatalogPath);
         var pilot = tx.Pilots.Find(pilotId) ?? throw new InvalidDataException("Unknown pilot.");
-        if (pilot.ActiveShip.Position is not null || mutatorId == sourceId)
+        if (mutatorId == sourceId)
         {
-            throw new InvalidDataException("Mutate items in your docked personal hangar.");
+            throw new InvalidDataException("Select separate items for the mutaplasmid and donor.");
         }
         var mutator = Require(mutatorId);
         var source = Require(sourceId);
@@ -73,6 +73,8 @@ internal sealed class MutaplasmidStore(WorldDatabase database, TimeProvider cloc
         var mapping =
             definition.InputOutputMapping?.SingleOrDefault(m => m.ApplicableTypes?.Contains(source.TypeId) == true)
             ?? throw new InvalidDataException("This mutaplasmid is not compatible with the selected item.");
+        long outputLocation = mutator.LocationId;
+        int outputFlag = mutator.FlagId;
         int output = checked((int)(mapping.ResultingType ?? throw new InvalidDataException("Missing mutation result type.")));
         int category = catalog.RequireItem(source.TypeId).CategoryId;
         if (catalog.RequireItem(output).CategoryId != category || MutationCatalog.BaseType(catalog, output) == output)
@@ -128,13 +130,23 @@ internal sealed class MutaplasmidStore(WorldDatabase database, TimeProvider cloc
         List<InventoryChange> changes = [];
         Consume(mutator);
         Consume(source);
+        if (outputFlag == (int)InventoryFlag.Cargo)
+        {
+            double capacity = PilotInventoryStore.HoldCapacity(tx, catalog, pilotId, outputLocation, outputFlag);
+            double used = InventoryPersistence.UsedVolume(tx, catalog, pilotId, outputLocation, outputFlag);
+            double required = PilotInventoryStore.Volume(catalog, output, singleton: true);
+            if (required > capacity - used + InventoryDefinitions.ResourceTolerance)
+            {
+                throw new CargoCapacityException(Math.Max(0, capacity - used), required);
+            }
+        }
         var result = tx.Add(
             new OwnedItem
             {
                 Id = id,
                 OwnerId = pilotId,
-                LocationId = pilot.ActiveShip.DockedLocationId,
-                FlagId = (int)InventoryFlag.Hangar,
+                LocationId = outputLocation,
+                FlagId = outputFlag,
                 TypeId = output,
                 Singleton = true,
                 Quantity = 1,
@@ -151,13 +163,17 @@ internal sealed class MutaplasmidStore(WorldDatabase database, TimeProvider cloc
             if (
                 item is null
                 || item.OwnerId != pilotId
-                || item.LocationId != pilot.ActiveShip.DockedLocationId
-                || item.FlagId != (int)InventoryFlag.Hangar
+                || !(
+                    item.FlagId == (int)InventoryFlag.Hangar
+                        && pilot.ActiveShip.Position is null
+                        && item.LocationId == pilot.ActiveShip.DockedLocationId
+                    || item.FlagId == (int)InventoryFlag.Cargo && item.LocationId == pilot.ActiveShipId
+                )
                 || item.Quantity < 1
                 || item.Online
             )
             {
-                throw new InvalidDataException("Both inputs must be available in your personal station hangar.");
+                throw new InvalidDataException("Both inputs must be available in your current personal hangar or active ship's cargo.");
             }
             return item;
         }

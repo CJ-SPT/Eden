@@ -28,10 +28,16 @@ internal sealed class PilotDamageMonitor(
 
     internal void Enter(PilotCallContext context)
     {
-        Dispose();
-        _pilotId = context.Pilot.PilotId;
+        if (_pilotId != context.Pilot.PilotId)
+        {
+            Dispose();
+            lock (_pending)
+            {
+                _pilotId = context.Pilot.PilotId;
+            }
+            signal.Applied += Receive;
+        }
         implants.Enter(context);
-        signal.Applied += Receive;
     }
 
     private void Receive(PilotDamage damage)

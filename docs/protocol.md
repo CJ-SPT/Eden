@@ -67,6 +67,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Abyssal Deadspace
 
+- [Seeded rooms, acquisition and Proving Grounds](protocol/abyssal.md#seeded-rooms-acquisition-and-proving-grounds)
 - [Per-item mutation coverage](protocol/abyssal.md#per-item-mutation-coverage)
 - [Cooperative admission and exact trace expiry](protocol/abyssal.md#cooperative-admission-and-exact-trace-expiry)
 

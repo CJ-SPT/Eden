@@ -804,7 +804,16 @@ internal sealed partial class ResidentEconomy
             new EconomyTable<Eden.Data.World.Combat.NpcAggression, EconomyNpcAggression>(
                 "WorldNpcAggression",
                 row => new(row.NpcId),
-                row => new(row.NpcId, row.LastShotAt, row.LastTargetId, row.MissileReadyAt, row.ReadyAt, row.TargetShipId),
+                row =>
+                    new(
+                        row.NpcId,
+                        row.LastShotAt,
+                        row.LastTargetId,
+                        row.MissileReadyAt,
+                        row.ReadyAt,
+                        row.TargetShipId,
+                        row.SustainedCycles
+                    ),
                 state => new Eden.Data.World.Combat.NpcAggression
                 {
                     NpcId = state.NpcId,
@@ -813,9 +822,10 @@ internal sealed partial class ResidentEconomy
                     MissileReadyAt = state.MissileReadyAt,
                     ReadyAt = state.ReadyAt,
                     TargetShipId = state.TargetShipId,
+                    SustainedCycles = state.SustainedCycles,
                 },
                 ProjectNpcAggression,
-                "NpcId,LastShotAt,LastTargetId,MissileReadyAt,ReadyAt,TargetShipId",
+                "NpcId,LastShotAt,LastTargetId,MissileReadyAt,ReadyAt,TargetShipId,SustainedCycles",
                 reader =>
                     new(
                         reader.GetInt64(1),
@@ -823,7 +833,8 @@ internal sealed partial class ResidentEconomy
                         reader.IsDBNull(3) ? null : reader.GetInt64(3),
                         reader.GetInt64(4),
                         reader.GetInt64(5),
-                        reader.GetInt64(6)
+                        reader.GetInt64(6),
+                        reader.GetInt32(7)
                     ),
                 state => new(state.NpcId),
                 indexes:

@@ -61,13 +61,15 @@ internal static class DroneNpcCombat
         }
         var contact = drone.Contact;
         var targetAttributes = PilotFittingStore.ReadAttributes(catalog, contact.Profile.TypeId);
-        var damage = new DamageVector(
-            attributes.GetValueOrDefault(DogmaAttributeId.EmDamage),
-            attributes.GetValueOrDefault(DogmaAttributeId.ExplosiveDamage),
-            attributes.GetValueOrDefault(DogmaAttributeId.KineticDamage),
-            attributes.GetValueOrDefault(DogmaAttributeId.ThermalDamage)
-        ).Scale(attributes.GetValueOrDefault(DogmaAttributeId.DamageMultiplier));
-        var weaponProfile = Weapon(attributes);
+        var spool = NpcDirectWeaponRules.Disintegrator(
+            attributes,
+            aggression.SustainedCycles,
+            aggression.LastTargetId,
+            contact.Id,
+            aggression.ReadyAt,
+            now
+        );
+        var weaponProfile = Weapon(attributes, spool.Multiplier);
         var retaliation = DroneRules.Retaliation(
             contact,
             NpcMotion.Position(npc),
@@ -91,6 +93,7 @@ internal static class DroneNpcCombat
         aggression.ReadyAt = checked(now + (long)Math.Ceiling(duration * TimeSpan.TicksPerMillisecond));
         aggression.LastShotAt = now;
         aggression.LastTargetId = contact.Id;
+        aggression.SustainedCycles = spool.Cycles;
         NpcWeaponContact weapon = new(contact.Id, (int)attributes.GetValueOrDefault(DogmaAttributeId.EntityTurretType), now, duration);
         if (result.Remaining.Destroyed)
         {
@@ -106,7 +109,7 @@ internal static class DroneNpcCombat
             npc.Id,
             npc.TypeId,
             weapon,
-            damage,
+            weaponProfile.Damage,
             result.Applied,
             retaliation.Quality,
             new(contact.Id, contact.Profile.Defense, result.Remaining),
@@ -114,21 +117,22 @@ internal static class DroneNpcCombat
         );
     }
 
-    internal static DroneNpcWeapon Weapon(IReadOnlyDictionary<DogmaAttributeId, double> attributes)
+    internal static DroneNpcWeapon Weapon(IReadOnlyDictionary<DogmaAttributeId, double> attributes, double spool = 1)
     {
         var damage = new DamageVector(
             attributes.GetValueOrDefault(DogmaAttributeId.EmDamage),
             attributes.GetValueOrDefault(DogmaAttributeId.ExplosiveDamage),
             attributes.GetValueOrDefault(DogmaAttributeId.KineticDamage),
             attributes.GetValueOrDefault(DogmaAttributeId.ThermalDamage)
-        ).Scale(attributes.GetValueOrDefault(DogmaAttributeId.DamageMultiplier));
+        ).Scale(attributes.GetValueOrDefault(DogmaAttributeId.DamageMultiplier) * spool);
         return new DroneNpcWeapon(
             damage,
             attributes.GetValueOrDefault(DogmaAttributeId.MaxRange),
             attributes.GetValueOrDefault(DogmaAttributeId.AccuracyFalloff),
             attributes.GetValueOrDefault(DogmaAttributeId.TrackingSpeed),
             attributes.GetValueOrDefault(DogmaAttributeId.WeaponSignatureResolution),
-            attributes.GetValueOrDefault(DogmaAttributeId.WeaponCycleTime)
+            attributes.GetValueOrDefault(DogmaAttributeId.WeaponCycleTime),
+            NpcDirectWeaponRules.ChainLightning(attributes)
         );
     }
 }

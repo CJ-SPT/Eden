@@ -461,16 +461,8 @@ internal sealed partial class LiveCombatRuntime
                     )
                     .SingleOrDefault();
                 return run is not null
-                    && Eden.Gameplay.Exploration.AbyssalEnvironmentRules.Fields(
-                        Eden.Gameplay.Exploration.AbyssalContent.RoomAt(oldPosition.Position),
-                        run.Seed,
-                        oldPosition.Position
-                    )
-                        != Eden.Gameplay.Exploration.AbyssalEnvironmentRules.Fields(
-                            Eden.Gameplay.Exploration.AbyssalContent.RoomAt(position),
-                            run.Seed,
-                            position
-                        );
+                    && Eden.World.Exploration.AbyssalEnvironmentStore.At(run, oldPosition.Position).Fields
+                        != Eden.World.Exploration.AbyssalEnvironmentStore.At(run, position).Fields;
             });
         }
         if (_positions.TryGetValue(id, out var previous) && previous.Position != position)
@@ -501,16 +493,8 @@ internal sealed partial class LiveCombatRuntime
         if (
             npc.AnchorKind == NpcAnchorKind.Abyssal
             && owner.Economy.Peek<Eden.Data.World.Exploration.SavedAbyssalRun>(npc.EncounterId) is { } run
-            && Eden.Gameplay.Exploration.AbyssalEnvironmentRules.Fields(
-                Eden.Gameplay.Exploration.AbyssalContent.RoomAt(previous.Position),
-                run.Seed,
-                previous.Position
-            )
-                != Eden.Gameplay.Exploration.AbyssalEnvironmentRules.Fields(
-                    Eden.Gameplay.Exploration.AbyssalContent.RoomAt(npc.Position),
-                    run.Seed,
-                    npc.Position
-                )
+            && Eden.World.Exploration.AbyssalEnvironmentStore.At(run, previous.Position).Fields
+                != Eden.World.Exploration.AbyssalEnvironmentStore.At(run, npc.Position).Fields
         )
         {
             npc = RefreshAbyssalNpc(npc, run);

@@ -1,11 +1,14 @@
 using Eden.Data.World.Combat;
+using Eden.Data.World.Docking;
 using Eden.Data.World.Fittings;
 using Eden.Data.World.Repair;
 using Eden.Gameplay.Combat;
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Repair;
 using Eden.Gameplay.Ships;
 using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
+using Eden.World.Exploration;
 using Eden.World.Fittings;
 using Eden.World.Repair;
 using Eden.World.Runtime.Combat;
@@ -76,6 +79,15 @@ internal sealed partial class PilotHealthStore
             return new(current.Remaining, 0);
         }
         var appliedDefense = bypassResistances ? CombatDamage.WithoutResistances(defense) : defense;
+        if (
+            !bypassResistances
+            && world is EconomyTransaction
+            && world.Set<FlightPosition>().Find(shipId)?.SystemId is int system
+            && ProvingGroundsStore.InStalemate(world, system, now)
+        )
+        {
+            appliedDefense = ProvingRules.StalemateDefense(appliedDefense);
+        }
         var reactive = (world as EconomyTransaction)?.ActiveReactiveHardener(shipId, now);
         var result = reactive is null
             ? CombatDamage.Apply(current.Remaining, appliedDefense, damage, shipId, now)

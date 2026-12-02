@@ -1,5 +1,4 @@
 using Eden.World.Catalog;
-using Eden.World.Inventory;
 
 namespace Eden.World.Exploration;
 
@@ -17,6 +16,7 @@ internal static class ExplorationCatalogPreparation
         _ = WormholeEnvironmentStore.Environments(catalog);
         _ = AgencyDirectory.IceSystems(catalog);
         IncursionStore.PrepareCatalog(catalog);
-        MutationCatalog.Prepare(catalog);
+        AbyssalLootCatalog.Prepare(catalog);
+        ProvingCatalog.Prepare(catalog);
     }
 }

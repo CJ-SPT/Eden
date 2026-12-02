@@ -30,6 +30,7 @@ public sealed class NpcAggression
     public long? LastShotAt { get; set; }
     public long? LastTargetId { get; set; }
     public long MissileReadyAt { get; set; }
+    public int SustainedCycles { get; set; }
 
     internal static NpcAggression Start(long npcId, long targetShipId, double delayMilliseconds, long now)
     {

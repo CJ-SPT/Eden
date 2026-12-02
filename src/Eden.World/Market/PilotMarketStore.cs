@@ -3,6 +3,7 @@ using System.Text.Json;
 using Eden.Data.Catalog;
 using Eden.Data.World.Characters;
 using Eden.Data.World.Market;
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Market;
 using Eden.Infrastructure.Registration;
@@ -186,7 +187,9 @@ internal sealed partial class PilotMarketStore(
             long institutionalCutoff = clock.GetUtcNow().AddDays(-MarketDefinitions.NpcOrderDays).UtcDateTime.ToFileTimeUtc();
             long issued = Now;
             var refreshed = orders
-                .Where(o => o.Kind == NpcMarketKind.Institutional && !o.Bid && o.Issued > 0)
+                .Where(o =>
+                    o.Kind == NpcMarketKind.Institutional && (!o.Bid || o.TypeId == AbyssalLootRules.SurveyDatabase) && o.Issued > 0
+                )
                 .Where(o => o.Remaining != stock || o.Entered != stock || o.Issued <= institutionalCutoff)
                 .AsTracking()
                 .ToArray();

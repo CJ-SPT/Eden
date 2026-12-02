@@ -42,7 +42,7 @@ internal sealed class CurrentDungeonHandler(
         {
             if (abyss.Read(pilot.PilotId) is { Status: AbyssalStatus.Active } run && run.SystemId == pilot.SystemId && now < run.ExpiresAt)
             {
-                var scene = AbyssalRules.Scene(run.Room);
+                var scene = run.Layout.Scene;
                 return new CurrentDungeonReply(scene.DungeonId, scene.RoomId, run.Id, BlueEmpty.Dictionary);
             }
             return PilotCallResult.None;

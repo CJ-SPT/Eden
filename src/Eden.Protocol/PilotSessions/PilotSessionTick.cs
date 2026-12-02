@@ -32,7 +32,8 @@ internal sealed class PilotSessionTick(
     SafeLogoffHandler? safeLogoff = null,
     IPilotLookup? pilots = null,
     ShipSelfDestructHandler? selfDestruct = null,
-    TravelFilamentHandler? filaments = null
+    TravelFilamentHandler? filaments = null,
+    Eden.Protocol.Exploration.ProvingGroundsHandler? proving = null
 )
 {
     public async Task AdvanceAsync(
@@ -152,7 +153,10 @@ internal sealed class PilotSessionTick(
             }
             incursionAgency?.Publish(context, incursion);
             warzoneUpdates?.Advance(context);
-            abyss?.Advance(context);
+            if (proving?.Advance(context) != true)
+            {
+                abyss?.Advance(context);
+            }
             filaments?.Advance(context);
             environments?.Advance(context);
             using (SessionLatency.Measure(SessionLatencyPhase.Contacts))

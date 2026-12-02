@@ -45,6 +45,8 @@ internal sealed class CatalogRuntimeSources
         "client/npccharacters",
         "client/npccorporations",
         "client/paperdolls",
+        "client/pvpfilamenteventdates",
+        "client/pvpfilamentmatchtypes",
         "client/races",
         "client/regions",
         "client/requiredskillsfortypes",

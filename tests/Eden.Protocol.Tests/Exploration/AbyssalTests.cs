@@ -68,7 +68,7 @@ public sealed class AbyssalTests
         {
             var run = abyss.Read(f.PilotId)!;
             KillRoom(f, live, run.Id);
-            f.Db.Store.SetPosition(ship, AbyssalRules.ConduitPosition(room), run.SystemId);
+            f.Db.Store.SetPosition(ship, run.Layout.Conduit, run.SystemId);
             var moved = abyss.Activate(f.PilotId, ship, run.ConduitId);
             int system = moved.Pilot.SystemId;
             context.Flight.RelocateAbyssal(moved.Pilot, AbyssalRules.IsSystem(system) ? abyss.Objects(system) : systems.Load(system));
@@ -128,12 +128,12 @@ public sealed class AbyssalTests
         var entered = abyss.Deploy(f.PilotId, ship, filament, AbyssalMode.Cruiser);
         AssertRoom(entered);
         KillRoom(f, live, entered.Run.Id);
-        f.Db.Store.SetPosition(ship, AbyssalRules.ConduitPosition(0), entered.Run.SystemId);
+        f.Db.Store.SetPosition(ship, entered.Run.Layout.Conduit, entered.Run.SystemId);
         AssertRoom(abyss.Activate(f.PilotId, ship, entered.Run.ConduitId));
 
         void AssertRoom(AbyssalTransition transition)
         {
-            var scene = AbyssalRules.Scene(transition.Run.Room);
+            var scene = transition.Run.Layout.Scene;
             var result = BlueRead.Tuple(ReadCurrentDungeon(f, transition.Pilot), 4);
             Assert.Equal((long)scene.DungeonId, result[0]);
             Assert.Equal((long)scene.RoomId, result[1]);
@@ -204,7 +204,7 @@ public sealed class AbyssalTests
             var run = abyss.Read(f.PilotId)!;
             Assert.Equal(room, run.Room);
             Assert.Equal(deadline, run.ExpiresAt);
-            f.Db.Store.SetPosition(ship, AbyssalRules.ConduitPosition(room), run.SystemId);
+            f.Db.Store.SetPosition(ship, run.Layout.Conduit, run.SystemId);
             Assert.Throws<InvalidDataException>(() => abyss.Activate(f.PilotId, ship, run.ConduitId));
             KillRoom(f, live, run.Id);
             var wrecks = f.Db.Services.GetRequiredService<IWrecks>();
@@ -212,7 +212,7 @@ public sealed class AbyssalTests
             f.Db.Store.SetPosition(ship, wreck.Position, run.SystemId);
             var contents = wrecks.Read(f.PilotId, wreck.Id, f.Clock.Now);
             wrecks.Take(f.PilotId, ship, wreck.Id, contents.Items.Select(i => i.Id).ToArray(), null, f.Clock.Now);
-            f.Db.Store.SetPosition(ship, AbyssalRules.ConduitPosition(room), run.SystemId);
+            f.Db.Store.SetPosition(ship, run.Layout.Conduit, run.SystemId);
             var moved = abyss.Activate(f.PilotId, ship, run.ConduitId);
             Assert.Throws<InvalidDataException>(() => abyss.Activate(f.PilotId, ship, run.ConduitId));
             Assert.Equal(room == 2 ? origin.SystemId : run.SystemId, moved.Pilot.SystemId);
@@ -239,7 +239,11 @@ public sealed class AbyssalTests
         foreach (
             var npc in transaction
                 .Filter<WorldNpc>(n =>
-                    n.EncounterId == run && n.AnchorKind == NpcAnchorKind.Abyssal && n.DestroyedAt == null && n.RetiredAt == null
+                    n.EncounterId == run
+                    && n.AnchorKind == NpcAnchorKind.Abyssal
+                    && !AbyssalLootRules.IsExtraction(n.TypeId)
+                    && n.DestroyedAt == null
+                    && n.RetiredAt == null
                 )
                 .ToArray()
         )
@@ -305,20 +309,22 @@ public sealed class AbyssalTests
         Assert.Equal(run.SystemId, context.Pilot.SystemId);
         Assert.Contains(context.Notifications, n => n is AbyssalLocationEntered);
         var environment = Assert.Single(context.Notifications.OfType<EnteringAbyssalDungeon>());
-        Assert.Equal(6204, environment.Arguments[0]);
-        Assert.Equal(24754, environment.Arguments[1]);
+        Assert.Equal(run.Layout.Scene.DungeonId, environment.Arguments[0]);
+        Assert.Equal(run.Layout.Scene.RoomId, environment.Arguments[1]);
         Assert.Null(environment.Arguments[3]);
         Assert.Null(environment.Arguments[4]);
         Assert.Contains(context.Notifications, n => n is AbyssalDeadline d && d.EndsAt == run.ExpiresAt);
         Assert.False(Assert.Single(abyss.Objects(run.SystemId), o => o.Abyssal is { Environment: false }).Abyssal!.Open);
         var encounters = f.Db.Services.GetRequiredService<INpcEncounters>();
-        Assert.InRange(encounters.ReadScene(run.SystemId, AbyssalRules.Center(0), f.Clock.Now).Visible.Count, 4, 5);
+        var visible = encounters.ReadScene(run.SystemId, run.Layout.Center, f.Clock.Now).Visible;
+        Assert.InRange(visible.Count(n => n.Role == NpcRole.Pirate), 1, 2);
+        Assert.Single(visible, n => n.TypeId == AbyssalRules.CacheType);
         _ = abyss.Objects(pilot.SystemId);
         using var measured = SessionPerformance.Begin("Abyssal observer", _ => { }, force: true)!;
         for (int read = 0; read < 3; read++)
         {
             Assert.Equal(run, abyss.Read(f.PilotId));
-            Assert.Equal(3, abyss.Objects(run.SystemId).Count);
+            Assert.Equal(5, abyss.Objects(run.SystemId).Count);
             Assert.Single(abyss.Objects(pilot.SystemId));
             Assert.Equal(PilotCallResult.None, handler.Call(context, "abyssalMgr", "ClientIsReady", []));
         }

@@ -492,7 +492,15 @@ internal sealed partial class LiveCombatRuntime
             return true;
         }
         var contact = Eden.Gameplay.Flight.FighterMobilityRules.Apply(drone.Contact, now);
-        var weapon = DroneNpcCombat.Weapon(attributes);
+        var spool = NpcDirectWeaponRules.Disintegrator(
+            attributes,
+            aggression.SustainedCycles,
+            aggression.LastTargetId,
+            contact.Id,
+            aggression.ReadyAt,
+            now
+        );
+        var weapon = DroneNpcCombat.Weapon(attributes, spool.Multiplier);
         if (!double.IsFinite(weapon.CycleMilliseconds) || weapon.CycleMilliseconds <= 0)
         {
             throw new InvalidDataException("Invalid NPC weapon cycle attributes.");
@@ -524,6 +532,7 @@ internal sealed partial class LiveCombatRuntime
             ReadyAt = checked(now + (long)Math.Ceiling(weapon.CycleMilliseconds * TimeSpan.TicksPerMillisecond)),
             LastShotAt = now,
             LastTargetId = contact.Id,
+            SustainedCycles = spool.Cycles,
         };
         _dirtyAggressions.Add(npc.Id);
         owner.ObjectsChanged();

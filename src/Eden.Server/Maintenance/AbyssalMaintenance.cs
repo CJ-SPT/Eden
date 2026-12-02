@@ -6,7 +6,12 @@ using Eden.Infrastructure.Registration;
 namespace Eden.Server.Maintenance;
 
 [Injectable(InjectionType.Singleton)]
-internal sealed class AbyssalMaintenance(IAbyssalDeadspace abyss, TimeProvider clock, IPilotOperationScope? operations = null) : IDisposable
+internal sealed class AbyssalMaintenance(
+    IAbyssalDeadspace abyss,
+    TimeProvider clock,
+    IPilotOperationScope? operations = null,
+    IProvingGrounds? proving = null
+) : IDisposable
 {
     private Task _loop = Task.CompletedTask;
     private PeriodicTimer? _timer;
@@ -17,6 +22,7 @@ internal sealed class AbyssalMaintenance(IAbyssalDeadspace abyss, TimeProvider c
         {
             using var operation = operations?.Begin();
             abyss.Advance();
+            proving?.Advance();
             _timer = new PeriodicTimer(TimeSpan.FromSeconds(1), clock);
             _loop = Run(_timer);
         }
@@ -30,6 +36,7 @@ internal sealed class AbyssalMaintenance(IAbyssalDeadspace abyss, TimeProvider c
             {
                 using var operation = operations?.Begin();
                 abyss.Advance();
+                proving?.Advance();
             }
             catch (Exception error)
             {

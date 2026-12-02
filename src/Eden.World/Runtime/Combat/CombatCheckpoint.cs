@@ -102,13 +102,14 @@ internal sealed record CombatCheckpoint(
             string rows = JsonSerializer.Serialize(batch);
             world.Database.ExecuteSql(
                 $"""
-                INSERT INTO WorldNpcAggression(NpcId,TargetShipId,ReadyAt,MissileReadyAt,LastShotAt,LastTargetId)
+                INSERT INTO WorldNpcAggression(NpcId,TargetShipId,ReadyAt,MissileReadyAt,LastShotAt,LastTargetId,SustainedCycles)
                 SELECT json_extract(value,'$.NpcId'),json_extract(value,'$.ShipId'),
                     json_extract(value,'$.ReadyAt'),json_extract(value,'$.MissileReadyAt'),
-                    json_extract(value,'$.LastShotAt'),json_extract(value,'$.LastTargetId')
+                    json_extract(value,'$.LastShotAt'),json_extract(value,'$.LastTargetId'),json_extract(value,'$.SustainedCycles')
                 FROM json_each({rows}) WHERE 1
                 ON CONFLICT(NpcId) DO UPDATE SET TargetShipId=excluded.TargetShipId,ReadyAt=excluded.ReadyAt,
-                    MissileReadyAt=excluded.MissileReadyAt,LastShotAt=excluded.LastShotAt,LastTargetId=excluded.LastTargetId
+                    MissileReadyAt=excluded.MissileReadyAt,LastShotAt=excluded.LastShotAt,LastTargetId=excluded.LastTargetId,
+                    SustainedCycles=excluded.SustainedCycles
                 """
             );
         }
