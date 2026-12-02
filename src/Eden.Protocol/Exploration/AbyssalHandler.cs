@@ -7,7 +7,8 @@ using Eden.Protocol.PilotSessions;
 namespace Eden.Protocol.Exploration;
 
 [Injectable(InjectionType.Scoped)]
-internal sealed class AbyssalHandler(IAbyssalDeadspace abyss, ISystemObjects systems) : ISelectedPilotCallHandler
+internal sealed class AbyssalHandler(IAbyssalDeadspace abyss, ISystemObjects systems, IProvingGrounds? proving = null)
+    : ISelectedPilotCallHandler
 {
     internal void Advance(PilotCallContext context) => context.Flight.RefreshAbyssal(abyss.Objects(context.Pilot.SystemId));
 
@@ -34,6 +35,10 @@ internal sealed class AbyssalHandler(IAbyssalDeadspace abyss, ISystemObjects sys
                 if (abyss.Read(context.Pilot.PilotId) is { } active)
                 {
                     Notify(context, active);
+                }
+                else if (proving?.Read(context.Pilot.SystemId, context.Pilot.PilotId) is { } arena)
+                {
+                    ProvingGroundsHandler.NotifyEntry(context, arena);
                 }
                 return PilotCallResult.None;
             }
@@ -91,7 +96,7 @@ internal sealed class AbyssalHandler(IAbyssalDeadspace abyss, ISystemObjects sys
         }
         else if (run.Status is AbyssalStatus.Completed or AbyssalStatus.Failed)
         {
-            context.Notifications.Add(new ExitingExplorationDungeon(AbyssalRules.Scene(run.Room).DungeonId));
+            context.Notifications.Add(new ExitingExplorationDungeon(run.Layout.Scene.DungeonId));
             context.Notifications.Add(new AbyssalFinished(run.Id));
         }
     }
@@ -101,9 +106,9 @@ internal sealed record EnteringAbyssalDungeon(AbyssalRun Run) : PilotNotificatio
 {
     public override object?[] Arguments =>
         [
-            AbyssalRules.Scene(Run.Room).DungeonId,
-            AbyssalRules.Scene(Run.Room).RoomId,
-            new object[] { AbyssalRules.Center(Run.Room).X, AbyssalRules.Center(Run.Room).Y, AbyssalRules.Center(Run.Room).Z },
+            Run.Layout.Scene.DungeonId,
+            Run.Layout.Scene.RoomId,
+            new object[] { Run.Layout.Center.X, Run.Layout.Center.Y, Run.Layout.Center.Z },
             null,
             null,
         ];

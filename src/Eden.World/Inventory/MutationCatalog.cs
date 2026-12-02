@@ -65,11 +65,11 @@ internal static class MutationCatalog
     internal static bool IsResult(CatalogDbContext catalog, int type) =>
         catalog.Read(CatalogData.Client.Types, (long)type)?.MetaGroupID == AbyssalMetaGroup;
 
-    internal static void Prepare(CatalogDbContext catalog) => _ = catalog.Definition(s_obtainable, 0);
+    internal static ImmutableArray<int> AbyssalRewardOptions(CatalogDbContext catalog) => catalog.Definition(s_obtainable, 0);
 
     internal static int? AbyssalReward(CatalogDbContext catalog, int seed)
     {
-        var options = catalog.Definition(s_obtainable, 0);
+        var options = AbyssalRewardOptions(catalog);
         return options.IsEmpty ? null : options[(int)((uint)seed % (uint)options.Length)];
     }
 

@@ -157,7 +157,8 @@ public sealed record DroneNpcWeapon(
     double Falloff,
     double Tracking,
     double SignatureReference,
-    double CycleMilliseconds
+    double CycleMilliseconds,
+    MissileWarhead? ChainLightning = null
 );
 
 public sealed record DroneRetaliation(DamageResult Result, double Quality);

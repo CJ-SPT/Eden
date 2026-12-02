@@ -96,6 +96,7 @@ internal sealed partial class EconomyTransaction
             row.MissileReadyAt = change.MissileReadyAt;
             row.LastShotAt = change.LastShotAt;
             row.LastTargetId = change.LastTargetId;
+            row.SustainedCycles = change.SustainedCycles;
         }
         foreach (var position in checkpoint.Positions)
         {

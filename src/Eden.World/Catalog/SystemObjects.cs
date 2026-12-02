@@ -18,7 +18,8 @@ internal sealed class SystemObjects(
     IAsteroidField asteroids,
     Eden.Gameplay.Structures.IStructureContacts structures,
     Eden.Gameplay.Exploration.IAbyssalDeadspace? abyss = null,
-    Eden.Gameplay.FactionWarfare.IWarzoneShipcasters? shipcasters = null
+    Eden.Gameplay.FactionWarfare.IWarzoneShipcasters? shipcasters = null,
+    Eden.Gameplay.Exploration.IProvingGrounds? proving = null
 ) : ISystemObjects
 {
     private const long ObjectEstimatedBytes = 192;
@@ -45,7 +46,8 @@ internal sealed class SystemObjects(
     {
         if (Eden.Gameplay.Exploration.AbyssalRules.IsSystem(systemId) && abyss is not null)
         {
-            return abyss.Objects(systemId);
+            var arena = proving?.Objects(systemId);
+            return arena is { Count: > 0 } ? arena : abyss.Objects(systemId);
         }
         using CatalogDbContext catalog = new(database.CatalogPath);
         var structureContacts = structures.Contacts(systemId);

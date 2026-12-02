@@ -230,6 +230,15 @@ public static class NpcEwarRules
             DogmaAttributeId.EnergyNeutralizerFalloff
         );
         Add(
+            DogmaEffect.BehaviorNeutralizer,
+            NpcEwarKind.EnergyNeutralization,
+            DogmaAttributeId.BehaviorNeutralizerDuration,
+            DogmaAttributeId.BehaviorNeutralizerRange,
+            null,
+            new(CapacitorDrain: Value(DogmaAttributeId.EnergyNeutralizerAmount)),
+            DogmaAttributeId.BehaviorNeutralizerFalloff
+        );
+        Add(
             DogmaEffect.NpcWebifier,
             NpcEwarKind.Webifying,
             DogmaAttributeId.EntityWebDuration,

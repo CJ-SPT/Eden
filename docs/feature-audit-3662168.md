@@ -22,8 +22,9 @@ Subsequent updates revise the scores for
 [inventory, docking, and assets](#inventory-docking-and-assets-update-december-1-2026),
 [Star Map, bookmarks, and Agency](#star-map-bookmarks-and-agency-update-december-1-2026),
 [combat, ship loss, and Crimewatch](#combat-ship-loss-and-crimewatch-update),
-[Fitting and Dogma](#fitting-and-dogma-update-december-1-2026), and
-[Capitals and fighters](#capitals-and-fighters-update-december-1-2026). The measured inventories and other scores refer
+[Fitting and Dogma](#fitting-and-dogma-update-december-1-2026),
+[Capitals and fighters](#capitals-and-fighters-update-december-1-2026), and
+[Abyssal Deadspace](#abyssal-deadspace-update-december-2-2026). The measured inventories and other scores refer
 to the original audit revision.
 
 ## Pilot, ship, and combat
@@ -47,7 +48,7 @@ to the original audit revision.
 | Known-space NPCs and combat sites | **65%** | Belt pirates, guards, convoys, mining fleets, Clone Soldiers, NPC weapons and EWAR, bounties and wrecks, **199** ordinary anomalies, and **52** DED layouts. Major Threat sites respond to sovereignty upgrades. | Many unrated and multi-stage expeditions, broader Homefront and Pochven encounter coverage, and pirate strongholds. ESS and Dynamic Bounty System reads are compatibility responses. [Combat sites](protocol/combat.md) · [DED evidence](protocol/information.md) · [CCP Homefront scope](https://support.eveonline.com/hc/en-us/articles/9188830559004-Homefront-Operations) |
 | Scanning, hacking, and exploration | **80%** | D-scan, ship and cargo scans, core and combat probes, probe recovery, scan-to-warp, moon surveys, data and relic hacking, loot, and **20** Ghost Site identities. | Simplified probe movement, reconstructed hacking distributions, and incomplete rare-site and defense coverage. [Information and exploration](protocol/information.md) |
 | Wormholes | **75%** | Persistent connections, transit mass and lifetime, polarization and collapse, class effects, and **57** ordinary Sleeper, guarded data and relic, and fullerite site definitions. | Special connections and exact static assignments, wormhole ore encounter population, and Drifter and capital escalations. [Wormholes](protocol/wormholes.md) |
-| Abyssal Deadspace | **80%** | All **35** filaments, five weather families, solo and cooperative runs, three-room progression, hazards, timeout and recovery, loot, and persistent mutations on supported item programs. | Limited geometry, enemy variety and drop distributions. Native loot supply centers on webifier mutaplasmids. Wider mutation families and Abyssal PvP variants remain open. [Abyssal tiers and mutations](protocol/abyssal.md) |
+| Abyssal Deadspace | **100%** | All **35** PvE filaments, **20** seeded encounter families, solo and cooperative pockets, optional extraction loot, renewable survey-database buyers, **441** published mutation programs, and rotating solo, team, and free-for-all Proving Grounds with persistent results and rewards. | Eden-hosted scope complete. [Validation and scope](#abyssal-deadspace-update-december-2-2026) Â· [Abyssal Deadspace](protocol/abyssal.md#seeded-rooms-acquisition-and-proving-grounds) |
 | Sansha Incursions | **85%** | **15** site identities, rotating high-, low-, and nullsec focuses, objectives and gates, damage and logistics participation, ISK and banked LP, mothership rewards, an LP journal, and roaming Sansha. | Authored rooms, waves, loot and balance approximate retail. Some specialist weapon effects have narrower coverage. [Incursion campaigns](protocol/incursions.md#security-campaigns-and-system-effects) |
 | Empire Faction Warfare | **80%** | Both warzones, pilot and organization enlistment, frontline state, complexes, battlefields, Advantage, hub conquest, militia missions, rank and LP, bot patrols, and travel through the four empire shipcasters. | Limited mission and encounter variants, construction and combat damage for shipcaster beacons, and parts of reward and upgrade parity. Pirate Insurgency reads expose a zero-progress baseline. [Faction Warfare](protocol/faction-warfare.md) · [Compatibility records](protocol/compatibility.md) |
 | Mining, compression, and salvage | **80%** | Ore, ice, gas, Mercoxit, crystals and residue, renewable deposits and mining ledgers, mining drones and Excavators, moon extraction, refinery and Rorqual compression, tractors, and module and drone salvage. | Selective resource distributions, some fleet compression paths outside the Rorqual, Metenox harvesting, and the Bulwark reserve lifecycle. [Mining and economy](feature-notes.md#mining-industry-and-economy) · [Structures](protocol/structures.md) |
@@ -581,3 +582,62 @@ Not performed; agent client testing is disabled.
 
 - Recall a distant fighter and inspect its warp, landing and refuelling from the carrier.
 - Use Standup attacks from an Upwell structure and compare the gunner's and observer's updates.
+
+## Abyssal Deadspace update, December 2, 2026
+
+This update uses client build **3662168** and Eden baseline `c7d227bd`. The score covers the hosted PvE and
+Proving Grounds workflows, including getting the filament, entry, combat, rewards, failure, and restart recovery.
+
+- **PvE rooms and rewards.** All 35 filaments select seeded room geometry and tier-appropriate encounters.
+  Twenty encounter families use pinned NPC identities, including Triglavian spool, EDENCOM primary-target
+  damage, EWAR and NPC logistics. Extraction nodes, primary cache loot, blueprints, materials, mutaplasmids,
+  and standing NPC bids for survey databases make the loop repeatable. Saved runs retain their original layouts.
+- **Mutations.** All 441 published mutaplasmid programs admit their supported catalog donors. The installed build
+  has 97 distinct results across 35 groups and 1,027 distinct published donors. The native craft call supports hangar
+  and cargo placement. Reprocessing a mutated singleton delivers residue and retires the saved roll atomically.
+- **Proving Grounds.** The native queue supports solo, fleet and free-for-all events with restrictions from the pinned
+  match definition. A completed match records its result and opens the winning team's return window. Exact deadlines,
+  checkpointed standings, account-redemption prizes and the nine native service calls cover the hosted event loop.
+
+Eden determines layout placement, reward odds, arena tuning and the local event calendar. Historical event modifiers,
+EDENCOM secondary arcs, and dynamic NPC drone launching have narrower coverage.
+[Implementation record, sources and scope](protocol/abyssal.md#seeded-rooms-acquisition-and-proving-grounds)
+
+### Automated validation
+
+The isolated room and NPC dependency run passed **142 of 142** cases in **65 seconds**. The loot, data-site supply and
+NPC market run passed **21 of 21** in **10.70 seconds** after a **13.97-second** build. Mutation, reprocessing and
+fighter runtime checks passed **41 of 41** in **21 seconds** after an **11.25-second** build with the installed catalog
+enabled. The Proving Grounds filter passed **4 of 4** in **11.49 seconds** after a **16.09-second** build. The four
+cases exercise native calls, cancelling without cost, committing before the next client RPC, saved deadlines and
+return points, draw and victory at the cutoff, standings, and retry-safe prize delivery.
+
+The final solution build passed in **13.57 seconds** with zero warnings or errors. The affected run passed **385 of 386**
+cases in **233.66 seconds** after a **1.28-second** build, including all five Proving Grounds cases and the installed
+catalog checks for the 81 rotating event formats and 441 published mutation programs. The affected filter used the following class selectors with `FullyQualifiedName~` and OR, plus the exact
+`Eden.Protocol.Tests.Flight.CapitalTravelTests.RolledFighterSupportBonusesReachTheLaunchedSquadronAcrossCheckpoint` method.
+
+| Area | Selectors |
+| --- | --- |
+| Abyssal and event workflows | `AbyssalRoomContentTests`, `AbyssalEnvironmentTests`, `AbyssalCooperativeTests`, `AbyssalTests`, `AbyssalProbeRecoveryTests`, `AbyssalLootTests`, `ProvingGroundsTests`, `ProvingGroundsSessionTests` |
+| Item supply and mutation | `HackingWorldTests`, `NpcSupplyTests`, `MutaplasmidTests`, `ExpandedMutationTests`, `PinnedMutationCatalogTests`, `ReprocessingTests`, `CapitalPropulsionMutationTests`, `RedemptionServiceTests` |
+| Immediate dependencies | `NpcAggressionTests`, `NpcCombatTests`, `NpcRepairTests`, `AdvancedWeaponTests`, `WorldMigrationTests`, `PilotServicesTests`, `PilotCombatTests`, `PilotMissileTests`, `SmartbombTests`, `CooperativeFleetTests` |
+
+The exact `PilotServicesTests.RoutesBoundInventoryAndOrdersFlightNotifications` check reported an extra notification
+between call replies in this branch and unchanged `c7d227bd`. The isolated feature and baseline runs reproduced the
+same packet-order assertion. The separate Proving Grounds wire test passed and verifies adoption before dispatch,
+old binding rejection and the new notifications.
+
+The **267-type, 616-record** Abyssal fixture reproduced byte for byte, SHA-256
+`2BF066B94DCDE7B8CACF915B4C0084F4306703F2D2EB85CFF1DCAE26FC027E2A`. The three Python policy suites passed
+**9**, **9** and **20** checks. Formatting passed across **3,647** files, and all **13** added local documentation
+links and anchors resolved. [Fixture exporter](../tools/Export-AbyssalCatalog.py)
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+- Run a cooperative Abyssal pocket and verify scene transitions, cache and extraction wreck presentation, and reconnect.
+- Enter a Proving Grounds match from two native clients and verify queue, timer, gate, and leaderboard presentation.

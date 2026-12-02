@@ -2,18 +2,14 @@ using Eden.Data.World.Characters;
 using Eden.Data.World.Combat;
 using Eden.Data.World.Combat.Npcs;
 using Eden.Data.World.Exploration;
-using Eden.Data.World.Inventory;
-using Eden.Data.World.Loot;
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
-using Eden.Gameplay.Loot;
 using Eden.World.Catalog;
 using Eden.World.Combat;
 using Eden.World.Fittings;
-using Eden.World.Inventory;
 using Eden.World.Runtime.Economy;
 
 namespace Eden.World.Exploration;
@@ -235,54 +231,6 @@ internal sealed partial class AbyssalStore
             environment.DisabledFields |=
                 (int)(AbyssalFieldMask.ShortTracking | AbyssalFieldMask.MediumTracking) << (npc.SpawnSlot / AbyssalRules.ObjectsPerRun * 5);
         }
-        if (npc.TypeId is not (AbyssalRules.CacheType or AbyssalRules.CooperativeCacheType))
-        {
-            return;
-        }
-        var run = world.Set<SavedAbyssalRun>().Find(npc.EncounterId);
-        if (run is null || run.Status != (int)AbyssalStatus.Active || run.ExpiresAt <= now)
-        {
-            return;
-        }
-        long id = checked(WreckDefinitions.FirstWreckId + npc.Id - NpcEncounterDefinitions.FirstNpcId);
-        world.Add(
-            new WorldWreck
-            {
-                Id = id,
-                NpcId = npc.Id,
-                OwnerId = pilot.Id,
-                CorporationId = pilot.CorporationId,
-                TypeId = npc.TypeId == AbyssalRules.CacheType ? AbyssalRules.CacheWreckType : AbyssalRules.CooperativeCacheWreckType,
-                SystemId = run.SystemId,
-                Name = "Triglavian Bioadaptive Cache Wreck",
-                X = npc.X,
-                Y = npc.Y,
-                Z = npc.Z,
-                ExpiresAt = run.ExpiresAt,
-            }
-        );
-        int room = npc.SpawnSlot / AbyssalRules.ObjectsPerRun;
-        var mode = (AbyssalMode)run.Mode;
-        var rewards = AbyssalContent.Rewards(run.Tier, mode, (AbyssalWeather)run.Weather, room, run.Seed);
-        // Eden-authored supplemental loot selects only mutaplasmids with an operational source and result.
-        if (room == AbyssalRules.RoomCount - 1 && run.Tier >= 2 && MutationCatalog.AbyssalReward(catalog, run.Seed) is int mutator)
-        {
-            rewards = [.. rewards, new(mutator, AbyssalContent.Capacity(mode))];
-        }
-        foreach (var reward in rewards)
-        {
-            _ = catalog.RequireItem(reward.TypeId);
-            world.Add(
-                new OwnedItem
-                {
-                    Id = InventoryPersistence.NextId(world),
-                    OwnerId = pilot.Id,
-                    LocationId = id,
-                    FlagId = (int)InventoryFlag.Cargo,
-                    TypeId = reward.TypeId,
-                    Quantity = reward.Quantity,
-                }
-            );
-        }
+        DropPocketLoot(world, catalog, npc, pilot, now);
     }
 }

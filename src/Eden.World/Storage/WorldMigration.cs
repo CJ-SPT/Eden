@@ -24,7 +24,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = ConcordSchema.SquadVersion;
+    internal const int CurrentVersion = ProvingSchema.Version;
 
     public static void Open(
         WorldDbContext world,
@@ -260,6 +260,7 @@ internal static class WorldMigration
             StructureSchema.UpgradeSafetyDeliveryFlag(world);
         }
         Eden.World.Exploration.AbyssalSchema.Upgrade(world);
+        ProvingSchema.Upgrade(world);
         Eden.World.Mining.MiningSiteSchema.Upgrade(world);
         Eden.World.Propulsion.SpatialNavigationSchema.Upgrade(world);
         ShipSharingSchema.Upgrade(world);

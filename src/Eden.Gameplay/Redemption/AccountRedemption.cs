@@ -112,6 +112,7 @@ public static class RedemptionRules
                 or InventoryCategory.Deployable
                 or InventoryCategory.Asteroid
                 or InventoryCategory.Apparel
+                or InventoryCategory.ShipSkin
                 or InventoryCategory.Subsystem
                 or InventoryCategory.Relic
                 or InventoryCategory.InfrastructureUpgrade

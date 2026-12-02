@@ -96,7 +96,13 @@ internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvide
         scope.Commit();
     }
 
-    private static OwnedItem[] Items(WorldAction world, Pilot pilot, IReadOnlyList<long> ids, long? sourceId = null)
+    private static OwnedItem[] Items(
+        WorldAction world,
+        CatalogDbContext catalog,
+        Pilot pilot,
+        IReadOnlyList<long> ids,
+        long? sourceId = null
+    )
     {
         if (ids.Count == 0 || ids.Distinct().Count() != ids.Count)
         {
@@ -117,12 +123,21 @@ internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvide
             )
             .OrderBy(i => i.Id)
             .ToArray();
-        if (items.Length != ids.Count || items.Any(i => i.Singleton || (sourceId.HasValue && i.LocationId != sourceId)))
+        if (
+            items.Length != ids.Count
+            || items.Any(i => i.Singleton && !IsMutation(world, catalog, i) || sourceId.HasValue && i.LocationId != sourceId)
+        )
         {
             throw new InvalidDataException("The selected stacks are unavailable in your cargo or station hangar.");
         }
         return items;
     }
+
+    private static bool IsMutation(WorldAction world, CatalogDbContext catalog, OwnedItem item) =>
+        item is { Singleton: true, Quantity: 1 }
+        && catalog.FittingType(item.TypeId)?.CategoryId is (int)InventoryCategory.Module or (int)InventoryCategory.Drone
+        && MutationCatalog.IsResult(catalog, item.TypeId)
+        && world.Set<SavedMutatedItem>().Find(item.Id) is not null;
 
     private static double Attribute(CatalogDbContext catalog, int typeId, DogmaAttributeId attribute, double fallback = 0) =>
         catalog.Definitions.Attributes(typeId).GetValueOrDefault(attribute, fallback);
@@ -133,8 +148,10 @@ internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvide
         return 1 + level * Attribute(catalog, skill, DogmaAttributeId.RefiningYieldMutator) / 100;
     }
 
-    private static bool IsScrapmetal(int typeId, int categoryId) =>
-        categoryId is (int)InventoryCategory.Ship or (int)InventoryCategory.Module || typeId == (int)NpcLootType.MetalScraps;
+    private static bool IsScrapmetal(CatalogDbContext catalog, int typeId, int categoryId) =>
+        categoryId is (int)InventoryCategory.Ship or (int)InventoryCategory.Module
+        || categoryId == (int)InventoryCategory.Drone && MutationCatalog.IsResult(catalog, typeId)
+        || typeId == (int)NpcLootType.MetalScraps;
 
     private static double AugmentationMultiplier(WorldAction world, CatalogDbContext catalog, long pilotId, long now) =>
         AugmentationModifiers
@@ -157,11 +174,13 @@ internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvide
         bool alchemy =
             type.CategoryId == (int)InventoryCategory.Material
             && Eden.World.Industry.ReactionCatalog.IsMoonAlchemyOutput(catalog, item.TypeId);
-        bool scrapmetal = IsScrapmetal(item.TypeId, type.CategoryId);
+        bool mutation = IsMutation(world, catalog, item);
+        bool scrapmetal = IsScrapmetal(catalog, item.TypeId, type.CategoryId);
         double stationEfficiency = scrapmetal ? station.ScrapmetalEfficiency : station.Efficiency;
         if (
             type.CategoryId != (int)InventoryCategory.Asteroid && !alchemy && !scrapmetal
             || scrapmetal && stationEfficiency is not (> 0 and <= 1)
+            || MutationCatalog.IsResult(catalog, item.TypeId) && !mutation
             || definition?.PortionSize is not > 0
             || materials?.Materials is not { Length: > 0 }
             || materials.RandomizedMaterials is { Length: > 0 }
@@ -196,23 +215,18 @@ internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvide
         {
             return quote;
         }
-        return quote with
+        return quote with { Recoverables = quote.Recoverables.Select(m => m with { CostCents = Charge(m) }).ToArray() };
+
+        long Charge(RecoveredMaterial material)
         {
-            Recoverables = quote
-                .Recoverables.Select(m =>
-                    m with
-                    {
-                        CostCents = EconomicRules.ReprocessingCharge(
-                            m.Quantity,
-                            EconomicStore.AdjustedPrice(world, m.TypeId) is > 0 and var price
-                                ? price
-                                : throw new InvalidDataException($"Missing positive adjusted price for material {m.TypeId}."),
-                            tax
-                        ),
-                    }
-                )
-                .ToArray(),
-        };
+            decimal price = EconomicStore.AdjustedPrice(world, material.TypeId);
+            // Build 3662168 reprocessing/util uses zero when an adjusted price is absent.
+            if (price <= 0 && !mutation)
+            {
+                throw new InvalidDataException($"Missing positive adjusted price for material {material.TypeId}.");
+            }
+            return EconomicRules.ReprocessingCharge(material.Quantity, Math.Max(0, price), tax);
+        }
     }
 
     private static decimal Tax(WorldAction world, Pilot pilot, ReprocessingFacility station)
@@ -238,13 +252,13 @@ internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvide
         if (itemIds.Count > 0)
         {
             double multiplier = AugmentationMultiplier(world, catalog, pilotId, Now);
-            quotes = Items(world, pilot, itemIds).Select(i => Quote(world, catalog, pilot, i, station, tax, multiplier)).ToArray();
+            quotes = Items(world, catalog, pilot, itemIds).Select(i => Quote(world, catalog, pilot, i, station, tax, multiplier)).ToArray();
         }
         var efficiencies = quotes
             .Where(q =>
                 q.Recoverables.Count > 0
                 && station.ScrapmetalEfficiency != station.Efficiency
-                && IsScrapmetal(q.TypeId, catalog.Definitions.Items[q.TypeId].CategoryId)
+                && IsScrapmetal(catalog, q.TypeId, catalog.Definitions.Items[q.TypeId].CategoryId)
             )
             .Select(q => q.TypeId)
             .Distinct()
@@ -346,7 +360,7 @@ internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvide
         {
             throw new InvalidDataException("Reprocessing output must go to your current hangar or cargo.");
         }
-        var items = Items(world, pilot, itemIds, sourceId);
+        var items = Items(world, catalog, pilot, itemIds, sourceId);
         decimal tax = Tax(world, pilot, station);
         long now = time ?? Now;
         double multiplier = AugmentationMultiplier(world, catalog, pilotId, now);
@@ -399,6 +413,10 @@ internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvide
             changes.Add(new(previous with { Quantity = item.Quantity }, previous));
             if (item.Quantity == 0)
             {
+                if (item.Singleton && world.Set<SavedMutatedItem>().Find(item.Id) is { } mutation)
+                {
+                    world.Remove(mutation);
+                }
                 world.Remove(item);
             }
         }

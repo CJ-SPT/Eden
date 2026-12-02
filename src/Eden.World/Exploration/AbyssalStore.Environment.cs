@@ -74,6 +74,10 @@ internal sealed partial class AbyssalStore
                 world.AfterCommit(() => damageEvents.Publish(notification));
             }
         }
+        if (run.ContentVersion > 0 && run.Status == (int)AbyssalStatus.Active)
+        {
+            RepairAllies(world, catalog, run, previous, now);
+        }
         // Cross an absolute pulse bucket once. Restart and repeated callbacks cannot replay it.
         if (previous / AbyssalEnvironmentRules.PulseInterval == now / AbyssalEnvironmentRules.PulseInterval)
         {
@@ -82,7 +86,7 @@ internal sealed partial class AbyssalStore
         foreach (
             var field in Enumerable
                 .Range(0, run.Room + 1)
-                .SelectMany(room => AbyssalEnvironmentRules.Layout(room, run.Seed))
+                .SelectMany(room => AbyssalEnvironmentRules.Layout(AbyssalEnvironmentStore.RoomLayout(run, room), run.Seed))
                 .Where(f => f.TypeId is AbyssalEnvironmentRules.ShortSuppressor or AbyssalEnvironmentRules.MediumSuppressor)
         )
         {

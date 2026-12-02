@@ -5,6 +5,7 @@ using Eden.Data.World.Characters;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Market;
 using Eden.Gameplay.Docking;
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Market;
 using Eden.Infrastructure.Registration;
@@ -237,7 +238,8 @@ internal sealed partial class PilotMarketStore
                 var orderIds = resident
                     .StationMarketOrders(station)
                     .Where(order =>
-                        order is { Kind: NpcMarketKind.Institutional, Bid: false, Issued: > 0 }
+                        order is { Kind: NpcMarketKind.Institutional, Issued: > 0 }
+                        && (!order.Bid || order.TypeId == AbyssalLootRules.SurveyDatabase)
                         && (order.Remaining != stock || order.Entered != stock || order.Issued <= institutionalCutoff)
                     )
                     .Select(order => order.Id)
@@ -248,7 +250,9 @@ internal sealed partial class PilotMarketStore
             else
             {
                 refreshed = orders
-                    .Where(o => o.Kind == NpcMarketKind.Institutional && !o.Bid && o.Issued > 0)
+                    .Where(o =>
+                        o.Kind == NpcMarketKind.Institutional && (!o.Bid || o.TypeId == AbyssalLootRules.SurveyDatabase) && o.Issued > 0
+                    )
                     .Where(o => o.Remaining != stock || o.Entered != stock || o.Issued <= institutionalCutoff)
                     .AsTracking()
                     .ToArray();

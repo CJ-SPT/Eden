@@ -104,18 +104,16 @@ internal sealed partial class PilotDroneStore
                 is { } run
         )
         {
+            int room = Eden.Gameplay.Exploration.AbyssalContent.RoomAt(contact.Position);
             contact = contact with
             {
                 Abyssal = new(
                     profile,
                     (Eden.Gameplay.Exploration.AbyssalWeather)run.Weather,
                     Eden.Gameplay.Exploration.AbyssalEnvironmentRules.Penalty(run.Tier, run.Seed),
-                    Eden.Gameplay.Exploration.AbyssalContent.RoomAt(contact.Position),
+                    Eden.World.Exploration.AbyssalEnvironmentStore.RoomLayout(run, room),
                     run.Seed,
-                    Eden.Gameplay.Exploration.AbyssalContent.Disabled(
-                        run.DisabledFields,
-                        Eden.Gameplay.Exploration.AbyssalContent.RoomAt(contact.Position)
-                    )
+                    Eden.Gameplay.Exploration.AbyssalContent.Disabled(run.DisabledFields, room)
                 ),
             };
             contact = Eden.Gameplay.Exploration.AbyssalDroneEnvironment.Refresh(contact);

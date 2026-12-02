@@ -65,7 +65,8 @@ internal sealed class PilotSessionCalls(
             await output.WriteAsync(packet.InvalidArguments());
             return;
         }
-        string service = router.ResolveService(context, packet.Destination(), call.ObjectId);
+        var destination = packet.Destination();
+        string service = router.ResolveService(context, destination, call.ObjectId);
         string method = call.Method;
         using var operation = operations?.Begin();
         using var systemContext = context.Selected ? context.Flight.UseSystem() : null;
@@ -87,7 +88,12 @@ internal sealed class PilotSessionCalls(
         PilotCallResult result = PilotCallResult.None;
         void Dispatch()
         {
-            using var arrivalContext = updates.AdoptConduit(context) ? context.Flight.UseSystem() : null;
+            bool arriving = updates.AdoptConduit(context);
+            using var arrivalContext = arriving ? context.Flight.UseSystem() : null;
+            if (arriving)
+            {
+                service = router.ResolveService(context, destination, call.ObjectId);
+            }
             expertSystems?.Advance(context);
             using (SessionLatency.Measure(SessionLatencyPhase.TrafficRefresh))
             {

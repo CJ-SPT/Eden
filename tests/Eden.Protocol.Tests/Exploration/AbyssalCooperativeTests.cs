@@ -90,11 +90,11 @@ public sealed class AbyssalCooperativeTests
             var second = abyss.Activate(mate.PilotId, mate.ShipId, AbyssalRules.Trace(runId));
             Assert.Equal(deadline, second.Run.ExpiresAt);
             AbyssalTests.KillRoom(f, live, runId);
-            f.Db.Store.SetPosition(owner.ShipId, AbyssalRules.ConduitPosition(0), first.Run.SystemId);
+            f.Db.Store.SetPosition(owner.ShipId, first.Run.Layout.Conduit, first.Run.SystemId);
             abyss.Activate(owner.PilotId, owner.ShipId, first.Run.ConduitId);
             Assert.Equal(1, abyss.Read(owner.PilotId)!.Room);
             Assert.Equal(0, abyss.Read(mate.PilotId)!.Room);
-            Assert.Equal(6, abyss.Objects(first.Run.SystemId).Count);
+            Assert.Equal(10, abyss.Objects(first.Run.SystemId).Count);
             await live.FlushAsync();
         }
         // No live fleet state is needed for already admitted members after restart.
@@ -104,16 +104,17 @@ public sealed class AbyssalCooperativeTests
             var abyss = f.Db.Services.GetRequiredService<IAbyssalDeadspace>();
             var run = abyss.Read(mate.PilotId)!;
             Assert.Equal(deadline, run.ExpiresAt);
-            f.Db.Store.SetPosition(mate.ShipId, AbyssalRules.ConduitPosition(0), run.SystemId);
+            f.Db.Store.SetPosition(mate.ShipId, run.Layout.Conduit, run.SystemId);
             abyss.Activate(mate.PilotId, mate.ShipId, run.ConduitId);
             Assert.Equal(1, abyss.Read(mate.PilotId)!.Room);
-            Assert.Equal(3, abyss.Objects(run.SystemId).Count);
+            Assert.Equal(5, abyss.Objects(run.SystemId).Count);
             for (int room = 1; room < 3; room++)
             {
                 AbyssalTests.KillRoom(f, reopened, runId);
                 foreach (var pilot in new[] { owner, mate })
                 {
-                    f.Db.Store.SetPosition(pilot.ShipId, AbyssalRules.ConduitPosition(room), run.SystemId);
+                    var stage = abyss.Read(pilot.PilotId)!;
+                    f.Db.Store.SetPosition(pilot.ShipId, stage.Layout.Conduit, run.SystemId);
                     abyss.Activate(pilot.PilotId, pilot.ShipId, AbyssalRules.Conduit(runId, room));
                 }
             }
@@ -230,7 +231,7 @@ public sealed class AbyssalCooperativeTests
         for (int room = 0; room < 3; room++)
         {
             AbyssalTests.KillRoom(f, live, run.Id);
-            f.Db.Store.SetPosition(ship, AbyssalRules.ConduitPosition(room), run.SystemId);
+            f.Db.Store.SetPosition(ship, abyss.Read(f.PilotId)!.Layout.Conduit, run.SystemId);
             abyss.Activate(f.PilotId, ship, AbyssalRules.Conduit(run.Id, room));
         }
         Assert.Equal(
@@ -240,7 +241,7 @@ public sealed class AbyssalCooperativeTests
     }
 
     [Fact]
-    public void HigherTierSpawnsPinnedOvermindAndPvpRejectionPreservesInventory()
+    public void HigherTierSpawnsTheSavedFormationAndPvpRejectionPreservesInventory()
     {
         using Fixture f = new();
         AbyssalTests.Prepare(f);
@@ -259,9 +260,17 @@ public sealed class AbyssalCooperativeTests
         var result = abyss.Deploy(f.PilotId, ship, filament, AbyssalMode.Cruiser);
         Assert.Equal(6, result.Run.Tier);
         Assert.Equal(AbyssalWeather.Electrical, result.Run.Weather);
-        Assert.Contains(
-            live.Economy.Inspect(w => w.Filter<WorldNpc>(n => n.EncounterId == result.Run.Id).Select(n => n.TypeId).ToArray()),
-            t => t == 56213
-        );
+        live.Economy.Inspect(world =>
+        {
+            var saved = world.Set<SavedAbyssalRun>().Find(result.Run.Id)!;
+            var formation = AbyssalEncounters.Read(saved.Tier, (AbyssalWeather)saved.Weather, saved.Room, saved.Seed);
+            var hostiles = world
+                .Filter<WorldNpc>(n => n.EncounterId == result.Run.Id && n.Role == NpcRole.Pirate)
+                .OrderBy(n => n.SpawnSlot)
+                .ToArray();
+            Assert.Equal(formation.Opponents, hostiles.Select(n => new AbyssalOpponent(n.TypeId, n.FactionId)));
+            Assert.InRange(hostiles.Length, 7, 8);
+            return true;
+        });
     }
 }

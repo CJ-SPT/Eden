@@ -182,7 +182,9 @@ public sealed class AdvancedWeaponTests
         var abyss = f.Db.Services.GetRequiredService<IAbyssalDeadspace>();
         var trace = abyss.Deploy(pilot, ship, filament, AbyssalMode.Frigates).Run;
         var run = abyss.Activate(pilot, ship, AbyssalRules.Trace(trace.Id)).Run;
-        var cloud = AbyssalEnvironmentRules.Layout(0, 1)[0].Position;
+        var cloud = AbyssalEnvironmentRules
+            .Layout(AbyssalRoomLayout.Read(AbyssalRoomLayout.CurrentVersion, run.Tier, run.Weather, run.Room, 1), 1)[0]
+            .Position;
         long primary;
         using (var world = live.Economy.Begin(new(pilots: [pilot], systems: [run.SystemId])))
         {

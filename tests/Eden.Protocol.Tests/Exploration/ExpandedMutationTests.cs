@@ -125,7 +125,7 @@ public sealed class ExpandedMutationTests
         Assert.Equal(UtilityDroneKind.OreMining, ore.Utility!.Kind);
         Assert.Equal(drone.Attributes[DogmaAttributeId.MiningAmount], ore.Utility.Amount);
         Assert.Equal(drone.Attributes[DogmaAttributeId.Duration], ore.Utility.DurationMilliseconds);
-        var mutaplasmids = Enumerable.Range(0, 3).Select(seed => MutationCatalog.AbyssalReward(catalog, seed)).ToArray();
+        var mutaplasmids = MutationCatalog.AbyssalRewardOptions(catalog);
         Assert.Contains(stabilizerMutator, mutaplasmids);
         Assert.Contains(DroneMutator, mutaplasmids);
         Assert.Contains(miningMutator, mutaplasmids);

@@ -161,7 +161,15 @@ internal sealed partial class LiveCombatRuntime
             ship.AutonomousPilot,
             database.Settings.Capsuleers.RatDamageReductionPercent
         );
-        var paid = LiveNpcCombatRules.Fire(ship, npc, velocity, now, roll, incomingDamage);
+        var spool = NpcDirectWeaponRules.Disintegrator(
+            attributes,
+            aggression.SustainedCycles,
+            aggression.LastTargetId,
+            shipId,
+            aggression.ReadyAt,
+            now
+        );
+        var paid = LiveNpcCombatRules.Fire(ship, npc, velocity, now, roll, incomingDamage * spool.Multiplier);
         if (paid.Shot.Health.Remaining.Destroyed)
         {
             // The durable action settles capsule, insurance, inventory and report together.
@@ -181,6 +189,7 @@ internal sealed partial class LiveCombatRuntime
             ReadyAt = checked(now + (long)Math.Ceiling(paid.Shot.Weapon.Duration * TimeSpan.TicksPerMillisecond)),
             LastShotAt = now,
             LastTargetId = shipId,
+            SustainedCycles = spool.Cycles,
         };
         _dirtyAggressions.Add(npcId);
         RecordDroneIncoming(shipId, npcId, now);

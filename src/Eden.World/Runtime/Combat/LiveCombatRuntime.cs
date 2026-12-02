@@ -301,7 +301,15 @@ internal sealed partial class LiveCombatRuntime(
                         .Where(a => systemId == null || world.Set<WorldNpc>().Any(n => n.Id == a.NpcId && n.SystemId == systemId))
                         .ToDictionary(
                             a => a.NpcId,
-                            a => new LiveAggression(a.NpcId, a.TargetShipId, a.ReadyAt, a.MissileReadyAt, a.LastShotAt, a.LastTargetId)
+                            a => new LiveAggression(
+                                a.NpcId,
+                                a.TargetShipId,
+                                a.ReadyAt,
+                                a.MissileReadyAt,
+                                a.LastShotAt,
+                                a.LastTargetId,
+                                a.SustainedCycles
+                            )
                         ),
                 TransactionParticipants.None
             );
@@ -903,7 +911,8 @@ internal sealed partial class LiveCombatRuntime(
                                     saved.ReadyAt,
                                     saved.MissileReadyAt,
                                     saved.LastShotAt,
-                                    saved.LastTargetId
+                                    saved.LastTargetId,
+                                    saved.SustainedCycles
                                 );
                             }
                             else

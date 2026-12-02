@@ -5,6 +5,7 @@ using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Defenses;
 using Eden.Gameplay.Docking;
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.FactionWarfare;
 using Eden.Gameplay.Fleets;
 using Eden.Gameplay.Flight;
@@ -220,7 +221,7 @@ internal sealed class SharedSpace(
     IPilotGateCloak? gateCloaks = null,
     Eden.Gameplay.Structures.IPilotTethering? tethering = null,
     IMilitiaFlightPresence? militiaPresence = null
-) : IPilotCombatPresence, IConduitArrivalEvents, ITravelFilamentSpace, Eden.Protocol.Gateway.IShipSkinVisibility
+) : IPilotCombatPresence, IConduitArrivalEvents, ITravelFilamentSpace, IProvingArrivalEvents, Eden.Protocol.Gateway.IShipSkinVisibility
 {
     // The coordinator owns copied navigation states. Connections retain their socket and notification queue.
     private readonly ConcurrentDictionary<long, ShipContact> _ships = new();
@@ -362,7 +363,10 @@ internal sealed class SharedSpace(
     private readonly ConcurrentDictionary<long, CapitalJump> _conduitArrivals = new();
     private readonly ConcurrentDictionary<long, TravelFilamentArrival> _filamentArrivals = new();
 
-    internal bool HasPassengerArrival(long ship) => _conduitArrivals.ContainsKey(ship) || _filamentArrivals.ContainsKey(ship);
+    private readonly ConcurrentDictionary<long, ProvingArrival> _provingArrivals = new();
+
+    internal bool HasPassengerArrival(long ship) =>
+        _conduitArrivals.ContainsKey(ship) || _filamentArrivals.ContainsKey(ship) || _provingArrivals.ContainsKey(ship);
 
     internal CapitalJump? TakeConduitArrival(long ship) => _conduitArrivals.TryRemove(ship, out var arrival) ? arrival : null;
 
@@ -372,6 +376,10 @@ internal sealed class SharedSpace(
 
     public void Publish(int origin, TravelFilamentArrival arrival) =>
         PublishArrival(origin, arrival.Pilot.ShipId, _filamentArrivals, arrival);
+
+    internal ProvingArrival? TakeProvingArrival(long ship) => _provingArrivals.TryRemove(ship, out var arrival) ? arrival : null;
+
+    public void Publish(int origin, ProvingArrival arrival) => PublishArrival(origin, arrival.Pilot.ShipId, _provingArrivals, arrival);
 
     public TravelFilamentError? Blocker(int system, long ship, bool requireOnline) =>
         RunMotion<TravelFilamentError?>(
