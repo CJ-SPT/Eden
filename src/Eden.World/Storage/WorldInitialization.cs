@@ -93,7 +93,7 @@ public static class WorldInitialization
         world.ChangeTracker.Clear();
         using (var reconciliation = world.Database.BeginTransaction())
         {
-            EconomicStore.ReconcileBelts(world, (clock ?? TimeProvider.System).GetUtcNow().UtcDateTime.ToFileTimeUtc());
+            EconomicStore.ReconcileBelts(world, catalog, (clock ?? TimeProvider.System).GetUtcNow().UtcDateTime.ToFileTimeUtc());
             reconciliation.Commit();
         }
         using (SessionPerformance.Phase("startup.beltRenewal"))

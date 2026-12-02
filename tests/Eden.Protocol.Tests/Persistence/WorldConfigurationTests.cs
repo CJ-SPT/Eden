@@ -11,6 +11,7 @@ using Eden.Gameplay.Content;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Mining;
 using Eden.Server.Configuration;
+using Eden.World.Catalog;
 using Eden.World.Configuration;
 using Eden.World.Docking;
 using Eden.World.Runtime;
@@ -23,6 +24,8 @@ namespace Eden.Protocol.Tests.Persistence;
 
 public sealed class WorldConfigurationTests
 {
+    private const int BeltSystem = 30000142;
+
     [Fact]
     public void OlderSavedSettingsLoadWhileImportsStillRejectUnknownSettings()
     {
@@ -288,24 +291,25 @@ public sealed class WorldConfigurationTests
     [Fact]
     public void NewlyReconciledBeltDeadlinesUseTheActivatedPolicyAndSavedDeadlinesRemainUnchanged()
     {
+        const int missingBelt = 40009232;
+        const int savedBelt = 40009233;
+        const int veldsparType = 1230;
         using TestWorld fixture = new();
         TestClock clock = new();
         WorldDatabase database = new(fixture.Path);
+        AddBeltAnchors(database.CatalogPath, missingBelt, savedBelt);
         WorldConfigurationStore store = new(database, clock);
         var state = store.Read();
         long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
         long savedDeadline = now + TimeSpan.FromDays(7).Ticks;
-        const int missingBelt = 987654;
-        const int savedBelt = 987655;
-        const int veldsparType = 1230;
         using (WorldDbContext world = new(fixture.Path))
         {
             world.Add(
                 new WorldAsteroid
                 {
-                    Id = 987654,
+                    Id = AsteroidDefinitions.FirstAsteroidId + (long)missingBelt * AsteroidDefinitions.IdsPerBelt,
                     BeltId = missingBelt,
-                    SystemId = 30000142,
+                    SystemId = BeltSystem,
                     TypeId = veldsparType,
                 }
             );
@@ -313,7 +317,7 @@ public sealed class WorldConfigurationTests
                 new SavedBeltRenewal
                 {
                     BeltId = savedBelt,
-                    SystemId = 30000142,
+                    SystemId = BeltSystem,
                     NextRenewal = savedDeadline,
                 }
             );
@@ -383,8 +387,10 @@ public sealed class WorldConfigurationTests
     [Fact]
     public void StagingPreservesActiveValuesAndRestartIsolatesWorldsSharingOneCatalog()
     {
+        const int belt = 40009232;
         using TestWorld fixture = new();
         WorldDatabase database = new(fixture.Path);
+        AddBeltAnchors(database.CatalogPath, belt);
         WorldConfigurationStore store = new(database, TimeProvider.System);
         var original = store.Read();
         long balance;
@@ -395,8 +401,8 @@ public sealed class WorldConfigurationTests
             world.Add(
                 new SavedBeltRenewal
                 {
-                    BeltId = 123,
-                    SystemId = 30000142,
+                    BeltId = belt,
+                    SystemId = BeltSystem,
                     NextRenewal = deadline,
                 }
             );
@@ -426,7 +432,7 @@ public sealed class WorldConfigurationTests
         using WorldDbContext saved = new(database.Path);
         Assert.Equal(123.456789m, saved.Set<SavedAdjustedPrice>().Find(601)!.PriceIsk);
         Assert.Equal(0.123456m, saved.Set<SavedManufacturingIndex>().Find(30000142)!.Index);
-        Assert.Equal(deadline, saved.Set<SavedBeltRenewal>().Find(123)!.NextRenewal);
+        Assert.Equal(deadline, saved.Set<SavedBeltRenewal>().Find(belt)!.NextRenewal);
         Assert.Equal(balance, saved.Set<PilotWallet>().Select(wallet => wallet.Cents).FirstOrDefault());
         using WorldDbContext untouched = new(other.Path);
         Assert.Empty(untouched.Set<SavedAdjustedPrice>());
@@ -610,5 +616,20 @@ public sealed class WorldConfigurationTests
         command.CommandText = "SELECT PendingRevisionId FROM WorldConfigurationState";
         Assert.Equal(2L, command.ExecuteScalar());
         Assert.Throws<InvalidOperationException>(() => WorldConfigurationStore.Activate(database));
+    }
+
+    private static void AddBeltAnchors(string catalogPath, params int[] belts)
+    {
+        const int beltType = 15;
+        using CatalogDbContext catalog = new(catalogPath, writable: true);
+        foreach (int belt in belts)
+        {
+            catalog.Database.ExecuteSql(
+                $"""
+                INSERT INTO Celestial(Id,SolarSystemId,TypeId,GroupId,X,Y,Z)
+                VALUES ({belt},{BeltSystem},{beltType},{AsteroidDefinitions.BeltGroup},0,0,0)
+                """
+            );
+        }
     }
 }

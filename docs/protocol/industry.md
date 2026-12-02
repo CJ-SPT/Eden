@@ -2679,6 +2679,39 @@ Both Python policy suites passed (3 catalog tests in 0.227 seconds; 9 formatting
 
 **Optional maintainer checks:** Inspect priced Industry/reprocessing quotes and resulting wallet entries; inspect belt removal/restoration across a renewal boundary; inspect the three hulls' native insurance quotes. Use an isolated economy world. Native rendering, input and economic pacing remain unverified.
 
+## HostCram belt renewal identity repair
+
+On December 2, 2026, HostCram logged `Duplicate resident WorldBeltRenewal identity` on `150561a7`. The saved world had 51
+catalog belt IDs assigned to the wrong solar system and 104,064 renewal rows for IDs outside the belt catalog. Startup had
+included mining-site deposits with `BeltId = 0` when creating deadlines. SQLite generated identities for those rows, including
+IDs already reserved for real belts. The resident lookup introduced in `9ad486ef` looked up existing deadlines by system
+before inserting by belt ID, so visiting a belt whose row held the wrong system could stop a capsuleer simulation pass.
+
+Startup now matches saved renewal rows and populated deposits against belt identities and locations in the active catalog.
+It removes rows outside the belt catalog and corrects the system of existing belts while preserving their deadlines. The
+resident population path checks the primary key if the system lookup misses. Ordinary field population preserves saved ore
+quantities, and startup still processes overdue catalog belts on their saved schedule.
+
+### Automated validation
+
+`ResourceRenewalTests.ResidentBeltPopulationRepairsSavedSystemWithoutRenewingOreEarly` reproduced the production exception
+on the original code and passed after the repair. The affected selection passed all 73 tests in 46.36 seconds. The
+solution build finished in 11.73 seconds with zero warnings or errors. Both Python policy suites passed nine cases each.
+Formatting passed in an isolated checkout. The primary workspace's formatting run also picked up unrelated cached NuGet
+files under `.artifacts`, so that run reported failures in those files.
+
+```text
+FullyQualifiedName~ResourceRenewalTests|FullyQualifiedName~WorldConfigurationTests|FullyQualifiedName~EconomicLifecycleTests|FullyQualifiedName~TrafficGeometryTests|FullyQualifiedName~TrafficPreparationTests|FullyQualifiedName~WorldInitializationTests
+```
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
 ## PLEX history and multibuy structure discovery (November 8, 2026)
 
 The maintainer reported `Invalid Packet Destination` for `marketProxy.GetPlexOldPriceHistory` when viewing PLEX history, and `structureDirectory.GetMyCharacterStructures` when opening multibuy. Offline inspection of pinned build **3662168** confirms that `MarketQuote.GetPriceHistory` in `eve/client/script/ui/services/marketsvc.pyj` calls both `GetPlexOldPriceHistory()` and `GetPlexNewPriceHistory()` without arguments. Both now use the existing named history models and native CRowset descriptor, selecting PLEX **44992** and dividing actual saved executions into completed UTC days and the current UTC day. Empty history remains empty; testing-market PLEX executions appear through the existing ledger. This does not add PLEX vault services, account purchases or global trading.

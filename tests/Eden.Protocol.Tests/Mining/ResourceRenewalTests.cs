@@ -6,6 +6,7 @@ using Eden.Infrastructure.Diagnostics;
 using Eden.World.Catalog;
 using Eden.World.Mining;
 using Eden.World.Runtime;
+using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -57,6 +58,142 @@ public sealed class ResourceRenewalTests(ITestOutputHelper output)
         AsteroidFieldStore.Populate(world, catalog, SystemId, DateTimeOffset.UtcNow.ToFileTime());
         Assert.Equal(2, metrics.Commands);
         Assert.False(world.ChangeTracker.HasChanges());
+    }
+
+    [Fact]
+    public async Task ResidentBeltPopulationRepairsSavedSystemWithoutRenewingOreEarly()
+    {
+        TestClock clock = new();
+        using TestWorld db = new(clock: clock, liveWorld: true);
+        Prepare(db);
+        long deadline = clock.Now + TimeSpan.FromDays(3).Ticks;
+        long firstRock = AsteroidDefinitions.FirstAsteroidId + (long)FirstBelt * AsteroidDefinitions.IdsPerBelt;
+        using (WorldActionScope setup = new(new(db.Path), new(systems: [SystemId, SystemId + 1])))
+        {
+            setup.World.Add(
+                new SavedBeltRenewal
+                {
+                    BeltId = FirstBelt,
+                    SystemId = SystemId + 1,
+                    NextRenewal = deadline,
+                }
+            );
+            setup.World.Add(
+                new WorldAsteroid
+                {
+                    Id = firstRock,
+                    BeltId = FirstBelt,
+                    SystemId = SystemId,
+                    TypeId = 1230,
+                    Radius = 1,
+                }
+            );
+            setup.World.Add(
+                new WorldAsteroid
+                {
+                    Id = firstRock + 1,
+                    BeltId = FirstBelt,
+                    SystemId = SystemId,
+                    TypeId = 1230,
+                    Quantity = 15,
+                    Radius = 1,
+                }
+            );
+            setup.Commit();
+        }
+
+        var field = db.Services.GetRequiredService<IAsteroidField>();
+        Assert.Equal(firstRock + 1, Assert.Single(field.List(SystemId), rock => rock.AsteroidBeltId == FirstBelt).Id);
+        await LiveWorld.Find(db.Path)!.FlushAsync();
+
+        using WorldDbContext saved = new(db.Path);
+        var renewal = Assert.Single(saved.Set<SavedBeltRenewal>().Where(belt => belt.BeltId == FirstBelt));
+        Assert.Equal(SystemId, renewal.SystemId);
+        Assert.Equal(deadline, renewal.NextRenewal);
+        Assert.Equal(
+            [0L, 15L],
+            saved
+                .Set<WorldAsteroid>()
+                .Where(rock => rock.BeltId == FirstBelt)
+                .OrderBy(rock => rock.Id)
+                .Select(rock => rock.Quantity)
+                .ToArray()
+        );
+    }
+
+    [Fact]
+    public void StartupReconcilesOnlyCatalogBeltsAndPreservesFutureDeadline()
+    {
+        TestClock clock = new();
+        using TestWorld db = new(clock: clock);
+        Prepare(db);
+        long deadline = clock.Now + TimeSpan.FromDays(3).Ticks;
+        const int phantomBelt = 987654;
+        const int populatedBelt = FirstBelt + 1;
+        long beltRock = AsteroidDefinitions.FirstAsteroidId + (long)populatedBelt * AsteroidDefinitions.IdsPerBelt;
+        using (WorldDbContext world = new(db.Path))
+        {
+            world.Add(
+                new SavedBeltRenewal
+                {
+                    BeltId = FirstBelt,
+                    SystemId = SystemId + 1,
+                    NextRenewal = deadline,
+                }
+            );
+            world.Add(
+                new SavedBeltRenewal
+                {
+                    BeltId = phantomBelt,
+                    SystemId = SystemId,
+                    NextRenewal = deadline,
+                }
+            );
+            world.Add(
+                new WorldAsteroid
+                {
+                    Id = beltRock,
+                    BeltId = populatedBelt,
+                    SystemId = SystemId,
+                    TypeId = 1230,
+                    Quantity = 19,
+                    Radius = 1,
+                }
+            );
+            world.Add(
+                new WorldAsteroid
+                {
+                    Id = MiningSiteRules.FirstDepositId,
+                    SystemId = SystemId,
+                    TypeId = 1230,
+                    Quantity = 5,
+                    Radius = 1,
+                }
+            );
+            world.Add(
+                new WorldAsteroid
+                {
+                    Id = MiningSiteRules.FirstDepositId + 1,
+                    SystemId = SystemId + 1,
+                    TypeId = 1230,
+                    Quantity = 6,
+                    Radius = 1,
+                }
+            );
+            world.SaveChanges();
+        }
+
+        WorldInitialization.Initialize(new(db.Path), clock);
+        WorldInitialization.Initialize(new(db.Path), clock);
+
+        using WorldDbContext saved = new(db.Path);
+        var renewals = saved.Set<SavedBeltRenewal>().OrderBy(belt => belt.BeltId).ToArray();
+        Assert.Equal([FirstBelt, populatedBelt], renewals.Select(belt => belt.BeltId).ToArray());
+        Assert.All(renewals, belt => Assert.Equal(SystemId, belt.SystemId));
+        Assert.Equal(deadline, renewals[0].NextRenewal);
+        int renewalHour = saved.Set<SavedEconomicPolicy>().Single().RenewalHourUtc;
+        Assert.Equal(ResourceRenewalRules.Next(clock.Now, renewalHour), renewals[1].NextRenewal);
+        Assert.Equal([19L, 5L, 6L], saved.Set<WorldAsteroid>().OrderBy(rock => rock.Id).Select(rock => rock.Quantity).ToArray());
     }
 
     [Theory]

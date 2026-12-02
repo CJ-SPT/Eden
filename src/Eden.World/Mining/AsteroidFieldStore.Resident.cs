@@ -38,21 +38,28 @@ internal sealed partial class AsteroidFieldStore
             return;
         }
         var renewed = world.RenewedBeltsInSystem(systemId).ToHashSet();
-        renewed.UnionWith(world.Set<SavedBeltRenewal>().Local.Select(b => b.BeltId));
         var populated = world.AsteroidsInSystem(systemId).Select(a => a.BeltId).ToHashSet();
         foreach (var belt in belts)
         {
             if (!renewed.Contains(belt.Id))
             {
-                world.Add(
-                    new SavedBeltRenewal
-                    {
-                        BeltId = belt.Id,
-                        SystemId = systemId,
-                        NextRenewal = nextRenewal ??=
-                            ResourceRenewalRules.Next(now, world.Set<SavedEconomicPolicy>().Single().RenewalHourUtc),
-                    }
-                );
+                // The system index can miss a legacy row carrying the wrong system.
+                if (world.Set<SavedBeltRenewal>().Find(belt.Id) is { } saved)
+                {
+                    saved.SystemId = systemId;
+                }
+                else
+                {
+                    world.Add(
+                        new SavedBeltRenewal
+                        {
+                            BeltId = belt.Id,
+                            SystemId = systemId,
+                            NextRenewal = nextRenewal ??=
+                                ResourceRenewalRules.Next(now, world.Set<SavedEconomicPolicy>().Single().RenewalHourUtc),
+                        }
+                    );
+                }
             }
             // Visiting/reconnecting never replenishes a saved deposit.
             if (populated.Contains(belt.Id))

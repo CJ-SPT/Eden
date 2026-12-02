@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using Eden.Data.Catalog;
 using Eden.Data.World.Characters;
 using Eden.Data.World.Economy;
@@ -94,19 +95,45 @@ internal sealed class EconomicStore(WorldDatabase database) : IEconomicPrices
         }
     }
 
-    internal static void ReconcileBelts(WorldDbContext world, long now)
+    internal static void ReconcileBelts(WorldDbContext world, CatalogDbContext catalog, long now)
     {
-        var policy = Policy(world);
-        var known = world.Set<SavedBeltRenewal>().Select(b => b.BeltId).ToHashSet();
-        var belts = world.Set<WorldAsteroid>().Select(a => new BeltLocation(a.BeltId, a.SystemId)).Distinct().ToArray();
-        foreach (var belt in belts.Where(b => !known.Contains(b.BeltId)))
+        var definitions = catalog.Definitions;
+        var locations = definitions
+            .BeltSystems.SelectMany(system => definitions.BeltAnchors(system))
+            .ToDictionary(belt => belt.Id, belt => belt.SolarSystemId);
+        // Older reconciliation treated site deposits with BeltId zero as belts.
+        // SQLite assigned those deadlines row IDs, including some real belt IDs.
+        string beltIds = JsonSerializer.Serialize(locations.Keys);
+        world.Database.ExecuteSql($"DELETE FROM WorldBeltRenewal WHERE BeltId NOT IN (SELECT value FROM json_each({beltIds}))");
+        var known = world.Set<SavedBeltRenewal>().AsNoTracking().ToDictionary(belt => belt.BeltId);
+        foreach (var renewal in known.Values)
         {
+            int system = locations[renewal.BeltId];
+            if (renewal.SystemId != system)
+            {
+                world.Attach(renewal);
+                renewal.SystemId = system;
+            }
+        }
+        var populated = world
+            .Set<WorldAsteroid>()
+            .Where(asteroid => asteroid.BeltId > 0)
+            .Select(asteroid => new BeltLocation(asteroid.BeltId, asteroid.SystemId))
+            .Distinct()
+            .ToArray();
+        long? nextRenewal = null;
+        foreach (var belt in populated)
+        {
+            if (known.ContainsKey(belt.BeltId) || !locations.TryGetValue(belt.BeltId, out int system) || system != belt.SystemId)
+            {
+                continue;
+            }
             world.Add(
                 new SavedBeltRenewal
                 {
                     BeltId = belt.BeltId,
                     SystemId = belt.SystemId,
-                    NextRenewal = ResourceRenewalRules.Next(now, policy.RenewalHourUtc),
+                    NextRenewal = nextRenewal ??= ResourceRenewalRules.Next(now, Policy(world).RenewalHourUtc),
                 }
             );
         }

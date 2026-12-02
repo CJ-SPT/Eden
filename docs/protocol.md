@@ -937,6 +937,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Science jobs (November 8, 2026)](protocol/industry.md#science-jobs-november-8-2026)
 - [PLEX history and multibuy structure discovery (November 8, 2026)](protocol/industry.md#plex-history-and-multibuy-structure-discovery-november-8-2026)
 - [Renewable belts and economic service charges (November 6, 2026)](protocol/industry.md#renewable-belts-and-economic-service-charges-november-6-2026)
+- [HostCram belt renewal identity repair](protocol/industry.md#hostcram-belt-renewal-identity-repair)
 - [Tech I starter production chain (November 6, 2026)](protocol/industry.md#tech-i-starter-production-chain-november-6-2026)
 - [Personal buy order minimum volume](protocol/industry.md#personal-buy-order-minimum-volume)
 - [Persistent personal market orders (November 6, 2026)](protocol/industry.md#persistent-personal-market-orders-november-6-2026)
