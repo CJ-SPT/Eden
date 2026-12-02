@@ -2341,3 +2341,40 @@ Formatting, line width, new documentation links, and diff checks passed. Validat
 **Live acceptance** — Not performed; agent client testing is disabled.
 
 **Optional maintainer checks** — Open both map filters on a pilot with nonzero standings and an online corporation member.
+
+## Preserving rotation during warp alignment
+
+Starting a warp sends `SetSpeedFraction`, `WarpTo`, and the warp effect. The redundant `SetBallVelocity` in the
+previous sequence forced Destiny to face the hull toward its current velocity and cleared the turn history.
+A peer that is already visible receives the alignment heading and throttle from its current motion state.
+Explicit displacement and missed or restarted histories still receive an absolute correction. Observers receive the authoritative
+warp state when the peer enters warp, so lock eligibility follows the server's warp start.
+
+Build **3662168** sets ship models' `rotationCurve` to their Destiny ball in `SpaceObject._SetupModelAttributes`.
+The original `code.ccp` SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+The native Align menu calls `CmdAlignTo`. Eden's `GotoDirection` and `SetSpeedFraction` response already preserves
+the existing velocity. EVE.js **261108.1** likewise uses course and throttle commands for Align (`subwarpCommands.js`,
+SHA-256 prefix `eb1fbdfc1d5b`) and omits the velocity setter from its ordinary warp sequence (`warpCommands.js`,
+prefix `3d0a7c9976b0`). Carbon's velocity setter snaps the rotation and its ordinary evolution smooths yaw and pitch.
+[Carbon velocity setter](https://github.com/carbonengine/destiny/blob/27ee40b38a563d29054b32f64c3ebc87fabaec1f/src/Ballpark.cpp#L4774-L4809) ·
+[Carbon rotation calculation](https://github.com/carbonengine/destiny/blob/27ee40b38a563d29054b32f64c3ebc87fabaec1f/src/Ball.cpp#L333-L435) ·
+[EVE University warp cycle](https://wiki.eveuniversity.org/Warp_Mechanics#Advanced_Warp_Cycle)
+
+**Automated validation** — Exact-method checks covered `WarpWaitsForActualAlignment`,
+`AlignToDistantGatePublishesHeadingToObserversCanStopAndThenWarp`, and
+`PeerAlignmentStaysOnGridUntilTheServerPublishesWarpEntry`. They exercised Align while moving away from the target,
+warp timing for aligned and reversing ships, and observer alignment both with continuous motion and after displacement.
+
+The solution built with zero warnings or errors. The focused filter passed **196 tests** in **84 seconds**.
+Both Python policy suites passed **9 checks** each. Style, CSharpier, line-width and diff checks passed.
+CSharpier used a temporary exclusion for the ignored `.artifacts` cache after the default check found
+unformatted NuGet package XML there. The final sequence took **133 seconds**.
+
+```text
+FullyQualifiedName~.FlightSessionTests.|FullyQualifiedName~.GateActivityProtocolTests.|FullyQualifiedName~.AutoNavigationTests.|FullyQualifiedName~.WarpCapacitorTests.|FullyQualifiedName~.CapsuleerTrafficNavigationTests.|FullyQualifiedName~.ShipCollisionTests.|FullyQualifiedName~.TackleTests.|FullyQualifiedName~.BookmarkServiceTests.
+```
+
+**Live acceptance** — Not performed; agent client testing is disabled.
+
+**Optional maintainer checks** — While flying away from a gate, use Align To, then repeat with Warp To.
+Observe hull rotation in both cases and from a second pilot's view during the warp approach.

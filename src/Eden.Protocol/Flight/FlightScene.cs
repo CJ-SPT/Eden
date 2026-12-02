@@ -910,8 +910,8 @@ internal sealed class FlightScene(
         long id = ship.Pilot.ShipId;
         if (ship.AlignTo is { } end)
         {
+            // Destiny keeps the existing motion and turn history when it starts alignment.
             Send(new DestinyCommand.SetSpeedFraction(id, 1d));
-            Send(new DestinyCommand.SetBallVelocity(id, ship.Velocity.X, ship.Velocity.Y, ship.Velocity.Z));
             Send(new DestinyCommand.WarpTo(id, end.X, end.Y, end.Z, 0d, ship.WarpFactor));
             return;
         }
@@ -1200,7 +1200,14 @@ internal sealed class FlightScene(
             long latest = orders.Sequence;
             bool missing = orders.MissingOrders(after) || ship.Stamp - previous.Stamp > SharedSpace.MovementHistoryTicks;
             bool changedWarp = ship.Warp != previous.Warp;
-            bool refreshCourse = missing || orders.Restarted(after) || changedWarp || ship.AlignTo != previous.AlignTo;
+            bool changedAlignment = ship.AlignTo != previous.AlignTo;
+            bool reconcileMotion =
+                missing
+                || orders.Restarted(after)
+                || changedWarp
+                || changedAlignment
+                    && orders.Orders.Any(order => order.Sequence > after && order.Update.Command is DestinyCommand.SetBallPosition);
+            bool refreshCourse = reconcileMotion || changedAlignment;
             if (refreshCourse && ship.Warp is not null)
             {
                 // Native AddBalls resynchronizes the existing ball with the authoritative warp stamp.
@@ -1208,7 +1215,10 @@ internal sealed class FlightScene(
             }
             else if (refreshCourse)
             {
-                CorrectPosition(ship.Pilot.ShipId, ship.Pilot.Position!, ship.Velocity, ship.Stamp);
+                if (reconcileMotion)
+                {
+                    CorrectPosition(ship.Pilot.ShipId, ship.Pilot.Position!, ship.Velocity, ship.Stamp);
+                }
                 ApplyCourse(context, ship.ForObserver());
             }
             if (!missing && after < latest)

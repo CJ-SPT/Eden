@@ -149,8 +149,8 @@ public sealed class FlightSessionTests
         pilot.Updates.Clear();
         Assert.Null(pilot.CallWire("beyonce", "CmdWarpToStuff", toGate, new() { ["minRange"] = 10_000L }));
         var commands = pilot.WireUpdates().Cast<object?[]>().Select(tick => (object?[])tick[1]!).ToArray();
-        Assert.Equal(new[] { "SetSpeedFraction", "SetBallVelocity", "WarpTo", "OnSpecialFX" }, commands.Select(call => call[0]));
-        Assert.Equal(3000, ((object?[])commands[2][1]!)[5]);
+        Assert.Equal(new[] { "SetSpeedFraction", "WarpTo", "OnSpecialFX" }, commands.Select(call => call[0]));
+        Assert.Equal(3000, ((object?[])commands[1][1]!)[5]);
         int initialUpdates = pilot.WireUpdates().Count;
         Assert.Null(pilot.CallWire("beyonce", "CmdWarpToStuff", toGate, new() { ["minRange"] = 10_000L }));
         Assert.Equal(initialUpdates, pilot.WireUpdates().Count);
@@ -281,7 +281,16 @@ public sealed class FlightSessionTests
         session.Snapshot();
         session.CallWire("beyonce", "CmdGotoDirection", [(double)heading, 0d, 0d]);
         clock.Seconds = 60;
+        session.Checkpoint();
+        var velocity = session.Velocity;
+        Assert.True(heading * velocity.X > 0);
+        session.Updates.Clear();
         session.CallWire("beyonce", "CmdWarpToStuff", ["item", 1L]);
+        Assert.Equal(velocity, session.Velocity);
+        Assert.DoesNotContain(
+            session.Updates,
+            update => update.Command is DestinyCommand.SetBallPosition or DestinyCommand.SetBallVelocity
+        );
         session.Updates.Clear();
         clock.Seconds += expectedTicks - 1;
         session.Checkpoint();

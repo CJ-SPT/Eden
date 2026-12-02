@@ -87,12 +87,18 @@ public sealed class AutoNavigationTests
         using Fixture fixture = new(clearStation: true);
         var flight = fixture.Context.Flight;
         var gate = fixture.Db.Objects.Single(body => body.DestinationGateId.HasValue);
-        var start = flight.Pilot.Position!;
         Assert.IsType<PilotCallResult.UnsupportedCall>(fixture.Call("CmdAlignTo", [], new() { ["dstID"] = flight.Pilot.ShipId }));
         Assert.IsType<PilotCallResult.UnsupportedCall>(fixture.Call("CmdAlignTo", [], new() { ["dstID"] = long.MaxValue }));
+        var away = (flight.Pilot.Position! - gate.Position).Unit;
+        Assert.Null(fixture.Reply("CmdGotoDirection", [away.X, away.Y, away.Z]));
         Assert.Null(fixture.Reply("CmdSetSpeedFraction", [0.25]));
+        fixture.Advance(5);
+        var start = flight.Pilot.Position!;
+        var velocity = flight.Velocity;
+        Assert.True(velocity.Dot(away) > 0);
         flight.Updates.Clear();
         Assert.Null(fixture.Reply("CmdAlignTo", [], new() { ["dstID"] = gate.Id, ["bookmarkID"] = null }));
+        Assert.Equal(velocity, flight.Velocity);
         Assert.Collection(
             flight.Updates,
             update => Assert.IsType<DestinyCommand.GotoDirection>(update.Command),
