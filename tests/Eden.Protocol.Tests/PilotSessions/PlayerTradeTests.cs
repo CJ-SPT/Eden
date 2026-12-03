@@ -306,7 +306,8 @@ public sealed partial class PlayerTradeTests
         int quantity = 20,
         long location = Station,
         long owner = Pilot,
-        InventoryFlag flag = InventoryFlag.Hangar
+        InventoryFlag flag = InventoryFlag.Hangar,
+        bool singleton = false
     )
     {
         using var action = LiveWorld.Find(world.Path)!.Economy.Begin(new(pilots: [owner]));
@@ -320,6 +321,7 @@ public sealed partial class PlayerTradeTests
                 LocationId = location,
                 FlagId = (int)flag,
                 Quantity = quantity,
+                Singleton = singleton,
             }
         );
         action.Commit();

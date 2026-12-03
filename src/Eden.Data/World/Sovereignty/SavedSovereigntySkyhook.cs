@@ -11,4 +11,5 @@ public sealed class SavedSovereigntySkyhook
     public long UpdatedAt { get; set; }
     public long Secured { get; set; }
     public long Surplus { get; set; }
+    public long? CollectionAccessGroupId { get; set; }
 }

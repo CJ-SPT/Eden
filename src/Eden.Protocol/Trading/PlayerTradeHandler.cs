@@ -116,6 +116,25 @@ internal sealed class PlayerTradeHandler(SharedPlayerTrades trades, IPlayerTrade
         {
             return trades.Add(this, id, store, ReadMove(method, args, keywords));
         }
+        if (method is "GetCapacity" or "StackAll")
+        {
+            if (
+                keywords?.Keys.Any(key => key != "flag") == true
+                || args.Length > 1
+                || args.Length == 1 && keywords is { Count: > 0 }
+                || (args.Length == 1 ? args[0] : keywords?.GetValueOrDefault("flag"))
+                    is not (null or (long)InventoryFlag.None or (long)InventoryFlag.Hangar)
+            )
+            {
+                throw new InvalidDataException("Choose the trade inventory compartment.");
+            }
+            if (method == "GetCapacity")
+            {
+                return trades.Capacity(this, id);
+            }
+            trades.StackAll(this, id);
+            return PilotCallResult.None;
+        }
         if (keywords is { Count: > 0 })
         {
             throw new InvalidDataException("Invalid trade arguments.");

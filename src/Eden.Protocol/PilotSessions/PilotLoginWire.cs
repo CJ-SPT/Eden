@@ -47,7 +47,8 @@ internal sealed record LoginProof(byte[] ResponseHash)
     public static LoginProof Read(object? value) => new(BlueRead.Bytes(BlueRead.Tuple(value, 3)[0]));
 }
 
-internal sealed record LoginChallenge(byte[] Challenge, SignedSettings Expression, byte[] ResponseHash) : BlueModel
+internal sealed record LoginChallenge(byte[] Challenge, SignedSettings Expression, byte[] ResponseHash, bool PlayerBounties = false)
+    : BlueModel
 {
     public override object ToBlue() =>
         new object?[]
@@ -66,18 +67,16 @@ internal sealed record LoginChallenge(byte[] Challenge, SignedSettings Expressio
                 ["cluster_usercount"] = 1,
                 ["proxy_nodeid"] = PilotLogin.NodeId,
                 ["user_logonqueueposition"] = 0,
-                ["config_vals"] = ClientGlobalConfiguration.Current,
+                ["config_vals"] = new ClientGlobalConfiguration(PlayerBounties),
             },
         };
 }
 
-internal sealed record ClientGlobalConfiguration : BlueModel
+internal sealed record ClientGlobalConfiguration(bool PlayerBounties = false) : BlueModel
 {
-    internal static ClientGlobalConfiguration Current { get; } = new();
-
     // Build 3662168 defaults this flag off. Publish Eden's host policy during login so
     // both the Bounty Office window and the old bounty actions honor the suspension.
-    public override object ToBlue() => new Dictionary<string, object?> { ["hide_player_bounties"] = 1 };
+    public override object ToBlue() => new Dictionary<string, object?> { ["hide_player_bounties"] = PlayerBounties ? 0 : 1 };
 }
 
 internal sealed record ServerVersionAndBuild : BlueModel

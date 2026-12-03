@@ -85,7 +85,8 @@ internal static class SovereigntyResourceSchema
                     OnlineAt INTEGER NOT NULL,
                     UpdatedAt INTEGER NOT NULL,
                     Secured INTEGER NOT NULL,
-                    Surplus INTEGER NOT NULL);
+                    Surplus INTEGER NOT NULL,
+                    CollectionAccessGroupId INTEGER);
                 CREATE INDEX IF NOT EXISTS IX_WorldSovereigntySkyhook_SystemId ON WorldSovereigntySkyhook(SystemId);
                 CREATE INDEX IF NOT EXISTS IX_WorldSovereigntySkyhook_PlanetId ON WorldSovereigntySkyhook(PlanetId);
                 CREATE TABLE IF NOT EXISTS WorldSovereigntyMiningLink(
@@ -95,10 +96,15 @@ internal static class SovereigntyResourceSchema
                 CREATE INDEX IF NOT EXISTS IX_WorldSovereigntyMiningLink_HubId ON WorldSovereigntyMiningLink(HubId);
             """
         );
-        var columns = world.Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('WorldSovereigntyResourceHub')");
-        if (!columns.AsEnumerable().Contains(nameof(SavedSovereigntyResourceHub.FuelAccessGroupId)))
+        var hubs = world.Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('WorldSovereigntyResourceHub')");
+        if (!hubs.AsEnumerable().Contains(nameof(SavedSovereigntyResourceHub.FuelAccessGroupId)))
         {
             world.Database.ExecuteSqlRaw("ALTER TABLE WorldSovereigntyResourceHub ADD COLUMN FuelAccessGroupId INTEGER");
+        }
+        var hooks = world.Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('WorldSovereigntySkyhook')");
+        if (!hooks.AsEnumerable().Contains(nameof(SavedSovereigntySkyhook.CollectionAccessGroupId)))
+        {
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldSovereigntySkyhook ADD COLUMN CollectionAccessGroupId INTEGER");
         }
     }
 }

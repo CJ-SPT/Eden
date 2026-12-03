@@ -46,7 +46,8 @@ internal static class ServerServices
         bool simulationObjects = true,
         bool loadConfiguration = true,
         SeasonalLoginSchedule? seasonalLogin = null,
-        WarpathSchedule? warpath = null
+        WarpathSchedule? warpath = null,
+        Eden.Gameplay.Combat.PlayerBountyOptions? playerBounties = null
     )
     {
         if (loadConfiguration)
@@ -60,6 +61,8 @@ internal static class ServerServices
             seasonalLogin ?? SeasonalLoginSchedule.Read(Environment.GetEnvironmentVariable("EDEN_BONUS_SKILL_POINT_WEEKEND_START"))
         );
         services.AddSingleton(warpath ?? WarpathSchedule.Read(Environment.GetEnvironmentVariable("EDEN_WARPATH_START")));
+        var bounties = playerBounties ?? new(Environment.GetEnvironmentVariable("EDEN_HISTORICAL_PLAYER_BOUNTIES") == "1");
+        services.AddSingleton(bounties with { Enabled = liveWorld && bounties.Enabled });
         services.AddSingleton(_ => CatalogProvider.Open(database.CatalogPath));
         services.AddSingleton(
             new SessionDiagnostics(ServerLog.Console.Information, ServerLog.Console.Warning, ServerLog.Console.Trace)
@@ -84,7 +87,8 @@ internal static class ServerServices
                     bountyPayoutEvents: provider.GetRequiredService<Eden.Gameplay.Combat.IBountyPayoutEvents>(),
                     jumpCloneLossEvents: provider.GetRequiredService<Eden.Gameplay.Characters.IJumpCloneLossEvents>(),
                     homeStationMoveEvents: provider.GetRequiredService<Eden.Gameplay.Characters.IHomeStationMoveEvents>(),
-                    combatPresence: provider.GetRequiredService<Eden.Gameplay.Combat.IPilotCombatPresence>()
+                    combatPresence: provider.GetRequiredService<Eden.Gameplay.Combat.IPilotCombatPresence>(),
+                    playerBounties: bounties.Enabled
                 )
             );
         }

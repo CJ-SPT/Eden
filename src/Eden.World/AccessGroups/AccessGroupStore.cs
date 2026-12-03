@@ -182,6 +182,12 @@ internal sealed class AccessGroupStore(WorldDatabase database, TimeProvider cloc
             {
                 hub.FuelAccessGroupId = null;
             }
+            foreach (
+                var hook in world.Filter<Eden.Data.World.Sovereignty.SavedSovereigntySkyhook>(h => h.CollectionAccessGroupId == groupId)
+            )
+            {
+                hook.CollectionAccessGroupId = null;
+            }
             Eden.World.Corporations.FreelanceProjectStore.AccessListDeleted(world, groupId, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
             world.Remove(group);
             return true;

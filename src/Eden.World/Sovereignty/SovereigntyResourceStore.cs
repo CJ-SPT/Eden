@@ -89,16 +89,7 @@ internal sealed partial class SovereigntyResourceStore(WorldDatabase database, T
         using var action = Live.Economy.Begin(new(pilots: [pilotId], systems: [systemId]));
         var claim = RequireSystemClaim(action, systemId);
         RequireClaimAccess(action, pilotId, claim, manage: true);
-        if (
-            groupId is long group
-            && (
-                action.Set<SavedAccessGroup>().Find(group) is null
-                || !AccessGroupRules.CanManage(AccessGroupStore.Role(action, pilotId, group))
-            )
-        )
-        {
-            throw new UnauthorizedAccessException("Choose a fuel access group you can manage.");
-        }
+        RequireManagedAccessGroup(action, pilotId, groupId);
         if (action.Set<SavedSovereigntyResourceHub>().Find(claim.HubId) is not { } hub)
         {
             using CatalogDbContext catalog = new(database.CatalogPath);
@@ -117,6 +108,20 @@ internal sealed partial class SovereigntyResourceStore(WorldDatabase database, T
         hub.FuelAccessGroupId = groupId;
         action.Commit();
         return groupId;
+    }
+
+    private static void RequireManagedAccessGroup(WorldAction world, long pilotId, long? groupId)
+    {
+        if (
+            groupId is long group
+            && (
+                world.Set<SavedAccessGroup>().Find(group) is null
+                || !AccessGroupRules.CanManage(AccessGroupStore.Role(world, pilotId, group))
+            )
+        )
+        {
+            throw new UnauthorizedAccessException("Choose an access group you can manage.");
+        }
     }
 
     public bool CanDepositFuel(long pilotId, int systemId) =>
@@ -197,17 +202,20 @@ internal sealed partial class SovereigntyResourceStore(WorldDatabase database, T
             OwningAlliance(world, pilot, claim) && CanManage(world, pilot, claim)
             || world.Set<SavedSovereigntyResourceHub>().Find(claim.HubId)?.FuelAccessGroupId is long groupId
                 && world.Set<SavedAlliance>().Find(claim.AllianceId) is { ClosedAt: null }
-                && AccessGroupRules.GrantsAccess(
-                    AccessGroupStore
-                        .Match(
-                            world,
-                            groupId,
-                            pilotId,
-                            pilot.CorporationId,
-                            world.Set<SavedAllianceMember>().Find(pilot.CorporationId)?.AllianceId
-                        )
-                        .Role
+                && HasAccessGroup(world, pilot, groupId)
+        );
+
+    private static bool HasAccessGroup(WorldAction world, Pilot pilot, long groupId) =>
+        AccessGroupRules.GrantsAccess(
+            AccessGroupStore
+                .Match(
+                    world,
+                    groupId,
+                    pilot.Id,
+                    pilot.CorporationId,
+                    world.Set<SavedAllianceMember>().Find(pilot.CorporationId)?.AllianceId
                 )
+                .Role
         );
 
     private static void InRange(WorldAction world, CatalogDbContext catalog, long pilotId, SavedStructure structure)

@@ -7,7 +7,7 @@ using Eden.Protocol.Serialization;
 namespace Eden.Protocol.Combat;
 
 [Injectable]
-internal sealed class KillRightHandler(IPilotKillRights rights) : ISelectedPilotCallHandler
+internal sealed class KillRightHandler(IPilotKillRights rights, IPlayerBounties? bounties = null) : ISelectedPilotCallHandler
 {
     public PilotCallResult Call(
         PilotCallContext context,
@@ -26,10 +26,10 @@ internal sealed class KillRightHandler(IPilotKillRights rights) : ISelectedPilot
         {
             return (service, method) switch
             {
-                ("bountyProxy", "GetBounties") when args is [HashSet<long> owners] => ZeroBounties(owners),
+                ("bountyProxy", "GetBounties") when args is [HashSet<long> owners] && keywords is null or { Count: 0 } => Bounties(owners),
                 ("bountyProxy", "GetBountiesAndKillRights")
                     when args is [HashSet<long> owners, List<object?> ids] && keywords is null or { Count: 0 } =>
-                    new BountiesAndKillRightsReply(ZeroBounties(owners), Replies(rights.Available(pilot, BlueRead.PositiveIds(ids)))),
+                    new BountiesAndKillRightsReply(Bounties(owners), Replies(rights.Available(pilot, BlueRead.PositiveIds(ids)))),
                 ("bountyProxy", "GetMyKillRights") when args.Length == 0 && keywords is null or { Count: 0 } => Replies(rights.Mine(pilot)),
                 ("bountyProxy", "GetKillRightsOnCharacters") when args is [List<object?> ids] && keywords is null or { Count: 0 } =>
                     Replies(rights.Available(pilot, BlueRead.PositiveIds(ids))),
@@ -50,6 +50,7 @@ internal sealed class KillRightHandler(IPilotKillRights rights) : ISelectedPilot
                     "bountyProxy",
                     "GetMyKillRights"
                         or "GetKillRightsOnCharacters"
+                        or "GetBounties"
                         or "GetBountiesAndKillRights"
                         or "SellKillRight"
                         or "CancelSellKillRight"
@@ -118,8 +119,13 @@ internal sealed class KillRightHandler(IPilotKillRights rights) : ISelectedPilot
     private static BlueList<KillRightReply> Replies(IEnumerable<KillRight> rows) =>
         new(rows.Select(row => new KillRightReply(row)).ToArray());
 
-    private static BlueList<BountyReply> ZeroBounties(HashSet<long> owners) =>
-        new(owners.Order().Select(id => new BountyReply(id)).ToArray());
+    private BlueList<BountyReply> Bounties(HashSet<long> owners)
+    {
+        var rows =
+            bounties?.Read(owners)
+            ?? owners.Order().Select(id => new PlayerBountyPool(new(id, PlayerBountyOwnerKind.Character), 0)).ToArray();
+        return new(rows.Select(row => new BountyReply(row)).ToArray());
+    }
 }
 
 internal sealed record KillRightReply(KillRight Right) : BlueModel
@@ -144,14 +150,9 @@ internal sealed record BountiesAndKillRightsReply(BlueList<BountyReply> Bounties
     public override object ToBlue() => new object?[] { Bounties.ToBlue(), Rights.ToBlue() };
 }
 
-internal sealed record BountyReply(long TargetId) : BlueModel
+internal sealed record BountyReply(PlayerBountyPool Pool) : BlueModel
 {
-    public override object ToBlue() =>
-        new object?[]
-        {
-            TargetId,
-            new BlueInstance("utillib.KeyVal", new Dictionary<string, object?> { ["targetID"] = TargetId, ["bounty"] = 0d }),
-        };
+    public override object ToBlue() => new object?[] { Pool.Owner.Id, new PlayerBountyPoolReply(Pool) };
 }
 
 internal sealed record KillRightActivated() : PilotNotification("OnKillRightActivated")

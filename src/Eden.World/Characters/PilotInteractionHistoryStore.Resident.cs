@@ -140,6 +140,7 @@ internal sealed partial class PilotInteractionHistoryStore
         if (catalog is not null && shareWithAttackers && victim.CharacterId == pilotId)
         {
             ProjectContributions.RecordShipLoss(world, catalog, report);
+            PlayerBountyStore.Settle(world, catalog, report with { Id = saved.Id });
         }
         if (catalog is not null && CorporationWarStore.WarForLoss(world, catalog, report) is { } war)
         {

@@ -102,9 +102,7 @@ internal sealed class CorporationWarReportStore(WorldDatabase database) : ICorpo
         {
             return;
         }
-        var reference = MarketValuations.ReferencePrices(catalog);
-        decimal hullValue = Price(hullId);
-        var items = Value(report.Items);
+        var value = LossValue(world, catalog, report);
         world.Add(
             new SavedCorporationWarKill
             {
@@ -115,11 +113,19 @@ internal sealed class CorporationWarReportStore(WorldDatabase database) : ICorpo
                 GroupId = hull.GroupId,
                 Group = WarReportRules.Group((InventoryCategory)hull.CategoryId, hull.GroupId),
                 Time = report.Time,
-                IskLost = hullValue + items.Lost,
-                IskDestroyed = hullValue + items.Destroyed,
+                IskLost = value.Lost,
+                IskDestroyed = value.Destroyed,
                 Report = JsonSerializer.Serialize(report),
             }
         );
+    }
+
+    internal static (decimal Lost, decimal Destroyed) LossValue(WorldAction world, CatalogDbContext catalog, ShipCombatReport report)
+    {
+        var reference = MarketValuations.ReferencePrices(catalog);
+        decimal hullValue = report.Victim.ShipTypeId is int hullId ? Price(hullId) : 0;
+        var items = Value(report.Items);
+        return (hullValue + items.Lost, hullValue + items.Destroyed);
 
         decimal Price(int type) =>
             EconomicStore.AdjustedPrice(world, type) is > 0 and var adjusted ? adjusted

@@ -15,7 +15,8 @@ internal sealed record EconomySovereigntySkyhook(
     long OnlineAt,
     long UpdatedAt,
     long Secured,
-    long Surplus
+    long Surplus,
+    long? CollectionAccessGroupId
 );
 
 internal sealed partial class ResidentEconomy
@@ -35,7 +36,8 @@ internal sealed partial class ResidentEconomy
                         row.OnlineAt,
                         row.UpdatedAt,
                         row.Secured,
-                        row.Surplus
+                        row.Surplus,
+                        row.CollectionAccessGroupId
                     ),
                 state => new SavedSovereigntySkyhook
                 {
@@ -48,9 +50,10 @@ internal sealed partial class ResidentEconomy
                     UpdatedAt = state.UpdatedAt,
                     Secured = state.Secured,
                     Surplus = state.Surplus,
+                    CollectionAccessGroupId = state.CollectionAccessGroupId,
                 },
                 ProjectSovereigntySkyhook,
-                "Id,SystemId,PlanetId,CorporationId,Active,OnlineAt,UpdatedAt,Secured,Surplus",
+                "Id,SystemId,PlanetId,CorporationId,Active,OnlineAt,UpdatedAt,Secured,Surplus,CollectionAccessGroupId",
                 reader =>
                     new(
                         reader.GetInt64(1),
@@ -61,7 +64,8 @@ internal sealed partial class ResidentEconomy
                         reader.GetInt64(6),
                         reader.GetInt64(7),
                         reader.GetInt64(8),
-                        reader.GetInt64(9)
+                        reader.GetInt64(9),
+                        reader.IsDBNull(10) ? null : reader.GetInt64(10)
                     ),
                 state => new(state.Id),
                 indexes: [new("SystemId", row => row.SystemId), new("PlanetId", row => row.PlanetId)],
@@ -78,7 +82,9 @@ internal sealed partial class ResidentEconomy
             string rows = JsonSerializer.Serialize(batch.Where(change => change.Value is not null).Select(change => change.Value));
             world.Database.ExecuteSql(
                 $"""
-                INSERT INTO WorldSovereigntySkyhook(Id,SystemId,PlanetId,CorporationId,Active,OnlineAt,UpdatedAt,Secured,Surplus)
+                INSERT INTO WorldSovereigntySkyhook(
+                    Id,SystemId,PlanetId,CorporationId,Active,OnlineAt,UpdatedAt,Secured,Surplus,CollectionAccessGroupId
+                )
                 SELECT
                     json_extract(value,'$.Id'),
                     json_extract(value,'$.SystemId'),
@@ -88,7 +94,8 @@ internal sealed partial class ResidentEconomy
                     json_extract(value,'$.OnlineAt'),
                     json_extract(value,'$.UpdatedAt'),
                     json_extract(value,'$.Secured'),
-                    json_extract(value,'$.Surplus')
+                    json_extract(value,'$.Surplus'),
+                    json_extract(value,'$.CollectionAccessGroupId')
                 FROM json_each({rows}) WHERE 1
                 ON CONFLICT(Id) DO UPDATE SET
                     SystemId=excluded.SystemId,
@@ -98,7 +105,8 @@ internal sealed partial class ResidentEconomy
                     OnlineAt=excluded.OnlineAt,
                     UpdatedAt=excluded.UpdatedAt,
                     Secured=excluded.Secured,
-                    Surplus=excluded.Surplus
+                    Surplus=excluded.Surplus,
+                    CollectionAccessGroupId=excluded.CollectionAccessGroupId
                 """
             );
         }

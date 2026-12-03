@@ -1608,3 +1608,26 @@ index link and local source evidence target resolved.
 
 **Optional maintainer checks.** Drag two matching packaged stacks onto one offer row in a station trade. Check that both
 clients show the combined quantity, both acceptances clear, and the recipient receives one stack after acceptance.
+
+### Capacity and stack all in direct trades
+
+The bound trade inventory reports the volume of both staged offers using the native `capacity` and `used` fields.
+Its capacity uses the pinned client's unlimited docked inventory value. The trade's backing-asset count still limits
+how much can be staged. Participants see the same capacity snapshot.
+
+`StackAll` consolidates compatible packaged rows on the caller's side. It retains the earliest offer row, preserves
+every backing inventory source, and removes the folded rows from both clients' trade views. Vault PLEX rows can
+consolidate into one vault offer. A changed offer clears both acceptances, while repeat calls on an already consolidated
+offer preserve its acceptance. Item and vault balances transfer only after both participants accept the current manifest.
+
+Build **3662168** `invControllers.pyj` shows `PlayerTrade._GetInvCacheContainer` returning the bound trade session.
+The inherited `GetCapacity` and `StackAll` pass the optional inventory flag. `invCache.pyj` (`0a8e0dc64921`)
+supplies the unlimited docked capacity value. The trade window's view-only and capacity flags hide these inherited
+actions in the ordinary UI. EVE.js **261130.2** `invBrokerService.js` supplies the comparable bound-inventory
+arguments. [EVE University direct trades](https://wiki.eveuniversity.org/Alternate_characters#Transferring_goods_between_characters)
+
+**Automated validation.** All 10 `PlayerTradeTests` cases passed in 47.56 seconds after an 80.20-second build with
+zero warnings or errors. `NativeTradeCapacityAndStackAllPreserveBothSidesAndOriginalInventorySources` verifies the
+capacity reply, assembled volume, participant boundaries, stale manifests, and settlement of previously merged
+source stacks. `NativeTradeStackAllConsolidatesVaultOffersBeforeConsent` verifies staged vault balances and final
+settlement. The route classifier passed all 21 cases and recognizes both trade methods as ordinary handler candidates.

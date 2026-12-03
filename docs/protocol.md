@@ -479,6 +479,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Combat and NPC populations
 
+- [Historical player bounties](protocol/combat.md#historical-player-bounties)
 - [Integrated Drifter weapons](protocol/combat.md#integrated-drifter-weapons)
 - [Native duel challenges](protocol/combat.md#native-duel-challenges)
 - [CONCORD squad reuse and pulling](protocol/combat.md#concord-squad-reuse-and-pulling)
@@ -558,6 +559,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 - [Hosted inspection, scanning and cosmetics routes](protocol/compatibility.md#hosted-inspection-scanning-and-cosmetics-routes)
 - [Hosted challenge, encounter and administration routes](protocol/compatibility.md#hosted-challenge-encounter-and-administration-routes)
+- [Hosted player bounties, trade, fitting and Skyhook cleanup](protocol/compatibility.md#hosted-player-bounties-trade-fitting-and-skyhook-cleanup)
 - [Hosted catalog, reward and staff routes](protocol/compatibility.md#hosted-catalog-reward-and-staff-routes)
 - [Native client diagnostics](protocol/compatibility.md#native-client-diagnostics)
 - [Cluster, character and station route ownership](protocol/compatibility.md#cluster-character-and-station-route-ownership)
@@ -713,6 +715,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 ### Fitting and module families
 
 - [Attribute Inspector item binding](protocol/fitting.md#attribute-inspector-item-binding)
+- [Attribute Inspector fitting graph](protocol/fitting.md#attribute-inspector-fitting-graph)
 - [Published hull completion](protocol/fitting.md#published-hull-completion)
 - [Module consumer coverage](protocol/fitting.md#module-consumer-coverage)
 - [Published module eligibility](protocol/fitting.md#published-module-eligibility)
@@ -861,6 +864,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Inventory and ship ownership
 
+- [Capacity and Stack All in direct trades](protocol/inventory.md#capacity-and-stack-all-in-direct-trades)
 - [Anchoring secure cargo containers](protocol/inventory.md#anchoring-secure-cargo-containers)
 - [Launching reusable cargo containers from a ship](protocol/inventory.md#launching-reusable-cargo-containers-from-a-ship)
 - [Releasing reusable cargo containers from space loot](protocol/inventory.md#releasing-reusable-cargo-containers-from-space-loot)
@@ -1341,6 +1345,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Sovereignty resources and upgrades, November 16, 2026](protocol/sovereignty.md#sovereignty-resources-and-upgrades--november-16-2026)
 - [Sovereignty Hub fuel access group lookup](protocol/sovereignty.md#sovereignty-hub-fuel-access-group-lookup)
 - [Sovereignty Hub fuel access group assignment](protocol/sovereignty.md#sovereignty-hub-fuel-access-group-assignment)
+- [Skyhook cleanup after a Sovereignty Hub claim](protocol/sovereignty.md#skyhook-cleanup-after-a-sovereignty-hub-claim)
 
 ### Startup and authentication
 

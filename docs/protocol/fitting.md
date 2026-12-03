@@ -46,6 +46,44 @@ roles, foreign bindings and items, nested priming, the native inventory descript
 
 **Optional maintainer checks.** None.
 
+## Attribute Inspector fitting graph
+
+Build **3662168** uses `dogmaIM.FullyDescribeAttribute(itemID, attributeID, reason)` to request a native list of
+text lines. The Attribute Inspector extracts the current value at index 2, the original type value at index 3,
+and the modifier graph from index 4 onward. Its adjacent `QueryAttributeValue(itemID, attributeID)` and
+`QueryAllAttributesForItem(itemID)` calls read the same fitted attributes as a number and a numeric-keyed map.
+
+Eden uses the selected ship's resident fitting state for Game Master Low and World Mod. The requests accept the
+active hull, its fitted modules, or a loaded charge as `(shipID, flagID, typeID)`. The reply includes the pinned
+type value and the value from the ordinary fitting projection, including the rules applied after graph evaluation.
+The graph records incoming and outgoing operator dependencies, their operands, and stacking exemptions. Read-only
+inspection builds a transient graph without retaining it in the shared fitting cache. Separate charged resources,
+motion, and combat-cycle state use their existing readers. [EVE University fitting modifiers](https://wiki.eveuniversity.org/Stacking_penalties)
+
+`StateManager.LogAttributeViaStateManager` calls the remote method at offset 151. The pinned
+`BaseDogmaLocation` defines the report layout and walks incoming and outgoing dependencies. The stock
+inspector uses the role-gated item binding above to resolve physical items before it displays their values.
+EVE.js `261130.2` corroborates the description and value replies. Eden supplies the real fitting graph for the
+modifier section. The build 3662168 archive has SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+
+| Evidence file | SHA-256 |
+| --- | --- |
+| `eve/common/script/dogma/baseDogmaLocation.pyj` | `7e54ec0fc40645b1c8b04a05c038f76cfe279dd9d56a6a0c2f9e6f4bf83867b4` |
+| `eve/devtools/script/svc_dgmattr.pyj` | `b37d3b738e5702f493f0f9cda32fa200c6341e101be514bdd125752d17771e30` |
+| `eve/client/script/environment/godma.pyj` | `c07388de69e9a1c62b41681daf6c39940c92bcc54a6d22db8e9949147dfa0065` |
+| EVE.js `server/src/services/dogma/dogmaService/itemInfo.js` | `0409d7acf5f9a301472105d499e31b9917bd02afda77b508aed560eaa622fd9e` |
+
+**Automated validation.** The exact `NativeInspectorReportsTheCurrentOwnedFittingGraph` filter and the
+`Eden.Protocol.Tests.Persistence.DogmaGraphTests` class passed all 10 cases on `371ea5f6` plus the inspection
+changes. `tools/Test-Feature.ps1` built in 33.01 seconds with zero warnings or errors and ran in 22.02 seconds.
+The route case covers account permissions, rejecting a foreign hull, the native description slots, real incoming
+and outgoing edges, the fitted value after skill adjustments, and the change after taking the extender offline.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.
+
 ## Neutralizers and NPC local repair
 
 Paid ship neutralizer pulses lower a separate entity capacitor level in the same transaction as the actual GJ drain and

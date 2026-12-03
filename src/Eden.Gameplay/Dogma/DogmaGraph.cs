@@ -242,4 +242,62 @@ public sealed class DogmaGraph
         }
         return values;
     }
+
+    public DogmaAttributeGraph Describe(long itemId, DogmaAttributeId attribute)
+    {
+        DogmaValue.Attribute root = new(itemId, attribute);
+        var outgoing = _incoming
+            .Values.SelectMany(groups => groups.SelectMany(group => group))
+            .SelectMany(modifier => DogmaValue.References(modifier.Source).Distinct().Select(source => (source, modifier)))
+            .ToLookup(pair => pair.source, pair => pair.modifier);
+        return new(DescribeValue(root), DescribeModifiers(root, incoming: true), DescribeModifiers(root, incoming: false));
+
+        DogmaGraphModifier[] DescribeModifiers(DogmaValue.Attribute start, bool incoming)
+        {
+            List<DogmaGraphModifier> result = [];
+            HashSet<DogmaValue.Attribute> visited = [start];
+            Queue<(DogmaValue.Attribute Address, int Depth)> queue = new();
+            queue.Enqueue((start, 1));
+            while (queue.TryDequeue(out var pending))
+            {
+                var modifiers = incoming
+                    ? _incoming.GetValueOrDefault((pending.Address.ItemId, pending.Address.AttributeId))?.SelectMany(group => group) ?? []
+                    : outgoing[pending.Address];
+                foreach (var modifier in modifiers)
+                {
+                    DogmaValue.Attribute target = new(modifier.TargetId, modifier.Attribute);
+                    var sources = DogmaValue.References(modifier.Source).Distinct().ToArray();
+                    result.Add(
+                        new(
+                            pending.Depth,
+                            DescribeValue(target),
+                            modifier.Operation,
+                            Read(modifier.Source),
+                            modifier.ExemptFromStacking,
+                            sources.Select(DescribeValue).ToArray()
+                        )
+                    );
+                    foreach (var next in incoming ? sources : [target])
+                    {
+                        if (visited.Add(next))
+                        {
+                            queue.Enqueue((next, pending.Depth + 1));
+                        }
+                    }
+                }
+            }
+            return [.. result];
+        }
+    }
+
+    public bool HasAttribute(long itemId, DogmaAttributeId attribute) =>
+        _items.TryGetValue(itemId, out var item) && (item.Attributes.ContainsKey(attribute) || _incoming.ContainsKey((itemId, attribute)));
+
+    private DogmaGraphAttribute DescribeValue(DogmaValue.Attribute address) =>
+        new(
+            address,
+            _items[address.ItemId]
+                .Attributes.GetValueOrDefault(address.AttributeId, _definitions.GetValueOrDefault(address.AttributeId)?.DefaultValue ?? 0),
+            Read(address)
+        );
 }

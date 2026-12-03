@@ -55,12 +55,16 @@ internal sealed partial record FittingCalculation
         int? ownerTypeId = null,
         IReadOnlySet<long>? overloadedModules = null,
         OwnedItem[]? proposedModules = null,
-        IReadOnlyDictionary<DogmaAttributeId, double>? ownerItemAttributes = null
+        IReadOnlyDictionary<DogmaAttributeId, double>? ownerItemAttributes = null,
+        bool retainSnapshot = true
     )
     {
         // A paid-cycle owner supplies its explicit overload selection. Neither
         // the module snapshot nor derived ship values may enter the normal cache.
-        string? revision = ownerTypeId is null && overloadedModules is null && proposedModules is null ? world.FitRevision(pilot.Id) : null;
+        string? revision =
+            retainSnapshot && ownerTypeId is null && overloadedModules is null && proposedModules is null
+                ? world.FitRevision(pilot.Id)
+                : null;
         SessionPerformance.FittingCalculated();
         ship ??= pilot.ActiveShip;
         if (overloadedModules is not null && ship.OwnerId != pilot.Id)
@@ -872,7 +876,7 @@ internal sealed partial record FittingCalculation
         }
         return new(graph, ship.Id, pilot.Id, modules, bonuses, charges, levels)
         {
-            Transient = ownerTypeId is not null || overloadedModules is not null || proposedModules is not null,
+            Transient = !retainSnapshot || ownerTypeId is not null || overloadedModules is not null || proposedModules is not null,
             OverloadedModules = overloads,
         };
 

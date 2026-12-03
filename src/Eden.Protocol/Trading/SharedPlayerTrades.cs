@@ -13,6 +13,9 @@ internal sealed class SharedPlayerTrades
     // Runtime-only IDs in a separate range from persisted locations and item identities.
     private const long FirstTradeId = 25_000_000_000_000;
 
+    // Build 3662168 invCacheContainer.GetCapacity uses this sentinel for unlimited docked inventory.
+    private const double UnlimitedTradeVolume = 9_000_000_000_000_000d;
+
     private sealed class Presence(DockedPilot pilot)
     {
         internal DockedPilot Pilot { get; set; } = pilot;
@@ -29,8 +32,13 @@ internal sealed class SharedPlayerTrades
         internal long PilotId { get; } = presence.Pilot.PilotId;
         internal List<OfferedItem> Items { get; } = [];
         internal List<InventoryRow> VaultPlex { get; } = [];
-        internal int OfferCount => Items.Count + Items.Sum(item => item.Stack.Merged.Count) + VaultPlex.Count;
+        internal int VaultOffers { get; set; }
+        internal double VaultUnitVolume { get; set; }
+        internal int OfferCount => Items.Count + Items.Sum(item => item.Stack.Merged.Count) + VaultOffers;
         internal long PlexQuantity => VaultPlex.Sum(row => (long)row.Quantity);
+        internal double UsedVolume =>
+            Items.SelectMany(item => item.Stack.Sources).Sum(offer => offer.Asset.Root.Volume * offer.Quantity)
+            + PlexQuantity * VaultUnitVolume;
         internal long Money { get; set; }
         internal TradeManifest? Acceptance { get; set; }
 
@@ -194,6 +202,15 @@ internal sealed class SharedPlayerTrades
         }
     }
 
+    internal CargoContainerCapacity Capacity(PlayerTradeHandler connection, long id)
+    {
+        lock (_gate)
+        {
+            var trade = Find(connection, id);
+            return new(UnlimitedTradeVolume, trade.Initiator.UsedVolume + trade.Partner.UsedVolume);
+        }
+    }
+
     private Trade Find(PlayerTradeHandler connection, long id) =>
         _pilots.GetValueOrDefault(connection)?.Trade is { } trade && trade.Id == id
             ? trade
@@ -277,20 +294,97 @@ internal sealed class SharedPlayerTrades
             {
                 var previous = trader.Items[index].Row;
                 trader.Items[index] = updated;
-                trade.Notify(
-                    new ItemChanged(
-                        updated.Row,
-                        new Dictionary<InventoryColumn, long>
-                        {
-                            [InventoryColumn.Quantity] = previous.Quantity,
-                            [InventoryColumn.StackSize] = previous.Quantity,
-                        }
-                    )
-                );
+                NotifyStackSize(trade, updated.Row, previous.Quantity);
             }
             trade.Reset();
         }
     }
+
+    internal void StackAll(PlayerTradeHandler connection, long id)
+    {
+        lock (_gate)
+        {
+            var trade = Find(connection, id);
+            var trader = trade.For(_pilots[connection]);
+            var groups = trader
+                .Items.Select((item, index) => (Item: item, Index: index, Key: PlayerTradeRules.StackKey(item.Stack)))
+                .Where(entry => entry.Key is not null)
+                .GroupBy(entry => entry.Key)
+                .Where(group => group.Count() > 1)
+                .Select(group =>
+                {
+                    var retained = group.First();
+                    var removed = group.Skip(1).Select(entry => entry.Item).ToArray();
+                    int quantity = PlayerTradeRules.StackedQuantity(group.Select(entry => entry.Item.Row.Quantity));
+                    var combined = retained.Item with
+                    {
+                        Stack = retained.Item.Stack with
+                        {
+                            Merged =
+                            [
+                                .. retained.Item.Stack.Merged,
+                                .. removed.SelectMany(item => item.Stack.Merged.Prepend(item.Stack with { Merged = [] })),
+                            ],
+                        },
+                        Row = retained.Item.Row with { Quantity = quantity },
+                    };
+                    return (retained.Index, combined, removed);
+                })
+                .ToArray();
+            int vaultQuantity =
+                trader.VaultPlex.Count > 1 ? PlayerTradeRules.StackedQuantity(trader.VaultPlex.Select(row => row.Quantity)) : 0;
+            if (groups.Length == 0 && vaultQuantity == 0)
+            {
+                return;
+            }
+
+            HashSet<long> removedIds = [];
+            foreach (var (index, combined, removed) in groups)
+            {
+                int previous = trader.Items[index].Row.Quantity;
+                trader.Items[index] = combined;
+                NotifyStackSize(trade, combined.Row, previous);
+                foreach (var item in removed)
+                {
+                    removedIds.Add(item.Row.Id);
+                    NotifyRemovedStack(trade, item.Row);
+                }
+            }
+            trader.Items.RemoveAll(item => removedIds.Contains(item.Row.Id));
+            if (vaultQuantity > 0)
+            {
+                var retained = trader.VaultPlex[0];
+                trader.VaultPlex[0] = retained with { Quantity = vaultQuantity };
+                NotifyStackSize(trade, trader.VaultPlex[0], retained.Quantity);
+                foreach (var item in trader.VaultPlex.Skip(1))
+                {
+                    NotifyRemovedStack(trade, item);
+                }
+                trader.VaultPlex.RemoveRange(1, trader.VaultPlex.Count - 1);
+            }
+            trade.Reset();
+        }
+    }
+
+    private static void NotifyStackSize(Trade trade, InventoryRow row, int previous) =>
+        trade.Notify(
+            new ItemChanged(
+                row,
+                new Dictionary<InventoryColumn, long> { [InventoryColumn.Quantity] = previous, [InventoryColumn.StackSize] = previous }
+            )
+        );
+
+    private static void NotifyRemovedStack(Trade trade, InventoryRow row) =>
+        trade.Notify(
+            new ItemChanged(
+                row with
+                {
+                    LocationId = (int)InventoryLocation.Graveyard,
+                    FlagId = (int)InventoryFlag.AutoFit,
+                },
+                new Dictionary<InventoryColumn, long> { [InventoryColumn.Location] = row.LocationId, [InventoryColumn.Flag] = row.FlagId }
+            )
+        );
 
     internal long AddVaultPlex(PlayerTradeHandler connection, long id, long partnerId, int quantity, IPlayerTradeStore store)
     {
@@ -306,6 +400,8 @@ internal sealed class SharedPlayerTrades
             var quote = store.QuoteVaultPlex(trader.PilotId, partner, trade.StationId, quantity, trader.PlexQuantity);
             var row = DisplayRow(trade, quote, quantity);
             trader.VaultPlex.Add(row);
+            trader.VaultOffers++;
+            trader.VaultUnitVolume = quote.Volume;
             trade.Notify(new ItemChanged(row, new Dictionary<InventoryColumn, long> { [InventoryColumn.Location] = 0 }));
             trade.Reset();
             return row.Id;

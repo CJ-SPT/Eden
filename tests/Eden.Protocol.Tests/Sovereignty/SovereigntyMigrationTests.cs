@@ -13,6 +13,29 @@ namespace Eden.Protocol.Tests.Sovereignty;
 public sealed class SovereigntyMigrationTests
 {
     [Fact]
+    public async Task Version288UpgradePreservesExistingSkyhookAndItsDefaultCollectionRights()
+    {
+        using SovereigntyCaptureFixture fixture = new();
+        long pilot = SovereigntyCaptureFixture.PilotId;
+        var skyhook = SovereigntyUpgradeTests.Deploy(fixture, workforce: false);
+        fixture.Clock.AdvanceWallTime(TimeSpan.FromHours(2));
+        var before = fixture.World.Services.GetRequiredService<ISovereigntyResources>().Skyhook(pilot, skyhook.Id);
+        Assert.True(before.Secured > 0);
+        await fixture.Live.FlushAsync();
+        fixture.World.Services.Dispose();
+        using (WorldDbContext old = new(fixture.World.Path))
+        {
+            old.Database.ExecuteSqlRaw("ALTER TABLE WorldSovereigntySkyhook DROP COLUMN CollectionAccessGroupId; PRAGMA user_version=288;");
+        }
+        WorldInitialization.Initialize(new(fixture.World.Path));
+        using var reopened = ServerServices.Build(new(fixture.World.Path), fixture.Clock, liveWorld: true);
+        var resources = reopened.GetRequiredService<ISovereigntyResources>();
+        Assert.Equal(before.Secured, resources.Skyhook(pilot, skyhook.Id).Secured);
+        Assert.True(resources.CanCollectSkyhookReagents(pilot, skyhook.Id));
+        Assert.False(resources.CanCollectSkyhookReagents(SovereigntyCaptureFixture.OtherPilotId, skyhook.Id));
+    }
+
+    [Fact]
     public async Task Version287UpgradeKeepsHubFuelAndDefaultsToNoAccessGroup()
     {
         using SovereigntyCaptureFixture fixture = new();

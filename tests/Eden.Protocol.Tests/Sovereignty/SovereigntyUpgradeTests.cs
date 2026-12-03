@@ -179,7 +179,12 @@ public sealed class SovereigntyUpgradeTests
         fixture.Position(new(point.X + 1000, point.Y, point.Z));
     }
 
-    internal static SovereigntySkyhook Deploy(SovereigntyCaptureFixture fixture, bool workforce, bool power = false)
+    internal static SovereigntySkyhook Deploy(
+        SovereigntyCaptureFixture fixture,
+        bool workforce,
+        bool power = false,
+        long pilot = SovereigntyCaptureFixture.PilotId
+    )
     {
         using CatalogDbContext catalog = new(new WorldDatabase(fixture.World.Path).CatalogPath);
         var occupied = fixture.Live.Economy.Inspect(world => world.Set<SavedSovereigntySkyhook>().Select(row => row.PlanetId).ToHashSet());
@@ -194,11 +199,8 @@ public sealed class SovereigntyUpgradeTests
                 : row.Resource?.Reagent is not null
             );
         var planet = catalog.CelestialsInSystem(SovereigntyCaptureFixture.SystemId).Single(row => row.Id == resources.Id);
-        fixture.Position(new(planet.X + (planet.Radius ?? 0) + 5_000_000, planet.Y, planet.Z));
-        long item = fixture.Grant(SovereigntyResourceRules.SkyhookTypeId);
-        return fixture
-            .World.Services.GetRequiredService<ISovereigntyResources>()
-            .DeploySkyhook(SovereigntyCaptureFixture.PilotId, item)
-            .Skyhook;
+        fixture.Position(new(planet.X + (planet.Radius ?? 0) + 5_000_000, planet.Y, planet.Z), pilot);
+        long item = fixture.Grant(SovereigntyResourceRules.SkyhookTypeId, pilot: pilot);
+        return fixture.World.Services.GetRequiredService<ISovereigntyResources>().DeploySkyhook(pilot, item).Skyhook;
     }
 }

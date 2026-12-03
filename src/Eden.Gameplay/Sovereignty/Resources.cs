@@ -1,6 +1,7 @@
 using System.Numerics;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Maps;
+using Eden.Gameplay.Market;
 using Eden.Gameplay.Structures;
 
 namespace Eden.Gameplay.Sovereignty;
@@ -143,12 +144,14 @@ public interface ISovereigntyResources
     void ConfigureWorkforce(long pilotId, long hubId, SovereigntyWorkforceConfiguration configuration);
     IReadOnlyList<SovereigntyNetworkHub> Network(long pilotId, long hubId);
     SovereigntySkyhookResult DeploySkyhook(long pilotId, long itemId);
+    IReadOnlyList<long> AcquireSkyhooks(long pilotId, IReadOnlyList<long> ids, long? accessGroupId);
+    IReadOnlyList<long> DestroySkyhooks(long pilotId, IReadOnlyList<long> ids);
     IReadOnlyList<SovereigntySkyhook> Skyhooks(long pilotId, bool corporationOnly = false);
     SovereigntySkyhook Skyhook(long pilotId, long id);
     void SetSkyhookActive(long pilotId, long id, bool active);
     SovereigntySkyhookResult CollectReagents(long pilotId, long id, int quantity = int.MaxValue);
     bool IsSkyhookItem(long pilotId, long itemId);
-    bool CanManageSkyhook(long pilotId, long id);
+    bool CanCollectSkyhookReagents(long pilotId, long id);
     bool OwnsPilot(long accountId, long pilotId);
     int CurrentSystem(long pilotId);
     int Corporation(long pilotId);
@@ -163,6 +166,10 @@ public static class SovereigntyResourceRules
     public const int SkyhookTypeId = 81080;
     public const int ReagentSecuredPercent = 50;
     public const double InteractionRange = 10000;
+
+    // Build 3662168 sovereignty.hub.const.SKYHOOK_CLAIM_FEE and ALLOWED_DURATION_AFTER_SOVHUB_CLAIM.
+    public const long SkyhookClaimFeeCents = 200_000_000L * MarketDefinitions.CentsPerIsk;
+    public const long SkyhookCleanupWindow = TimeSpan.TicksPerDay;
     public static readonly long FuelPeriod = TimeSpan.TicksPerHour;
 
     public static SkyhookState SkyhookStateFor(Structures.StructureState state) =>

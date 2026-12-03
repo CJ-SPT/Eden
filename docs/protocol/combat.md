@@ -1366,6 +1366,40 @@ unlisted targets retain their locks. Pinned archive SHA-256 is recorded in the [
 EVE.js 261108.1 `services/dogma/dogmaService/targeting.js` (SHA-256 prefix `8ad39ae7bf26`) also uses the existing
 target-removal path with source and target notifications. See [EVE University targeting](https://wiki.eveuniversity.org/Targeting).
 
+## Historical player bounties
+
+The pinned client still has the Bounty Office and `bountyProxy` calls. CCP suspended player bounty placement in 2020.
+Eden keeps that behavior by default. Set `EDEN_HISTORICAL_PLAYER_BOUNTIES=1` on a resident host to publish
+`hide_player_bounties=0` in the login challenge and `machoNet.GetGlobalConfig`.
+[CCP Wanted Bounties](https://support.eveonline.com/hc/en-us/articles/203207722--Wanted-Bounties) ·
+[CCP 2020 suspension](https://forums.eveonline.com/t/player-bounties-killrights-temporarily-disabled/273017)
+
+Placements debit the pilot wallet and credit the target's escrow pool in the same resident action. Historical minima are
+100,000 ISK for a pilot, 20 million for a corporation, and 100 million for an alliance. Only player owners can receive
+placements. The combat report determines the payout and caps it at 20% of the victim's loss value. It drains the pilot,
+corporation and alliance pools in that order. A player final blow receives the payout. A CONCORD final blow can credit
+the highest player damage dealer in the same report. The wallet credit, escrow debit, hunter totals and saved combat
+report commit together. Existing NPC bounty calculations and aggression rules continue to apply independently.
+[CCP Retribution patch notes](https://www.eveonline.com/news/view/patch-notes-for-retribution-1) ·
+[EVE University Bounty Hunting System](https://wiki.eveuniversity.org/Bounty_Hunting_System)
+
+Build 3662168 `bountySvc.pyj` and `bountyWindow.pyj` consume placement history, per-owner pool rows, ranked search tuples,
+and `(rows, fetchedAt)` leaderboard replies. Hunter rows carry `bountyHunterID`, `bountiesClaimed`, `numberOfKills`, and
+`rowNumber`. EVE.js 261130.2 comparison uses `bountyProxyService.js` (`3a18873955e5`) and `playerBountyState.js`
+(`0e4481391175`). Eden supports funded ship and capsule combat reports. Structure awards, self-destruct without a
+combat report, administrative reimbursement, and administrative cache clearing remain open.
+
+**Automated validation.** The focused `PlayerBountyTests.HistoricalBountiesFundNativeBoardsAndPayOnlyFromEscrowAcrossCheckpoint`
+case passed. It verifies minimums, wallet conservation, ordered pilot and organization pool debits, native leaderboard
+and placement rows, repeat loss rejection, and checkpoint recovery. The same case passed with the neighboring
+`KillRightLifecycleTests`, `ShipKillMarkTests`, and `MachoNetReadTests`. All eight ran in 24.07 seconds after a
+26.97-second build with zero warnings or errors.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Enable the historical mode, place a bounty from the Bounty Office, and verify the
+kill report's payout and pool reduction after an eligible pilot loss.
+
 ## Native target locking, November 2, 2026
 
 The pinned `eve/client/script/parklife/targetMgr.pyj` calls `dogmaIM.AddTarget(itemID)` and unpacks `(pending, targetList)`. True means that the client should wait for `OnTarget("add", itemID, reason)`; a false pending flag restores an existing lock immediately. `RemoveTarget`, `CancelAddTarget`, `GetTargets` and `GetTargeters` use the same selected pilot's connection. The target service accepts visible ships and asteroid-category objects, validates surface range and available target slots including pending scans, and rejects self, unavailable objects and attempts outside a live non-warping ballpark. Asteroid spawning and mining activation remain separate work.
@@ -1375,8 +1409,9 @@ Lock duration in seconds is `40000 / (scanResolution * asinh(signatureRadius)^2)
 A scoped handler owns pending scans and completed targets. A shared lock graph carries only ship IDs across connections; each connection emits its own `OnTarget("otheradd"/"otherlost", shipID, reason)` notifications. Range loss or a missing target cancels the scan or drops the lock. Beginning warp or a gate jump, docking, and disposing the connection remove outgoing and incoming locks. No locks are saved in the world database. Flight visibility and transit status reuse the existing Destiny implementation checked against [Carbon Destiny revision 27ee40b](https://github.com/carbonengine/destiny/blob/27ee40b38a563d29054b32f64c3ebc87fabaec1f/src/Thunkers.cpp). The notification envelope and nested UserError encoding reuse the existing Carbon Blue codec.
 
 Selecting another pilot also calls `bountyProxy.GetBounties(set(ownerIDs))`. The pinned `bountySvc` caches a list of
-`(ownerID, bounty)` pairs with `targetID` and `bounty` fields on each bounty row. Eden uses zero for each requested player
-bounty. The [kill-right routes](#character-kill-rights) supply the rights shown in Selected Item and the character sheet.
+`(ownerID, bounty)` pairs with `targetID` and `bounty` fields on each row. The [historical player bounty option](#historical-player-bounties)
+supplies the pool amount when enabled. The [kill-right routes](#character-kill-rights) supply the rights in Selected Item
+and the character sheet.
 
 **Live Windows clients.** Used a separate copy of the cargo/fitting test save. Selected Eden Pilot and checked **Ibis (Ibis)** in Inventory. Undocked Pilot and Wing at Jita IV – Moon 4 – Caldari Navy Assembly Plant. On Pilot, right-clicked Wing at 1,406 m and chose **Lock Target**. The client showed the targeting countdown, then a target portrait labelled **Eden Wing [SAK]**, **Ibis**, **1,406 m**. Wing's Overview showed the yellow targeted indicator on Pilot. Pilot's menu changed to **Unlock Target**; choosing it removed the portrait and cleared Wing's indicator. Reacquired Wing, then docked Wing through its native station menu. Pilot remained in space while Wing's Overview entry, selection and target portrait disappeared. The host recorded AddTarget, RemoveTarget and the docking transition. The corrected build produced no target-manager or bounty-service exception in either client's captured log.
 

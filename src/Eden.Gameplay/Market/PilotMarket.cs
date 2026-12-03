@@ -179,6 +179,8 @@ public enum WalletEntryType
     MarketProviderTax = 149,
     GmCashTransfer = 3,
     PlayerDonation = 10,
+    PlayerBountyPlacement = 16,
+    PlayerBountyPrize = 17,
 
     // Build 3662168 appConst.refKillRightBuy.
     KillRightPurchase = 116,
@@ -194,6 +196,9 @@ public enum WalletEntryType
     AllianceRegistration = 48,
     WarFee = 49,
     AllianceMaintenance = 50,
+
+    // Build 3662168 appConst.refSkyhookClaimedBySovHubFee.
+    SkyhookClaimFee = 184,
 
     // Build 3662168 appConst.refCorporationAdvertisementFee.
     CorporationAdvertisementFee = 86,

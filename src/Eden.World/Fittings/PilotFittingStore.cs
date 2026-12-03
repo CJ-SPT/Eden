@@ -36,7 +36,8 @@ namespace Eden.World.Fittings;
 internal sealed partial class PilotFittingStore(WorldDatabase database, TimeProvider clock)
     : IPilotFitting,
         IPilotRigRemoval,
-        IPilotApplyFitting
+        IPilotApplyFitting,
+        IPilotDogmaInspection
 {
     public IReadOnlyDictionary<DogmaAttributeId, double> Attributes(int typeId)
     {

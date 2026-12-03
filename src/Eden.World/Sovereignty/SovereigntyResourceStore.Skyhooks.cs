@@ -28,12 +28,12 @@ internal sealed partial class SovereigntyResourceStore
             && (item.OwnerId == pilotId || item.OwnerId == world.Pilots.Find(pilotId)!.CorporationId)
         );
 
-    public bool CanManageSkyhook(long pilotId, long id) =>
+    public bool CanCollectSkyhookReagents(long pilotId, long id) =>
         Resident.Economy.Inspect(world =>
         {
             try
             {
-                RequireSkyhook(world, pilotId, id, true);
+                RequireSkyhookCollection(world, pilotId, RequireSkyhook(world, pilotId, id));
                 return true;
             }
             catch (UnauthorizedAccessException)
@@ -41,6 +41,19 @@ internal sealed partial class SovereigntyResourceStore
                 return false;
             }
         });
+
+    private static void RequireSkyhookCollection(WorldAction world, long pilotId, SavedSovereigntySkyhook hook)
+    {
+        if (
+            hook.CollectionAccessGroupId is long groupId
+            && world.Pilots.Find(pilotId) is { } pilot
+            && HasAccessGroup(world, pilot, groupId)
+        )
+        {
+            return;
+        }
+        SkyhookManager(world, pilotId, hook.CorporationId);
+    }
 
     private static void SkyhookManager(WorldAction world, long pilotId, int corporationId)
     {
@@ -227,7 +240,8 @@ internal sealed partial class SovereigntyResourceStore
     {
         using var action = Live.Economy.Begin(new(pilots: [pilotId]));
         using CatalogDbContext catalog = new(database.CatalogPath);
-        var hook = RequireSkyhook(action, pilotId, id, true);
+        var hook = RequireSkyhook(action, pilotId, id);
+        RequireSkyhookCollection(action, pilotId, hook);
         SovereigntyResourcePersistence.Advance(action, catalog, Now);
         InRange(action, catalog, pilotId, action.Set<SavedStructure>().Find(id)!);
         var pilot = action.Pilots.Find(pilotId)!;

@@ -1,9 +1,10 @@
+using Eden.Gameplay.Combat;
 using Eden.Infrastructure.Registration;
 
 namespace Eden.Protocol.PilotSessions;
 
 [Injectable]
-internal sealed class MachoNetReadHandler(TimeProvider clock) : IPilotCallHandler
+internal sealed class MachoNetReadHandler(TimeProvider clock, PlayerBountyOptions? bounties = null) : IPilotCallHandler
 {
     private const string ClusterName = "EDEN";
 
@@ -22,7 +23,7 @@ internal sealed class MachoNetReadHandler(TimeProvider clock) : IPilotCallHandle
             ("machoNet", "GetConnectedClusterName") => ReadClusterValue(arguments, keywords, ClusterName),
             ("machoNet", "GetConnectedClusterMode") => ReadClusterValue(arguments, keywords, ClusterMode),
             ("machoNet", "GetGlobalConfig") => arguments is object?[] { Length: 0 } && keywords is not { Count: > 0 }
-                ? ClientGlobalConfiguration.Current
+                ? new ClientGlobalConfiguration(bounties?.Enabled == true)
                 : new PilotCallResult.Failure("Global configuration does not accept arguments."),
             ("machoNet", "GetTime") => clock.GetUtcNow().UtcDateTime.ToFileTimeUtc(),
             ("cache", "GetServerVersionAndBuild") => arguments is object?[] { Length: 0 } && keywords is not { Count: > 0 }

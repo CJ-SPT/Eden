@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Eden.Gameplay.Combat;
 using Eden.Gameplay.Configuration;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Serialization;
@@ -11,7 +12,8 @@ public sealed class PilotLogin(
     ILoginIdentity identity,
     IPilotSession session,
     SessionDiagnostics? diagnostics = null,
-    IWorldTuning? tuning = null
+    IWorldTuning? tuning = null,
+    PlayerBountyOptions? bounties = null
 )
 {
     private static long s_nextClientId = DateTime.UtcNow.Ticks;
@@ -51,7 +53,12 @@ public sealed class PilotLogin(
         byte[] expression = LoginClient.For(settings.PlanetaryIndustry, settings.Progression.TrainingSpeedMultiplier);
         byte[] signature = key.SignData(PilotLoginWire.HashArgument(expression), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
         await packets.WriteAsync(
-            new LoginChallenge(challenge, new SignedSettings(expression, signature), PilotLoginWire.HashArgument(credentials.Challenge))
+            new LoginChallenge(
+                challenge,
+                new SignedSettings(expression, signature),
+                PilotLoginWire.HashArgument(credentials.Challenge),
+                bounties?.Enabled == true
+            )
         );
         var proof = LoginProof.Read(await packets.ReadAsync());
         if (!CryptographicOperations.FixedTimeEquals(proof.ResponseHash, PilotLoginWire.HashArgument(challenge)))

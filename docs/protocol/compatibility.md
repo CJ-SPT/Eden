@@ -395,6 +395,52 @@ Not performed; agent client testing is disabled.
 
 None.
 
+## Hosted player bounties, trade, fitting and Skyhook cleanup
+
+| Hosted operations | Added pairs |
+| --- | ---: |
+| [Historical player bounties](combat.md#historical-player-bounties) | 11 |
+| [Capacity and Stack All in direct trades](inventory.md#capacity-and-stack-all-in-direct-trades) | 2 |
+| [Skyhook cleanup after a Sovereignty Hub claim](sovereignty.md#skyhook-cleanup-after-a-sovereignty-hub-claim) | 2 |
+| [Attribute Inspector fitting graph](fitting.md#attribute-inspector-fitting-graph) | 1 |
+
+World version **289** stores historical player bounty placements, funded pools and paid-hunter results, along with
+Skyhook collection groups. Player bounties require an explicit server setting. Trade and fitting inspection use
+the resident offer and fitting state.
+
+A 160.21-second scan used the build 3662168 archive, SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`, and the working tree over `371ea5f6`.
+It found **1,110 of 1,364 pairs (81.4%)**, with **242 unmatched**, **12 compatibility-only**,
+**30 unresolved selectors**, and zero decode failures. All 1,929 caller sites agree with the original inventory.
+The generated route registry and unresolved CSV match byte for byte.
+
+### Automated validation
+
+Exact checks cover bounty escrow and combat payouts, same-trade stack settlement, fitting graph values and
+permissions, and Skyhook ownership, fees, retirement, access and migration. The route classifier passed
+21 tests, catalog setup passed nine, and formatting policy passed nine. The checks and runtime catalog
+policy completed in 6.05 seconds.
+
+The initial affected run exposed an intermediate shield value in the inspector. The corrected reply uses
+the final fitting projection and shows modifiers from the live graph. Tool restore, solution restore and
+solution build completed in 2.97 seconds with zero warnings and errors.
+
+The final affected filter passed **100 of 100** cases in 74.25 seconds after a 34.24-second build.
+
+```text
+FullyQualifiedName~Eden.Protocol.Tests.Combat.PlayerBountyTests|FullyQualifiedName~Eden.Protocol.Tests.Combat.DynamicBountyTests|FullyQualifiedName~Eden.Protocol.Tests.Combat.KillRightLifecycleTests|FullyQualifiedName~Eden.Protocol.Tests.Combat.ShipKillMarkTests|FullyQualifiedName~Eden.Protocol.Tests.Combat.FittingSnapshotTests|FullyQualifiedName~Eden.Protocol.Tests.Alliances.CorporationCombatReportTests|FullyQualifiedName~Eden.Protocol.Tests.PilotSessions.MachoNetReadTests|FullyQualifiedName~Eden.Protocol.Tests.PilotSessions.PilotLoginTests|FullyQualifiedName~Eden.Protocol.Tests.PilotSessions.PlayerTradeTests|FullyQualifiedName~Eden.Protocol.Tests.PilotSessions.DogmaInspectionTests|FullyQualifiedName~Eden.Protocol.Tests.PilotSessions.CharacterInteractionHistoryTests|FullyQualifiedName~Eden.Protocol.Tests.Persistence.DogmaGraphTests|FullyQualifiedName~Eden.Protocol.Tests.Persistence.FittingConfigurationTests|FullyQualifiedName~Eden.Protocol.Tests.Persistence.InteractionHistoryPersistenceTests|FullyQualifiedName~Eden.Protocol.Tests.Persistence.WorldInitializationTests|FullyQualifiedName~Eden.Protocol.Tests.Sovereignty.SovereigntyMigrationTests|FullyQualifiedName~Eden.Protocol.Tests.Sovereignty.SovereigntySkyhookCleanupTests|FullyQualifiedName~Eden.Protocol.Tests.Sovereignty.SovereigntyUpgradeTests|FullyQualifiedName~Eden.Protocol.Tests.Sovereignty.SovereigntyResourceProtocolTests|FullyQualifiedName~Eden.Protocol.Tests.Sovereignty.SovereigntyResourceBoundaryTests|FullyQualifiedName~Eden.Protocol.Tests.Sovereignty.SovereigntyProtocolTests
+```
+
+`Format.ps1 -Check` checked 3,958 files and line widths in a 92.40-second restore and formatting sequence.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
 ## Legacy directory, sovereignty and account reads
 
 | Feature | Pinned routes |

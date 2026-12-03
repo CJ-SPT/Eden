@@ -1414,6 +1414,33 @@ assignment, rejection of an unmanaged group, delegate access across alliances, p
 and revocation after reload. `SovereigntyMigrationTests.Version287UpgradeKeepsHubFuelAndDefaultsToNoAccessGroup`
 checks the migration from the previous schema with a populated fuel ledger.
 
+## Skyhook cleanup after a Sovereignty Hub claim
+
+`sovMgr.AcquireSkyhooks(skyhookIDs, accessListID)` and `DestroySkyhooks(skyhookIDs)` return Python lists of the item
+IDs processed. Directors and station managers of the current hub's owning corporation can submit a cleanup plan
+in its solar system for 24 hours after the claim. The server ignores duplicate IDs, same-alliance Skyhooks, missing
+items and objects in other systems.
+
+Acquisition debits **200 million ISK** per eligible Skyhook from the corporation's master wallet and records each
+fee as journal type **184**. The whole request settles with the ownership change and orbital stock under the resident
+owner. The new owner supplies the reinforcement default and can assign a managed access group for secured reagent
+collection. Schema **289** retains that group through checkpoints. Reagent collection still requires an in-range ship,
+and activation and deactivation require the owning corporation's structure manager. Retirement is free and removes
+the Skyhook from orbit without spawning a wreck. Resource and contact reads use the committed result.
+
+Build **3662168** `sovSvc.pyj` and `cleanupWndController.pyj` confirm the role and system checks, argument lists,
+and the processed-ID reply. The pinned `sovereignty/hub/const.pyj` supplies the 86,400-second window and claim fee.
+The Legion expansion notes describe the acquisition mechanic at introduction. The fee account follows the
+EVE.js **261130.2** `skyhookCleanup.js` implementation (SHA-256
+`903bc52ab9e0478ee0f3af1e450f4ba514989bfbddba385ac71e38dcca80c856`).
+[CCP Legion expansion notes](https://www.eveonline.com/de/news/view/legion-expansion-notes) ·
+[EVE University Orbital Skyhooks](https://wiki.eveuniversity.org/Orbital_Skyhook)
+
+`SovereigntySkyhookCleanupTests.NativeCleanupChargesOnceRefreshesContactsAndPreservesDelegatedCollection` and
+`SovereigntyMigrationTests.Version288UpgradePreservesExistingSkyhookAndItsDefaultCollectionRights` passed in
+36.24 seconds after a 59.88-second isolated build. They cover insufficient funds, replay, the exact deadline,
+contact updates, delegated collection after reload, and stock and permissions on an upgraded world.
+
 ## Sovereignty resources and upgrades — November 16, 2026
 
 Schema **183** adds seven saved resource tables with explicit immutable resident mappings: per-hub budgets, installed

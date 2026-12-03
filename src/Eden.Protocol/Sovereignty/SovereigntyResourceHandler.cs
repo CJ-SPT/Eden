@@ -27,7 +27,8 @@ internal sealed class SovereigntyResourceHandler(ISovereigntyResources resources
         bool listing = service == "colonyResourcesMgr" && method == "GetMyCorporationSkyhooks";
         bool access =
             service == "sovMgr" && method is "GetSovHubFuelAccessGroup" or "SetSovHubFuelAccessGroup" or "IsOnLocalSovHubFuelAccessGroup";
-        if (!component && !listing && !access)
+        bool cleanup = service == "sovMgr" && method is "AcquireSkyhooks" or "DestroySkyhooks";
+        if (!component && !listing && !access && !cleanup)
         {
             return PilotCallResult.Unsupported;
         }
@@ -55,9 +56,22 @@ internal sealed class SovereigntyResourceHandler(ISovereigntyResources resources
             {
                 return resources.CanDepositFuel(context.Pilot.PilotId, context.Pilot.SystemId);
             }
+            if (cleanup && method == "AcquireSkyhooks" && args is [List<object?> acquiring, var accessGroup])
+            {
+                long? groupId = accessGroup is null ? null : BlueRead.PositiveInteger(accessGroup);
+                return new BlueList<long>(
+                    resources.AcquireSkyhooks(context.Pilot.PilotId, BlueRead.PositiveIds(acquiring, "Skyhook IDs"), groupId)
+                );
+            }
+            if (cleanup && method == "DestroySkyhooks" && args is [List<object?> destroying])
+            {
+                return new BlueList<long>(
+                    resources.DestroySkyhooks(context.Pilot.PilotId, BlueRead.PositiveIds(destroying, "Skyhook IDs"))
+                );
+            }
             if (component && args is [long id, _, var operation] && BlueMarshal.Text(operation) == "IsCharacterAuthorised")
             {
-                return resources.CanManageSkyhook(context.Pilot.PilotId, id);
+                return resources.CanCollectSkyhookReagents(context.Pilot.PilotId, id);
             }
             if (
                 component
