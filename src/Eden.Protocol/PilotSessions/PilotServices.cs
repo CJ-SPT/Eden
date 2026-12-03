@@ -43,7 +43,10 @@ internal sealed class PilotServices(
     SafeLogoffHandler? safeLogoff = null,
     ShipSelfDestructHandler? selfDestruct = null,
     Eden.Protocol.Exploration.ProvingGroundsHandler? proving = null,
-    TournamentHostOptions? tournament = null
+    Eden.Gameplay.Structures.IStructureContacts? structures = null,
+    Eden.Gameplay.Structures.StarbaseOptions? starbases = null,
+    TournamentHostOptions? tournament = null,
+    MissionDialogStyleSession? missionDialogStyle = null
 ) : IPilotSession
 {
     public async Task RunAsync(
@@ -106,6 +109,7 @@ internal sealed class PilotServices(
             anomalies,
             handoff,
             presentation,
+            structures: starbases?.Enabled == true ? structures : null,
             autoMining: autoMining,
             abyss: abyss,
             environments: environments,
@@ -157,6 +161,17 @@ internal sealed class PilotServices(
 
         Task? checkpoint = null;
         SessionTickSchedule? schedule = null;
+        Task WaitForPacketOrDialogStyle(Task incoming) =>
+            missionDialogStyle is null ? incoming : Task.WhenAny(incoming, missionDialogStyle.Changed);
+
+        async Task NotifyDialogStyleAsync()
+        {
+            if (missionDialogStyle?.Changed.IsCompleted == true && missionDialogStyle.Refresh() is { } update)
+            {
+                await output.SendNotificationAsync(update);
+            }
+        }
+
         async Task AdvanceFrameAsync(SessionTickSchedule frameSchedule)
         {
             bool measure = frames is not null && context.Selected;
@@ -177,6 +192,7 @@ internal sealed class PilotServices(
             while (true)
             {
                 var incoming = ReadArrivalAsync();
+                Task ready = WaitForPacketOrDialogStyle(incoming);
                 bool advanceAfterCall = false;
                 // Account rewards can change while the native character selector is open.
                 bool ticking;
@@ -199,7 +215,7 @@ internal sealed class PilotServices(
                     schedule ??= new SessionTickSchedule(clock);
                     schedule.ResumeMeasurement();
                     checkpoint ??= Task.Delay(schedule.Remaining, clock, cancellationToken);
-                    await Task.WhenAny(incoming, checkpoint);
+                    await Task.WhenAny(ready, checkpoint);
                     if (CountdownDeadline() is not null && (incoming.IsFaulted || incoming.IsCanceled))
                     {
                         break;
@@ -227,11 +243,25 @@ internal sealed class PilotServices(
                     {
                         break;
                     }
+                    if (ready.IsCompleted)
+                    {
+                        await NotifyDialogStyleAsync();
+                        ready = WaitForPacketOrDialogStyle(incoming);
+                    }
                 }
                 if (!ticking)
                 {
                     schedule?.PauseMeasurement();
-                    await WaitForExpertSystemExpiryAsync(incoming);
+                    while (!incoming.IsCompleted)
+                    {
+                        await WaitForExpertSystemExpiryAsync(ready);
+                        await ready;
+                        if (!incoming.IsCompleted)
+                        {
+                            await NotifyDialogStyleAsync();
+                            ready = WaitForPacketOrDialogStyle(incoming);
+                        }
+                    }
                 }
                 var arrived = await incoming;
                 SessionPerformance.ReportQueue(arrived.Received, diagnostics?.Trace ?? report);
@@ -242,6 +272,7 @@ internal sealed class PilotServices(
                     cancellationToken.ThrowIfCancellationRequested();
                     await AdvanceFrameAsync(schedule!);
                 }
+                await NotifyDialogStyleAsync();
             }
         }
         finally

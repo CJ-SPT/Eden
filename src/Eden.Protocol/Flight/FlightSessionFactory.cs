@@ -47,7 +47,8 @@ internal sealed class FlightSessionFactory(
     IPilotSpaceBoarding? spaceBoarding = null,
     IPilotProbeScanning? probes = null,
     IWarzoneShipcasters? shipcasters = null,
-    IEncounterSurveillance? ess = null
+    IEncounterSurveillance? ess = null,
+    IResourceWarsExpeditions? resourceWars = null
 )
 {
     public FlightSession Create(DockedPilot pilot)
@@ -94,7 +95,8 @@ internal sealed class FlightSessionFactory(
                 spaceBoarding: spaceBoarding,
                 probes: probes,
                 shipcasters: shipcasters,
-                ess: ess
+                ess: ess,
+                resourceWars: resourceWars
             );
         }
         catch

@@ -190,7 +190,8 @@ public sealed partial class SqliteWorld
         long pilotId,
         long shipId,
         long locationId,
-        bool requireApproach = true
+        bool requireApproach = true,
+        bool authorizedStationTransfer = false
     )
     {
         if (world is EconomyTransaction)
@@ -232,7 +233,7 @@ public sealed partial class SqliteWorld
         );
         double shipRadius = catalog.RequireItem(pilot.ActiveShip.TypeId).Radius ?? 0;
         if (
-            destination.SolarSystemId != system
+            destination.SolarSystemId != system && !authorizedStationTransfer
             || requireApproach
                 && new SpacePosition(position.X, position.Y, position.Z).DistanceTo(new(destination.X, destination.Y, destination.Z))
                     > (catalog.RequireItem(destination.TypeId).Radius ?? 0) + shipRadius + DockingDefinitions.MaximumRange
@@ -243,7 +244,7 @@ public sealed partial class SqliteWorld
         Eden.World.FactionWarfare.MilitiaEnlistmentStore.RequireDocking(
             world,
             pilot,
-            system,
+            destination.SolarSystemId,
             catalog.RequireItem(pilot.ActiveShip.TypeId).GroupId
         );
         RequireDockingStanding(world, catalog, pilotId, destination);

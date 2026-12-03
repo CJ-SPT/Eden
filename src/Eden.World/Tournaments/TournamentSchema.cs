@@ -17,6 +17,7 @@ internal static class TournamentSchema
                 state => JsonSerializer.Serialize(state, (JsonSerializerOptions?)null),
                 state => JsonSerializer.Deserialize<TournamentMatchState>(state, (JsonSerializerOptions?)null)!
             );
+        model.Entity<SavedTournamentJourney>().ToTable("WorldTournamentJourney").HasKey(journey => journey.PilotId);
     }
 
     internal static void Upgrade(WorldDbContext world) =>
@@ -25,6 +26,9 @@ internal static class TournamentSchema
             CREATE TABLE IF NOT EXISTS WorldTournamentMatch(
                 Id INTEGER PRIMARY KEY, TournamentId INTEGER NOT NULL, SeriesId INTEGER NOT NULL,
                 SystemId INTEGER NOT NULL, State TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS WorldTournamentJourney(
+                PilotId INTEGER PRIMARY KEY, ShipId INTEGER NOT NULL, MatchId INTEGER, Side INTEGER,
+                ArenaSystemId INTEGER NOT NULL, OriginStationId INTEGER NOT NULL, ArrivedAt INTEGER NOT NULL);
             """
         );
 }

@@ -18,7 +18,8 @@ public sealed class PilotLogin(
     PlayerBountyOptions? bounties = null,
     EncounterSurveillanceOptions? ess = null,
     ChatWordPolicy? wordPolicy = null,
-    TournamentHostOptions? tournament = null
+    TournamentHostOptions? tournament = null,
+    MissionDialogStyleSession? missionDialogStyle = null
 )
 {
     private static long s_nextClientId = DateTime.UtcNow.Ticks;
@@ -65,7 +66,8 @@ public sealed class PilotLogin(
                 bounties?.Enabled == true,
                 ess?.Enabled == true,
                 wordPolicy,
-                ess?.ReserveEnabled == true
+                ess?.ReserveEnabled == true,
+                missionDialogStyle?.InitialStyle
             )
         );
         var proof = LoginProof.Read(await packets.ReadAsync());

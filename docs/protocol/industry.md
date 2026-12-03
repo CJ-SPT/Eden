@@ -2385,7 +2385,7 @@ without the right service, a disconnected system, tie-breaking and invalid argum
 
 A user-provided native screenshot after the store implementation reported `Unsupported local call RWManager.solarsystem_contains_rw_instances`. Inert inspection of build **3662168** `EveCommandService.OpenLpstore` shows that, after the station-service check, the client calls `RWService.get_rw_corp_for_faction_and_system` before constructing the store tabs. Its `is_rw_system` helper invokes this remote method with **zero arguments** and consumes its truth value. `FirstCompletionTracker._should_highlight_lp_store` uses the same read. This prerequisite was missing from the initial automated opening sequence.
 
-The selected-pilot compatibility handler now returns native **False** for the exact zero-argument call, reflecting Eden's absence of Resource Wars instances. It accepts an omitted or empty keyword map; supplied system/owner arguments and nonempty keywords reject. Unknown methods remain unsupported, and preselection calls remain gated by the router. Repeated reads while docked or in space do not modify inventories, wallets, LP, notifications or event state. Resource Wars events, payouts and event-specific purchase access remain unsupported. This changes no LP-store offer or purchase rules.
+The original compatibility release returned native **False** for the exact zero-argument call. The [expedition](#resource-wars-expedition) now gives the same read a resident source. The selected-pilot route accepts omitted or empty keywords. Supplied arguments and nonempty keywords reject. Repeated reads while docked or in space leave gameplay state untouched.
 
 References: the same pinned `code.ccp` hash and Carbon primitive-boolean adapter reference recorded in the store implementation below; inert inspection of `eve/client/script/ui/eveCommands.pyj`, `resourcewars/client/rwservice.pyj` and `resourcewars/client/firstcompletiontracker.pyj`; [EVE University Resource Wars](https://wiki.eveuniversity.org/Resource_Wars), whose historical description explains the additional faction store tab. The screenshot establishes the reported missing call; it does not establish agent client acceptance.
 
@@ -2394,6 +2394,55 @@ References: the same pinned `code.ccp` hash and Carbon primitive-boolean adapter
 **Live acceptance:** Not performed; agent client testing is disabled.
 
 **Optional maintainer checks:** Reopen the station LP store and confirm it advances past this presence read into its offer tabs.
+
+## Resource Wars expedition
+
+`EDEN_RESOURCE_WARS_SYSTEM` enables one original expedition in the configured Caldari high-security system. Eden
+publishes it as a Resource Wars anomaly through the normal signal tracker. Pilots warp to its acceleration gate and
+activate it to reach an off-grid mining pocket. Arrival starts a shared twelve-minute timer. Up to three pilots can
+mine two finite Polycrase rocks with fitted mining lasers while a Guristas frigate defends the field. The expedition's
+Orca cargo bay takes Polycrase from an entrant's active hull and credits the shared 1,200-unit objective.
+
+`RWManager.solarsystem_contains_rw_instances()` returns a Python Boolean for the selected pilot's current system.
+`XmppChatMgr.EnsureResourceWarsChannelExists(instanceID)` creates the native `resourcewars_<instanceID>` channel
+for an entrant. The XMPP server checks the same current membership for joins, messages and rosters. The server
+revokes access on departure, completion and expiry. The entry notice starts the client timer and uses the native
+hauler and asteroid state. The session emits native haul progress, completion and exit notices.
+
+The resident transaction verifies ship ownership, range, cargo and units mined in this generation. It removes ore
+and credits progress together. The closing deposit also grants each contributor 100,000 ISK, 100 loyalty points from
+issuer 1000284, and a small issuer standing increase. The wallet and standing history use native references 131 and
+448. Checkpoints preserve the run, its deadline and the atomic rewards. Completion or timeout retires the asteroids
+and hostile, closes the room, and schedules a fresh site after two minutes. The anomaly, geometry and reward amounts
+are Eden's local design.
+
+Build **3662168** `resourcewars/client/rwservice.pyj` (`f0ca9153f275`) supplies the entry, progress, end and room calls.
+`firstcompletiontracker.pyj` (`e611140cffa2`) reads the issuer standing transaction and `rewardsfeedback.pyj`
+(`4c8e72da149f`) reads the reward dictionary. The mounted catalog supplies scanner archetype 47, generic name
+531137, Polycrase type 46254 at 0.1 m³ per unit, and the Orca deposit component on type 46046 with 2,500 m access.
+`cargobay.pyj` (`44a5f4e1cc58`) and `invCache.pyj` (`0a8e0dc64921`) confirm the native inventory flow. EVE.js
+**261130.2** `rwManagerService.js` and `chatRuntime.js` corroborate the Boolean and room slug. The archived activity
+description provides context for the cooperative mining and hauling objective.
+[EVE University Resource Wars](https://wiki.eveuniversity.org/Resource_Wars) ·
+[CCP Resource Wars introduction](https://www.eveonline.com/news/view/introducing-resource-wars)
+
+**Automated validation**
+
+The exact `ResourceWarsExpeditionTests` methods `NativeExpeditionMinesAndHaulsFreshOreIntoAnAuthorizedRoomAndPaysOnceAcrossCheckpoint`
+and `ExpeditionTimeoutSurvivesRestartAndClosesTheOreAndRoomAtTheSimulationDeadline` cover native scanner and gate entry,
+room membership, two pilots mining and hauling, rejection of old ore and unauthorized access, once-only payout,
+and timeout at the recorded simulation tick after restart. The isolated project build passed with zero warnings and
+errors in **33.10 seconds**. Those two methods, the two `ResourceWarsPresenceReadReturnsNativeFalseWithoutChangingLoyaltyState`
+cases, and `ResourceWarsStoreDirectoryUsesReachableLoyaltyStationsWithDeterministicTies` passed **5/5 in 12 seconds**.
+`artifacts/resource-wars-expedition/results/resource-wars-life-v3.trx` retains the result.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+Fly the configured signal through the acceleration gate and confirm the countdown, shared channel and cargo progress.
 
 ## Loyalty point stores (November 8, 2026)
 

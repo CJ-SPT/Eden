@@ -10,8 +10,11 @@ using Eden.Protocol.Serialization;
 namespace Eden.Protocol.Agents;
 
 [Injectable]
-internal sealed class MissionContainerHandler(IPilotMissionContainers containers, IIncursionCargo? incursions = null)
-    : ISelectedPilotCallHandler
+internal sealed class MissionContainerHandler(
+    IPilotMissionContainers containers,
+    IIncursionCargo? incursions = null,
+    IResourceWarsExpeditions? expeditions = null
+) : ISelectedPilotCallHandler
 {
     private const string BindingPrefix = "@missioncontainer:";
 
@@ -37,7 +40,8 @@ internal sealed class MissionContainerHandler(IPilotMissionContainers containers
             return PilotCallResult.Unsupported;
         }
         bool incursion = IncursionObjectIds.IsCargo(id) && incursions is not null;
-        if (!MissionContainerRules.IsContainer(id) && !incursion)
+        bool resourceWars = ResourceWarsRules.IsHauler(id) && expeditions is not null;
+        if (!MissionContainerRules.IsContainer(id) && !incursion && !resourceWars)
         {
             return PilotCallResult.Unsupported;
         }
@@ -61,8 +65,9 @@ internal sealed class MissionContainerHandler(IPilotMissionContainers containers
                 {
                     return new PilotCallResult.Failure("Choose mission cargo to deliver.");
                 }
-                var changes = incursion
-                    ? incursions!.Deposit(context.Pilot.PilotId, context.Pilot.ShipId, id, request)
+                var changes =
+                    resourceWars ? expeditions!.Deposit(context.Flight.ResourceWarsPilot, id, request)
+                    : incursion ? incursions!.Deposit(context.Pilot.PilotId, context.Pilot.ShipId, id, request)
                     : containers.Deposit(context.Pilot.PilotId, context.Pilot.ShipId, id, request);
                 foreach (var change in changes)
                 {
@@ -70,7 +75,10 @@ internal sealed class MissionContainerHandler(IPilotMissionContainers containers
                 }
                 return PilotCallResult.None;
             }
-            var contents = incursion ? incursions!.Read(context.Pilot.PilotId, id) : containers.Read(context.Pilot.PilotId, id);
+            var contents =
+                resourceWars ? expeditions!.ReadCargo(context.Flight.ResourceWarsPilot, id)
+                : incursion ? incursions!.Read(context.Pilot.PilotId, id)
+                : containers.Read(context.Pilot.PilotId, id);
             if (bind)
             {
                 return context.Reference(BindingPrefix + id.ToString(CultureInfo.InvariantCulture), PilotBindingLifetime.Location);

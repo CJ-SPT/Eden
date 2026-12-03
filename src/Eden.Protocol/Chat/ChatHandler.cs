@@ -30,7 +30,8 @@ internal sealed class ChatHandler(IPilotChat chat, IAlliances? alliances = null,
                 ChatRules.LocalKind(selected.SystemId, selected.RegionId),
                 selected.Identity.Fleet?.FleetId,
                 alliances is null ? selected.Identity.AllianceId : alliances.PilotAffiliation(selected.PilotId),
-                militia is null ? selected.Identity.WarFaction : militia.EffectiveFaction(selected.PilotId)
+                militia is null ? selected.Identity.WarFaction : militia.EffectiveFaction(selected.PilotId),
+                context.Flight.ConnectionIdentity
             );
         if (_pilot != pilot)
         {
@@ -76,6 +77,9 @@ internal sealed class ChatHandler(IPilotChat chat, IAlliances? alliances = null,
                 ("XmppChatMgr", "GMUnmute", [var room, long pilotId]) => chat.SetStaffMute(_session, StaffRoom(room), pilotId, null, ""),
                 ("mailMgr", "PokePlayerAboutChatMsgGm", [long pilotId, var room]) when pilotId > 0 => Poke(StaffRoom(room), pilotId),
                 ("XmppChatMgr", "CreatePrivateChannel", [long id]) when id > 0 => XmppWire.Channel(chat.CreatePrivate(_session, id)),
+                ("XmppChatMgr", "EnsureResourceWarsChannelExists", [long id]) when id > 0 => XmppWire.Channel(
+                    chat.EnsureResourceWars(_session, id)
+                ),
                 ("XmppChatMgr", "CreatePlayerOwnedChannel", [var name]) when name is string or byte[] => XmppWire.Channel(
                     chat.CreatePublic(_session, BlueMarshal.Text(name))
                 ),
@@ -98,6 +102,7 @@ internal sealed class ChatHandler(IPilotChat chat, IAlliances? alliances = null,
                         or "GetRookieChannel"
                         or "GMMute"
                         or "GMUnmute"
+                        or "EnsureResourceWarsChannelExists"
                         or "CreatePrivateChannel"
                         or "CreatePlayerOwnedChannel"
                         or "GrantChannelOwnership"

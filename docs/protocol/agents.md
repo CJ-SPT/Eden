@@ -2383,6 +2383,30 @@ The older EVE.js 261108.1 comparison includes career content pack 1.4.4, `career
 `ceb0fd7e10dd61d67a98a9e3831e5f6577623366c00136d3c54078d1a7efd3d0`. It corroborates encounter roles and progression.
 The pinned catalog supplies Eden's bindings.
 
+### Career mission dialog setting
+
+The stock Window Manager sends `machoNet.SetGlobalConfigValue` with keyword `key='new_mission_giver_enabled'` and
+`value='0'` or `value='1'`. Eden accepts these exact settings from an authenticated Programmer. `0` switches
+eligible agent conversations to `AgentDialogueWindow` and `1` selects `MissionGiver`. Both presentations use the
+existing bound mission calls and resident progression. The stock default is `1`. Eden checkpoints overrides,
+returns them in the login challenge and `machoNet.GetGlobalConfig`, and sends `OnGlobalConfigUpdated(key, value)`
+after a committed change to authenticated sessions. A successful request returns Python `None`.
+
+Pinned `eve/devtools/script/windowManager.pyj` SHA-256 `f45a60c741d6316c5388221179929d17c75ffe6256a7dacc27fe78bbf2505d24`
+identifies the two keyword arguments. Pinned `carbon/common/script/net/machoNet.pyj` SHA-256
+`9440f1f4827f27fa955f727d3f9d086f6f129f8cbe5e054942ffdc07b18aef6f` supplies the native event and defines the cluster
+setter's service and administrator privileges. `agents.pyj` selects the presentation and `evemissions/client/ui/missiongiver.pyj`
+uses `OldMissionController` for offers and objectives. EVE.js 261130.2 `machoNetService.js` SHA-256
+`6f12949ada730b2798226b1f451b332d7f98dfaad4f30fbd43f9548a57ca1be9` corroborates the notification. [Career Agents](https://wiki.eveuniversity.org/Career_Agents)
+
+**Automated validation.** The exact `MissionDialogStyleTests.ProgrammerChangesCareerDialogPresentationForIdleSessionsAndCheckpoint`
+and `MachoNetReadTests.ClusterIdentityTimeAndVersionUseNativeValuesInBothSessionPhases` cases, plus `PilotLoginTests`,
+passed **9/9** in isolation. The build took 18.11s and the tests took 28.63s.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.
+
 ### Resident progression and client calls
 
 - Turn-in applies the objective, item and ISK rewards, standings, and next offer in the same resident transaction.

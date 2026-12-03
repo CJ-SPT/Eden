@@ -583,7 +583,7 @@ internal sealed partial class PilotCapitalTravelStore(
         RequirePostJumpReady(world, pilot.ActiveShipId, now);
     }
 
-    private static void RequirePostJumpReady(WorldAction world, long shipId, long now)
+    internal static void RequirePostJumpReady(WorldAction world, long shipId, long now)
     {
         if (world.Set<SpatialNavigationState>().Find(shipId) is { } state && (state.GateCloakUntil > now || state.JumpEndsAt > now))
         {
@@ -591,7 +591,7 @@ internal sealed partial class PilotCapitalTravelStore(
         }
     }
 
-    private static void RequireLiving(WorldAction world, Pilot pilot, IReadOnlyDictionary<DogmaAttributeId, double> attributes, long now)
+    internal static void RequireLiving(WorldAction world, Pilot pilot, IReadOnlyDictionary<DogmaAttributeId, double> attributes, long now)
     {
         if (PilotHealthStore.Read(world, pilot.ActiveShipId, ShipHealth.DefenseFrom(attributes), now).Remaining.Destroyed)
         {

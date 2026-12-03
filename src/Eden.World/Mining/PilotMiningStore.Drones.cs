@@ -34,6 +34,10 @@ internal sealed partial class PilotMiningStore
             throw new InvalidDataException("Choose an available resource in this system.");
         }
         CombatAnomalyStore.RequireIncursionOre(world, target, now);
+        if (Eden.Gameplay.Exploration.ResourceWarsRules.IsAsteroid(target))
+        {
+            throw new InvalidDataException("Use fitted mining lasers to harvest expedition ore.");
+        }
         var type = catalog.RequireItem(rock.TypeId);
         var family = profile.Kind == UtilityDroneKind.IceMining ? MiningFamily.Ice : MiningFamily.Ore;
         if (!MiningDefinitions.MatchesFamily(family, type.CategoryId, type.GroupId) || type.GroupId == MiningDefinitions.MercoxitGroup)

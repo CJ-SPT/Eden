@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Eden.Data.World.Corporations;
 using Eden.Data.World.Planetary;
+using Eden.Data.World.Structures;
 using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Planetary;
 using Eden.World.Bookmarks;
@@ -20,6 +21,10 @@ internal sealed partial class CorporationLeadershipStore
         using WorldActionScope transaction = new(database, TransactionParticipants.None);
         var world = transaction.World;
         var corporation = RequireCeo(world, actorId);
+        if (world.Filter<SavedStarbaseTower>(tower => tower.CorporationId == corporation.Id).Any())
+        {
+            throw new InvalidDataException("Recover your corporation's placed control towers before closing it.");
+        }
         if (world.Pilots.Find(actorId)!.ActiveShip.Position is not null || Successors(world, corporation).Count != 0)
         {
             throw new InvalidDataException("Dock and transfer CEO to an eligible successor before leaving this corporation.");

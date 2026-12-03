@@ -3,7 +3,15 @@ using System.Text.Json;
 
 namespace Eden.Gameplay.Tournaments;
 
-public sealed record TournamentArenaSettings(int SystemId, long CenterBeaconId, long[] Beacons, int RadiusMeters);
+public sealed record TournamentArenaSettings(
+    int SystemId,
+    long CenterBeaconId,
+    long[] Beacons,
+    int RadiusMeters,
+    int[]? StagingStations = null,
+    long[]? RedBeacons = null,
+    long[]? BlueBeacons = null
+);
 
 public sealed record TournamentTeamSettings(string Name, int CorporationId, long CaptainId);
 
@@ -125,6 +133,7 @@ public abstract record TournamentAction
 
 public interface IHostedTournaments
 {
+    bool TravelEnabled { get; }
     bool CanBind(int systemId);
     TournamentDirectory Directory();
     TournamentSettings? Rules(int tournamentId);
@@ -133,5 +142,9 @@ public interface IHostedTournaments
     TournamentMatch? Read(int systemId, long matchId);
     TournamentMatch Create(int systemId, int tournamentId, int seriesId, int points, int seconds, int overtime);
     TournamentMatch Update(int systemId, long matchId, TournamentAction action);
+    void TeleportTeam(int systemId, long matchId, TournamentSide side, int beaconIndex);
+    void ReturnParticipants(int systemId, long matchId, TournamentSide? side);
+    void TeleportReferee(int systemId, long pilotId, long shipId, long connectionId);
+    void ReturnReferee(int systemId, long? matchId, long pilotId, long shipId, long connectionId);
     void Advance();
 }

@@ -25,7 +25,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = 294;
+    internal const int CurrentVersion = 298;
 
     public static void Open(
         WorldDbContext world,
@@ -147,6 +147,7 @@ internal static class WorldMigration
         Eden.World.Exploration.CombatAnomalySchema.Upgrade(world);
         InventoryLookupSchema.Upgrade(world);
         Eden.World.Structures.StructureSchema.Upgrade(world);
+        Eden.World.Structures.StarbaseTowerSchema.Upgrade(world);
         if (version < StructureSchema.MoonCalendarVersion)
         {
             StructureSchema.UpgradeMoonCalendar(world);
@@ -381,6 +382,7 @@ internal static class WorldMigration
         Eden.World.Characters.PersonalSettingsSchema.Upgrade(world);
         Eden.World.Chat.PlayerChatRoomSchema.Upgrade(world);
         Eden.World.Chat.ChatModerationSchema.Upgrade(world);
+        MissionDialogStyleSchema.Upgrade(world);
         Eden.World.Chat.PlayerAbuseReportSchema.Upgrade(world);
         Eden.World.Support.PetitionSchema.Upgrade(world);
         Eden.World.Redemption.SeasonalLoginSchema.Upgrade(world);
@@ -401,6 +403,7 @@ internal static class WorldMigration
         Eden.World.Docking.ShipEmblemFittingSchema.Upgrade(world);
         Eden.World.Agents.WarpathSchema.Upgrade(world);
         Eden.World.Exploration.DiscoverySchema.Upgrade(world);
+        Eden.World.Exploration.ResourceWarsSchema.Upgrade(world);
         Eden.World.Combat.PlayerBountySchema.Upgrade(world);
         if (version < 155)
         {

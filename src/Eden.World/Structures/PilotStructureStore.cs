@@ -25,7 +25,8 @@ namespace Eden.World.Structures;
 internal sealed partial class PilotStructureStore(
     WorldDatabase database,
     TimeProvider clock,
-    Eden.Gameplay.Sovereignty.IPilotEntosis? entosis = null
+    Eden.Gameplay.Sovereignty.IPilotEntosis? entosis = null,
+    StarbaseOptions? starbases = null
 )
     : IPilotStructures,
         IStructureContacts,
@@ -1041,6 +1042,15 @@ internal sealed partial class PilotStructureStore(
                             .AsEnumerable()
                             .DefaultIfEmpty(long.MaxValue)
                             .Min()
+                    );
+                }
+                if (starbases?.Enabled == true && world is EconomyTransaction)
+                {
+                    var towers = StarbaseTowerStore.Contacts(world, catalog, systemId, now);
+                    return new Eden.World.Runtime.StructureContactView(
+                        Array.AsReadOnly(contacts.Concat(towers.Towers).ToArray()),
+                        Math.Min(deadline, towers.Deadline),
+                        structures.Any(s => s.UnanchorAt <= now)
                     );
                 }
                 return new Eden.World.Runtime.StructureContactView(

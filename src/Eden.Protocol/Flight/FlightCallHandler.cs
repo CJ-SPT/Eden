@@ -205,6 +205,7 @@ internal sealed class FlightCallHandler(
                     WormholeRules.IsEndpoint(siteWarpRequest.TargetId)
                     || MilitiaComplexRules.IsSite(siteWarpRequest.TargetId)
                     || MilitiaObjectiveRules.IsSite(siteWarpRequest.TargetId)
+                    || ResourceWarsRules.IsSite(siteWarpRequest.TargetId)
                 )
         )
         {

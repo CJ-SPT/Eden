@@ -14,20 +14,27 @@ using Eden.World.Storage;
 namespace Eden.World.Tournaments;
 
 [Injectable(InjectionType.Singleton)]
-internal sealed class TournamentStore(WorldDatabase database, TimeProvider clock, ICooperativeFleets fleets, TournamentHostOptions options)
-    : IHostedTournaments
+internal sealed partial class TournamentStore(
+    WorldDatabase database,
+    TimeProvider clock,
+    ICooperativeFleets fleets,
+    TournamentHostOptions options,
+    Eden.World.Docking.SqliteWorld lookup,
+    ITournamentTravelPresence travelPresence
+) : IHostedTournaments
 {
     private const string MatchSequence = "HostedTournamentMatch";
     private const int CountdownSeconds = 10;
     private const int ShipCategory = 6;
 
-    private sealed record Arena(TournamentArenaSettings Settings, SpacePosition Center);
+    private sealed record Arena(TournamentArenaSettings Settings, SpacePosition Center, FrozenDictionary<long, StaticSpaceObject> Anchors);
 
     private readonly FrozenDictionary<int, TournamentSettings> _rules = ValidateRules(options, database);
     private readonly Lazy<FrozenDictionary<int, Arena>> _arenas = new(() => LoadArenas(options, database));
     private readonly Guid _runtime = Guid.NewGuid();
     private long _nextDeadline;
     private long Now => clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+    public bool TravelEnabled { get; } = options.Arenas?.Any(arena => arena.StagingStations is { Length: > 0 }) == true;
 
     public bool CanBind(int systemId) => _arenas.Value.ContainsKey(systemId);
 
@@ -125,7 +132,11 @@ internal sealed class TournamentStore(WorldDatabase database, TimeProvider clock
         {
             return Snapshot(world, arena, prior);
         }
-        if (prior is not null || Matches(world).Any(row => Active(row) && row.SystemId == systemId))
+        if (
+            prior is not null
+            || Matches(world).Any(row => Active(row) && row.SystemId == systemId)
+            || world.Filter<SavedTournamentJourney>(journey => journey.ArenaSystemId == systemId && journey.MatchId != null).Any()
+        )
         {
             throw new InvalidDataException("This arena or scheduled series already has a match.");
         }
@@ -269,6 +280,10 @@ internal sealed class TournamentStore(WorldDatabase database, TimeProvider clock
             case (TournamentPhase.InProgress, TournamentPhase.Complete):
                 return state with { Phase = to, EndsAt = Now };
             case (TournamentPhase.Banning or TournamentPhase.Pregame or TournamentPhase.Warpin, TournamentPhase.Closed):
+                if (world.Filter<SavedTournamentJourney>(journey => journey.MatchId == row.Id).Any())
+                {
+                    throw new InvalidDataException("Return the match participants before resetting it.");
+                }
                 return state with { Phase = to };
             default:
                 throw new InvalidDataException("The requested match phase does not follow the current phase.");
@@ -621,9 +636,29 @@ internal sealed class TournamentStore(WorldDatabase database, TimeProvider clock
             {
                 throw new InvalidDataException("The arena anchors must belong to the published solar system.");
             }
-            arenas.Add(arena.SystemId, new(arena, center.Position));
+            if (
+                arena.StagingStations is { } staging
+                && (staging.Distinct().Count() != staging.Length || staging.Any(id => catalog.FindStation(id) is null))
+            )
+            {
+                throw new InvalidDataException("Tournament staging requires published NPC stations.");
+            }
+            ValidateTeamBeacons(arena.RedBeacons, anchors);
+            ValidateTeamBeacons(arena.BlueBeacons, anchors);
+            arenas.Add(arena.SystemId, new(arena, center.Position, anchors.ToFrozenDictionary()));
         }
         return arenas.ToFrozenDictionary();
+    }
+
+    private static void ValidateTeamBeacons(long[]? beacons, IReadOnlyDictionary<long, StaticSpaceObject> anchors)
+    {
+        if (
+            beacons is not null
+            && (beacons.Length is < 1 or > 4 || beacons.Distinct().Count() != beacons.Length || beacons.Any(id => !anchors.ContainsKey(id)))
+        )
+        {
+            throw new InvalidDataException("A team needs one to four distinct published arena anchors.");
+        }
     }
 
     private Arena RequireArena(int systemId) =>

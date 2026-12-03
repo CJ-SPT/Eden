@@ -95,6 +95,7 @@ public interface IHypernet
     HypernetPilotStatistics PilotStatistics(long pilotId);
     HypernetTypeStatistics TypeStatistics(long pilotId, int typeId);
     HypernetAction Create(long pilotId, HypernetDraft draft);
+    int SeedQaOffers(long pilotId, int requested);
     HypernetAction Buy(long pilotId, string offerId, int count, int? ticketNumber);
     HypernetAction Claim(long pilotId, string offerId);
     IReadOnlyList<HypernetUpdate> Updates(long after);
@@ -125,6 +126,9 @@ public static class HypernetRules
     public const long MaximumPriceIsk = 10_000_000_000_000;
     public const int MinimumTicketCount = 8;
     public const int MaximumTicketCount = 512;
+    public const int MaximumQaRequestCount = 10_000;
+    public const int MaximumQaBatch = 64;
+    public const int QaPrizeTypeId = 34;
     public const long DefaultPlexPriceIsk = 3_500_000;
     public const decimal SalesTaxRate = .05m;
 

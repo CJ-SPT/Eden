@@ -127,6 +127,11 @@ internal static partial class Ballpark
             WriteStationaryBall(writer, body.Id, body.Radius, body.Position, anchoring.Fixed, anchoring.Mass, -1);
             return new StaticSlimItem(body);
         }
+        if (body.StarbaseTower is { } tower)
+        {
+            WriteStationaryBall(writer, body.Id, body.Radius, body.Position, body.Solid, tower.Mass, body.OwnerId);
+            return new StaticSlimItem(body);
+        }
 
         // Compound primitives are separate massive collision children. Their parent remains a
         // non-massive range/docking ball, otherwise its enclosing sphere would still block openings.

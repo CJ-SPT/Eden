@@ -31,11 +31,6 @@ internal sealed class DockedCompatibilityHandler(
         return (service, method) switch
         {
             ("insurgencySolarsystem", "GetLocalCampaignClientSnapshot") => new LocalSystemState(pilot.SystemId),
-            // Build 3662168 OpenLpstore probes event presence before creating the store tabs.
-            ("RWManager", "solarsystem_contains_rw_instances") when args.Length == 0 && keywords is null or { Count: 0 } => false,
-            ("RWManager", "solarsystem_contains_rw_instances") => new PilotCallResult.Failure(
-                "Read Resource Wars presence for your current system without additional arguments."
-            ),
             ("config", "GetMultiLocationsEx") when args is [List<object?> ids] => LocationsWithAssetNames(
                 pilot.PilotId,
                 ids,

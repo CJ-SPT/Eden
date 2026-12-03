@@ -1,3 +1,4 @@
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.FactionWarfare;
 
 namespace Eden.Gameplay.Chat;
@@ -8,7 +9,8 @@ public sealed partial class ChatWorld(
     long roomSeed = 0,
     TimeProvider? clock = null,
     IChatPilotDirectory? pilotDirectory = null,
-    ChatWordPolicy? wordPolicy = null
+    ChatWordPolicy? wordPolicy = null,
+    IResourceWarsExpeditions? resourceWars = null
 )
 {
     private readonly Dictionary<Guid, ChatPilot> _sessions = [];
@@ -21,6 +23,7 @@ public sealed partial class ChatWorld(
     private readonly Dictionary<Guid, PendingMessage> _pendingMessages = [];
     private readonly Dictionary<ChatRoom, HashSet<PendingInvitation>> _pendingInvitations = [];
     private long _nextRoom = roomSeed;
+    private long? _resourceWarsRoom;
 
     private sealed record PendingMessage(ChatRoom Room, string Text, string Id, long QueuedAt);
 
@@ -272,8 +275,33 @@ public sealed partial class ChatWorld(
             ChatRoomKind.Private => _privateAccess.TryGetValue(room, out var allowed) && allowed.Contains(pilot.Id),
             ChatRoomKind.Player => AllowPlayerAccess(pilot, room),
             ChatRoomKind.Help => HelpChatChannels.Info(room) is not null,
+            ChatRoomKind.ResourceWars => _resourceWarsRoom == room.Id
+                && resourceWars?.CanChat(pilot.Id, pilot.ConnectionId, pilot.SystemId, room.Id) == true,
             _ => false,
         };
+
+    public (ChatRoom Room, IReadOnlyList<ChatDelivery> Deliveries) EnsureResourceWars(Guid session, long instanceId)
+    {
+        if (Pilot(session) is not { } pilot || resourceWars?.CanChat(pilot.Id, pilot.ConnectionId, pilot.SystemId, instanceId) != true)
+        {
+            throw new InvalidDataException("Enter the active expedition to use its channel.");
+        }
+        var previous = _resourceWarsRoom;
+        _resourceWarsRoom = instanceId;
+        return (
+            new(ChatRoomKind.ResourceWars, instanceId),
+            previous is long id ? PruneResourceWars(new(ChatRoomKind.ResourceWars, id)) : []
+        );
+    }
+
+    public IReadOnlyList<ChatDelivery> PruneResourceWars(ChatRoom room) =>
+        room.Kind == ChatRoomKind.ResourceWars && _members.TryGetValue(room, out var members)
+            ? members
+                .Where(connection => ConnectedPilot(connection) is not { } pilot || !Eligible(pilot, room))
+                .ToArray()
+                .SelectMany(connection => Leave(connection, room))
+                .ToArray()
+            : [];
 
     private ChatPilot RequireMember(Guid connection, ChatRoom room)
     {
@@ -494,7 +522,11 @@ public sealed partial class ChatWorld(
                 events.AddRange(_members[room].Select(member => new ChatDelivery(member, new ChatEvent.Presence(room, pilot, true))));
             }
         }
-        events.AddRange(_members[room].Select(member => new ChatDelivery(member, new ChatEvent.Message(room, pilot, text, id))));
+        var recipients =
+            room.Kind == ChatRoomKind.ResourceWars
+                ? _members[room].Where(member => ConnectedPilot(member) is { } receiver && Eligible(receiver, room))
+                : _members[room];
+        events.AddRange(recipients.Select(member => new ChatDelivery(member, new ChatEvent.Message(room, pilot, text, id))));
         return events;
     }
 
@@ -609,6 +641,7 @@ public sealed partial class ChatWorld(
                     : room.Kind == ChatRoomKind.Alliance ? "Alliance"
                     : room.Kind == ChatRoomKind.Militia ? "Militia"
                     : room.Kind == ChatRoomKind.Fleet ? "Fleet"
+                    : room.Kind == ChatRoomKind.ResourceWars ? "Resource Wars"
                     : "Local"
             );
     }

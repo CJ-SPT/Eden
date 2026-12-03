@@ -2,6 +2,7 @@ using System.Reflection;
 using Eden.Gameplay.Agents;
 using Eden.Gameplay.Chat;
 using Eden.Gameplay.Combat;
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Localization;
 using Eden.Gameplay.Redemption;
 using Eden.Gameplay.Tournaments;
@@ -55,7 +56,9 @@ internal static class ServerServices
         ChatWordPolicy? wordPolicy = null,
         DailyLoginSchedule? dailyLogin = null,
         TournamentHostOptions? tournament = null,
-        LocalizationTextOptions? localizationText = null
+        LocalizationTextOptions? localizationText = null,
+        ResourceWarsOptions? resourceWars = null,
+        Eden.Gameplay.Structures.StarbaseOptions? starbases = null
     )
     {
         if (loadConfiguration)
@@ -88,6 +91,9 @@ internal static class ServerServices
             );
         services.AddSingleton(surveillance with { Enabled = liveWorld && surveillance.Enabled });
         services.AddSingleton(
+            liveWorld ? resourceWars ?? ResourceWarsOptions.Read(Environment.GetEnvironmentVariable("EDEN_RESOURCE_WARS_SYSTEM")) : new()
+        );
+        services.AddSingleton(
             wordPolicy
                 ?? ChatWordPolicy.Read(
                     Environment.GetEnvironmentVariable("EDEN_BLOCKED_WORDS"),
@@ -101,6 +107,9 @@ internal static class ServerServices
             )
         );
         services.AddSingleton(_ => CatalogProvider.Open(database.CatalogPath));
+        var legacyTowers =
+            starbases ?? new Eden.Gameplay.Structures.StarbaseOptions(Environment.GetEnvironmentVariable("EDEN_LEGACY_STARBASES") == "1");
+        services.AddSingleton(legacyTowers with { Enabled = liveWorld && legacyTowers.Enabled });
         services.AddSingleton(
             new SessionDiagnostics(ServerLog.Console.Information, ServerLog.Console.Warning, ServerLog.Console.Trace)
             {

@@ -23,7 +23,8 @@ internal sealed partial class CombatAnomalyStore(
     IMiningSites? mining = null,
     IWormholeTravel? wormholes = null,
     Eden.Gameplay.Sovereignty.ISovereigntyResources? sovereignty = null,
-    MilitiaObjectiveStore? militiaObjectives = null
+    MilitiaObjectiveStore? militiaObjectives = null,
+    IResourceWarsExpeditions? resourceWars = null
 ) : ICombatAnomalies, IDedComplexTravel, IDedEscalations, IAgencyActivities, IAgencyActivitySimulation
 {
     private sealed record SiteSlotIdentity(long Id, int Slot);
@@ -60,6 +61,7 @@ internal sealed partial class CombatAnomalyStore(
             IReadOnlyList<CombatAnomaly> Combat,
             IReadOnlyList<CombatAnomaly> Mining,
             IReadOnlyList<CombatAnomaly> Agency,
+            CombatAnomaly? ResourceWars,
             IReadOnlyList<CombatAnomaly> Combined
         )
     > _anomalies = [];
@@ -77,7 +79,8 @@ internal sealed partial class CombatAnomalyStore(
             var combat = ListCore(systemId, now, false);
             var resources = mining?.Anomalies(systemId, now) ?? Array.Empty<CombatAnomaly>();
             var agency = AgencySites()?.Systems.GetValueOrDefault(systemId) ?? Array.Empty<CombatAnomaly>();
-            if (resources.Count == 0 && agency.Count == 0)
+            var expedition = resourceWars?.Site(systemId);
+            if (resources.Count == 0 && agency.Count == 0 && expedition is null)
             {
                 return combat;
             }
@@ -86,12 +89,13 @@ internal sealed partial class CombatAnomalyStore(
                 && ReferenceEquals(view.Combat, combat)
                 && ReferenceEquals(view.Mining, resources)
                 && ReferenceEquals(view.Agency, agency)
+                && ReferenceEquals(view.ResourceWars, expedition)
             )
             {
                 return view.Combined;
             }
-            var combined = combat.Concat(resources).Concat(agency).ToArray();
-            _anomalies[systemId] = (combat, resources, agency, combined);
+            var combined = combat.Concat(resources).Concat(agency).Concat(expedition is null ? [] : [expedition]).ToArray();
+            _anomalies[systemId] = (combat, resources, agency, expedition, combined);
             return combined;
         }
     }

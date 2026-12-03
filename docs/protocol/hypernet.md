@@ -41,8 +41,16 @@ types **243–245**, and the personal wallet uses the native HyperNet references
 active tickets, or a prize to claim must settle those commitments before biomass.
 
 HyperCores can be traded on the market. The Eden New Eden Store publishes a local pack of ten HyperCores for one vault
-PLEX and delivers it through account redemption. The store offer identity and the pack size are Eden policy. The
-Insider-only QA seeder and retail country restrictions sit outside the hosted player workflow.
+PLEX and delivers it through account redemption. The store offer identity and the pack size are Eden policy.
+
+## Inventory-backed QA seeding
+
+The Insider tool sends `raffleMgr.QA_SeedRaffles(count)` with one integer from 1 to 10,000. An authenticated QA or GM
+using a selected pilot docked at an eligible NPC station can create up to 64 offers per request using that pilot's
+plain Tritanium and HyperCores in the station hangar. Each offer escrows one unit of Tritanium, consumes the standard
+HyperCore fee, and lists eight HyperNodes at 125 ISK each. The reply integer reports the number created, including
+zero if owned stock cannot fund an offer. Public listings, seller notifications, paid purchases, custody, cancellation
+by expiry at three days, refunds and completed draws use the same resident lifecycle as other HyperNet offers.
 
 ## Evidence
 
@@ -52,6 +60,13 @@ Inert inspection used the build **3662168** source export from original `code.cc
 `raffles/common/raffle_data.pyj`, `raffle.pyj`, `ticket.pyj`, `util.pyj`, `const.pyj` and `errors.pyj`, plus
 `eve/common/lib/appConst.pyj` and `eve/common/script/util/notificationUtil.pyj`. The catalog records verify the four
 eligibility lists and HyperCore type.
+
+The stock QA caller is `raffles/client/insider.pyj`, decompressed SHA-256
+`952cabdf1083881331831121ef4eb4af87eff1fb7354bb4f4656f381ea3fb530`. The EVE.js 261130.2 implementations of
+`raffleMgrService.js`, `raffleRuntime.js` and `raffleSeedManager.js` corroborate the role gate and count reply. Their
+SHA-256 values are `a4d6b37a6281da3383c7bfdc8d0bcfa4776447fe06dc318fb5c9b82bebba1a97`,
+`92e71764dbd4249953a6dda6f57178a97b2bba1743291089dd0b2e581507aadc` and
+`d99df3ec7791ed0eaeeed4a4008bd8969abb78cdbaed736a2a9bca94da2df438` respectively.
 [EVE.js transport reference](https://github.com/evejs-emu/evejs/tree/a57aa32437710af8e2eb2e1360fbc88b8b65c42f/server/src/services/raffles) ·
 [Carbon Blue NEWOBJ and reduction](https://github.com/carbonengine/blue/blob/af0d65b29f951260ea09140ca11adf5d40566997/src/Marshal.cpp) ·
 [CCP HyperNet Relay](https://support.eveonline.com/hc/en-us/articles/360010743940-HyperNet-Relay) ·
@@ -63,3 +78,12 @@ eligibility lists and HyperCore type.
 purchases, rejected duplicate tickets, settlement and prize claim across a checkpoint, exact expiry and a single
 refund across a checkpoint, job and biomass eligibility, and the New Eden Store purchase and redemption of HyperCores.
 `TypedSessionTests.AccountAndLoginSessionKeepDictionaryOrderAndNumericValues` verifies the local session country value.
+
+The exact filter matched `HypernetTests.NativeQaSeedSpendsOwnedStockAndExpiresPersistedOffersWithoutMintingPrizes`,
+`NativeRelaySettlesOneWinnerAndPreservesPrizesAcrossCheckpoint`, and
+`PrivateLinkedOfferRefundsAtExactDeadlineOnceAndReturnsOriginalItem`. Isolated validation passed **3/3** with a 13.90s
+build and 13.91s test run.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.

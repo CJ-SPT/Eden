@@ -601,28 +601,43 @@ internal sealed class FlightScene(
         {
             return;
         }
-        var previous = Objects.Where(o => o.Structure is not null).ToArray();
-        Objects = Objects.Where(o => o.Structure is null).Concat(structures).ToArray();
+        var previous = Objects.Where(o => o.Structure is not null || o.StarbaseTower is not null).ToDictionary(o => o.Id);
+        Objects = Objects.Where(o => o.Structure is null && o.StarbaseTower is null).Concat(structures).ToArray();
         _structures = structures;
         if (!context.InBallpark)
         {
             return;
         }
-        foreach (var removed in previous.ExceptBy(structures.Select(o => o.Id), o => o.Id))
+        foreach (var removed in previous.Values.ExceptBy(structures.Select(o => o.Id), o => o.Id))
         {
             update(
-                new DestinyCommand.RemoveBall(removed.Id, removed.Structure?.State != Eden.Gameplay.Structures.StructureState.Unanchored)
+                new DestinyCommand.RemoveBall(
+                    removed.Id,
+                    removed.StarbaseTower is null && removed.Structure?.State != Eden.Gameplay.Structures.StructureState.Unanchored
+                )
             );
         }
-        foreach (var changed in structures.Where(o => previous.FirstOrDefault(p => p.Id == o.Id) is { } old && old != o))
+        foreach (var changed in structures)
         {
+            if (!previous.TryGetValue(changed.Id, out var old) || old == changed)
+            {
+                continue;
+            }
+            if (changed.StarbaseTower is not null && changed.Position != old.Position)
+            {
+                update(new DestinyCommand.SetBallPosition(changed.Id, changed.Position.X, changed.Position.Y, changed.Position.Z));
+            }
+            if (changed.StarbaseTower is not null && changed.Solid != old.Solid)
+            {
+                update(new DestinyCommand.SetBallFree(changed.Id, !changed.Solid));
+            }
             update(new DestinyCommand.OnSlimItemChange(changed.Id, new StaticSlimItem(changed)));
             if (Ballpark.StructureDamage(changed) is { } damage)
             {
                 update(new DestinyCommand.OnDamageStateChange(changed.Id, damage));
             }
         }
-        var added = structures.ExceptBy(previous.Select(o => o.Id), o => o.Id).ToArray();
+        var added = structures.ExceptBy(previous.Keys, o => o.Id).ToArray();
         if (added.Length > 0)
         {
             update(new DestinyCommand.AddBalls(Ballpark.AddObjects(added, space.Stamp(clock))));

@@ -55,7 +55,8 @@ internal sealed record LoginChallenge(
     bool PlayerBounties = false,
     bool Ess = false,
     ChatWordPolicy? WordPolicy = null,
-    bool EssReserve = false
+    bool EssReserve = false,
+    bool? MissionDialogStyle = null
 ) : BlueModel
 {
     public override object ToBlue() =>
@@ -75,7 +76,7 @@ internal sealed record LoginChallenge(
                 ["cluster_usercount"] = 1,
                 ["proxy_nodeid"] = PilotLogin.NodeId,
                 ["user_logonqueueposition"] = 0,
-                ["config_vals"] = new ClientGlobalConfiguration(PlayerBounties, Ess, WordPolicy, EssReserve),
+                ["config_vals"] = new ClientGlobalConfiguration(PlayerBounties, Ess, WordPolicy, EssReserve, MissionDialogStyle),
             },
         };
 }
@@ -84,13 +85,15 @@ internal sealed record ClientGlobalConfiguration(
     bool PlayerBounties = false,
     bool Ess = false,
     ChatWordPolicy? WordPolicy = null,
-    bool EssReserve = false
+    bool EssReserve = false,
+    bool? MissionDialogStyle = null
 ) : BlueModel
 {
     // Build 3662168 defaults this flag off. Publish Eden's host policy during login so
     // both the Bounty Office window and the old bounty actions honor the suspension.
-    public override object ToBlue() =>
-        new Dictionary<string, object?>
+    public override object ToBlue()
+    {
+        Dictionary<string, object?> settings = new()
         {
             ["hide_player_bounties"] = PlayerBounties ? 0 : 1,
             ["ess_disabled"] = !Ess,
@@ -98,6 +101,12 @@ internal sealed record ClientGlobalConfiguration(
             ["banned_words_enabled"] = WordPolicy?.Terms(ChatWordPolicyKind.Text).Count > 0,
             ["banned_words_search_enabled"] = WordPolicy?.Terms(ChatWordPolicyKind.Search).Count > 0,
         };
+        if (MissionDialogStyle is bool enabled)
+        {
+            settings[MissionDialogStyleHandler.SettingName] = enabled ? "1" : "0";
+        }
+        return settings;
+    }
 }
 
 internal sealed record ServerVersionAndBuild : BlueModel

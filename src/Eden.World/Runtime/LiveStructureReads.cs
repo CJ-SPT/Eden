@@ -11,6 +11,7 @@ internal sealed partial class LiveReadModels
     private readonly ResidentSnapshot<(int System, long Catalog), StructureContactView> _structures = new(
         "resident.structures",
         "WorldStructure",
+        "WorldStarbaseTower",
         "WorldStructureService",
         "WorldJumpBridge",
         "WorldStructureBattle",
@@ -53,6 +54,7 @@ internal sealed partial class LiveReadModels
                         or "WorldJumpBridge"
                         or "WorldStructureBattle"
                         or "WorldStructure"
+                        or "WorldStarbaseTower"
                         or "WorldMoonExtraction"
                     || view.WaitingForAssets
         );

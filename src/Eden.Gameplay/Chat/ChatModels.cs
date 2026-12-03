@@ -14,6 +14,7 @@ public enum ChatRoomKind
     Alliance,
     Militia,
     Help,
+    ResourceWars,
 }
 
 public sealed record ChatRoom(ChatRoomKind Kind, long Id);
@@ -28,7 +29,8 @@ public sealed record ChatPilot(
     ChatRoomKind LocalKind = ChatRoomKind.Local,
     long? FleetId = null,
     int? AllianceId = null,
-    MilitiaFaction? WarFaction = null
+    MilitiaFaction? WarFaction = null,
+    long ConnectionId = 0
 )
 {
     public ChatUserMetadata UserMetadata => new(Id, Name, CorporationId, GenderId, Roles, AllianceId, WarFaction);
@@ -103,6 +105,7 @@ public interface IPilotChat
     string IssueToken(Guid session);
     IReadOnlyList<ChatRoom> SystemChannels(Guid session);
     ChatRoom CreatePrivate(Guid session, long otherPilot);
+    ChatRoom EnsureResourceWars(Guid session, long instanceId);
     ChatRoom CreatePublic(Guid session, string name);
     bool GrantPlayerRoomOwnership(Guid session, ChatRoom room);
     bool SetStaffMute(Guid session, ChatRoom room, long pilotId, int? durationSeconds, string reason);

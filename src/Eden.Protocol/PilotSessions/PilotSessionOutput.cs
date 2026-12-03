@@ -192,7 +192,7 @@ internal sealed class PilotSessionOutput(
         }
     }
 
-    private Task SendNotificationAsync(PilotNotification notification)
+    internal Task SendNotificationAsync(PilotNotification notification)
     {
         report($"Notify {notification.Name}.");
         return write(Notification(accountId, clientId, notification));

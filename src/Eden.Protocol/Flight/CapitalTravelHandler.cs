@@ -23,7 +23,8 @@ internal sealed partial class CapitalTravelHandler(
     IPilotShipCompression? compression = null,
     Eden.Protocol.Targeting.TargetingHandler? targeting = null,
     PropulsionHandler? propulsion = null,
-    IPlanetaryCustomsOffices? customs = null
+    IPlanetaryCustomsOffices? customs = null,
+    Eden.Protocol.Structures.StarbaseTowerHandler? starbases = null
 ) : ISelectedPilotCallHandler, IModuleEffectSource, IDisposable
 {
     internal const string CynoEffectName = "cynosuralGeneration";
@@ -56,6 +57,10 @@ internal sealed partial class CapitalTravelHandler(
                 return Drop(context, args, plain);
             case ("ship", "Scoop" or "ScoopToFleetHangar") when args is [long disruptor, ..] && travel.IsMobileDisruptor(disruptor):
                 return ScoopDisruptor(context, args, plain, disruptor, method == "ScoopToFleetHangar");
+            case ("ship", "Scoop") when args is [long tower, ..] && starbases?.OwnsId(tower) == true:
+                return plain && args is [long] or [long, string or byte[]]
+                    ? starbases.Scoop(context, tower)
+                    : new PilotCallResult.Failure("Choose a control tower to scoop.");
             case ("jumpTimers", "GetTimers"):
                 return plain && args is [long id] && id == pilot.PilotId
                     ? new PilotCallResult.Success(new JumpTimerState(travel.Timers(id)))
@@ -214,6 +219,14 @@ internal sealed partial class CapitalTravelHandler(
         try
         {
             flight.Checkpoint();
+            if (
+                ids is [long tower]
+                && owner is long towerCorporation
+                && starbases?.TryLaunch(context, tower, towerCorporation) is { } launched
+            )
+            {
+                return launched;
+            }
             if (
                 customs is not null
                 && ids is [long item]

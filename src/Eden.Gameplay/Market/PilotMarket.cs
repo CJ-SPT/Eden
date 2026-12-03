@@ -181,6 +181,9 @@ public enum WalletEntryType
     PlayerDonation = 10,
     PlayerBountyPlacement = 16,
     PlayerBountyPrize = 17,
+
+    // Build 3662168 appConst.refResourceWarsReward.
+    ResourceWarsReward = 131,
     EssMainBankAutopayment = 155,
 
     // Build 3662168 appConst.refMilestoneRewardPayment.

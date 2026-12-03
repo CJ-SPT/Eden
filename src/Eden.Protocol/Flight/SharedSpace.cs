@@ -12,6 +12,7 @@ using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Propulsion;
 using Eden.Gameplay.Repair;
+using Eden.Gameplay.Tournaments;
 using Eden.Infrastructure.Diagnostics;
 using Eden.Infrastructure.Operations;
 using Eden.Infrastructure.Registration;
@@ -213,7 +214,7 @@ internal readonly record struct MotionOrderBatch(IReadOnlyList<MotionOrder> Orde
 }
 
 [Injectable(InjectionType.Singleton)]
-internal sealed class SharedSpace(
+internal sealed partial class SharedSpace(
     IPilotCrimewatch? crimewatch = null,
     TimeProvider? clock = null,
     IWorldSynchronization? synchronization = null,
@@ -223,7 +224,13 @@ internal sealed class SharedSpace(
     Eden.Gameplay.Structures.IPilotTethering? tethering = null,
     IMilitiaFlightPresence? militiaPresence = null,
     IPilotShipEmblems? shipEmblems = null
-) : IPilotCombatPresence, IConduitArrivalEvents, ITravelFilamentSpace, IProvingArrivalEvents, Eden.Protocol.Gateway.IShipSkinVisibility
+)
+    : IPilotCombatPresence,
+        IConduitArrivalEvents,
+        ITravelFilamentSpace,
+        IProvingArrivalEvents,
+        ITournamentTravelPresence,
+        Eden.Protocol.Gateway.IShipSkinVisibility
 {
     // The coordinator owns copied navigation states. Connections retain their socket and notification queue.
     private readonly ConcurrentDictionary<long, ShipContact> _ships = new();
@@ -371,7 +378,10 @@ internal sealed class SharedSpace(
     private readonly ConcurrentDictionary<long, ProvingArrival> _provingArrivals = new();
 
     internal bool HasPassengerArrival(long ship) =>
-        _conduitArrivals.ContainsKey(ship) || _filamentArrivals.ContainsKey(ship) || _provingArrivals.ContainsKey(ship);
+        _conduitArrivals.ContainsKey(ship)
+        || _filamentArrivals.ContainsKey(ship)
+        || _provingArrivals.ContainsKey(ship)
+        || _tournamentArrivals.ContainsKey(ship);
 
     internal CapitalJump? TakeConduitArrival(long ship) => _conduitArrivals.TryRemove(ship, out var arrival) ? arrival : null;
 

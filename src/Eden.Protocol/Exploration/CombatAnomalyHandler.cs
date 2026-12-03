@@ -17,7 +17,8 @@ internal sealed class CombatAnomalyHandler(
     ProbeScanningHandler? probes = null,
     IDedEscalations? escalations = null,
     IWorldTuning? tuning = null,
-    IMilitiaComplexes? complexes = null
+    IMilitiaComplexes? complexes = null,
+    ResourceWarsMonitor? resourceWars = null
 ) : ISelectedPilotCallHandler
 {
     private int? _system;
@@ -96,6 +97,7 @@ internal sealed class CombatAnomalyHandler(
             return;
         }
         probes?.Advance(context);
+        resourceWars?.Advance(context);
         int system = context.Pilot.SystemId;
         long now = Now;
         if (context.Flight.CanTarget && context.Pilot.Position is { } arrival)

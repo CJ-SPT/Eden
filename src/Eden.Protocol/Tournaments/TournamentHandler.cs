@@ -7,7 +7,8 @@ using Eden.Protocol.Serialization;
 namespace Eden.Protocol.Tournaments;
 
 [Injectable]
-internal sealed class TournamentHandler(IHostedTournaments tournaments, TournamentMonitor monitor) : ISelectedPilotCallHandler
+internal sealed class TournamentHandler(IHostedTournaments tournaments, TournamentMonitor monitor, TournamentTravelHandler travel)
+    : ISelectedPilotCallHandler
 {
     private const string BoundPrefix = "@tourney:";
 
@@ -103,6 +104,10 @@ internal sealed class TournamentHandler(IHostedTournaments tournaments, Tourname
 
     private PilotCallResult Bound(PilotCallContext context, int system, string method, object?[] args)
     {
+        if (method is "TeleportToArena" or "TeleportToStation" or "TeleportRefHome")
+        {
+            return RefereeTravel(context, system, method, args);
+        }
         if (context.Pilot.SystemId != system || context.Pilot.Position is null)
         {
             throw new InvalidDataException("Enter this tournament arena system in space before using its match tools.");
@@ -127,9 +132,57 @@ internal sealed class TournamentHandler(IHostedTournaments tournaments, Tourname
             ("IsOtherMatchInProgress", []) => tournaments.Current(system) is { State.Phase: TournamentPhase.InProgress } existing
                 && !monitor.Observes(existing.Id),
             ("RemoveSelfFromReferees", [long match]) when match > 0 => Leave(system, match),
+            ("TeleportPlayers", [long match, var side, long beacon]) when match > 0 && ValidSeries(beacon) => TeamTravel(
+                context,
+                system,
+                match,
+                Side(side),
+                (int)beacon
+            ),
+            ("ReturnTeamPlayers", [long match, var side]) when match > 0 => TeamTravel(context, system, match, Side(side), null),
+            ("ReturnAllPlayers", [long match]) when match > 0 => TeamTravel(context, system, match, null, null),
             (_, [long match, ..]) when match > 0 => Execute(context, system, method, match, args),
             _ => PilotCallResult.Unsupported,
         };
+    }
+
+    private PilotCallResult RefereeTravel(PilotCallContext context, int system, string method, object?[] args)
+    {
+        var pilot = context.Pilot;
+        long connection = context.Flight.ConnectionIdentity;
+        travel.Track(context);
+        switch (method, args)
+        {
+            case ("TeleportToArena", []):
+                tournaments.TeleportReferee(system, pilot.PilotId, pilot.ShipId, connection);
+                break;
+            case ("TeleportToStation", []):
+                tournaments.ReturnReferee(system, null, pilot.PilotId, pilot.ShipId, connection);
+                break;
+            case ("TeleportRefHome", [long match]) when match > 0:
+                tournaments.ReturnReferee(system, match, pilot.PilotId, pilot.ShipId, connection);
+                break;
+            default:
+                return new PilotCallResult.Failure("Invalid tournament referee journey arguments.");
+        }
+        travel.Adopt(context);
+        return PilotCallResult.None;
+    }
+
+    private PilotCallResult TeamTravel(PilotCallContext context, int system, long match, TournamentSide? side, int? beacon)
+    {
+        travel.Track(context);
+        if (side is TournamentSide team && beacon is int index)
+        {
+            tournaments.TeleportTeam(system, match, team, index);
+        }
+        else
+        {
+            tournaments.ReturnParticipants(system, match, side);
+        }
+        travel.Adopt(context);
+        monitor.Publish(context, Match(system, match));
+        return PilotCallResult.None;
     }
 
     private PilotCallResult Create(PilotCallContext context, int system, int tournament, int series, int points, int seconds, int overtime)

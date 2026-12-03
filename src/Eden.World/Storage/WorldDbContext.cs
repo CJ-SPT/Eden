@@ -148,6 +148,7 @@ public sealed partial class WorldDbContext(string path) : DbContext
         Eden.World.Planetary.PlanetarySchema.Configure(model);
         JetcanSchema.Configure(model);
         Eden.World.Structures.StructureSchema.Configure(model);
+        Eden.World.Structures.StarbaseTowerSchema.Configure(model);
         Eden.World.Structures.StructureReinforcementDefaultsSchema.Configure(model);
         Eden.World.Structures.StructureAccessProfileSchema.Configure(model);
         Eden.World.Structures.StructureCloneFeeSchema.Configure(model);
@@ -164,6 +165,7 @@ public sealed partial class WorldDbContext(string path) : DbContext
         Eden.World.Flight.TravelFilamentSchema.Configure(model);
         Eden.World.Exploration.SleeperSiteSchema.Configure(model);
         Eden.World.Exploration.IncursionSchema.Configure(model);
+        Eden.World.Exploration.ResourceWarsSchema.Configure(model);
         Eden.World.Corporations.CorporationWarSchema.Configure(model);
         Eden.World.Corporations.WarReportSchema.Configure(model);
         Eden.World.Inventory.MutationSchema.Configure(model);
@@ -184,6 +186,7 @@ public sealed partial class WorldDbContext(string path) : DbContext
         ShipHeatSchema.Configure(model);
         NaniteRepairSchema.Configure(model);
         WorldConfigurationSchema.Configure(model);
+        MissionDialogStyleSchema.Configure(model);
         LauncherSchema.Configure(model);
         model.Entity<SavedCharacterDeletion>().ToTable("WorldCharacterDeletion").HasKey(d => d.PilotId);
         model.Entity<SavedCharacterDeletion>().HasOne<Pilot>().WithMany().HasForeignKey(d => d.PilotId);

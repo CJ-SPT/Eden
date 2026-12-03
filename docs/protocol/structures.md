@@ -2,6 +2,36 @@
 
 [Protocol index](../protocol.md) Â· [Documentation index](../README.md)
 
+## Legacy control tower anchoring
+
+Set `EDEN_LEGACY_STARBASES=1` on a resident host to enable the control tower deployment and recovery flow. A pilot
+with the corporation's starbase configuration role can launch a supported tower from the active ship for that
+corporation. Eden checks the installed hull, skill requirements, system security and anchoring restrictions. The first
+hosted slice covers offline towers in eligible low- and null-security systems.
+
+`posMgr.AnchorStructure(itemID, (x, y, z))` reserves the tower's nearest eligible moon and moves its flight contact to
+that moon's anchoring position. The server calculates the position from the moon's warp-in and the tower's mounted
+dogma range. A second tower cannot claim the same moon during an active transition. Anchoring and unanchoring use
+the mounted dogma delays and survive checkpoints. `GetControlTowers()` returns the corporation's `(typeID, itemID,
+solarSystemID)` tuples. `GetMoonForTower(itemID)` returns the associated moon ID and Python None for legacy resource
+abundance. Pilots can use the native unanchor effect and scoop a fully released tower into available cargo space.
+
+The flight scene sends position and state changes to active observers. The saved tower reserves the same item identity
+until recovery to cargo. Corporation closure requires recovery of all placed towers. Fuel, forcefields, tower combat
+and historical moon production remain open.
+
+Build **3662168** `eve/client/script/parklife/posAnchorSvc.pyj`, `playerOwned.pyj`, `ui/inflight/moonmining.pyj` and
+`eve/common/script/mgt/posConst.pyj` define the positional arguments, moon read and state fields. The mounted Amarr
+control tower, type **12235**, lists the anchor, unanchor and moon range attributes. EVE.js **261130.2** `posMgrService.js`,
+`starbaseAnchoringPolicy.js` and `starbaseProductionRuntime.js` corroborate the moon selection, scoped directory and
+tuple shape. The archive SHA-256 is recorded in the [pinned route inventory](../client-routes/README.md).
+[EVE University POS setup](https://wiki.eveuniversity.org/POS_Setup) ·
+[Carbon Destiny ball state changes at 27ee40b](https://github.com/carbonengine/destiny/blob/27ee40b38a563d29054b32f64c3ebc87fabaec1f/src/Ballpark.cpp#L4509)
+
+The exact lifecycle test and its corporation-closure and mobile-disruptor dependencies passed all 12 cases in
+20.04 seconds after a 38.01-second build. The lifecycle verifies native bound calls, launch inventory and ball state,
+the corporation directory and moon, restart during anchoring, a refused closure, unanchor authority and the cargo return.
+
 ## Native Upwell docking denials
 
 When a structure denies docking access or cannot accept docking in its current lifecycle state, the native client receives

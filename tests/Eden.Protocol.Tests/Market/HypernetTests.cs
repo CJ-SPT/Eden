@@ -38,6 +38,128 @@ public sealed class HypernetTests
     private const long TicketIsk = 125;
 
     [Fact]
+    public async Task NativeQaSeedSpendsOwnedStockAndExpiresPersistedOffersWithoutMintingPrizes()
+    {
+        TestClock clock = new();
+        using TestWorld fixture = new(clock: clock, simulationObjects: false);
+        var db = ConfigureCatalog(fixture);
+        using (CatalogDbContext catalog = new(db.CatalogPath, writable: true))
+        {
+            catalog.Database.ExecuteSqlRaw(
+                """
+                INSERT OR IGNORE INTO ItemCategory(Id,Name) VALUES (4,'Material');
+                INSERT OR IGNORE INTO ItemGroup(Id,Name,CategoryId) VALUES (18,'Mineral',4);
+                INSERT OR IGNORE INTO ItemType(Id,Name,GroupId) VALUES (34,'Tritanium',18);
+                INSERT OR REPLACE INTO SourceRecord(Dataset,Key,Data) VALUES ('client/types','34',json_object('published',1,'volume',0.01));
+                """
+            );
+        }
+
+        using var scope = fixture.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        var router = services.GetRequiredService<PilotCallRouter>();
+        var store = services.GetRequiredService<IHypernet>();
+        var maintenance = services.GetRequiredService<IHypernetMaintenance>();
+        var inventory = services.GetRequiredService<IPilotInventory>();
+        var pilot = fixture.Store.ListPilots(SellerAccount).Single();
+        using var qa = Session(47, PilotRole.QualityAssurance);
+        using var player = Session(48, PilotRole.Player);
+        Assert.Same(PilotCallResult.Unsupported, Call(qa, [1L]));
+        qa.Select(pilot);
+        player.Select(pilot);
+        HypernetOffer[] offered;
+        long sourceId;
+        using (LiveWorld live = new(db, clock, combatObjects: false, simulationObjects: false))
+        {
+            (long source, long core) = Seed(db, HypernetRules.QaPrizeTypeId);
+            sourceId = source;
+            long foreign;
+            using (var action = live.Economy.Begin())
+            {
+                action.Set<OwnedItem>().Find(source)!.Quantity = 5;
+                foreign = action.NextItemId();
+                action.Add(
+                    new OwnedItem
+                    {
+                        Id = foreign,
+                        TypeId = HypernetRules.CoreTypeId,
+                        Quantity = 5,
+                        OwnerId = Buyer,
+                        LocationId = Station,
+                        FlagId = (int)InventoryFlag.Hangar,
+                    }
+                );
+                action.Commit();
+            }
+            Assert.IsType<PilotCallResult.Failure>(Call(player, [1L]));
+            Assert.IsType<PilotCallResult.Failure>(Call(qa, [0L]));
+            Assert.IsType<PilotCallResult.Failure>(Call(qa, [10_001L]));
+            Assert.IsType<PilotCallResult.Failure>(Call(qa, [1L], new() { ["owner_id"] = Buyer }));
+            Assert.Empty(store.Browse(Buyer, new()));
+            Assert.Equal(2L, ReplyCount(Call(qa, [3L])));
+            Assert.Equal(0L, ReplyCount(Call(qa, [1L])));
+            offered = store.Browse(Buyer, new()).ToArray();
+            Assert.Equal(2, offered.Length);
+            Assert.All(
+                offered,
+                offer =>
+                {
+                    Assert.Equal(Seller, offer.Draft.OwnerId);
+                    Assert.Equal(HypernetRules.QaPrizeTypeId, offer.Draft.TypeId);
+                    Assert.Equal(TicketIsk, offer.Draft.TicketPriceIsk);
+                    Assert.Equal(8, offer.Draft.TicketCount);
+                    Assert.Equal(clock.Now + HypernetRules.DurationTicks, offer.ExpiresAt);
+                    Assert.False(offer.Draft.Private);
+                    Assert.Null(inventory.List(Seller, Station).SingleOrDefault(item => item.Id == offer.Draft.ItemId));
+                }
+            );
+            Assert.Equal(2, offered.Select(offer => offer.Draft.ItemId).Distinct().Count());
+            Assert.Equal(3, Assert.Single(inventory.List(Seller, Station), item => item.Id == source).Quantity);
+            Assert.DoesNotContain(inventory.List(Seller, Station), item => item.Id == core);
+            Assert.Equal(5, Assert.Single(inventory.List(Buyer, Station), item => item.Id == foreign).Quantity);
+            var inbox = services.GetRequiredService<IPilotInbox>().Read(Seller, new(Group: InboxGroup.Raffle));
+            Assert.Equal(2, inbox.Count(notice => notice.Hypernet is not null));
+            store.Buy(Buyer, offered[0].Id, 1, 0);
+            clock.AdvanceWallTime(TimeSpan.FromTicks(HypernetRules.DurationTicks - 1));
+            maintenance.Expire();
+            Assert.Equal(2, store.Browse(Buyer, new()).Count);
+            await live.FlushAsync();
+        }
+
+        using (LiveWorld reopened = new(db, clock, combatObjects: false, simulationObjects: false))
+        {
+            clock.AdvanceWallTime(TimeSpan.FromTicks(1));
+            maintenance.Expire();
+            maintenance.Expire();
+            Assert.Empty(store.Browse(Buyer, new()));
+            var prizes = inventory.List(Seller, Station).Where(item => item.TypeId == HypernetRules.QaPrizeTypeId).ToArray();
+            Assert.Equal(5, prizes.Sum(item => item.Quantity));
+            Assert.Equal(3, Assert.Single(prizes, item => item.Id == sourceId).Quantity);
+            foreach (var offer in offered)
+            {
+                Assert.Single(prizes, item => item.Id == offer.Draft.ItemId && item.Quantity == 1);
+                Assert.Equal(HypernetStatus.Expired, store.Find(Seller, offer.Id)?.Status);
+            }
+            var wallet = services.GetRequiredService<IPilotWalletReader>();
+            Assert.Equal(0, wallet.Balance(Seller));
+            Assert.Equal(Funding, wallet.Balance(Buyer));
+            Assert.Single(wallet.Journal(Buyer).ServicePayments!, entry => entry.Kind == WalletEntryType.HypernetRefund);
+        }
+
+        PilotCallContext Session(long session, PilotRole role) =>
+            new(SellerAccount, pilot.Account, [pilot], p => new(fixture.Store, p, clock, new(), []), session, SignedSettings.Empty)
+            {
+                Roles = (long)role,
+            };
+
+        PilotCallResult Call(PilotCallContext context, object?[] args, Dictionary<string, object?>? keywords = null) =>
+            router.Call(context, "raffleMgr", "QA_SeedRaffles", BlueMarshal.Decode(BlueMarshal.Encode(args)), _ => { }, keywords);
+
+        static object? ReplyCount(PilotCallResult result) =>
+            BlueMarshal.Decode(BlueMarshal.Encode(Assert.IsType<PilotCallResult.Success>(result).Reply));
+    }
+
+    [Fact]
     public async Task NativeRelaySettlesOneWinnerAndPreservesPrizesAcrossCheckpoint()
     {
         TestClock clock = new();

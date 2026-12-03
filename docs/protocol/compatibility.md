@@ -587,6 +587,55 @@ Not performed; agent client testing is disabled.
 
 None.
 
+## Hosted Resource Wars, tournament travel and control towers
+
+| Hosted operations | Added pairs |
+| --- | ---: |
+| [Tournament arena travel and restoration](tournaments.md#arena-travel-and-restoration) | 6 |
+| [Legacy control tower anchoring](structures.md#legacy-control-tower-anchoring) | 3 |
+| [Resource Wars expedition](industry.md#resource-wars-expedition) | 2 |
+| [Inventory-backed QA HyperNet seeding](hypernet.md#inventory-backed-qa-seeding) | 1 |
+| [Career mission dialog setting](agents.md#career-mission-dialog-setting) | 1 |
+
+World version **298** saves tournament return receipts, the Resource Wars expedition and its contributor state,
+legacy control towers and the host's career mission dialog override. The affected gameplay paths use the resident owner for
+custody, eligibility and rewards.
+
+The build **3662168** scan ran in **210.63 seconds** over `8a9fb8d4`, using archive SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. It found **1,199 of 1,364 pairs (87.9%)**,
+with **158 unmatched**, **7 compatibility-only**, **30 unresolved selectors** outside the pair count and zero scan failures.
+The 1,929 caller sites, generated registry and unresolved CSV match the previous snapshot.
+
+### Automated validation
+
+Tool and solution restore took **0.88 seconds**. The solution build passed with zero warnings and errors in **36.37 seconds**.
+The full formatting check passed, including CSharpier on 4,057 files in **18.31 seconds**, and the added protocol links resolved.
+
+The [tournament travel](tournaments.md#arena-travel-and-restoration), [tower anchoring](structures.md#legacy-control-tower-anchoring),
+[Resource Wars](industry.md#resource-wars-expedition), [HyperNet seeding](hypernet.md#inventory-backed-qa-seeding) and
+[career dialog](agents.md#career-mission-dialog-setting) records list their exact method filters and native wire assertions.
+The affected `Test-Feature.ps1` run passed **207/207** in **141.90 seconds** after a **14.60-second** build. It selected the
+`HostedTournamentTests`, `TournamentTravelTests`, `ChatWorldTests`, `XmppChatTests`, `StarbaseTowerTests`,
+`StructureAnchoringTests`, `MobileDisruptorProtocolTests`, `HypernetTests`, `ResourceWarsStoresTests`, `ResourceWarsExpeditionTests`,
+`AgencyTests`, `MiningTests`, `MiningCrystalTests`, `PersonalMiningLedgerTests`, `MachoNetReadTests`, `MissionDialogStyleTests`,
+`CorporationClosureTests`, `PilotLoginTests`, `CharacterLogoffTests` and `BallparkStaffTests` classes, plus
+`WorldMigrationTests.Version269UpgradePreservesExistingSleeperProgress` and
+`PilotServicesTests.CharacterLogoffUsesClientSessionResetAndAllowsAnotherOwnedPilotOnTheSameConnection`.
+The final Resource Wars fixture places both ships within the hauler's interaction radius before binding so it can exercise
+authorized cargo transfer across randomized landing positions. The full .NET suite was outside this validation.
+The combined report is `artifacts/feature-tests/results/8e184866e071458a8665d53d8cd2b78d/tests.trx`.
+
+The route classifier passed 21 checks, catalog setup passed nine, and formatting policy passed nine. These checks and
+the runtime catalog policy completed in 7.22 seconds.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
 ## Legacy directory, sovereignty and account reads
 
 | Feature | Pinned routes |

@@ -58,7 +58,8 @@ internal sealed partial class FlightSession(
     IPilotSpaceBoarding? spaceBoarding = null,
     IPilotProbeScanning? probes = null,
     IWarzoneShipcasters? shipcasters = null,
-    IEncounterSurveillance? ess = null
+    IEncounterSurveillance? ess = null,
+    IResourceWarsExpeditions? resourceWars = null
 ) : IDisposable
 {
     private readonly IWarzoneShipcasters? _shipcasters = shipcasters;
@@ -70,11 +71,35 @@ internal sealed partial class FlightSession(
 
     private static long s_lastConnectionId;
     private readonly long _connectionId = Interlocked.Increment(ref s_lastConnectionId);
+    internal long ConnectionIdentity => _connectionId;
 
     private FlightEffects? _effects;
     private FlightScene? _scene;
     private FlightModuleEffects? _moduleEffects;
     private Eden.Gameplay.Structures.PilotTether? _tether;
+    private long? _resourceWarsArrival;
+
+    internal ResourceWarsPilot ResourceWarsPilot =>
+        new(
+            Pilot.PilotId,
+            Pilot.ShipId,
+            _connectionId,
+            Pilot.SystemId,
+            Pilot.Position,
+            Pilot.Flight.ShipRadius,
+            CanTarget && !PreparingWarp && !MissionGateRules.DefaultRestricted(Pilot.ShipGroupId)
+        );
+
+    internal long? TakeResourceWarsArrival()
+    {
+        if (!CanTarget || PreparingWarp)
+        {
+            return null;
+        }
+        var arrival = _resourceWarsArrival;
+        _resourceWarsArrival = null;
+        return arrival;
+    }
 
     private void RefreshTether()
     {
@@ -1578,6 +1603,13 @@ internal sealed partial class FlightSession(
 
     private SpacePosition DeadspaceDestination(SpacePosition requested)
     {
+        if (
+            resourceWars?.Site(Pilot.SystemId) is { } expedition
+            && requested.DistanceTo(expedition.Position + ResourceWarsRules.PocketOffset) <= ResourceWarsRules.PocketRange
+        )
+        {
+            return expedition.Position;
+        }
         var origin = Pilot.Position!;
         var destination = missions?.WarpDestination(Pilot.SystemId, origin, requested) ?? requested;
         long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
@@ -1731,7 +1763,7 @@ internal sealed partial class FlightSession(
             {
                 complexes.Gate(Pilot.PilotId, target, now, coordinates!);
             }
-            else
+            else if (!ResourceWarsRules.IsGate(target))
             {
                 var activation =
                     DedComplexRules.IsGate(target) && dedComplexes is not null
@@ -1895,7 +1927,11 @@ internal sealed partial class FlightSession(
         switch (command)
         {
             case FlightCommand.ActivateAccelerationGate gate
-                when missions is not null || dedComplexes is not null || complexes is not null || ess?.Enabled == true:
+                when missions is not null
+                    || dedComplexes is not null
+                    || complexes is not null
+                    || ess?.Enabled == true
+                    || resourceWars is not null:
                 try
                 {
                     if (!CanTarget)
@@ -1903,6 +1939,16 @@ internal sealed partial class FlightSession(
                         return new PilotCallResult.Failure("Wait until your ship can navigate before activating the gate.");
                     }
                     long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+                    if (ResourceWarsRules.IsGate(gate.GateId) && resourceWars is not null)
+                    {
+                        var arrival = resourceWars.Gate(ResourceWarsPilot, gate.GateId);
+                        var result = StartWarp(gate.GateId, 0, out _, arrival.Position, accelerationGate: true);
+                        if (result == PilotCallResult.None)
+                        {
+                            _resourceWarsArrival = arrival.InstanceId;
+                        }
+                        return result;
+                    }
                     if (EssRules.IsGateId(gate.GateId) && ess?.Enabled == true)
                     {
                         var pilot = new EssPilot(

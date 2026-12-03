@@ -98,6 +98,7 @@ internal sealed partial class PilotMiningStore
             throw new InvalidDataException("Use an online mining laser on an available asteroid while in space.");
         }
         CombatAnomalyStore.RequireIncursionOre(world, asteroidId, now);
+        ResourceWarsStore.RequireMiningAccess(world, pilotId, asteroidId, asteroid.SystemId, now);
         PilotSkillReader.CheckRequirements(world, catalog, pilotId, module.TypeId);
         if (PilotAmmunitionStore.Contents(world, moduleId) is { } crystal)
         {
@@ -332,6 +333,7 @@ internal sealed partial class PilotMiningStore
     {
         CombatAnomalyStore.RequireIncursionOre(world, asteroidId, now);
         var (pilot, asteroid, laser, attributes) = validated ?? Validate(world, catalog, pilotId, moduleId, asteroidId, now);
+        var expedition = ResourceWarsStore.RequireMiningAccess(world, pilotId, asteroidId, asteroid.SystemId, now);
         if (cycles < 1 || cycles > 1 && PilotAmmunitionStore.Contents(world, moduleId) is not null)
         {
             throw new InvalidDataException("Crystal cycles must settle individually.");
@@ -392,6 +394,10 @@ internal sealed partial class PilotMiningStore
                 product,
                 checked(extracted + bonus)
             );
+            if (expedition is not null)
+            {
+                ResourceWarsStore.RecordMining(expedition, pilotId, checked(extracted + bonus));
+            }
         }
         asteroid.Quantity -= (long)extracted + collected.Residue;
         if (extracted + bonus > 0)

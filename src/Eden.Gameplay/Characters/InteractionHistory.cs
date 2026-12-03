@@ -57,6 +57,9 @@ public enum StandingEvent
     CombatAggressionOwnFaction = 225,
     TacticalSiteDefended = 229,
     TacticalSiteConquered = 230,
+
+    // Build 3662168 appLogConst.eventStandingResourceWarSiteCompleted.
+    ResourceWarsCompleted = 448,
 }
 
 public sealed record NpcStanding(long SourceId, double Value);

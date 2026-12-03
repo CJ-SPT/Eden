@@ -111,6 +111,14 @@ internal sealed record StaticSlimItem(StaticSpaceObject Body) : SlimItem
     public override object ToBlue()
     {
         var fields = Fields(Body.Id, Body.TypeId, Body.OwnerId, Body.GroupId, Body.CategoryId);
+        if (Body.StarbaseTower is { } tower)
+        {
+            fields["corpID"] = Body.OwnerId;
+            fields["posState"] = (int)tower.State;
+            fields["posTimestamp"] = tower.StartedAt;
+            fields["posDelayTime"] = tower.DelayMilliseconds;
+            fields["incapacitated"] = false;
+        }
         if (Body.Rotation is { } rotation)
         {
             const double degreesPerRadian = 180 / Math.PI;

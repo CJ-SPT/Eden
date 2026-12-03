@@ -983,6 +983,7 @@ internal sealed partial class ResidentEconomy
         RegisterHacking();
         RegisterContracts();
         RegisterHypernet();
+        RegisterMissionDialogStyle();
         RegisterCorporationMembership();
         RegisterCorporationAssets();
         RegisterInformationCycles();
@@ -1077,6 +1078,9 @@ internal sealed partial class ResidentEconomy
         RegisterEssBanks();
         RegisterEssReserves();
         RegisterTournamentMatches();
+        RegisterStarbaseTowers();
+        RegisterTournamentJourneys();
+        RegisterResourceWarsExpeditions();
         RegisterSavedFittings();
         RegisterCharacterSettings();
         RegisterModState();

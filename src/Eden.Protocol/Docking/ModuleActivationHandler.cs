@@ -50,7 +50,8 @@ internal sealed class ModuleActivationHandler(
     Eden.Protocol.Sovereignty.EntosisHandler? entosis = null,
     Eden.Protocol.Structures.StructureWeaponHandler? structureWeapons = null,
     CapitalTravelHandler? capital = null,
-    DeployedCargoContainerHandler? deployedContainers = null
+    DeployedCargoContainerHandler? deployedContainers = null,
+    Eden.Protocol.Structures.StarbaseTowerHandler? starbases = null
 ) : ISelectedPilotCallHandler
 {
     public PilotCallResult Call(
@@ -80,6 +81,17 @@ internal sealed class ModuleActivationHandler(
         if (service != "dogmaIM" || method is not ("Activate" or "Deactivate") || args.Length < 2)
         {
             return PilotCallResult.Unsupported;
+        }
+        if (
+            method == "Activate"
+            && args[1] is Eden.Protocol.Structures.StarbaseTowerHandler.UnanchorEffect
+            && args[0] is long tower
+            && starbases?.OwnsId(tower) == true
+        )
+        {
+            return args is [long, long] && keywords is not { Count: > 0 }
+                ? starbases.Release(context, tower)
+                : new PilotCallResult.Failure("Choose a control tower to unanchor.");
         }
         if (method == "Activate" && args[1] is (long)DogmaEffect.AnchorDrop or (long)DogmaEffect.AnchorLift)
         {

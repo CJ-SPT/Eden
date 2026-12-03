@@ -4,6 +4,7 @@ using System.Threading.Channels;
 using Eden.Gameplay.Alliances;
 using Eden.Gameplay.Chat;
 using Eden.Gameplay.Corporations;
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.FactionWarfare;
 using Eden.Gameplay.Fleets;
 using Eden.Infrastructure.Diagnostics;
@@ -27,7 +28,8 @@ internal sealed partial class ChatRuntime(
     IChatModerationStore? moderation = null,
     IChatPilotDirectory? pilotDirectory = null,
     ChatWordPolicy? wordPolicy = null,
-    IStaffChatMail? staffMail = null
+    IStaffChatMail? staffMail = null,
+    IResourceWarsExpeditions? resourceWars = null
 ) : IPilotChat, IXmppChat
 {
     private const int QueueCapacity = 256;
@@ -50,12 +52,23 @@ internal sealed partial class ChatRuntime(
         BitConverter.ToInt64(RandomNumberGenerator.GetBytes(sizeof(long))) & (long.MaxValue / 2),
         clock,
         pilotDirectory,
-        wordPolicy
+        wordPolicy,
+        resourceWars
     );
     private readonly Dictionary<string, PendingToken> _tokens = [];
     private readonly Dictionary<Guid, Channel<ChatDelivery>> _queues = [];
 
     internal void PublishCapsuleer(ChatPilot pilot) => PublishCapsuleers([pilot]);
+
+    public ChatRoom EnsureResourceWars(Guid session, long instanceId)
+    {
+        lock (_gate)
+        {
+            var (room, deliveries) = _world.EnsureResourceWars(session, instanceId);
+            Dispatch(deliveries);
+            return room;
+        }
+    }
 
     internal void PublishCapsuleers(IReadOnlyList<ChatPilot> pilots)
     {
@@ -184,6 +197,7 @@ internal sealed partial class ChatRuntime(
             using var archive = historySeconds > 0 || mayPublishPendingMessage ? BeginArchive(room) : null;
             lock (_gate)
             {
+                Dispatch(_world.PruneResourceWars(room));
                 if (room.Kind == ChatRoomKind.Fleet && _world.ConnectedPilot(connection) is { } pilot)
                 {
                     Dispatch(_world.UpdateFleet(connection, fleets.Identity(pilot.Id)?.FleetId));
@@ -225,6 +239,7 @@ internal sealed partial class ChatRuntime(
             using var archive = BeginArchive(room);
             lock (_gate)
             {
+                Dispatch(_world.PruneResourceWars(room));
                 RefreshAffiliation(connection, room);
                 if (room.Kind == ChatRoomKind.Fleet && _world.ConnectedPilot(connection) is { } pilot)
                 {
@@ -365,6 +380,7 @@ internal sealed partial class ChatRuntime(
     {
         lock (_gate)
         {
+            Dispatch(_world.PruneResourceWars(room));
             RefreshAffiliation(connection, room);
             if (room.Kind == ChatRoomKind.Fleet && _world.ConnectedPilot(connection) is { } pilot)
             {

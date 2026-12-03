@@ -120,7 +120,8 @@ internal sealed class PilotUpdateCoordinator(
     WarpathMonitor? warpath = null,
     Eden.Protocol.Exploration.EssMonitor? ess = null,
     Eden.Protocol.Redemption.LoginMilestoneMonitor? loginMilestone = null,
-    Eden.Protocol.Tournaments.TournamentMonitor? tournament = null
+    Eden.Protocol.Tournaments.TournamentMonitor? tournament = null,
+    Eden.Protocol.Tournaments.TournamentTravelHandler? tournamentTravel = null
 )
 {
     public bool IsAccountMonitoring => redemption.IsMonitoring || entitlements?.IsMonitoring == true;
@@ -163,7 +164,12 @@ internal sealed class PilotUpdateCoordinator(
 
     internal bool AdoptConduit(PilotCallContext context)
     {
-        if (proving?.Adopt(context) != true && capital?.AdoptConduit(context) != true && filaments?.AdoptPassenger(context) != true)
+        if (
+            tournamentTravel?.Adopt(context) != true
+            && proving?.Adopt(context) != true
+            && capital?.AdoptConduit(context) != true
+            && filaments?.AdoptPassenger(context) != true
+        )
         {
             return false;
         }
@@ -175,6 +181,7 @@ internal sealed class PilotUpdateCoordinator(
     {
         // Warm the same resident views that subsequent RPCs and ticks will use.
         using var system = context.Flight.UseSystem();
+        tournamentTravel?.Track(context);
         bountyPayouts.Enter(context);
         missionTracker.Enter(context);
         naniteRepairs.Enter(context);
@@ -218,6 +225,7 @@ internal sealed class PilotUpdateCoordinator(
 
     internal void Disconnect(PilotCallContext context)
     {
+        tournamentTravel?.Leave(context);
         tournament?.Reset();
         loginMilestone?.Leave(context);
         ess?.Leave(context);
@@ -227,6 +235,7 @@ internal sealed class PilotUpdateCoordinator(
 
     public void Leave(PilotCallContext context)
     {
+        tournamentTravel?.Leave(context);
         tournament?.Reset();
         loginMilestone?.Leave(context);
         ess?.Leave(context);

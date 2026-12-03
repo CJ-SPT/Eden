@@ -79,7 +79,7 @@ internal sealed class HypernetChangeSignal
 }
 
 [Injectable]
-internal sealed class HypernetStore(WorldDatabase database, HypernetChangeSignal signal, TimeProvider clock)
+internal sealed partial class HypernetStore(WorldDatabase database, HypernetChangeSignal signal, TimeProvider clock)
     : IHypernet,
         IHypernetMaintenance
 {
@@ -272,6 +272,14 @@ internal sealed class HypernetStore(WorldDatabase database, HypernetChangeSignal
         using WorldActionScope transaction = new(database, new(pilots: [pilotId]));
         var world = transaction.World;
         using CatalogDbContext catalog = new(database.CatalogPath);
+        var action = CreateOffer(world, catalog, pilotId, draft, Now);
+        Publish(world, HypernetUpdateKind.Created, action);
+        transaction.Commit();
+        return action;
+    }
+
+    private static HypernetAction CreateOffer(WorldAction world, CatalogDbContext catalog, long pilotId, HypernetDraft draft, long now)
+    {
         if (!world.PilotExists(pilotId) || draft.OwnerId != pilotId)
         {
             throw new HypernetRejected("ItemOwnerError");
@@ -326,14 +334,12 @@ internal sealed class HypernetStore(WorldDatabase database, HypernetChangeSignal
         {
             throw new HypernetRejected("TokenInventoryError");
         }
-        var price = MarketValuations.ReferencePrices(catalog).GetValueOrDefault(PlexTypeId, HypernetRules.DefaultPlexPriceIsk);
-        int required = HypernetRules.RequiredCores(total, price);
+        int required = RequiredCores(catalog, total);
         if (cores.Quantity < required)
         {
             throw new HypernetRejected("TokenAmountError");
         }
 
-        long now = Now;
         long id = world.Next("WorldHypernetOffer");
         HypernetOffer offer = new(
             id,
@@ -366,17 +372,20 @@ internal sealed class HypernetStore(WorldDatabase database, HypernetChangeSignal
         {
             world.Remove(cores);
         }
-        HypernetAction action = new(
+        return new(
             offer,
             [
                 new(before with { FlagId = HypernetRules.CustodyFlag }, before),
                 new(coreBefore with { Quantity = cores.Quantity }, coreBefore),
             ]
         );
-        Publish(world, HypernetUpdateKind.Created, action);
-        transaction.Commit();
-        return action;
     }
+
+    private static int RequiredCores(CatalogDbContext catalog, long total) =>
+        HypernetRules.RequiredCores(
+            total,
+            MarketValuations.ReferencePrices(catalog).GetValueOrDefault(PlexTypeId, HypernetRules.DefaultPlexPriceIsk)
+        );
 
     public HypernetAction Buy(long pilotId, string offerId, int count, int? ticketNumber)
     {
