@@ -56,12 +56,22 @@ internal sealed partial class StarbaseTowerStore
     public void SetOnline(long pilotId, long shipId, long towerId, bool online)
     {
         RequireEnabled();
+        if (OwnsBattery(towerId))
+        {
+            AdvanceFuel();
+        }
         long now = Now;
         using var authority = PrepareFuelAuthority(now, towerId, pilotId);
         using var action = new WorldActionScope(database, new(pilots: [pilotId], ships: [shipId]));
         var world = action.World;
         using CatalogDbContext catalog = new(database.CatalogPath);
         var pilot = Active(world, catalog, pilotId, shipId);
+        if (world.Set<SavedStarbaseBattery>().Find(towerId) is { } battery)
+        {
+            SetBatteryOnline(world, catalog, pilot, battery, online, now);
+            action.Commit();
+            return;
+        }
         var tower = NearbyTower(world, catalog, pilot, towerId, StarbaseTowerRules.InteractionRange, requireCorporation: false);
         var permissions = AccessPolicy(world, tower.Id);
         RequireTowerOperation(world, pilot, tower, online ? permissions.Online : permissions.Offline);
@@ -84,7 +94,7 @@ internal sealed partial class StarbaseTowerStore
         }
         else if (!online && tower.State is StarbasePositionState.Online or StarbasePositionState.Onlining)
         {
-            TurnOffline(tower);
+            TurnOffline(world, tower);
         }
         ReconcileFuelAdvisories(world, catalog, tower, profile, now);
         action.Commit();
@@ -262,7 +272,7 @@ internal sealed partial class StarbaseTowerStore
             }
             if (payable < cycles)
             {
-                TurnOffline(tower);
+                TurnOffline(world, tower);
                 return true;
             }
             paid += payable;
@@ -295,10 +305,19 @@ internal sealed partial class StarbaseTowerStore
         }
     }
 
-    private static void TurnOffline(SavedStarbaseTower tower)
+    private static void TurnOffline(WorldAction world, SavedStarbaseTower tower)
     {
         tower.State = StarbasePositionState.Anchored;
         tower.StartedAt = tower.EndsAt = tower.NextFuelAt = null;
+        foreach (
+            var battery in world
+                .Filter<SavedStarbaseBattery>(row => row.TowerId == tower.Id)
+                .AsEnumerable()
+                .Where(row => row.State is StarbasePositionState.Online or StarbasePositionState.Onlining)
+        )
+        {
+            BatteryOffline(battery);
+        }
     }
 
     private static double FuelFactor(WorldAction world, SavedStarbaseTower tower) =>

@@ -9,6 +9,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 ## Contents
 
 - [Launcher account management](#launcher-account-management)
+- [Grouped Alpha login admission](#grouped-alpha-login-admission)
 - [Timed Omega at character selection](#timed-omega-at-character-selection)
 - [Client session language](#client-session-language)
 - [Location priming before character selection (November 15, 2026)](#location-priming-before-character-selection-november-15-2026)
@@ -53,6 +54,31 @@ as an opt-in policy in `services/login/multiLoginBlockerService.js` (`3c352873cc
 **Automated validation.** The exact account API and revocation-race filters passed both cases in 10.85 seconds,
 with a 17.37-second build and zero warnings or errors. They cover access-token ownership, selective and account-wide
 sign-out, unused ticket and refresh rejection, password checks, persistence after shutdown, and revocation during hashing.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.
+
+## Grouped Alpha login admission
+
+Hosts can configure `"AlphaLoginGroups": [[1000001, 1000002]]` in the JSON file passed to the server's `--config` option.
+Use existing account IDs and put each account in at most one group. A grouped account can enter character creation or selection
+while another member holds admission only if both have effective Omega. The admission check uses saved clone entitlements at
+the current clock, including the exact expiry of timed Omega. A disconnected account releases its reservation, including from
+the selector. An Omega expiry can deny another entry to character creation or selection while the competing session remains active.
+Sessions already in flight continue until normal logout.
+
+Build **3662168** `characterSelection.pyj` calls `multiLoginBlocker.Login(computerHash)` before creating or selecting a
+character. `carbon/client/script/remote/connectionService.pyj` reads `computer_hash` from the server's encrypted login
+reply. Eden places a per-session server challenge in this field for configured accounts, using account and admission identity.
+The value contains no device data. Ungrouped accounts keep the original empty handshake value. The empty roster path in `gameui.pyj`
+and startup selection by character ID skip the preflight call. Their authenticated creation and selection requests apply the same
+admission rule directly. EVE.js **261130.2** `services/login/multiLoginBlockerService.js` corroborates the call and Alpha policy.
+[Pinned archive](../client-routes/README.md) · [EVE University clone states](https://wiki.eveuniversity.org/Clone_states)
+
+**Automated validation.** The two exact `GroupedLoginTests` methods passed in 14.37 seconds after a 34.56-second build.
+They verify the wire challenge, authenticated admission across two accounts, exact Omega expiry, direct selection after reconnect,
+disconnect release and creation on an empty roster. The result is `artifacts/feature-tests/results/c7a539f0d078400abd8d1afe388aa17e/tests.trx`.
 
 **Live acceptance.** Not performed; agent client testing is disabled.
 

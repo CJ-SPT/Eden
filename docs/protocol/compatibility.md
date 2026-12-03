@@ -17,6 +17,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Hosted petitions, player reports and client diagnostics](#hosted-petitions-player-reports-and-client-diagnostics)
 - [Hosted catalog, reward and staff routes](#hosted-catalog-reward-and-staff-routes)
 - [Hosted inspection, scanning and cosmetics routes](#hosted-inspection-scanning-and-cosmetics-routes)
+- [Grouped login, QA presentation and tower sentries](#grouped-login-qa-presentation-and-tower-sentries)
 - [Legacy directory, sovereignty and account reads](#legacy-directory-sovereignty-and-account-reads)
 - [Fleet, facility and QA state reads](#fleet-facility-and-qa-state-reads)
 - [Routes backed by existing Eden operations](#routes-backed-by-existing-eden-operations)
@@ -1013,6 +1014,52 @@ errors. The integrated filter passed **48/48 in 40.29 seconds** with no skips. I
 MachoNet, typed routing, character reads and relocation, Information Gathering and HUD diagnostics, travel filaments, QA
 Void Space, Abyssal travel and probe recovery, and the version-269 upgrade case. The report is
 `artifacts/machonet-sixteenth-solution/results/milestone-final.trx`.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
+## Grouped login, QA presentation and tower sentries
+
+| Hosted operation | Added ordinary pairs |
+| --- | ---: |
+| [Grouped Alpha login admission](startup.md#grouped-alpha-login-admission) | 1 |
+| [Character QA cohorts](characters.md#character-qa-cohorts) | 1 |
+| [Warpath presentation reload](agency.md#warpath-presentation-reload) | 1 |
+| [Legacy control tower sentry settings](structures.md#legacy-control-tower-sentry-settings) | 2 |
+
+World version **312** adds the resident Energy Neutralizing Battery and tower sentry configuration records. The [battery
+deployment](structures.md#legacy-energy-neutralizing-battery-deployment) uses existing stock cargo, anchoring, power and recovery
+routes. It supplies the mounted defense behavior for two new settings calls. Operator-configured login groups use the native
+selector's `multiLoginBlocker.Login`. Hosts can assign two pinned QA cohorts and let a Programmer refresh hosted Warpath labels.
+
+The build **3662168** archive scan over `6bffcd16` took **96.08 seconds** with SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. It found **1,253 of 1,364 ordinary pairs (91.9%)**,
+with **106 unmatched**, **5 compatibility-only** and **30 unresolved selectors** outside the pair count. It decoded all 12,789
+modules and 171,678 code objects without failures. All 1,929 caller sites and the generated registry and unresolved CSV match the
+previous snapshot. The final source classifications agree with the fresh scan for every pair.
+
+### Automated validation
+
+The two [grouped login](startup.md#grouped-alpha-login-admission) exact cases passed in **14.37 seconds**.
+[QA cohorts](characters.md#character-qa-cohorts) passed its exact case and all **26** affected cases.
+[Warpath](agency.md#warpath-presentation-reload) passed its exact case and all **19** affected cases. The [battery lifecycle
+exact](structures.md#legacy-energy-neutralizing-battery-deployment) and its immediate neighbors passed **12/12** in **17.45 seconds**.
+The [sentry settings and capacitor cycle](structures.md#legacy-control-tower-sentry-settings) exact passed in **39.36 seconds**
+after a **21.25-second** build.
+
+The pinned route classifier passed 21 checks, catalog setup and formatting policy each passed nine checks, and the runtime
+catalog policy passed. The combined run took **5.93 seconds**. Formatting passed on **4,164 files** in **99.51 seconds**.
+
+Tool and solution restore took **1.38 seconds**. The integrated build completed in **32.10 seconds** with zero warnings and
+errors. The final focused filter passed **97/97 in 51.20 seconds** with no skips. It exercised grouped login, connection limits
+and ownership, typed routing, selection and character creation, QA cohorts, Warpath, mission bonuses, localization, redemption,
+starbase and mobile disruptor lifecycles, security status and the version-269 upgrade case. The report is
+`artifacts/machonet-seventeenth-solution/results/milestone-final.trx`.
 
 ### Live acceptance
 

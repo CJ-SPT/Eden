@@ -14,6 +14,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Timed Omega and Multiple Character Training](#timed-omega-and-multiple-character-training)
 - [Legacy owner and solar-system lookups](#legacy-owner-and-solar-system-lookups)
 - [Own appearance and QA account name](#own-appearance-and-qa-account-name)
+- [Character QA cohorts](#character-qa-cohorts)
 - [Post-creation character appearance](#post-creation-character-appearance)
 - [Prepared catalog for appearance saves, December 1, 2026](#prepared-catalog-for-appearance-saves-december-1-2026)
 - [Fitting skill requirements](#fitting-skill-requirements)
@@ -95,6 +96,46 @@ appearance data for its own-character and public portrait reads in `paperDollSer
 `f56fbca51bcc`). Its `charMgrService.js` confirms the recustomization status values (SHA-256 prefix `82731fcebb67`),
 and its `userService.js` confirms the account-name reply shape (SHA-256 prefix `ef2e6cded872`).
 [EVE University character creator](https://wiki.eveuniversity.org/Character_Creator)
+
+## Character QA cohorts
+
+An opted-in host can assign a pilot to a test group so the stock client's F12 bug-report session context identifies the test
+group when a tester prepares a report. Set `EDEN_CHARACTER_QA_COHORTS` on the host to a JSON array and restart it to load
+the assignments. Each entry identifies an account, its character, and the configured test cohort IDs.
+
+```json
+[{"AccountId":1000001,"PilotId":90000001,"Cohorts":[1,2]}]
+```
+
+`charMgr.GetCohortsForCharacter()` takes no arguments. The resident world checks that the selected pilot belongs to the
+authenticated account, and the reply carries that character's configured IDs as a Python list of integers. On an opted-in host an
+unassigned character receives an empty list. Without any configured assignments the service is disabled by default.
+
+Build 3662168 declares `testCohortComicSans` (1) and `testCohortPinkTest` (2) in `gatekeeper/const.pyj` (SHA-256 prefix
+`17c1aa4a406f`). `gatekeeper/client/service.pyj` (`b926934e1ee7`) attaches the call to the selected character and
+`gatekeeper/gatekeeper.pyj` (`0e0c9cf54538`) calls it with no arguments and caches the reply for that session.
+`eve/client/script/ui/services/bugReporting.pyj` (`610c041fd514`) adds the returned IDs to the prepared report's session
+context. EVE.js **261130.2** `charMgrService.js` (`91e413dd9e7f`) records the same selected-character route and list shape.
+[Pinned client RPC inventory](../client-routes/README.md) · [CCP bug reporting guide](https://support.eveonline.com/hc/en-us/articles/13182733780764-Bug-Reports)
+
+**Automated validation**
+
+`Test-Feature.ps1` exact filter
+`FullyQualifiedName=Eden.Protocol.Tests.PilotSessions.CharacterQaCohortTests.NativeCharacterCohortsShowOnlyTheSelectedCharactersConfiguredQaAssignments`
+passed 1/1 in 26.64s after a 36.26s build. It covers the native list shape, opt-in and default-disabled startup, character
+switches, account and phase isolation, and rejected configuration IDs.
+
+The `Test-Feature.ps1` class filters for `CharacterQaCohortTests`, `PilotLoginTests`, `PilotBindingsTests`,
+`ClientActivityTests`, and `CharacterCreationTests` passed 26/26 in 20.98s after a 1.38s build. Client route classifier
+tests passed 21/21 in 0.79s.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+None.
 
 ## Post-creation character appearance
 

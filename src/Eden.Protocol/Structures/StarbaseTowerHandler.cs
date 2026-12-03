@@ -15,7 +15,8 @@ internal sealed class StarbaseTowerHandler(
     IStarbaseTowers towers,
     IStructureContacts contacts,
     StarbaseFuelBayMonitor fuelMonitor,
-    IStarbaseShields shields
+    IStarbaseShields shields,
+    IStarbaseSentries sentries
 ) : ISelectedPilotCallHandler
 {
     // Build 3662168 dogma/const.pyj. The menu invokes this two-argument effect for POS unanchoring.
@@ -59,6 +60,8 @@ internal sealed class StarbaseTowerHandler(
                     or "SetTowerPassword"
                     or "GetStarbasePermissions"
                     or "SetStarbasePermissions"
+                    or "GetTowerSentrySettings"
+                    or "SetTowerSentrySettings"
                 )
         )
         {
@@ -110,6 +113,21 @@ internal sealed class StarbaseTowerHandler(
                     var permissions = StarbasePermissionsReply.Read(id, deploy, usage);
                     Ready(context);
                     towers.SetPermissions(pilot.PilotId, pilot.ShipId, id, permissions);
+                    return PilotCallResult.None;
+                case ("GetTowerSentrySettings", [long id]) when id > 0:
+                    Ready(context);
+                    return new StarbaseSentrySettingsReply(sentries.Read(pilot.PilotId, pilot.ShipId, id));
+                case ("SetTowerSentrySettings", [long id, var standing, var security, bool or 0L or 1L, bool or 0L or 1L, bool or 0L or 1L])
+                    when id > 0:
+                    var settings = new StarbaseSentrySettings(
+                        standing is null ? null : BlueRead.Number(standing),
+                        security is null ? null : BlueRead.Number(security),
+                        args[3] is true or 1L,
+                        args[4] is true or 1L,
+                        args[5] is true or 1L
+                    );
+                    Ready(context);
+                    sentries.Configure(pilot.PilotId, pilot.ShipId, id, settings);
                     return PilotCallResult.None;
                 case ("AnchorStructure", [long id, object?[] and [var x, var y, var z]]) when id > 0:
                     Ready(context);
@@ -172,7 +190,7 @@ internal sealed class StarbaseTowerHandler(
         return new BlueMap<long, BlueList<long>>(new Dictionary<long, BlueList<long>> { [item] = new([launch.TowerId]) });
     }
 
-    internal bool OwnsId(long id) => towers.OwnsId(id);
+    internal bool OwnsId(long id) => towers.OwnsId(id) || towers.OwnsBattery(id);
 
     internal PilotCallResult SetOnline(PilotCallContext context, long id, bool online)
     {
@@ -348,6 +366,26 @@ internal sealed record StarbaseFuelAdvisoriesReply(StarbaseFuelAdvisories Settin
             {
                 ["showInCalendar"] = Settings.ShowInCalendar,
                 ["sendFuelNotifications"] = Settings.SendFuelNotifications,
+            }
+        );
+}
+
+internal sealed record StarbaseSentrySettingsReply(StarbaseSentryConfiguration Configuration) : BlueModel
+{
+    public override object ToBlue() =>
+        new BlueNewObject(
+            BlueNewObject.RowClass,
+            new object?[]
+            {
+                new BlueList<string>(["standing", "status", "statusDrop", "war", "standingOwnerID"]),
+                new List<object?>
+                {
+                    Configuration.Settings.StandingBelow,
+                    Configuration.Settings.SecurityBelow,
+                    Configuration.Settings.AttackStatusDrop,
+                    Configuration.Settings.AttackWarTargets,
+                    Configuration.StandingOwnerId,
+                },
             }
         );
 }

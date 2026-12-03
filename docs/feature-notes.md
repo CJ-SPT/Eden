@@ -75,6 +75,11 @@ The launcher API lets signed-in players inspect their account, change their pass
 selected sessions or every session. Revocation covers access tokens, refresh tokens and unused game tickets.
 [Account management API](launcher.md#account-management-api)
 
+Hosts can assign accounts to concurrent-login groups. Competing sessions in a group require effective Omega on every
+participating account. Hosts can also assign a selected pilot the client’s original QA cohorts for bug report context.
+[Grouped Alpha login admission](protocol/startup.md#grouped-alpha-login-admission) ·
+[Character QA cohorts](protocol/characters.md#character-qa-cohorts)
+
 Docked pilots can save cosmetic and portrait edits. A body resculpt certificate unlocks a full appearance save.
 Appearance edits persist across reconnects and checkpoints. The in-game New Eden Store accepts vault PLEX for timed Omega,
 additional character training certificates and body resculpt certificates. Omega and paid training slots observe their saved deadlines.
@@ -421,6 +426,11 @@ Player and NPC ships share one authoritative movement step per system tick. Ship
 Use **Orbit** or **Keep at Range** on a nearby ship, NPC, asteroid or wreck to control positioning. Orbits account for the two objects' radii and the ship's speed, mass and agility; tight or boosted orbits can settle wider than the requested range. Both controls track moving targets. Stop, a new heading, warp and docking cancel the course. When the target leaves, an orbiting ship continues on its current heading while a Keep at Range follower coasts to a stop. Restart retains position and returns the ship to rest.
 
 ## Player Upwell structures
+
+Hosts that enable legacy starbases can fit an Energy Neutralizing Battery to a fueled control tower. Corporation managers
+set standing, security and war criteria from the native tower window. Online batteries drain eligible nearby ships on their
+scheduled cycles. [Battery deployment](protocol/structures.md#legacy-energy-neutralizing-battery-deployment) ·
+[Tower sentry settings](protocol/structures.md#legacy-control-tower-sentry-settings)
 
 Structure managers can create, duplicate and assign Access List profiles in Structure Browser. Profiles set docking,
 defense, navigation and moon-drill access, and prices for market, industry, reprocessing, clone and office services.

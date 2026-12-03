@@ -49,9 +49,52 @@ internal sealed class WarpathChallengesStore(WorldDatabase database, TimeProvide
 
     private static readonly CatalogDefinition<WarpathTask[]> Tasks = new("warpath-mission-tasks", (catalog, _) => LoadTasks(catalog));
     private static readonly long ExtensionDelay = TimeSpan.FromDays(26).Ticks;
+    private readonly object _presentationGate = new();
+    private readonly Lazy<WarpathTask[]> _baseline = new(() => database.Catalog.GlobalDefinition(Tasks));
+    private TaskDefinitions? _definitions;
     private long Now => clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
 
-    private WarpathTask[] Definitions() => database.Catalog.GlobalDefinition(Tasks);
+    private sealed record TaskDefinitions(WarpathTask[] Tasks, long Revision);
+
+    private TaskDefinitions Definitions()
+    {
+        if (Volatile.Read(ref _definitions) is { } current)
+        {
+            return current;
+        }
+        lock (_presentationGate)
+        {
+            if (_definitions is { } initialized)
+            {
+                return initialized;
+            }
+            var baseline = _baseline.Value;
+            TaskDefinitions definitions = new(WarpathPresentation.Read(schedule.PresentationPath, baseline) ?? baseline, 0);
+            Volatile.Write(ref _definitions, definitions);
+            return definitions;
+        }
+    }
+
+    public bool ReloadPresentation()
+    {
+        if (schedule.StartsOn is null || schedule.PresentationPath is null || LiveWorld.Find(database.Path) is null)
+        {
+            return false;
+        }
+        lock (_presentationGate)
+        {
+            if (WarpathPresentation.Read(schedule.PresentationPath, _baseline.Value) is not { } tasks)
+            {
+                return false;
+            }
+            var current = _definitions;
+            if (current is null || !current.Tasks.SequenceEqual(tasks))
+            {
+                Volatile.Write(ref _definitions, new(tasks, (current?.Revision ?? 0) + 1));
+            }
+            return true;
+        }
+    }
 
     private (long Start, long End)? Active(long now) =>
         schedule is { Start: long start, End: long end } && now >= start && now < end ? (start, end) : null;
@@ -59,12 +102,16 @@ internal sealed class WarpathChallengesStore(WorldDatabase database, TimeProvide
     public WarpathProgress? Read(long pilotId)
     {
         long now = Now;
-        if (Active(now) is not { } season || LiveWorld.Find(database.Path) is not { } live || Definitions() is not { Length: > 0 } tasks)
+        if (
+            Active(now) is not { } season
+            || LiveWorld.Find(database.Path) is not { } live
+            || Definitions() is not { Tasks.Length: > 0 } definitions
+        )
         {
             return null;
         }
         return live.Economy.Inspect(
-            world => world.PilotExists(pilotId) ? Snapshot(ReadState(world, pilotId, season.Start), season.End, tasks, now) : null,
+            world => world.PilotExists(pilotId) ? Snapshot(ReadState(world, pilotId, season.Start), season.End, definitions, now) : null,
             new(pilots: [pilotId])
         );
     }
@@ -79,7 +126,7 @@ internal sealed class WarpathChallengesStore(WorldDatabase database, TimeProvide
             || agent.FactionId is not int faction
             || mission.Storyline
             || profile is not { Kind: MissionKind.Combat, DungeonId: > 0 }
-            || Definitions() is not { Length: > 0 } tasks
+            || _baseline.Value is not { Length: > 0 } tasks
         )
         {
             return;
@@ -99,7 +146,11 @@ internal sealed class WarpathChallengesStore(WorldDatabase database, TimeProvide
     public WarpathProgress? ClaimChallenge(long pilotId, long challengeId)
     {
         long now = Now;
-        if (Active(now) is not { } season || LiveWorld.Find(database.Path) is not { } live || Definitions() is not { Length: > 0 } tasks)
+        if (
+            Active(now) is not { } season
+            || LiveWorld.Find(database.Path) is not { } live
+            || Definitions() is not { Tasks.Length: > 0 } definitions
+        )
         {
             return null;
         }
@@ -113,7 +164,7 @@ internal sealed class WarpathChallengesStore(WorldDatabase database, TimeProvide
         {
             return null;
         }
-        var task = Task(state, tasks);
+        var task = Task(state, definitions.Tasks);
         if (task.RewardType is int type)
         {
             Grant(world, pilot, state, $"task:{state.Cycle}", type, task.RewardQuantity, now);
@@ -123,7 +174,7 @@ internal sealed class WarpathChallengesStore(WorldDatabase database, TimeProvide
         state.Progress = 0;
         state.StartedAt = now;
         state.ReadyAt = null;
-        var progress = Snapshot(state, season.End, tasks, now);
+        var progress = Snapshot(state, season.End, definitions, now);
         world.Commit();
         return progress;
     }
@@ -229,11 +280,12 @@ internal sealed class WarpathChallengesStore(WorldDatabase database, TimeProvide
 
     private static int PointCap(long start, long now) => now - start >= ExtensionDelay ? RewardCap : LaunchRewardCap;
 
-    private static WarpathProgress Snapshot(SavedWarpathProgress state, long end, WarpathTask[] tasks, long now) =>
+    private static WarpathProgress Snapshot(SavedWarpathProgress state, long end, TaskDefinitions definitions, long now) =>
         new(
             state.PilotId,
             state.SeasonStart,
             end,
+            definitions.Revision,
             state.Points,
             GoalRewards
                 .TakeWhile(goal => goal.Points <= PointCap(state.SeasonStart, now))
@@ -251,6 +303,6 @@ internal sealed class WarpathChallengesStore(WorldDatabase database, TimeProvide
                 .ToArray(),
             state.Points >= PointCap(state.SeasonStart, now)
                 ? null
-                : new(ChallengeId(state), Task(state, tasks), state.Progress, state.StartedAt, state.ReadyAt)
+                : new(ChallengeId(state), Task(state, definitions.Tasks), state.Progress, state.StartedAt, state.ReadyAt)
         );
 }

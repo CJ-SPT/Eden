@@ -539,7 +539,7 @@ EVE.js 261130.2 comparison uses `seasonManagerService.js` (`9544e76a2615`), `war
 `warpathMissionPayloads.js` (`3117092d5df2`), and `warpathMissionRuntime.js` (`3ed5d2b62078`).
 
 The hosted event covers the Empire Security Missions chain. The other historical Warpath activity chains,
-Quartermaster traders, multiple-season selection, loot table lookup and staff data reload remain open.
+Quartermaster traders, multiple-season selection, and loot table lookup remain open.
 
 **Automated validation.** `WarpathChallengeTests.EligibleMissionTurnInsAdvanceNativeWarpathAndClaimRewardsOnceAcrossCheckpoint`
 passed after a 32.37-second build and a 24.35-second test invocation. It covers five eligible turn-ins, early and replay
@@ -549,3 +549,48 @@ closing boundaries. The runtime catalog policy suite passed all nine cases.
 **Live acceptance.** Not performed; agent client testing is disabled.
 
 **Optional maintainer checks.** Open the active Warpath card, turn in an eligible security mission and claim an earned tier.
+
+### Warpath presentation reload
+
+An operator can set `EDEN_WARPATH_PRESENTATION` to a UTF-8 JSON file in a trusted local directory. The file is optional
+and requires a configured `EDEN_WARPATH_START` and a resident world. Each entry identifies one of the six mounted
+Warpath challenge types (3483–3488) and overrides one or more positive client localization message IDs. Omitted
+fields use the pinned challenge's own IDs. The operator supplies message IDs present in the deployed client localization.
+The maximum file size is 4 KiB. An empty array restores the catalog presentation.
+
+```json
+[
+  { "typeId": 3483, "nameId": 1042656, "descriptionId": 1042658, "progressId": 1042657 }
+]
+```
+
+Place a complete replacement file at the configured path before using **QA → Scope Network → Reload FSD Seasons**
+in the Insider menu. The pinned `eve/devtools/script/insider.pyj:1529–1532` calls `seasonManager.reload_fsd_data()`
+with no arguments. The menu itself requires the QA role, and the Eden operation requires a selected Programmer.
+Malformed contents, duplicate or unknown task IDs, and nonpositive message IDs leave the active generation intact.
+A valid refresh returns Python `None`. Eden publishes
+the new descriptors together and notifies active Warpath observers through `OnSeasonsFsdDataChanged()` when the
+presentation changes. The client clears its challenge cache and fetches progress at `seasons/client/seasonservice.pyj:99–102`.
+The immutable catalog still defines challenge order, thresholds, faction eligibility, points, and rewards. The resident
+world still owns earned progress, claim state, and delivery across checkpoints.
+
+EVE.js 261130.2 `seasonManagerService.js` (`9544e76a2615`) has the same method name but returns `false`. The mounted
+`client/seasonselection` root supplies screen labels and art. Eden hosts a single season. The only mounted crate row
+for a Warpath goal, `client/crates` 1266 for the expired type 93781, has no fixed contents. The pinned
+`monolith_task_tracker/client/eventHandler.pyj` emits client interaction events, while this Warpath track consumes
+committed security mission completion. Those boundaries leave selection, seasonal loot preview, and client-driven
+challenge events outside this implementation.
+
+**Automated validation.** The exact filter
+`FullyQualifiedName=Eden.Protocol.Tests.Agents.WarpathChallengeTests.ProgrammerReloadsOnlyHostedWarpathPresentationAndPreservesProgressAcrossCheckpoint`
+passed one case on verified baseline `6bffcd16` with the Warpath changes applied (19.23-second build and
+20.36-second test invocation). It covers the selection and role gates, malformed and oversized replacements,
+wire read and invalidation, duplicate reload, catalog fallback, and checkpoint recovery for earned progress.
+The dependent `WarpathChallengeTests`, `MissionBonusTests`, `LocalizationTextTests`, and `RedemptionServiceTests`
+filter passed 19 cases (1.26-second build and 42.68-second test invocation). Catalog policy, CSharpier, and the
+140-character line-width check passed.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** With the host option enabled, reload a changed label as Programmer and reopen the active
+Warpath card to verify the localization.

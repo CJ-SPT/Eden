@@ -4,14 +4,15 @@ using Eden.Gameplay.Market;
 
 namespace Eden.Gameplay.Agents;
 
-public sealed record WarpathSchedule(DateOnly? StartsOn)
+public sealed record WarpathSchedule(DateOnly? StartsOn, string? PresentationPath = null)
 {
     public long? Start => StartsOn?.ToDateTime(new TimeOnly(11, 0), DateTimeKind.Utc).ToFileTimeUtc();
     public long? End => Start + TimeSpan.FromDays(33).Ticks;
 
-    public static WarpathSchedule Read(string? value) =>
+    public static WarpathSchedule Read(string? value, string? presentationPath = null) =>
         string.IsNullOrWhiteSpace(value) ? new((DateOnly?)null)
-        : DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? new(date)
+        : DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
+            ? new(date, string.IsNullOrWhiteSpace(presentationPath) ? null : Path.GetFullPath(presentationPath))
         : throw new InvalidDataException("EDEN_WARPATH_START must be a date in yyyy-MM-dd format.");
 }
 
@@ -38,6 +39,7 @@ public sealed record WarpathProgress(
     long PilotId,
     long Start,
     long End,
+    long PresentationRevision,
     int Points,
     IReadOnlyList<WarpathGoal> Goals,
     WarpathChallenge? Challenge
@@ -46,6 +48,7 @@ public sealed record WarpathProgress(
 public interface IWarpathChallenges
 {
     WarpathProgress? Read(long pilotId);
+    bool ReloadPresentation();
     WarpathProgress? ClaimChallenge(long pilotId, long challengeId);
     bool ClaimGoal(long pilotId, int index);
 }

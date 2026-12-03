@@ -4,6 +4,7 @@ using Eden.Data.World.Agents;
 using Eden.Gameplay.Agents;
 using Eden.Gameplay.Redemption;
 using Eden.Protocol.Agents;
+using Eden.Protocol.Flight;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 using Eden.Server;
@@ -18,6 +19,125 @@ public sealed class WarpathChallengeTests
 {
     private const long Account = 1000001;
     private const int MissionId = 921;
+
+    [Fact]
+    public async Task ProgrammerReloadsOnlyHostedWarpathPresentationAndPreservesProgressAcrossCheckpoint()
+    {
+        string path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, "[]");
+            WarpathSchedule schedule = new(new DateOnly(2026, 11, 9), path);
+            using MissionFixture fixture = new(
+                division: MissionRules.SecurityDivision,
+                live: true,
+                configure: SeedCatalog,
+                warpath: schedule
+            );
+            fixture.Clock.AdvanceWallTime(TimeSpan.FromHours(11));
+            long pilotId = MissionFixture.PilotId;
+            var live = LiveWorld.Find(fixture.Db.Path)!;
+            var mission = fixture.Accept(fixture.Request());
+            using (var action = live.Economy.Begin(new(pilots: [pilotId])))
+            {
+                action.Set<SavedMission>().Find(mission.Id)!.ObjectiveComplete = true;
+                action.Commit();
+            }
+            fixture.Missions.Act(pilotId, mission.Agent.Id, MissionAction.Complete, mission.Id);
+            _ = fixture.Call("seasonManager", "get_character_progress_by_character_id", []);
+            var seasons = fixture.Services.GetRequiredService<IWarpathChallenges>();
+            var before = seasons.Read(pilotId)!;
+            var challenge = before.Challenge!;
+            Assert.Equal(1, challenge.Progress);
+
+            File.WriteAllText(path, """[{"typeId":3483,"nameId":1042659}]""");
+            Assert.IsType<PilotCallResult.Failure>(fixture.Call("seasonManager", "reload_fsd_data", []));
+            Assert.Equal(before.PresentationRevision, seasons.Read(pilotId)!.PresentationRevision);
+
+            using (var scope = fixture.Services.CreateScope())
+            using (var programmer = StaffContext())
+            {
+                var router = scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
+                Assert.Same(PilotCallResult.Unsupported, Reload([]));
+                programmer.Select(fixture.Context.Pilot);
+                Assert.IsType<PilotCallResult.Failure>(Reload(["ignored.json"]));
+                Assert.IsType<PilotCallResult.Failure>(Reload([], new() { ["path"] = path }));
+                Assert.Same(PilotCallResult.None, Reload([]));
+
+                var edited = seasons.Read(pilotId)!;
+                Assert.Equal(before.PresentationRevision + 1, edited.PresentationRevision);
+                Assert.Equal(challenge with { Task = challenge.Task with { NameId = 1042659 } }, edited.Challenge);
+                var reply = MissionFixture.Reply(fixture.Call("seasonManager", "get_challenge", [challenge.Id]));
+                var row = BlueRead.Fields(Assert.IsType<BlueNewObject>(reply).State);
+                Assert.Equal(1042659L, row["name"]);
+                Assert.Equal(5L, row["max_progress"]);
+
+                var monitor = fixture.Handler<WarpathMonitor>();
+                monitor.Advance(fixture.Context);
+                var notice = Assert.Single(fixture.Context.Notifications.OfType<WarpathTrackChanged>());
+                Assert.Equal("OnSeasonsFsdDataChanged", notice.Name);
+                Assert.Empty(notice.Arguments);
+                Assert.Same(PilotCallResult.None, Reload([]));
+
+                string[] invalid =
+                [
+                    "[{",
+                    """[{"typeId":3483,"nameId":1042656,"points":1500}]""",
+                    """[{"typeId":3483,"nameId":1042656},{"typeId":3483,"nameId":1042657}]""",
+                    """[{"typeId":1,"nameId":1042656}]""",
+                    new(' ', 4097),
+                ];
+                foreach (string malformed in invalid)
+                {
+                    File.WriteAllText(path, malformed);
+                    Assert.IsType<PilotCallResult.Failure>(Reload([]));
+                    Assert.Equal(edited.PresentationRevision, seasons.Read(pilotId)!.PresentationRevision);
+                    Assert.Equal(edited.Challenge, seasons.Read(pilotId)!.Challenge);
+                }
+
+                fixture.Clock.AdvanceWallTime(TimeSpan.FromSeconds(1));
+                monitor.Advance(fixture.Context);
+                Assert.Single(fixture.Context.Notifications.OfType<WarpathTrackChanged>());
+
+                File.WriteAllText(path, "[]");
+                Assert.Same(PilotCallResult.None, Reload([]));
+                Assert.Equal(challenge, seasons.Read(pilotId)!.Challenge);
+
+                PilotCallResult Reload(object?[] args, Dictionary<string, object?>? keywords = null) =>
+                    router.Call(programmer, "seasonManager", "reload_fsd_data", args, _ => { }, keywords);
+            }
+
+            File.WriteAllText(path, """[{"typeId":3483,"nameId":1042659}]""");
+            await live.FlushAsync();
+            fixture.StopResident();
+            using var reopened = ServerServices.Build(new(fixture.Db.Path), fixture.Clock, liveWorld: true, warpath: schedule);
+            var restored = reopened.GetRequiredService<IWarpathChallenges>().Read(pilotId)!;
+            Assert.Equal(before.Points, restored.Points);
+            Assert.Equal(challenge.Id, restored.Challenge!.Id);
+            Assert.Equal(challenge.Progress, restored.Challenge.Progress);
+            Assert.Equal(1042659, restored.Challenge.Task.NameId);
+
+            PilotCallContext StaffContext()
+            {
+                var pilot = fixture.Context.Pilot;
+                return new(
+                    Account,
+                    pilot.Account,
+                    [pilot],
+                    p => new FlightSession(fixture.Db.Store, p, fixture.Clock, new(), []),
+                    62,
+                    SignedSettings.Empty
+                )
+                {
+                    Roles = (long)PilotRole.Programmer,
+                };
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
 
     [Fact]
     public async Task EligibleMissionTurnInsAdvanceNativeWarpathAndClaimRewardsOnceAcrossCheckpoint()

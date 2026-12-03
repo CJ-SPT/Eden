@@ -91,8 +91,8 @@ settings. The field and admitted ships carry the same Destiny harmonic while the
 An unauthorized approach stops at the surface. Ships that land inside or lose access are pushed out through flight movement.
 Ship collisions transfer motion within the same field or in ordinary space. Qualifying ships inside the field get protection
 from incoming damage and cannot acquire targets or activate area weapons.
-The shield disappears when the tower goes offline. High-security deployment, tower weapon batteries, reinforcement and
-historical moon production remain outside the hosted tower runtime.
+The shield disappears when the tower goes offline. High-security deployment, reinforcement and historical moon production
+remain outside the hosted tower runtime.
 
 Build **3662168** `eve/client/script/parklife/playerOwned.pyj` and `eve/client/script/ui/inflight/moonmining.pyj` establish
 the owner and ship calls, the retained-password flag and the harmonic comparison. Mounted type **16103** is the celestial
@@ -136,6 +136,80 @@ by an ordinary member, delegated fuel listing and custody, and delegated onlinin
 test also verifies access revocation releases an open fuel-bay binding. It passed in the **30/30** tower, anchoring, structure
 control and corporation administration run, which took **110.88 seconds** after a **64.22-second** build. The report is
 `artifacts/feature-tests/results/2782dfdcdc614f7c8675875ee9b27665/tests.trx`.
+
+## Legacy Energy Neutralizing Battery deployment
+
+The `EDEN_LEGACY_STARBASES=1` setting also permits a corporation with an online tower to deploy the standard Energy Neutralizing
+Battery, type **27672**. A pilot with the configuration role and Anchoring I launches one packaged unit from the active ship's hold.
+The battery belongs to the corporation and its nearby online tower. The native anchor position must be within ship interaction range,
+at least 5,000 m beyond the tower's shield radius and inside its catalog attachment range. Another anchored battery occupies its
+physical placement even while offline.
+
+Anchoring and unanchoring take five seconds. Onlining takes 120 seconds and reserves 25 tf and 350,000 MW against the tower's
+catalog capacity for the full transition. Tower deployment permissions govern who can anchor and change power state. Observers see
+the battery's attached `controlTowerID`, position and transition timestamps. Tower shutdown, including an unpaid fuel cycle, takes its
+batteries offline. The corporation's configuration role can recover a fully unanchored battery to available cargo. The battery's
+deployment, fitting reservation, cargo provenance and pending transition survive a checkpoint.
+
+Build **3662168** `menusvc.pyj` and `eveMisc.pyj` send the native corporation `ship.Drop`. `posAnchorSvc.pyj` and `playerOwned.pyj`
+send the absolute `posMgr.AnchorStructure(itemID, (x, y, z))` request and interpret `posState` and `posTimestamp`. The mounted
+`client/typedogma` row for type **27672** carries effects **901**, **1022**, **1023**, and **6696**. EVE.js **261130.2**
+`starbaseAnchoringPolicy.js`, `starbaseResourceRuntime.js` and `starbaseDefenseRuntime.js` corroborate the placement and fitting
+checks. [EVE University POS structures](https://wiki.eveuniversity.org/POS_Structures)
+
+### Automated validation
+
+`StarbaseTowerTests.NativeEnergyBatteryRequiresTowerFittingAndReturnsCargoAcrossCheckpoint` passed in 15.06 seconds after a
+38.97-second build. It checks native custody, corporation access, placement and overlap, fitting reservation, exact onlining across
+reopen, fuel exhaustion and recovery. The combined `Test-Feature.ps1` filter ran `StarbaseTowerTests`, `MobileDisruptorProtocolTests`
+and `InterdictionDeployableTests.MobileDisruptorLaunchAnchoringScoopAndCheckpointUseExactDeadlines`. All 12 cases passed in
+17.45 seconds after a 1.23-second incremental build. Catalog setup passed nine tests in 2.14 seconds. The combined result is
+`artifacts/starbase-battery-validation/results/b976aaa728b5453fbf2e12f78f017360/tests.trx`.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
+## Legacy control tower sentry settings
+
+With `EDEN_LEGACY_STARBASES=1`, a pilot with configuration authority can use the stock Standing panel from within tower
+interaction range. `posMgr.GetTowerSentrySettings(towerID)` returns a native `util.Row` with `standing`, `status`, `statusDrop`,
+`war` and `standingOwnerID`. `SetTowerSentrySettings` accepts optional standing and security thresholds and switches for
+security incidents, active wars and alliance standings. The standing owner is the tower corporation or its current alliance.
+The world validates the selected thresholds and preserves the configuration across checkpoints.
+
+An online Energy Neutralizing Battery attached to a fueled tower checks for hostile pilot ships at its saved cycle deadline.
+The mounted battery profile determines the effective range, amount and interval. Within that range it chooses the closest eligible
+ship by distance and item ID and spends the target's capacitor through the ship's resource owner. The policy uses active wars,
+corporation and alliance contacts, current security status and recent security loss in the tower's system. The defense excludes the
+tower's corporation and alliance, ships already lost, and ships protected by undocking, tether or a tower shield. A delayed maintenance
+tick advances the saved deadline without replaying missed discharges and allows a full interval before another paid discharge.
+
+Build **3662168** `eve/client/script/ui/inflight/moonmining.pyj` uses the row for both positional unpacking and indexed
+`line` access. `carbon/common/script/sys/row.pyj` defines its mutable header and value lists. The mounted type **27672**
+and its dogma attributes define the battery profile. EVE.js **261130.2** `posMgrService.js` and `starbaseAccessRuntime.js`
+corroborate the row fields and configuration arguments. [Energy battery deployment](#legacy-energy-neutralizing-battery-deployment) ·
+[EVE University POS warfare](https://wiki.eveuniversity.org/POS_Warfare) ·
+[CCP control tower target standings](https://support.eveonline.com/hc/en-us/articles/203278061-Control-Tower-shooting-at-friendly-pilots)
+
+### Automated validation
+
+`StarbaseTowerTests.NativeSentrySettingsControlBatteryCapacitorCyclesAcrossCheckpoint` passed in **39.36 seconds** after a
+**21.25-second** build. It covers the native row and update, authority, protection for same-corporation ships, an exact capacitor
+change and native notification, cold reopen, a delayed discharge and the unpaid fuel deadline. The report is
+`artifacts/starbase-sentry-validation/results/00e4ce7a7c6d429c8968be20934ea776/tests.trx`.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
 
 ## Native Upwell docking denials
 

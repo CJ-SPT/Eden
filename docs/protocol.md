@@ -368,6 +368,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Characters and skills
 
+- [Character QA cohorts](protocol/characters.md#character-qa-cohorts)
 - [QA redemption tokens](protocol/characters.md#qa-redemption-tokens)
 - [Daily login campaign](protocol/characters.md#daily-login-campaign)
 - [Login playtime milestone](protocol/characters.md#login-playtime-milestone)
@@ -581,6 +582,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Recommended operations, tower access and vector travel](protocol/compatibility.md#recommended-operations-tower-access-and-vector-travel)
 - [System security, market recommendations and staff repairs](protocol/compatibility.md#system-security-market-recommendations-and-staff-repairs)
 - [Cluster admissions, QA Void Space and opt-in diagnostics](protocol/compatibility.md#cluster-admissions-qa-void-space-and-opt-in-diagnostics)
+- [Grouped login, QA presentation and tower sentries](protocol/compatibility.md#grouped-login-qa-presentation-and-tower-sentries)
 - [Hosted inspection, scanning and cosmetics routes](protocol/compatibility.md#hosted-inspection-scanning-and-cosmetics-routes)
 - [Hosted challenge, encounter and administration routes](protocol/compatibility.md#hosted-challenge-encounter-and-administration-routes)
 - [Hosted player bounties, trade, fitting and Skyhook cleanup](protocol/compatibility.md#hosted-player-bounties-trade-fitting-and-skyhook-cleanup)
@@ -1198,6 +1200,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Legacy control tower fuel and advisories](protocol/structures.md#legacy-control-tower-fuel-and-advisories)
 - [Legacy control tower force-field access](protocol/structures.md#legacy-control-tower-force-field-access)
 - [Legacy control tower permissions](protocol/structures.md#legacy-control-tower-permissions)
+- [Legacy Energy Neutralizing Battery deployment](protocol/structures.md#legacy-energy-neutralizing-battery-deployment)
+- [Legacy control tower sentry settings](protocol/structures.md#legacy-control-tower-sentry-settings)
 - [Native structure access profiles](protocol/structures.md#native-structure-access-profiles)
 - [Corporation ownership transfer](protocol/structures.md#corporation-ownership-transfer)
 - [Reinforcement schedule changes](protocol/structures.md#reinforcement-schedule-changes)
@@ -1395,6 +1399,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 ### Startup and authentication
 
 - [Launcher account management](protocol/startup.md#launcher-account-management)
+- [Grouped Alpha login admission](protocol/startup.md#grouped-alpha-login-admission)
 - [Timed Omega at character selection](protocol/startup.md#timed-omega-at-character-selection)
 - [Client session language](protocol/startup.md#client-session-language)
 - [Launcher credential deadlines](protocol/startup.md#launcher-credential-deadlines)
@@ -1446,6 +1451,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Encounter Surveillance System main bank](protocol/agency.md#encounter-surveillance-system-main-bank)
 - [Encounter Surveillance System reserve bank](protocol/agency.md#encounter-surveillance-system-reserve-bank)
 - [Warpath security mission season](protocol/agency.md#warpath-security-mission-season)
+- [Warpath presentation reload](protocol/agency.md#warpath-presentation-reload)
+- [Private operation site evidence](protocol/operations.md#private-operation-site-evidence)
 - [Dynamic bounty payouts and map output](protocol/agency.md#dynamic-bounty-payouts-and-map-output)
 - [Hosted public activities](protocol/agency.md#hosted-public-activities)
 - [Sovereignty ore discovery](protocol/agency.md#sovereignty-ore-discovery)

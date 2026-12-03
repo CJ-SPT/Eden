@@ -30,6 +30,7 @@ internal sealed class WarpathHandler(IWarpathChallenges seasons, WarpathMonitor 
                     or "get_challenge_expiration_date"
                     or "claim_challenge_rewards"
                     or "claim_goal_reward"
+                    or "reload_fsd_data"
                 )
         )
         {
@@ -59,6 +60,7 @@ internal sealed class WarpathHandler(IWarpathChallenges seasons, WarpathMonitor 
                 ("get_challenge_expiration_date", [var id]) => Expiration(pilot, BlueRead.PositiveInteger(id)),
                 ("claim_challenge_rewards", [var id, null or string or byte[] or long]) => Claim(context, BlueRead.PositiveInteger(id)),
                 ("claim_goal_reward", [long index]) when index is >= 0 and <= int.MaxValue => ClaimGoal(context, (int)index),
+                ("reload_fsd_data", []) => Reload(context),
                 _ => new PilotCallResult.Failure("Invalid seasonal challenge arguments."),
             };
         }
@@ -68,10 +70,21 @@ internal sealed class WarpathHandler(IWarpathChallenges seasons, WarpathMonitor 
         }
     }
 
+    private PilotCallResult Reload(PilotCallContext context)
+    {
+        if ((context.Roles & (long)PilotRole.Programmer) == 0)
+        {
+            return new PilotCallResult.Failure("Reloading seasonal data requires programmer access.");
+        }
+        return seasons.ReloadPresentation()
+            ? PilotCallResult.None
+            : new PilotCallResult.Failure("The host's Warpath presentation is disabled or invalid.");
+    }
+
     private PilotCallResult Progress(PilotCallContext context)
     {
         var progress = seasons.Read(context.Pilot.PilotId);
-        monitor.Observe(context, progress);
+        monitor.Observe(context, progress, receivedPresentation: true);
         return progress is null ? PilotCallResult.None : new WarpathProgressReply(progress);
     }
 
@@ -115,9 +128,21 @@ internal sealed class WarpathMonitor(IWarpathChallenges seasons, WarpathSchedule
     private long _next;
     private WarpathProgress? _current;
 
-    internal void Observe(PilotCallContext context, WarpathProgress? progress)
+    internal void Observe(PilotCallContext context, WarpathProgress? progress, bool receivedPresentation = false)
     {
-        _pilot = context.Pilot.PilotId;
+        long pilot = context.Pilot.PilotId;
+        if (
+            !receivedPresentation
+            && _pilot == pilot
+            && _current is { } before
+            && progress is { } after
+            && before.PresentationRevision != after.PresentationRevision
+            && !context.Notifications.OfType<WarpathTrackChanged>().Any(change => change.PilotId == pilot)
+        )
+        {
+            context.Notifications.Add(new WarpathTrackChanged(pilot));
+        }
+        _pilot = pilot;
         _current = progress;
     }
 

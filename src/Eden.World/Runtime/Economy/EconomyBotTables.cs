@@ -1474,6 +1474,10 @@ internal sealed partial class ResidentEconomy
                     new("PilotId", row => row.PilotId),
                     new("SystemId", row => row.SystemId),
                     new("TypeId", row => row.TypeId),
+                    new(
+                        "SecurityDropMinute",
+                        row => row.AggressedPilotId.HasValue && row.Modification < 0 ? row.Time / TimeSpan.TicksPerMinute : null
+                    ),
                 ],
                 primaryColumn: "Id"
             )

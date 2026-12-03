@@ -20,6 +20,8 @@ public interface IPilotCombatPresence
 
     PilotCombatPresence? Find(int systemId, long shipId);
 
+    PilotCombatPresence? FindLockable(int systemId, long shipId) => Find(systemId, shipId);
+
     PilotCombatPresence? FindOnline(int systemId, long shipId) => Find(systemId, shipId);
 
     PilotCombatPresence? FindArea(int systemId, long shipId) => Find(systemId, shipId);

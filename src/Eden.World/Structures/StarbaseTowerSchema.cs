@@ -20,6 +20,9 @@ internal static class StarbaseTowerSchema
         var permissions = model.Entity<SavedStarbasePermissions>();
         permissions.ToTable("WorldStarbasePermissions").HasKey(row => row.TowerId);
         permissions.Property(row => row.TowerId).ValueGeneratedNever();
+        var sentries = model.Entity<SavedStarbaseSentrySettings>();
+        sentries.ToTable("WorldStarbaseSentrySettings").HasKey(row => row.TowerId);
+        sentries.Property(row => row.TowerId).ValueGeneratedNever();
     }
 
     internal static void Upgrade(WorldDbContext world)
@@ -61,6 +64,10 @@ internal static class StarbaseTowerSchema
             CREATE TABLE IF NOT EXISTS WorldStarbasePermissions (
                 TowerId INTEGER PRIMARY KEY, Anchor INTEGER NOT NULL, Unanchor INTEGER NOT NULL,
                 Online INTEGER NOT NULL, Offline INTEGER NOT NULL, ReadOrDeposit INTEGER NOT NULL, Withdraw INTEGER NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS WorldStarbaseSentrySettings (
+                TowerId INTEGER PRIMARY KEY, StandingBelow REAL, SecurityBelow REAL,
+                AttackStatusDrop INTEGER NOT NULL, AttackWarTargets INTEGER NOT NULL, UseAllianceStandings INTEGER NOT NULL
             );
             """
         );

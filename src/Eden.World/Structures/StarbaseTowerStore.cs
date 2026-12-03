@@ -34,7 +34,8 @@ internal sealed partial class StarbaseTowerStore(
     TimeProvider clock,
     StarbaseOptions options,
     IAllianceMembership alliances,
-    IPilotEntosis entosis
+    IPilotEntosis entosis,
+    ICapacitorEvents capacitorEvents
 ) : IStarbaseTowers, IStarbaseShields
 {
     // Build 3662168 dogma/const.pyj and the installed tower dogma effects.
@@ -83,6 +84,7 @@ internal sealed partial class StarbaseTowerStore(
         {
             return null;
         }
+        AdvanceFuel();
         using var action = new WorldActionScope(database, new(pilots: [pilotId], ships: [shipId]));
         var world = action.World;
         using CatalogDbContext catalog = new(database.CatalogPath);
@@ -91,14 +93,14 @@ internal sealed partial class StarbaseTowerStore(
             item is null
             || item.OwnerId != pilotId
             || item.LocationId != shipId
-            || catalog.FittingType(item.TypeId)
-                is not { CategoryId: (int)InventoryCategory.Starbase, GroupId: StarbaseTowerRules.TowerGroup }
+            || catalog.FittingType(item.TypeId) is not { CategoryId: (int)InventoryCategory.Starbase, GroupId: var group }
+            || group != StarbaseTowerRules.TowerGroup && (group != StarbaseBatteryRules.Group || item.TypeId != StarbaseBatteryRules.Type)
         )
         {
             return null;
         }
         var pilot = Active(world, catalog, pilotId, shipId);
-        var profile = Profile(catalog, item.TypeId);
+        bool battery = group == StarbaseBatteryRules.Group;
         if (
             corporation != pilot.Pilot.CorporationId
             || item is not { Quantity: > 0, Online: false }
@@ -106,14 +108,20 @@ internal sealed partial class StarbaseTowerStore(
             || !double.IsFinite(heading.Length)
         )
         {
-            throw new InvalidDataException("Launch the tower for your corporation from your active ship's cargo.");
+            throw new InvalidDataException("Launch the starbase structure for your corporation from your active ship's cargo.");
         }
         RequireAuthority(world, pilot.Pilot, (int)corporation);
-        RequireSystem(catalog, pilot.System, item.TypeId);
+        RequireSystem(catalog, pilot.System, item.TypeId, group);
         PilotSkillReader.CheckRequirements(world, catalog, pilotId, item.TypeId);
         long now = Now;
-        PilotCapitalTravelStore.RequirePostJumpReady(world, shipId, now);
-        PilotCapitalTravelStore.RequireLiving(world, pilot.Pilot, PilotFittingStore.ShipAttributes(world, catalog, pilot.Pilot), now);
+        RequireDeploymentShip(world, catalog, pilot, now);
+        if (battery)
+        {
+            var deployed = LaunchBattery(world, catalog, pilot, item, heading, now);
+            action.Commit();
+            return deployed;
+        }
+        var profile = Profile(catalog, item.TypeId);
         var position = SpaceBoardingRules.LaunchPosition(pilot.Position, pilot.ShipRadius + profile.Radius, heading);
         var tower = new SavedStarbaseTower
         {
@@ -156,14 +164,24 @@ internal sealed partial class StarbaseTowerStore(
     public void SetAnchoring(long pilotId, long shipId, long towerId, bool anchor, SpacePosition? requestedPosition = null)
     {
         RequireEnabled();
+        if (anchor)
+        {
+            AdvanceFuel();
+        }
         using var action = new WorldActionScope(database, new(pilots: [pilotId], ships: [shipId]));
         var world = action.World;
         using CatalogDbContext catalog = new(database.CatalogPath);
         var pilot = Active(world, catalog, pilotId, shipId);
+        long now = Now;
+        if (world.Set<SavedStarbaseBattery>().Find(towerId) is { } battery)
+        {
+            SetBatteryAnchoring(world, catalog, pilot, battery, anchor, requestedPosition, now);
+            action.Commit();
+            return;
+        }
         var tower = NearbyTower(world, catalog, pilot, towerId, StarbaseTowerRules.InteractionRange, requireCorporation: false);
         var permissions = AccessPolicy(world, tower.Id);
         RequireTowerOperation(world, pilot, tower, anchor ? permissions.Anchor : permissions.Unanchor);
-        long now = Now;
         if (tower.State is StarbasePositionState.Onlining or StarbasePositionState.Online)
         {
             throw new InvalidDataException("Take the tower offline before changing its anchoring state.");
@@ -180,6 +198,10 @@ internal sealed partial class StarbaseTowerStore(
         if (!anchor && world.ContainedInventoryIds(towerId).Count > 0)
         {
             throw new InvalidDataException("Empty both tower fuel bays before unanchoring.");
+        }
+        if (!anchor && world.Filter<SavedStarbaseBattery>(row => row.TowerId == towerId).Any())
+        {
+            throw new InvalidDataException("Recover the control tower's batteries before unanchoring it.");
         }
         if (PilotSkillReader.OperationalLevel(world, catalog, pilotId, CargoContainerAnchorRules.AnchoringSkill) < 1)
         {
@@ -209,26 +231,20 @@ internal sealed partial class StarbaseTowerStore(
         var world = action.World;
         using CatalogDbContext catalog = new(database.CatalogPath);
         var pilot = Active(world, catalog, pilotId, shipId);
+        long now = Now;
+        if (world.Set<SavedStarbaseBattery>().Find(towerId) is { } battery)
+        {
+            var cargo = ScoopBattery(world, catalog, pilot, battery, now);
+            action.Commit();
+            return [cargo];
+        }
         var tower = NearbyTower(world, catalog, pilot, towerId, StarbaseTowerRules.ScoopRange);
         RequireAuthority(world, pilot.Pilot, tower.CorporationId);
-        if (tower.State != StarbasePositionState.Unanchored || tower.EndsAt > Now)
+        if (tower.State != StarbasePositionState.Unanchored || tower.EndsAt > now)
         {
             throw new InvalidDataException("Wait until the tower is fully unanchored before scooping it.");
         }
-        int flag = (int)InventoryFlag.Cargo;
-        var packaged = new OwnedItem
-        {
-            Id = towerId,
-            OwnerId = pilotId,
-            TypeId = tower.TypeId,
-            LocationId = shipId,
-            FlagId = flag,
-            Quantity = 1,
-        };
-        var inventory = PilotInventoryStore.Read(catalog, packaged);
-        double capacity = PilotInventoryStore.HoldCapacity(world, catalog, pilotId, shipId, flag);
-        double used = InventoryPersistence.UsedVolume(world, catalog, pilotId, shipId, flag);
-        ItemSpawnRules.CheckCapacity(inventory.Volume, 1, used, capacity);
+        var inventory = ReturnStarbaseItem(world, catalog, pilot, towerId, tower.TypeId);
         if (world.Set<SavedStarbaseForceField>().Find(tower.Id) is { } field)
         {
             world.Remove(field);
@@ -237,10 +253,43 @@ internal sealed partial class StarbaseTowerStore(
         {
             world.Remove(permissions);
         }
+        if (world.Set<SavedStarbaseSentrySettings>().Find(tower.Id) is { } sentries)
+        {
+            world.Remove(sentries);
+        }
         world.Remove(tower);
-        world.Add(packaged);
         action.Commit();
-        return [new(inventory, null)];
+        return [inventory];
+    }
+
+    private static InventoryChange ReturnStarbaseItem(
+        WorldAction world,
+        CatalogDbContext catalog,
+        ActivePilot pilot,
+        long id,
+        int typeId,
+        double? volumeOverride = null
+    )
+    {
+        int flag = (int)InventoryFlag.Cargo;
+        long pilotId = pilot.Pilot.Id;
+        long shipId = pilot.Pilot.ActiveShip.Id;
+        var packaged = new OwnedItem
+        {
+            Id = id,
+            OwnerId = pilotId,
+            TypeId = typeId,
+            LocationId = shipId,
+            FlagId = flag,
+            Quantity = 1,
+            VolumeOverride = volumeOverride,
+        };
+        var inventory = PilotInventoryStore.Read(catalog, packaged);
+        double capacity = PilotInventoryStore.HoldCapacity(world, catalog, pilotId, shipId, flag);
+        double used = InventoryPersistence.UsedVolume(world, catalog, pilotId, shipId, flag);
+        ItemSpawnRules.CheckCapacity(inventory.Volume, 1, used, capacity);
+        world.Add(packaged);
+        return new(inventory, null);
     }
 
     internal static (StaticSpaceObject[] Towers, long Deadline) Contacts(WorldAction world, CatalogDbContext catalog, int system, long now)
@@ -284,10 +333,9 @@ internal sealed partial class StarbaseTowerStore(
                 contacts.Add(field);
             }
         }
-        return (
-            contacts.ToArray(),
-            rows.Select(tower => tower.EndsAt).OfType<long>().Where(end => end > now).DefaultIfEmpty(long.MaxValue).Min()
-        );
+        long next = rows.Select(tower => tower.EndsAt).OfType<long>().Where(end => end > now).DefaultIfEmpty(long.MaxValue).Min();
+        AddBatteryContacts(world, catalog, system, now, contacts, ref next);
+        return (contacts.ToArray(), next);
     }
 
     private static ActivePilot Active(WorldAction world, CatalogDbContext catalog, long pilotId, long shipId)
@@ -353,7 +401,7 @@ internal sealed partial class StarbaseTowerStore(
         }
     }
 
-    private static void RequireSystem(CatalogDbContext catalog, int system, int type)
+    private static void RequireSystem(CatalogDbContext catalog, int system, int type, int group = StarbaseTowerRules.TowerGroup)
     {
         var content = catalog.Read(CatalogData.Client.Solarsystemcontent, (long)system);
         var attributes = PilotFittingStore.ReadAttributes(catalog, type);
@@ -367,7 +415,7 @@ internal sealed partial class StarbaseTowerStore(
             || attributes.GetValueOrDefault(RequiredSovereigntyLevel) > 0
             || attributes.GetValueOrDefault(RequiredHubUpgrade) > 0
             || content?.DisallowedAnchorCategories?.Contains((int)InventoryCategory.Starbase) == true
-            || content?.DisallowedAnchorGroups?.Contains(StarbaseTowerRules.TowerGroup) == true
+            || content?.DisallowedAnchorGroups?.Contains(group) == true
         )
         {
             throw new InvalidDataException("This control tower can only be deployed in an eligible low- or null-security system.");

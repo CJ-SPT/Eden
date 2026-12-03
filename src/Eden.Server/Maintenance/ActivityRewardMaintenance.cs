@@ -16,7 +16,8 @@ internal sealed class ActivityRewardMaintenance(
     IEncounterSurveillance? ess = null,
     IHostedTournaments? tournaments = null,
     IResourceWarsExpeditions? resourceWars = null,
-    IStarbaseTowers? starbases = null
+    IStarbaseTowers? starbases = null,
+    IStarbaseSentries? sentries = null
 ) : IDisposable
 {
     private Task _loop = Task.CompletedTask;
@@ -75,10 +76,11 @@ internal sealed class ActivityRewardMaintenance(
         {
             using var operation = operations?.Begin();
             starbases?.AdvanceFuel();
+            sentries?.Advance();
         }
         catch (Exception error)
         {
-            ServerLog.Console.Error($"Control tower fuel settlement failed and will retry: {error}");
+            ServerLog.Console.Error($"Control tower settlement failed and will retry: {error}");
         }
     }
 

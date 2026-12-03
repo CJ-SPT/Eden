@@ -4,6 +4,7 @@ using Eden.Gameplay.Combat;
 using Eden.Gameplay.Configuration;
 using Eden.Gameplay.Tournaments;
 using Eden.Infrastructure.Diagnostics;
+using Eden.Infrastructure.Operations;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Serialization;
 using Eden.Protocol.Transport;
@@ -22,7 +23,8 @@ public sealed class PilotLogin(
     TournamentHostOptions? tournament = null,
     MissionDialogStyleSession? missionDialogStyle = null,
     ClientHudDiagnosticsOptions? hudDiagnostics = null,
-    ClientInformationDiagnosticsOptions? informationDiagnostics = null
+    ClientInformationDiagnosticsOptions? informationDiagnostics = null,
+    IGroupedLogins? groupedLogins = null
 )
 {
     private static long s_nextClientId = DateTime.UtcNow.Ticks;
@@ -91,7 +93,8 @@ public sealed class PilotLogin(
                 accountId,
                 clientId,
                 PilotRoleWire.Advertise(identity.ReadRoles(accountId), tournament?.IsReferee(accountId) == true),
-                credentials.LanguageId
+                credentials.LanguageId,
+                groupedLogins?.Challenge(accountId, clientId) ?? ""
             )
         );
         (diagnostics?.Information ?? report)($"Authenticated account {accountId}; session {clientId} established.");

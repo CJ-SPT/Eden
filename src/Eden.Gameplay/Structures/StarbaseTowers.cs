@@ -1,3 +1,4 @@
+using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 
@@ -20,7 +21,8 @@ public sealed record StarbaseTowerScene(
     long? StartedAt,
     long DelayMilliseconds,
     double Mass,
-    long? ForceFieldId = null
+    long? ForceFieldId = null,
+    long? ControlTowerId = null
 );
 
 public sealed record StarbaseForceFieldScene(long TowerId, long Harmonic, int? AccessCorporationId, int? AccessAllianceId);
@@ -97,6 +99,7 @@ public interface IStarbaseTowers
     bool Enabled { get; }
     StarbaseTowerLaunch? TryLaunch(long pilotId, long shipId, long itemId, long corporation, SpacePosition heading);
     bool OwnsId(long id);
+    bool OwnsBattery(long id);
     IReadOnlyList<StarbaseTowerLocation> ReadCorporation(long pilotId);
     int ReadMoon(long pilotId, long shipId, long towerId);
     void SetAnchoring(long pilotId, long shipId, long towerId, bool anchor, SpacePosition? requestedPosition = null);
@@ -126,4 +129,12 @@ public static class StarbaseTowerRules
     public const double MoonSnapOffset = 100_000;
     public const double MinimumClearance = 2_000;
     public const int MaximumPasswordLength = 50;
+}
+
+public static class StarbaseBatteryRules
+{
+    // Build 3662168 inventorycommon.const and client/typedogma for the Energy Neutralizing Battery.
+    public const int Type = 27672;
+    public const int Group = 837;
+    public const DogmaEffect NeutralizerEffect = (DogmaEffect)6696;
 }

@@ -21,6 +21,7 @@ public sealed record LauncherOptions
     public int MaximumActiveSessions { get; init; } = 8;
     public int MaximumPendingLogins { get; init; } = 16;
     public int MaximumPendingLoginsPerAddress { get; init; } = 4;
+    public long[][] AlphaLoginGroups { get; init; } = [];
     public long[] ClientHudDiagnosticsAccounts { get; init; } = [];
     public long[] ClientInformationDiagnosticsAccounts { get; init; } = [];
 
@@ -35,6 +36,7 @@ public sealed record LauncherOptions
 
     public void Validate()
     {
+        _ = LoginGroups();
         _ = HudDiagnostics();
         _ = InformationDiagnostics();
         if (
@@ -79,6 +81,31 @@ public sealed record LauncherOptions
     }
 
     internal ClientHudDiagnosticsOptions HudDiagnostics() => new(ClientHudDiagnosticsAccounts);
+
+    internal IReadOnlyDictionary<long, int> LoginGroups()
+    {
+        const int maximumAssignments = 1024;
+        Dictionary<long, int> accounts = [];
+        if (AlphaLoginGroups is null || AlphaLoginGroups.Length > maximumAssignments)
+        {
+            throw new InvalidDataException("Configure valid Alpha login groups.");
+        }
+        for (int group = 0; group < AlphaLoginGroups.Length; group++)
+        {
+            if (AlphaLoginGroups[group] is not { Length: > 0 } ids || ids.Length > maximumAssignments - accounts.Count)
+            {
+                throw new InvalidDataException("Configure up to 1,024 Alpha login group assignments.");
+            }
+            foreach (long id in ids)
+            {
+                if (id <= 0 || !accounts.TryAdd(id, group))
+                {
+                    throw new InvalidDataException("Each positive account ID may belong to only one Alpha login group.");
+                }
+            }
+        }
+        return accounts;
+    }
 
     internal ClientInformationDiagnosticsOptions InformationDiagnostics() => new(ClientInformationDiagnosticsAccounts);
 }

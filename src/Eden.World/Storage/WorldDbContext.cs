@@ -149,6 +149,7 @@ public sealed partial class WorldDbContext(string path) : DbContext
         JetcanSchema.Configure(model);
         Eden.World.Structures.StructureSchema.Configure(model);
         Eden.World.Structures.StarbaseTowerSchema.Configure(model);
+        Eden.World.Structures.StarbaseBatterySchema.Configure(model);
         Eden.World.Structures.StructureReinforcementDefaultsSchema.Configure(model);
         Eden.World.Structures.StructureAccessProfileSchema.Configure(model);
         Eden.World.Structures.StructureCloneFeeSchema.Configure(model);

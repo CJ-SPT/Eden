@@ -8,6 +8,7 @@ using Eden.Data.World.Combat.Npcs;
 using Eden.Data.World.Exploration;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Mining;
+using Eden.Data.World.Structures;
 using Eden.Gameplay.Agents;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Mining;
@@ -558,6 +559,15 @@ internal sealed partial class EconomySet<TRow, TState>(EconomyTable<TRow, TState
                 changes.Add(
                     new(table.Name, key.Id, Resident: true, System: changedSystem, KeepNpcPopulationDeadline: keepPopulationDeadline)
                 );
+                if (typeof(TRow) == typeof(SavedStarbaseBattery))
+                {
+                    var before = beforeRow as SavedStarbaseBattery;
+                    var after = afterRow as SavedStarbaseBattery;
+                    if (before is null || after is null || (before with { NextEffectAt = after.NextEffectAt }) != after)
+                    {
+                        changes.Add(new("WorldStarbaseBatteryContact", key.Id, Resident: true, System: (after ?? before)?.SystemId));
+                    }
+                }
                 changes.AddRange(transaction.FitChanges(beforeRow, afterRow));
                 if (
                     beforeRow is WorldNpc { AnchorKind: NpcAnchorKind.Mission, DestroyedAt: null, RetiredAt: null }

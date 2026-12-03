@@ -118,7 +118,8 @@ internal sealed record LoginSession(
     long AccountId,
     long ClientId,
     long Roles = (long)PilotRole.Player,
-    string LanguageId = SessionLanguage.DefaultId
+    string LanguageId = SessionLanguage.DefaultId,
+    string ComputerHash = ""
 ) : BlueModel
 {
     public override object ToBlue() =>
@@ -129,7 +130,7 @@ internal sealed record LoginSession(
             ["sessionID"] = ClientId,
             ["clientID"] = ClientId,
             ["access_token"] = "",
-            ["computer_hash"] = "",
+            ["computer_hash"] = ComputerHash,
             ["client_hash"] = "Unknown",
         };
 }

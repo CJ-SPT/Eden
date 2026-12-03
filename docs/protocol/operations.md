@@ -73,6 +73,19 @@ direct caller of that helper. EVE.js names a separate `character_tutorial_system
 tutorial policy for that collection. The client autopilot avoidance list follows its own route preferences.
 [EVE University Autopilot avoidance](https://wiki.eveuniversity.org/Autopilot_avoidance)
 
+### Private operation site evidence
+
+The pinned controller sends `start_site(categoryID, operationID)` for the active operation. The destination controller calls
+`keeper.GetOperationSpawnpointSolarSystem(characterID, siteID)`. In flight, the task panel checks `keeper.IsOperationSite(siteID)`
+and the warp menu checks the bound park's `GetOperationSpawnpointPosition(siteID)` before submitting the operation dungeon warp.
+These calls depend on a pilot's actual site instance and its authoritative system, position and membership.
+
+Mounted `client/operationsites` enables only site **2064** for spawning. It belongs to AIR operation **2433** and uses
+dungeon **9105** and client node graph **30**. The eight tasks require named progress events from that encounter, including
+fleet arrivals and ship and pod loss. None of the published site definitions belongs to hosted recommendation category **2126**.
+The recommendation resume call continues to serve the active task. Private site spawning and completion remain outside this slice.
+[EVE University AIR New Player Experience](https://wiki.eveuniversity.org/AIR_New_Player_Experience)
+
 ## Automated validation
 
 The `Test-Feature.ps1` filter matched four tests by fully qualified method name. All four passed in 30.88 seconds.

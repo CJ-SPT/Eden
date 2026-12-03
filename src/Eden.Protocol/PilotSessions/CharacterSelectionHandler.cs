@@ -2,6 +2,7 @@ using Eden.Gameplay.Characters;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Market;
 using Eden.Gameplay.Skills;
+using Eden.Infrastructure.Operations;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Characters;
 using Eden.Protocol.Serialization;
@@ -18,9 +19,12 @@ internal sealed class CharacterSelectionHandler(
     IPilotWalletReader wallet,
     ICharacterAppearance appearance,
     IAccountEntitlements entitlements,
-    TimeProvider clock
+    TimeProvider clock,
+    IGroupedLogins? groupedLogins = null
 ) : IPilotCallHandler
 {
+    private const string GroupAdmissionFailure = "Concurrent login in this account group requires Omega on every participating account.";
+
     public PilotCallResult Call(
         PilotCallContext context,
         string service,
@@ -40,6 +44,10 @@ internal sealed class CharacterSelectionHandler(
             if (deletion.Read(context.AccountId, selected.PilotId) is not null)
             {
                 return new PilotCallResult.Failure("Cancel biomass preparation before selecting this pilot.");
+            }
+            if (groupedLogins?.Admit(context.AccountId, context.SessionId) == false)
+            {
+                return new PilotCallResult.Failure(GroupAdmissionFailure);
             }
             context.Select(selected);
             return PilotCallResult.None;
@@ -63,19 +71,21 @@ internal sealed class CharacterSelectionHandler(
             int Number(int index) => (int)(long)fields[index]!;
             try
             {
-                long id = creation.Create(
-                    context.AccountId,
-                    new(
-                        BlueMarshal.Text(fields[0]),
-                        Number(1),
-                        Number(2),
-                        Number(3),
-                        Number(4),
-                        AvatarWire.Encode(fields[5]),
-                        AvatarWire.Encode(fields[6]),
-                        Number(7)
-                    )
+                NewCharacter character = new(
+                    BlueMarshal.Text(fields[0]),
+                    Number(1),
+                    Number(2),
+                    Number(3),
+                    Number(4),
+                    AvatarWire.Encode(fields[5]),
+                    AvatarWire.Encode(fields[6]),
+                    Number(7)
                 );
+                if (groupedLogins?.Admit(context.AccountId, context.SessionId) == false)
+                {
+                    return new PilotCallResult.Failure(GroupAdmissionFailure);
+                }
+                long id = creation.Create(context.AccountId, character);
                 context.Roster = pilots.ListPilots(context.AccountId);
                 return id;
             }

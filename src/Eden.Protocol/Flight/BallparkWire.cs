@@ -119,6 +119,8 @@ internal sealed record StaticSlimItem(StaticSpaceObject Body) : SlimItem
             fields["posDelayTime"] = tower.DelayMilliseconds;
             fields["incapacitated"] = false;
             fields["forceFieldID"] = tower.ForceFieldId;
+            fields["controlTowerID"] = tower.ControlTowerId;
+            fields["controllerID"] = null;
         }
         if (Body.StarbaseForceField is { } field)
         {

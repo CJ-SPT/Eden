@@ -1119,6 +1119,13 @@ internal sealed partial class SharedSpace(
         return RunMotion(systemId, () => FindOwned(systemId, shipId), nameof(Find));
     }
 
+    public PilotCombatPresence? FindLockable(int systemId, long shipId) =>
+        RunMotion(
+            systemId,
+            () => _ships.TryGetValue(shipId, out var ship) && LockProtected(ship) ? null : FindOwned(systemId, shipId),
+            nameof(FindLockable)
+        );
+
     public bool IsAreaProtected(int systemId, long shipId) =>
         RunMotion(
             systemId,

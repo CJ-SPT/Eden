@@ -61,7 +61,8 @@ internal static class ServerServices
         Eden.Gameplay.Structures.StarbaseOptions? starbases = null,
         EncodedFragmentOptions? encodedFragments = null,
         Eden.Gameplay.Characters.PopulationRelocationOptions? populationRelocation = null,
-        Eden.Gameplay.Exploration.VoidSpaceOptions? voidSpace = null
+        Eden.Gameplay.Exploration.VoidSpaceOptions? voidSpace = null,
+        Eden.Gameplay.Characters.CharacterQaCohortOptions? characterQaCohorts = null
     )
     {
         if (loadConfiguration)
@@ -78,7 +79,13 @@ internal static class ServerServices
             seasonalLogin ?? SeasonalLoginSchedule.Read(Environment.GetEnvironmentVariable("EDEN_BONUS_SKILL_POINT_WEEKEND_START"))
         );
         services.AddSingleton(dailyLogin ?? DailyLoginSchedule.Read(Environment.GetEnvironmentVariable("EDEN_DAILY_LOGIN_CAMPAIGN_START")));
-        services.AddSingleton(warpath ?? WarpathSchedule.Read(Environment.GetEnvironmentVariable("EDEN_WARPATH_START")));
+        services.AddSingleton(
+            warpath
+                ?? WarpathSchedule.Read(
+                    Environment.GetEnvironmentVariable("EDEN_WARPATH_START"),
+                    Environment.GetEnvironmentVariable("EDEN_WARPATH_PRESENTATION")
+                )
+        );
         services.AddSingleton(
             voidSpace ?? new Eden.Gameplay.Exploration.VoidSpaceOptions(Environment.GetEnvironmentVariable("EDEN_QA_VOID_SPACE") == "1")
         );
@@ -125,6 +132,14 @@ internal static class ServerServices
                     )
                 ).Validate()
                 : Eden.Gameplay.Characters.PopulationRelocationOptions.Disabled
+        );
+        services.AddSingleton(
+            liveWorld
+                ? characterQaCohorts
+                    ?? Eden.Gameplay.Characters.CharacterQaCohortOptions.Read(
+                        Environment.GetEnvironmentVariable("EDEN_CHARACTER_QA_COHORTS")
+                    )
+                : Eden.Gameplay.Characters.CharacterQaCohortOptions.Disabled
         );
         services.AddSingleton(
             new SessionDiagnostics(ServerLog.Console.Information, ServerLog.Console.Warning, ServerLog.Console.Trace)
