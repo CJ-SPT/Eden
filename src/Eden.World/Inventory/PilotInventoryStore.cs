@@ -328,7 +328,10 @@ internal sealed partial class PilotInventoryStore(WorldDatabase database, TimePr
             item.BlueprintRuns,
             item.MaterialEfficiency,
             item.TimeEfficiency
-        );
+        )
+        {
+            HasDynamicAttributes = item.Singleton && MutationCatalog.IsResult(catalog, item.TypeId),
+        };
     }
 
     internal static double HoldCapacity(WorldDbContext world, CatalogDbContext catalog, long pilotId, long shipId, int flagId)

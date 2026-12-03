@@ -54,6 +54,7 @@ public enum DroneSkill
     MinmatarDroneSpecialization = 12485,
     GallenteDroneSpecialization = 12486,
     CaldariDroneSpecialization = 12487,
+    MutatedDroneSpecialization = 60515,
 }
 
 public enum CombatDroneKind
@@ -96,6 +97,11 @@ public sealed record DroneProfile(
     public FighterBomb? Bomb { get; init; }
     public FighterSacrifice? Sacrifice { get; init; }
     public FighterSensors? Sensors { get; init; }
+    public double? ItemDamageBasis { get; init; }
+    public int DroneGroup { get; init; } = DroneRules.CombatDroneGroup;
+    public bool RequiresRorqual { get; init; }
+
+    public bool CanControlFrom(int shipTypeId) => !RequiresRorqual || shipTypeId == UtilityDroneRules.Rorqual;
 }
 
 public readonly record struct FighterSensors(double Radar, double Ladar, double Magnetometric, double Gravimetric)
@@ -189,6 +195,7 @@ public interface IPilotDrones
     IReadOnlyDictionary<long, ShipHealth> BayHealth(long pilotId, long shipId, IReadOnlySet<long> ids);
     DroneControl Control(long pilotId);
     DroneProfile? Profile(long pilotId, int typeId);
+    DroneProfile? Profile(long pilotId, int typeId, long? itemId) => Profile(pilotId, typeId);
     void ChangeSettings(long pilotId, bool? aggressive, bool? focusFire);
     void Release(long pilotId, long shipId);
     void Disconnect(long pilotId, long shipId) => Release(pilotId, shipId);

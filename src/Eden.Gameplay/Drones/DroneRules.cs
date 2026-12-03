@@ -38,6 +38,7 @@ public static class DroneRules
         DroneSkill.MinmatarDroneSpecialization,
         DroneSkill.GallenteDroneSpecialization,
         DroneSkill.CaldariDroneSpecialization,
+        DroneSkill.MutatedDroneSpecialization,
     ];
 
     // The local fitting graph applies these owner-required-skill modifiers to the

@@ -810,8 +810,10 @@ target's ship and combat state intact. [Festival and Display Launchers](protocol
   [Travel](protocol/navigation.md) · [Interdiction](protocol/interdiction.md) · [Area weapons](protocol/area-weapons.md)
 - **Command Destroyers.** The subcapital Micro Jump Field Generator moves the source and up to 24 nearby eligible ships
   together. [Subcapital Micro Jump Field Generator](protocol/navigation.md#subcapital-micro-jump-field-generator)
-- **Drones and information modules.** Supported hulls can control combat, mining and utility drones. Combat drones can
-  assist and guard fleetmates. Scanners, probes, salvagers and tractors use their own eligibility and range rules.
+- **Drones and information modules.** All 154 published drone types for build 3662168 have operational profiles, including
+  eight mutation results and the Rorqual's Excavator and Pluto ore and ice variants. Combat drones can assist and guard
+  fleetmates. Scanners, probes, salvagers and tractors use their own eligibility and range rules.
+  [Published drone coverage](protocol/drones.md#published-drone-coverage)
   Moon surveys distinguish ore-bearing moons, empty hits, and misses. Celestials and structures can block a probe's path.
   [Moon survey probe results](protocol/information.md#moon-survey-probe-results)
   The Moon Probe and Analysis window can identify the destination of a probe while its survey is pending.

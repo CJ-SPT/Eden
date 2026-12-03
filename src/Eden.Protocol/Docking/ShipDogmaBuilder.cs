@@ -168,7 +168,10 @@ internal sealed class ShipDogmaBuilder(
         {
             attributes[DogmaAttributeId.Damage] = module.CrystalDamage;
         }
-        if (module.CategoryId == (int)InventoryCategory.Drone && droneStore?.Profile(pilot.PilotId, module.TypeId) is { } drone)
+        if (
+            module.CategoryId == (int)InventoryCategory.Drone
+            && droneStore?.Profile(pilot.PilotId, module.TypeId, module.HasDynamicAttributes ? module.Id : null) is { } drone
+        )
         {
             foreach (var (attribute, value) in DroneWire.Attributes(drone, attributes))
             {

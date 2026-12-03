@@ -6,6 +6,48 @@ Drone motion, observer reads and nonfatal direct combat use shared resident stat
 
 Legal capsule targets now use the shared [capsule destruction and home-station respawn lifecycle](combat.md#capsule-destruction-and-home-station-respawn-november-7-2026). The original pilot-target milestone below records its earlier capsule exclusion.
 
+## Published drone coverage
+
+Build 3662168 has 154 published drone types in catalog category 18. All 154 are admitted by the production coverage exporter. The eight
+groups contain 80 combat, 16 mining, three neutralizing, 12 electronic warfare, 18 repair, four web, three salvage and 18
+hybrid drones. Fighters use their own capital and structure lifecycle. [Generated inventory](../ship-content-coverage.json) ·
+[Capital and fighter records](capital-logistics.md)
+
+| Profile family | Type IDs |
+| --- | --- |
+| Excavator and Pluto ore and ice | 41030, 43681, 93143, 93145 |
+| Light, medium, heavy and sentry mutations | 60478, 60479, 60480, 60481 |
+| Subcapital ore, subcapital ice, Excavator ore and Excavator ice mutations | 90614, 90618, 90621, 90622 |
+
+Launch and reconnect require a Rorqual for Excavator, Pluto and their mapped mutation results. Explicit reconnect validates
+the selection before changing any controllers. The no-argument compatibility route selects eligible drones first. Released
+worker drones preserve carried material through restart and can deliver it once reconnected from a compatible ship.
+
+Bay Dogma priming and in-space attribute updates use each mutated singleton's saved roll and its effective skill and fitting
+bonuses. Ordinary drone attribute updates continue to share values by type. Space contact rows carry the catalog group for
+mining and other utility drones. [Mutation service](abyssal.md#per-item-mutation-coverage)
+
+Mutated Drone Specialization (60515) applies 2% per trained level to combat damage or mining yield when the result requires
+it. The pinned skill uses damage attribute 292 with effect 1730, and mining attribute 434 with effects 12801 and 12802.
+[CCP January 8 skill correction](https://www.eveonline.com/news/view/patch-notes-version-23-02)
+
+In build 3662168, `menuSvcExtras/droneFunctions.pyj` sends `entity.CmdReconnectToDrones` the candidate IDs from the
+ballpark. `dogma/dynamicItemSvc.pyj` reads mutation info by item ID, and `info/infosvc.pyj` overlays item Dogma attributes
+for display. The original `code.ccp` SHA-256 is `37FB2AF4FA0EC5C8FA320F34CD28C8B7DBF4917418336B38CBA20A7860DB0368`.
+The local unversioned EVE.js reference applies reconnect count and bandwidth in `droneRuntime.js`, SHA-256
+`163795E56D651C4B1803488B3F82708583DFA076E751669A3B7A33D7B1DA72FF`. Its `droneDogma.js` uses item identity for
+mutation handling, SHA-256 `8334D41D1F95EE7B36ABC46E9C86FDC09889A16423D3631E9D3EEC7897096FF0`.
+[EVE University drone mechanics](https://wiki.eveuniversity.org/Drone_mechanics) · [EVE University drones](https://wiki.eveuniversity.org/Drones)
+
+Pinned `types`, `groups`, `typedogma` and `dynamicitemattributes` identify the published profiles, effects and donor mappings.
+The pinned catalog contains both Pluto manufacturing recipes. The hosted supply audit records both blueprints without a
+renewable source. CCP activated Gallente LP distribution for Pluto in the later 24.02 release.
+[Cradle of War notes](https://www.eveonline.com/news/view/cradle-of-war-expansion-notes) ·
+[Fractured Skies notes](https://www.eveonline.com/news/view/fractured-skies-expansion-notes) ·
+[Hosted supply audit](../tech-two-supply-audit.json)
+
+The feature audit records the pinned export and the focused test runs. [Validation](../feature-audit-3662168.md#published-drone-inventory-closure)
+
 ## Salvage targets and repair drone safety
 
 An automatic salvage drone keeps its assigned wreck while that wreck remains available and within control range. A replacement
@@ -92,8 +134,9 @@ positive native physics inputs. These selections overlap and are not an aggregat
 Pinned tool and solution restores, both Python policy suites (**8 catalog + 9 formatting cases**), formatting verification
 (**2,337 files**, 140-column limit), whitespace and new documentation links passed. The final Python/format sequence took
 **77.46 seconds**. The production-backed inventory is
-reproducible, SHA-256 **7AACD08DB4F9D19E7A757032C0AB1199B5694130455A5BB2FD846F1C21F8DD26**. It reports 142 complete drone profiles
-(the previous 76 plus 66 new profiles), four Rorqual-dependent partial profiles and eight deferred mutated profiles.
+reproducible, SHA-256 **7AACD08DB4F9D19E7A757032C0AB1199B5694130455A5BB2FD846F1C21F8DD26**. That milestone's export reported
+142 complete drone profiles (the previous 76 plus 66 new profiles), four Rorqual-dependent partial profiles and eight deferred
+mutated profiles. [Current published coverage](#published-drone-coverage)
 
 The first exact filter was
 `FullyQualifiedName=Eden.Protocol.Tests.Combat.UtilityDroneTests.UtilityStrengthAndMiningSkillsHaveSeparateConsumers`.

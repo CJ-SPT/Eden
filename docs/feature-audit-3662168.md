@@ -36,8 +36,9 @@ Subsequent updates revise the scores for
 [Corporations, alliances, and wars](#corporations-alliances-and-wars-update-december-2-2026),
 [Upwell structures](#upwell-structures-update-december-2-2026),
 [published ships](#ships-marked-complete-update-december-2-2026),
-[published modules](#published-module-inventory-closure), and
-[published charges](#published-charge-inventory-closure). The other measured inventories and scores refer to
+[published modules](#published-module-inventory-closure),
+[published charges](#published-charge-inventory-closure), and
+[published drones](#published-drone-inventory-closure). The other measured inventories and scores refer to
 the original audit revision.
 
 ## Pilot, ship, and combat
@@ -103,7 +104,7 @@ the original audit revision.
 | Modules marked complete | 3,984 / 3,984 | **100%** |
 | Playable published modules marked complete | 3,974 / 3,974 | **100%** |
 | Charges marked complete | 1,017 / 1,017 | **100%** |
-| Drones marked complete | 142 / 154 | **92.2%** |
+| Drones marked complete | 154 / 154 | **100%** |
 | Mission definitions admitted | 996 / 2,892 | **34.4%** |
 | Published manufacturing definitions admitted | 4,043 / 4,078 | **99.1%** |
 | T2 products reachable in the current supply model | 1,100 / 1,185 | **92.8%** |
@@ -1405,3 +1406,57 @@ Not performed; agent client testing is disabled.
 
 - Launch each survey probe and compare its unmodified flight deadline in the client.
 - Swap Standup ECM scripts and verify the loaded script and racial strength changes on the structure fitting display.
+
+## Published drone inventory closure
+
+All **154 of 154** published drone types for client build 3662168 are marked complete. The generated inventory first
+reached 154 with published hull coverage in `0ce7a634`. The November audit's 142 complete entries preceded admission of
+four Rorqual mining drones and eight mutated result types. The completion count measures operational profiles and their
+required hulls. Acquisition is tracked in the hosted supply audit. [Generated inventory](ship-content-coverage.json) ·
+[Published drone coverage](protocol/drones.md#published-drone-coverage) · [Hosted supply audit](tech-two-supply-audit.json)
+
+The Rorqual requirement now applies to both launch and reconnect. Mutated Drone Specialization improves combat damage
+and mining yield. Individual rolls feed ship Dogma priming and space attribute updates, and deployed utility drones
+carry their catalog group in the space contact.
+
+### Automated validation
+
+The solution built in **18.82 seconds** with zero warnings or errors. Offline production exports before and after the changes
+took **5.92** and **5.91 seconds**, matched byte for byte and matched the tracked inventory. A separate read-only SQL join
+matched all 154 published drone type and group IDs in **0.19 seconds**. All drone entries were admitted with every check
+implemented. The export SHA-256 is `2739E3B6AFC80846B744133FAC83C2D422E32236561259F60895796DA73AD97E`.
+
+The first exact `FullyQualifiedName=` selection passed **5** Rorqual cases in **14.03 seconds** after a 16.19-second build.
+It selected `CapitalTravelTests.RorqualDronesCannotReconnectFromASubcapital` and
+`CapitalTravelTests.RorqualDronesHarvestDeliverAndRecallAcrossRestart`.
+
+The final exact mutation selection passed **9** cases in **17.50 seconds** after a 15.56-second build. It selected
+`ExpandedMutationTests.RolledCombatDronesKeepIndependentStatsInFlightAndAfterCheckpoint`,
+`ExpandedMutationTests.RolledCombatResultsUseTheirOwnDamageInResidentFlight` and
+`ExpandedMutationTests.RolledMiningResultsCompleteTheirOwnResourceCycle`. An earlier run had one failed ice delivery case.
+The final run uses the Covetor's mining hold for the subcapital cases so each can receive a complete ice block.
+
+The broader selection passed **546** cases in **466.16 seconds** with zero failures or skips. It joined these
+`FullyQualifiedName~` predicates with `|`. The pinned mutation case used the installed 3662168 catalog via
+`EDEN_TEST_MUTATION_CATALOG` and verified all 441 published mutation programs and their published donors.
+
+- `Combat.CombatDroneTests`, `Combat.ExpandedCombatDroneTests`, `Combat.ResidentDroneTests`, `Combat.DroneRecoveryTests`,
+  `Combat.DroneSynchronizationTests`, `Combat.DroneEquipmentTests`
+- `Combat.MiningDroneLifecycleTests`, `Combat.UtilityDroneTests`, `Combat.UtilityDroneIntegrationTests`,
+  `Flight.CapitalTravelTests.Rorqual`
+- `Exploration.ExpandedMutationTests`, `Exploration.MutaplasmidTests`, `Exploration.PinnedMutationCatalogTests`,
+  `Persistence.ShipContentCoverageTests`, `Structures.StandupFighterTests`
+
+Both Python policy suites passed nine cases each in **2.42 seconds** combined. `tools/Format.ps1 -Check` passed in
+**44.57 seconds** in an isolated source copy and checked **3,820** files with CSharpier. Documentation links, anchors,
+encoding, final newlines and Git whitespace checks passed. The test selections cover the changed features and their immediate
+dependencies.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+- Compare two same-type mutated drones in the drone bay, then launch them and check that each retains its rolled values.
+- Reconnect to a lost Excavator from a Rorqual and check that it delivers carried material before recall.

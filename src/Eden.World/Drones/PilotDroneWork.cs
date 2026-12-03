@@ -127,6 +127,13 @@ internal sealed partial class PilotDroneStore
         {
             RequireResident();
         }
+        if (order == DroneOrder.Reconnect)
+        {
+            foreach (var profile in profiles)
+            {
+                RequireControlHull(profile, pilot.ActiveShip.TypeId);
+            }
+        }
         bool work =
             order is DroneOrder.Mine or DroneOrder.MineRepeatedly or DroneOrder.Salvage
             || order == DroneOrder.Engage && profiles.Any(p => p.Utility?.Repair == true);
