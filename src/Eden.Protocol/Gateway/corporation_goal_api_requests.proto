@@ -63,3 +63,23 @@ message GetMyContributorSummaryForGoalRequest {
 message GetMyContributorSummaryForGoalResponse {
   eve_public.goal.ContributorSummary summary = 1;
 }
+
+message GetMyContributorSummariesRequest {
+  eve_public.Page page = 1;
+  Timespan contributed_timespan = 2;
+}
+
+message GetMyContributorSummariesResponse {
+  repeated eve_public.goal.ContributorSummary summaries = 1;
+  eve_public.NextPage next_page = 2;
+}
+
+message RedeemMyRewardsRequest {
+  eve_public.goal.Identifier goal_id = 1;
+}
+
+message RedeemMyRewardsResponse {}
+
+message RedeemAllMyRewardsRequest {}
+
+message RedeemAllMyRewardsResponse {}
