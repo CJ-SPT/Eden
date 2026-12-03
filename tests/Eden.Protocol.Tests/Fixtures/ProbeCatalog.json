@@ -3885,6 +3885,82 @@
       ]
     },
     {
+      "id": 33272,
+      "name": "Survey Probe Launcher II",
+      "groupId": 1226,
+      "groupName": "Survey Probe Launcher",
+      "categoryId": 7,
+      "mass": 0.0,
+      "radius": 1.0,
+      "capacity": 10.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 40.0
+        },
+        {
+          "id": 30,
+          "value": 1.0
+        },
+        {
+          "id": 47,
+          "value": 1.0
+        },
+        {
+          "id": 50,
+          "value": 242.0
+        },
+        {
+          "id": 51,
+          "value": 2000.0
+        },
+        {
+          "id": 56,
+          "value": 1.0
+        },
+        {
+          "id": 182,
+          "value": 3412.0
+        },
+        {
+          "id": 277,
+          "value": 5.0
+        },
+        {
+          "id": 422,
+          "value": 2.0
+        },
+        {
+          "id": 605,
+          "value": 492.0
+        },
+        {
+          "id": 633,
+          "value": 5.0
+        },
+        {
+          "id": 763,
+          "value": 1.0
+        },
+        {
+          "id": 1014,
+          "value": 1.0
+        },
+        {
+          "id": 1544,
+          "value": 1.0
+        },
+        {
+          "id": 1795,
+          "value": 10000.0
+        },
+        {
+          "id": 2701,
+          "value": -10.0
+        }
+      ]
+    },
+    {
       "id": 85747,
       "name": "Satori-Horigu Combat Scanner Probe",
       "groupId": 479,
@@ -4830,6 +4906,24 @@
         "tooltipTitleID": 295216,
         "categoryID": 5,
         "description": "Amount of time taken to fully recharge the capacitor."
+      }
+    },
+    {
+      "dataset": "client/dogmaattributes",
+      "key": 56,
+      "data": {
+        "stackable": 1,
+        "iconID": 1397,
+        "displayNameID": 233609,
+        "dataType": 4,
+        "defaultValue": 1.0,
+        "name": "chargeRate",
+        "attributeID": 56,
+        "published": 1,
+        "highIsGood": 1,
+        "displayWhenZero": 0,
+        "categoryID": 7,
+        "description": "Number of charges consumed per activation"
       }
     },
     {
@@ -6389,6 +6483,25 @@
     },
     {
       "dataset": "client/dogmaattributes",
+      "key": 605,
+      "data": {
+        "stackable": 1,
+        "iconID": 1397,
+        "displayNameID": 233017,
+        "dataType": 12,
+        "defaultValue": 0.0,
+        "unitID": 115,
+        "name": "chargeGroup2",
+        "attributeID": 605,
+        "published": 1,
+        "highIsGood": 1,
+        "displayWhenZero": 0,
+        "categoryID": 7,
+        "description": "One of the groups of charge this launcher can be loaded with."
+      }
+    },
+    {
+      "dataset": "client/dogmaattributes",
       "key": 633,
       "data": {
         "stackable": 1,
@@ -7410,6 +7523,24 @@
         "tooltipTitleID": 895863,
         "categoryID": 36,
         "description": "Resistance against Stasis Webifiers"
+      }
+    },
+    {
+      "dataset": "client/dogmaattributes",
+      "key": 2701,
+      "data": {
+        "stackable": 1,
+        "displayNameID": 315994,
+        "dataType": 5,
+        "defaultValue": 0.0,
+        "unitID": 105,
+        "name": "surveyProbeDurationBonus",
+        "attributeID": 2701,
+        "published": 1,
+        "highIsGood": 1,
+        "displayWhenZero": 0,
+        "categoryID": 37,
+        "description": ""
       }
     },
     {
@@ -9068,6 +9199,34 @@
         ],
         "effectName": "minigameVirusStrengthBonus",
         "guid": "",
+        "propulsionChance": 0,
+        "published": 0
+      }
+    },
+    {
+      "dataset": "client/dogmaeffects",
+      "key": 6965,
+      "data": {
+        "descriptionID": 315995,
+        "isAssistance": 0,
+        "isOffensive": 0,
+        "effectCategory": 4,
+        "isWarpSafe": 0,
+        "electronicChance": 0,
+        "rangeChance": 0,
+        "disallowAutoRepeat": 0,
+        "effectID": 6965,
+        "modifierInfo": [
+          {
+            "domain": "charID",
+            "modifiedAttributeID": 281,
+            "modifyingAttributeID": 2701,
+            "func": "OwnerRequiredSkillModifier",
+            "operation": 6,
+            "skillTypeID": 3551
+          }
+        ],
+        "effectName": "surveyProbeExplosionDelayOnline",
         "propulsionChance": 0,
         "published": 0
       }
@@ -13411,6 +13570,96 @@
     },
     {
       "dataset": "client/typedogma",
+      "key": 33272,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 40.0
+          },
+          {
+            "attributeID": 30,
+            "value": 1.0
+          },
+          {
+            "attributeID": 47,
+            "value": 1.0
+          },
+          {
+            "attributeID": 50,
+            "value": 242.0
+          },
+          {
+            "attributeID": 51,
+            "value": 2000.0
+          },
+          {
+            "attributeID": 56,
+            "value": 1.0
+          },
+          {
+            "attributeID": 182,
+            "value": 3412.0
+          },
+          {
+            "attributeID": 277,
+            "value": 5.0
+          },
+          {
+            "attributeID": 422,
+            "value": 2.0
+          },
+          {
+            "attributeID": 605,
+            "value": 492.0
+          },
+          {
+            "attributeID": 633,
+            "value": 5.0
+          },
+          {
+            "attributeID": 763,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1014,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1544,
+            "value": 1.0
+          },
+          {
+            "attributeID": 1795,
+            "value": 10000.0
+          },
+          {
+            "attributeID": 2701,
+            "value": -10.0
+          }
+        ],
+        "dogmaEffects": [
+          {
+            "effectID": 12,
+            "isDefault": 0
+          },
+          {
+            "effectID": 16,
+            "isDefault": 0
+          },
+          {
+            "effectID": 101,
+            "isDefault": 1
+          },
+          {
+            "effectID": 6965,
+            "isDefault": 0
+          }
+        ]
+      }
+    },
+    {
+      "dataset": "client/typedogma",
       "key": 85747,
       "data": {
         "dogmaAttributes": [
@@ -14995,6 +15244,29 @@
         "portionSize": 1,
         "techLevel": 2,
         "groupID": 1223
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 33272,
+      "data": {
+        "descriptionID": 288488,
+        "typeID": 33272,
+        "radius": 1.0,
+        "capacity": 10.0,
+        "metaLevel": 5,
+        "typeNameID": 288487,
+        "volume": 5.0,
+        "iconID": 2677,
+        "published": 1,
+        "marketGroupID": 1717,
+        "metaGroupID": 2,
+        "mass": 0.0,
+        "variationParentTypeID": 33270,
+        "basePrice": 6000.0,
+        "portionSize": 1,
+        "techLevel": 2,
+        "groupID": 1226
       }
     },
     {

@@ -8,6 +8,7 @@ import sqlite3
 GROUPS = {479, 481, 1223, 1238}
 BUILD = 3662168
 PROTOTYPE_IRIS_LAUNCHER = 2083
+TECH_TWO_SURVEY_LAUNCHER = 33272
 
 
 def export(catalog_path, output):
@@ -29,7 +30,7 @@ def export(catalog_path, output):
         if not {PROTOTYPE_IRIS_LAUNCHER, 17938, 18639, 30013, 30028}.issubset(cohort):
             raise ValueError('Missing the baseline probe and launcher cohort')
         # Four ordinary exploration frigates, scanning rigs, and prerequisite closure.
-        pending = set(cohort) | {601, 586, 605, 607, 29248, 31213, 31215, 3317, 25739, 25810, 25811}
+        pending = set(cohort) | {601, 586, 605, 607, 29248, 31213, 31215, 3317, 25739, 25810, 25811, TECH_TWO_SURVEY_LAUNCHER}
         types, records, attributes, effects = [], {}, set(), set()
         for key, raw in catalog.execute("SELECT Key,Data FROM SourceRecord WHERE Dataset='client/blueprints'"):
             blueprint = json.loads(raw)

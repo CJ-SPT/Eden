@@ -1,4 +1,5 @@
 using Eden.Gameplay.Combat;
+using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Market;
 using Eden.Infrastructure.Registration;
@@ -102,7 +103,7 @@ internal sealed class PilotDamageMonitor(
             );
             if (damage.Capsule is { } capsule)
             {
-                bool podLoss = capsule.Position is null;
+                bool podLoss = context.Pilot.ShipGroupId == FleetDefinitions.CapsuleGroup;
                 if (podLoss)
                 {
                     context.NotificationsBeforeFlight.Add(new PlayerPodDeathNotification());
@@ -124,6 +125,10 @@ internal sealed class PilotDamageMonitor(
                 loss.Replace(context, capsule);
                 if (podLoss)
                 {
+                    if (capsule.Position is not null)
+                    {
+                        context.Flight.Snapshot();
+                    }
                     implants.Refresh(context);
                     boosters.ObserveCloneChange(context);
                     context.Notifications.Add(new ServerBrainUpdated(brain.Update(capsule.PilotId, capsule.ShipId)));
@@ -154,6 +159,11 @@ internal sealed class PilotDamageMonitor(
 }
 
 internal sealed record PlayerPodDeathNotification() : PilotNotification("OnPlayerPodDeath")
+{
+    public override object?[] Arguments => [];
+}
+
+internal sealed record PlayerPodRespawnNotification() : PilotNotification("OnPlayerPodRespawn")
 {
     public override object?[] Arguments => [];
 }

@@ -128,6 +128,39 @@ public sealed partial class AssaultDamageControlTests
         );
     }
 
+    [Fact]
+    public void NativeEnergizerReportsBurnoutAndKeepsOnePaidCycle()
+    {
+        using Fixture f = PrepareEnergizer(40714);
+        long module = f.Fit(40714);
+        Space(f, 25000);
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        using var scope = f.Db.Services.CreateScope();
+        using var pilot = Client(f, 1000001);
+        var activation = scope.ServiceProvider.GetRequiredService<ModuleActivationHandler>();
+        var handler = scope.ServiceProvider.GetRequiredService<AssaultDamageControlHandler>();
+        Assert.IsType<PilotCallResult.Success>(
+            activation.Call(pilot, "dogmaIM", "Activate", [module, AssaultDamageControlHandler.EnergizerEffect, null, 10L])
+        );
+        Assert.Equal(DogmaEffect.EmergencyHullEnergizer, handler.ActiveEffect(pilot.Pilot, module)!.Effect);
+        Assert.Contains(
+            pilot.Notifications.OfType<ModuleAttributesChanged>().SelectMany(change => change.Changes),
+            change => change.Attribute == DogmaAttributeId.Damage && change.Value == 40
+        );
+        handler.CancelModule(pilot, module);
+        Assert.IsType<PilotCallResult.Success>(
+            activation.Call(pilot, "dogmaIM", "Deactivate", [module, AssaultDamageControlHandler.EnergizerEffect])
+        );
+        Assert.NotNull(handler.ActiveEffect(pilot.Pilot, module));
+        f.Clock.AdvanceWallTime(TimeSpan.FromSeconds(14));
+        handler.Advance(pilot);
+        Assert.Null(handler.ActiveEffect(pilot.Pilot, module));
+        Assert.Single(
+            pilot.Notifications.OfType<ShipEffectChanged>(),
+            e => e.Effect.Effect == DogmaEffect.EmergencyHullEnergizer && !e.Active
+        );
+    }
+
     [Theory]
     [InlineData("offline")]
     [InlineData("docked")]

@@ -25,7 +25,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = StructureSchema.ProtectedLootVersion;
+    internal const int CurrentVersion = Eden.World.Propulsion.SpatialNavigationSchema.TacticalRecloneProtectionVersion;
 
     public static void Open(
         WorldDbContext world,
@@ -218,7 +218,7 @@ internal static class WorldMigration
         }
         DroneCombatPersistence.Upgrade(world);
         DroneDelegationPersistence.Upgrade(world);
-        NpcEnergySchema.Upgrade(world);
+        NpcEnergySchema.Upgrade(world, version);
         RemoteAssistanceSchema.Upgrade(world);
         JetcanSchema.Upgrade(world);
         SpaceLootRights.Upgrade(world);

@@ -186,10 +186,10 @@ internal sealed partial class PilotProbeScanningStore(
                 var fit = FittingCalculation.Read(world, catalog, pilot);
                 var launcher = fit.Graph.Attributes(moduleId);
                 const DogmaAttributeId maximumScanRange = (DogmaAttributeId)2697;
-                const DogmaAttributeId surveyTimeBonus = (DogmaAttributeId)2701;
                 double range = attributes.GetValueOrDefault(maximumScanRange);
                 double duration =
-                    fit.Graph.Read(probe.Id, DogmaAttributeId.MissileFlightTime) * (1 + launcher.GetValueOrDefault(surveyTimeBonus) / 100);
+                    fit.Graph.Read(probe.Id, DogmaAttributeId.MissileFlightTime)
+                    * (1 + launcher.GetValueOrDefault(ProbeCatalog.SurveyFlightTimeBonus) / 100);
                 if (!double.IsFinite(range) || range <= 0 || !double.IsFinite(duration) || duration <= 0)
                 {
                     throw new InvalidDataException("The survey probe has invalid scan attributes.");

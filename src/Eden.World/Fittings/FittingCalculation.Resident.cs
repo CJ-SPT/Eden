@@ -425,8 +425,19 @@ internal sealed partial record FittingCalculation
                 && module.Item.TypeId != BreacherRules.CounterType
             )
             {
-                var control = AssaultDamageControlRules.Define(module.Item.Id, module.Item.TypeId, moduleAttributes[module.Item.Id]);
-                modifiers.AddRange(AssaultDamageControlRules.Modifiers(control, ship.Id, true, activeModules.ContainsKey(module.Item.Id)));
+                bool active = activeModules.ContainsKey(module.Item.Id);
+                if (FittingCatalog.DefaultEffect(catalog, module.Item.TypeId) == DogmaEffect.EmergencyHullEnergizer)
+                {
+                    if (active)
+                    {
+                        modifiers.AddRange(AssaultDamageControlRules.EnergizerModifiers(module.Item.Id, ship.Id));
+                    }
+                }
+                else
+                {
+                    var control = AssaultDamageControlRules.Define(module.Item.Id, module.Item.TypeId, moduleAttributes[module.Item.Id]);
+                    modifiers.AddRange(AssaultDamageControlRules.Modifiers(control, ship.Id, true, active));
+                }
             }
             if (
                 module.Item.Online

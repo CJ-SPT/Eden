@@ -7,6 +7,7 @@ using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Mining;
 using Eden.Gameplay.Propulsion;
 using Eden.Gameplay.Ships;
+using Eden.Gameplay.Sovereignty;
 using Eden.Gameplay.Thermal;
 using Eden.Protocol.Tests.Fixtures;
 using Eden.World.Catalog;
@@ -159,7 +160,7 @@ public sealed class ShipContentCoverageTests
     }
 
     [Fact]
-    public void RigFittingIsRecognizedWhileUnfinishedConsumersRemainVisible()
+    public void RigFittingIncludesTheImplementedScanningMiningAndFighterConsumers()
     {
         using CatalogFixture fixture = new();
         PassiveCatalogFixture.LoadRigs(fixture.Path);
@@ -176,15 +177,58 @@ public sealed class ShipContentCoverageTests
                 Assert.True(entry.Admitted);
                 Assert.Contains(entry.Checks, check => check.Operation == ContentOperation.Fitting && check.Implemented);
                 Assert.Contains(entry.Checks, check => check.Operation == ContentOperation.Operation && check.Implemented);
+                Assert.Equal(ContentSupportState.Complete, entry.State);
             }
         );
-        Assert.Contains(rigs, entry => entry.State == ContentSupportState.Complete);
-        Assert.Contains(
-            rigs,
-            entry =>
-                entry.State == ContentSupportState.Partial
-                && entry.Checks.Any(check => check.Operation == ContentOperation.ConsumerCoverage && !check.Implemented)
+        AssertConsumer(26104, ShipContentMilestone.InformationAndSalvage); // Large Signal Focusing Kit I
+        AssertConsumer(32817, ShipContentMilestone.Mining); // Medium Deep Core Mining Optimization I
+        AssertConsumer(32819, ShipContentMilestone.Mining); // Medium Ice Harvester Accelerator I
+        AssertConsumer(33281, ShipContentMilestone.Fighters); // Capital Drone Durability Enhancer I
+
+        void AssertConsumer(int type, ShipContentMilestone consumer) =>
+            Assert.Contains(
+                Assert.Single(rigs, entry => entry.TypeId == type).Checks,
+                check => check.Operation == ContentOperation.ConsumerCoverage && check.Milestone == consumer && check.Implemented
+            );
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void CapitalTractorCoverageRequiresItsAdmittedHull(bool hasHull)
+    {
+        using CatalogFixture fixture = new();
+        PassiveCatalogFixture.LoadInformation(fixture.Path, new HashSet<int> { 4252, 24644, 81949 });
+        if (hasHull)
+        {
+            PassiveCatalogFixture.LoadCapitalTravel(fixture.Path);
+        }
+        using CatalogDbContext catalog = new(fixture.Path);
+        var tractors = ShipContentAudit.Read(catalog).Entries.Where(entry => entry.TypeId is 4252 or 24644 or 81949).ToArray();
+        Assert.Equal(3, tractors.Length);
+        Assert.All(
+            tractors,
+            tractor =>
+            {
+                Assert.True(tractor.Admitted);
+                Assert.Equal(
+                    hasHull,
+                    Assert.Single(tractor.Checks, check => check.Operation == ContentOperation.ConsumerCoverage).Implemented
+                );
+                Assert.Equal(hasHull ? ContentSupportState.Complete : ContentSupportState.Partial, tractor.State);
+            }
         );
+    }
+
+    [Fact]
+    public void EntosisCoverageValidatesThePublishedPaidProfiles()
+    {
+        using CatalogFixture fixture = new();
+        PassiveCatalogFixture.LoadSovereignty(fixture.Path);
+        using CatalogDbContext catalog = new(fixture.Path);
+        var modules = ShipContentAudit.Read(catalog).Entries.Where(entry => entry.GroupId == EntosisRules.ModuleGroup).ToArray();
+        Assert.Equal(6, modules.Length);
+        Assert.All(modules, module => Assert.Equal(ContentSupportState.Complete, module.State));
     }
 
     [Theory]

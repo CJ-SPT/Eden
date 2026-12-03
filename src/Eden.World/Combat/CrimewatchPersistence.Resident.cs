@@ -42,6 +42,11 @@ internal static partial class CrimewatchPersistence
         {
             throw new InvalidDataException("The target is protected by a structure tether.");
         }
+        bool capsule = catalog.RequireItem(victim.ActiveShip.TypeId).GroupId == FleetDefinitions.CapsuleGroup;
+        if (capsule && TacticalRecloneProtection.Active(world, victim.ActiveShipId, now))
+        {
+            throw new InvalidDataException("The replacement capsule is temporarily invulnerable.");
+        }
         double security = Security(catalog, system);
         var target = world.Set<SavedCrimewatch>().Find(victim.Id)?.Timers() ?? CrimewatchTimers.Empty;
         return CrimewatchRules.Decide(
@@ -49,7 +54,7 @@ internal static partial class CrimewatchPersistence
                 security,
                 source.SafetyLevel,
                 world.Set<Account>().Find(source.AccountId)!.GradeAt(now) == AccountCloneGrade.Alpha,
-                catalog.RequireItem(victim.ActiveShip.TypeId).GroupId == FleetDefinitions.CapsuleGroup,
+                capsule,
                 target.Flag(now),
                 (world.Set<SavedSecurityStatus>().Find(victim.Id)?.Value ?? 0) <= CrimewatchRules.OutlawSecurity,
                 Engagement(world, source.Id, victim.Id)?.ExpiresAt > now,

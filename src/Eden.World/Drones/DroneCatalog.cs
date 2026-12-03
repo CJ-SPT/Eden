@@ -46,6 +46,12 @@ internal static partial class DroneCatalog
                 Tackle = Eden.World.Fighters.FighterTackleCatalog.Read(catalog, typeId, attributes),
                 Bomb = Eden.World.Fighters.FighterBombCatalog.Read(catalog, typeId),
                 Sacrifice = Eden.World.Fighters.FighterSacrificeCatalog.Read(catalog, typeId),
+                Sensors = new(
+                    attributes.GetValueOrDefault(DogmaAttributeId.RadarStrength),
+                    attributes.GetValueOrDefault(DogmaAttributeId.LadarStrength),
+                    attributes.GetValueOrDefault(DogmaAttributeId.MagnetometricStrength),
+                    attributes.GetValueOrDefault(DogmaAttributeId.GravimetricStrength)
+                ),
             };
         }
         if (UtilityDroneRules.Group(type.GroupId))

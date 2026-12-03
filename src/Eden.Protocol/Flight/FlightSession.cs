@@ -901,7 +901,22 @@ internal sealed partial class FlightSession(
     public void SetSupportEffect(SupportContact effect, bool active)
     {
         ModuleEffects.SetSupportEffect(Pilot.ShipId, effect, active);
+        if (active && SupportModuleDefinitions.DisallowsTethering(effect.Module.Effect))
+        {
+            ReleaseTether();
+        }
         PublishContact();
+    }
+
+    internal long? ActivePropulsionModuleId => ModuleEffects.Propulsion?.Module.ItemId;
+
+    internal void RefreshSupportFitting(
+        IReadOnlyDictionary<DogmaAttributeId, double> hull,
+        IReadOnlyDictionary<DogmaAttributeId, double>? propulsion
+    )
+    {
+        ModuleEffects.RefreshSupportPropulsion(propulsion);
+        RefreshFitting(hull);
     }
 
     public void SetShieldBoostEffect(ShieldBoostContact effect, bool active)

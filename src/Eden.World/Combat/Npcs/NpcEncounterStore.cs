@@ -221,6 +221,11 @@ internal sealed class NpcEncounterStore(
             .Select(e => e.Contact()!)
             .ToLookup(e => e.SourceId);
         var aggression = world.Set<NpcAggression>().Where(a => Enumerable.Contains(ids, a.NpcId)).ToDictionary(a => a.NpcId);
+        var repairIds = npcs.Where(n => NpcRepairRules.IsDue(n.ShieldRepairAt, n.ArmorRepairAt, now)).Select(n => n.Id).ToArray();
+        var repairEnergy =
+            repairIds.Length == 0
+                ? null
+                : world.Set<WorldNpcEnergy>().Where(e => Enumerable.Contains(repairIds, e.NpcId)).ToDictionary(e => e.NpcId);
         var profiles = npcs.Select(n => n.TypeId).Distinct().ToDictionary(id => id, id => ReadProfile(catalog, id));
         NpcWeaponContact? Weapon(WorldNpc npc)
         {
@@ -246,7 +251,7 @@ internal sealed class NpcEncounterStore(
         );
         foreach (var npc in npcs)
         {
-            NpcRepairPersistence.Advance(npc, profiles[npc.TypeId].Attributes, now);
+            NpcRepairPersistence.Advance(npc, profiles[npc.TypeId].Attributes, now, repairEnergy?.GetValueOrDefault(npc.Id));
             if (NpcMotion.Engaged(npc) && !aggression.ContainsKey(npc.Id))
             {
                 NpcMotion.Return(npc, profiles[npc.TypeId].Type.GroupId);

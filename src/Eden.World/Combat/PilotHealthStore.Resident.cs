@@ -74,7 +74,7 @@ internal sealed partial class PilotHealthStore
     )
     {
         var current = Read(world, shipId, defense, now);
-        if (world.TetherProtected(shipId, now))
+        if (world.TetherProtected(shipId, now) || TacticalRecloneProtection.Active(world, shipId, now))
         {
             return new(current.Remaining, 0);
         }

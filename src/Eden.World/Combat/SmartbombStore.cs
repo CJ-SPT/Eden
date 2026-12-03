@@ -296,7 +296,7 @@ internal sealed class SmartbombStore(
 
     private static Pilot? FindPilot(WorldAction world, CatalogDbContext catalog, long ship, long source, int system, long now)
     {
-        if (ship == source)
+        if (ship == source || TacticalRecloneProtection.Active(world, ship, now))
         {
             return null;
         }

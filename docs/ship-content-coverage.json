@@ -11,32 +11,12 @@
     {
       "category": "Module",
       "state": "Complete",
-      "count": 3816
-    },
-    {
-      "category": "Module",
-      "state": "Partial",
-      "count": 139
-    },
-    {
-      "category": "Module",
-      "state": "Planned",
-      "count": 10
-    },
-    {
-      "category": "Module",
-      "state": "EvidenceBlocked",
-      "count": 7
-    },
-    {
-      "category": "Module",
-      "state": "ExternalDependency",
-      "count": 8
+      "count": 3974
     },
     {
       "category": "Module",
       "state": "Nonfunctional",
-      "count": 4
+      "count": 10
     },
     {
       "category": "Charge",
@@ -5003,7 +4983,7 @@
       "techLevel": 1,
       "metaGroup": 1,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -5034,9 +5014,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -21503,7 +21483,7 @@
       "techLevel": 2,
       "metaGroup": 2,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -21526,9 +21506,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "IndustrialCommand",
-          "evidence": "Capital tractor profiles validate; their required capital industrial hull cohort remains unavailable.",
+          "evidence": "PilotInformationStore pays the pinned tractor cycle on an admitted hull matching the fitting restrictions.",
           "role": null
         }
       ],
@@ -21682,7 +21662,7 @@
       "techLevel": 2,
       "metaGroup": 2,
       "admitted": false,
-      "state": "EvidenceBlocked",
+      "state": "Nonfunctional",
       "effects": [
         12,
         16,
@@ -21691,9 +21671,9 @@
       "checks": [],
       "issues": [
         {
-          "state": "EvidenceBlocked",
+          "state": "Nonfunctional",
           "milestone": "StaticCatalogClosure",
-          "reason": "No verified operational family classification. Review this entry; do not infer support from publication."
+          "reason": "Retired Mining Foreman Link with no activation effect in build 3662168. Its replacement is Mining Foreman Burst."
         }
       ]
     },
@@ -21706,7 +21686,7 @@
       "techLevel": 2,
       "metaGroup": 2,
       "admitted": false,
-      "state": "EvidenceBlocked",
+      "state": "Nonfunctional",
       "effects": [
         12,
         16,
@@ -21715,9 +21695,9 @@
       "checks": [],
       "issues": [
         {
-          "state": "EvidenceBlocked",
+          "state": "Nonfunctional",
           "milestone": "StaticCatalogClosure",
-          "reason": "No verified operational family classification. Review this entry; do not infer support from publication."
+          "reason": "Retired Mining Foreman Link with no activation effect in build 3662168. Its replacement is Mining Foreman Burst."
         }
       ]
     },
@@ -21730,7 +21710,7 @@
       "techLevel": 2,
       "metaGroup": 2,
       "admitted": false,
-      "state": "EvidenceBlocked",
+      "state": "Nonfunctional",
       "effects": [
         12,
         16,
@@ -21739,9 +21719,9 @@
       "checks": [],
       "issues": [
         {
-          "state": "EvidenceBlocked",
+          "state": "Nonfunctional",
           "milestone": "StaticCatalogClosure",
-          "reason": "No verified operational family classification. Review this entry; do not infer support from publication."
+          "reason": "Retired Mining Foreman Link with no activation effect in build 3662168. Its replacement is Mining Foreman Burst."
         }
       ]
     },
@@ -22492,7 +22472,7 @@
       "techLevel": 1,
       "metaGroup": 1,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -22522,9 +22502,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -22712,7 +22692,7 @@
       "techLevel": 2,
       "metaGroup": 2,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -22742,9 +22722,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -22826,7 +22806,7 @@
       "techLevel": 1,
       "metaGroup": 1,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -22857,9 +22837,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -22874,7 +22854,7 @@
       "techLevel": 1,
       "metaGroup": 1,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -22905,9 +22885,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -44519,7 +44499,7 @@
       "techLevel": 1,
       "metaGroup": 1,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -44550,9 +44530,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -44567,7 +44547,7 @@
       "techLevel": 2,
       "metaGroup": 2,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -44598,9 +44578,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -44615,7 +44595,7 @@
       "techLevel": 1,
       "metaGroup": 1,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -44646,9 +44626,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -44663,7 +44643,7 @@
       "techLevel": 2,
       "metaGroup": 2,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -44694,9 +44674,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -46578,7 +46558,7 @@
       "techLevel": 2,
       "metaGroup": 2,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -46609,9 +46589,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -55203,7 +55183,7 @@
       "techLevel": 1,
       "metaGroup": 4,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -55234,9 +55214,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -55251,7 +55231,7 @@
       "techLevel": 1,
       "metaGroup": 4,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -55282,9 +55262,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -55299,7 +55279,7 @@
       "techLevel": 1,
       "metaGroup": 4,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -55330,9 +55310,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -55347,7 +55327,7 @@
       "techLevel": 1,
       "metaGroup": 4,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -55378,9 +55358,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -55395,7 +55375,7 @@
       "techLevel": 1,
       "metaGroup": 4,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -55426,9 +55406,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -55443,7 +55423,7 @@
       "techLevel": 1,
       "metaGroup": 4,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -55474,9 +55454,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -66557,7 +66537,7 @@
       "techLevel": 1,
       "metaGroup": 5,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -66588,9 +66568,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -66605,7 +66585,7 @@
       "techLevel": 1,
       "metaGroup": 5,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -66636,9 +66616,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -66653,7 +66633,7 @@
       "techLevel": 1,
       "metaGroup": 5,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -66684,9 +66664,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -66701,7 +66681,7 @@
       "techLevel": 1,
       "metaGroup": 5,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -66732,9 +66712,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -66749,7 +66729,7 @@
       "techLevel": 1,
       "metaGroup": 5,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -66780,9 +66760,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -66797,7 +66777,7 @@
       "techLevel": 1,
       "metaGroup": 5,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -66828,9 +66808,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -66845,7 +66825,7 @@
       "techLevel": 1,
       "metaGroup": 5,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -66876,9 +66856,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -66893,7 +66873,7 @@
       "techLevel": 1,
       "metaGroup": 5,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -66924,9 +66904,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -78155,7 +78135,7 @@
       "techLevel": 1,
       "metaGroup": 4,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -78186,9 +78166,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -78203,7 +78183,7 @@
       "techLevel": 1,
       "metaGroup": 4,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -78234,9 +78214,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -78251,7 +78231,7 @@
       "techLevel": 1,
       "metaGroup": 4,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -78282,9 +78262,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -78299,7 +78279,7 @@
       "techLevel": 1,
       "metaGroup": 4,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -78330,9 +78310,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -78347,7 +78327,7 @@
       "techLevel": 1,
       "metaGroup": 4,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -78378,9 +78358,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -78395,7 +78375,7 @@
       "techLevel": 1,
       "metaGroup": 4,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -78426,9 +78406,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -85723,7 +85703,7 @@
       "techLevel": 1,
       "metaGroup": 1,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -85754,9 +85734,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -85771,7 +85751,7 @@
       "techLevel": 1,
       "metaGroup": 1,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -85802,9 +85782,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -85819,7 +85799,7 @@
       "techLevel": 1,
       "metaGroup": 1,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -85850,9 +85830,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -85867,7 +85847,7 @@
       "techLevel": 1,
       "metaGroup": 1,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -85898,9 +85878,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -121186,7 +121166,7 @@
       "techLevel": 1,
       "metaGroup": 1,
       "admitted": false,
-      "state": "EvidenceBlocked",
+      "state": "Nonfunctional",
       "effects": [
         12,
         16,
@@ -121195,9 +121175,9 @@
       "checks": [],
       "issues": [
         {
-          "state": "EvidenceBlocked",
+          "state": "Nonfunctional",
           "milestone": "StaticCatalogClosure",
-          "reason": "No verified operational family classification. Review this entry; do not infer support from publication."
+          "reason": "Retired Mining Foreman Link with no activation effect in build 3662168. Its replacement is Mining Foreman Burst."
         }
       ]
     },
@@ -121210,7 +121190,7 @@
       "techLevel": 1,
       "metaGroup": 1,
       "admitted": false,
-      "state": "EvidenceBlocked",
+      "state": "Nonfunctional",
       "effects": [
         12,
         16,
@@ -121219,9 +121199,9 @@
       "checks": [],
       "issues": [
         {
-          "state": "EvidenceBlocked",
+          "state": "Nonfunctional",
           "milestone": "StaticCatalogClosure",
-          "reason": "No verified operational family classification. Review this entry; do not infer support from publication."
+          "reason": "Retired Mining Foreman Link with no activation effect in build 3662168. Its replacement is Mining Foreman Burst."
         }
       ]
     },
@@ -121234,7 +121214,7 @@
       "techLevel": 1,
       "metaGroup": 1,
       "admitted": false,
-      "state": "EvidenceBlocked",
+      "state": "Nonfunctional",
       "effects": [
         12,
         16,
@@ -121243,9 +121223,9 @@
       "checks": [],
       "issues": [
         {
-          "state": "EvidenceBlocked",
+          "state": "Nonfunctional",
           "milestone": "StaticCatalogClosure",
-          "reason": "No verified operational family classification. Review this entry; do not infer support from publication."
+          "reason": "Retired Mining Foreman Link with no activation effect in build 3662168. Its replacement is Mining Foreman Burst."
         }
       ]
     },
@@ -125313,7 +125293,7 @@
       "techLevel": 1,
       "metaGroup": 1,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         13,
         16,
@@ -125351,9 +125331,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -126677,7 +126657,7 @@
       "techLevel": 1,
       "metaGroup": 3,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -126708,9 +126688,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -126725,7 +126705,7 @@
       "techLevel": 1,
       "metaGroup": 3,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -126756,9 +126736,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -126773,7 +126753,7 @@
       "techLevel": 1,
       "metaGroup": 3,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -126804,9 +126784,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -128232,7 +128212,7 @@
       "techLevel": 1,
       "metaGroup": 1,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -128255,9 +128235,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -128346,7 +128326,7 @@
       "techLevel": 1,
       "metaGroup": 1,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         13,
         16,
@@ -128376,9 +128356,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -128393,7 +128373,7 @@
       "techLevel": 2,
       "metaGroup": 2,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         13,
         16,
@@ -128423,9 +128403,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -128480,7 +128460,7 @@
       "techLevel": 2,
       "metaGroup": 2,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         13,
         16,
@@ -128518,9 +128498,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -129657,7 +129637,7 @@
       "techLevel": 1,
       "metaGroup": 1,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -129680,9 +129660,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "IndustrialCommand",
-          "evidence": "Capital tractor profiles validate; their required capital industrial hull cohort remains unavailable.",
+          "evidence": "PilotInformationStore pays the pinned tractor cycle on an admitted hull matching the fitting restrictions.",
           "role": null
         }
       ],
@@ -133268,7 +133248,7 @@
       "techLevel": 1,
       "metaGroup": 1,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         744,
         2663,
@@ -133291,9 +133271,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
-          "milestone": "Exploration",
-          "evidence": "Rig fitting/modifiers work; the owning mining consumer remains unfinished.",
+          "implemented": true,
+          "milestone": "InformationAndSalvage",
+          "evidence": "Signal Focusing Kits reduce the paid duration of cargo and ship scanner cycles.",
           "role": null
         }
       ],
@@ -134699,7 +134679,7 @@
       "techLevel": 2,
       "metaGroup": 2,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         744,
         2663,
@@ -134722,9 +134702,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
-          "milestone": "Exploration",
-          "evidence": "Rig fitting/modifiers work; the owning mining consumer remains unfinished.",
+          "implemented": true,
+          "milestone": "InformationAndSalvage",
+          "evidence": "Signal Focusing Kits reduce the paid duration of cargo and ship scanner cycles.",
           "role": null
         }
       ],
@@ -149741,7 +149721,7 @@
       "techLevel": 1,
       "metaGroup": 1,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         744,
         2663,
@@ -149764,9 +149744,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
-          "milestone": "Exploration",
-          "evidence": "Rig fitting/modifiers work; the owning mining consumer remains unfinished.",
+          "implemented": true,
+          "milestone": "InformationAndSalvage",
+          "evidence": "Signal Focusing Kits reduce the paid duration of cargo and ship scanner cycles.",
           "role": null
         }
       ],
@@ -149781,7 +149761,7 @@
       "techLevel": 1,
       "metaGroup": 1,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         744,
         2663,
@@ -149804,9 +149784,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
-          "milestone": "Exploration",
-          "evidence": "Rig fitting/modifiers work; the owning mining consumer remains unfinished.",
+          "implemented": true,
+          "milestone": "InformationAndSalvage",
+          "evidence": "Signal Focusing Kits reduce the paid duration of cargo and ship scanner cycles.",
           "role": null
         }
       ],
@@ -149821,7 +149801,7 @@
       "techLevel": 1,
       "metaGroup": 1,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         744,
         2663,
@@ -149844,9 +149824,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
-          "milestone": "Exploration",
-          "evidence": "Rig fitting/modifiers work; the owning mining consumer remains unfinished.",
+          "implemented": true,
+          "milestone": "InformationAndSalvage",
+          "evidence": "Signal Focusing Kits reduce the paid duration of cargo and ship scanner cycles.",
           "role": null
         }
       ],
@@ -149861,7 +149841,7 @@
       "techLevel": 2,
       "metaGroup": 2,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         744,
         2663,
@@ -149884,9 +149864,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
-          "milestone": "Exploration",
-          "evidence": "Rig fitting/modifiers work; the owning mining consumer remains unfinished.",
+          "implemented": true,
+          "milestone": "InformationAndSalvage",
+          "evidence": "Signal Focusing Kits reduce the paid duration of cargo and ship scanner cycles.",
           "role": null
         }
       ],
@@ -149901,7 +149881,7 @@
       "techLevel": 2,
       "metaGroup": 2,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         744,
         2663,
@@ -149924,9 +149904,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
-          "milestone": "Exploration",
-          "evidence": "Rig fitting/modifiers work; the owning mining consumer remains unfinished.",
+          "implemented": true,
+          "milestone": "InformationAndSalvage",
+          "evidence": "Signal Focusing Kits reduce the paid duration of cargo and ship scanner cycles.",
           "role": null
         }
       ],
@@ -149941,7 +149921,7 @@
       "techLevel": 2,
       "metaGroup": 2,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         744,
         2663,
@@ -149964,9 +149944,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
-          "milestone": "Exploration",
-          "evidence": "Rig fitting/modifiers work; the owning mining consumer remains unfinished.",
+          "implemented": true,
+          "milestone": "InformationAndSalvage",
+          "evidence": "Signal Focusing Kits reduce the paid duration of cargo and ship scanner cycles.",
           "role": null
         }
       ],
@@ -159213,7 +159193,7 @@
       "techLevel": 1,
       "metaGroup": 4,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         13,
         16,
@@ -159251,9 +159231,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -162377,7 +162357,7 @@
       "techLevel": 1,
       "metaGroup": null,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         2663,
         5069
@@ -162399,9 +162379,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Mining",
-          "evidence": "Rig fitting/modifiers work; the owning mining consumer remains unfinished.",
+          "evidence": "The paid deep-core mining cycle uses the rig\u0027s fitted mining yield.",
           "role": null
         }
       ],
@@ -162416,7 +162396,7 @@
       "techLevel": 1,
       "metaGroup": null,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         1190,
         2663
@@ -162438,9 +162418,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Mining",
-          "evidence": "Rig fitting/modifiers work; the owning mining consumer remains unfinished.",
+          "evidence": "The paid ice harvesting cycle uses the rig\u0027s fitted duration.",
           "role": null
         }
       ],
@@ -162709,7 +162689,7 @@
       "techLevel": 1,
       "metaGroup": 5,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -162739,9 +162719,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -162756,7 +162736,7 @@
       "techLevel": 1,
       "metaGroup": 5,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -162786,9 +162766,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -162803,7 +162783,7 @@
       "techLevel": 1,
       "metaGroup": 5,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -162833,9 +162813,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -162850,7 +162830,7 @@
       "techLevel": 1,
       "metaGroup": 5,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -162880,9 +162860,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -163057,7 +163037,7 @@
       "techLevel": 1,
       "metaGroup": 5,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         13,
         16,
@@ -163095,9 +163075,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -163112,7 +163092,7 @@
       "techLevel": 1,
       "metaGroup": 5,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         13,
         16,
@@ -163150,9 +163130,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -163167,7 +163147,7 @@
       "techLevel": 1,
       "metaGroup": 5,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         13,
         16,
@@ -163205,9 +163185,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -163222,7 +163202,7 @@
       "techLevel": 1,
       "metaGroup": 5,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         13,
         16,
@@ -163260,9 +163240,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -163277,7 +163257,7 @@
       "techLevel": 1,
       "metaGroup": 5,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         13,
         16,
@@ -163307,9 +163287,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -163324,7 +163304,7 @@
       "techLevel": 1,
       "metaGroup": 5,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         13,
         16,
@@ -163354,9 +163334,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -163371,7 +163351,7 @@
       "techLevel": 1,
       "metaGroup": 5,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         13,
         16,
@@ -163401,9 +163381,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -163418,7 +163398,7 @@
       "techLevel": 1,
       "metaGroup": 5,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         13,
         16,
@@ -163448,9 +163428,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -163465,7 +163445,7 @@
       "techLevel": 1,
       "metaGroup": 5,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -163488,9 +163468,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -163505,7 +163485,7 @@
       "techLevel": 1,
       "metaGroup": 5,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -163528,9 +163508,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -163545,7 +163525,7 @@
       "techLevel": 1,
       "metaGroup": 5,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -163568,9 +163548,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -163585,7 +163565,7 @@
       "techLevel": 1,
       "metaGroup": 5,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -163608,9 +163588,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -164449,21 +164429,30 @@
       "category": "Module",
       "techLevel": 1,
       "metaGroup": 1,
-      "admitted": false,
-      "state": "ExternalDependency",
+      "admitted": true,
+      "state": "Complete",
       "effects": [
         12,
         16,
         101
       ],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "ExternalDependency",
-          "milestone": "StaticCatalogClosure",
-          "reason": "Structure, moon-survey or sovereignty outcomes require separate world systems."
+          "operation": "Fitting",
+          "implemented": true,
+          "milestone": "ProbeScanning",
+          "evidence": "FittingCatalog.Definition; invokes the owning family validator.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "ProbeScanning",
+          "evidence": "PilotProbeScanningStore launches loaded probes for timed moon surveys.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 33272,
@@ -164473,22 +164462,31 @@
       "category": "Module",
       "techLevel": 2,
       "metaGroup": 2,
-      "admitted": false,
-      "state": "ExternalDependency",
+      "admitted": true,
+      "state": "Complete",
       "effects": [
         12,
         16,
         101,
         6965
       ],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "ExternalDependency",
-          "milestone": "StaticCatalogClosure",
-          "reason": "Structure, moon-survey or sovereignty outcomes require separate world systems."
+          "operation": "Fitting",
+          "implemented": true,
+          "milestone": "ProbeScanning",
+          "evidence": "FittingCatalog.Definition; invokes the owning family validator.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "ProbeScanning",
+          "evidence": "PilotProbeScanningStore launches loaded probes for timed moon surveys.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 33277,
@@ -164579,7 +164577,7 @@
       "techLevel": 1,
       "metaGroup": 1,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         2663,
         6669
@@ -164608,9 +164606,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -164625,7 +164623,7 @@
       "techLevel": 2,
       "metaGroup": 2,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         2663,
         6669
@@ -164654,9 +164652,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -164837,7 +164835,7 @@
       "techLevel": 1,
       "metaGroup": 1,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         2663,
         6670
@@ -164866,9 +164864,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -164883,7 +164881,7 @@
       "techLevel": 2,
       "metaGroup": 2,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         2663,
         6670
@@ -164912,9 +164910,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -164929,7 +164927,7 @@
       "techLevel": 1,
       "metaGroup": 1,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         2663,
         6671
@@ -164958,9 +164956,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -164975,7 +164973,7 @@
       "techLevel": 2,
       "metaGroup": 2,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         2663,
         6671
@@ -165004,9 +165002,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -167486,7 +167484,7 @@
       "techLevel": 1,
       "metaGroup": 1,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -167516,9 +167514,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -167533,7 +167531,7 @@
       "techLevel": 2,
       "metaGroup": 2,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -167563,9 +167561,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -167580,7 +167578,7 @@
       "techLevel": 1,
       "metaGroup": 4,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         13,
         16,
@@ -167618,9 +167616,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -167635,7 +167633,7 @@
       "techLevel": 1,
       "metaGroup": 4,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -167665,9 +167663,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -167682,7 +167680,7 @@
       "techLevel": 1,
       "metaGroup": 4,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -167712,9 +167710,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -167729,7 +167727,7 @@
       "techLevel": 1,
       "metaGroup": 4,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -167759,9 +167757,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -167776,7 +167774,7 @@
       "techLevel": 1,
       "metaGroup": 5,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -167806,9 +167804,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -167823,7 +167821,7 @@
       "techLevel": 1,
       "metaGroup": 5,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -167853,9 +167851,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -167870,7 +167868,7 @@
       "techLevel": 1,
       "metaGroup": 5,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -167900,9 +167898,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -167917,7 +167915,7 @@
       "techLevel": 1,
       "metaGroup": 5,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -167947,9 +167945,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -167964,7 +167962,7 @@
       "techLevel": 1,
       "metaGroup": 4,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -167994,9 +167992,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -168011,7 +168009,7 @@
       "techLevel": 1,
       "metaGroup": 4,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -168041,9 +168039,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -168058,7 +168056,7 @@
       "techLevel": 1,
       "metaGroup": 4,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -168088,9 +168086,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -168105,7 +168103,7 @@
       "techLevel": 1,
       "metaGroup": 4,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -168135,9 +168133,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -168152,7 +168150,7 @@
       "techLevel": 1,
       "metaGroup": 4,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         13,
         16,
@@ -168182,9 +168180,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -168199,7 +168197,7 @@
       "techLevel": 1,
       "metaGroup": 4,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         13,
         16,
@@ -168229,9 +168227,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -169869,7 +169867,7 @@
         {
           "state": "Nonfunctional",
           "milestone": "StaticCatalogClosure",
-          "reason": "Lux entry lacks normal fitting/firing definitions; see the energy-turret milestone 16 in docs/protocol/fitting.md."
+          "reason": "Lux NPC weapon record with no fitting or firing effect in build 3662168."
         }
       ]
     },
@@ -169935,8 +169933,8 @@
       "category": "Module",
       "techLevel": 1,
       "metaGroup": 1,
-      "admitted": false,
-      "state": "ExternalDependency",
+      "admitted": true,
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -169945,14 +169943,23 @@
         6163,
         6171
       ],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "ExternalDependency",
+          "operation": "Fitting",
+          "implemented": true,
           "milestone": "StaticCatalogClosure",
-          "reason": "Structure, moon-survey or sovereignty outcomes require separate world systems."
+          "evidence": "FittingCatalog.Definition; invokes the owning family validator.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "StaticCatalogClosure",
+          "evidence": "PilotEntosisStore pays the pinned capacitor and fuel costs for sovereignty capture.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 34595,
@@ -169962,8 +169969,8 @@
       "category": "Module",
       "techLevel": 2,
       "metaGroup": 2,
-      "admitted": false,
-      "state": "ExternalDependency",
+      "admitted": true,
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -169972,14 +169979,23 @@
         6163,
         6171
       ],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "ExternalDependency",
+          "operation": "Fitting",
+          "implemented": true,
           "milestone": "StaticCatalogClosure",
-          "reason": "Structure, moon-survey or sovereignty outcomes require separate world systems."
+          "evidence": "FittingCatalog.Definition; invokes the owning family validator.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "StaticCatalogClosure",
+          "evidence": "PilotEntosisStore pays the pinned capacitor and fuel costs for sovereignty capture.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 34828,
@@ -176177,7 +176193,7 @@
       "techLevel": 1,
       "metaGroup": 6,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -176208,9 +176224,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -176225,7 +176241,7 @@
       "techLevel": 1,
       "metaGroup": 6,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -176256,9 +176272,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -176273,7 +176289,7 @@
       "techLevel": 1,
       "metaGroup": 6,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -176304,9 +176320,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -176321,7 +176337,7 @@
       "techLevel": 1,
       "metaGroup": 6,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -176352,9 +176368,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -176369,7 +176385,7 @@
       "techLevel": 1,
       "metaGroup": 6,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -176400,9 +176416,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -176417,7 +176433,7 @@
       "techLevel": 1,
       "metaGroup": 6,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -176448,9 +176464,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -176465,7 +176481,7 @@
       "techLevel": 1,
       "metaGroup": 6,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -176496,9 +176512,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -176513,7 +176529,7 @@
       "techLevel": 1,
       "metaGroup": 6,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -176544,9 +176560,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -176561,7 +176577,7 @@
       "techLevel": 1,
       "metaGroup": 6,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -176592,9 +176608,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -176609,7 +176625,7 @@
       "techLevel": 1,
       "metaGroup": 6,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -176640,9 +176656,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -177011,8 +177027,8 @@
       "category": "Module",
       "techLevel": 1,
       "metaGroup": 1,
-      "admitted": false,
-      "state": "ExternalDependency",
+      "admitted": true,
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -177021,14 +177037,23 @@
         6163,
         6171
       ],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "ExternalDependency",
+          "operation": "Fitting",
+          "implemented": true,
           "milestone": "StaticCatalogClosure",
-          "reason": "Structure, moon-survey or sovereignty outcomes require separate world systems."
+          "evidence": "FittingCatalog.Definition; invokes the owning family validator.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "StaticCatalogClosure",
+          "evidence": "PilotEntosisStore pays the pinned capacitor and fuel costs for sovereignty capture.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 40308,
@@ -177038,8 +177063,8 @@
       "category": "Module",
       "techLevel": 1,
       "metaGroup": 1,
-      "admitted": false,
-      "state": "ExternalDependency",
+      "admitted": true,
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -177048,14 +177073,23 @@
         6163,
         6171
       ],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "ExternalDependency",
+          "operation": "Fitting",
+          "implemented": true,
           "milestone": "StaticCatalogClosure",
-          "reason": "Structure, moon-survey or sovereignty outcomes require separate world systems."
+          "evidence": "FittingCatalog.Definition; invokes the owning family validator.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "StaticCatalogClosure",
+          "evidence": "PilotEntosisStore pays the pinned capacitor and fuel costs for sovereignty capture.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 40309,
@@ -177065,8 +177099,8 @@
       "category": "Module",
       "techLevel": 1,
       "metaGroup": 1,
-      "admitted": false,
-      "state": "ExternalDependency",
+      "admitted": true,
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -177075,14 +177109,23 @@
         6163,
         6171
       ],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "ExternalDependency",
+          "operation": "Fitting",
+          "implemented": true,
           "milestone": "StaticCatalogClosure",
-          "reason": "Structure, moon-survey or sovereignty outcomes require separate world systems."
+          "evidence": "FittingCatalog.Definition; invokes the owning family validator.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "StaticCatalogClosure",
+          "evidence": "PilotEntosisStore pays the pinned capacitor and fuel costs for sovereignty capture.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 40310,
@@ -177092,8 +177135,8 @@
       "category": "Module",
       "techLevel": 1,
       "metaGroup": 1,
-      "admitted": false,
-      "state": "ExternalDependency",
+      "admitted": true,
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -177102,14 +177145,23 @@
         6163,
         6171
       ],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "ExternalDependency",
+          "operation": "Fitting",
+          "implemented": true,
           "milestone": "StaticCatalogClosure",
-          "reason": "Structure, moon-survey or sovereignty outcomes require separate world systems."
+          "evidence": "FittingCatalog.Definition; invokes the owning family validator.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "StaticCatalogClosure",
+          "evidence": "PilotEntosisStore pays the pinned capacitor and fuel costs for sovereignty capture.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 40334,
@@ -178457,7 +178509,7 @@
       "techLevel": 1,
       "metaGroup": 1,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -178488,9 +178540,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -178505,7 +178557,7 @@
       "techLevel": 1,
       "metaGroup": 1,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -178536,9 +178588,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -178553,7 +178605,7 @@
       "techLevel": 1,
       "metaGroup": 1,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -178584,9 +178636,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -178601,7 +178653,7 @@
       "techLevel": 2,
       "metaGroup": 2,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -178632,9 +178684,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -178649,7 +178701,7 @@
       "techLevel": 1,
       "metaGroup": 4,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -178680,9 +178732,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -178697,7 +178749,7 @@
       "techLevel": 1,
       "metaGroup": 4,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -178728,9 +178780,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -179360,8 +179412,8 @@
       "category": "Module",
       "techLevel": 1,
       "metaGroup": 1,
-      "admitted": false,
-      "state": "Planned",
+      "admitted": true,
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -179370,9 +179422,16 @@
       "checks": [
         {
           "operation": "Fitting",
-          "implemented": false,
+          "implemented": true,
           "milestone": "StaticCatalogClosure",
           "evidence": "FittingCatalog.Definition; invokes the owning family validator.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "StaticCatalogClosure",
+          "evidence": "FittingCatalog.Definition admits an implemented active family or fully parsed passive profile.",
           "role": null
         }
       ],
@@ -179386,8 +179445,8 @@
       "category": "Module",
       "techLevel": 1,
       "metaGroup": 1,
-      "admitted": false,
-      "state": "Planned",
+      "admitted": true,
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -179396,9 +179455,16 @@
       "checks": [
         {
           "operation": "Fitting",
-          "implemented": false,
+          "implemented": true,
           "milestone": "StaticCatalogClosure",
           "evidence": "FittingCatalog.Definition; invokes the owning family validator.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "StaticCatalogClosure",
+          "evidence": "FittingCatalog.Definition admits an implemented active family or fully parsed passive profile.",
           "role": null
         }
       ],
@@ -179412,8 +179478,8 @@
       "category": "Module",
       "techLevel": 1,
       "metaGroup": 1,
-      "admitted": false,
-      "state": "Planned",
+      "admitted": true,
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -179422,9 +179488,16 @@
       "checks": [
         {
           "operation": "Fitting",
-          "implemented": false,
+          "implemented": true,
           "milestone": "StaticCatalogClosure",
           "evidence": "FittingCatalog.Definition; invokes the owning family validator.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "StaticCatalogClosure",
+          "evidence": "FittingCatalog.Definition admits an implemented active family or fully parsed passive profile.",
           "role": null
         }
       ],
@@ -179438,8 +179511,8 @@
       "category": "Module",
       "techLevel": 2,
       "metaGroup": 2,
-      "admitted": false,
-      "state": "Planned",
+      "admitted": true,
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -179448,9 +179521,16 @@
       "checks": [
         {
           "operation": "Fitting",
-          "implemented": false,
+          "implemented": true,
           "milestone": "StaticCatalogClosure",
           "evidence": "FittingCatalog.Definition; invokes the owning family validator.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "StaticCatalogClosure",
+          "evidence": "FittingCatalog.Definition admits an implemented active family or fully parsed passive profile.",
           "role": null
         }
       ],
@@ -179464,8 +179544,8 @@
       "category": "Module",
       "techLevel": 1,
       "metaGroup": 4,
-      "admitted": false,
-      "state": "Planned",
+      "admitted": true,
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -179474,9 +179554,16 @@
       "checks": [
         {
           "operation": "Fitting",
-          "implemented": false,
+          "implemented": true,
           "milestone": "StaticCatalogClosure",
           "evidence": "FittingCatalog.Definition; invokes the owning family validator.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "StaticCatalogClosure",
+          "evidence": "FittingCatalog.Definition admits an implemented active family or fully parsed passive profile.",
           "role": null
         }
       ],
@@ -180096,7 +180183,7 @@
       "techLevel": 1,
       "metaGroup": 1,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         13,
         16,
@@ -180134,9 +180221,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -180151,7 +180238,7 @@
       "techLevel": 1,
       "metaGroup": 1,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         13,
         16,
@@ -180189,9 +180276,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -180206,7 +180293,7 @@
       "techLevel": 1,
       "metaGroup": 1,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -180236,9 +180323,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -180253,7 +180340,7 @@
       "techLevel": 1,
       "metaGroup": 1,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -180283,9 +180370,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -185389,8 +185476,8 @@
       "category": "Module",
       "techLevel": 1,
       "metaGroup": null,
-      "admitted": false,
-      "state": "Planned",
+      "admitted": true,
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -185399,9 +185486,23 @@
       "checks": [
         {
           "operation": "Fitting",
-          "implemented": false,
+          "implemented": true,
           "milestone": "CapitalModes",
           "evidence": "FittingCatalog.Definition; invokes the owning family validator.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "CapitalModes",
+          "evidence": "FittingCatalog.Definition admits an implemented active family or fully parsed passive profile.",
+          "role": null
+        },
+        {
+          "operation": "ConsumerCoverage",
+          "implemented": true,
+          "milestone": "Fighters",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -185416,7 +185517,7 @@
       "techLevel": 1,
       "metaGroup": 1,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -185439,9 +185540,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -185456,7 +185557,7 @@
       "techLevel": 2,
       "metaGroup": 2,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -185479,9 +185580,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -185496,7 +185597,7 @@
       "techLevel": 1,
       "metaGroup": 4,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -185519,9 +185620,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -199676,7 +199777,7 @@
         {
           "state": "Nonfunctional",
           "milestone": "StaticCatalogClosure",
-          "reason": "Lux entry lacks normal fitting/firing definitions; see the energy-turret milestone 16 in docs/protocol/fitting.md."
+          "reason": "Lux NPC weapon record with no fitting or firing effect in build 3662168."
         }
       ]
     },
@@ -199689,7 +199790,7 @@
       "techLevel": 1,
       "metaGroup": 4,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -199721,9 +199822,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -199738,7 +199839,7 @@
       "techLevel": 1,
       "metaGroup": 4,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -199770,9 +199871,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -200692,7 +200793,7 @@
       "techLevel": 1,
       "metaGroup": 15,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -200723,9 +200824,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -200740,7 +200841,7 @@
       "techLevel": 1,
       "metaGroup": 15,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -200771,9 +200872,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -200788,7 +200889,7 @@
       "techLevel": 1,
       "metaGroup": 15,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -200819,9 +200920,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -205401,22 +205502,31 @@
       "category": "Module",
       "techLevel": 1,
       "metaGroup": 1,
-      "admitted": false,
-      "state": "EvidenceBlocked",
+      "admitted": true,
+      "state": "Complete",
       "effects": [
         12,
         16,
         42,
         67
       ],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "EvidenceBlocked",
-          "milestone": "StaticCatalogClosure",
-          "reason": "No verified operational family classification. Review this entry; do not infer support from publication."
+          "operation": "Fitting",
+          "implemented": true,
+          "milestone": "Mining",
+          "evidence": "FittingCatalog.Definition; invokes the owning family validator.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "Mining",
+          "evidence": "FittingCatalog.Definition admits an implemented active family or fully parsed passive profile.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 49099,
@@ -205426,8 +205536,8 @@
       "category": "Module",
       "techLevel": 1,
       "metaGroup": null,
-      "admitted": false,
-      "state": "Planned",
+      "admitted": true,
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -205436,9 +205546,16 @@
       "checks": [
         {
           "operation": "Fitting",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Supercapitals",
           "evidence": "FittingCatalog.Definition; invokes the owning family validator.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "Supercapitals",
+          "evidence": "FittingCatalog.Definition admits an implemented active family or fully parsed passive profile.",
           "role": null
         }
       ],
@@ -205761,7 +205878,7 @@
       "techLevel": 1,
       "metaGroup": 15,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -205793,9 +205910,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -205810,7 +205927,7 @@
       "techLevel": 1,
       "metaGroup": 15,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -205842,9 +205959,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -205927,7 +206044,7 @@
       "techLevel": 1,
       "metaGroup": 15,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -205959,9 +206076,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -209483,7 +209600,7 @@
       "techLevel": 1,
       "metaGroup": 15,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -209514,9 +209631,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -209563,8 +209680,8 @@
       "category": "Module",
       "techLevel": 1,
       "metaGroup": 1,
-      "admitted": false,
-      "state": "Planned",
+      "admitted": true,
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -209573,9 +209690,16 @@
       "checks": [
         {
           "operation": "Fitting",
-          "implemented": false,
+          "implemented": true,
           "milestone": "IndustrialCommand",
           "evidence": "FittingCatalog.Definition; invokes the owning family validator.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "IndustrialCommand",
+          "evidence": "FittingCatalog.Definition admits an implemented active family or fully parsed passive profile.",
           "role": null
         }
       ],
@@ -211032,7 +211156,7 @@
       "techLevel": 2,
       "metaGroup": 15,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -211062,9 +211186,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -211079,7 +211203,7 @@
       "techLevel": 2,
       "metaGroup": 15,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -211102,9 +211226,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -215356,7 +215480,7 @@
       "techLevel": 1,
       "metaGroup": 4,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -215379,9 +215503,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "IndustrialCommand",
-          "evidence": "Capital tractor profiles validate; their required capital industrial hull cohort remains unavailable.",
+          "evidence": "PilotInformationStore pays the pinned tractor cycle on an admitted hull matching the fitting restrictions.",
           "role": null
         }
       ],
@@ -217585,7 +217709,7 @@
       "techLevel": 1,
       "metaGroup": 5,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -217616,9 +217740,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -217633,7 +217757,7 @@
       "techLevel": 1,
       "metaGroup": 5,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -217664,9 +217788,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],
@@ -220266,7 +220390,7 @@
       "techLevel": 1,
       "metaGroup": 5,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -220289,9 +220413,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -220380,7 +220504,7 @@
         {
           "state": "Nonfunctional",
           "milestone": "StaticCatalogClosure",
-          "reason": "Lux entry lacks normal fitting/firing definitions; see the energy-turret milestone 16 in docs/protocol/fitting.md."
+          "reason": "Lux NPC weapon record with no fitting or firing effect in build 3662168."
         }
       ]
     },
@@ -220400,7 +220524,7 @@
         {
           "state": "Nonfunctional",
           "milestone": "StaticCatalogClosure",
-          "reason": "Lux entry lacks normal fitting/firing definitions; see the energy-turret milestone 16 in docs/protocol/fitting.md."
+          "reason": "Lux NPC weapon record with no fitting or firing effect in build 3662168."
         }
       ]
     },
@@ -220519,8 +220643,8 @@
       "category": "Module",
       "techLevel": 1,
       "metaGroup": 3,
-      "admitted": false,
-      "state": "Planned",
+      "admitted": true,
+      "state": "Complete",
       "effects": [
         13,
         16,
@@ -220529,9 +220653,16 @@
       "checks": [
         {
           "operation": "Fitting",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Supercapitals",
           "evidence": "FittingCatalog.Definition; invokes the owning family validator.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "Supercapitals",
+          "evidence": "FittingCatalog.Definition admits an implemented active family or fully parsed passive profile.",
           "role": null
         }
       ],
@@ -221933,8 +222064,8 @@
       "category": "Module",
       "techLevel": 1,
       "metaGroup": null,
-      "admitted": false,
-      "state": "Planned",
+      "admitted": true,
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -221943,9 +222074,23 @@
       "checks": [
         {
           "operation": "Fitting",
-          "implemented": false,
+          "implemented": true,
           "milestone": "CapitalModes",
           "evidence": "FittingCatalog.Definition; invokes the owning family validator.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "CapitalModes",
+          "evidence": "FittingCatalog.Definition admits an implemented active family or fully parsed passive profile.",
+          "role": null
+        },
+        {
+          "operation": "ConsumerCoverage",
+          "implemented": true,
+          "milestone": "Fighters",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -224451,7 +224596,7 @@
       "techLevel": 1,
       "metaGroup": 4,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -224483,9 +224628,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -224632,7 +224777,7 @@
       "techLevel": 1,
       "metaGroup": 4,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -224664,9 +224809,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -224681,7 +224826,7 @@
       "techLevel": 1,
       "metaGroup": 4,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -224713,9 +224858,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -224730,7 +224875,7 @@
       "techLevel": 1,
       "metaGroup": 4,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -224762,9 +224907,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -225069,7 +225214,7 @@
       "techLevel": 2,
       "metaGroup": 15,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         13,
         16,
@@ -225107,9 +225252,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -225124,7 +225269,7 @@
       "techLevel": 2,
       "metaGroup": 15,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         13,
         16,
@@ -225154,9 +225299,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -225171,7 +225316,7 @@
       "techLevel": 2,
       "metaGroup": 15,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         11,
         16,
@@ -225201,9 +225346,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "Fighters",
-          "evidence": "Fighter selectors retain their unfinished consumer milestone.",
+          "evidence": "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields.",
           "role": null
         }
       ],
@@ -225464,7 +225609,7 @@
       "techLevel": 1,
       "metaGroup": 5,
       "admitted": true,
-      "state": "Partial",
+      "state": "Complete",
       "effects": [
         12,
         16,
@@ -225495,9 +225640,9 @@
         },
         {
           "operation": "ConsumerCoverage",
-          "implemented": false,
+          "implemented": true,
           "milestone": "EnergyAndRemoteSupport",
-          "evidence": "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked.",
+          "evidence": "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs.",
           "role": null
         }
       ],

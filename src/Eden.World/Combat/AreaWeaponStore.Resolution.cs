@@ -74,6 +74,7 @@ internal sealed partial class AreaWeaponStore
             var pilot in (pilotCandidates ?? world.Pilots.Where(p => p.ActiveShip.Position != null).AsEnumerable()).Where(p =>
                 CrimewatchPersistence.System(catalog, p.ActiveShip) == system
                 && !world.TetherProtected(p.ActiveShipId, now)
+                && !TacticalRecloneProtection.Active(world, p.ActiveShipId, now)
                 && !presence.IsAreaProtected(system, p.ActiveShipId)
             )
         )
@@ -134,22 +135,32 @@ internal sealed partial class AreaWeaponStore
             }
             SpacePosition position = new(drone.X, drone.Y, drone.Z);
             double radius = catalog.RequireItem(item.TypeId).Radius ?? 0;
-            if (
-                (intersects is null || intersects(position, radius))
-                && !PilotDroneStore.Contact(world, catalog, drone).Health.Remaining.Destroyed
-            )
+            if (intersects is not null && !intersects(position, radius))
             {
-                targets.Add(
-                    new(
-                        drone.ItemId,
-                        item.TypeId,
-                        position,
-                        radius,
-                        PlayerEwarStore.NpcAttributes(world, drone.ItemId, catalog.FittingAttributes(item.TypeId)),
-                        Drone: drone
-                    )
-                );
+                continue;
             }
+            var contact = PilotDroneStore.Contact(world, catalog, drone);
+            if (contact.Health.Remaining.Destroyed)
+            {
+                continue;
+            }
+            IReadOnlyDictionary<DogmaAttributeId, double> attributes = catalog.FittingAttributes(item.TypeId);
+            if (contact.Profile.Sensors is { } sensors)
+            {
+                var fitted = attributes.ToDictionary();
+                sensors.Apply(fitted);
+                attributes = fitted;
+            }
+            targets.Add(
+                new(
+                    drone.ItemId,
+                    item.TypeId,
+                    position,
+                    radius,
+                    PlayerEwarStore.NpcAttributes(world, drone.ItemId, attributes),
+                    Drone: drone
+                )
+            );
         }
         return targets.OrderBy(target => target.Id).ToArray();
     }
@@ -251,7 +262,11 @@ internal sealed partial class AreaWeaponStore
         }
         if (target.Id != sourceShip)
         {
-            DroneCombatPersistence.Module(world, sourceShip, target.Id, victim is not null, now);
+            DroneCombatPersistence.Module(world, sourceShip, target.Id, target.Pilot is not null, now);
+            if (target.Drone is not null && victim is not null)
+            {
+                DroneCombatPersistence.Incoming(world, victim.ActiveShipId, sourceShip, now);
+            }
         }
     }
 

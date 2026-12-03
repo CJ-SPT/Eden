@@ -66,6 +66,7 @@ internal sealed partial class PilotSpatialModuleStore(WorldDatabase database, IP
         )
         {
             CloakStabilizedUntil = module is not null && state?.CloakModuleId == module.Id ? state.CloakStabilizedUntil : 0,
+            TacticalRecloneUntil = state?.TacticalRecloneUntil ?? 0,
         };
     }
 
@@ -141,7 +142,8 @@ internal sealed partial class PilotSpatialModuleStore(WorldDatabase database, IP
             pilot.Id,
             pilot.ActiveShipId,
             now,
-            allowSiegeMicroJump: item?.TypeId == SpatialModuleRules.CapitalDrive
+            allowSiegeMicroJump: item is not null
+                && SpatialModuleRules.IsCapitalDrive(item.TypeId)
                 && effect == DogmaEffect.MicroJumpDrive
                 && pilot.ActiveShip.TypeId == CapitalModeRules.Sarathiel
         );
@@ -182,6 +184,11 @@ internal sealed partial class PilotSpatialModuleStore(WorldDatabase database, IP
         var status = ReadStatus(world, catalog, pilot.ActiveShipId);
         if (cloak)
         {
+            Eden.World.Flight.PilotCapitalTravelStore.RequireReclonerInactive(world, pilot.ActiveShipId, now);
+            if (Eden.World.Repair.PilotSupportModuleStore.HighSlotActive(world, pilot.ActiveShipId, now, sensorArrayOnly: true))
+            {
+                throw new InvalidDataException("An active capital sensor array prevents cloaking.");
+            }
             Eden.World.Combat.AreaWeaponStore.RequireDoomsdayCooldownComplete(world, pilot.ActiveShipId, now);
             if (
                 world
@@ -243,6 +250,10 @@ internal sealed partial class PilotSpatialModuleStore(WorldDatabase database, IP
         }
         var calculation = FittingCalculation.Read(world, catalog, pilot);
         var values = calculation.Graph.Attributes(moduleId);
+        if (values.GetValueOrDefault(DogmaAttributeId.ActivationBlocked) > 0)
+        {
+            throw new InvalidDataException("An active fitted effect prevents this spatial module from activating.");
+        }
         if (cloak)
         {
             // The pinned skill's legacy effect 848 has no declarative modifierInfo.

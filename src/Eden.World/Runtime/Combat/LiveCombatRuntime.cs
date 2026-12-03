@@ -546,9 +546,20 @@ internal sealed partial class LiveCombatRuntime(
         return null;
     }
 
-    private static LiveCombatNpc RepairNpc(LiveCombatNpc npc, long now)
+    private LiveCombatNpc RepairNpc(LiveCombatNpc npc, long now)
     {
-        var result = NpcRepairRules.Advance(npc.RepairProfile, npc.RepairState, npc.Health, npc.Available, now, Draw);
+        var energy = NpcRepairRules.IsDue(npc.RepairState.ShieldReadyAt, npc.RepairState.ArmorReadyAt, now)
+            ? owner.Economy.Peek<WorldNpcEnergy>(npc.Id)
+            : null;
+        var result = NpcRepairRules.Advance(
+            npc.RepairProfile,
+            npc.RepairState,
+            npc.Health,
+            npc.Available,
+            now,
+            Draw,
+            NpcCapacitorRules.RepairLevel(npc.Attributes, energy?.RepairState(), now)
+        );
         return result.Health == npc.Health && result.State == npc.RepairState
             ? npc
             : npc with

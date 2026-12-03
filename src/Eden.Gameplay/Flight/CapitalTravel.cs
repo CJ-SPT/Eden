@@ -77,6 +77,7 @@ public interface IPilotCapitalTravel
 {
     CapitalModeActivation ActivateMode(long pilotId, long shipId, long moduleId, DogmaEffect effect);
     CapitalModeCycle? Mode(long shipId);
+    IReadOnlyList<FleetRecloner> FleetRecloners(long pilotId);
     IReadOnlyList<ShipCompressorCycle> Compressors(long shipId);
     IndustrialProtectionActivation ProtectIndustry(long pilotId, long shipId, long moduleId, long asteroid);
     bool IndustrialProtectionActive(long shipId);
@@ -98,6 +99,8 @@ public interface IPilotCapitalTravel
     JumpPortal? Portal(long pilotId);
     IReadOnlyList<JumpPortal> FleetPortals(long pilotId);
 }
+
+public sealed record FleetRecloner(long PilotId, int SystemId);
 
 public sealed record CynoDeployment(
     IReadOnlyDictionary<long, long> Launched,

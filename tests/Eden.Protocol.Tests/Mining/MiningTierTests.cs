@@ -122,6 +122,29 @@ public sealed class MiningTierTests
     }
 
     [Fact]
+    public void CitizenMinerFitsAndCollectsOreThroughItsNativeMiningCycle()
+    {
+        const int CitizenMiner = 48780;
+        using Fixture f = WithTiers();
+        PassiveCatalogFixture.LoadMining(f.CatalogPath);
+        using CatalogDbContext catalog = new(f.CatalogPath);
+        var definition = FittingCatalog.Definition(catalog, CitizenMiner)!;
+        Assert.Equal(ModuleRack.High, definition.Rack);
+        Assert.True(definition.Turret);
+        long module = f.Fit(CitizenMiner);
+        f.Db.Store.SetPosition(f.ShipId, SpacePosition.Zero);
+        using Eden.World.Runtime.LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        var mining = Store(f);
+        var start = mining.Begin(f.PilotId, module, Asteroid, f.Clock.Now);
+        Assert.Equal(CitizenMiner, start.Laser.TypeId);
+        Assert.Equal(10000, start.Laser.DurationMilliseconds);
+        f.Clock.AdvanceWallTime(TimeSpan.FromSeconds(10));
+        var yield = mining.Collect(f.PilotId, module, Asteroid, new(1, true, QuietRolls));
+        Assert.Equal(Veldspar, yield.TypeId);
+        Assert.True(yield.Extracted >= 60);
+    }
+
+    [Fact]
     public void DeepCoreMiningProducesOreThatRefinesToMorphite()
     {
         const int DeepCoreLaser = 87562;

@@ -93,7 +93,12 @@ internal sealed partial class PilotStructureWeaponStore
 
     private SpacePosition? PointDefensePosition(WorldAction world, int system, long id, long now)
     {
-        if (presence.IsAreaProtected(system, id) || world.TetherProtected(id, now) || world.Positions.Find(id) is not { } position)
+        if (
+            presence.IsAreaProtected(system, id)
+            || world.TetherProtected(id, now)
+            || TacticalRecloneProtection.Active(world, id, now)
+            || world.Positions.Find(id) is not { } position
+        )
         {
             return null;
         }

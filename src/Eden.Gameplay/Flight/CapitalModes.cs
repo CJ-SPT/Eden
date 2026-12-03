@@ -51,6 +51,7 @@ public static class CapitalModeRules
     // Build 3662168 Clone Vat Bay I and its Cloning Facility Operation prerequisite.
     public const int CloneVatGroup = 815;
     public const int CloneVat = 23735;
+    public const int TacticalRecloner = 56735;
     public const int CloningFacilityOperation = 24606;
     public const int CapitalIndustrialReconfiguration = 28585;
     public const int CapitalIndustrialShips = 28374;
@@ -77,6 +78,7 @@ public static class CapitalModeRules
             MediumIndustrialCoreOne,
             MediumIndustrialCoreTwo,
             CloneVat,
+            TacticalRecloner,
             BastionOne,
             ImperialNavyBastion,
             RepublicFleetBastion,
@@ -89,6 +91,7 @@ public static class CapitalModeRules
         {
             LargeIndustrialCoreOne or LargeIndustrialCoreTwo => LargeCoreCycleMilliseconds,
             MediumIndustrialCoreOne or MediumIndustrialCoreTwo => MediumCoreCycleMilliseconds,
+            TacticalRecloner => 60_000,
             _ => Effect(type) == DogmaEffect.Bastion ? BastionCycleMilliseconds : CycleMilliseconds,
         };
 
@@ -107,6 +110,7 @@ public static class CapitalModeRules
             LargeIndustrialCoreOne or LargeIndustrialCoreTwo or MediumIndustrialCoreOne or MediumIndustrialCoreTwo =>
                 DogmaEffect.CompactIndustrialCore,
             CloneVat => DogmaEffect.CloneJumpAccepting,
+            TacticalRecloner => DogmaEffect.CloneRespawnBay,
             BastionOne or ImperialNavyBastion or RepublicFleetBastion or FederationNavyBastion or CaldariNavyBastion => DogmaEffect.Bastion,
             _ => null,
         };
@@ -124,6 +128,7 @@ public static class CapitalModeRules
             DogmaEffect.CapitalIndustrialCore => HullClass.CapitalIndustrial,
             DogmaEffect.CompactIndustrialCore => HullClass.IndustrialCommand,
             DogmaEffect.Bastion => HullClass.Marauder,
+            DogmaEffect.CloneRespawnBay => HullClass.Supercarrier,
             _ => HullClass.Unclassified,
         };
 

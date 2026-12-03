@@ -99,6 +99,7 @@ internal static class DroneWire
                 attributes[amount] = utility.Amount;
             }
         }
+        profile.Sensors?.Apply(attributes);
         return attributes;
     }
 }

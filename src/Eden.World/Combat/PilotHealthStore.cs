@@ -112,6 +112,10 @@ internal sealed partial class PilotHealthStore(WorldDatabase database) : IPilotH
     internal static DamageResult Apply(WorldDbContext world, long shipId, HullDefense defense, DamageVector damage, long now)
     {
         var current = Read(world, shipId, defense, now);
+        if (world.Set<Eden.Data.World.Propulsion.SpatialNavigationState>().Find(shipId)?.TacticalRecloneUntil > now)
+        {
+            return new(current.Remaining, 0);
+        }
         var result = CombatDamage.Apply(current.Remaining, defense, damage, shipId, now);
         var saved = world.Set<ShipHealthState>().Find(shipId) ?? world.Set<ShipHealthState>().Add(new() { ShipId = shipId }).Entity;
         saved.ShieldCharge = result.Remaining.Shield;

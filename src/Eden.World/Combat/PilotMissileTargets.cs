@@ -27,6 +27,7 @@ internal sealed partial class PilotMissileStore
         if (
             victim?.ActiveShip.Position is null
             || CrimewatchPersistence.System(catalog, victim.ActiveShip) != system
+            || TacticalRecloneProtection.Active(world, shipId, now)
             || world.Set<ShipLoss>().Any(l => l.ShipId == shipId)
             || world.Set<SavedLogoff>().Find(victim.Id) is { } logoff && logoff.ExpiresAt <= now
         )

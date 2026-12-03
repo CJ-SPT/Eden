@@ -30,6 +30,7 @@ internal sealed class PilotAssaultDamageControlStore(WorldDatabase database) : I
         using CatalogDbContext catalog = new(database.CatalogPath);
         var pilot = world.Pilots.Single(p => p.Id == pilotId);
         var item = world.Set<OwnedItem>().Find(moduleId);
+        var effect = item is null ? null : FittingCatalog.DefaultEffect(catalog, item.TypeId);
         if (
             pilot.ActiveShip.Position is null
             || item is not { Singleton: true, Online: true }
@@ -37,7 +38,7 @@ internal sealed class PilotAssaultDamageControlStore(WorldDatabase database) : I
             || item.LocationId != pilot.ActiveShipId
             || !InventoryDefinitions.IsLowSlot(item.FlagId)
             || !AssaultDamageControlCatalog.Supported(catalog, item.TypeId, catalog.FittingType(item.TypeId)?.GroupId ?? 0)
-            || expectedEffect is not null && FittingCatalog.DefaultEffect(catalog, item.TypeId) != expectedEffect
+            || expectedEffect is not null && effect != expectedEffect
             || !InventoryDefinitions.CanFitShip(
                 catalog.FittingAttributes(item.TypeId),
                 pilot.ActiveShip.TypeId,
@@ -65,17 +66,20 @@ internal sealed class PilotAssaultDamageControlStore(WorldDatabase database) : I
             throw new InvalidDataException("Only one assault damage control can be active on a ship.");
         }
         var attributes = calculation.Graph.Attributes(moduleId);
-        var module =
-            item.TypeId == BreacherRules.CounterType
-                ? new AssaultDamageControl(
-                    moduleId,
-                    item.TypeId,
-                    attributes[DogmaAttributeId.Duration],
-                    attributes[DogmaAttributeId.CapacitorNeed],
-                    0,
-                    1
-                )
-                : AssaultDamageControlRules.Define(moduleId, item.TypeId, attributes);
+        var module = effect switch
+        {
+            DogmaEffect.BreachControl => new AssaultDamageControl(
+                moduleId,
+                item.TypeId,
+                attributes[DogmaAttributeId.Duration],
+                attributes[DogmaAttributeId.CapacitorNeed],
+                0,
+                1,
+                DogmaEffect.BreachControl
+            ),
+            DogmaEffect.EmergencyHullEnergizer => AssaultDamageControlRules.DefineEnergizer(moduleId, item.TypeId, attributes),
+            _ => AssaultDamageControlRules.Define(moduleId, item.TypeId, attributes),
+        };
         var schedule = AssaultDamageControlRules.Schedule(module, now);
         var cooldown = world.Set<ModuleCooldown>().Find(moduleId);
         if (
@@ -91,16 +95,18 @@ internal sealed class PilotAssaultDamageControlStore(WorldDatabase database) : I
             throw new InvalidDataException("A destroyed ship cannot activate an assault damage control.");
         }
         double capacitor = ShipResources.SpendCapacitor(world, pilot.ActiveShipId, ship, module.CapacitorNeed, now);
-        if (item.TypeId == BreacherRules.CounterType)
+        double burnoutDamage = 0;
+        if (effect is DogmaEffect.BreachControl or DogmaEffect.EmergencyHullEnergizer)
         {
             var condition = ModuleConditionPersistence.Read(world, catalog, item);
             if (condition.BurnedOut)
             {
-                throw new InvalidDataException("Repair the burned-out Breach Control before activating it.");
+                throw new InvalidDataException("Repair the burned-out module before activating it.");
             }
             var saved =
                 world.Set<SavedModuleCondition>().Find(item.Id) ?? world.Add(new SavedModuleCondition { ModuleId = item.Id }).Entity;
             saved.Damage = attributes[DogmaAttributeId.StructureHitPoints];
+            burnoutDamage = saved.Damage;
         }
         var active =
             world.Set<ActiveFittedModule>().Find(moduleId)
@@ -113,7 +119,7 @@ internal sealed class PilotAssaultDamageControlStore(WorldDatabase database) : I
         world.SaveChanges();
         var updated = PilotFittingStore.ShipAttributes(world, catalog, pilotId);
         transaction.Commit();
-        return new(module, schedule, capacitor, updated);
+        return new(module, schedule, capacitor, updated, burnoutDamage);
     }
 
     public bool Active(long pilotId, long shipId, long moduleId, long now) =>

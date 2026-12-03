@@ -26,7 +26,9 @@ internal sealed class FlightModuleEffects(FlightProperties flight, FittedSpaceMo
     internal TackleContact[] TackleEffects { get; private set; } = [];
     internal TackleEffect[] IncomingTackle { get; private set; } = [];
     internal bool WarpBlocked { get; private set; }
-    internal bool MwdBlocked { get; private set; }
+    private bool _incomingMwdBlock;
+    private bool _supportMwdBlock;
+    internal bool MwdBlocked => _incomingMwdBlock || _supportMwdBlock;
     internal PropulsionContact? Propulsion { get; private set; }
     internal FlightProperties BaseFlight { get; private set; } = flight;
 
@@ -80,7 +82,8 @@ internal sealed class FlightModuleEffects(FlightProperties flight, FittedSpaceMo
         ElectronicWarfare = [];
         IncomingTackle = [];
         WarpBlocked = false;
-        MwdBlocked = false;
+        _incomingMwdBlock = false;
+        _supportMwdBlock = false;
     }
 
     internal void ReconcileReleasedTackle(IPilotTackle? tackle, long pilotId)
@@ -195,6 +198,10 @@ internal sealed class FlightModuleEffects(FlightProperties flight, FittedSpaceMo
             .Where(h => h.Module.ItemId != effect.Module.ItemId)
             .Concat(active ? [effect] : Array.Empty<SupportContact>())
             .ToArray();
+        if (effect.Module.Effect == DogmaEffect.MassEntangler)
+        {
+            _supportMwdBlock = active || Support.Any(support => support.Module.Effect == DogmaEffect.MassEntangler);
+        }
         effects.SupportEffect(shipId, effect, active);
     }
 
@@ -217,6 +224,7 @@ internal sealed class FlightModuleEffects(FlightProperties flight, FittedSpaceMo
 
     internal DockedPilot RefreshFitting(DockedPilot pilot, IReadOnlyDictionary<DogmaAttributeId, double> attributes)
     {
+        WarpBlocked = attributes.GetValueOrDefault(DogmaAttributeId.WarpScrambleStatus) > 0;
         BaseFlight = BaseFlight with
         {
             MaxSpeed = (float)attributes.GetValueOrDefault(DogmaAttributeId.MaxVelocity),
@@ -254,8 +262,23 @@ internal sealed class FlightModuleEffects(FlightProperties flight, FittedSpaceMo
         IncomingTackle = incoming;
         var attributes = tackle.ShipAttributes(pilot.PilotId);
         WarpBlocked = attributes.GetValueOrDefault(DogmaAttributeId.WarpScrambleStatus) > 0;
-        MwdBlocked = incoming.Any(t => t.Module.MwdBlock > 0);
+        _incomingMwdBlock = incoming.Any(t => t.Module.MwdBlock > 0);
         BaseFlight = BaseFlight with { MaxSpeed = (float)attributes.GetValueOrDefault(DogmaAttributeId.MaxVelocity) };
         return true;
+    }
+
+    internal void RefreshSupportPropulsion(IReadOnlyDictionary<DogmaAttributeId, double>? attributes)
+    {
+        if (attributes is not null && Propulsion is { } active)
+        {
+            Propulsion = active with
+            {
+                Module = active.Module with
+                {
+                    SpeedFactor = attributes.GetValueOrDefault(DogmaAttributeId.SpeedFactor, active.Module.SpeedFactor),
+                    Thrust = attributes.GetValueOrDefault(DogmaAttributeId.SpeedBoostFactor, active.Module.Thrust),
+                },
+            };
+        }
     }
 }

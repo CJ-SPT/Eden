@@ -2,6 +2,34 @@
 
 [Documentation](../README.md) / [Protocol index](../protocol.md)
 
+## Neutralizers and NPC local repair
+
+Paid ship neutralizer pulses lower a separate entity capacitor level in the same transaction as the actual GJ drain and
+module cycle. Build 3662168 defines a baseline level of one (attribute 1894) and a module multiplier for each NPC size
+(1895–1897). A Small Energy Neutralizer I (533) uses approximately 0.88235, 0.96667, and 0.99167 for the three sizes.
+The pinned repair attributes identify the size where one is declared. Otherwise Eden uses the nominal signature radius,
+with medium starting at 100 m and large at 300 m. Range, capacitor warfare resistance, and signature application scale
+each pulse's reduction. Multiple pulses multiply the retained level. The level recovers along the standard capacitor
+recharge curve using the NPC recharge duration or the common 500-second NPC value where the duration is absent.
+
+The resident shield and armor scheduler multiplies each due attempt's success probability by the recovered level. It
+keeps the repair amount, cycle duration, and independent shield and armor deadlines. Nosferatu changes the GJ pool
+independently. Checkpoints preserve both resources, and saved GJ rows from earlier versions start at the baseline repair
+level. A due repair reads the resident energy row by NPC ID. The existing SQL path batches due contacts when listing a
+system.
+
+This is Eden's hosted implementation of the documented neutralizer effect on NPC local repair chance. CCP's article
+establishes the neutralizer and nosferatu distinction. Pinned catalog fingerprint
+`45BBDCA5C79ECA0353BF05854CDE25042DA02CA3D4607C34BAFE10693C33B2EA` establishes the size modifiers. The EVE.js
+`localCycleRuntime.js` (`BD87197A9275`) and `hostileModuleRuntime.js` (`DB747AA99975`) show separate repair probability
+and capacitor-pulse paths. The server's original formula for combining the pinned modifiers with the repair roll remains
+unavailable. [CCP's Revelations 2.2 notes](https://www.eveonline.com/es/news/view/more-balancing-changes-for-revelations-2.2) ·
+[EVE University capacitor warfare](https://wiki.eveuniversity.org/Capacitor_warfare#Capacitor_warfare_and_PvE)
+
+The pinned coverage export marks all 58 published ship neutralizers complete. Focused tests compare a neutralizer and
+a nosferatu at a due repair deadline, verify recovery across a checkpoint, and reopen a version-279 capacitor table
+with its previous balance intact.
+
 ## Tactical ship modes
 
 Confessor, Svipul, Jackdaw, Hecate, Skua, and Anhinga use the three build-3662168 ship modes. Assembly installs
@@ -2972,3 +3000,69 @@ EVE.js 261108.1 `shipService.js` (`C34C3573C11C`), `shipServiceAccess.js` (`3768
 [Exported coverage](../ship-content-coverage.json) ·
 [Regeneration commands](../feature-notes.md#ship-and-module-completion-program) ·
 [Validation results](../feature-audit-3662168.md#ships-marked-complete-update-december-2-2026)
+
+## Published module eligibility
+
+The module inventory counts category 7 entries whose `client/types` record is published for build 3662168. Each
+playable profile must pass production fitting and operation checks. Ten published records have no playable effect
+program. They remain in the inventory as `Nonfunctional`.
+
+| Catalog records | Build 3662168 evidence |
+| --- | --- |
+| Mining Foreman Links `4274`, `4276`, `4278`, `22553`, `22555`, `22557` | These group 316 records declare the high-slot, online and `warfareLinkCPUAddition` effects. They have no default effect and no market group. CCP replaced their fleet boosting with Mining Foreman Bursts and Mining Laser Optimization and Field Enhancement charges. |
+| Lux Kontos `34580`, Lux Xiphos `47446`, Lux Ballistra `88348`, Lux Kopis `88349` | The four group 53 records have no market group or Dogma effects. Their only Dogma attribute is `reloadTime` 1795. The catalog supplies no fitting slots, weapon statistics or firing effects for these NPC weapons. |
+
+[CCP Mining Foreman Revolution](https://www.eveonline.com/fr/news/view/mining-foreman-revolution) ·
+[Energy weapon milestone](#fitting-expansion-milestone-16-energy-turrets-and-persistent-frequency-crystals) ·
+[Generated inventory](../ship-content-coverage.json)
+
+### Capital Emergency Hull Energizers
+
+All five variants `40714`–`40718` use effect 6484, `emergencyHullEnergizer`. The fitting layer applies each module's
+catalog hull restrictions and the damage-control group limit. One paid cycle multiplies the ship's four structure
+resonances by 0.05. The effect ends at its paid deadline and immediately records damage equal to the module's hit points.
+A burned-out module requires repair before another activation. Build 3662168 sets the capacitor costs to 8,000–12,000 GJ
+and the durations to 14–19 seconds, according to type.
+
+EVE.js 261108.1 follows the native `emergencyHullEnergizer.py` damage assignment and post-multiply bindings. The local
+comparison used `space/runtime/scene/modules.js` SHA-256 `9DECE322A0410FE8A9E5EEDEB853C5E24C9CCC929938F55BCFC8E597042FDC61`
+and `services/fitting/liveFittingState.js` SHA-256 `604FC96B1E57271FF184DCB096B60CB6E5F9A29B7DB77B7AE0B0A6F404003440`.
+[Capital Ship Modules](https://wiki.eveuniversity.org/Capital_Ship_Modules#Capital_Emergency_Hull_Energizer)
+
+### Citizen Miner
+
+Type `48780` in group 2004 declares the same targeted mining effect 67 as other mining lasers. It occupies a high slot
+and a turret hardpoint. Its pinned base cycle costs 5 GJ and takes 10 seconds, with 10 km range and 6 m³ ore yield.
+Eden uses the normal asteroid mining path, including fitted bonuses and ore-hold delivery. The catalog has no market group.
+[Mining fixture generator](../../tools/Export-MiningCatalog.py)
+
+### Module consumer coverage
+
+The inventory checks production fitting before recording the behavior of each published module. The former partial or
+external classifications for the following families predated their runtime support.
+
+| Family | Build 3662168 evidence |
+| --- | --- |
+| Fighter equipment and rigs | The 68 enhancement modules and rigs use owner-skill selector `23069` to modify the deployed fighter's fitted weapon, speed, shield capacity or recharge attributes. Five turret attributes referenced by these modifiers have no values on the pinned published fighter profiles. |
+| Capital tractor beams | Types `4252`, `24644` and `81949` restrict fitting to the capital industrial hull group `883`. The Rorqual is admitted and uses the normal paid tractor cycle with each beam's pinned range and velocity. The inventory requires an eligible admitted hull. |
+| Mining rigs | The Medium Deep Core Mining Optimization I effect `5069` selects Deep Core Mining and raises fitted yield. The Medium Ice Harvester Accelerator I effect `1190` selects Ice Harvesting and shortens fitted cycle duration. Paid mining reads both values from the same graph. |
+| Signal Focusing Kits | The eight kit profiles use effect `744` to shorten duration for modules requiring CPU Management, which includes the cargo and ship scanners. Paid scanning reads the fitted duration. |
+| Survey probe launchers | Types `33270` and `33272` use the production probe validator and native `UseMissiles` activation with fitted survey probes. |
+| Entosis links | The six published links pass the production validator and use their pinned cycle, range, fuel and capacitor costs during territorial capture. |
+
+The pinned type, effect and attribute records use source fingerprint
+`45BBDCA5C79ECA0353BF05854CDE25042DA02CA3D4607C34BAFE10693C33B2EA`. EVE.js 261108.1 corroborates the fighter fitting,
+tractor range and velocity, survey charge activation and Entosis cycles through `fighterRuntime.js` (`7E3048354260`),
+`tractorBeamRuntime.js` (`F04058F4D7EE`), `surveyProbeRuntime.js` (`0A9EA2C4CA85`) and `entosisLinkRuntime.js` (`AFE03A1E9E0F`).
+[Fighters](capital-logistics.md#tech-ii-command-carriers) ·
+[Moon survey](information.md#moon-survey-probe-results) ·
+[Sovereignty](sovereignty.md) ·
+[Generated inventory](../ship-content-coverage.json)
+
+**Automated validation.** The 19-case module filter passed in 14.36 seconds after a 16.09-second feature build
+with zero warnings or errors. It covered rig, tractor and Entosis inventory checks, the paid cargo and ship scanner
+deadlines, the six Entosis variant cycles, native survey results and the fitted fighter support mutation across a
+checkpoint. The final 17-case survey and protection filter passed in 29.54 seconds after an 18.95-second feature build
+with zero warnings or errors. It verified the paid flight time of both launchers at two Covert Ops skill levels, the
+native survey results, the visible replacement capsule's protection deadline, and the existing gate-cloak lifecycle.
+[Validation filters](../feature-audit-3662168.md#modules-marked-complete-update-december-2-2026)

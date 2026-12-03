@@ -188,6 +188,9 @@ Survey Probe Launchers I and II (**33270** and **33272**) use their normal high-
 The pinned type dogma lists `useMissiles` (**101**) as the default effect and survey charges (**492**) in
 `chargeGroup2` (**605**). Core and expanded scanner launchers use `chargeGroup1` for scanner probes.
 Build **3662168** `inventorycommon/const.py:976,1800` (`1f21e9c7f2aa`) identifies the survey launcher group and Tech I type.
+The Tech II launcher declares online effect **6965**, which targets Survey skill **3551** and contributes attribute
+**2701** to probe flight time. The paid survey applies its pinned −10% once to the fitted charge flight time after
+the Covert Ops hull bonus. The launcher validator accepts that precise effect shape.
 
 Build **3662168** `ballparkCommon/intersection.py:11–53` (`05c60db4aaf1`) gates global balls by center distance and
 ranks them by distance to the nearer geometric root. `moonscan.py:32–49,140–162` (`fecf9e68003f`) interprets the

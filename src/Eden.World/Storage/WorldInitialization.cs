@@ -156,6 +156,9 @@ public static class WorldInitialization
         [
             .. Eden.Gameplay.Flight.CapitalModeRules.Types,
             .. Eden.Gameplay.Flight.ShipCompressionRules.Types,
+            Eden.Gameplay.Inventory.SupportModuleDefinitions.NetworkedSensorArray,
+            Eden.Gameplay.Inventory.SupportModuleDefinitions.IntegratedSensorArray,
+            Eden.Gameplay.Inventory.SupportModuleDefinitions.MassEntangler,
             Eden.Gameplay.Fleets.CommandBurstRules.AmarrPhenomena,
             Eden.Gameplay.Fleets.CommandBurstRules.CaldariPhenomena,
             Eden.Gameplay.Fleets.CommandBurstRules.GallentePhenomena,

@@ -22,7 +22,8 @@ internal sealed record EconomySpatialNavigationState(
     long GateCloakUntil,
     long FieldScrambledUntil,
     long CloakStartedAt,
-    long CloakStabilizedUntil
+    long CloakStabilizedUntil,
+    long TacticalRecloneUntil
 );
 
 internal sealed partial class ResidentEconomy
@@ -56,7 +57,7 @@ internal sealed partial class ResidentEconomy
                     INSERT INTO WorldSpatialNavigation(
                         ShipId,CloakModuleId,CloakReactivationMilliseconds,CloakTargetingMilliseconds,HeadingX,HeadingY,
                         HeadingZ,JumpEndsAt,JumpModuleId,JumpStartedAt,TargetingReadyAt,VelocityX,VelocityY,VelocityZ,
-                        GateCloakUntil,FieldScrambledUntil,CloakStartedAt,CloakStabilizedUntil
+                        GateCloakUntil,FieldScrambledUntil,CloakStartedAt,CloakStabilizedUntil,TacticalRecloneUntil
                     )
                     SELECT
                         json_extract(value,'$.ShipId'),json_extract(value,'$.CloakModuleId'),
@@ -68,7 +69,8 @@ internal sealed partial class ResidentEconomy
                         json_extract(value,'$.VelocityX'),json_extract(value,'$.VelocityY'),
                         json_extract(value,'$.VelocityZ'),json_extract(value,'$.GateCloakUntil'),
                         json_extract(value,'$.FieldScrambledUntil'),
-                        json_extract(value,'$.CloakStartedAt'),json_extract(value,'$.CloakStabilizedUntil')
+                        json_extract(value,'$.CloakStartedAt'),json_extract(value,'$.CloakStabilizedUntil'),
+                        json_extract(value,'$.TacticalRecloneUntil')
                     FROM json_each({values}) WHERE 1
                     ON CONFLICT(ShipId) DO UPDATE SET
                         CloakModuleId=excluded.CloakModuleId,
@@ -79,7 +81,7 @@ internal sealed partial class ResidentEconomy
                         TargetingReadyAt=excluded.TargetingReadyAt,VelocityX=excluded.VelocityX,
                         VelocityY=excluded.VelocityY,VelocityZ=excluded.VelocityZ,GateCloakUntil=excluded.GateCloakUntil,
                         FieldScrambledUntil=excluded.FieldScrambledUntil,CloakStartedAt=excluded.CloakStartedAt,
-                        CloakStabilizedUntil=excluded.CloakStabilizedUntil
+                        CloakStabilizedUntil=excluded.CloakStabilizedUntil,TacticalRecloneUntil=excluded.TacticalRecloneUntil
                     """
                 );
             }

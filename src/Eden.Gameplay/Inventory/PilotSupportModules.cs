@@ -22,6 +22,13 @@ public static class SupportModuleDefinitions
     public const int SensorBoosterGroup = 212;
     public const int GuidanceComputerGroup = 1396;
     public const int OmnidirectionalTrackingLinkGroup = 646;
+
+    // Build 3662168 group and type IDs for high-slot paid support effects.
+    public const int CapitalSensorArrayGroup = 1706;
+    public const int MassEntanglerGroup = 2008;
+    public const int NetworkedSensorArray = 41411;
+    public const int IntegratedSensorArray = 90475;
+    public const int MassEntangler = 49099;
     public const int TrackingScriptGroup = 907;
     public const int SensorScriptGroup = 910;
     public const int GuidanceScriptGroup = 1400;
@@ -36,6 +43,22 @@ public static class SupportModuleDefinitions
             OmnidirectionalTrackingLinkGroup => DogmaEffect.OmnidirectionalTrackingLink,
             _ => null,
         };
+
+    public static bool HighSlotGroup(int group) => group is CapitalSensorArrayGroup or MassEntanglerGroup;
+
+    public static DogmaEffect? Effect(int group, int type) =>
+        (group, type) switch
+        {
+            (CapitalSensorArrayGroup, NetworkedSensorArray) => DogmaEffect.NetworkedSensorArray,
+            (CapitalSensorArrayGroup, IntegratedSensorArray) => DogmaEffect.IntegratedSensorArray,
+            (MassEntanglerGroup, MassEntangler) => DogmaEffect.MassEntangler,
+            _ => Effect(group),
+        };
+
+    public static bool DisallowsTethering(DogmaEffect effect) =>
+        effect is DogmaEffect.NetworkedSensorArray or DogmaEffect.IntegratedSensorArray;
+
+    public static bool RequiresClearFlight(DogmaEffect effect) => DisallowsTethering(effect) || effect == DogmaEffect.MassEntangler;
 
     public static int ScriptGroup(int group) =>
         group switch
@@ -90,7 +113,7 @@ public static class SupportModuleDefinitions
 
     public static SupportModule Define(long itemId, int typeId, int group, IReadOnlyDictionary<DogmaAttributeId, double> attributes)
     {
-        var effect = Effect(group) ?? throw new InvalidDataException("Unsupported support module family.");
+        var effect = Effect(group, typeId) ?? throw new InvalidDataException("Unsupported support module family.");
         double duration = attributes.GetValueOrDefault(DogmaAttributeId.Duration);
         double cost = attributes.GetValueOrDefault(DogmaAttributeId.CapacitorNeed);
         if (!double.IsFinite(duration) || duration <= 0 || !double.IsFinite(cost) || cost < 0)

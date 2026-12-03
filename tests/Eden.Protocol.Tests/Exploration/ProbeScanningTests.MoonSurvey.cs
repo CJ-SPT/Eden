@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Eden.Data.World.Inventory;
 using Eden.Gameplay.Ammunition;
+using Eden.Gameplay.Content;
 using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
@@ -12,6 +13,7 @@ using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 using Eden.Protocol.Tests.Persistence;
 using Eden.World.Catalog;
+using Eden.World.Fittings;
 using Eden.World.Runtime;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
@@ -23,6 +25,7 @@ namespace Eden.Protocol.Tests.Exploration;
 public sealed partial class ProbeScanningTests
 {
     private const int SurveyLauncher = 33270;
+    private const int TechTwoSurveyLauncher = 33272;
     private const int QuestSurveyProbe = 18626;
     private const int SurveyMoon = 40_090_001;
     private const int SurveyPlanet = 40_090_002;
@@ -37,9 +40,11 @@ public sealed partial class ProbeScanningTests
     private static readonly SpacePosition s_surveyOrigin = new(1e12, -1e12, 1e12);
 
     [Theory]
-    [InlineData(2, 1920)]
-    [InlineData(5, 1200)]
-    public void CovertOpsShortensThePaidSurveyFlightByTheTrainedLevel(int level, int delayMilliseconds)
+    [InlineData(SurveyLauncher, 2, 1920)]
+    [InlineData(SurveyLauncher, 5, 1200)]
+    [InlineData(TechTwoSurveyLauncher, 2, 1728)]
+    [InlineData(TechTwoSurveyLauncher, 5, 1080)]
+    public void CovertOpsShortensThePaidSurveyFlightByTheTrainedLevel(int launcherType, int level, int delayMilliseconds)
     {
         const int helios = 11172;
         const int covertOps = 12093;
@@ -53,10 +58,15 @@ public sealed partial class ProbeScanningTests
         {
             catalog.Database.ExecuteSql($"INSERT OR REPLACE INTO TypeAttribute VALUES ({QuestSurveyProbe}, 183, {survey})");
         }
+        using (CatalogDbContext catalog = new(f.CatalogPath))
+        {
+            var entry = Assert.Single(ShipContentAudit.Read(catalog).Entries, entry => entry.TypeId == launcherType);
+            Assert.Equal(ContentSupportState.Complete, entry.State);
+        }
         long ship = SmallHullTests.Board(f, helios);
         f.Train(covertOps, level);
         f.Train(survey, 5);
-        long launcher = f.Fit(SurveyLauncher);
+        long launcher = f.Fit(launcherType);
         long charges = f.Grant(QuestSurveyProbe, 2);
         long station = f.StationId;
         using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
