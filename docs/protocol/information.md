@@ -192,6 +192,22 @@ The Tech II launcher declares online effect **6965**, which targets Survey skill
 **2701** to probe flight time. The paid survey applies its pinned −10% once to the fitted charge flight time after
 the Covert Ops hull bonus. The launcher validator accepts that precise effect shape.
 
+The build 3662168 `client/types` and `client/typedogma` records publish all three survey charges with default
+effect **127** (`torpedoLaunching`), base flight time **281** and maximum scan range **2697**. Loading validates
+the same range and movement profile used by the paid launch. Each probe has a base scan range of **100,000 km**.
+[Published charge inventory](../ship-content-coverage.json)
+
+| Charge | Type ID | Base flight time | Volume | Astrometrics and Survey |
+| --- | ---: | ---: | ---: | --- |
+| Quest Survey Probe I | 18626 | 20 min | 5 m³ | III |
+| Discovery Survey Probe I | 18635 | 5 min | 10 m³ | III |
+| Gaze Survey Probe I | 18637 | 2 min 30 s | 5 m³ | V |
+
+`PublishedSurveyChargesReachTheirPinnedDeadlines` uses the pinned probe records to check inventory admission,
+resident loading, first-hit composition, charge consumption and each unmodified deadline.
+`SurveyChargeWithoutScanRangeFailsAuditAdmission` covers a probe with an unusable scan profile.
+[Charge closure validation](../feature-audit-3662168.md#published-charge-inventory-closure)
+
 Build **3662168** `ballparkCommon/intersection.py:11–53` (`05c60db4aaf1`) gates global balls by center distance and
 ranks them by distance to the nearer geometric root. `moonscan.py:32–49,140–162` (`fecf9e68003f`) interprets the
 two result events and checks the launch direction. Carbon exposes `isGlobal` and `radius` on the ball, with a

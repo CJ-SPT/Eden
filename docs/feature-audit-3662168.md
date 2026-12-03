@@ -35,8 +35,9 @@ Subsequent updates revise the scores for
 [Chat, mail, and social tools](#chat-mail-and-social-tools-update-december-2-2026),
 [Corporations, alliances, and wars](#corporations-alliances-and-wars-update-december-2-2026),
 [Upwell structures](#upwell-structures-update-december-2-2026),
-[published ships](#ships-marked-complete-update-december-2-2026), and
-[published modules](#published-module-inventory-closure). The other measured inventories and scores refer to
+[published ships](#ships-marked-complete-update-december-2-2026),
+[published modules](#published-module-inventory-closure), and
+[published charges](#published-charge-inventory-closure). The other measured inventories and scores refer to
 the original audit revision.
 
 ## Pilot, ship, and combat
@@ -101,7 +102,7 @@ the original audit revision.
 | Ships marked complete | 426 / 426 | **100%** |
 | Modules marked complete | 3,984 / 3,984 | **100%** |
 | Playable published modules marked complete | 3,974 / 3,974 | **100%** |
-| Charges marked complete | 958 / 1,017 | **94.2%** |
+| Charges marked complete | 1,017 / 1,017 | **100%** |
 | Drones marked complete | 142 / 154 | **92.2%** |
 | Mission definitions admitted | 996 / 2,892 | **34.4%** |
 | Published manufacturing definitions admitted | 4,043 / 4,078 | **99.1%** |
@@ -1358,3 +1359,49 @@ Not performed; agent client testing is disabled.
 
 - Open a pre-282 save containing a fitted Mining Foreman Link and check the successor module in the same slot.
 - Scan the Azdaja Redoubt encounter and check Ballistra and Kopis in incoming damage messages.
+
+## Published charge inventory closure
+
+All **1,017 of 1,017** published charge types for build 3662168 are marked complete. The original audit recorded 958 and
+the previous generated inventory recorded 999. The final 18 entries are Quest, Discovery and Gaze moon survey probes
+and 15 Standup charges covering missiles, guided bombs, ECM scripts, the focused scrambling script, large fireworks
+and flak. [Generated charge inventory](ship-content-coverage.json) ·
+[Charge loading and operation criteria](protocol/fitting.md#published-charge-coverage)
+
+The survey audit uses the flight profile shared by the ammunition loader and paid launch. Standup checks use a loaded
+low-security Fortizar fit with one published consumer per charge family. Automated resident-world cases cover the actual
+paid activations, including missile and bomb impact, script effects, cosmetic firework impact and a flak pulse.
+[Moon survey protocol](protocol/information.md#moon-survey-probe-results) ·
+[Standup combat protocol](protocol/structures.md#standup-area-weapons-and-fireworks)
+
+### Automated validation
+
+The solution built in **1.33 seconds** with zero warnings or errors. Two pinned exports took **9.78** and **8.67 seconds**
+and matched byte for byte. An independent read-only SQL join matched all **1,017** charge type IDs and group IDs to the
+export. All charge entries passed their checks. Exactly **18** entries changed among the **6,079** published records.
+The Git blob SHA-256 with LF line endings is `B8C3B80DCFC19E0C487830BCE94A033300C31D38E697DFC522CE854B4ACA1D94`.
+
+The first exact filter passed **5** cases in **13.17 seconds** after a **7.99-second** feature build. It selected
+`PublishedStandupChargesPassLoadingAndOperationCoverage`, `PublishedSurveyChargesReachTheirPinnedDeadlines` and
+`SurveyChargeWithoutScanRangeFailsAuditAdmission` by `FullyQualifiedName=`.
+
+The combined filter passed **211** cases in **148.72 seconds** after a **1.64-second** feature build. The selection
+joined these `FullyQualifiedName~` predicates with `|`.
+
+- `Persistence.ShipContentCoverageTests`, `Exploration.ProbeScanningTests`, `Tests.Ammunition`
+- `Structures.StructureAmmunitionTests`, `Structures.StructureWeaponTests`, `Structures.StructureGuidedBombTests`,
+  `Structures.StructurePointDefenseTests`, `Structures.StructureEcmTests`, `Structures.StructureWarpDisruptorTests`
+- `Structures.StructureAttackTests.StructureMissilesPayAtLaunch`
+
+Both Python policy suites passed nine cases each in **2.45 seconds** combined. `tools/Format.ps1 -Check` passed in an
+isolated copy of the source in **43.75 seconds**. Documentation links, anchors and Git whitespace checks passed.
+The test runs were limited to the affected features and their dependencies.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+- Launch each survey probe and compare its unmodified flight deadline in the client.
+- Swap Standup ECM scripts and verify the loaded script and racial strength changes on the structure fitting display.

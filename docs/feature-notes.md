@@ -850,6 +850,11 @@ Mining Foreman Links that convert to same-tier bursts in saved worlds, and four 
 [Published module eligibility](protocol/fitting.md#published-module-eligibility) ·
 [Module validation](feature-audit-3662168.md#published-module-inventory-closure)
 
+All 1,017 published charge types pass their coverage checks, including the three moon survey probes and the 15 Standup
+missiles, bombs, scripts, fireworks and flak charges.
+[Published charge eligibility](protocol/fitting.md#published-charge-coverage) ·
+[Charge validation](feature-audit-3662168.md#published-charge-inventory-closure)
+
 Obtainable production chains are tracked separately. The [Tech I inventory](tech-one-hulls.json) records the earlier
 expansion cohorts. [Published hull completion](protocol/fitting.md#published-hull-completion)
 See the [original coverage program](protocol/fitting.md#ship-content-coverage-milestone-1-november-7-2026) and the

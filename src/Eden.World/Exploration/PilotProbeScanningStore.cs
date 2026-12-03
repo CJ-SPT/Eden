@@ -171,7 +171,7 @@ internal sealed partial class PilotProbeScanningStore(
                     || probe is null
                     || probe.OwnerId != pilotId
                     || probe.Quantity <= 0
-                    || catalog.RequireItem(probe.TypeId) is not { GroupId: (int)HoldCargoGroup.SurveyProbe } probeType
+                    || ProbeCatalog.SurveyProbe(catalog, probe.TypeId) is not { } profile
                     || !PilotAmmunitionStore.CompatibleCharge(catalog, module.TypeId, probe.TypeId)
                     || world.Set<ModuleCooldown>().Find(moduleId)?.ReadyAt > now
                 )
@@ -182,34 +182,14 @@ internal sealed partial class PilotProbeScanningStore(
                 PilotSkillReader.CheckRequirements(world, catalog, pilotId, probe.TypeId);
                 PilotFittingStore.CheckHull(catalog, module.TypeId, pilot.ActiveShip.TypeId);
                 NaniteRepairPersistence.RequireAvailable(world, catalog, moduleId, now);
-                var attributes = catalog.FittingAttributes(probe.TypeId);
                 var fit = FittingCalculation.Read(world, catalog, pilot);
                 var launcher = fit.Graph.Attributes(moduleId);
-                const DogmaAttributeId maximumScanRange = (DogmaAttributeId)2697;
-                double range = attributes.GetValueOrDefault(maximumScanRange);
                 double duration =
                     fit.Graph.Read(probe.Id, DogmaAttributeId.MissileFlightTime)
                     * (1 + launcher.GetValueOrDefault(ProbeCatalog.SurveyFlightTimeBonus) / 100);
-                if (!double.IsFinite(range) || range <= 0 || !double.IsFinite(duration) || duration <= 0)
+                if (!double.IsFinite(duration) || duration <= 0)
                 {
-                    throw new InvalidDataException("The survey probe has invalid scan attributes.");
-                }
-                double mass = probeType.Mass ?? 0;
-                float radius = (float)(probeType.Radius ?? 0);
-                float maximumSpeed = (float)attributes.GetValueOrDefault(DogmaAttributeId.MaxVelocity);
-                float agility = (float)attributes.GetValueOrDefault(DogmaAttributeId.Agility);
-                if (
-                    !double.IsFinite(mass)
-                    || mass <= 0
-                    || !float.IsFinite(radius)
-                    || radius <= 0
-                    || !float.IsFinite(maximumSpeed)
-                    || maximumSpeed <= 0
-                    || !float.IsFinite(agility)
-                    || agility <= 0
-                )
-                {
-                    throw new InvalidDataException("The survey probe has invalid flight attributes.");
+                    throw new InvalidDataException("The survey probe has an invalid flight duration.");
                 }
                 var direction = heading.Unit;
                 if (!ProbeScanRules.Finite(heading) || !ProbeScanRules.Finite(direction) || direction == SpacePosition.Zero)
@@ -218,13 +198,21 @@ internal sealed partial class PilotProbeScanningStore(
                 }
                 var position = pilot.ActiveShip.Position!;
                 SpacePosition origin = new(position.X, position.Y, position.Z);
-                var destination = origin + direction * Math.Max(range, maximumSpeed * (duration / 1000));
+                var destination = origin + direction * Math.Max(profile.Range, profile.MaximumSpeed * (duration / 1000));
                 if (!ProbeScanRules.Finite(destination))
                 {
                     throw new InvalidDataException("The survey probe has an invalid destination.");
                 }
-                MoonSurveyProbeMotion motion = new(now, destination, direction * maximumSpeed, mass, radius, maximumSpeed, agility);
-                var target = MoonSurveyRules.NearestTarget(origin, direction, range, SurveyBodies(world, catalog, system));
+                MoonSurveyProbeMotion motion = new(
+                    now,
+                    destination,
+                    direction * profile.MaximumSpeed,
+                    profile.Mass,
+                    profile.Radius,
+                    profile.MaximumSpeed,
+                    profile.Agility
+                );
+                var target = MoonSurveyRules.NearestTarget(origin, direction, profile.Range, SurveyBodies(world, catalog, system));
                 var composition = target is { GroupId: MoonGroup }
                     ? MoonMiningCatalog.Composition(catalog, system, checked((int)target.Id))
                     : [];
@@ -240,7 +228,7 @@ internal sealed partial class PilotProbeScanningStore(
                 {
                     world.Remove(probe);
                 }
-                return new MoonSurveyLaunch(0, probe.TypeId, origin, ready, range, target?.Id, composition, magazine, motion);
+                return new MoonSurveyLaunch(0, probe.TypeId, origin, ready, profile.Range, target?.Id, composition, magazine, motion);
             },
             select: (world, catalog) =>
                 new(

@@ -2225,6 +2225,222 @@
       ]
     },
     {
+      "id": 18626,
+      "name": "Quest Survey Probe I",
+      "groupId": 492,
+      "groupName": "Survey Probe",
+      "categoryId": 8,
+      "mass": 1.0,
+      "radius": 30.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 240.0
+        },
+        {
+          "id": 37,
+          "value": 30000.0
+        },
+        {
+          "id": 70,
+          "value": 1000.0
+        },
+        {
+          "id": 107,
+          "value": 0.0
+        },
+        {
+          "id": 137,
+          "value": 1226.0
+        },
+        {
+          "id": 182,
+          "value": 3412.0
+        },
+        {
+          "id": 183,
+          "value": 3551.0
+        },
+        {
+          "id": 277,
+          "value": 3.0
+        },
+        {
+          "id": 278,
+          "value": 3.0
+        },
+        {
+          "id": 281,
+          "value": 1200000.0
+        },
+        {
+          "id": 422,
+          "value": 1.0
+        },
+        {
+          "id": 525,
+          "value": 1.0
+        },
+        {
+          "id": 765,
+          "value": 1.0
+        },
+        {
+          "id": 794,
+          "value": 0.0
+        },
+        {
+          "id": 2697,
+          "value": 100000000.0
+        }
+      ]
+    },
+    {
+      "id": 18635,
+      "name": "Discovery Survey Probe I",
+      "groupId": 492,
+      "groupName": "Survey Probe",
+      "categoryId": 8,
+      "mass": 1.0,
+      "radius": 30.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 240.0
+        },
+        {
+          "id": 37,
+          "value": 30000.0
+        },
+        {
+          "id": 70,
+          "value": 1000.0
+        },
+        {
+          "id": 107,
+          "value": 0.0
+        },
+        {
+          "id": 137,
+          "value": 1226.0
+        },
+        {
+          "id": 182,
+          "value": 3412.0
+        },
+        {
+          "id": 183,
+          "value": 3551.0
+        },
+        {
+          "id": 277,
+          "value": 3.0
+        },
+        {
+          "id": 278,
+          "value": 3.0
+        },
+        {
+          "id": 281,
+          "value": 300000.0
+        },
+        {
+          "id": 422,
+          "value": 1.0
+        },
+        {
+          "id": 525,
+          "value": 1.0
+        },
+        {
+          "id": 765,
+          "value": 1.0
+        },
+        {
+          "id": 794,
+          "value": 0.0
+        },
+        {
+          "id": 2697,
+          "value": 100000000.0
+        }
+      ]
+    },
+    {
+      "id": 18637,
+      "name": "Gaze Survey Probe I",
+      "groupId": 492,
+      "groupName": "Survey Probe",
+      "categoryId": 8,
+      "mass": 1.0,
+      "radius": 30.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 240.0
+        },
+        {
+          "id": 37,
+          "value": 30000.0
+        },
+        {
+          "id": 70,
+          "value": 1000.0
+        },
+        {
+          "id": 107,
+          "value": 0.0
+        },
+        {
+          "id": 137,
+          "value": 1226.0
+        },
+        {
+          "id": 182,
+          "value": 3412.0
+        },
+        {
+          "id": 183,
+          "value": 3551.0
+        },
+        {
+          "id": 277,
+          "value": 5.0
+        },
+        {
+          "id": 278,
+          "value": 5.0
+        },
+        {
+          "id": 281,
+          "value": 150000.0
+        },
+        {
+          "id": 422,
+          "value": 1.0
+        },
+        {
+          "id": 525,
+          "value": 1.0
+        },
+        {
+          "id": 765,
+          "value": 1.0
+        },
+        {
+          "id": 794,
+          "value": 0.0
+        },
+        {
+          "id": 2697,
+          "value": 100000000.0
+        }
+      ]
+    },
+    {
       "id": 18639,
       "name": "Expanded Probe Launcher I",
       "groupId": 481,
@@ -7790,6 +8006,24 @@
     },
     {
       "dataset": "client/dogmaeffects",
+      "key": 127,
+      "data": {
+        "isAssistance": 0,
+        "isOffensive": 0,
+        "effectCategory": 1,
+        "isWarpSafe": 0,
+        "electronicChance": 0,
+        "rangeChance": 0,
+        "disallowAutoRepeat": 0,
+        "effectID": 127,
+        "propulsionChance": 0,
+        "effectName": "torpedoLaunching",
+        "guid": "effects.TorpedoDeployment",
+        "published": 0
+      }
+    },
+    {
+      "dataset": "client/dogmaeffects",
       "key": 132,
       "data": {
         "isAssistance": 0,
@@ -11744,6 +11978,228 @@
     },
     {
       "dataset": "client/typedogma",
+      "key": 18626,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 240.0
+          },
+          {
+            "attributeID": 37,
+            "value": 30000.0
+          },
+          {
+            "attributeID": 70,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 107,
+            "value": 0.0
+          },
+          {
+            "attributeID": 137,
+            "value": 1226.0
+          },
+          {
+            "attributeID": 182,
+            "value": 3412.0
+          },
+          {
+            "attributeID": 183,
+            "value": 3551.0
+          },
+          {
+            "attributeID": 277,
+            "value": 3.0
+          },
+          {
+            "attributeID": 278,
+            "value": 3.0
+          },
+          {
+            "attributeID": 281,
+            "value": 1200000.0
+          },
+          {
+            "attributeID": 422,
+            "value": 1.0
+          },
+          {
+            "attributeID": 525,
+            "value": 1.0
+          },
+          {
+            "attributeID": 765,
+            "value": 1.0
+          },
+          {
+            "attributeID": 794,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2697,
+            "value": 100000000.0
+          }
+        ],
+        "dogmaEffects": [
+          {
+            "effectID": 127,
+            "isDefault": 1
+          }
+        ]
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 18635,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 240.0
+          },
+          {
+            "attributeID": 37,
+            "value": 30000.0
+          },
+          {
+            "attributeID": 70,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 107,
+            "value": 0.0
+          },
+          {
+            "attributeID": 137,
+            "value": 1226.0
+          },
+          {
+            "attributeID": 182,
+            "value": 3412.0
+          },
+          {
+            "attributeID": 183,
+            "value": 3551.0
+          },
+          {
+            "attributeID": 277,
+            "value": 3.0
+          },
+          {
+            "attributeID": 278,
+            "value": 3.0
+          },
+          {
+            "attributeID": 281,
+            "value": 300000.0
+          },
+          {
+            "attributeID": 422,
+            "value": 1.0
+          },
+          {
+            "attributeID": 525,
+            "value": 1.0
+          },
+          {
+            "attributeID": 765,
+            "value": 1.0
+          },
+          {
+            "attributeID": 794,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2697,
+            "value": 100000000.0
+          }
+        ],
+        "dogmaEffects": [
+          {
+            "effectID": 127,
+            "isDefault": 1
+          }
+        ]
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 18637,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 240.0
+          },
+          {
+            "attributeID": 37,
+            "value": 30000.0
+          },
+          {
+            "attributeID": 70,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 107,
+            "value": 0.0
+          },
+          {
+            "attributeID": 137,
+            "value": 1226.0
+          },
+          {
+            "attributeID": 182,
+            "value": 3412.0
+          },
+          {
+            "attributeID": 183,
+            "value": 3551.0
+          },
+          {
+            "attributeID": 277,
+            "value": 5.0
+          },
+          {
+            "attributeID": 278,
+            "value": 5.0
+          },
+          {
+            "attributeID": 281,
+            "value": 150000.0
+          },
+          {
+            "attributeID": 422,
+            "value": 1.0
+          },
+          {
+            "attributeID": 525,
+            "value": 1.0
+          },
+          {
+            "attributeID": 765,
+            "value": 1.0
+          },
+          {
+            "attributeID": 794,
+            "value": 0.0
+          },
+          {
+            "attributeID": 2697,
+            "value": 100000000.0
+          }
+        ],
+        "dogmaEffects": [
+          {
+            "effectID": 127,
+            "isDefault": 1
+          }
+        ]
+      }
+    },
+    {
+      "dataset": "client/typedogma",
       "key": 18639,
       "data": {
         "dogmaAttributes": [
@@ -14676,6 +15132,74 @@
         "basePrice": 60000.0,
         "portionSize": 1,
         "groupID": 918
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 18626,
+      "data": {
+        "descriptionID": 84261,
+        "typeID": 18626,
+        "graphicID": 20064,
+        "capacity": 0.0,
+        "typeNameID": 73338,
+        "volume": 5.0,
+        "iconID": 2663,
+        "published": 1,
+        "radius": 30.0,
+        "marketGroupID": 1200,
+        "metaGroupID": 1,
+        "mass": 1.0,
+        "basePrice": 49688.0,
+        "portionSize": 1,
+        "techLevel": 1,
+        "groupID": 492
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 18635,
+      "data": {
+        "descriptionID": 95222,
+        "typeID": 18635,
+        "graphicID": 20064,
+        "capacity": 0.0,
+        "typeNameID": 106812,
+        "volume": 10.0,
+        "iconID": 2663,
+        "published": 1,
+        "radius": 30.0,
+        "marketGroupID": 1200,
+        "metaGroupID": 1,
+        "mass": 1.0,
+        "variationParentTypeID": 18626,
+        "basePrice": 76080.0,
+        "portionSize": 1,
+        "techLevel": 1,
+        "groupID": 492
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 18637,
+      "data": {
+        "descriptionID": 95054,
+        "typeID": 18637,
+        "graphicID": 20064,
+        "capacity": 0.0,
+        "typeNameID": 106634,
+        "volume": 5.0,
+        "iconID": 2663,
+        "published": 1,
+        "radius": 30.0,
+        "marketGroupID": 1200,
+        "metaGroupID": 1,
+        "mass": 1.0,
+        "variationParentTypeID": 18626,
+        "basePrice": 107784.0,
+        "portionSize": 1,
+        "techLevel": 1,
+        "groupID": 492
       }
     },
     {

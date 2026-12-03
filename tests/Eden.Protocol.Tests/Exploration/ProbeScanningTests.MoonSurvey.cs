@@ -27,6 +27,10 @@ public sealed partial class ProbeScanningTests
     private const int SurveyLauncher = 33270;
     private const int TechTwoSurveyLauncher = 33272;
     private const int QuestSurveyProbe = 18626;
+    private const int DiscoverySurveyProbe = 18635;
+    private const int GazeSurveyProbe = 18637;
+    private const int Astrometrics = 3412;
+    private const int Survey = 3551;
     private const int SurveyMoon = 40_090_001;
     private const int SurveyPlanet = 40_090_002;
     private const int SurveyRange = 100_000_000;
@@ -48,16 +52,11 @@ public sealed partial class ProbeScanningTests
     {
         const int helios = 11172;
         const int covertOps = 12093;
-        const int survey = 3551;
         using Fixture f = new();
         PassiveCatalogFixture.LoadProbes(f.CatalogPath);
         PassiveCatalogFixture.LoadTechTwoHulls(f.CatalogPath);
         int system = f.Db.Store.FindPilot(1000001)!.SystemId;
         SeedMoonSurveyCatalog(f.CatalogPath, system, s_surveyOrigin, 0.4, true, false);
-        using (CatalogDbContext catalog = new(f.CatalogPath, writable: true))
-        {
-            catalog.Database.ExecuteSql($"INSERT OR REPLACE INTO TypeAttribute VALUES ({QuestSurveyProbe}, 183, {survey})");
-        }
         using (CatalogDbContext catalog = new(f.CatalogPath))
         {
             var entry = Assert.Single(ShipContentAudit.Read(catalog).Entries, entry => entry.TypeId == launcherType);
@@ -65,7 +64,8 @@ public sealed partial class ProbeScanningTests
         }
         long ship = SmallHullTests.Board(f, helios);
         f.Train(covertOps, level);
-        f.Train(survey, 5);
+        f.Train(Astrometrics, 5);
+        f.Train(Survey, 5);
         long launcher = f.Fit(launcherType);
         long charges = f.Grant(QuestSurveyProbe, 2);
         long station = f.StationId;
@@ -78,6 +78,64 @@ public sealed partial class ProbeScanningTests
         Assert.Equal(TimeSpan.FromMilliseconds(delayMilliseconds).Ticks, launched.ReadyAt - f.Clock.Now);
         Assert.Equal(SurveyMoon, launched.TargetId);
         Assert.Equal(1, launched.Magazine.Quantity);
+    }
+
+    [Theory]
+    [InlineData(QuestSurveyProbe, 20)]
+    [InlineData(DiscoverySurveyProbe, 5)]
+    [InlineData(GazeSurveyProbe, 2.5)]
+    public void PublishedSurveyChargesReachTheirPinnedDeadlines(int probeType, double minutes)
+    {
+        using Fixture f = new();
+        PassiveCatalogFixture.LoadProbes(f.CatalogPath);
+        int system = f.Db.Store.FindPilot(1000001)!.SystemId;
+        SeedMoonSurveyCatalog(f.CatalogPath, system, s_surveyOrigin, 0.4, true, false, shortenQuestFlight: false);
+        using (CatalogDbContext catalog = new(f.CatalogPath))
+        {
+            var probe = Assert.Single(ShipContentAudit.Read(catalog).Entries, entry => entry.TypeId == probeType);
+            Assert.True(probe.Admitted);
+            Assert.Equal(ContentSupportState.Complete, probe.State);
+            Assert.Contains(probe.Checks, check => check is { Operation: ContentOperation.ChargeLoading, Implemented: true });
+            Assert.Contains(probe.Checks, check => check is { Operation: ContentOperation.Operation, Implemented: true });
+        }
+
+        f.Train(Astrometrics, 5);
+        f.Train(Survey, 5);
+        long launcher = f.Fit(SurveyLauncher);
+        long charge = f.Grant(probeType);
+        long ship = f.ShipId;
+        long station = f.StationId;
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        var ammunition = f.Db.Services.GetRequiredService<IPilotAmmunition>();
+        var loaded = Assert.Single(ammunition.Load(f.PilotId, ship, [launcher], [charge], station, f.Clock.Now).Magazines).Current!;
+        f.Clock.AdvanceWallTime(TimeSpan.FromTicks(loaded.ReadyAt - f.Clock.Now));
+        f.Db.Store.SetPosition(ship, s_surveyOrigin, system);
+
+        long now = f.Clock.Now;
+        var launch = f.Db.Services.GetRequiredService<IPilotProbeScanning>().LaunchSurvey(f.PilotId, launcher, new(1, 0, 0), now);
+        Assert.Equal(probeType, launch.TypeId);
+        Assert.Equal(TimeSpan.FromMinutes(minutes).Ticks, launch.ReadyAt - now);
+        Assert.Equal(SurveyRange, launch.MaximumRange);
+        Assert.Equal(SurveyMoon, launch.TargetId);
+        Assert.NotEmpty(launch.Composition);
+        Assert.Equal(0, launch.Magazine.Quantity);
+    }
+
+    [Fact]
+    public void SurveyChargeWithoutScanRangeFailsAuditAdmission()
+    {
+        using Fixture f = new();
+        PassiveCatalogFixture.LoadProbes(f.CatalogPath);
+        using (CatalogDbContext catalog = new(f.CatalogPath, writable: true))
+        {
+            catalog.Database.ExecuteSql($"DELETE FROM TypeAttribute WHERE ItemTypeId={QuestSurveyProbe} AND AttributeId=2697");
+        }
+
+        using CatalogDbContext loaded = new(f.CatalogPath);
+        var entry = Assert.Single(ShipContentAudit.Read(loaded).Entries, entry => entry.TypeId == QuestSurveyProbe);
+        Assert.False(entry.Admitted);
+        Assert.Equal(ContentSupportState.Planned, entry.State);
+        Assert.Contains(entry.Checks, check => check is { Operation: ContentOperation.ChargeLoading, Implemented: false });
     }
 
     [Theory]
@@ -103,6 +161,8 @@ public sealed partial class ProbeScanningTests
             ? pilot.Home.Position + new SpacePosition(pilot.Flight.StationRadius + pilot.Flight.ShipRadius + 100, 0, 0)
             : s_surveyOrigin;
         SeedMoonSurveyCatalog(f.CatalogPath, pilot.SystemId, origin, security, hasMiningBeacon, planetOnRay);
+        f.Train(Astrometrics, 5);
+        f.Train(Survey, 5);
         long ship = f.ShipId;
         long station = f.StationId;
         long launcher = f.Grant(SurveyLauncher);
@@ -334,7 +394,8 @@ public sealed partial class ProbeScanningTests
         SpacePosition origin,
         double security,
         bool hasMiningBeacon,
-        bool planetOnRay
+        bool planetOnRay,
+        bool shortenQuestFlight = true
     )
     {
         const int moonType = 14;
@@ -366,24 +427,24 @@ public sealed partial class ProbeScanningTests
                 VALUES (7,'Planet',2),(8,'Moon',2),(492,'Survey Probe',8),(1226,'Survey Probe Launcher',7);
             INSERT OR IGNORE INTO ItemType(Id,Name,GroupId,Capacity,Mass,Radius)
                 VALUES ({moonType},'Moon',8,0,NULL,NULL),({planetType},'Planet',7,0,NULL,NULL),
-                ({SurveyLauncher},'Survey Probe Launcher I',1226,10,0,1),
-                ({QuestSurveyProbe},'Quest Survey Probe I',492,0,{SurveyMass},{SurveyRadius});
+                ({SurveyLauncher},'Survey Probe Launcher I',1226,10,0,1);
             INSERT INTO Celestial(Id,SolarSystemId,TypeId,GroupId,Radius,X,Y,Z)
                 VALUES ({SurveyMoon},{system},{moonType},{moonGroup},100000,{moon.X},{moon.Y},{moon.Z});
             INSERT OR REPLACE INTO SourceRecord VALUES
                 ('client/solarsystemcontent',{system.ToString(CultureInfo.InvariantCulture)},{content}),
                 ('client/types','33270',{itemSource}),
-                ('client/types','18626',{itemSource}),
                 ('client/typedogma','33270',{launcherEffects});
-            INSERT OR IGNORE INTO DogmaAttribute(Id,Name) VALUES
-                (30,'power'),(37,'maxVelocity'),(50,'cpu'),(51,'speed'),(70,'agility'),(281,'explosionDelay'),
-                (605,'chargeGroup2'),(2697,'maxScanRange');
+            INSERT OR IGNORE INTO DogmaAttribute(Id,Name) VALUES (30,'power'),(50,'cpu'),(51,'speed'),(605,'chargeGroup2');
             INSERT INTO TypeAttribute(ItemTypeId,AttributeId,Value) VALUES
-                ({SurveyLauncher},30,1),({SurveyLauncher},50,1),({SurveyLauncher},51,2000),({SurveyLauncher},605,492),
-                ({QuestSurveyProbe},37,{SurveySpeed}),({QuestSurveyProbe},70,{SurveyAgility}),
-                ({QuestSurveyProbe},281,{SurveyDelayMilliseconds}),({QuestSurveyProbe},2697,{SurveyRange});
+                ({SurveyLauncher},30,1),({SurveyLauncher},50,1),({SurveyLauncher},51,2000),({SurveyLauncher},605,492);
             """
         );
+        if (shortenQuestFlight)
+        {
+            catalog.Database.ExecuteSql(
+                $"UPDATE TypeAttribute SET Value={SurveyDelayMilliseconds} WHERE ItemTypeId={QuestSurveyProbe} AND AttributeId=281"
+            );
+        }
         if (planetOnRay)
         {
             catalog.Database.ExecuteSql(

@@ -696,6 +696,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Published hull completion](protocol/fitting.md#published-hull-completion)
 - [Module consumer coverage](protocol/fitting.md#module-consumer-coverage)
 - [Published module eligibility](protocol/fitting.md#published-module-eligibility)
+- [Published charge coverage](protocol/fitting.md#published-charge-coverage)
 - [Mining Foreman Link conversion](protocol/fitting.md#mining-foreman-link-conversion)
 - [Neutralizers and NPC local repair](protocol/fitting.md#neutralizers-and-npc-local-repair)
 - [Tactical ship modes](protocol/fitting.md#tactical-ship-modes)

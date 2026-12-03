@@ -35,7 +35,7 @@ namespace Eden.World.Fittings;
 
 // Offline diagnostics only. Admission checks describe current production support,
 // not native-client acceptance, supply availability or proof of every gameplay path.
-internal static class ShipContentAudit
+internal static partial class ShipContentAudit
 {
     private const int FormatVersion = 1;
     private const int AbyssalMetaGroup = 15;
@@ -697,6 +697,14 @@ internal static class ShipContentAudit
 
     private static bool Charge(CatalogDbContext catalog, ItemType type, ShipContentMilestone milestone, List<ContentCapabilityCheck> checks)
     {
+        if (type.GroupId == (int)HoldCargoGroup.SurveyProbe)
+        {
+            return SurveyCharge(catalog, type, milestone, checks);
+        }
+        if (StructureChargeConsumer((HoldCargoGroup)type.GroupId) is { } consumer)
+        {
+            return StandupCharge(catalog, type, milestone, checks, consumer.TypeId, consumer.Effect);
+        }
         bool admitted = AmmunitionCatalog.Supported(catalog, type.Id, type.GroupId);
         checks.Add(new(ContentOperation.ChargeLoading, admitted, milestone, "AmmunitionCatalog.Supported; shared with real loading."));
         if (type.GroupId == AncillaryRepairRules.PasteGroup && admitted)

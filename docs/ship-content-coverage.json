@@ -16,12 +16,7 @@
     {
       "category": "Charge",
       "state": "Complete",
-      "count": 999
-    },
-    {
-      "category": "Charge",
-      "state": "ExternalDependency",
-      "count": 18
+      "count": 1017
     },
     {
       "category": "Drone",
@@ -91505,19 +91500,28 @@
       "category": "Charge",
       "techLevel": 1,
       "metaGroup": 1,
-      "admitted": false,
-      "state": "ExternalDependency",
+      "admitted": true,
+      "state": "Complete",
       "effects": [
         127
       ],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "ExternalDependency",
-          "milestone": "StaticCatalogClosure",
-          "reason": "Structure, moon-survey or sovereignty outcomes require separate world systems."
+          "operation": "ChargeLoading",
+          "implemented": true,
+          "milestone": "ProbeScanning",
+          "evidence": "AmmunitionCatalog validates the moon survey flight profile.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "ProbeScanning",
+          "evidence": "A compatible survey launcher spends a loaded probe and returns the first-hit result at its catalog-driven deadline.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 18635,
@@ -91527,19 +91531,28 @@
       "category": "Charge",
       "techLevel": 1,
       "metaGroup": 1,
-      "admitted": false,
-      "state": "ExternalDependency",
+      "admitted": true,
+      "state": "Complete",
       "effects": [
         127
       ],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "ExternalDependency",
-          "milestone": "StaticCatalogClosure",
-          "reason": "Structure, moon-survey or sovereignty outcomes require separate world systems."
+          "operation": "ChargeLoading",
+          "implemented": true,
+          "milestone": "ProbeScanning",
+          "evidence": "AmmunitionCatalog validates the moon survey flight profile.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "ProbeScanning",
+          "evidence": "A compatible survey launcher spends a loaded probe and returns the first-hit result at its catalog-driven deadline.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 18637,
@@ -91549,19 +91562,28 @@
       "category": "Charge",
       "techLevel": 1,
       "metaGroup": 1,
-      "admitted": false,
-      "state": "ExternalDependency",
+      "admitted": true,
+      "state": "Complete",
       "effects": [
         127
       ],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "ExternalDependency",
-          "milestone": "StaticCatalogClosure",
-          "reason": "Structure, moon-survey or sovereignty outcomes require separate world systems."
+          "operation": "ChargeLoading",
+          "implemented": true,
+          "milestone": "ProbeScanning",
+          "evidence": "AmmunitionCatalog validates the moon survey flight profile.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "ProbeScanning",
+          "evidence": "A compatible survey launcher spends a loaded probe and returns the first-hit result at its catalog-driven deadline.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 18639,
@@ -176748,22 +176770,31 @@
       "category": "Charge",
       "techLevel": null,
       "metaGroup": 54,
-      "admitted": false,
-      "state": "ExternalDependency",
+      "admitted": true,
+      "state": "Complete",
       "effects": [
         6322,
         6323,
         6324,
         6325
       ],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "ExternalDependency",
-          "milestone": "StaticCatalogClosure",
-          "reason": "Structure, moon-survey or sovereignty outcomes require separate world systems."
+          "operation": "ChargeLoading",
+          "implemented": true,
+          "milestone": "WeaponMechanics",
+          "evidence": "Structure magazine compatibility with module type 35940.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "WeaponMechanics",
+          "evidence": "Loaded Fortizar fit validates StructureEcm with module type 35940.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 37822,
@@ -176773,22 +176804,31 @@
       "category": "Charge",
       "techLevel": null,
       "metaGroup": 54,
-      "admitted": false,
-      "state": "ExternalDependency",
+      "admitted": true,
+      "state": "Complete",
       "effects": [
         6322,
         6323,
         6324,
         6325
       ],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "ExternalDependency",
-          "milestone": "StaticCatalogClosure",
-          "reason": "Structure, moon-survey or sovereignty outcomes require separate world systems."
+          "operation": "ChargeLoading",
+          "implemented": true,
+          "milestone": "WeaponMechanics",
+          "evidence": "Structure magazine compatibility with module type 35940.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "WeaponMechanics",
+          "evidence": "Loaded Fortizar fit validates StructureEcm with module type 35940.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 37823,
@@ -176798,22 +176838,31 @@
       "category": "Charge",
       "techLevel": null,
       "metaGroup": 54,
-      "admitted": false,
-      "state": "ExternalDependency",
+      "admitted": true,
+      "state": "Complete",
       "effects": [
         6322,
         6323,
         6324,
         6325
       ],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "ExternalDependency",
-          "milestone": "StaticCatalogClosure",
-          "reason": "Structure, moon-survey or sovereignty outcomes require separate world systems."
+          "operation": "ChargeLoading",
+          "implemented": true,
+          "milestone": "WeaponMechanics",
+          "evidence": "Structure magazine compatibility with module type 35940.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "WeaponMechanics",
+          "evidence": "Loaded Fortizar fit validates StructureEcm with module type 35940.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 37824,
@@ -176823,22 +176872,31 @@
       "category": "Charge",
       "techLevel": null,
       "metaGroup": 54,
-      "admitted": false,
-      "state": "ExternalDependency",
+      "admitted": true,
+      "state": "Complete",
       "effects": [
         6322,
         6323,
         6324,
         6325
       ],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "ExternalDependency",
-          "milestone": "StaticCatalogClosure",
-          "reason": "Structure, moon-survey or sovereignty outcomes require separate world systems."
+          "operation": "ChargeLoading",
+          "implemented": true,
+          "milestone": "WeaponMechanics",
+          "evidence": "Structure magazine compatibility with module type 35940.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "WeaponMechanics",
+          "evidence": "Loaded Fortizar fit validates StructureEcm with module type 35940.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 37825,
@@ -176882,19 +176940,28 @@
       "category": "Charge",
       "techLevel": null,
       "metaGroup": 54,
-      "admitted": false,
-      "state": "ExternalDependency",
+      "admitted": true,
+      "state": "Complete",
       "effects": [
         9
       ],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "ExternalDependency",
-          "milestone": "StaticCatalogClosure",
-          "reason": "Structure, moon-survey or sovereignty outcomes require separate world systems."
+          "operation": "ChargeLoading",
+          "implemented": true,
+          "milestone": "WeaponMechanics",
+          "evidence": "Structure magazine compatibility with module type 35921.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "WeaponMechanics",
+          "evidence": "Loaded Fortizar fit validates UseMissiles with module type 35921.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 37844,
@@ -176904,19 +176971,28 @@
       "category": "Charge",
       "techLevel": null,
       "metaGroup": 54,
-      "admitted": false,
-      "state": "ExternalDependency",
+      "admitted": true,
+      "state": "Complete",
       "effects": [
         9
       ],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "ExternalDependency",
-          "milestone": "StaticCatalogClosure",
-          "reason": "Structure, moon-survey or sovereignty outcomes require separate world systems."
+          "operation": "ChargeLoading",
+          "implemented": true,
+          "milestone": "WeaponMechanics",
+          "evidence": "Structure magazine compatibility with module type 35921.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "WeaponMechanics",
+          "evidence": "Loaded Fortizar fit validates UseMissiles with module type 35921.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 37846,
@@ -176926,19 +177002,28 @@
       "category": "Charge",
       "techLevel": null,
       "metaGroup": 54,
-      "admitted": false,
-      "state": "ExternalDependency",
+      "admitted": true,
+      "state": "Complete",
       "effects": [
         9
       ],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "ExternalDependency",
-          "milestone": "StaticCatalogClosure",
-          "reason": "Structure, moon-survey or sovereignty outcomes require separate world systems."
+          "operation": "ChargeLoading",
+          "implemented": true,
+          "milestone": "WeaponMechanics",
+          "evidence": "Structure magazine compatibility with module type 35922.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "WeaponMechanics",
+          "evidence": "Loaded Fortizar fit validates UseMissiles with module type 35922.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 37847,
@@ -176948,19 +177033,28 @@
       "category": "Charge",
       "techLevel": null,
       "metaGroup": 54,
-      "admitted": false,
-      "state": "ExternalDependency",
+      "admitted": true,
+      "state": "Complete",
       "effects": [
         9
       ],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "ExternalDependency",
-          "milestone": "StaticCatalogClosure",
-          "reason": "Structure, moon-survey or sovereignty outcomes require separate world systems."
+          "operation": "ChargeLoading",
+          "implemented": true,
+          "milestone": "WeaponMechanics",
+          "evidence": "Structure magazine compatibility with module type 35922.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "WeaponMechanics",
+          "evidence": "Loaded Fortizar fit validates UseMissiles with module type 35922.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 37848,
@@ -176970,19 +177064,28 @@
       "category": "Charge",
       "techLevel": null,
       "metaGroup": 54,
-      "admitted": false,
-      "state": "ExternalDependency",
+      "admitted": true,
+      "state": "Complete",
       "effects": [
         9
       ],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "ExternalDependency",
-          "milestone": "StaticCatalogClosure",
-          "reason": "Structure, moon-survey or sovereignty outcomes require separate world systems."
+          "operation": "ChargeLoading",
+          "implemented": true,
+          "milestone": "WeaponMechanics",
+          "evidence": "Structure magazine compatibility with module type 35922.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "WeaponMechanics",
+          "evidence": "Loaded Fortizar fit validates UseMissiles with module type 35922.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 37849,
@@ -176992,19 +177095,28 @@
       "category": "Charge",
       "techLevel": null,
       "metaGroup": 54,
-      "admitted": false,
-      "state": "ExternalDependency",
+      "admitted": true,
+      "state": "Complete",
       "effects": [
         9
       ],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "ExternalDependency",
-          "milestone": "StaticCatalogClosure",
-          "reason": "Structure, moon-survey or sovereignty outcomes require separate world systems."
+          "operation": "ChargeLoading",
+          "implemented": true,
+          "milestone": "AreaWeaponsAndInterdiction",
+          "evidence": "Structure magazine compatibility with module type 35923.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "AreaWeaponsAndInterdiction",
+          "evidence": "Loaded Fortizar fit validates UseMissiles with module type 35923.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 37850,
@@ -177014,19 +177126,28 @@
       "category": "Charge",
       "techLevel": null,
       "metaGroup": 54,
-      "admitted": false,
-      "state": "ExternalDependency",
+      "admitted": true,
+      "state": "Complete",
       "effects": [
         9
       ],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "ExternalDependency",
-          "milestone": "StaticCatalogClosure",
-          "reason": "Structure, moon-survey or sovereignty outcomes require separate world systems."
+          "operation": "ChargeLoading",
+          "implemented": true,
+          "milestone": "AreaWeaponsAndInterdiction",
+          "evidence": "Structure magazine compatibility with module type 35923.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "AreaWeaponsAndInterdiction",
+          "evidence": "Loaded Fortizar fit validates UseMissiles with module type 35923.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 40307,
@@ -199088,20 +199209,29 @@
       "category": "Charge",
       "techLevel": 1,
       "metaGroup": 54,
-      "admitted": false,
-      "state": "ExternalDependency",
+      "admitted": true,
+      "state": "Complete",
       "effects": [
         598,
         2413
       ],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "ExternalDependency",
-          "milestone": "StaticCatalogClosure",
-          "reason": "Structure, moon-survey or sovereignty outcomes require separate world systems."
+          "operation": "ChargeLoading",
+          "implemented": true,
+          "milestone": "WeaponMechanics",
+          "evidence": "Structure magazine compatibility with module type 47303.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "WeaponMechanics",
+          "evidence": "Loaded Fortizar fit validates UseMissiles with module type 47303.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 47301,
@@ -199111,20 +199241,29 @@
       "category": "Charge",
       "techLevel": 1,
       "metaGroup": 54,
-      "admitted": false,
-      "state": "ExternalDependency",
+      "admitted": true,
+      "state": "Complete",
       "effects": [
         598,
         2413
       ],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "ExternalDependency",
-          "milestone": "StaticCatalogClosure",
-          "reason": "Structure, moon-survey or sovereignty outcomes require separate world systems."
+          "operation": "ChargeLoading",
+          "implemented": true,
+          "milestone": "WeaponMechanics",
+          "evidence": "Structure magazine compatibility with module type 47303.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "WeaponMechanics",
+          "evidence": "Loaded Fortizar fit validates UseMissiles with module type 47303.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 47302,
@@ -199328,19 +199467,28 @@
       "category": "Charge",
       "techLevel": 1,
       "metaGroup": 54,
-      "admitted": false,
-      "state": "ExternalDependency",
+      "admitted": true,
+      "state": "Complete",
       "effects": [
         7026
       ],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "ExternalDependency",
-          "milestone": "StaticCatalogClosure",
-          "reason": "Structure, moon-survey or sovereignty outcomes require separate world systems."
+          "operation": "ChargeLoading",
+          "implemented": true,
+          "milestone": "AreaWeaponsAndInterdiction",
+          "evidence": "Structure magazine compatibility with module type 35949.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "AreaWeaponsAndInterdiction",
+          "evidence": "Loaded Fortizar fit validates StructureWarpDisruptor with module type 35949.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 47338,
@@ -212530,17 +212678,26 @@
       "category": "Charge",
       "techLevel": 1,
       "metaGroup": 54,
-      "admitted": false,
-      "state": "ExternalDependency",
+      "admitted": true,
+      "state": "Complete",
       "effects": [],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "ExternalDependency",
-          "milestone": "StaticCatalogClosure",
-          "reason": "Structure, moon-survey or sovereignty outcomes require separate world systems."
+          "operation": "ChargeLoading",
+          "implemented": true,
+          "milestone": "AreaWeaponsAndInterdiction",
+          "evidence": "Structure magazine compatibility with module type 35926.",
+          "role": null
+        },
+        {
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "AreaWeaponsAndInterdiction",
+          "evidence": "Loaded Fortizar fit validates StructurePointDefense with module type 35926.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 64034,
