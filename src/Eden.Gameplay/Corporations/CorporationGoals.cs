@@ -49,7 +49,19 @@ public sealed record CorporationGoal(
     ulong RewardCapacity = 0,
     ulong UnallocatedRewardUnits = 0,
     int RewardWallet = CorporationWalletRules.MasterKey,
-    bool Deleted = false
+    bool Deleted = false,
+    Dictionary<long, ulong>? Contributors = null
+);
+
+public sealed record CorporationGoalProgressUpdate(
+    Guid GoalId,
+    int CorporationId,
+    ulong PreviousProgress,
+    ulong CurrentProgress,
+    ulong PreviousContributorProgress,
+    ulong CurrentContributorProgress,
+    bool Completed,
+    IReadOnlyList<long> MemberAccountIds
 );
 
 public readonly record struct CorporationGoalContributor(

@@ -47,12 +47,9 @@ internal static partial class CorporationGoalRequests
                 Api + "GetAllRequest" => ReadAll(payload, owner, goals),
                 Api + "GetActiveRequest" => ReadActive(payload, owner, goals),
                 Api + "GetInactiveRequest" => ReadInactive(payload, owner, goals),
-                Api + "GetMineWithRewardsRequest" => ReadMineWithRewards(payload, owner, goals),
-                Api + "GetContributorSummariesForGoalRequest" => ReadContributors(payload, owner, goals),
-                Api + "GetMyContributorSummaryForGoalRequest" => ReadMyContributor(payload, owner, goals),
-                Api + "GetMyContributorSummariesRequest" => ReadMyContributors(payload, owner, goals),
-                Api + "RedeemMyRewardsRequest" => Redeem(payload, owner, goals, clock, all: false),
-                Api + "RedeemAllMyRewardsRequest" => Redeem(payload, owner, goals, clock, all: true),
+                Api + "GetMineWithRewardsRequest" => ReadMineWithRewards(payload),
+                Api + "GetContributorSummariesForGoalRequest" => ReadContributorSummaries(payload, owner, goals),
+                Api + "GetMyContributorSummaryForGoalRequest" => ReadMyContributorSummary(payload, owner, goals),
                 GoalApi + "CreateRequest" => Create(payload, owner, goals, clock),
                 GoalApi + "GetRequest" => ReadGoal(payload, owner, goals),
                 GoalApi + "GetAllRequest" => ReadAllStates(payload, owner, goals),
@@ -93,9 +90,6 @@ internal static partial class CorporationGoalRequests
                 or Api + "GetMineWithRewardsRequest"
                 or Api + "GetContributorSummariesForGoalRequest"
                 or Api + "GetMyContributorSummaryForGoalRequest"
-                or Api + "GetMyContributorSummariesRequest"
-                or Api + "RedeemMyRewardsRequest"
-                or Api + "RedeemAllMyRewardsRequest"
                 or GoalApi + "CreateRequest"
                 or GoalApi + "GetRequest"
                 or GoalApi + "GetAllRequest"
@@ -147,6 +141,54 @@ internal static partial class CorporationGoalRequests
         var response = new CorporationGoalTypes.GetInactiveResponse();
         response.GoalIds.Add(items.Select(goal => WriteId(goal.Id)));
         response.NextPage = next is null ? null : new() { Token = next };
+        return new(HttpStatusCode.OK, response);
+    }
+
+    private static GatewayReply ReadMineWithRewards(ByteString payload)
+    {
+        _ = CorporationGoalTypes.GetMineWithRewardsRequest.Parser.ParseFrom(payload);
+        return new(HttpStatusCode.OK, new CorporationGoalTypes.GetMineWithRewardsResponse());
+    }
+
+    private static GatewayReply ReadContributorSummaries(ByteString payload, CorporationGoalOwner owner, ICorporationGoals goals)
+    {
+        var request = CorporationGoalTypes.GetContributorSummariesForGoalRequest.Parser.ParseFrom(payload);
+        Guid goalId = ReadId(request.Goal);
+        CorporationGoal goal = goals.Read(owner, goalId);
+        var contributors = (goal.Contributors ?? new Dictionary<long, ulong>())
+            .OrderByDescending(entry => entry.Value)
+            .ThenBy(entry => entry.Key)
+            .Select(entry => (PilotId: entry.Key, Progress: entry.Value))
+            .ToArray();
+        var (items, next) = Slice(contributors, request.Page);
+        var response = new CorporationGoalTypes.GetContributorSummariesForGoalResponse();
+        response.Summaries.Add(
+            items.Select(entry => new GoalTypes.ContributorSummary
+            {
+                Contributor = new() { Sequential = checked((uint)entry.PilotId) },
+                Progress = entry.Progress,
+                Goal = WriteId(goal.Id),
+            })
+        );
+        response.NextPage = next is null ? null : new() { Token = next };
+        return new(HttpStatusCode.OK, response);
+    }
+
+    private static GatewayReply ReadMyContributorSummary(ByteString payload, CorporationGoalOwner owner, ICorporationGoals goals)
+    {
+        var request = CorporationGoalTypes.GetMyContributorSummaryForGoalRequest.Parser.ParseFrom(payload);
+        Guid goalId = ReadId(request.Goal);
+        CorporationGoal goal = goals.Read(owner, goalId);
+        ulong progress = goal.Contributors is { } contributors && contributors.TryGetValue(owner.PilotId, out ulong amount) ? amount : 0;
+        var response = new CorporationGoalTypes.GetMyContributorSummaryForGoalResponse
+        {
+            Summary = new GoalTypes.ContributorSummary
+            {
+                Contributor = new() { Sequential = checked((uint)owner.PilotId) },
+                Progress = progress,
+                Goal = WriteId(goalId),
+            },
+        };
         return new(HttpStatusCode.OK, response);
     }
 

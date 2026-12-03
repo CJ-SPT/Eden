@@ -316,7 +316,16 @@ internal sealed class PilotCallRouter(
                 return result;
             }
         }
-        if (arguments is not object?[] args)
+        object?[] args;
+        if (arguments is object?[] array)
+        {
+            args = array;
+        }
+        else if (arguments is IList<object?> list)
+        {
+            args = list.ToArray();
+        }
+        else
         {
             return PilotCallResult.Unsupported;
         }
@@ -595,7 +604,9 @@ internal sealed class PilotCallRouter(
                 }
                 if (
                     service is "beyonce" or "entity" or "posMgr"
-                    && (context.Pilot.Position is null && !context.Pilot.InStructure || !Equals(args[0], (long)context.Pilot.SystemId))
+                    && args[0] is long targetSystemId
+                    && (context.Pilot.Position is not null || context.Pilot.InStructure)
+                    && targetSystemId != context.Pilot.SystemId
                 )
                 {
                     return PilotCallResult.Unsupported;
@@ -629,13 +640,21 @@ internal sealed class PilotCallRouter(
                         first.ElementAtOrDefault(2) as Dictionary<string, object?>
                     );
                 }
+                else if (args[1] is long)
+                {
+                    // Direct object ID reference (e.g., CmdWarpToStuff(['item', 123L])),
+                    // proceed to handlers with the original args array.
+                    result = CallSelected(context, service, method, args, report, keywords);
+                }
                 else if (args[1] is not null)
                 {
                     return PilotCallResult.Unsupported;
                 }
                 // A failed first call is an RPC failure, not a value to embed in
                 // the successful (bound reference, result) tuple.
-                if (result is not (PilotCallResult.Success or PilotCallResult.ClientCall))
+                // None means "no result yet, proceed to handlers"; only terminal
+                // error results short-circuit here.
+                if (result is PilotCallResult.Failure or PilotCallResult.NativeFailure or PilotCallResult.UnsupportedCall)
                 {
                     return result;
                 }

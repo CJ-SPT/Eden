@@ -400,8 +400,19 @@ internal sealed partial class PilotMiningStore
             }
         }
         asteroid.Quantity -= (long)extracted + collected.Residue;
+        IReadOnlyList<CorporationGoalProgressUpdate> goalProgress = [];
         if (extracted + bonus > 0)
         {
+            goalProgress = CorporationMiningGoalProgress.Record(
+                world,
+                pilot.Id,
+                pilot.CorporationId,
+                asteroid.TypeId,
+                asteroid.SystemId,
+                laser.Family == MiningFamily.Gas,
+                checked((ulong)(extracted + bonus)),
+                now
+            );
             // Use the pinned reference quote, never player orders or the testing market price.
             var quote = MarketSnapshotCatalog.Quotes.GetValueOrDefault(product);
             decimal value = quote is null ? 0 : MarketValuationRules.EstimateIsk(quote.BuyCents, quote.SellCents) ?? 0;
@@ -474,6 +485,7 @@ internal sealed partial class PilotMiningStore
             collected.CargoFull,
             crystalState,
             new(capacity, capacity - available + (extracted + bonus) * oreVolume),
+            goalProgress,
             shipDestroyed
         );
     }

@@ -3,8 +3,8 @@ package eve_public.goal.contribution.api;
 option csharp_namespace = "Eden.Protocol.Gateway.GoalContributions";
 
 import "corporation_goal.proto";
-import "google/protobuf/timestamp.proto";
 import "public_character.proto";
+import "google/protobuf/timestamp.proto";
 
 message ContributedNotice {
   google.protobuf.Timestamp timestamp = 1;

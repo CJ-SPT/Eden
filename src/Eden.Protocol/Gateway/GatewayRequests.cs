@@ -38,6 +38,7 @@ public sealed partial class GatewayRequests(
     ICorporationAdministration? corporationAdministration = null,
     ICorporationGoals? corporationGoals = null,
     IAccountEntitlements? accountEntitlements = null,
+    IGatewayNoticeBridge? noticeBridge = null,
     IShipEmblemLicenses? shipEmblems = null,
     IFreelanceProjects? freelance = null,
     ShipLogoGateway? shipLogos = null
@@ -232,24 +233,34 @@ public sealed partial class GatewayRequests(
 
     public IReadOnlyList<Notice> DrainPendingNotices(long accountId)
     {
+        List<Notice> notices = [];
         lock (_pendingNoticeGate)
         {
-            if (!_pendingNotices.TryGetValue(accountId, out var pending))
+            if (_pendingNotices.TryGetValue(accountId, out var pending))
             {
-                return [];
+                while (notices.Count < PendingNoticeBatchSize && pending.Notices.TryDequeue(out var item))
+                {
+                    pending.Bytes -= item.Bytes;
+                    notices.Add(item.Notice);
+                }
+                if (pending.Notices.Count == 0)
+                {
+                    _pendingNotices.Remove(accountId);
+                }
             }
-            List<Notice> notices = new(Math.Min(pending.Notices.Count, PendingNoticeBatchSize));
-            while (notices.Count < PendingNoticeBatchSize && pending.Notices.TryDequeue(out var item))
-            {
-                pending.Bytes -= item.Bytes;
-                notices.Add(item.Notice);
-            }
-            if (pending.Notices.Count == 0)
-            {
-                _pendingNotices.Remove(accountId);
-            }
-            return notices;
         }
+        if (notices.Count < PendingNoticeBatchSize)
+        {
+            notices.AddRange(noticeBridge?.Drain(accountId, PendingNoticeBatchSize - notices.Count) ?? []);
+        }
+        return notices;
+    }
+
+    public IDisposable RegisterNoticeStream(long accountId) => noticeBridge?.RegisterStream(accountId) ?? new EmptyNoticeRegistration();
+
+    private sealed class EmptyNoticeRegistration : IDisposable
+    {
+        public void Dispose() { }
     }
 
     private void QueuePendingNotices(long accountId, IReadOnlyList<Notice> notices)
