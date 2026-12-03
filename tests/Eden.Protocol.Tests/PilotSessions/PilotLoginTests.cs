@@ -61,6 +61,8 @@ public sealed class PilotLoginTests
         {
             Assert.Equal(2L, await encrypted.ReadAsync());
             object?[] reply = BlueRead.Tuple(await encrypted.ReadAsync(), 4);
+            var settings = BlueRead.Fields(BlueRead.Fields(reply[3])["config_vals"]);
+            Assert.Equal(1L, settings["hide_player_bounties"]);
             object?[] signed = BlueRead.Tuple(reply[1], 2);
             Assert.Equal(LoginClient.For(new(), trainingSpeed), BlueRead.Bytes(signed[0]));
             byte[] digest = SHA256.HashData(BlueMarshal.Encode(new object?[] { signed[0] }));

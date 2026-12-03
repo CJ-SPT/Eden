@@ -21,6 +21,9 @@ internal sealed class MachoNetReadHandler(TimeProvider clock) : IPilotCallHandle
         {
             ("machoNet", "GetConnectedClusterName") => ReadClusterValue(arguments, keywords, ClusterName),
             ("machoNet", "GetConnectedClusterMode") => ReadClusterValue(arguments, keywords, ClusterMode),
+            ("machoNet", "GetGlobalConfig") => arguments is object?[] { Length: 0 } && keywords is not { Count: > 0 }
+                ? ClientGlobalConfiguration.Current
+                : new PilotCallResult.Failure("Global configuration does not accept arguments."),
             ("machoNet", "GetTime") => clock.GetUtcNow().UtcDateTime.ToFileTimeUtc(),
             ("cache", "GetServerVersionAndBuild") => arguments is object?[] { Length: 0 } && keywords is not { Count: > 0 }
                 ? new ServerVersionAndBuild()

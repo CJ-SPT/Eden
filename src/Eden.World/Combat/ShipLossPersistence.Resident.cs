@@ -137,6 +137,7 @@ internal static partial class ShipLossPersistence
             var reportItems = PilotInteractionHistoryStore.LostShipItems(shipId, items, storedManifests, survivors);
             if (playerAttacker is not null)
             {
+                ShipKillMarkStore.Award(world, catalog, pilot, old, playerAttacker);
                 MilitiaPlayerKills.Settle(
                     world,
                     catalog,

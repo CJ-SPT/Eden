@@ -32,6 +32,7 @@ public sealed class MachoNetReadTests
 
         Assert.Equal("EDEN", BlueMarshal.Text(Read("machoNet", "GetConnectedClusterName")));
         Assert.Equal("LOCAL", BlueMarshal.Text(Read("machoNet", "GetConnectedClusterMode")));
+        Assert.Equal(1L, BlueRead.Fields(Read("machoNet", "GetGlobalConfig"))["hide_player_bounties"]);
         Assert.Equal(clock.Now, Assert.IsType<long>(Read("machoNet", "GetTime")));
         clock.AdvanceWallTime(TimeSpan.FromSeconds(1));
         Assert.Equal(clock.Now, Assert.IsType<long>(Read("machoNet", "GetTime")));
@@ -40,6 +41,7 @@ public sealed class MachoNetReadTests
             BlueRead.Tuple(Read("cache", "GetServerVersionAndBuild"), 2)
         );
         Assert.IsType<PilotCallResult.Failure>(router.Call(context, "machoNet", "GetConnectedClusterName", new object?[] { 1L }, _ => { }));
+        Assert.IsType<PilotCallResult.Failure>(router.Call(context, "machoNet", "GetGlobalConfig", new object?[] { 1L }, _ => { }));
         Assert.IsType<PilotCallResult.Failure>(
             router.Call(context, "machoNet", "GetConnectedClusterMode", Array.Empty<object?>(), _ => { }, new() { ["unexpected"] = 1L })
         );

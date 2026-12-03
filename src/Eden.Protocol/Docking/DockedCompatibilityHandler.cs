@@ -33,7 +33,6 @@ internal sealed class DockedCompatibilityHandler(
             ("essMgr", "GetDataForClientSolarSystem") => PilotCallResult.None,
             ("insurgencySolarsystem", "GetLocalCampaignClientSnapshot") => new LocalSystemState(pilot.SystemId),
             ("beyonce", "GetFormations") => BlueEmpty.Tuple,
-            ("charMgr", "SetActivityStatus") => PilotCallResult.None,
             ("dynamicBountyMgr", "GetOutputForClientSolarSystem") => new DynamicBountyState(),
             ("ProjectDiscovery", "is_enabled") => false,
             // Build 3662168 OpenLpstore probes event presence before creating the store tabs.
@@ -41,8 +40,6 @@ internal sealed class DockedCompatibilityHandler(
             ("RWManager", "solarsystem_contains_rw_instances") => new PilotCallResult.Failure(
                 "Read Resource Wars presence for your current system without additional arguments."
             ),
-            ("clientStatLogger", "LogString") => PilotCallResult.None,
-            ("shipKillCounter", "GetItemKillCountPlayer") => 0,
             ("config", "GetMultiLocationsEx") when args is [List<object?> ids] => LocationsWithAssetNames(
                 pilot.PilotId,
                 ids,
@@ -106,7 +103,6 @@ internal sealed class DockedCompatibilityHandler(
             ("air_npe", "get_air_npe_state") => 0,
             ("operationsManager", "can_character_play_the_tutorial") => false,
             ("seasonManager", "get_season_data_for_character") => PilotCallResult.None,
-            ("eventLog", "LogClientStats") => PilotCallResult.None,
             ("ProjectDiscovery", "initialize_tutorial_status") => PilotCallResult.None,
             ("milestoneMgr", "ProcessCharacterLogon") => PilotCallResult.None,
             ("securityMgr", "get_modified_systems") => BlueEmpty.Dictionary,

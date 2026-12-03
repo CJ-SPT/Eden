@@ -8,8 +8,10 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Native client diagnostics](#native-client-diagnostics)
 - [Cluster, character and station route ownership](#cluster-character-and-station-route-ownership)
 - [Additional hosted MachoNet routes](#additional-hosted-machonet-routes)
+- [Hosted petitions, player reports and client diagnostics](#hosted-petitions-player-reports-and-client-diagnostics)
 - [Legacy directory, sovereignty and account reads](#legacy-directory-sovereignty-and-account-reads)
 - [Fleet, facility and QA state reads](#fleet-facility-and-qa-state-reads)
 - [Routes backed by existing Eden operations](#routes-backed-by-existing-eden-operations)
@@ -33,12 +35,72 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Placeholder route implementation (November 4, 2026)](#placeholder-route-implementation-november-4-2026)
 - [Gameplay rejection dialogs, November 2, 2026](#gameplay-rejection-dialogs-november-2-2026)
 
+## Native client diagnostics
+
+| Pinned route | Hosted behavior |
+| --- | --- |
+| `eventLog.LogClientEvent` | Records the event category, name and field count in verbose host diagnostics. |
+| `eventLog.LogClientStats` | Reads normal and `isShutdown` batches and logs the report and crash counts plus mean and peak frame times from recognized statistics rows. |
+| `eventLog.LogPlayerRequestedDisconnect` | Records one exit intent per connection before or after pilot selection. Transport closure still owns cleanup. |
+| `clientStatLogger.LogString` | Logs capped single-line jump and ballpark diagnostics for the selected pilot. |
+| `charMgr.SetActivityStatus` | Records the selected connection's Active or Away state and last-interaction FILETIME. State transitions appear in verbose diagnostics. |
+| `alert.BeanCount`, `SendClientStackTraceAlert` | Returns a native `(None, None)` for a new signature, then returns the registered error ID and batch mode `B`. |
+| `alert.BeanDelivery`, `GroupBeanDelivery`, `GetLogModeForError` | Applies aggregate occurrences to known IDs, summarizes detailed groups separately, and returns changed modes and the flooding list in the native tuple. |
+
+Successful telemetry writes return Python `None`. Session and pilot identifiers come from the authenticated connection.
+Host output uses `EDEN_VERBOSE_LOGGING=1`. Event field values, crash bodies, full traces and grouped arguments stay out
+of the log. Alert signatures and aggregate counts are bounded to the most recent 256 registered signatures in memory.
+Detailed group payloads may arrive as dictionaries or zlib-compressed Blue dictionaries, with bounded expansion and row
+counts. Group summaries are separate from occurrence totals because the client reports the same occurrences in both calls.
+
+In pinned build **3662168**, `eve/client/script/sys/clientStatsSvc.pyj` submits normal and shutdown packages and
+`eve/common/script/util/clientStatsCommon.pyj` fixes the ordered frame-time fields. The jump monitor and Michelle's
+`GetBallpark` send the navigation messages. Carbon `carbon/common/script/sys/alert.pyj` controls report mode, batches and
+group compression. `stdlogutils.GetStackID` supplies the signed Adler-32 signature key and the mini stack that omits locals.
+`gameui.pyj` (`40274aaed925`) sends `SetActivityStatus(status=..., extraInfo=...)` from `_afk_timer_loop`.
+The `appConst.pyj` states are **0** for Active and **1** for Away. The report stays on the selected connection and clears
+when the pilot logs off. Server-side presence and simulation continue to follow the selected-session lifecycle.
+The EVE.js **261130.2** comparison used `eventLogService.js` (`01060851b663`), `clientStatLoggerService.js`
+(`72497ca9d6d3`), `alertService.js` (`fed5d1df8bd0`) and `infoGatheringMgrService.js` (`780df8aea5d8`), by SHA-256 prefix.
+[Pinned archive and call sites](../client-routes/README.md) ·
+[Carbon Blue Marshal.cpp, fcbf0c2e](https://github.com/carbonengine/blue/blob/fcbf0c2e7f092568adb82edb7b8fb97df75ad4ae/src/Marshal.cpp) ·
+[EVE University client-local logs](https://wiki.eveuniversity.org/EVE_logs)
+
+The static inventory also contains `alert.SendProxyStackTraceAlert`, whose pinned export requires `ROLE_SERVICE` and
+whose caller runs in the cluster proxy branch. `infoGatheringMgr.GetStateAndConfig` requests the server's event-type and
+sampling configuration, and `LogInfoEventsFromClient` submits keyed batches using that configuration. The mounted
+sources supply the wire contract without an event registry for those two calls. All three pairs remain in the pinned
+inventory without ordinary handler candidates.
+
+### Automated validation
+
+The solution built in 71.27 seconds with zero warnings or errors. The two exact cases
+`NativeClientAlertRegistersAndCountsBoundedReports` and `NativeEventLogWritesBoundedDiagnosticsAndKeepsExitIntentIdempotent`
+passed in 14.63 seconds. They cover native shapes, registration and eviction, grouped limits, count validation, frame values,
+single-line output and idempotent exit reporting. All 21 Python route-audit cases passed with xdis 6.3.0. Changed-file
+CSharpier and documentation anchor checks passed.
+
+A focused run of `ClientDiagnosticsTests`, the requested-disconnect and malformed-shutdown cases in `PilotServicesTests`,
+`TypedCallResultTests`, and `ServerServicesTests` passed all 17 cases in 11.34 seconds. Including the full
+`PilotServicesTests` class passed 52 of 53 cases in 25.11 seconds. `RoutesBoundInventoryAndOrdersFlightNotifications`
+observed an extra notification before the park-bind reply. The same failure reproduced on the preceding fixed-crate
+milestone's binaries in 10.22 seconds.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
 ## Cluster, character and station route ownership
 
 | Pinned route | Eden behavior |
 | --- | --- |
 | `machoNet.GetConnectedClusterName`, `GetConnectedClusterMode` | Return the Eden cluster name (`EDEN`) and the pinned Carbon standalone mode (`LOCAL`) in both authenticated session phases. |
 | `machoNet.GetTime`, `cache.GetServerVersionAndBuild` | Return the current server FILETIME and the boot version/build tuple used by the login handshake. |
+| `machoNet.GetGlobalConfig` | Returns the public feature flags supplied in the encrypted login challenge. |
 | `charUnboundMgr.GetCharacterInfo` | Return the authenticated account's current roster at character selection as a list of objects with `characterID` and `characterName`. |
 | `charMgr.GetSettingsInfo` | Return the signed settings expression from the established connection to the selected pilot. |
 | `stationSvc.GetStationItemBits` | Return the docked NPC station's owner ID, station ID, operation ID and station type ID as a four-field tuple. |
@@ -46,6 +108,12 @@ These records preserve milestone evidence and historical observations. Dates, sc
 The build 3662168 archive supplied the call sites and field consumers in `machoNet.pyj`, `connectionService.pyj`,
 `bugReporting.pyj`, `petitionWindow.pyj`, `settingsSvc.pyj` and station `base.pyj`. The petition window iterates the roster
 and reads both character fields directly. Settings statistics passes the signed expression to `Crypto.Verify`.
+
+In Carbon `machoNet.pyj` (`977dcc2211f3`), the proxy invokes `GetGlobalConfig()` at offsets 89–113 and the client reads
+`config_vals` in `ConnectToServer` at offsets 2233–2260. Both paths use Eden's fixed public flag `hide_player_bounties=1`.
+`BountyWindow.ApplyAttributes` calls `CheckPlayerBountyEnabled` before creating the window. The dormant placement,
+leaderboard, and GM calls remain in the pinned inventory. EVE.js **261130.2** `globalConfig.js` (`e176b10a1826`) supplies
+the same dictionary at login and via the service. [CCP player-bounty suspension](https://support.eveonline.com/hc/en-us/articles/203207722--Wanted-Bounties)
 The station service constructs its current station row immediately from the tuple.
 
 The EVE.js 261130.2 comparison used `machoNetService.js` (`6f12949ada73`), `charService.js` (`ea6eb3d53d7d`),
@@ -122,6 +190,60 @@ The pinned archive scan took **108.02 seconds** and decoded all 12,789 modules w
 matched the archived inventory. The 30 unresolved selectors and embedded registry matched byte for byte. The Python
 route audit passed **21** cases, the catalog policy passed **9**, and the formatting policy passed **9**.
 Catalog runtime policy passed, and `tools/Format.ps1 -Check` passed in **74.11 seconds** in a clean source snapshot.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
+## Hosted petitions, player reports and client diagnostics
+
+Eden's Help window uses the native in-game petition flow. Players can file at character selection or while playing,
+read their own tickets, reply, cancel unclaimed tickets, and rate or delete completed tickets. Support accounts can
+claim, release, escalate, reply to, and close tickets. The server advertises the pinned `ROLE_PETITIONEE` bit to
+authenticated game masters so the client shows the staff tabs. Senior game masters can access the escalation queue.
+Only the assigned reviewer can change a claimed ticket.
+
+The category screen reads numeric parent and child dictionaries with `(label, languageID)` tuples, descriptions,
+and the billing redirect dictionary. Eden's Gameplay and Account categories use the stock Character picker and
+UserCharacters selector. The English fallback uses `en-us`. Pinned `petitionWindow.pyj` (`ece028b53999`),
+`petition.pyj` (`ed98e1ac5cff`), `help.pyj` (`ba5b38dbf6a0`), and Carbon `serviceConst.pyj` (`f672031c6123`)
+establish the forms, message and audit rows, help fallback, and role mask. The EVE.js 261130.2 reference
+`petitionerService.js` SHA-256 prefix is `fe73c6c73901`. [Pinned MachoNet sources](../client-routes/README.md) ·
+[CCP support options](https://support.eveonline.com/hc/en-us/articles/360011834800-Contacting-Support)
+
+World version **285** stores tickets, replies, ratings, and staff logs in the resident checkpoint. The host enforces
+the pinned two-petition daily allowance per account, reuses identical open submissions, and protects internal staff
+comments. Active owner sessions receive native assignment, reply, and close notices after commit. Unread replies are
+available after reconnect. The form stores the submitted subject, description, and admitted character property.
+Automatically attached chat and combat logs are discarded. Zendesk links remain on the external-service backlog.
+
+The pinned scan now finds **1,047 of 1,364** ordinary candidates (**76.8%**), up **52** from `860c7e58`. The additions
+cover 30 petition calls, 10 player-report calls, nine client-diagnostic calls, and activity, kill-mark and global
+configuration reads. It reports **301** unmatched pairs, **16** compatibility-only pairs, and **30** unresolved
+selectors. [Player reports](social.md#native-player-abuse-reports) · [Native client diagnostics](#native-client-diagnostics) ·
+[Ship kill marks](combat.md#ship-kill-marks)
+
+### Automated validation
+
+The solution built in **31.41 seconds** with zero warnings or errors. The exact petition lifecycle passed in
+**14.93 seconds**. The final 29-case selection passed in **24.28 seconds**, including the extended native form,
+escalation and privacy checks. `tools/Test-Feature.ps1` used `FullyQualifiedName~` with the following selectors.
+
+| Area | Selectors |
+| --- | --- |
+| Local support and abuse reports | `PetitionServiceTests`, `NativeReportsAuthenticateRateLimitAndExpireAcrossCheckpoints`, `PlayerReportContentRequiresAdministratorAuthenticationAndIsNotCached` |
+| Wire types, connection state and login | `ClientDiagnosticsTests.Native`, `TypedCallResultTests`, `ClientActivityTests`, `MachoNetReadTests`, `PilotLoginTests`, `DeveloperAccountTests` |
+| Ship losses and migration | `ShipKillMarkTests`, `Version230UpgradeLoadsAllThreeNewResidentTablesAndRetainsThePilot` |
+
+The pinned scan took **105.21 seconds** and decoded 12,789 modules without failures. All pinned call sites matched.
+The route registry and unresolved selector list matched byte for byte. The Python route audit passed **21** cases,
+catalog setup and formatting policy each passed **9**, and catalog runtime policy passed. `tools/Format.ps1 -Check`
+passed in **72.73 seconds** in a clean source snapshot. The broader diagnostics selection reproduced an existing flight
+notification ordering failure on the previous milestone's binaries.
 
 ### Live acceptance
 

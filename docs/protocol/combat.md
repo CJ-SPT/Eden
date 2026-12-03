@@ -147,6 +147,20 @@ remove the new column to represent schema 99 accurately. After correction, the e
 penalty checkpoint and lowsec sentry regressions passed 3 of 3 in 16.09 seconds. The integrated solution built
 without warnings in 17.96 seconds. Both Python policy suites and formatting and line-width checks passed.
 
+## Ship kill marks
+
+The final-blow hull earns one mark when it destroys another corporation's piloted capsuleer ship. Capsules, shuttles,
+and corvettes are excluded. The assembled hull retains up to **999** marks through owner transfers and checkpoints.
+Destruction and repackaging remove its mark row, including repackaging that retains the item ID for later assembly.
+Schema **285** stores the marks associated with each assembled hull. The ship-loss owner commits the award with the loss
+and combat report, so a failed or repeated loss does not award a second mark. Old worlds begin with no inferred marks.
+
+Build **3662168** `menusvc.pyj` (`403dc5ee4f22`) calls `shipKillCounter.GetItemKillCountPlayer(itemID)` in
+`GetGMTypeMenu` at offsets 1371–1392. Eden exposes the count to the low-GM diagnostic as a cached integer scoped to
+`charid`. EVE.js **261130.2** `services/ship/shipKillCounterService.js` (`b8542dab25ab`) corroborates the cache scope.
+[CCP killmark rules](https://support.eveonline.com/hc/en-us/articles/206403789-Killmarks) ·
+[EVE University killmarks](https://wiki.eveuniversity.org/Killmarks)
+
 ## Bounty and activity SP ticks
 
 The first bounty share or whole activity SP award opens a pilot's payout window. The default is

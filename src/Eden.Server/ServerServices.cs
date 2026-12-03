@@ -54,7 +54,12 @@ internal static class ServerServices
         IServiceCollection services = new ServiceCollection();
         services.AddSingleton(database);
         services.AddSingleton(_ => CatalogProvider.Open(database.CatalogPath));
-        services.AddSingleton(new SessionDiagnostics(ServerLog.Console.Information, ServerLog.Console.Warning, ServerLog.Console.Trace));
+        services.AddSingleton(
+            new SessionDiagnostics(ServerLog.Console.Information, ServerLog.Console.Warning, ServerLog.Console.Trace)
+            {
+                Debug = ServerLog.Console.Debug,
+            }
+        );
         if (liveWorld)
         {
             services.AddSingleton<LiveWorld>(provider =>

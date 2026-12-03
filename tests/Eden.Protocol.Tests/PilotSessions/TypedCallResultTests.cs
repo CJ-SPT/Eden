@@ -188,7 +188,6 @@ public sealed class TypedCallResultTests
                 )
             ),
             (new SeasonalCampaignState(), new object?[] { null, null, null, 0 }),
-            (new AlertCountReply(), new object?[] { 1, 0 }),
             (new LocalSystemState(30000142), new object?[] { 30000142, null }),
             (new DynamicBountyState(), new object?[] { 1d, false }),
             (new JumpTimerState(), new object?[] { null, null, null }),

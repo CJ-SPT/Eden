@@ -1227,6 +1227,7 @@ internal sealed partial class ResidentEconomy
             )
         );
         RegisterCombatReports();
+        RegisterShipKillMarks();
         Register(
             new EconomyTable<Ship, EconomyShip>(
                 "WorldShip",

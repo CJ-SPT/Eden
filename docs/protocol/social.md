@@ -109,6 +109,43 @@ commands and connections on warmed sends, failed projection, and reopening the s
 
 **Optional maintainer checks.** Compare messages recovered by the client's idle-channel check with a second pilot's chat log.
 
+## Native player abuse reports
+
+Selected pilots can send eight `ingamereport` categories and the `userSvc.ReportBot` and `ReportISKSpammer`
+calls to Eden's moderation inbox. Eden derives the reporter's pilot and account from the authenticated session
+and checks the reported pilot in the resident world. Filing a report queues it for staff review. Chat excerpts,
+channel labels and client timestamps are submitted evidence. Eden stores its own submission timestamp separately.
+
+Build **3662168** `zhReport/reportSvc.pyj` (`f1f9ec3e93b9`) sends `(targetPilotID, comments)` for seven categories.
+The inappropriate-language route sends `(targetPilotID, comments, chatTime, chatChannel, chatContent)` at offsets
+229–253. `infoContentBase.pyj` (`d45ff1b7a877`) sends one target to `ReportBot` at offsets 98–104.
+`chat_service.pyj` (`43c3469ab626`) sends the target, a channel ID and up to ten chat lines newest first to
+`ReportISKSpammer`. The older `devFunctions.pyj` caller (`ae9a6b08dd81`) can send the channel display name.
+The original archive SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+EVE.js **261130.2** `ingamereportService.js` (`8653378ce423`) and `userService.js` (`1c50c49552e9`)
+corroborate the successful None and boolean replies.
+[CCP reporting policy](https://support.eveonline.com/hc/en-us/articles/203209732-Harassment-and-offensive-behavior) ·
+[EVE University chat guidance](https://wiki.eveuniversity.org/Public_channel_policies)
+
+Reports checkpoint with the world. The inbox accepts five new reports per account per rolling ten minutes and
+holds up to 1,000 reports. Repeating the same report within that window acknowledges the existing report.
+Comments are limited to 2,048 characters and each evidence excerpt retains up to 8,192 characters of recent chat.
+Reports expire after 30 days. The running host prunes expired rows at startup and hourly, and an accepted new report
+also prunes them. Character biomass preserves the numeric identities in reports until the same retention deadline.
+
+`GET /api/admin/player-reports` returns up to 50 newest reports to an authenticated Eden administrator and marks the
+response `Cache-Control: no-store`. Pass the reply's `before` as the query cursor for an older page. The moderation
+inbox handles records internally and the native calls return acknowledgement only.
+
+**Automated validation.** The exact filters `PlayerAbuseReportTests.NativeReportsAuthenticateRateLimitAndExpireAcrossCheckpoints`
+and `AdministrationTests.PlayerReportContentRequiresAdministratorAuthenticationAndIsNotCached` passed in **25 seconds**
+after a **53.73-second** isolated build with zero warnings or errors. They exercise all ten call shapes, identity
+checks, duplicate submission, rate limits across reopen, evidence truncation, retention and administrator access.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.
+
 ## Chat certificate required for launch, December 1, 2026
 
 Build 3662168 `xmpp/xmppConnection.pyj` lines 67 and 533 open TCP port 5222 and use direct TLS with the

@@ -411,6 +411,9 @@ internal static class Program
             var launcherMaintenance = services.GetRequiredService<LauncherMaintenance>();
             lifetime.OnStop(nameof(LauncherMaintenance), launcherMaintenance.DisposeAsync);
             launcherMaintenance.Start();
+            var playerReportMaintenance = services.GetRequiredService<PlayerReportMaintenance>();
+            lifetime.OnStop(nameof(PlayerReportMaintenance), playerReportMaintenance.Dispose);
+            playerReportMaintenance.Start();
             var marketMaintenance = services.GetRequiredService<MarketMaintenance>();
             lifetime.OnStop(nameof(MarketMaintenance), marketMaintenance.DisposeAsync);
             marketMaintenance.Start();

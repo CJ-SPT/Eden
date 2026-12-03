@@ -241,6 +241,8 @@ public sealed partial class WorldDbContext(string path) : DbContext
         PersonalSettingsSchema.Configure(model);
         Eden.World.Chat.PlayerChatRoomSchema.Configure(model);
         Eden.World.Chat.ChatModerationSchema.Configure(model);
+        Eden.World.Chat.PlayerAbuseReportSchema.Configure(model);
+        Eden.World.Support.PetitionSchema.Configure(model);
         Eden.World.Chat.ChatHistorySchema.Configure(model);
         PersonalSkillPlanSchema.Configure(model);
         ExpertSystemSchema.Configure(model);
@@ -268,6 +270,7 @@ public sealed partial class WorldDbContext(string path) : DbContext
         model.Entity<SavedSecurityTransaction>().HasIndex(s => new { s.PilotId, s.Id });
         model.Entity<SavedShipDirt>().ToTable("WorldShipDirt").HasKey(s => s.ShipId);
         model.Entity<SavedShipDirt>().HasOne<Ship>().WithMany().HasForeignKey(s => s.ShipId);
+        ShipKillMarksSchema.Configure(model);
         model.Entity<SavedContract>().ToTable("WorldContract").HasKey(c => c.Id);
         model.Entity<SavedContract>().Property(c => c.Type).HasDefaultValue(Eden.Gameplay.Contracts.ContractType.ItemExchange);
         model.Entity<SavedContract>().HasIndex(c => c.PackageId).IsUnique();

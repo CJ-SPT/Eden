@@ -316,6 +316,10 @@ internal sealed partial class EconomyTransaction
                 RemoveRange(Set<Eden.Data.World.Combat.SavedLanceDisruption>().Where(row => row.ShipId == removed.Id));
                 RemoveRange(Filter<Eden.Data.World.Flight.SavedJumpPortal>(row => row.ShipId == removed.Id));
                 RemoveRange(Filter<Eden.Data.World.Characters.SavedShipDirt>(child => child.ShipId == removed.Id));
+                if (Set<Eden.Data.World.Combat.SavedShipKillMarks>().Find(removed.Id) is { } marks)
+                {
+                    Remove(marks);
+                }
                 RemoveRange(Filter<Eden.Data.World.Information.SavedInformationCycle>(cycle => cycle.ShipId == removed.Id));
                 Eden.World.Fleets.CommandBurstStore.Clear(this, removed.Id);
                 if (Set<Eden.Data.World.Characters.Pilot>().Any(child => child.ActiveShipId == removed.Id && child.Id == removed.OwnerId))

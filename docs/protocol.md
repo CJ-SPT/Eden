@@ -553,8 +553,10 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Compatibility and route audits
 
+- [Native client diagnostics](protocol/compatibility.md#native-client-diagnostics)
 - [Cluster, character and station route ownership](protocol/compatibility.md#cluster-character-and-station-route-ownership)
 - [Additional hosted MachoNet routes](protocol/compatibility.md#additional-hosted-machonet-routes)
+- [Hosted petitions, player reports and client diagnostics](protocol/compatibility.md#hosted-petitions-player-reports-and-client-diagnostics)
 - [Legacy directory, sovereignty and account reads](protocol/compatibility.md#legacy-directory-sovereignty-and-account-reads)
 - [Fleet, facility and QA state reads](protocol/compatibility.md#fleet-facility-and-qa-state-reads)
 - [Routes backed by existing Eden operations](protocol/compatibility.md#routes-backed-by-existing-eden-operations)

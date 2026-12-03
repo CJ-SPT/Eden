@@ -44,6 +44,7 @@ internal sealed class PilotCallContext(
     internal long SessionId { get; } = sessionId;
     internal long? StartedTimestamp { get; init; }
     internal string LanguageId { get; set; } = SessionLanguage.DefaultId;
+    internal bool ReportedRequestedDisconnect { get; set; }
     public long Roles { get; init; } = (long)PilotRole.Player;
     public AccountProfile Account { get; } = account;
     public IReadOnlyList<DockedPilot> Roster { get; set; } = roster;
@@ -84,6 +85,7 @@ internal sealed class PilotCallContext(
     }
 
     public DockedPilot? DestroyedShip { get; private set; }
+    internal ClientActivityObservation? ClientActivity { get; set; }
     public FlightSession Flight => ActiveFlight ?? throw new InvalidOperationException("Select a pilot before entering flight.");
 
     public void Select(DockedPilot pilot)
@@ -94,6 +96,7 @@ internal sealed class PilotCallContext(
         ObserveExpertSystems(null);
         PendingResculptGender = null;
         DestroyedShip = null;
+        ClientActivity = null;
         ActiveFlight = startFlight(pilot);
     }
 
@@ -151,6 +154,7 @@ internal sealed class PilotCallContext(
         PendingResculptGender = null;
         SafeLogoff = null;
         DestroyedShip = null;
+        ClientActivity = null;
         NextSkillCompletion = null;
         _combatProbeContacts = null;
         ReportedSkillTypes.Clear();

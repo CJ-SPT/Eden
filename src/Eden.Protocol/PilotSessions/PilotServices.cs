@@ -69,7 +69,7 @@ internal sealed class PilotServices(
             using var operation = operations?.Begin();
             return new(accountId, pilots.ReadAccount(accountId), pilots.ListPilots(accountId), flights.Create, clientId, signedSettings)
             {
-                Roles = identity.ReadRoles(accountId),
+                Roles = PilotRoleWire.Advertise(identity.ReadRoles(accountId)),
                 StartedTimestamp = sessionStartedAt,
                 LanguageId = languageId,
             };

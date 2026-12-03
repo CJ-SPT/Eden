@@ -13,3 +13,12 @@ public enum PilotRole : long
     Player = 1L << 61,
     Developer = Player | WorldMod | Programmer | QualityAssurance | GameMasterHigh | GameMasterLow,
 }
+
+internal static class PilotRoleWire
+{
+    // Build 3662168 petition.py gates the staff tabs on ROLE_PETITIONEE.
+    private const long Petitionee = 1L << 8;
+
+    internal static long Advertise(long stored) =>
+        (stored & (long)(PilotRole.GameMasterLow | PilotRole.GameMasterHigh)) == 0 ? stored : stored | Petitionee;
+}

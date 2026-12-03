@@ -37,11 +37,6 @@ internal sealed record SeasonalCampaignState() : BlueModel
     public override object ToBlue() => new object?[] { null, null, null, 0 };
 }
 
-internal sealed record AlertCountReply() : BlueModel
-{
-    public override object ToBlue() => new object?[] { 1, 0 };
-}
-
 internal sealed record PilotLoadSlotReply(BlueObjectReference Reference) : BlueModel
 {
     public override object ToBlue() => new object?[] { Reference, new Dictionary<string, object?>() };

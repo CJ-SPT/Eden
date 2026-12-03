@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.Characters;
+using Eden.Gameplay.Chat;
 using Eden.Gameplay.Configuration;
 using Eden.Infrastructure.Diagnostics;
 using Eden.Server.Administration.Components;
@@ -116,6 +117,7 @@ internal static class AdministrationHost
             builder.Services.AddHostedService(provider => provider.GetRequiredService<OptionalDataImports>());
             builder.Services.AddSingleton(worldServices.GetRequiredService<CatalogProvider>());
             builder.Services.AddSingleton(worldServices.GetRequiredService<IServerKillboard>());
+            builder.Services.AddSingleton(worldServices.GetRequiredService<IPlayerAbuseReportInbox>());
             builder.Services.AddSingleton(provider => new CatalogBrowser(provider.GetRequiredService<CatalogProvider>()));
             builder.Services.AddScoped<AdministrationOperations>();
             builder.Services.AddSingleton(worldServices.GetRequiredService<Eden.World.Modding.ModStore>());
@@ -366,6 +368,14 @@ internal static class AdministrationHost
     private static void MapWorldEndpoints(RouteGroupBuilder api)
     {
         api.MapGet("/performance", (ClaimsPrincipal user, AdministrationOperations operations) => operations.Performance(user));
+        api.MapGet(
+            "/player-reports",
+            (HttpContext context, long? before, IPlayerAbuseReportInbox reports) =>
+            {
+                context.Response.Headers.CacheControl = "no-store";
+                return before is <= 0 ? Results.BadRequest() : Results.Ok(reports.Read(before));
+            }
+        );
         api.MapPost(
             "/optional-data/{dataset}",
             async (string dataset, ClaimsPrincipal user, AdministrationOperations operations) =>

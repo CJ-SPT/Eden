@@ -33,10 +33,6 @@ internal sealed class AccountCompatibilityHandler(
         return (service, method) switch
         {
             ("machoNet", "GetServiceInfo") => BlueEmpty.Dictionary,
-            // Build 3662168 ClientStatsSvc.OnProcessExit also sends this before pilot selection.
-            // It records exit intent; the transport closing owns disconnect cleanup.
-            ("eventLog", "LogPlayerRequestedDisconnect") when arguments is object?[] { Length: 0 } && keywords is null or { Count: 0 } =>
-                PilotCallResult.None,
             ("config", "GetMultiOwnersEx") => OwnerRows(arguments),
             // Native location priming also runs while the character selector is loading.
             // Dynamic names remain restricted to this account's roster until pilot selection.
@@ -48,7 +44,6 @@ internal sealed class AccountCompatibilityHandler(
             ("air_npe", "is_air_npe_enabled") => false,
             ("map", "GetSecurityModifiedSystems") => new CompatibilityRowset(["solarSystemID", "security", "modifiedSecurity"], []),
             ("seasonalLoginCampaignManager", "get_active_campaign") => new SeasonalCampaignState(),
-            ("alert", "BeanCount") => new AlertCountReply(),
             ("loginCampaignManager", "get_client_campaign_state") => PilotCallResult.None,
             ("multiLoginBlocker", "Login") => true,
             _ => PilotCallResult.Unsupported,

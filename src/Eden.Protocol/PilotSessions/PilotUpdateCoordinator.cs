@@ -26,6 +26,7 @@ using Eden.Protocol.Propulsion;
 using Eden.Protocol.Redemption;
 using Eden.Protocol.Repair;
 using Eden.Protocol.Skills;
+using Eden.Protocol.Support;
 using Eden.Protocol.Targeting;
 using Eden.Protocol.Trading;
 
@@ -113,7 +114,8 @@ internal sealed class PilotUpdateCoordinator(
     Eden.Protocol.Flight.TravelFilamentHandler? filaments = null,
     Eden.Protocol.Exploration.ProvingGroundsHandler? proving = null,
     HypernetMonitor? hypernet = null,
-    Eden.Protocol.Structures.StructureProfileMonitor? structureProfiles = null
+    Eden.Protocol.Structures.StructureProfileMonitor? structureProfiles = null,
+    PetitionMonitor? petitions = null
 )
 {
     public bool IsAccountMonitoring => redemption.IsMonitoring || entitlements?.IsMonitoring == true;
@@ -187,6 +189,7 @@ internal sealed class PilotUpdateCoordinator(
         inbox.Enter(context);
         mailingLists.Enter(context);
         mail.Enter(context);
+        petitions?.Enter(context);
         contracts.Enter(context);
         security.Enter(context);
         freePoints.Enter(context);
@@ -248,6 +251,7 @@ internal sealed class PilotUpdateCoordinator(
         inbox.Reset();
         mailingLists.Reset();
         mail.Reset();
+        petitions?.Reset();
         contracts.Reset();
         security.Reset();
         missionTracker.ResetTracking();
@@ -393,6 +397,7 @@ internal sealed class PilotUpdateCoordinator(
             inbox.Advance(context);
             mailingLists.Advance(context);
             mail.Advance(context);
+            petitions?.Advance(context);
             contracts.Advance(context);
             security.Advance(context);
             freePoints.Advance(context);
