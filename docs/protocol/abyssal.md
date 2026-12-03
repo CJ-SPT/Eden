@@ -40,6 +40,54 @@ run deadline, actual room spawn identities and positions, and seeded planning ac
 
 **Optional maintainer checks.** None.
 
+## Hosted QA Void Space
+
+`EDEN_QA_VOID_SPACE=1` allows a selected QA pilot to activate the mounted QA Void Filament `62448` from the active ship's
+cargo. Eden validates the player's ship against the mounted type list `27` and checks that the ship can travel. For eligible
+QA sessions, the cargo reply reports this one type in the active Void filament group `4743` so the stock inventory menu
+and confirmation window accept it. The identity remains `62448`, which retains its stock label and type data. The mounted
+retail filaments are in their expired group and have separate encounter requirements.
+Hosts can deliver the QA key as a commodity through [local administrator redemption](../development-client.md#issuing-account-redeem-rewards).
+
+`VoidSpacePlayerJump(itemID, typeID)` consumes one filament and moves the selected ship into a reserved Void system. If the
+stack has more units, Eden returns the remainder to the same cargo bay with its own inventory identity. Retrying the
+original item ID while the run is active resumes the existing run without charging again. `ClientIsReady()` replays the
+current run and original expiry after a reconnect.
+
+The original Eden QA pocket contains one fixed navigation target and an Origin Conduit. Destroy the target and approach
+within 2.5 km of the conduit to use `VoidSpaceEndGateActivation(gateID)`. The target yields no payout. The same resident
+transaction retires the target and restores the ship to the recorded departure point. The QA deadline is 30 minutes.
+Expiry returns the ship and retires the pocket even while the pilot is offline. The run, deadline and departure position
+survive a checkpoint and reopen.
+
+Build `3662168` supplies the admission row and the Void system range `34000000–34999999`. In `menucheckers/itemCheckers.pyj`
+and `voidspace/client/client_validator.pyj`, both the stock inventory menu and the activation validator use the inventory
+row's `groupID`. `voidspace/client/void_space_service.pyj` reads the entry and relog dictionaries and absolute deadline.
+`movementFunctions.pyj` invokes the return method for Origin Conduit type `80944`. EVE.js `261130.2`
+`voidSpaceMgrService.js` and `voidReplayRuntime.js` corroborate the three routes and the entry, relog and completion notices.
+Eden uses the stock wire shape with its own QA admission and return policy. [EVE University Abyssal Battlefield](https://wiki.eveuniversity.org/Abyssal_Battlefield)
+
+**Automated validation**
+
+`VoidSpaceTests.QaFilamentUsesNativeInventoryAndReturnsItsShipOnceAcrossCheckpointAndDeadline` passed with a 26.44-second build
+and a 20.63-second test invocation. It tests the role and key restrictions, the native cargo and replacement rows, one charge
+under retry, reconnect, the combat objective and conduit, and an expired reconnect at the exact saved deadline.
+
+The same test and the immediate dependency filters below passed all 15 cases with a 17.50-second build and an 18.40-second
+test invocation. The pinned audit passed 21 cases, catalog setup passed nine, and CSharpier and the line-width check passed.
+
+- `AbyssalTests.NativeDeploymentAndReadyPublishRoomAndAbsoluteDeadlineWithoutWarmSql`
+- `AbyssalTests.ThreeRoomsRequireKillsAndReturnWithCheckpointedRewards`
+- `InventoryStackMergeTests.NativeMultiMergeRetainsChosenTargetAndPublishesPersistentQuantities`
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+None.
+
 ## Seeded rooms, acquisition and Proving Grounds
 
 Build 3662168 supports all 35 Abyssal filaments, tiers 0–6 and the cruiser, frigate and destroyer admission paths.

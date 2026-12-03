@@ -3,11 +3,13 @@ using Eden.Gameplay.Contracts;
 using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Structures;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Ammunition;
 using Eden.Protocol.Corporations;
+using Eden.Protocol.Exploration;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 
@@ -30,7 +32,8 @@ internal sealed class InventoryHandler(
     Eden.Gameplay.Structures.IPilotStructures structures,
     IPilotShipSharing? sharing = null,
     IPilotShipMaintenance? maintenance = null,
-    IPilotAssetSafety? safety = null
+    IPilotAssetSafety? safety = null,
+    IVoidSpace? voidSpace = null
 ) : IPilotCallHandler, ISelectedPilotCallHandler
 {
     internal const string ShipInventoryPrefix = "@ship:";
@@ -58,7 +61,7 @@ internal sealed class InventoryHandler(
     internal static long? ListFlag(object?[] args, Dictionary<string, object?>? keywords) =>
         (args.Length == 0 ? keywords?.GetValueOrDefault("flag") : args[0]) as long?;
 
-    private BlueList<InventoryRow> List(DockedPilot pilot, string service, long? flag)
+    private BlueList<InventoryRow> List(DockedPilot pilot, string service, long? flag, bool showQaFilament = false)
     {
         List<InventoryRow> result = [];
         if (service == "@hangar" && pilot.Position is not null)
@@ -82,10 +85,13 @@ internal sealed class InventoryHandler(
             ShipItems(pilot, location, flag is null or (long)InventoryFlag.ShipMaintenanceBay)
                 .Where(i => flag is null || i.FlagId == flag)
                 .Where(i => service != "@hangar" || safety is null || i.FlagId != (int)InventoryFlag.AssetSafety)
-                .Select(Item)
+                .Select(item => CargoRow(item, pilot, showQaFilament))
         );
         return new(result);
     }
+
+    private static InventoryRow CargoRow(InventoryItem item, DockedPilot pilot, bool showQaFilament) =>
+        Item(InventoryWire.PresentQaVoidFilament(item, pilot, showQaFilament));
 
     private IEnumerable<InventoryItem> ShipItems(DockedPilot pilot, long location, bool includeMaintenance)
     {
@@ -382,7 +388,7 @@ internal sealed class InventoryHandler(
                 .ToArray();
             foreach (var change in stacks.Merge(context.Pilot.PilotId, source, destination, operations))
             {
-                InventoryChangesWire.NotifyItemChange(context, change);
+                InventoryChangesWire.NotifyItemChange(context, change, qaVoidCargo: VoidSpaceHandler.CanEnter(context, voidSpace));
             }
             return PilotCallResult.None;
         }
@@ -503,7 +509,7 @@ internal sealed class InventoryHandler(
                     : throw new InvalidDataException("Invalid inventory flag.");
                 foreach (var change in stacks.StackAll(pilot.PilotId, service == "@hangar" ? pilot.DockedLocationId : container, flag))
                 {
-                    InventoryChangesWire.NotifyItemChange(context, change);
+                    InventoryChangesWire.NotifyItemChange(context, change, qaVoidCargo: VoidSpaceHandler.CanEnter(context, voidSpace));
                 }
                 return PilotCallResult.None;
             }
@@ -551,7 +557,7 @@ internal sealed class InventoryHandler(
             }
             if (method == "List")
             {
-                return List(pilot, service, args.FirstOrDefault() as long?);
+                return List(pilot, service, args.FirstOrDefault() as long?, VoidSpaceHandler.CanEnter(context, voidSpace));
             }
             // Build 3662168's empty launch tube menu lists the bound ship's fighter bay.
             if (method == "ListFighterBay")
@@ -567,10 +573,11 @@ internal sealed class InventoryHandler(
                 && flags.All(f => f is long)
             )
             {
+                bool showQaFilament = VoidSpaceHandler.CanEnter(context, voidSpace);
                 return new BlueList<InventoryRow>(
                     ShipItems(pilot, container, flags.Contains((long)InventoryFlag.ShipMaintenanceBay))
                         .Where(i => flags.Contains((long)i.FlagId))
-                        .Select(Item)
+                        .Select(item => CargoRow(item, pilot, showQaFilament))
                         .ToArray()
                 );
             }
@@ -655,7 +662,7 @@ internal sealed class InventoryHandler(
             ("@hangar", "List") when pilot.InStructure && ListFlag(args, keywords) == CorporationStorageRules.CapsuleerDeliveriesFlag =>
                 ListCapsuleerDeliveries(pilot.PilotId),
             ("@hangar", "List") => List(pilot, service, ListFlag(args, keywords)),
-            ("@ship", "List") => List(pilot, service, args.FirstOrDefault() as long?),
+            ("@ship", "List") => List(pilot, service, args.FirstOrDefault() as long?, VoidSpaceHandler.CanEnter(context, voidSpace)),
             ("@ship", "GetAvailableTurretSlots") => AvailableTurrets(pilot, pilot.ShipId, args, keywords),
             ("@pilot", "List") => BlueEmpty.List,
             ("@hangar" or "@ship", "Add" or "MultiAdd") => MoveFromWire(context, service, method, args, keywords),

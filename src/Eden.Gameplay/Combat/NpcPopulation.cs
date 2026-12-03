@@ -38,6 +38,7 @@ public enum NpcAnchorKind
     IncursionCamp,
     CloneSoldierBelt,
     ResourceWars,
+    VoidSpace,
 }
 
 public static class NpcPopulationRules

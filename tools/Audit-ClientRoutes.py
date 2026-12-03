@@ -66,7 +66,7 @@ INDIRECT_DISPATCH = {
     "Docking/ShipRigHandler.cs": ("@inventory", {"DestroyFitting"}),
     "Fittings/ApplyFittingHandler.cs": ("@inventory", {"FitFitting", "StripFitting"}),
     "Fleets/CooperativeFleetHandler.Adverts.cs": ("fleetProxy", None),
-    "PilotSessions/CharacterSelectionHandler.cs": ("populationCap", {"GetCharacterLoadSlot"}),
+    "PilotSessions/PopulationCapHandler.cs": ("populationCap", {"GetCharacterLoadSlot", "MoveCharacterToNewSystem"}),
     "Planetary/PlanetaryInventoryHandler.cs": ("@inventory", {"ImportExportWithPlanet"}),
     "Reprocessing/ReprocessingHandler.cs": ("@inventory", {"Reprocess"}),
     "Structures/AssetSafetyHandler.cs": ("@inventory", {"GetPriceForItems"}),

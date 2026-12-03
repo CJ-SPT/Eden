@@ -59,7 +59,9 @@ internal static class ServerServices
         LocalizationTextOptions? localizationText = null,
         ResourceWarsOptions? resourceWars = null,
         Eden.Gameplay.Structures.StarbaseOptions? starbases = null,
-        EncodedFragmentOptions? encodedFragments = null
+        EncodedFragmentOptions? encodedFragments = null,
+        Eden.Gameplay.Characters.PopulationRelocationOptions? populationRelocation = null,
+        Eden.Gameplay.Exploration.VoidSpaceOptions? voidSpace = null
     )
     {
         if (loadConfiguration)
@@ -77,6 +79,9 @@ internal static class ServerServices
         );
         services.AddSingleton(dailyLogin ?? DailyLoginSchedule.Read(Environment.GetEnvironmentVariable("EDEN_DAILY_LOGIN_CAMPAIGN_START")));
         services.AddSingleton(warpath ?? WarpathSchedule.Read(Environment.GetEnvironmentVariable("EDEN_WARPATH_START")));
+        services.AddSingleton(
+            voidSpace ?? new Eden.Gameplay.Exploration.VoidSpaceOptions(Environment.GetEnvironmentVariable("EDEN_QA_VOID_SPACE") == "1")
+        );
         services.AddSingleton(
             liveWorld
                 ? tournament ?? TournamentHostOptions.Load(Environment.GetEnvironmentVariable("EDEN_TOURNAMENT_CONFIG"))
@@ -111,6 +116,16 @@ internal static class ServerServices
         var legacyTowers =
             starbases ?? new Eden.Gameplay.Structures.StarbaseOptions(Environment.GetEnvironmentVariable("EDEN_LEGACY_STARBASES") == "1");
         services.AddSingleton(legacyTowers with { Enabled = liveWorld && legacyTowers.Enabled });
+        services.AddSingleton(
+            liveWorld
+                ? (
+                    populationRelocation
+                    ?? Eden.Gameplay.Characters.PopulationRelocationOptions.Read(
+                        Environment.GetEnvironmentVariable("EDEN_LOGIN_POPULATION_RELOCATION")
+                    )
+                ).Validate()
+                : Eden.Gameplay.Characters.PopulationRelocationOptions.Disabled
+        );
         services.AddSingleton(
             new SessionDiagnostics(ServerLog.Console.Information, ServerLog.Console.Warning, ServerLog.Console.Trace)
             {
@@ -155,6 +170,9 @@ internal static class ServerServices
         services.AddSingleton(launcher.HudDiagnostics());
         services.AddSingleton<ClientHudDiagnostics>();
         services.AddSingleton<IClientHudDiagnosticsReport>(provider => provider.GetRequiredService<ClientHudDiagnostics>());
+        services.AddSingleton(launcher.InformationDiagnostics());
+        services.AddSingleton<ClientInformationDiagnostics>();
+        services.AddSingleton<IClientInformationDiagnosticsReport>(provider => provider.GetRequiredService<ClientInformationDiagnostics>());
         services.AddSingleton(new Eden.Protocol.Exploration.DiscoverySampleOrigin(launcher.ApiOrigin));
         services.AddSingleton(
             liveWorld

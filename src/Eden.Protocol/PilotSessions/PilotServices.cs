@@ -46,7 +46,8 @@ internal sealed class PilotServices(
     Eden.Gameplay.Structures.IStructureContacts? structures = null,
     Eden.Gameplay.Structures.StarbaseOptions? starbases = null,
     TournamentHostOptions? tournament = null,
-    MissionDialogStyleSession? missionDialogStyle = null
+    MissionDialogStyleSession? missionDialogStyle = null,
+    Eden.Protocol.Exploration.VoidSpaceHandler? voidSpace = null
 ) : IPilotSession
 {
     public async Task RunAsync(
@@ -119,7 +120,8 @@ internal sealed class PilotServices(
             safeLogoff: safeLogoff,
             pilots: pilots,
             selfDestruct: selfDestruct,
-            proving: proving
+            proving: proving,
+            voidSpace: voidSpace
         );
         long? CountdownDeadline() => context.SafeLogoff?.Deadline ?? context.ActiveFlight?.SelfDestructTime;
 

@@ -15,6 +15,7 @@ public enum PilotRole : long
     GameMasterHigh = 1L << 53,
     GameMasterLow = 1L << 54,
     Content = 1L << 55,
+    Administrator = 1L << 56,
     Player = 1L << 61,
     Developer = Player | WorldMod | Programmer | QualityAssurance | GameMasterHigh | GameMasterLow,
 }

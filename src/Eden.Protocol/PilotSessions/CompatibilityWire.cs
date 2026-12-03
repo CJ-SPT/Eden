@@ -31,8 +31,3 @@ internal sealed record CorporationTickerTable(IReadOnlyList<CorporationTickerRow
             new BlueList<CorporationTickerRow>(Corporations),
         };
 }
-
-internal sealed record PilotLoadSlotReply(BlueObjectReference Reference) : BlueModel
-{
-    public override object ToBlue() => new object?[] { Reference, new Dictionary<string, object?>() };
-}

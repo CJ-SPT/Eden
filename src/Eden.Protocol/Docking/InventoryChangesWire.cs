@@ -18,8 +18,21 @@ internal static class InventoryChangesWire
         }
     }
 
-    internal static void NotifyItemChange(PilotCallContext context, InventoryChange change, bool beforeFlight = false)
+    internal static void NotifyItemChange(
+        PilotCallContext context,
+        InventoryChange change,
+        bool beforeFlight = false,
+        bool qaVoidCargo = false
+    )
     {
+        if (qaVoidCargo)
+        {
+            var pilot = context.Pilot;
+            change = new(
+                InventoryWire.PresentQaVoidFilament(change.Item, pilot, enabled: true),
+                change.Previous is null ? null : InventoryWire.PresentQaVoidFilament(change.Previous, pilot, enabled: true)
+            );
+        }
         // OnItemChange keys index the inventory DBRow; values describe the old row.
         // Build 3662168 removes exhausted stacks through a junk-location change.
         // Keep the detached stack's last quantity: the UI reconstructs the old

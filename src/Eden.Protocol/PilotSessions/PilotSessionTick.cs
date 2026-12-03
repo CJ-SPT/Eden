@@ -33,7 +33,8 @@ internal sealed class PilotSessionTick(
     IPilotLookup? pilots = null,
     ShipSelfDestructHandler? selfDestruct = null,
     TravelFilamentHandler? filaments = null,
-    Eden.Protocol.Exploration.ProvingGroundsHandler? proving = null
+    Eden.Protocol.Exploration.ProvingGroundsHandler? proving = null,
+    Eden.Protocol.Exploration.VoidSpaceHandler? voidSpace = null
 )
 {
     public async Task AdvanceAsync(
@@ -70,7 +71,7 @@ internal sealed class PilotSessionTick(
         var flight = context.Flight;
         var previousControl = context.ControlledStructureId;
         var beforeConduit = flight.Pilot;
-        bool arrived = updates.AdoptConduit(context);
+        bool arrived = updates.AdoptConduit(context) || voidSpace?.AdoptReturn(context) == true;
         using var arrivalContext = arrived ? context.Flight.UseSystem() : null;
         if (arrived)
         {

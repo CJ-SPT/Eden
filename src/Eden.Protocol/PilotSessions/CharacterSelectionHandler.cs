@@ -105,21 +105,9 @@ internal sealed class CharacterSelectionHandler(
                 ? entitlements.Read(context.AccountId).OmegaLapsed
                 : new PilotCallResult.Failure("Omega downgrade status does not accept arguments."),
             ("charUnboundMgr", "GetCharacterLockType") => PilotCallResult.None,
-            ("populationCap", "MachoResolveObject") => PilotLogin.NodeId,
-            ("populationCap", "MachoBindObject") when context.Roster.Any(p => IsPilotLoadSlot(arguments, p.PilotId)) =>
-                new PilotLoadSlotReply(new BlueObjectReference($"N={PilotLogin.NodeId}:1", 1)),
             _ => PilotCallResult.Unsupported,
         };
     }
-
-    private static bool IsPilotLoadSlot(object? value, long pilotId) =>
-        value is object?[] { Length: 2 } args
-        && args[0] is object?[] { Length: 2 } bind
-        && Equals(bind[0], pilotId)
-        && args[1] is object?[] { Length: > 1 } call
-        && BlueMarshal.Text(call[0]) == "GetCharacterLoadSlot"
-        && call[1] is object?[] { Length: 1 } ids
-        && Equals(ids[0], pilotId);
 
     private PilotCallResult DeleteCharacter(
         PilotCallContext context,

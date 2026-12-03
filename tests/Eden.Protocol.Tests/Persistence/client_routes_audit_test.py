@@ -211,7 +211,10 @@ class ClientRoutesAuditTests(unittest.TestCase):
         for service, method, owner in (
             ("@inventory", "FitFitting", "Fittings/ApplyFittingHandler.cs"),
             ("fleetProxy", "GetMyFleetFinderAdvert", "Fleets/CooperativeFleetHandler.Adverts.cs"),
-            ("populationCap", "GetCharacterLoadSlot", "PilotSessions/CharacterSelectionHandler.cs"),
+            ("populationCap", "GetCharacterLoadSlot", "PilotSessions/PopulationCapHandler.cs"),
+            ("populationCap", "MachoBindObject", "PilotSessions/PopulationCapHandler.cs"),
+            ("populationCap", "MachoResolveObject", "PilotSessions/PopulationCapHandler.cs"),
+            ("populationCap", "MoveCharacterToNewSystem", "PilotSessions/PopulationCapHandler.cs"),
         ):
             with self.subTest(service=service, method=method):
                 self.assertEqual(("handler-candidate", ["src/Eden.Protocol/" + owner]),

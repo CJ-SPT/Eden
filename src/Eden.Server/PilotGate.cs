@@ -8,6 +8,8 @@ internal sealed class PilotGate(LauncherOptions? options = null)
 {
     private readonly HashSet<long> _accounts = [];
 
+    internal int SessionLimit { get; } = (options ?? new()).MaximumActiveSessions;
+
     internal int ActiveSessions
     {
         get
@@ -23,7 +25,7 @@ internal sealed class PilotGate(LauncherOptions? options = null)
     {
         lock (_accounts)
         {
-            return _accounts.Count < (options ?? new()).MaximumActiveSessions && _accounts.Add(accountId);
+            return _accounts.Count < SessionLimit && _accounts.Add(accountId);
         }
     }
 

@@ -22,6 +22,7 @@ public sealed record LauncherOptions
     public int MaximumPendingLogins { get; init; } = 16;
     public int MaximumPendingLoginsPerAddress { get; init; } = 4;
     public long[] ClientHudDiagnosticsAccounts { get; init; } = [];
+    public long[] ClientInformationDiagnosticsAccounts { get; init; } = [];
 
     internal Uri ApiOrigin => new UriBuilder(CertificatePath is null ? "http" : "https", new Uri(GatewayAddress).Host, ApiPort).Uri;
 
@@ -35,6 +36,7 @@ public sealed record LauncherOptions
     public void Validate()
     {
         _ = HudDiagnostics();
+        _ = InformationDiagnostics();
         if (
             MaximumActiveSessions < 1
             || MaximumPendingLogins < 1
@@ -77,4 +79,6 @@ public sealed record LauncherOptions
     }
 
     internal ClientHudDiagnosticsOptions HudDiagnostics() => new(ClientHudDiagnosticsAccounts);
+
+    internal ClientInformationDiagnosticsOptions InformationDiagnostics() => new(ClientInformationDiagnosticsAccounts);
 }

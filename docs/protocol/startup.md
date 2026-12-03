@@ -478,6 +478,51 @@ Selecting the card checks the single-login policy, resolves the population servi
 
 On November 1, 2026, the staged build 3662168 client displayed the account's pilot name, ship, and Jita station. A click on the card sent the selection request, and the C# host accepted character 90000001. A second login to the same running host fetched the same pilot in a fresh session. The character-selection tests cover the roster, valid and invalid selections, and unsupported methods.
 
+### Character selection population relocation
+
+`populationCap.GetCharacterLoadSlot(charID)` can offer nearby destinations to the authenticated owner of an eligible
+ship docked at an NPC station. The configured hub threshold counts connected players who have selected a character,
+including docked pilots. The client presents the alternatives when it receives at least two available systems. Each
+offer lasts two minutes on its connection and keeps the same keys when the eligible pilot asks again with unchanged
+options.
+
+The bound `MoveCharacterToNewSystem(charID, systemID, slotKey)` rechecks the offer, the pilot's active ship and current
+station, current occupancy, and station docking access. It moves that ship to the configured NPC station in one
+resident commit. The ship keeps its contents and the account keeps its hangars and home station. Active PvP timers,
+other selected pilots of the account, pending biomass, and restricted capital hulls block relocation. The chosen
+destination is counted against capacity until the pilot selects or the arrival reservation expires. The normal
+selection flow reads the new location. This opt-in applies at character selection and serves as a relocation offer.
+
+Set `EDEN_LOGIN_POPULATION_RELOCATION` to a JSON object with an origin system, a positive pilot threshold and two or
+more approved NPC station IDs. The stations must be in distinct high-security systems linked to the origin by
+reciprocal gates. For example, these mounted catalog IDs select Jita, Perimeter and New Caldari.
+
+```json
+{"OriginSystemId":30000142,"MaximumPilots":4,"DestinationStationIds":[60000358,60000682]}
+```
+
+Build **3662168** `characterSelection.pyj` (`604398849adf`) passes the chosen system and its issued key, then sends the
+ordinary `SelectCharacterID`. Carbon `moniker.pyj` (`866c8761ce41`) supplies the nested load-slot request and the
+connection-bound follow-up. EVE.js **261130.2** `populationCapService.js` (`ecb86ee0a956`) supplies the system-key
+dictionary shape. CCP documented the original Jita login relocation, and EVE University describes the hub's load.
+[CCP character nodes](https://www.eveonline.com/ru/news/view/fixing-lag-character-nodes) ·
+[EVE University trade hubs](https://wiki.eveuniversity.org/Jita)
+
+**Automated validation.** `NativePopulationCapRelocatesOnlyTheOfferedDockedHullAndKeepsSelectionUsable` passed in
+13.20 seconds after a 14.64-second build. It covers the native moniker and slot dictionary, duplicate reads, expiry,
+connection and account isolation, capacity changes after a quote, PvP timers, move retry, selection, and checkpoint
+reopening with the same hull and cargo. The focused `PopulationRelocationTests`, `PilotLoginTests`, `PilotBindingsTests`,
+`TypedCallResultTests`, and `ConnectionOwnershipTests` run passed 20 cases in 19.56 seconds after a 1.27-second build
+with `RouterReportsKnownClientRoutesWhenNoHandlerAcceptsThem` excluded. A clean **8a3d08e3** baseline reproduced that
+case failing at its Dogma inspection assertion in 30.18 seconds after a 48.92-second build. Both feature builds had
+zero warnings and errors. All 21 route classifier cases passed and recognize the four population methods.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Enable the relocation option with two qualifying neighbors, fill the configured hub
+threshold, and select an eligible docked character. Choose an offered system and check that the same ship and cargo
+appear at the configured station.
+
 ## Docked session and inventory
 
 Build 3662168 accepts a command-16 `SessionChangeNotification` before the successful `SelectCharacterID` reply. Its body is `(sessionID, (0, changedFields), nodesOfInterest)`. Each changed field contains its previous and new values. A docked session sets `stationid`, `stationid2`, `locationid` and `solarsystemid2`. The in-space `solarsystemid` stays unset. An invalid selection returns only the call error.

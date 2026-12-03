@@ -9,6 +9,7 @@ using Eden.Gameplay.Loot;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Ammunition;
 using Eden.Protocol.Corporations;
+using Eden.Protocol.Exploration;
 using Eden.Protocol.Flight;
 using Eden.Protocol.PilotSessions;
 
@@ -37,7 +38,8 @@ internal sealed class InventoryTransfers(
     IPilotMobileRefitting? mobileRefitting = null,
     IIncursionCargo? incursionCargo = null,
     Eden.Gameplay.Structures.IMetenoxHarvesting? metenox = null,
-    Eden.Protocol.Structures.StarbaseTowerHandler? starbases = null
+    Eden.Protocol.Structures.StarbaseTowerHandler? starbases = null,
+    IVoidSpace? voidSpace = null
 )
 {
     internal PilotCallResult Move(PilotCallContext context, string service, InventoryMoveRequest request, string? passwordBinding = null)
@@ -47,6 +49,7 @@ internal sealed class InventoryTransfers(
         int flag = request.FlagId;
         int? quantity = request.Quantity;
         long shared = InventoryHandler.SharedShipContainer(service);
+        bool qaVoidCargo = VoidSpaceHandler.CanEnter(context, voidSpace);
         long destination =
             shared > 0 ? shared
             : service == "@hangar" ? context.Pilot.DockedLocationId
@@ -84,7 +87,7 @@ internal sealed class InventoryTransfers(
                 {
                     foreach (var change in sharedChanges)
                     {
-                        InventoryChangesWire.NotifyItemChange(context, change);
+                        InventoryChangesWire.NotifyItemChange(context, change, qaVoidCargo: qaVoidCargo);
                     }
                     return PilotCallResult.None;
                 }
@@ -114,7 +117,7 @@ internal sealed class InventoryTransfers(
                 }
                 foreach (var change in containerChanges)
                 {
-                    InventoryChangesWire.NotifyItemChange(context, change);
+                    InventoryChangesWire.NotifyItemChange(context, change, qaVoidCargo: qaVoidCargo);
                 }
                 if (containerChanges.Any(change => InventoryDefinitions.IsFittedSlot(change.Item.FlagId)))
                 {
@@ -134,7 +137,7 @@ internal sealed class InventoryTransfers(
                 CargoContainerHandler.CheckpointDeployedAccess(context);
                 foreach (var change in metenox.Withdraw(context.Pilot.PilotId, source, ids, quantity).Changes)
                 {
-                    InventoryChangesWire.NotifyItemChange(context, change);
+                    InventoryChangesWire.NotifyItemChange(context, change, qaVoidCargo: qaVoidCargo);
                 }
                 return PilotCallResult.None;
             }
@@ -246,13 +249,14 @@ internal sealed class InventoryTransfers(
             // either one. This is cache staging, never a saved cargo transfer.
             foreach (var change in changes.Where(c => relocated.ContainsKey(c.Item.Id)))
             {
-                InventoryChangesWire.NotifyItemChange(context, new(relocated[change.Item.Id], change.Previous));
+                InventoryChangesWire.NotifyItemChange(context, new(relocated[change.Item.Id], change.Previous), qaVoidCargo: qaVoidCargo);
             }
             foreach (var change in changes)
             {
                 InventoryChangesWire.NotifyItemChange(
                     context,
-                    relocated.TryGetValue(change.Item.Id, out var detached) ? change with { Previous = detached } : change
+                    relocated.TryGetValue(change.Item.Id, out var detached) ? change with { Previous = detached } : change,
+                    qaVoidCargo: qaVoidCargo
                 );
             }
             if (looting)

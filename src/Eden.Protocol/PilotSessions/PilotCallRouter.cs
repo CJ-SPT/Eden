@@ -260,6 +260,9 @@ internal sealed class PilotCallRouter(
         return route switch
         {
             [1L, (long)PilotLogin.NodeId, null, _] when context.Selected => context.ResolveReference(objectId) ?? "unknown binding",
+            [1L, (long)PilotLogin.NodeId, null, _]
+                when context.ResolveReference(objectId) is { } accountBinding
+                    && accountBinding.StartsWith(PopulationCapHandler.BindingPrefix, StringComparison.Ordinal) => accountBinding,
             [1L, _, null, _] => "unknown binding",
             [1L, _, var name, _] => NamedService(name),
             [8L, var name, _] => NamedService(name),

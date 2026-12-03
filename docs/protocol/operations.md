@@ -68,6 +68,11 @@ Eden consumes the pinned recommendation definitions and its own committed activi
 definitions are mounted locally and no retail scenario layouts are included in the hosted feature.
 [EVE University AIR New Player Experience](https://wiki.eveuniversity.org/AIR_New_Player_Experience)
 
+`get_mission_avoidance_systems()` appears in the pinned controller's cached membership helper. The pinned source has no
+direct caller of that helper. EVE.js names a separate `character_tutorial_system_avoidance` collection. Eden has no hosted
+tutorial policy for that collection. The client autopilot avoidance list follows its own route preferences.
+[EVE University Autopilot avoidance](https://wiki.eveuniversity.org/Autopilot_avoidance)
+
 ## Automated validation
 
 The `Test-Feature.ps1` filter matched four tests by fully qualified method name. All four passed in 30.88 seconds.

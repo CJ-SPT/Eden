@@ -89,6 +89,7 @@ public sealed class TypedCallResultTests
         using TestWorld world = new();
         using var scope = world.Services.CreateScope();
         var router = scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
+        var unconfigured = new PilotCallRouter([], []);
         var pilot = world.Store.FindPilot(1000001)!;
         using PilotCallContext context = new(
             1000001,
@@ -101,21 +102,24 @@ public sealed class TypedCallResultTests
         List<string> reports = [];
         PilotCallResult Call(string service, string method, params object?[] args) =>
             router.Call(context, service, method, args, reports.Add);
+        PilotCallResult ReportMissing(string service, string method, params object?[] args) =>
+            unconfigured.Call(context, service, method, args, reports.Add);
 
-        Assert.Same(PilotCallResult.Unsupported, Call("charUnboundMgr", "UpdateCharacterBloodline", 1L));
+        Assert.Same(PilotCallResult.Unsupported, ReportMissing("charUnboundMgr", "UpdateCharacterBloodline", 1L));
         Assert.Equal("Known client route not handled: charUnboundMgr.UpdateCharacterBloodline.", Assert.Single(reports));
 
         reports.Clear();
-        Assert.Same(PilotCallResult.Unsupported, Call("UnknownService", "UpdateCharacterBloodline", 1L));
-        Assert.Same(PilotCallResult.Unsupported, Call("charUnboundMgr", "updateCharacterBloodline", 1L));
+        Assert.Same(PilotCallResult.Unsupported, ReportMissing("UnknownService", "UpdateCharacterBloodline", 1L));
+        Assert.Same(PilotCallResult.Unsupported, ReportMissing("charUnboundMgr", "updateCharacterBloodline", 1L));
         Assert.IsType<PilotCallResult.Success>(Call("charUnboundMgr", "GetCohortsForUser"));
         Assert.Empty(reports);
 
         Assert.Same(PilotCallResult.None, Call("charUnboundMgr", "SelectCharacterID", pilot.PilotId));
-        Assert.Same(
-            PilotCallResult.Unsupported,
-            Call("dogmaIM", "MachoBindObject", null, new object?[] { "FullyDescribeAttribute", new object?[] { 1L } })
-        );
+        object?[] binding = [null, new object?[] { "FullyDescribeAttribute", new object?[] { 1L } }];
+        Assert.IsType<PilotCallResult.Failure>(Call("dogmaIM", "MachoBindObject", binding));
+        Assert.Equal("Bound call dogmaIM.FullyDescribeAttribute.", Assert.Single(reports));
+        reports.Clear();
+        Assert.Same(PilotCallResult.Unsupported, ReportMissing("dogmaIM", "MachoBindObject", binding));
         Assert.Equal(
             ["Bound call dogmaIM.FullyDescribeAttribute.", "Known client route not handled: dogmaIM.FullyDescribeAttribute."],
             reports
@@ -125,7 +129,7 @@ public sealed class TypedCallResultTests
         var skills = Assert.IsType<PilotCallResult.Success>(Call("skillMgr2", "GetMySkillHandler"));
         var reference = Assert.IsType<BlueObjectReference>(skills.Reply.ToBlue());
         string boundService = router.ResolveService(context, [1L, (long)PilotLogin.NodeId, null, null], reference.Id);
-        Assert.Same(PilotCallResult.Unsupported, Call(boundService, "GetSkillBundleInfo"));
+        Assert.Same(PilotCallResult.Unsupported, ReportMissing(boundService, "GetSkillBundleInfo"));
         Assert.Equal("Known client route not handled: @skills.GetSkillBundleInfo.", Assert.Single(reports));
         Assert.Equal("unknown binding", router.ResolveService(context, [8L, "@skills", null], null));
     }

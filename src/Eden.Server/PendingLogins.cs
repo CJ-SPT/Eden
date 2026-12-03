@@ -1,12 +1,25 @@
 using System.Net;
+using Eden.Infrastructure.Registration;
 using Eden.Server.Launcher;
 
 namespace Eden.Server;
 
+[Injectable(InjectionType.Singleton)]
 internal sealed class PendingLogins(LauncherOptions options)
 {
     private readonly Dictionary<IPAddress, int> _addresses = [];
     private int _count;
+
+    internal int Count
+    {
+        get
+        {
+            lock (_addresses)
+            {
+                return _count;
+            }
+        }
+    }
 
     internal IDisposable? TryEnter(IPAddress address)
     {

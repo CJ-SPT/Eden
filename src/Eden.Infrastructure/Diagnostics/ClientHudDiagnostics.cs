@@ -4,7 +4,15 @@ namespace Eden.Infrastructure.Diagnostics;
 
 public sealed class ClientHudDiagnosticsOptions
 {
-    public ClientHudDiagnosticsOptions(IReadOnlyList<long>? accountIds)
+    public ClientHudDiagnosticsOptions(IReadOnlyList<long>? accountIds) =>
+        Accounts = ClientDiagnosticsEnrollment.Validate(accountIds, "HUD diagnostics");
+
+    public IReadOnlySet<long> Accounts { get; }
+}
+
+internal static class ClientDiagnosticsEnrollment
+{
+    internal static IReadOnlySet<long> Validate(IReadOnlyList<long>? accountIds, string name)
     {
         if (
             accountIds is null
@@ -13,12 +21,10 @@ public sealed class ClientHudDiagnosticsOptions
             || accountIds.Distinct().Count() != accountIds.Count
         )
         {
-            throw new InvalidDataException("List up to 64 distinct positive account IDs for HUD diagnostics.");
+            throw new InvalidDataException($"List up to 64 distinct positive account IDs for {name}.");
         }
-        Accounts = accountIds.ToFrozenSet();
+        return accountIds.ToFrozenSet();
     }
-
-    public IReadOnlySet<long> Accounts { get; }
 }
 
 public sealed record ClientHudDiagnosticsSummary(int Reports, int ModuleTooltipsEnabled, int EmptySlotsShown);

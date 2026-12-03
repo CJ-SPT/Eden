@@ -1,12 +1,100 @@
+using System.Net;
+using Eden.Infrastructure.Diagnostics;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 using Eden.Protocol.Transport;
+using Eden.Server;
+using Eden.Server.Launcher;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Eden.Protocol.Tests.PilotSessions;
 
 public sealed class MachoNetReadTests
 {
+    [Fact]
+    public async Task NativeConnectionAndLocationReadsReflectTheLiveLocalHost()
+    {
+        const long account = 1000001;
+        LauncherOptions options = new() { MaximumActiveSessions = 3 };
+        using TestWorld world = new(launcher: options);
+        var pilot = world.Store.FindPilot(account)!;
+        var pending = world.Services.GetRequiredService<PendingLogins>();
+        var connectionStatus = world.Services.GetRequiredService<IClusterConnectionStatus>();
+        using var first = Assert.IsAssignableFrom<IDisposable>(pending.TryEnter(IPAddress.Loopback));
+        using var second = Assert.IsAssignableFrom<IDisposable>(pending.TryEnter(IPAddress.Loopback));
+        Assert.Equal(new(3, 2, 0), connectionStatus.Read());
+
+        await world
+            .Services.GetRequiredService<ConnectionRunner>()
+            .RunAsync(
+                (services, admission) =>
+                {
+                    admission.Enter(account);
+                    var router = services.GetRequiredService<PilotCallRouter>();
+                    using var citizen = Open(PilotRole.Player);
+                    using var developer = Open(PilotRole.Developer);
+                    AssertStatus(citizen, 1);
+                    Assert.IsType<PilotCallResult.Failure>(Call(citizen, "GetNodeFromAddress", [2L, pilot.SystemId]));
+                    Assert.IsType<PilotCallResult.Failure>(Call(citizen, "GetConnectionProperties", [pilot.SystemId]));
+
+                    long system = pilot.SystemId;
+                    long station = pilot.DockedLocationId;
+                    Assert.Equal((long)PilotLogin.NodeId, Read(developer, "GetNodeFromAddress", [2L, system]));
+                    Assert.Equal((long)PilotLogin.NodeId, Read(developer, "GetNodeFromAddress", ["station", station]));
+                    Assert.IsType<PilotCallResult.Failure>(Call(developer, "GetNodeFromAddress", [3L, system]));
+                    Assert.IsType<PilotCallResult.Failure>(Call(developer, "GetNodeFromAddress", [2L, long.MaxValue]));
+                    Assert.IsType<PilotCallResult.Failure>(Call(developer, "GetNodeFromAddress", [2L, 30_999_999L]));
+                    Assert.IsType<PilotCallResult.Failure>(Call(developer, "GetNodeFromAddress", [40L, 0L]));
+                    citizen.Select(pilot);
+                    developer.Select(pilot);
+                    second.Dispose();
+                    AssertStatus(citizen, 0);
+                    Assert.Equal((long)PilotLogin.NodeId, Read(developer, "GetNodeFromAddress", ["beyonce", system]));
+                    return Task.CompletedTask;
+
+                    PilotCallResult Call(PilotCallContext context, string method, object?[] args) =>
+                        router.Call(
+                            context,
+                            "machoNet",
+                            method,
+                            BlueMarshal.Decode(BlueMarshal.Encode(args)),
+                            _ => { },
+                            new() { ["machoVersion"] = 1L }
+                        );
+
+                    object? Read(PilotCallContext context, string method, object?[] args) =>
+                        BlueMarshal.Decode(Assert.IsType<PilotCallResult.Success>(Call(context, method, args)).Reply.EncodeReply());
+
+                    void AssertStatus(PilotCallContext context, long pendingCount)
+                    {
+                        var fields = BlueRead.Fields(Read(context, "GetConnectionProperties", []));
+                        Assert.Equal(5, fields.Count);
+                        Assert.Equal(false, fields["vipMode"]);
+                        Assert.Equal(3L, fields["limit"]);
+                        Assert.Equal(1L, fields["clients"]);
+                        Assert.Equal(pendingCount, fields["pendingConnections"]);
+                        Assert.Equal(2L, fields["availableLoginSlots"]);
+                    }
+                },
+                first.Dispose
+            );
+
+        Assert.Equal(new(3, 0, 0), connectionStatus.Read());
+
+        PilotCallContext Open(PilotRole roles) =>
+            new(
+                account,
+                pilot.Account,
+                [pilot],
+                character => new(world.Store, character, TimeProvider.System, new(), world.Objects),
+                42,
+                SignedSettings.Empty
+            )
+            {
+                Roles = (long)roles,
+            };
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

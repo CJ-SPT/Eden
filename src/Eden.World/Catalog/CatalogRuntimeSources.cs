@@ -52,6 +52,7 @@ internal sealed class CatalogRuntimeSources
         "client/operationcategories",
         "client/operations",
         "client/operationtasks",
+        "client/voidspaceencounters",
         "client/operationtreestructures",
         "client/paperdolls",
         "client/pvpfilamenteventdates",

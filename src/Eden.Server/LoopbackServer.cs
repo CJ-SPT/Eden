@@ -9,7 +9,7 @@ using Eden.Server.Launcher;
 namespace Eden.Server;
 
 [Injectable(InjectionType.Singleton)]
-internal sealed class LoopbackServer(ConnectionRunner connections, LauncherOptions? options = null)
+internal sealed class LoopbackServer(ConnectionRunner connections, PendingLogins pending, LauncherOptions? options = null)
 {
     public async Task RunAsync(long? startupStarted = null, CancellationToken cancellationToken = default)
     {
@@ -34,7 +34,6 @@ internal sealed class LoopbackServer(ConnectionRunner connections, LauncherOptio
     {
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var shutdown = lifetime.Token;
-        PendingLogins pending = new(options ?? new());
         List<Task> clients = [];
         try
         {

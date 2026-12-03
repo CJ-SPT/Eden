@@ -998,6 +998,7 @@ internal sealed partial class ResidentEconomy
         RegisterDeployedCargoContainer();
         RegisterAbyssalRun();
         RegisterAbyssalParticipant();
+        RegisterVoidSpace();
         RegisterProvingMatches();
         RegisterCorporationRecruitment();
         RegisterStructureReinforcementDefaults();

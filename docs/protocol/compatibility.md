@@ -10,7 +10,9 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 - [Native client diagnostics](#native-client-diagnostics)
 - [Opt-in HUD settings diagnostics](#opt-in-hud-settings-diagnostics)
+- [Opt-in Information Gathering diagnostics](#opt-in-information-gathering-diagnostics)
 - [Cluster, character and station route ownership](#cluster-character-and-station-route-ownership)
+- [Standalone cluster connection and location reads](#standalone-cluster-connection-and-location-reads)
 - [Additional hosted MachoNet routes](#additional-hosted-machonet-routes)
 - [Hosted petitions, player reports and client diagnostics](#hosted-petitions-player-reports-and-client-diagnostics)
 - [Hosted catalog, reward and staff routes](#hosted-catalog-reward-and-staff-routes)
@@ -69,11 +71,9 @@ The EVE.js **261130.2** comparison used `eventLogService.js` (`01060851b663`), `
 [Carbon Blue Marshal.cpp, fcbf0c2e](https://github.com/carbonengine/blue/blob/fcbf0c2e7f092568adb82edb7b8fb97df75ad4ae/src/Marshal.cpp) ·
 [EVE University client-local logs](https://wiki.eveuniversity.org/EVE_logs)
 
-The static inventory also contains `alert.SendProxyStackTraceAlert`, whose pinned export requires `ROLE_SERVICE` and
-whose caller runs in the cluster proxy branch. `infoGatheringMgr.GetStateAndConfig` requests the server's event-type and
-sampling configuration, and `LogInfoEventsFromClient` submits keyed batches using that configuration. The mounted
-sources supply the wire contract without an event registry for those two calls. All three pairs remain in the pinned
-inventory without ordinary handler candidates.
+The static inventory contains `alert.SendProxyStackTraceAlert`, whose pinned export requires `ROLE_SERVICE` and whose
+caller runs in the cluster proxy branch. The native Information Gathering service uses an event registry and keyed
+batches. Eden now serves a distinct [opt-in diagnostics category](#opt-in-information-gathering-diagnostics).
 
 ### Automated validation
 
@@ -142,6 +142,63 @@ All six `PilotLoginTests` passed in 11.42 seconds on the serial retry. The tests
 
 **Optional maintainer checks.** Enroll a consenting test account, change a HUD option before selecting its pilot, then
 check the counts in the protected administrator endpoint after session startup.
+
+## Opt-in Information Gathering diagnostics
+
+`ClientInformationDiagnosticsAccounts` in the launcher configuration accepts up to 64 distinct account IDs for
+consenting participants. The list defaults to empty and is independent of HUD diagnostics enrollment. Remove an
+account and restart the host to withdraw enrollment.
+
+The pinned service `infoGatheringSvc` reads six fields from `infoGatheringMgr.GetStateAndConfig()`. Eden advertises its
+local event `EdenSettingsStartupLatency` (**2103662168**) for enrolled accounts. The event is once per client-service run
+and has no aggregation fields. The original Eden adapter times the native `SettingsSvc.UpdateSettingsStatistics` call
+after the first character selection. It restores the wrapped method before invoking the original and restores the
+method on session reset if the pilot never selects a character. Signed HUD settings still use their existing function
+and response. A subsequent Eden login clears a stale adapter before applying the new account's enrollment.
+
+The adapter schedules the native `LogInfoEvent` and `SendInfo` on a short-lived client task after the settings call
+returns. It checks the selected client session before starting the native collector and again before sending. The
+configuration leaves the native periodic worker disabled. Timing is limited to four buckets with cutoffs at
+**100**, **500**, and **2,000 ms**. The client sends one keyed event row through
+`infoGatheringMgr.LogInfoEventsFromClient(events)`. The native row carries its required FILETIME and the bucket in
+`int_1`. Every other field is None. The server checks the authenticated selected session and the exact dictionary,
+batch, row and integer shapes. It discards the client clock value after validation. Valid reports receive an empty
+mapping. The account-phase configuration supports the native service startup. The selected report route returns
+Carbon status **−2** for the Eden event when the account is outside enrollment.
+
+`GET /api/admin/client-information-diagnostics` requires the current administrator session and returns the total
+number of accounts with current samples and the four bucket counts. Responses use `Cache-Control: no-store`. Eden
+retains the first sample from an enrolled session, replaces it when a newer session reports, and ages out samples
+after 24 hours. The aggregate is process-local and the endpoint contains only counts.
+
+The pinned **3662168** archive SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+Inert inspection verified the configuration fields, list-row layout, stop status and selected settings call.
+
+| Member | SHA-256 |
+| --- | --- |
+| `carbon/client/script/sys/infoGatheringSvc.pyj` | `e03fd99f9c392b988464673f37243bbdb88e555e7a33602c604669e22e379845` |
+| `carbon/common/script/util/igsUtil.pyj` | `abe77ae3ed92c8a563019fd177e3c9940a24cdf5a3dd1409c72ae17ba3ca3f61` |
+| `carbon/common/lib/const.pyj` | `b1676151a5854bc6734121d817e3f372e6ef88018c38642e4cd19a3b744628b4` |
+| `carbonui/services/settingsSvc.pyj` | `bb8d6a55e7a24780724ba958cb5e170a9202ff783e1b181e1a7589a52bf8d99c` |
+
+EVE.js **261130.2** `infoGatheringMgrService.js` (SHA-256
+`780df8aea5d88b397ade5efcbf7e9abe96a29a4562de8978a767c76b932b8af9`) corroborates the disabled configuration and empty
+acknowledgment vocabulary. It does not advertise an event type. [Carbon Blue Marshal.cpp](https://github.com/carbonengine/blue/blob/fcbf0c2e7f092568adb82edb7b8fb97df75ad4ae/src/Marshal.cpp) ·
+[EVE University client-local logs](https://wiki.eveuniversity.org/EVE_logs)
+
+**Automated validation.** The exact `PinnedInformationGatheringUsesSelectedSessionAndRetainsOneCoarseSample`,
+`SignedInformationAdapterPreservesSettingsAndUsesPinnedGatheringTransport` and
+`InformationGatheringDiagnosticsExposeOnlyAggregateCountsToAdministrator` cases passed in 14.02 seconds after a
+20.79-second build with zero warnings or errors. The tests cover the native configuration, routing phases, strict
+event schema, replay and expiry, protected aggregate, all timing thresholds and the original settings callback. The
+producer test runs Eden's signed adapter against a local fixture for the native Carbon calls. The isolated overlay
+used checkpoint `8a3d08e3`. A serial run of the affected pilot login, HUD diagnostics, character reads, launcher
+account and administrator authentication cases passed all 29 tests in 30.47 seconds.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Enroll a consenting private test account, select a pilot in a fresh process, and read
+the protected diagnostics aggregate. Sign in without enrollment to check that the count stays unchanged.
 
 ## Cluster, character and station route ownership
 
@@ -213,6 +270,30 @@ Not performed; agent client testing is disabled.
 ### Optional maintainer checks
 
 None.
+
+## Standalone cluster connection and location reads
+
+`machoNet.GetConnectionProperties()` reads the game listener's pending handshakes and active authenticated admissions.
+The public reply reports `limit`, `pendingConnections`, `clients`, `availableLoginSlots` and `vipMode`. The standalone cluster
+is in public mode. Each authenticated client can query the aggregate totals before or after character selection.
+
+`machoNet.GetNodeFromAddress(serviceID, address)` resolves hosted solar systems and NPC stations to the same logical node
+ID used by the handshake. Build **3662168** `cluster/__init__.pyj` (`7fcea7cc3e00`) assigns service IDs **2** and **3**. The resolver also
+accepts their native names `beyonce` and `station`. It checks that the address belongs to the requested mounted location
+type. Eden makes the lookup available to developer accounts with the programmer role and the native administrator role.
+
+Build **3662168** `carbon/common/script/net/machoNet.pyj` (`977dcc2211f3`) exports both methods. `GetRuntimeDetails` reads the
+proxy's `vipMode`. `behaviortreemonitor.pyj` (`a6fcd3bfade3`) and `eveSessions.pyj` (`be13230110d8`) resolve a system or station
+by address. EVE.js **261130.2** `machoNet/machoNetService.js` (`6f12949ada73`) corroborates the node ID reply.
+[Carbon networking components](https://carbonengine.github.io/documentation/components.html) ·
+[CCP MachoNet distributed application reference](https://content.eveonline.com/community/devblog/2010/Para%202010%20-%20Designing%20Distributed%20Applications.pdf) ·
+[EVE University cluster context](https://wiki.eveuniversity.org/Tranquility)
+
+The exact `NativeConnectionAndLocationReadsReflectTheLiveLocalHost` passed in **17.77 seconds** after a **45.69-second**
+isolated build. It verifies real admission and release, before- and after-selection queries, developer lookup and invalid
+location rejection. The focused `MachoNetReadTests`, `ConnectionLimitTests` and `ConnectionOwnershipTests` run passed
+**12/12 in 10.11 seconds** after a **1.30-second** build. Reports are under
+`artifacts/machonet-routing-sixteenth/source/artifacts/feature-tests/results/`.
 
 ## Additional hosted MachoNet routes
 
@@ -880,6 +961,58 @@ The integrated feature filter passed **148/148 with no skips in 74.39 seconds**.
 mod, Crimewatch, CONCORD, dynamic and player bounty, staff reimbursement, planetary administration and protocol cases,
 plus exact market funding, order recommendation and refinery recommendation cases. The report is
 `artifacts/machonet-fifteenth-solution/results/milestone.trx`.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
+## Cluster admissions, QA Void Space and opt-in diagnostics
+
+| Hosted operations | Added ordinary pairs |
+| --- | ---: |
+| [Standalone cluster connection and location reads](#standalone-cluster-connection-and-location-reads) | 2 |
+| [Opt-in Information Gathering diagnostics](#opt-in-information-gathering-diagnostics) | 2 |
+| [Character selection population relocation](startup.md#character-selection-population-relocation) | 1 |
+| [Hosted QA Void Space](abyssal.md#hosted-qa-void-space) | 3 |
+
+World version **310** checkpoints the original hosted QA encounter, its return point and expiry. The standalone MachoNet
+reads share admission counters and resolve mounted locations. The character selector can offer operator-configured population
+relief to an authenticated roster. Separately enrolled accounts can report one coarse startup measurement per connection.
+
+The build **3662168** archive scan over `8a3d08e3` took **129.51 seconds** with SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. It found **1,248 of 1,364 ordinary pairs (91.5%)**,
+with **110 unmatched**, **6 compatibility-only** and **30 unresolved selectors** outside the pair count. The scanner
+decoded all 12,789 modules and 171,678 code objects without failures. All 1,929 caller sites, the generated registry and
+the unresolved CSV matched the previous snapshot. The final source classifications matched the scan for every pair.
+
+### Automated validation
+
+The [standalone cluster](#standalone-cluster-connection-and-location-reads) exact and all **12** focused admission and
+MachoNet cases passed. The [Information Gathering](#opt-in-information-gathering-diagnostics) exacts passed **3/3** in
+**14.02 seconds** after a **20.79-second** build, and all **29** immediate affected cases passed in **30.47 seconds**.
+
+The [population relocation](startup.md#character-selection-population-relocation) exact passed in **13.20 seconds** after
+a **14.64-second** build, and the 20 focused cases passed in **19.56 seconds**. One baseline router fixture expected an
+unhandled route for the now-supported Dogma inspection. The corrected fixture exercises the permission denial on the
+configured router and the diagnostic fallback on a router without handlers. Its exact rerun passed in **12.38 seconds**.
+
+The [QA Void Space](abyssal.md#hosted-qa-void-space) exact passed in **20.63 seconds** after a **26.44-second** build. It
+verifies the native cargo and event records, retries, a combat-gated exit, restart and exact expiry. The final focused
+filter passed **15/15 in 18.40 seconds** after a **17.50-second** build.
+
+The route classifier passed 21 checks with pinned xdis, catalog setup and formatting policy each passed nine checks, and
+the runtime catalog policy passed. The combined policy run took **5.29 seconds**. Formatting passed on **4,145 files** in
+**87.40 seconds**, and all ten added internal links resolved.
+
+The tool and solution restore took **1.57 seconds**, and the final build passed in **20.85 seconds** with zero warnings and
+errors. The integrated filter passed **48/48 in 40.29 seconds** with no skips. It exercised login admission and ownership,
+MachoNet, typed routing, character reads and relocation, Information Gathering and HUD diagnostics, travel filaments, QA
+Void Space, Abyssal travel and probe recovery, and the version-269 upgrade case. The report is
+`artifacts/machonet-sixteenth-solution/results/milestone-final.trx`.
 
 ### Live acceptance
 

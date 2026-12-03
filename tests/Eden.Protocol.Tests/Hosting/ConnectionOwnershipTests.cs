@@ -109,7 +109,8 @@ public sealed class ConnectionOwnershipTests
             new ConnectionRunner(
                 new FailingSecondScope(world.Services.GetRequiredService<IServiceScopeFactory>()),
                 world.Services.GetRequiredService<PilotGate>()
-            )
+            ),
+            world.Services.GetRequiredService<PendingLogins>()
         );
         Task listening = server.ListenAsync(listener, stop.Token);
         try

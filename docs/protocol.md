@@ -68,6 +68,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Abyssal Deadspace
 
+- [Hosted QA Void Space](protocol/abyssal.md#hosted-qa-void-space)
+
 - [Seeded rooms, acquisition and Proving Grounds](protocol/abyssal.md#seeded-rooms-acquisition-and-proving-grounds)
 - [Per-item mutation coverage](protocol/abyssal.md#per-item-mutation-coverage)
 - [Cooperative admission and exact trace expiry](protocol/abyssal.md#cooperative-admission-and-exact-trace-expiry)
@@ -578,6 +580,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Force-field access, tournament telemetry and private notices](protocol/compatibility.md#force-field-access-tournament-telemetry-and-private-notices)
 - [Recommended operations, tower access and vector travel](protocol/compatibility.md#recommended-operations-tower-access-and-vector-travel)
 - [System security, market recommendations and staff repairs](protocol/compatibility.md#system-security-market-recommendations-and-staff-repairs)
+- [Cluster admissions, QA Void Space and opt-in diagnostics](protocol/compatibility.md#cluster-admissions-qa-void-space-and-opt-in-diagnostics)
 - [Hosted inspection, scanning and cosmetics routes](protocol/compatibility.md#hosted-inspection-scanning-and-cosmetics-routes)
 - [Hosted challenge, encounter and administration routes](protocol/compatibility.md#hosted-challenge-encounter-and-administration-routes)
 - [Hosted player bounties, trade, fitting and Skyhook cleanup](protocol/compatibility.md#hosted-player-bounties-trade-fitting-and-skyhook-cleanup)
@@ -586,7 +589,9 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Hosted catalog, reward and staff routes](protocol/compatibility.md#hosted-catalog-reward-and-staff-routes)
 - [Native client diagnostics](protocol/compatibility.md#native-client-diagnostics)
 - [Opt-in HUD settings diagnostics](protocol/compatibility.md#opt-in-hud-settings-diagnostics)
+- [Opt-in Information Gathering diagnostics](protocol/compatibility.md#opt-in-information-gathering-diagnostics)
 - [Cluster, character and station route ownership](protocol/compatibility.md#cluster-character-and-station-route-ownership)
+- [Standalone cluster connection and location reads](protocol/compatibility.md#standalone-cluster-connection-and-location-reads)
 - [Additional hosted MachoNet routes](protocol/compatibility.md#additional-hosted-machonet-routes)
 - [Hosted petitions, player reports and client diagnostics](protocol/compatibility.md#hosted-petitions-player-reports-and-client-diagnostics)
 - [Legacy directory, sovereignty and account reads](protocol/compatibility.md#legacy-directory-sovereignty-and-account-reads)
@@ -1413,6 +1418,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - <a id="acceptance-record"></a>[Acceptance record](protocol/startup.md#acceptance-record)
 - <a id="encrypted-local-authentication"></a>[Encrypted local authentication](protocol/startup.md#encrypted-local-authentication)
 - <a id="character-selection"></a>[Character selection](protocol/startup.md#character-selection)
+- [Character selection population relocation](protocol/startup.md#character-selection-population-relocation)
 - <a id="live-verification"></a>[Live verification](protocol/startup.md#live-verification)
 - <a id="docked-session-and-inventory"></a>[Docked session and inventory](protocol/startup.md#docked-session-and-inventory)
 - <a id="static-data-provenance"></a>[Static data provenance](protocol/startup.md#static-data-provenance)

@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
 using Eden.Gameplay.Contracts;
+using Eden.Gameplay.Docking;
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Inventory;
 using Eden.Protocol.Serialization;
 
@@ -48,6 +50,18 @@ internal sealed record InventoryRow(
 internal static class InventoryWire
 {
     internal const int PackedSize = 40;
+
+    internal static InventoryItem PresentQaVoidFilament(InventoryItem item, DockedPilot pilot, bool enabled) =>
+        enabled
+        && item.TypeId == VoidSpaceRules.FilamentType
+        && item.OwnerId == pilot.PilotId
+        && item.LocationId == pilot.ShipId
+        && item.FlagId == (int)InventoryFlag.Cargo
+            ? item with
+            {
+                GroupId = VoidSpaceRules.ActiveFilamentGroup,
+            }
+            : item;
 
     // Build 3662168 inventory header: nine physical columns plus two virtual getters.
     private static readonly (string Name, BlueColumnType Type)[] s_columns =

@@ -21,7 +21,8 @@ public sealed class PilotLogin(
     ChatWordPolicy? wordPolicy = null,
     TournamentHostOptions? tournament = null,
     MissionDialogStyleSession? missionDialogStyle = null,
-    ClientHudDiagnosticsOptions? hudDiagnostics = null
+    ClientHudDiagnosticsOptions? hudDiagnostics = null,
+    ClientInformationDiagnosticsOptions? informationDiagnostics = null
 )
 {
     private static long s_nextClientId = DateTime.UtcNow.Ticks;
@@ -58,7 +59,11 @@ public sealed class PilotLogin(
         // Install native UI compatibility adapters before the roster opens.
         // The signed expression returns no settings or other client data.
         var settings = tuning?.Settings ?? new();
-        byte[] expression = LoginClient.For(settings.PlanetaryIndustry, settings.Progression.TrainingSpeedMultiplier);
+        byte[] expression = LoginClient.For(
+            settings.PlanetaryIndustry,
+            settings.Progression.TrainingSpeedMultiplier,
+            informationDiagnostics?.Accounts.Contains(accountId) == true
+        );
         byte[] signature = key.SignData(PilotLoginWire.HashArgument(expression), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
         await packets.WriteAsync(
             new LoginChallenge(
