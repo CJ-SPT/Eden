@@ -61,6 +61,7 @@ internal sealed partial class FlightSession(
 ) : IDisposable
 {
     private readonly IWarzoneShipcasters? _shipcasters = shipcasters;
+    private (long ShipId, long? AllianceId, ShipEmblemAppearance Appearance)? _emblems;
     private readonly IPilotCapitalTravel? capitalTravel = capital;
     internal const int ArrivalDurationTicks = FlightTravel.ArrivalDurationTicks;
     internal const int JumpDurationTicks = FlightTravel.JumpDurationTicks;
@@ -164,6 +165,7 @@ internal sealed partial class FlightSession(
 
     public bool InBallpark { get; private set; }
     internal int CurrentStamp => Stamp;
+    internal int SimulatedStamp => _simulatedStamp;
 
     public bool Translocating => _travel.Translocating;
     private bool SourceSceneLocked =>
@@ -747,8 +749,36 @@ internal sealed partial class FlightSession(
             SelfDestructTime: SelfDestructTime,
             ShipcasterDestination: _travel.Gate?.Destination is { Shipcaster: not null } departure ? departure.System.Id : null,
             UndockProtectionUntil: _undockProtectionUntil,
-            TacticalStance: Pilot.Ship.TacticalStance
+            TacticalStance: Pilot.Ship.TacticalStance,
+            Emblems: Emblems()
         );
+
+    private ShipEmblemAppearance Emblems()
+    {
+        if (_emblems is { } previous && previous.ShipId == Pilot.ShipId && previous.AllianceId == Pilot.Identity.AllianceId)
+        {
+            return previous.Appearance;
+        }
+        var appearance = space.ReadEmblems(Pilot.PilotId, Pilot.ShipId);
+        _emblems = (Pilot.ShipId, Pilot.Identity.AllianceId, appearance);
+        return appearance;
+    }
+
+    internal void RefreshEmblems(ShipEmblemFitting fitting)
+    {
+        if (fitting.ShipId != Pilot.ShipId)
+        {
+            return;
+        }
+        var previous = Emblems();
+        _emblems = (fitting.ShipId, Pilot.Identity.AllianceId, fitting.Appearance);
+        if (previous != fitting.Appearance && InBallpark)
+        {
+            var contact = CreateContact();
+            space.Publish(contact);
+            Update(new DestinyCommand.OnSlimItemChange(fitting.ShipId, new ShipSlimItem(contact)));
+        }
+    }
 
     public void RefreshFitting(IReadOnlyDictionary<DogmaAttributeId, double> attributes)
     {

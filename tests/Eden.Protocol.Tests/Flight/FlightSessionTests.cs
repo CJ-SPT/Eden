@@ -6,6 +6,7 @@ using Eden.Protocol.Flight;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 using Eden.Protocol.Tests.Persistence;
+using Eden.Protocol.Tests.PilotSessions;
 using Eden.World.Fittings;
 using Eden.World.Runtime;
 using Eden.World.Storage;
@@ -16,6 +17,38 @@ namespace Eden.Protocol.Tests.Flight;
 
 public sealed class FlightSessionTests
 {
+    [Fact]
+    public void NativeRelativityReportsTheSelectedBallsPositionAndSimulatedStamp()
+    {
+        const long account = 1000001;
+        const string service = "beyonce";
+        const string method = "GetRelativity";
+        Clock clock = new();
+        using TestWorld world = new(clock: clock, liveWorld: true);
+        using CourierServiceTests.Client client = new(world, clock, account);
+        SpacePosition position = new(5_000, 3_000, -2_000);
+        object?[] args = [position.X + 3, position.Y - 4, position.Z, 1L, clock.Now, clock.Now];
+
+        Assert.Same(PilotCallResult.Unsupported, client.Call(method, args, service));
+        client.Refresh();
+        Assert.IsType<PilotCallResult.Failure>(client.Call(method, args, service));
+        world.Store.SetPosition(client.Context.Pilot.ShipId, position);
+        client.Refresh();
+        client.Context.Flight.Snapshot();
+        clock.AdvanceElapsed(TimeSpan.FromSeconds(3));
+        client.Context.Flight.Checkpoint();
+        // Checkpoint may move the ship clear of nearby static collision geometry.
+        position = client.Context.Flight.Pilot.Position!;
+        args = [position.X + 3, position.Y - 4, position.Z, 1L, clock.Now, clock.Now];
+        int stamp = client.Context.Flight.SimulatedStamp;
+        var result = Assert.IsType<PilotCallResult.Success>(client.Call(method, args, service));
+        var wire = Assert.IsType<object?[]>(BlueMarshal.Decode(BlueMarshal.Encode(result.Reply)));
+        Assert.Equal(5d, Assert.IsType<double>(wire[0]), precision: 6);
+        Assert.Equal(new object?[] { position.X, position.Y, position.Z, (long)stamp, clock.Now, clock.Now }, wire[1..]);
+        Assert.IsType<PilotCallResult.Failure>(client.Call(method, [double.PositiveInfinity, .. args.Skip(1)], service));
+        Assert.IsType<PilotCallResult.Failure>(client.Call(method, [0d, 0d, 0d], service));
+    }
+
     [Theory]
     [InlineData(30)]
     [InlineData(500)]

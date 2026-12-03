@@ -2,6 +2,50 @@
 
 [Documentation](../README.md) / [Protocol index](../protocol.md)
 
+## Attribute Inspector item binding
+
+The stock GM Attribute Inspector resolves an `i2` moniker, asks `IsPrimed(itemID)`, then reads the type ID from
+`GetItem(itemID)` when present. Eden admits the location in the caller's session and the same Game Master Low or World
+Mod roles that show the stock GM menu. References are connection scoped and expire when the pilot leaves the location.
+
+| Request | Native arguments and reply |
+| --- | --- |
+| `i2.MachoResolveObject` | The current `(solarSystemID, 5)` or `(stationID, 15)` bind tuple, returning Eden's node ID. |
+| `i2.MachoBindObject` | The same tuple and an optional embedded first call, returning the bound reference and that call's result. |
+| Bound `IsPrimed` | A positive item ID, returning a Python Boolean. |
+| Bound `GetItem` | A positive item ID, returning an inventory `blue.DBRow` when present or Python `None` when absent. |
+
+Primed rows come from the selected character and active hull, owned inventory at the active hull or current dockable,
+the dockable's own record, and current flight scene ships, NPCs and space objects. Inspection reads the same resident
+inventory and flight view as the session. Foreign docked inventory and off-system IDs provide no row. The bind rules
+use system routing at an Upwell docking location. Standard Show Info
+and item comparison use the pilot tools described by EVE University. [Show Info and Compare](https://wiki.eveuniversity.org/Show_Info_and_Compare)
+
+Static evidence for build `3662168` comes from the original archive with SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+`AttributeInspector.Refresh` creates the moniker at offset 352, checks priming at 361, and reads the item at 379.
+`GetLocationBindParams` supplies the location group tuple. `GetGMMenu` checks `ROLE_GML | ROLE_WORLDMOD`, and the
+inspector's free-entry field is enabled for `ROLE_GMH` in the client.
+
+| Decompressed archive entry | SHA-256 |
+| --- | --- |
+| `eve/devtools/script/svc_dgmattr.pyj` | `b37d3b738e5702f493f0f9cda32fa200c6341e101be514bdd125752d17771e30` |
+| `eve/common/script/net/eveMoniker.pyj` | `be14810d589bdb33997db3e06c61bf1b3fa07fe49620efc497ff0524a0fb949f` |
+| `eve/client/script/ui/services/menusvc.pyj` | `403dc5ee4f22ed78b37d1f436a77d4842ff91b09723e128aa97bdea4c1047b3d` |
+
+EVE.js `261130.2` has no `i2` service. Its adjacent Dogma Inspector reads appear in
+`server/src/services/dogma/dogmaService/itemInfo.js` at SHA-256
+`0409d7acf5f9a301472105d499e31b9917bd02afda77b508aed560eaa622fd9e`. Eden follows the pinned client for item reads.
+
+**Automated validation.** The exact filter
+`FullyQualifiedName=Eden.Protocol.Tests.PilotSessions.DeveloperItemInspectorTests.InspectorBindsOnlyForStaffAtCurrentLocationAndReturnsNativeRows`
+passed both role cases in 10 seconds of reported test time after the isolated build. The cases verify selection,
+roles, foreign bindings and items, nested priming, the native inventory descriptor, and rebinding after travel.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.
+
 ## Neutralizers and NPC local repair
 
 Paid ship neutralizer pulses lower a separate entity capacitor level in the same transaction as the actual GJ drain and

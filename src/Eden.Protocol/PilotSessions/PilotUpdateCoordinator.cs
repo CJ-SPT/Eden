@@ -115,7 +115,8 @@ internal sealed class PilotUpdateCoordinator(
     Eden.Protocol.Exploration.ProvingGroundsHandler? proving = null,
     HypernetMonitor? hypernet = null,
     Eden.Protocol.Structures.StructureProfileMonitor? structureProfiles = null,
-    PetitionMonitor? petitions = null
+    PetitionMonitor? petitions = null,
+    ShipEmblemMonitor? shipEmblems = null
 )
 {
     public bool IsAccountMonitoring => redemption.IsMonitoring || entitlements?.IsMonitoring == true;
@@ -196,6 +197,8 @@ internal sealed class PilotUpdateCoordinator(
         injectors.Enter(context);
         extraction.Enter(context);
         loyalty.Enter(context);
+        // The selected-pilot loyalty monitor keeps frames scheduled for pending gateway confirmations.
+        shipEmblems?.Enter(context);
         implants.Enter(context);
         boosters.Enter(context);
         walletBalance.Enter(context);
@@ -214,6 +217,7 @@ internal sealed class PilotUpdateCoordinator(
 
     public void Leave(PilotCallContext context)
     {
+        shipEmblems?.Dispose();
         hypernet?.Reset();
         sovereigntyGateway?.Forget(context.AccountId);
         bountyPayouts.Reset();
@@ -310,6 +314,7 @@ internal sealed class PilotUpdateCoordinator(
         electronicWarfare.Advance(context);
         redemption.Advance(context);
         entitlements?.Advance(context);
+        shipEmblems?.Advance(context);
         using (SessionPerformance.Phase("update.targeting"))
         {
             targeting.Advance(context);

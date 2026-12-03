@@ -160,7 +160,8 @@ internal sealed record ShipContact(
     long VacantOwnerId = 0,
     int? ShipcasterDestination = null,
     long UndockProtectionUntil = 0,
-    Eden.Gameplay.Ships.TacticalStanceState? TacticalStance = null
+    Eden.Gameplay.Ships.TacticalStanceState? TacticalStance = null,
+    ShipEmblemAppearance Emblems = ShipEmblemAppearance.None
 )
 {
     internal static ShipContact FromVacant(VacantShipContact hull, int systemId, int stamp) =>
@@ -220,13 +221,17 @@ internal sealed class SharedSpace(
     IAutonomousPilotPresence? autonomous = null,
     IPilotGateCloak? gateCloaks = null,
     Eden.Gameplay.Structures.IPilotTethering? tethering = null,
-    IMilitiaFlightPresence? militiaPresence = null
+    IMilitiaFlightPresence? militiaPresence = null,
+    IPilotShipEmblems? shipEmblems = null
 ) : IPilotCombatPresence, IConduitArrivalEvents, ITravelFilamentSpace, IProvingArrivalEvents, Eden.Protocol.Gateway.IShipSkinVisibility
 {
     // The coordinator owns copied navigation states. Connections retain their socket and notification queue.
     private readonly ConcurrentDictionary<long, ShipContact> _ships = new();
 
     private readonly PilotSightGrid _sightGrid = new();
+
+    internal ShipEmblemAppearance ReadEmblems(long pilotId, long shipId) =>
+        shipEmblems?.ReadAppearance(pilotId, shipId) ?? ShipEmblemAppearance.None;
 
     public Eden.Gameplay.Capsuleers.PilotSighting[] Observe(int system, long ship, SpacePosition origin, long sample)
     {

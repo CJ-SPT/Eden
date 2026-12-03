@@ -61,6 +61,7 @@ CLIENT_REMOTE_FIELDS = {
 # These adapters dispatch without a literal service argument. Match only the
 # methods of the verified adapter.
 INDIRECT_DISPATCH = {
+    "Ammunition/ClearChargesHandler.cs": ("@ship", {"ClearCharges"}),
     "Docking/CargoContainerHandler.cs": ("@inventory", {"Add", "ALSCConfigGet", "List", "MultiAdd"}),
     "Docking/ShipRigHandler.cs": ("@inventory", {"DestroyFitting"}),
     "Fittings/ApplyFittingHandler.cs": ("@inventory", {"FitFitting", "StripFitting"}),

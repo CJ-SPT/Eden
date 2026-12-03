@@ -1254,6 +1254,38 @@ FullyQualifiedName~Eden.Protocol.Tests.PilotSessions.ShipSkinLicenseTests|FullyQ
 **Optional maintainer checks.** In fitting, apply a compatible first-party SKIN. Undock with a nearby observer, then
 clear the SKIN and verify both views return to the default appearance.
 
+## Ship emblem fitting
+
+Build **3662168** defines `eve_public.cosmetic.ship.logo.DisplayRequest` and `ClearRequest` in `logo_pb2.py`.
+`shipEmblemsRequestMessenger.pyj` sends the physical ship ID and an integer slot. `logoEntries.pyj` selects slot
+`0` for the corporation emblem and slot `1` for the alliance emblem. `indexcast.pyj` puts the `shipcosmeticlicenses`
+catalog row's slot group above the six slot bits.
+
+The authenticated character can toggle emblems on an owned, accessible hull. Applying an emblem requires the
+matching permanent Paragon license for that hull type. Alliance emblems also require current alliance membership.
+The resident fitting saves each enabled slot with the hull and its owner. The owner can read the fitting through
+`shipCosmeticsMgr.GetEnabledCosmetics(shipID)` as an integer slot-to-emblem dictionary. The selector can read each
+roster character's active hull and receives an empty dictionary for a cleared ship ID.
+
+`fittingsgateway/quasar.pyj` waits for the client-targeted `OnShipCosmeticChanged(shipID, slot, kind)` confirmation
+even when a toggle repeats. The character-targeted `OnShipCosmeticsChanged(shipID, cosmetics)` refreshes the full
+fitting. In space, `CosmeticsLoader.pyj` uses the slim item's `cosmeticsItems` with its corporation and alliance IDs
+to draw the logos. EVE.js 261130.2 compares in `shipLogoGatewayService.js` (`90e51f736e9f`) and
+`shipCosmeticsMgrService.js` (`2875461aa70d`).
+[CCP Heraldry and Emblems](https://support.eveonline.com/hc/en-us/articles/6807979979036-Heraldry-and-Emblems) ·
+[EVE University EverMark](https://wiki.eveuniversity.org/EverMark#Emblems)
+
+**Automated validation.** The focused `ShipEmblemFittingTests.LogoRequestsChangeNativeFittingAndObserverAppearanceAcrossCheckpoint`
+case passed. It exercises authorization, hull-specific entitlements, membership, replay confirmations, observer slim updates,
+selector reads, and the surviving fitting after reopening the checkpoint. A follow-up filter added
+`NativeApplicationAndGatewayReflectOwnershipVisibilityAndExpiryAcrossCheckpoint`, `ParagonEmblemsArePrivatePermanentUniqueEntitlements`,
+and both `CharacterLogoffUsesClientSessionResetAndAllowsAnotherOwnedPilotOnTheSameConnection` cases. All five passed
+in 13.77 seconds after a 27.55-second build.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Equip both licensed emblems, undock beside an observer, and clear each emblem.
+
 ## Game master SKIN license controls
 
 In build 3662168, `skinPanel.pyj` exposes the staff menu under `ROLE_GML`. `devMenuFunctions.pyj` calls
@@ -1270,6 +1302,25 @@ EVE.js 261130.2 `shipCosmeticsMgrService.js` and `shipCosmeticsState.js` provide
 [EVE University New Eden Store](https://wiki.eveuniversity.org/New_Eden_Store)
 
 Evidence and test results are recorded in [Hosted catalog, reward and staff routes](compatibility.md#hosted-catalog-reward-and-staff-routes).
+
+## Staff charge disposal
+
+On the active ship's bound inventory, `ClearCharges(flagID)` lets a connection with the low game master role discard
+the loaded charges in a fitted slot. A grouped slot addresses every module in its weapon bank. The operation checks
+every member's activities and reload deadlines before removing any charge. It commits the removal to resident
+inventory, then sends the native zero-quantity updates for each changed charge sublocation. An empty slot succeeds
+without another update.
+
+The pinned **3662168** developer fitting menu `menu_charge.pyj` (`7a77c83f69ee`) clears a slot before issuing a
+replacement fit. In `svc_slash.pyj` (`c1dedbceb627`), `SlashService.cmd_ammo` gets the active ship inventory with
+`GetInventoryFromId(session.shipid)` and passes the module's `flagID`. Local EVE.js **261130.2**
+`fittingOperations.js` corroborates bank expansion and preflight before charge disposal.
+[EVE University fitting guide](https://wiki.eveuniversity.org/Fitting_Guidelines)
+
+**Automated validation.** The exact `NativeGmClearChargesDiscardsOnlyTheActiveShipBankAfterPreflight` filter passed
+in a three-case run after a 52.30-second build. The test runner took 22.54 seconds. It covers active inventory
+binding, invalid hull and slot, staff permissions, active and reloading bank members, native quantity removal,
+an empty-slot retry, and the checkpointed charge balance.
 
 ## Persistent cargo and hangar items, November 2, 2026
 

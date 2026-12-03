@@ -10,7 +10,7 @@ using Eden.Protocol.Serialization;
 namespace Eden.Protocol.Exploration;
 
 [Injectable(InjectionType.Scoped)]
-internal sealed class ProbeScanningHandler(IPilotProbeScanning scanning, TimeProvider clock)
+internal sealed partial class ProbeScanningHandler(IPilotProbeScanning scanning, TimeProvider clock)
     : ISelectedPilotCallHandler,
         IModuleEffectSource
 {
@@ -199,6 +199,10 @@ internal sealed class ProbeScanningHandler(IPilotProbeScanning scanning, TimePro
         Dictionary<string, object?>? keywords = null
     )
     {
+        if ((service, method) is ("@systemScan", "QAOverrideProbeExpiry" or "QAScanSites"))
+        {
+            return CallQualityAssurance(context, method, args, keywords);
+        }
         bool launch = service == "dogmaIM" && method == "LaunchProbes";
         if (
             !launch

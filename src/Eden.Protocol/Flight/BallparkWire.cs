@@ -1,4 +1,5 @@
 using Eden.Gameplay.Combat;
+using Eden.Gameplay.Docking;
 using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Fleets;
 using Eden.Gameplay.Flight;
@@ -467,6 +468,16 @@ internal sealed record ShipSlimItem(ShipContact Ship) : SlimItem
         fields["allianceID"] = pilot.AllianceId;
         fields["warFactionID"] = (int?)pilot.WarFaction;
         fields["dirtTime"] = Ship.DirtTime;
+        List<object?> emblems = [];
+        if (Ship.Emblems.HasFlag(ShipEmblemAppearance.Corporation))
+        {
+            emblems.Add((int)ShipEmblemKind.Corporation);
+        }
+        if (Ship.Emblems.HasFlag(ShipEmblemAppearance.Alliance))
+        {
+            emblems.Add((int)ShipEmblemKind.Alliance);
+        }
+        fields["cosmeticsItems"] = emblems;
         if (Ship.TacticalStance is { } stance)
         {
             fields["shipStance"] = new object?[] { (int)stance.Previous, stance.SwitchedAt, (int)stance.Current };

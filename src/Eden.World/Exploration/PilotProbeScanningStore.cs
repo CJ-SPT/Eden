@@ -12,8 +12,10 @@ using Eden.Gameplay.Combat;
 using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Exploration;
+using Eden.Gameplay.FactionWarfare;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Mining;
 using Eden.Gameplay.Repair;
 using Eden.Gameplay.Structures;
 using Eden.Infrastructure.Registration;
@@ -22,6 +24,7 @@ using Eden.World.Ammunition;
 using Eden.World.Catalog;
 using Eden.World.Combat;
 using Eden.World.Corporations;
+using Eden.World.FactionWarfare;
 using Eden.World.Fittings;
 using Eden.World.Inventory;
 using Eden.World.Runtime;
@@ -546,18 +549,23 @@ internal sealed partial class PilotProbeScanningStore(
         using var owner = LiveWorld.Find(database.Path)?.Enter();
         using (database.EnterMovement())
         {
-            // Resolve and refresh sites before opening the private scan action.
-            using CatalogDbContext geographic = new(database.CatalogPath);
-            int system = WorldActionScope.Inspect(
-                database,
-                world => SystemId(world.Pilots.Find(pilotId) ?? throw new InvalidDataException("Unknown scanning pilot."), geographic)
-            );
-            var signatures = sites
-                .Signatures(system, now)
-                .Concat(missions?.TrainingSites(pilotId, system).Where(site => site.IsSignature) ?? [])
-                .ToArray();
+            var signatures = CurrentSignatures(pilotId, now);
             return Write(pilotId, (world, catalog) => Begin(world, catalog, pilotId, placements, signatures, now));
         }
+    }
+
+    private CombatAnomaly[] CurrentSignatures(long pilotId, long now)
+    {
+        // Refresh sites before opening the private scan action.
+        using CatalogDbContext geographic = new(database.CatalogPath);
+        int system = WorldActionScope.Inspect(
+            database,
+            world => SystemId(world.Pilots.Find(pilotId) ?? throw new InvalidDataException("Unknown scanning pilot."), geographic)
+        );
+        return sites
+            .Signatures(system, now)
+            .Concat(missions?.TrainingSites(pilotId, system).Where(site => site.IsSignature) ?? [])
+            .ToArray();
     }
 
     internal static ProbeScan Begin(
@@ -691,16 +699,8 @@ internal sealed partial class PilotProbeScanningStore(
             .ToArray();
         foreach (var result in results.Where(r => r.Certainty >= 1))
         {
-            if (world.Set<SavedResolvedSignature>().Find(pilotId, result.Site.Id) is null)
+            if (ResolveSignature(world, pilotId, result.Site))
             {
-                world.Add(
-                    new SavedResolvedSignature
-                    {
-                        PilotId = pilotId,
-                        SiteId = result.Site.Id,
-                        SystemId = authoritative.SystemId,
-                    }
-                );
                 ProjectContributions.Record(
                     world,
                     catalog,
@@ -718,6 +718,23 @@ internal sealed partial class PilotProbeScanningStore(
             }
         }
         return new(results, ScanContacts(world, catalog, authoritative, now));
+    }
+
+    private static bool ResolveSignature(WorldAction world, long pilotId, CombatAnomaly site)
+    {
+        if (world.Set<SavedResolvedSignature>().Find(pilotId, site.Id) is not null)
+        {
+            return false;
+        }
+        world.Add(
+            new SavedResolvedSignature
+            {
+                PilotId = pilotId,
+                SiteId = site.Id,
+                SystemId = site.SystemId,
+            }
+        );
+        return true;
     }
 
     private static IReadOnlyList<CombatProbeScanResult> ScanContacts(WorldAction world, CatalogDbContext catalog, ProbeScan scan, long now)
@@ -739,13 +756,14 @@ internal sealed partial class PilotProbeScanningStore(
     private static bool Available(WorldAction world, CatalogDbContext catalog, long pilotId, long siteId, int systemId, long now) =>
         WormholeRules.IsEndpoint(siteId) && WormholeTravelStore.Exists(world, systemId, siteId, now)
         || MissionRules.IsSiteId(siteId) && PilotMissionStore.TrainingSignatureAvailable(world, catalog, pilotId, siteId, systemId, now)
+        || MilitiaObjectiveRules.IsSite(siteId) && MilitiaObjectiveStore.SignatureAvailable(world, catalog, systemId, siteId, now)
         || world.Set<WorldCombatAnomaly>().Find(siteId) is { IsSignature: true, CompletedAt: null } combat && combat.SystemId == systemId
         || world.Set<SavedExplorationSite>().Find(siteId) is { ReplaceAt: null } exploration
             && exploration.SystemId == systemId
             && exploration.ExpiresAt > now
-        || world.Set<SavedMiningSite>().Find(siteId) is { ReplaceAt: null, Family: Eden.Gameplay.Mining.MiningFamily.Gas } gas
-            && gas.SystemId == systemId
-            && gas.ExpiresAt > now;
+        || world.Set<SavedMiningSite>().Find(siteId) is { ReplaceAt: null, Family: MiningFamily.Gas or MiningFamily.Phased } mining
+            && mining.SystemId == systemId
+            && mining.ExpiresAt > now;
 
     public bool Resolved(long pilotId, long siteId, int systemId, long now)
     {

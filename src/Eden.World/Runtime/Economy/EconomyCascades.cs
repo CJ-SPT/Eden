@@ -76,6 +76,7 @@ internal sealed partial class EconomyTransaction
                 RemoveRange(Filter<Eden.Data.World.Skills.SavedExpertSystem>(system => system.PilotId == removed.Id));
                 RemoveRange(Filter<Eden.Data.World.Docking.SavedShipSkinLicense>(license => license.PilotId == removed.Id));
                 RemoveRange(Filter<Eden.Data.World.Market.SavedShipEmblemLicense>(license => license.PilotId == removed.Id));
+                RemoveRange(Filter<Eden.Data.World.Docking.SavedShipEmblemFit>(fit => fit.PilotId == removed.Id));
                 if (Set<Eden.Data.World.Market.SavedAnalysisKreditWallet>().Find(removed.Id) is { } kreditWallet)
                 {
                     Remove(kreditWallet);
@@ -313,6 +314,7 @@ internal sealed partial class EconomyTransaction
                 {
                     Remove(skin);
                 }
+                RemoveRange(Filter<Eden.Data.World.Docking.SavedShipEmblemFit>(fit => fit.ShipId == removed.Id));
                 RemoveRange(Filter<Eden.Data.World.Characters.SavedJumpClone>(clone => clone.InShip && clone.LocationId == removed.Id));
                 RemoveRange(Set<Eden.Data.World.Combat.SavedLanceDisruption>().Where(row => row.ShipId == removed.Id));
                 RemoveRange(Filter<Eden.Data.World.Flight.SavedJumpPortal>(row => row.ShipId == removed.Id));

@@ -1066,6 +1066,7 @@ internal sealed partial class ResidentEconomy
         RegisterShipSkinLicenses();
         RegisterLoyaltyStoreEntitlements();
         RegisterAppliedShipSkins();
+        RegisterShipEmblemFits();
         RegisterRedemption();
         RegisterSeasonalLoginClaims();
         RegisterSavedFittings();

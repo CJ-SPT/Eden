@@ -41,7 +41,7 @@
     <Protobuf Include="Gateway/public_character.proto;Gateway/faction_activity.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/character_title*.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/shiptype_identifier.proto;Gateway/ship_logo_entitlements.proto" ProtoRoot="Gateway" GrpcServices="None" />
-    <Protobuf Include="Gateway/ship_*logo_entitlement.proto" ProtoRoot="Gateway" GrpcServices="None" />
+    <Protobuf Include="Gateway/ship_*logo_entitlement.proto;Gateway/ship_logo_fitting.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/stargate_lock*.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/structure_paintwork*.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/achievement_score.proto" ProtoRoot="Gateway" GrpcServices="None" />

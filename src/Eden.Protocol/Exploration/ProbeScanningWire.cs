@@ -234,6 +234,11 @@ internal sealed record RecoveredProbeIds(IReadOnlyList<long> Ids) : BlueModel
     public override object ToBlue() => Ids.Select(id => (object?)id).ToList();
 }
 
+internal sealed record QaSignatureScanResults(IReadOnlyList<ProbeScanResult> Results) : BlueModel
+{
+    public override object ToBlue() => Results.Select(result => (object?)ProbeScanningWire.Result(result)).ToList();
+}
+
 internal sealed record AutomaticSignatureResults(
     IReadOnlyList<CombatAnomaly> Added,
     IReadOnlyList<CombatAnomaly> Removed,

@@ -563,9 +563,9 @@ the sequencing in `eve/client/script/parklife/gameui.pyj`. `LogOffCharacter` pas
 `PerformSessionChange` before calling `DoCharacterLogoff` (offsets 115–145). `DoCharacterLogoff` then chains
 `ProcessSessionReset` (offsets 60–63).
 
-The log also showed the character selector calling `shipCosmeticsMgr.GetEnabledCosmetics` after deselection. The
-account-phase compatibility handler now returns the expected empty dictionary for this call without weakening the
-selected-pilot skin operations.
+The log also showed the character selector calling `shipCosmeticsMgr.GetEnabledCosmetics(None)` after deselection.
+The [ship emblem fitting handler](inventory.md#ship-emblem-fitting) returns an empty fitting for the selector's cleared
+ship ID and reads the saved fitting for an active hull on the account roster.
 
 **Automated validation.** Three focused cases passed: both station/space
 `CharacterLogoffUsesClientSessionResetAndAllowsAnotherOwnedPilotOnTheSameConnection` cases and

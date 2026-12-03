@@ -31,7 +31,7 @@ using Clock = Eden.Protocol.Tests.Fixtures.TestClock;
 
 namespace Eden.Protocol.Tests.Ammunition;
 
-public sealed class AmmunitionTests
+public sealed partial class AmmunitionTests
 {
     internal sealed class Fixture : IDisposable
     {
@@ -115,7 +115,7 @@ public sealed class AmmunitionTests
             return world.Set<OwnedItem>().Where(i => i.OwnerId == Pilot.PilotId && i.TypeId == type).Sum(i => i.Quantity);
         }
 
-        public PilotCallContext Context()
+        public PilotCallContext Context(PilotRole roles = PilotRole.Player)
         {
             var pilot = Pilot;
             PilotCallContext context = new(
@@ -125,7 +125,10 @@ public sealed class AmmunitionTests
                 p => new(Db.Store, p, Clock, new(), Db.Objects),
                 7,
                 SignedSettings.Empty
-            );
+            )
+            {
+                Roles = (long)roles,
+            };
             context.Select(pilot);
             return context;
         }

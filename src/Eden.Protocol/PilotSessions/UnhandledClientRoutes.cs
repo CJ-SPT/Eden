@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using Eden.Protocol.Contracts;
 using Eden.Protocol.Corporations;
+using Eden.Protocol.Development;
 using Eden.Protocol.Docking;
 using Eden.Protocol.Fleets;
 using Eden.Protocol.Loot;
@@ -46,6 +47,7 @@ internal static class UnhandledClientRoutes
         string family = separator >= 0 ? service[..(separator + 1)] : service;
         return family switch
         {
+            DeveloperItemInspector.BoundService => "i2",
             "@agent:" => "agentMgr",
             PlanetaryIndustryHandler.BindingPrefix => "planetMgr",
             "@planetorbit:" => "planetOrbitalRegistryBroker",

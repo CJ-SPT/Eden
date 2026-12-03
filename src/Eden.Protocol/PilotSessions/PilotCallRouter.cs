@@ -9,6 +9,7 @@ using Eden.Gameplay.Repair;
 using Eden.Gameplay.Skills;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Corporations;
+using Eden.Protocol.Development;
 using Eden.Protocol.Docking;
 using Eden.Protocol.Flight;
 using Eden.Protocol.Serialization;
@@ -319,6 +320,7 @@ internal sealed class PilotCallRouter(
             is "jumpCloneSvc"
                 or "invbroker"
                 or "dogmaIM"
+                or "i2"
                 or "corpRegistry"
                 or "allianceRegistry"
                 or "crimewatch"
@@ -340,6 +342,25 @@ internal sealed class PilotCallRouter(
                 or "posMgr"
         )
         {
+            if (service == "i2" && method is "MachoResolveObject" or "MachoBindObject")
+            {
+                if (!DeveloperItemInspector.CanInspect(context))
+                {
+                    return new PilotCallResult.Failure("Item inspection requires a game master or world moderator.");
+                }
+                bool inSystem = context.Pilot.Position is not null || context.Pilot.InStructure;
+                if (
+                    args.Length != (method == "MachoResolveObject" ? 1 : 2)
+                    || args[0] is not object?[] bind
+                    || bind is not [long location, long group]
+                    || location != (inSystem ? context.Pilot.SystemId : context.Pilot.DockedLocationId)
+                    || group != (inSystem ? SolarSystemGroupId : StationGroupId)
+                    || keywords is { Count: > 0 }
+                )
+                {
+                    return new PilotCallResult.Failure("Bind the item inspector at your current location.");
+                }
+            }
             if (
                 service == "structure"
                 && method is "MachoResolveObject" or "MachoBindObject"
@@ -538,6 +559,7 @@ internal sealed class PilotCallRouter(
                 PilotCallResult result = PilotCallResult.None;
                 string boundService =
                     service == "charMgr" ? GlobalInventoryHandler.BoundService
+                    : service == "i2" ? DeveloperItemInspector.BoundService
                     : service == "agentMgr" ? $"@agent:{args[0]}"
                     : service == "planetMgr" ? $"@planet:{args[0]}"
                     : service == "planetOrbitalRegistryBroker" ? $"@planetorbit:{args[0]}"

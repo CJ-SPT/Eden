@@ -69,28 +69,7 @@ internal sealed partial class PilotAmmunitionStore
         bool unloading = false
     )
     {
-        if (ids.Count == 0 || ids.Distinct().Count() != ids.Count)
-        {
-            throw new InvalidDataException("Select distinct fitted weapons.");
-        }
-        ids = ids.SelectMany(id => PilotWeaponBankStore.Members(world, pilot.ActiveShipId, id)).Distinct().ToArray();
-        int firstFlag = (int)InventoryFlag.LowSlot0;
-        var modules = world
-            .Set<OwnedItem>()
-            .Where(i =>
-                Enumerable.Contains(ids, i.Id)
-                && i.OwnerId == pilot.Id
-                && i.LocationId == pilot.ActiveShipId
-                && i.Singleton
-                && i.FlagId >= firstFlag
-                && i.FlagId <= (int)InventoryFlag.HighSlot7
-            )
-            .OrderBy(i => i.FlagId)
-            .ToArray();
-        if (modules.Length != ids.Count)
-        {
-            throw new InvalidDataException("The fitted weapons are unavailable.");
-        }
+        var modules = FittedModules(world, pilot, ids);
         foreach (var module in modules)
         {
             var attributes = Attributes(catalog, module.TypeId);
@@ -170,6 +149,33 @@ internal sealed partial class PilotAmmunitionStore
             {
                 throw new InvalidDataException("Wait for the weapon's current cycle or reload to finish.");
             }
+        }
+        return modules;
+    }
+
+    private static OwnedItem[] FittedModules(WorldAction world, Pilot pilot, IReadOnlyList<long> ids)
+    {
+        if (ids.Count == 0 || ids.Distinct().Count() != ids.Count)
+        {
+            throw new InvalidDataException("Select distinct fitted weapons.");
+        }
+        ids = ids.SelectMany(id => PilotWeaponBankStore.Members(world, pilot.ActiveShipId, id)).Distinct().ToArray();
+        int firstFlag = (int)InventoryFlag.LowSlot0;
+        var modules = world
+            .Set<OwnedItem>()
+            .Where(i =>
+                Enumerable.Contains(ids, i.Id)
+                && i.OwnerId == pilot.Id
+                && i.LocationId == pilot.ActiveShipId
+                && i.Singleton
+                && i.FlagId >= firstFlag
+                && i.FlagId <= (int)InventoryFlag.HighSlot7
+            )
+            .OrderBy(i => i.FlagId)
+            .ToArray();
+        if (modules.Length != ids.Count)
+        {
+            throw new InvalidDataException("The fitted weapons are unavailable.");
         }
         return modules;
     }

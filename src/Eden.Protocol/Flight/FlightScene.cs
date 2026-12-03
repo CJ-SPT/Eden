@@ -1194,6 +1194,7 @@ internal sealed class FlightScene(
             if (
                 ship.Pilot.ShipTypeId != previous.Pilot.ShipTypeId
                 || ship.DirtTime != previous.DirtTime
+                || ship.Emblems != previous.Emblems
                 || ship.TacticalStance != previous.TacticalStance
                 || selfDestructChanged
                 || ship.Pilot.CorpId != previous.Pilot.CorpId

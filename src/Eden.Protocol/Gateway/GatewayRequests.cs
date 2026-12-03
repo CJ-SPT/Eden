@@ -39,7 +39,8 @@ public sealed partial class GatewayRequests(
     ICorporationGoals? corporationGoals = null,
     IAccountEntitlements? accountEntitlements = null,
     IShipEmblemLicenses? shipEmblems = null,
-    IFreelanceProjects? freelance = null
+    IFreelanceProjects? freelance = null,
+    ShipLogoGateway? shipLogos = null
 )
 {
     internal const int PendingNoticeCapacity = 32;
@@ -123,6 +124,7 @@ public sealed partial class GatewayRequests(
             ?? CharacterTitleRequests.Read(type, payload, request.AuthoritativeContext)
             ?? shipSkins?.Read(type, payload, request.AuthoritativeContext, authenticatedAccount)
             ?? ShipLogoEntitlementRequests.Read(type, payload, request.AuthoritativeContext, authenticatedAccount, shipEmblems)
+            ?? shipLogos?.Read(type, payload, request.AuthoritativeContext, authenticatedAccount)
             ?? (
                 corporationGoals is null
                     ? null

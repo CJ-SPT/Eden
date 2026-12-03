@@ -135,7 +135,7 @@ internal sealed class PilotShipSkinStore(WorldDatabase database, TimeProvider cl
             ? pilot
             : null;
 
-    private static Ship? AccessibleShip(WorldAction world, long pilotId, long shipId)
+    internal static Ship? AccessibleShip(WorldAction world, long pilotId, long shipId)
     {
         if (
             LivingPilot(world, pilotId) is not { } pilot

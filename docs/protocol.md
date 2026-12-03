@@ -555,6 +555,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Compatibility and route audits
 
+- [Hosted inspection, scanning and cosmetics routes](protocol/compatibility.md#hosted-inspection-scanning-and-cosmetics-routes)
 - [Hosted catalog, reward and staff routes](protocol/compatibility.md#hosted-catalog-reward-and-staff-routes)
 - [Native client diagnostics](protocol/compatibility.md#native-client-diagnostics)
 - [Cluster, character and station route ownership](protocol/compatibility.md#cluster-character-and-station-route-ownership)
@@ -709,6 +710,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Fitting and module families
 
+- [Attribute Inspector item binding](protocol/fitting.md#attribute-inspector-item-binding)
 - [Published hull completion](protocol/fitting.md#published-hull-completion)
 - [Module consumer coverage](protocol/fitting.md#module-consumer-coverage)
 - [Published module eligibility](protocol/fitting.md#published-module-eligibility)
@@ -819,6 +821,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Information modules and salvage
 
+- [Scanner quality assurance controls](protocol/information.md#scanner-quality-assurance-controls)
 - [Probe travel, hacking boards, and rare exploration](protocol/information.md#probe-travel-hacking-boards-and-rare-exploration)
 - [Pending moon survey probes](protocol/information.md#pending-moon-survey-probes)
 - [Automatic scanner probe recovery on travel](protocol/information.md#automatic-scanner-probe-recovery-on-travel)
@@ -894,6 +897,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [First-party ship SKIN licenses](protocol/inventory.md#first-party-ship-skin-licenses)
 - [First-party ship SKIN application](protocol/inventory.md#first-party-ship-skin-application)
 - [Game master SKIN license controls](protocol/inventory.md#game-master-skin-license-controls)
+- [Ship emblem fitting](protocol/inventory.md#ship-emblem-fitting)
+- [Staff charge disposal](protocol/inventory.md#staff-charge-disposal)
 - <a id="persistent-cargo-and-hangar-items-november-2-2026"></a>[Persistent cargo and hangar items, November 2, 2026](protocol/inventory.md#persistent-cargo-and-hangar-items-november-2-2026)
 - <a id="partial-stack-capacity-recovery-november-2-2026"></a>[Partial-stack capacity recovery, November 2, 2026](protocol/inventory.md#partial-stack-capacity-recovery-november-2-2026)
 - <a id="venture-ownership-boarding-and-mining-holds"></a>[Venture ownership, boarding and mining holds](protocol/inventory.md#venture-ownership-boarding-and-mining-holds)
@@ -1026,6 +1031,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Faction Warfare map kills](protocol/navigation.md#faction-warfare-map-kills)
 - [Bookmark approach](protocol/navigation.md#bookmark-approach)
 - [Space position diagnostics](protocol/navigation.md#space-position-diagnostics)
+- [Native ballpark relativity](protocol/navigation.md#native-ballpark-relativity)
 - [Peer gate and cloak history](protocol/navigation.md#peer-gate-and-cloak-history)
 - [Peer movement history](protocol/navigation.md#peer-movement-history)
 - [Peer warp and target locks](protocol/navigation.md#peer-warp-and-target-locks)
@@ -1040,6 +1046,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Dynamic and scan-result bookmarks](protocol/navigation.md#dynamic-and-scan-result-bookmarks--november-11-2026)
 - [Star map statistics](protocol/navigation.md#star-map-statistics-november-20-2026)
 - [Memory reclamation after runtime churn](protocol/performance.md#memory-reclamation-after-runtime-churn)
+- [QA host performance metrics](protocol/performance.md#qa-host-performance-metrics)
 - [Compact resident rows and map history](protocol/performance.md#compact-resident-rows-and-map-history)
 - [Resident retention and checkpoint stall on HostCram](protocol/performance.md#resident-retention-and-checkpoint-stall-on-hostcram)
 - [HostCram probe scan checkpoint memory](protocol/performance.md#hostcram-probe-scan-checkpoint-memory)

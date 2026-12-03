@@ -264,6 +264,31 @@ and documentation checks passed. The repository-wide `Format.ps1 -Check` flagged
 
 **Live acceptance.** Not performed; agent client testing is disabled.
 
+## Scanner quality assurance controls
+
+The bound system scanner exposes `QAOverrideProbeExpiry(durationMilliseconds)` and `QAScanSites(siteIDs)` to
+connections with the QA account role in space. The expiry command applies a new deadline to the pilot's unexpired
+probes in the current system. The updated deadline is checkpointed with each probe and drives ordinary expiry,
+including client removal and eligible charge recovery. The client updates its displayed countdown from the same
+millisecond duration.
+
+The site command accepts one Python tuple containing numeric site IDs or scanner target IDs. An empty tuple selects
+all available local signatures. It returns a Python list of native scan results with certainty 1 and exact positions,
+which the client injects into the current system's scanner results. Eden persists resolution for the selected pilot
+and uses it for ordinary warp and bookmark eligibility. Project contributions require the ordinary probe scan.
+The shared availability check recognizes phased mining fields and current militia Rendezvous signatures.
+
+Pinned build **3662168** evidence comes from `scanSvc.pyj` (`fc12a2f08313`), the QA duration picker in
+`probeScannerPalette.pyj` (`9e33d7171bb51`), and the role-gated selection menu in `scanResults.pyj` (`ea5982e1e5c5`).
+Local EVE.js **261130.2** `scanMgrService.js` and `probeRuntimeState.js` corroborate the expiry scope and the
+resolved signature reply. [EVE University probe scanning](https://wiki.eveuniversity.org/Probe_scanning)
+
+**Automated validation.** The exact filters `NativeQaProbeExpiryTracksTheExactResidentDeadline` and
+`NativeQaSignatureScanResolvesOnlyRequestedLiveSites` passed in a three-case run after a 52.30-second build. The
+test runner took 22.54 seconds. Coverage includes account roles, cross-pilot isolation, millisecond deadlines,
+checkpoint reopening, selected and all-signature replies, and phased field resolution. The route classifier
+passed 21 cases and recognizes both scanner pairs as ordinary handler candidates.
+
 ## Cargo scans preview exploration caches
 
 Pilots can use a cargo scanner on a locked data, relic, Ghost Site, or Sleeper cache in scanner range. Eligible

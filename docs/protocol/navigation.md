@@ -21,6 +21,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Fleet boosts during same-system translocation](#fleet-boosts-during-same-system-translocation)
 - [Cynosural cycles and travel restrictions](#cynosural-cycles-and-travel-restrictions)
 - [Space position diagnostics](#space-position-diagnostics)
+- [Native ballpark relativity](#native-ballpark-relativity)
 - [Peer gate and cloak history](#peer-gate-and-cloak-history)
 - [Peer movement history](#peer-movement-history)
 - [Peer warp and target locks](#peer-warp-and-target-locks)
@@ -381,6 +382,20 @@ REA method evidence `ev_eb4d65a270a17de19d7b7944a0db081e93702228a5d155adf041b911
 
 `TypedFlightTests.SpacePositionDiagnosticsFormatCoordinatesWithoutRecursion` passed both zero and nonzero cases
 in the combined 11-case exact run. The build took 13.34 seconds and the tests took 16.68 seconds.
+
+## Native ballpark relativity
+
+Build 3662168 `Michelle.GetRelativity` in `michelle.pyj` calls the solar-system moniker at bytecode offset 105 with three previous
+ship coordinates, one Destiny stamp, and two FILETIME clock readings. It unpacks distance, three server
+coordinates, the server's simulation stamp, and two clock readings. The client compares that position with
+its own position before and after the call and uses the stamp to report simulation lag.
+
+Eden reads the selected pilot's current ballpark position with the stamp that produced it. The distance is
+measured against the submitted coordinates, and Eden supplies its UTC FILETIME for both clock fields.
+The operation requires an open flight scene and carries no target ID. It leaves motion and saves to
+the existing flight frame. EVE.js 261130.2 provides other `beyonce` diagnostics and has no corresponding
+`GetRelativity` implementation. Evidence came from the original build 3662168 archive, SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
 
 ## Peer gate and cloak history
 

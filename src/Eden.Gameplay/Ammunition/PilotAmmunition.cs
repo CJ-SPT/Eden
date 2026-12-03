@@ -35,6 +35,7 @@ public interface IPilotAmmunition
         int? quantity,
         long now
     );
+    IReadOnlyList<MagazineChange> ClearCharges(long pilotId, long shipId, int flagId, IReadOnlySet<long> activeModules, long now);
 }
 
 public enum HybridChargeType

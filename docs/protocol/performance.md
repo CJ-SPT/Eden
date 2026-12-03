@@ -6,6 +6,21 @@ Diagnostics, replay benchmarks, resident caches, combat objects and checkpoints.
 
 These records preserve milestone evidence and historical observations. Dates, schema versions, test results and live acceptance apply to the recorded change; they do not establish acceptance of later changes.
 
+## QA host performance metrics
+
+Build 3662168 `performancemetrics/client/metrics_fetcher.pyj` (offset 41) gates
+`performanceMetricsService.get_performance_metrics(duration=...)` on `ROLE_QA`. The companion
+`metrics_calculator.pyj` defines the five numeric keys. The NodeGraph getter at atom **751** uses a
+ten-second default. Evidence came from the original archive, SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. Local EVE.js 261130.2 has
+no corresponding handler to compare.
+
+Eden reports completed session frames per second from its existing frame monitor. The legacy
+`memory_python` key carries managed .NET bytes. Virtual memory and working set report the host process
+counters. CPU usage is observed user-mode seconds per elapsed second. Host observations are collected
+on request at most once every two seconds and retained for two minutes. Frame windows use completed
+two-second intervals. The first observation has no CPU rate. [Microsoft process memory counters](https://learn.microsoft.com/en-us/dotnet/api/system.diagnostics.process.virtualmemorysize64)
+
 ## Runtime admission and checkpoint recovery
 
 A failed system initialization leaves the system available for another admission attempt. The registry publishes one

@@ -1,0 +1,33 @@
+syntax = "proto3";
+package eve_public.cosmetic.ship.logo;
+option csharp_namespace = "Eden.Protocol.Gateway.ShipLogoFitting";
+
+import "ship_skin_ship_id.proto";
+
+message Identifier {
+  .eve_public.ship.Identifier ship = 1;
+  int32 index = 2;
+}
+
+message Alliance {}
+message Corporation {}
+
+message Attributes {
+  oneof logo_type {
+    Alliance alliance = 1;
+    Corporation corporation = 2;
+  }
+}
+
+message DisplayRequest {
+  Identifier id = 1;
+  Attributes attr = 2;
+}
+
+message DisplayResponse {}
+
+message ClearRequest {
+  Identifier logo = 1;
+}
+
+message ClearResponse {}

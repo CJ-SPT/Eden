@@ -108,6 +108,12 @@ public sealed record ProbeLaunch(IReadOnlyList<ScanProbe> Probes, Magazine Magaz
 
 public sealed record ProbeRecovery(IReadOnlyList<long> Removed, IReadOnlyList<InventoryChange> Items, IReadOnlyList<ScanProbe> Returning);
 
+public sealed record ProbeSignatureSelection(IReadOnlySet<long> SiteIds, IReadOnlySet<string> TargetIds)
+{
+    public bool Includes(CombatAnomaly site) =>
+        SiteIds.Count == 0 && TargetIds.Count == 0 || SiteIds.Contains(site.Id) || TargetIds.Contains(site.TargetId);
+}
+
 public interface IPilotProbeScanning
 {
     IReadOnlyList<ScanProbe> List(long pilotId, int systemId, long now);
@@ -123,10 +129,15 @@ public interface IPilotProbeScanning
     ProbeScan Begin(long pilotId, IReadOnlyList<ProbePlacement> placements, long now);
     ProbeScanCompletion Complete(long pilotId, ProbeScan scan, long now);
     bool Resolved(long pilotId, long siteId, int systemId, long now);
+    IReadOnlyList<ScanProbe> OverrideExpiry(long pilotId, long durationMilliseconds, long now);
+    IReadOnlyList<ProbeScanResult> ResolveForQualityAssurance(long pilotId, ProbeSignatureSelection selection, long now);
 }
 
 public static class ProbeScanRules
 {
+    // Build 3662168 ProbeScannerPalette.QASetProbeDuration uses a maximum of 7,200 seconds.
+    public const long MaximumQaDurationMilliseconds = 7_200 * 1_000L;
+
     // Build 3662168 probescanning.explorationSites uses the strength attribute as the signature type.
     public static int SignatureTypeOf(CombatAnomaly site) =>
         site.Wormhole ? WormholeRules.StrengthAttribute

@@ -13,6 +13,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Additional hosted MachoNet routes](#additional-hosted-machonet-routes)
 - [Hosted petitions, player reports and client diagnostics](#hosted-petitions-player-reports-and-client-diagnostics)
 - [Hosted catalog, reward and staff routes](#hosted-catalog-reward-and-staff-routes)
+- [Hosted inspection, scanning and cosmetics routes](#hosted-inspection-scanning-and-cosmetics-routes)
 - [Legacy directory, sovereignty and account reads](#legacy-directory-sovereignty-and-account-reads)
 - [Fleet, facility and QA state reads](#fleet-facility-and-qa-state-reads)
 - [Routes backed by existing Eden operations](#routes-backed-by-existing-eden-operations)
@@ -292,6 +293,55 @@ The route classifier passed 21 tests, catalog setup passed nine and formatting p
 run with the runtime catalog boundary check took 6.37 seconds. `Format.ps1 -Check` checked 3,909 files and line
 widths in a 76.48-second restore and formatting sequence. The seasonal validation excluded the pre-existing SKIN
 eligibility expectation from its final focused run after reproducing the mismatch on the preceding milestone.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
+## Hosted inspection, scanning and cosmetics routes
+
+This checkpoint adds **10** ordinary MachoNet handler candidates to build **3662168**.
+
+| Hosted operations | Added pairs |
+| --- | ---: |
+| [Attribute Inspector item binding](fitting.md#attribute-inspector-item-binding) | 4 |
+| [Scanner quality assurance controls](information.md#scanner-quality-assurance-controls) | 2 |
+| [Ship emblem fitting](inventory.md#ship-emblem-fitting) | 1 |
+| [Staff charge disposal](inventory.md#staff-charge-disposal) | 1 |
+| [Native ballpark relativity](navigation.md#native-ballpark-relativity) | 1 |
+| [QA host performance metrics](performance.md#qa-host-performance-metrics) | 1 |
+
+World version **287** adds persistent ship emblem slots. The scan controls reuse the resident signature and
+probe state. Staff charge disposal validates the weapon bank before discarding loaded charges.
+
+A 131.82-second scan used the build 3662168 archive, SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`, and the working tree over `0da4039c`.
+It found **1,077 of 1,364 pairs (79.0%)**, with **274 unmatched**, **13 compatibility-only**,
+**30 unresolved selectors**, and zero decode failures. All 1,929 caller sites agree with the original inventory.
+The generated route registry and unresolved CSV match byte for byte.
+
+### Automated validation
+
+Exact route checks cover the native item row and rebind after departure, invariant role checks, probe expiry,
+pinned scan results, charge disposal, emblem persistence and resident observer state, ballpark coordinates,
+and the QA resource window. An initial scanner test exposed omitted phased mining signatures in the
+availability check. The corrected scanner test checks that these signatures remain available while the
+existing anomaly checks remain in use.
+
+The final affected filter passed **205 of 205** cases in 204.13 seconds after a 23.77-second build. Tool restore,
+solution restore and solution build completed in 1.82 seconds with zero warnings and errors.
+
+```text
+FullyQualifiedName~PerformanceMetricsTests|FullyQualifiedName~ServerPerformanceTests|FullyQualifiedName~FlightSessionTests|FullyQualifiedName~DeveloperItemInspectorTests|FullyQualifiedName~ProbeScanningTests|FullyQualifiedName~AmmunitionTests|FullyQualifiedName~WeaponBankTests|FullyQualifiedName~ShipEmblemFittingTests|FullyQualifiedName~ShipCosmeticsServiceTests|FullyQualifiedName~ShipSkinLicenseTests|FullyQualifiedName~LoyaltyStoreSkinLicenseTests|FullyQualifiedName~LoyaltyStoreEntitlementTests|FullyQualifiedName~TypedCallResultTests|FullyQualifiedName~PilotServicesTests.CharacterLogoffUsesClientSessionResetAndAllowsAnotherOwnedPilotOnTheSameConnection
+```
+
+The route classifier passed 21 tests, catalog setup passed nine, and formatting policy passed nine.
+The checks and the runtime catalog policy completed in 6.43 seconds. `Format.ps1 -Check` checked 3,929
+files and line widths in an 83.22-second restore and formatting sequence.
 
 ### Live acceptance
 

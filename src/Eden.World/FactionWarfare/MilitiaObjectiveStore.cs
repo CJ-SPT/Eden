@@ -68,6 +68,10 @@ internal sealed class MilitiaObjectiveStore(WorldDatabase database, NpcProfileCa
         );
     }
 
+    internal static bool SignatureAvailable(WorldAction world, CatalogDbContext catalog, int system, long siteId, long now) =>
+        Sites(world, system, now)
+            .Any(site => site.Id == siteId && site.Kind == MilitiaObjectiveKind.Rendezvous && View(catalog, system, site) is not null);
+
     public void Advance(int system, IReadOnlyList<MilitiaComplexPilot> pilots, long now)
     {
         if (!FactionWarzoneCatalog.Systems.ContainsKey(system) || LiveWorld.Find(database.Path) is not { } live)

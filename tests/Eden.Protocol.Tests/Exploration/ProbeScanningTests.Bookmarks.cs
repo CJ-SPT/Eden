@@ -112,7 +112,7 @@ public sealed partial class ProbeScanningTests
         Assert.Equal(anomaly.Position, bookmarks.Find(f.PilotId, (long)created[0]!).Target.Position);
     }
 
-    private static PilotCallContext BookmarkContext(Fixture f, IServiceProvider services)
+    private static PilotCallContext BookmarkContext(Fixture f, IServiceProvider services, PilotRole roles = PilotRole.Player)
     {
         var pilot = f.Db.Store.FindPilot(1000001)!;
         PilotCallContext context = new(
@@ -128,7 +128,10 @@ public sealed partial class ProbeScanningTests
             ),
             42,
             SignedSettings.Empty
-        );
+        )
+        {
+            Roles = (long)roles,
+        };
         context.Select(pilot);
         context.Flight.Snapshot();
         return context;
