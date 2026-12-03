@@ -1,12 +1,17 @@
 using System.Net;
+using Eden.Infrastructure.Diagnostics;
 using Eden.Infrastructure.Registration;
+using Eden.Server.Authentication;
 using Eden.Server.Launcher;
 
 namespace Eden.Server;
 
 [Injectable(InjectionType.Singleton)]
-internal sealed class PendingLogins(LauncherOptions options)
+internal sealed class PendingLogins(LauncherOptions options, IClusterAddressPolicy addressPolicy)
 {
+    internal PendingLogins(LauncherOptions options)
+        : this(options, new ClusterAddressPolicy(options)) { }
+
     private readonly Dictionary<IPAddress, int> _addresses = [];
     private int _count;
 
@@ -23,6 +28,10 @@ internal sealed class PendingLogins(LauncherOptions options)
 
     internal IDisposable? TryEnter(IPAddress address)
     {
+        if (addressPolicy.BlockedAddress(address) is not null)
+        {
+            return null;
+        }
         address = address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
         lock (_addresses)
         {

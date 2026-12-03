@@ -781,6 +781,7 @@ internal sealed class FlightScene(
                     before.Active != after.Active
                     || before.NextDecloakPingAt != after.NextDecloakPingAt
                     || before.InterdictionAnchoring != after.InterdictionAnchoring
+                    || before.AnalysisBeacon != after.AnalysisBeacon
                 )
                 {
                     update(new DestinyCommand.OnSlimItemChange(changed.Id, new StaticSlimItem(changed)));

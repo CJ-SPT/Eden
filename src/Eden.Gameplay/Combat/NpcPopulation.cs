@@ -39,6 +39,7 @@ public enum NpcAnchorKind
     CloneSoldierBelt,
     ResourceWars,
     VoidSpace,
+    RogueAnalysis,
 }
 
 public static class NpcPopulationRules

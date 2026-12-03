@@ -148,6 +148,10 @@ internal sealed partial class PilotSpatialModuleStore(WorldDatabase database, IP
                 && pilot.ActiveShip.TypeId == CapitalModeRules.Sarathiel
         );
         bool cloak = SpatialModuleRules.IsCloak(effect);
+        if (cloak && Eden.World.Flight.PilotCapitalTravelStore.AnalysisLinkActive(world, pilot.ActiveShipId, now))
+        {
+            throw new InvalidDataException("Wait for the Rogue Analysis Beacon link to release the ship before cloaking.");
+        }
         if (cloak && pilot.ActiveShip.Position?.SystemId is int system && Eden.Gameplay.Exploration.AbyssalRules.IsSystem(system))
         {
             throw new InvalidDataException("Cloaking is unavailable inside Abyssal Deadspace.");

@@ -25,7 +25,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = 312;
+    internal const int CurrentVersion = 313;
 
     public static void Open(
         WorldDbContext world,
@@ -412,6 +412,7 @@ internal static class WorldMigration
         Eden.World.Characters.HostedOperationSchema.Upgrade(world);
         Eden.World.Exploration.DiscoverySchema.Upgrade(world);
         Eden.World.Exploration.ResourceWarsSchema.Upgrade(world);
+        Eden.World.Exploration.AnalysisBeaconSchema.Upgrade(world);
         Eden.World.Combat.PlayerBountySchema.Upgrade(world);
         if (version < 155)
         {

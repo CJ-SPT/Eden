@@ -104,7 +104,13 @@ internal sealed partial class PilotCapitalTravelStore
             {
                 throw new InvalidDataException("Deploy in a solar system with known security.");
             }
-            world.RemoveRange(world.Filter<SavedCynoDeployable>(row => row.ExpiresAt <= now).ToArray());
+            world.RemoveRange(
+                world
+                    .Filter<SavedCynoDeployable>(row => row.ExpiresAt <= now)
+                    .AsEnumerable()
+                    .Where(row => row.TypeId != AnalysisBeaconRules.TypeId || world.Set<SavedRogueAnalysis>().Find(row.Id) is null)
+                    .ToArray()
+            );
         }
         foreach (var item in requested)
         {
@@ -124,6 +130,7 @@ internal sealed partial class PilotCapitalTravelStore
             }
             bool disruptor = InterdictionRules.MobileDisruptor(item.TypeId);
             var profile = catalog.Definition(s_mobileProfiles, item.TypeId);
+            bool analysis = item.TypeId == AnalysisBeaconRules.TypeId;
             if (disruptor)
             {
                 CheckDisruptorSystem(system, space?.SecurityStatus);
@@ -143,6 +150,30 @@ internal sealed partial class PilotCapitalTravelStore
             }
             PilotSkillReader.CheckRequirements(world, catalog, pilotId, item.TypeId);
             var point = origin + direction * profile.LaunchRange;
+            if (analysis)
+            {
+                if (!AnalysisEnabled || space.WormholeClassID is not (8 or 9) || security >= StructureRules.HighSecurityBoundary)
+                {
+                    throw new InvalidDataException("Rogue analysis beacons require a host-enabled low-security or null-security system.");
+                }
+                _ = catalog.Definition(s_analysisProfile, item.TypeId);
+                _ = s_analysisNpcs.Read(catalog, AlvusQueen);
+                _ = catalog.RequireItem(RogueDroneInfestationData);
+                if (
+                    existing.Count(row => row.TypeId == item.TypeId) >= profile.MaximumPerSystem
+                    || world
+                        .Filter<SavedStructure>(row => row.SystemId == system && row.State != StructureState.Destroyed)
+                        .AsEnumerable()
+                        .Any(row => point.DistanceTo(new(row.X, row.Y, row.Z)) < UpwellClearance)
+                    || world
+                        .Filter<SavedStarbaseTower>(row => row.SystemId == system)
+                        .AsEnumerable()
+                        .Any(row => point.DistanceTo(new(row.X, row.Y, row.Z)) < profile.TowerSeparation)
+                )
+                {
+                    throw new InvalidDataException("Choose a system and position clear of other analysis beacons and structures.");
+                }
+            }
             if (profile.FieldType is int fieldType)
             {
                 RequireCynoSystem(catalog, system);
@@ -200,7 +231,7 @@ internal sealed partial class PilotCapitalTravelStore
     }
 
     private static bool IsMobileDeployable(int typeId) =>
-        typeId is CapitalTravelRules.MobileInhibitor or MobileObservatoryRules.TypeId
+        typeId is CapitalTravelRules.MobileInhibitor or MobileObservatoryRules.TypeId or AnalysisBeaconRules.TypeId
         || MobileFieldType(typeId) is not null
         || InterdictionRules.MobileDisruptor(typeId);
 
@@ -216,6 +247,7 @@ internal sealed partial class PilotCapitalTravelStore
             world =>
                 MobileRows(world, systemId, now)
                     .AsEnumerable()
+                    .Where(row => row.TypeId != AnalysisBeaconRules.TypeId || AnalysisEnabled)
                     .Select(row =>
                     {
                         var profile = catalog.Definition(s_mobileProfiles, row.TypeId);
@@ -236,7 +268,7 @@ internal sealed partial class PilotCapitalTravelStore
                             profile.Radius
                         )
                         {
-                            IsGlobal = row.TypeId == MobileObservatoryRules.TypeId,
+                            IsGlobal = row.TypeId is MobileObservatoryRules.TypeId or AnalysisBeaconRules.TypeId,
                             Solid = anchoring is null,
                             Name = profile.Name,
                             CynoDeployable = new CynoDeployableActivation(
@@ -249,6 +281,10 @@ internal sealed partial class PilotCapitalTravelStore
                             {
                                 NextDecloakPingAt = row.NextDecloakPingAt,
                                 InterdictionAnchoring = anchoring,
+                                AnalysisBeacon =
+                                    row.TypeId == AnalysisBeaconRules.TypeId
+                                        ? AnalysisContact(world, row, profile.Activation, catalog, now)
+                                        : null,
                             },
                         };
                     })
@@ -277,7 +313,15 @@ internal sealed partial class PilotCapitalTravelStore
         var remaining = result.Remaining;
         if (remaining.Destroyed)
         {
-            world.Remove(row);
+            if (row.TypeId == AnalysisBeaconRules.TypeId && world.Set<SavedRogueAnalysis>().Find(row.Id) is not null)
+            {
+                // Due analysis may already have earned a reward before this hit.
+                row.ExpiresAt = now;
+            }
+            else
+            {
+                world.Remove(row);
+            }
         }
         else if (result.Applied > 0)
         {

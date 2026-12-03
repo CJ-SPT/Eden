@@ -81,7 +81,7 @@ internal sealed partial class StarbaseTowerStore : IStarbaseSentries
         var systems = live.Economy.Inspect(world =>
             world
                 .Set<SavedStarbaseBattery>()
-                .Where(battery => battery.NextEffectAt != null && battery.NextEffectAt <= now)
+                .Where(battery => battery.ManualControl == null && battery.NextEffectAt != null && battery.NextEffectAt <= now)
                 .Select(battery => battery.SystemId)
                 .Distinct()
                 .Order()
@@ -134,7 +134,9 @@ internal sealed partial class StarbaseTowerStore : IStarbaseSentries
     }
 
     private static IEnumerable<SavedStarbaseBattery> DueBatteries(WorldAction world, int system, long now) =>
-        world.Filter<SavedStarbaseBattery>(row => row.SystemId == system && row.NextEffectAt != null && row.NextEffectAt <= now);
+        world.Filter<SavedStarbaseBattery>(row =>
+            row.SystemId == system && row.ManualControl == null && row.NextEffectAt != null && row.NextEffectAt <= now
+        );
 
     private static SavedStarbaseTower? SentryTower(WorldAction world, SavedStarbaseBattery battery, long now) =>
         BatteryOnline(battery, now) && world.Set<SavedStarbaseTower>().Find(battery.TowerId) is { } tower && TowerEnergized(tower, now)

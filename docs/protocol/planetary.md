@@ -1,6 +1,7 @@
 # Planetary industry
 
 - [Corporation customs offices, deployment and taxes](#corporation-customs-offices)
+- [Stranded customs office recovery](#stranded-customs-office-recovery)
 - [Orbital combat, reinforcement and repair](planetary-customs-combat.md#pinned-combat-and-presentation)
 - [Native colony templates](planetary-templates.md#native-colony-templates)
 - [Shared resource depletion and recovery](planetary-resources.md#shared-depletion-and-recovery)
@@ -39,6 +40,43 @@ for player corporations. [CCP Customs Offices](https://support.eveonline.com/hc/
 [EVE University POCO](https://wiki.eveuniversity.org/POCO)
 
 [Documentation index](../README.md) / [Protocol index](../protocol.md)
+
+### Stranded customs office recovery
+
+`planetOrbitalRegistryBroker.RevertOrbitalsToInterBus({solarSystemID: [officeID, ...]})` restores service to an online
+office left behind by a corporation closed under older world behavior. The selected session needs the Programmer
+capability. The resident operation verifies the saved corporation closure, the office's ownership start and its exact
+solar system. Each batch accepts up to 32 systems and 128 distinct offices, and a missing, destroyed, unfinished or
+actively owned office rejects the entire batch.
+
+The change uses Eden's existing InterBus owner and NPC tariff, and clears the previous corporation's tax and
+reinforcement preferences. The physical office, any existing reinforcement deadline and damage, and all private cargo
+retain their saved identities and contents. The next tariff settlement records InterBus as counterparty. Repeating a completed
+batch returns Python `None` without changing the resulting office. New corporation closures continue to retire the
+corporation's orbitals through the existing closure transaction.
+
+Build **3662168** `eveplanet/orbital.pyj` `OrbitalOwnershipChanger.ChangeOwnerToInterBus` collects offices for a
+single corporation, groups their `itemID` values by system and node, sends the nonempty numeric map through
+`ConnectToRemoteService`, then deletes the prior orbital settings. The caller is part of internal ownership cleanup.
+EVE.js **261130.2** `planetOrbitalState.js` (`b0f5cf45947a`) identifies InterBus as the fallback after corporation
+closure, and `planetOrbitalRegistryBrokerService.js` (`9f587fc20393`) leaves the entry point unimplemented. CCP's public
+customs office guide describes the eventual removal after a corporation disbands. Eden uses the internal wire shape
+for explicit recovery of legacy resident offices. [CCP Customs Offices](https://support.eveonline.com/hc/en-us/articles/203269921-Customs-Offices) ·
+[EVE University POCO](https://wiki.eveuniversity.org/POCO)
+
+**Automated validation.** The exact filter
+`FullyQualifiedName=Eden.Protocol.Tests.Planetary.OrbitalReversionTests.ProgrammerRestoresOnlyStrandedOfficesWithPrivateCargoAndInterBusTariffsAcrossCheckpoint`
+passed one case on `a0e2b7b4` with the orbital changes applied (15.40-second build and 18.15-second test invocation).
+It exercised authorization, native map decoding, atomic rejection, the warmed orbital scene, private cargo, an
+InterBus tax debit, replay, and checkpoint reopen.
+The affected `OrbitalReversionTests`, `PlayerCustomsOfficeTests`, `PlanetaryOfficeCombatTests`,
+`PlanetaryProtocolTests`, and `CorporationClosureTests` filter passed **46 cases** (1.36-second build and
+35.80-second test invocation). Catalog policy, scoped CSharpier, line-width, and Git diff checks passed.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** On a restored world with a stranded online office, verify the overview owner and the
+customs quote after a Programmer reverts it.
 
 ## QA planetary simulation verification
 

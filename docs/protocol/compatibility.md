@@ -13,11 +13,14 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Opt-in Information Gathering diagnostics](#opt-in-information-gathering-diagnostics)
 - [Cluster, character and station route ownership](#cluster-character-and-station-route-ownership)
 - [Standalone cluster connection and location reads](#standalone-cluster-connection-and-location-reads)
+- [Standalone connection address policy](#standalone-connection-address-policy)
+- [Standalone load benchmark](#standalone-load-benchmark)
 - [Additional hosted MachoNet routes](#additional-hosted-machonet-routes)
 - [Hosted petitions, player reports and client diagnostics](#hosted-petitions-player-reports-and-client-diagnostics)
 - [Hosted catalog, reward and staff routes](#hosted-catalog-reward-and-staff-routes)
 - [Hosted inspection, scanning and cosmetics routes](#hosted-inspection-scanning-and-cosmetics-routes)
 - [Grouped login, QA presentation and tower sentries](#grouped-login-qa-presentation-and-tower-sentries)
+- [Battery control, customs recovery and host diagnostics](#battery-control-customs-recovery-and-host-diagnostics)
 - [Legacy directory, sovereignty and account reads](#legacy-directory-sovereignty-and-account-reads)
 - [Fleet, facility and QA state reads](#fleet-facility-and-qa-state-reads)
 - [Routes backed by existing Eden operations](#routes-backed-by-existing-eden-operations)
@@ -295,6 +298,50 @@ isolated build. It verifies real admission and release, before- and after-select
 location rejection. The focused `MachoNetReadTests`, `ConnectionLimitTests` and `ConnectionOwnershipTests` run passed
 **12/12 in 10.11 seconds** after a **1.30-second** build. Reports are under
 `artifacts/machonet-routing-sixteenth/source/artifacts/feature-tests/results/`.
+
+## Standalone connection address policy
+
+Hosts can set `"BlockedGameNetworks": ["203.0.113.0/24", "2001:db8:1234::/48"]` in their server JSON configuration.
+The game listener checks the remote numeric address against those CIDR ranges before reserving a pending login slot.
+An administrator can use `machoNet.CheckACL(address, espCheck=False)` to inspect the same rule. The request accepts a numeric
+address or an address with a port. A match returns the native `(message, code, values)` tuple with `ACL_IPADDRESSBAN` and
+the normalized `address` value. An allowed address returns Python None. IPv4-mapped addresses are normalized before matching.
+The `espCheck=True` form reads status without evaluating a source address. Listener admission always evaluates the block rules.
+
+Build **3662168** `carbon/common/script/net/machoNet.pyj` (`977dcc2211f3`) exports the call to service and administrator roles.
+`GPS.pyj` (`85d9c13774f8`) and `SocketGPS.pyj` (`3deedc302b7c`) show the same address policy applied before returning
+an accepted transport. EVE.js **261130.2** supplies no separate `CheckACL` handler. Eden's CIDR matcher follows the game
+listener's normalized `IPAddress` values. [Carbon engine components](https://carbonengine.github.io/documentation/components.html) ·
+[.NET CIDR membership](https://learn.microsoft.com/en-us/dotnet/api/system.net.ipnetwork.contains?view=net-10.0)
+
+**Automated validation.** `MachoNetReadTests.NativeAdministratorAclAndGameAdmissionUseTheSameBlockedNetworks` and the
+load benchmark exact case passed together in **14.37 seconds** after a **47.14-second** build. The address test compares
+native administrator replies with actual pending-login admission, IPv4 and IPv6 range handling, both address formats, and
+role checks. The report is `artifacts/machonet-load-benchmark-eighteenth/source/artifacts/feature-tests/results/0431951385714e22bd012e1079c5df57/tests.trx`.
+
+## Standalone load benchmark
+
+Set `"EnableLoadBenchmark": true` in the server's JSON configuration to use `loadService` with a Programmer account.
+`SetConfig` accepts the pinned configuration dictionary and optional `updateOtherNodes` flag. It validates and applies all
+provided settings together. A run uses the configuration captured at its start. `GetConfig` returns the pending settings.
+
+`StartLoad` runs a timed, in-process CPU benchmark. Its duration is between 0.1 and 30 seconds and defaults to five seconds.
+The worker schedules a bounded number of batches, skips missed intervals, and can be stopped while it is running. `GetTotalStats`
+returns the native `cpu` and `net` dictionaries. The CPU fields report completed and late batches and actual local iterations
+per second using the legacy `pyStonesPerSec` name. The standalone host has no Sol or proxy peers, so its network counters stay
+at zero. Configured peer rates are retained in `GetConfig` for native tooling.
+
+Build **3662168** `carbon/common/script/sys/loadService.pyj` (`26767b36c06e`) defines the Programmer and service roles, the
+configuration arguments, and the CPU and network counter shapes. EVE.js **261130.2** `services/support/loadServiceService.js`
+(`33814942d312`) corroborates the request and reply fields. Eden measures its own .NET workload through the host's monotonic
+clock. [Carbon engine components](https://carbonengine.github.io/documentation/components.html) ·
+[EVE University test clusters](https://wiki.eveuniversity.org/Singularity)
+
+**Automated validation.** The benchmark exact case verifies permission and configuration, actual completed batches and
+throughput, stable statistics after stopping, and restart after a deadline between two batch ticks. The **30/30** related
+benchmark, MachoNet, connection admission and ownership, grouped login, pilot login and typed routing tests passed in
+**10.98 seconds** after a **1.29-second** build. The report is
+`artifacts/machonet-load-benchmark-eighteenth/source/artifacts/feature-tests/results/71188402a9d449089209b29863644893/tests.trx`.
 
 ## Additional hosted MachoNet routes
 
@@ -1069,6 +1116,58 @@ Not performed; agent client testing is disabled.
 
 None.
 
+## Battery control, customs recovery and host diagnostics
+
+| Hosted operation | Added ordinary pairs |
+| --- | ---: |
+| [Manual Energy Neutralizing Battery control](structures.md#manual-energy-neutralizing-battery-control) | 4 |
+| [Stranded customs office recovery](planetary.md#stranded-customs-office-recovery) | 1 |
+| [Standalone load benchmark](#standalone-load-benchmark) | 2 |
+| [Standalone connection address policy](#standalone-connection-address-policy) | 1 |
+| [Character energy and Rogue Analysis Beacon](combat.md#concord-rogue-analysis-beacon) | 1 |
+
+World version **313** retains the beacon's resident character energy, interference and encounter state across checkpoints.
+Manual battery control gives a gunner exclusive control of a deployed battery, offers native target locks, and returns the
+battery to its automatic sentry policy on release. Staff can recover stranded online customs offices from historical closures.
+The machine benchmark and game listener address policy use explicit host configuration.
+
+The build **3662168** archive scan over `a0e2b7b4` took **142.47 seconds** with SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. It found **1,262 of 1,364 ordinary pairs (92.5%)**,
+with **97 unmatched**, **5 compatibility-only** and **30 unresolved selectors** outside the pair count. It decoded all 12,789
+modules and 171,678 code objects without failures. All 1,929 caller sites, the route registry and the unresolved CSV matched the
+previous snapshot. The final source classifications matched the scan for every pair.
+
+### Automated validation
+
+The [benchmark](#standalone-load-benchmark) and [address policy](#standalone-connection-address-policy) exact cases passed in
+**14.37 seconds** after a **47.14-second** build. The related filter passed all **30** cases in **10.98 seconds**. The [orbital
+recovery](planetary.md#stranded-customs-office-recovery) exact passed in **18.15 seconds**, and its related filter passed all
+**46** cases in **35.80 seconds**.
+
+The [manual battery](structures.md#manual-energy-neutralizing-battery-control) exact passed in **21.41 seconds** after a
+**34.97-second** build. The focused tower and capacitor filter passed **18/18** in **31.58 seconds**. A wider capacitor sweep
+found two existing hull theory failures for types **49710** and **47269**.
+Both reproduce on `a0e2b7b4` in `SmallHullBonusTests.ProbeFor`, which has no operational probe for skill **3421**.
+
+Both [beacon](combat.md#concord-rogue-analysis-beacon) exact cases passed in **25.40 seconds** after a **23.68-second** build.
+They cover the atomic costs, the linked ship's travel and logoff restrictions, reward custody, and settlement after cold reopen.
+The targeted safe-logoff, capital travel and loot neighbors passed **32/32** in **28.74 seconds**. The pinned route classifier
+passed 21 cases, catalog and formatting policy each passed nine, and the runtime catalog policy passed in a combined **5.34 seconds**.
+Formatting passed on **4,183 files** in **75.88 seconds**, and all 26 added internal links resolved.
+
+Tool and solution restore took **2.38 seconds**. The final integrated build passed in **56.63 seconds** with zero warnings or
+errors. The final focused filter passed **129/129** in **53.87 seconds** with no skips, covering the new routes and their
+connection admission, capacitor, planetary, corporation, capital travel, safe logoff, loot and migration dependencies.
+The report is `artifacts/machonet-eighteenth-solution/results/milestone-final.trx`.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
 ## Legacy directory, sovereignty and account reads
 
 | Feature | Pinned routes |
@@ -1207,6 +1306,10 @@ The Eden source comparison found 452 pairs without a handler candidate and 35 pa
 `no-handler-found` is a source comparison result. A handler candidate can still cover only some locations, arguments or pilot
 roles. The audit includes QA, developer and feature-flagged call sites. The [unresolved selectors](../client-routes/unresolved.csv)
 record 30 dynamic dispatch sites where the receiver or method could not be established statically.
+
+The frozen scan records `machoNet.NoBlock` at bytecode offset 279 in `ResolveGPCS.NotifyUp` (`f276d3bd94ee`). The pinned
+`ServiceCallGPCS.pyj` (`af589b61f050`) implements `NoBlock` as a local property that creates a nonblocking service proxy.
+The call then invokes `ForwardNotificationToNode` on that proxy. This entry remains in the historical denominator for comparisons.
 
 The [public gateway inventory](../client-routes/gateway.md) separately records 295 protobuf request types, with 240 lacking
 a matching Eden adapter. The gateway logs a known unimplemented request when that type produces status 501. Native-only

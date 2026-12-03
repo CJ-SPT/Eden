@@ -4,6 +4,58 @@
 
 Targeting, health, weapons, NPC populations and behavior, losses, wrecks and repairs.
 
+## CONCORD Rogue Analysis Beacon
+
+`EDEN_CRAB=1` enables the standard CONCORD Rogue Analysis Beacon on a resident host. The stock cargo launch consumes
+one beacon in eligible known low-security or null-security space, places a system-wide warpable contact, and uses
+the mounted activation and decay deadlines. The stock Link action validates the active hull against the mounted
+ship type list, checks proximity and travel state, and starts a four-minute link. The World owner commits the ship
+and link state, the 33 Complex Encryption Qubits (CEQs), and 550 points of local signal interference together.
+The link prevents travel, cloaking, tethering and safe logoff until the post-link restriction expires.
+
+`characterEnergyMgr.GetMyEnergyState()` returns the selected character's current CEQs as a native
+`CharacterEnergyState`. It uses the wall clock across restarts and recharges a maximum 100 CEQs at 4.4 per hour.
+The map shows current signal interference through `solarsystemInterferenceMgr.GetLocalInterferenceState` and
+`GetAllInterferenceBands`. A committed link refreshes the initiating client's energy and local interference gauges.
+
+The local encounter uses one mounted Alvus Queen and a crate of Rogue Drone Infestation Data. The creature's death
+starts the saved ten-minute scan. The resulting container is reserved to the linking pilot in the same hull for two
+minutes, then its remaining cargo is public. Maintenance settles a completed scan using the saved deadline, even if
+the host reopens after the beacon's original expiry. An interrupted scan forfeits its reward if the beacon expires or
+is destroyed first. Eden authored this encounter and payout. The carrier-specific beacon, temporary resistance bonus,
+and additional hostile waves remain pending.
+
+Build **3662168** `characterenergy/characterEnergyState.pyj` and `characterenergy/const.pyj` define the constructor
+fields and recovery rate. `spacecomponents/client/components/linkWithShip.pyj` reads the native link tuple and sends
+`beyonce.CallComponentFromClient(beaconID, 'linkWithShip', 'InitiateLink')`. The mounted `client/spacecomponentsbytype`
+row for type **60244** specifies the costs, timers, and `client/typelist` **300**. EVE.js **261130.2**
+`characterEnergyMgrService.js`, `solarsystemInterferenceMgrService.js`, and `mobileAnalysisBeaconRuntime.js` corroborate
+the wire reductions, resource lifetimes, and native notification and slim-item fields. [Pinned call inventory](../client-routes/routes.json) ·
+[CCP Rogue Analysis Beacon](https://support.eveonline.com/hc/en-us/articles/4408566646162-CONCORD-Rogue-Analysis-Beacon-CRAB) ·
+[EVE University mobile structures](https://wiki.eveuniversity.org/Mobile_structures#CONCORD_Rogue_Analysis_Beacon)
+
+**Automated validation**
+
+`Test-Feature.ps1` exact filter
+`FullyQualifiedName=Eden.Protocol.Tests.Exploration.AnalysisBeaconTests.NativeBeaconLinkConsumesQubitsRunsAnalysisAndReopensDurableState`
+passed both cases in 25.40 seconds after a 23.68-second isolated build. The fixture covers the stock launch and link packets,
+owner-specific wire balances, safe-logoff denial, exact activation and scan deadlines, reserved-cargo access from both an
+unrelated pilot and a replacement hull, and public recovery after checkpoint reopen. The route inventory classifier tests
+passed 21/21 in 0.835 seconds and the catalog runtime access policy passed.
+
+The focused dependency run passed 145/145 in 48.32 seconds after a 1.28-second build. It included `AnalysisBeaconTests`,
+`MapStartupTests`, `SafeLogoffTests`, `BlueMarshalTests`, `JettisonTests`, `WreckTests`, `StructureTetherTests`, and
+`CapitalTravelTests.MobileCynoWarmsForLaunchFleetAndInhibitsModuleIgnition` and
+`CapitalTravelTests.TurretDamagePersistsAndDestructionRetiresFleetDeployable`. CSharpier checked all 28 affected C# files.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+None.
+
 ## Native duel challenges
 
 The bound `crimewatch` service sends `OnDuelChallenge(sourceID, corporationID, allianceID, expiryTime)` after

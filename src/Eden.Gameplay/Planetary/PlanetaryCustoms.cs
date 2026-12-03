@@ -73,6 +73,8 @@ public sealed record PlanetaryOfficeSettings(
 
 public sealed record PlanetaryGantryDeployment(long OfficeId, InventoryChange Item);
 
+public readonly record struct PlanetaryOrbitalLocation(int SystemId, long OfficeId);
+
 public static class PlanetaryCustomsRules
 {
     // Build 3662168 inventorycommon.const and typeMaterials[2233].
@@ -82,6 +84,8 @@ public static class PlanetaryCustomsRules
     public const long AnchoringDelay = 30 * TimeSpan.TicksPerSecond;
     public const long OnliningDelay = 15 * TimeSpan.TicksPerMinute;
     public const double MaximumDeploymentAltitude = 10_000_000;
+    public const int MaximumReversionSystems = 32;
+    public const int MaximumReversionOffices = 128;
     public static IReadOnlyList<PlanetaryCommodity> UpgradeMaterials { get; } =
         Array.AsReadOnly<PlanetaryCommodity>([new(2867, 8), new(2871, 8), new(2872, 8), new(2876, 8)]);
 }
@@ -94,4 +98,5 @@ public interface IPlanetaryCustomsOffices
     PlanetaryOfficeSettings ReadSettings(long pilotId, long officeId);
     void Configure(long pilotId, long officeId, PlanetaryOfficeSettings settings);
     void Transfer(long pilotId, long officeId, int oldOwner, int newOwner);
+    void RevertClosedCorporationOffices(IReadOnlyList<PlanetaryOrbitalLocation> locations);
 }

@@ -17,6 +17,8 @@ internal sealed record BlueConstructor(string Name, object?[] Arguments, object?
     internal const string FactionOccupationClass = "factionwarfare.occupationState.OccupationState";
     internal const string FactionVictoryPointClass = "factionwarfare.victoryPointState.VictoryPointState";
     internal const string ShipcasterLandingPadClass = "shipcaster.landingPadData.LandingPadData";
+    internal const string CharacterEnergyClass = "characterenergy.characterEnergyState.CharacterEnergyState";
+    internal const string SystemInterferenceClass = "solarsysteminterference.solarsystemInterferenceState.SolarsystemInterferenceState";
 }
 
 internal sealed record BlueGlobal(string Name);
@@ -225,6 +227,14 @@ internal static class BlueMarshal
                 if (args is not [long and > 0, long and > 0, long and > 0, bool, null or long and > 0, bool] || reader.ReadByte() != 45)
                 {
                     throw new InvalidDataException("Invalid shipcaster landing pad data tuple.");
+                }
+                return new BlueConstructor(global.Name, args);
+            }
+            if (pair.Length == 2 && global.Name is BlueConstructor.CharacterEnergyClass or BlueConstructor.SystemInterferenceClass)
+            {
+                if (args is not [double, long and > 0, double, double, double, double] || reader.ReadByte() != 45)
+                {
+                    throw new InvalidDataException("Invalid analysis resource state tuple.");
                 }
                 return new BlueConstructor(global.Name, args);
             }

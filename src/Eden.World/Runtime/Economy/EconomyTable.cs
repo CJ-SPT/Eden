@@ -563,7 +563,12 @@ internal sealed partial class EconomySet<TRow, TState>(EconomyTable<TRow, TState
                 {
                     var before = beforeRow as SavedStarbaseBattery;
                     var after = afterRow as SavedStarbaseBattery;
-                    if (before is null || after is null || (before with { NextEffectAt = after.NextEffectAt }) != after)
+                    if (
+                        before is null
+                        || after is null
+                        || before.ControllerId != after.ControllerId
+                        || (before with { NextEffectAt = after.NextEffectAt, ManualControl = after.ManualControl }) != after
+                    )
                     {
                         changes.Add(new("WorldStarbaseBatteryContact", key.Id, Resident: true, System: (after ?? before)?.SystemId));
                     }

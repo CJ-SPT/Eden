@@ -62,7 +62,8 @@ internal sealed partial class FlightSession(
     IEncounterSurveillance? ess = null,
     IResourceWarsExpeditions? resourceWars = null,
     IHostedTournaments? tournaments = null,
-    Eden.Gameplay.Structures.IStarbaseShields? starbaseShields = null
+    Eden.Gameplay.Structures.IStarbaseShields? starbaseShields = null,
+    IAnalysisBeacons? analysisBeacons = null
 ) : IDisposable
 {
     private readonly IWarzoneShipcasters? _shipcasters = shipcasters;
@@ -1900,6 +1901,10 @@ internal sealed partial class FlightSession(
     private PilotCallResult ExecuteCommand(FlightCommand command, out FleetFormationDestination? formation)
     {
         formation = null;
+        if (command is not (FlightCommand.RefreshState or FlightCommand.Stop) && AnalysisLinkActive)
+        {
+            return new PilotCallResult.Failure("Wait for the Rogue Analysis Beacon link to release the ship.");
+        }
         if (
             command is FlightCommand.WarpTo or FlightCommand.WarpToPoint or FlightCommand.ActivateAccelerationGate
             && TournamentRestricts(TournamentRestrictions.Warp)

@@ -38,6 +38,7 @@ internal sealed partial class ResidentEconomy
                 [
                     new(nameof(SavedStarbaseBattery.SystemId), row => row.SystemId),
                     new(nameof(SavedStarbaseBattery.TowerId), row => row.TowerId),
+                    new(nameof(SavedStarbaseBattery.ControllerId), row => row.ControllerId),
                 ],
                 rowIdIsKey: true
             )

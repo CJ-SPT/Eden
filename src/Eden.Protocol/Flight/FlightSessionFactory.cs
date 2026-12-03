@@ -51,7 +51,8 @@ internal sealed class FlightSessionFactory(
     IEncounterSurveillance? ess = null,
     IResourceWarsExpeditions? resourceWars = null,
     IHostedTournaments? tournaments = null,
-    Eden.Gameplay.Structures.IStarbaseShields? starbaseShields = null
+    Eden.Gameplay.Structures.IStarbaseShields? starbaseShields = null,
+    IAnalysisBeacons? analysisBeacons = null
 )
 {
     public FlightSession Create(DockedPilot pilot)
@@ -101,7 +102,8 @@ internal sealed class FlightSessionFactory(
                 ess: ess,
                 resourceWars: resourceWars,
                 tournaments: tournaments?.Enabled == true ? tournaments : null,
-                starbaseShields: starbaseShields?.Enabled == true ? starbaseShields : null
+                starbaseShields: starbaseShields?.Enabled == true ? starbaseShields : null,
+                analysisBeacons: analysisBeacons?.Enabled == true ? analysisBeacons : null
             );
         }
         catch

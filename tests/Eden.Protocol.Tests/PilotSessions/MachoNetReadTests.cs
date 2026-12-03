@@ -12,6 +12,59 @@ namespace Eden.Protocol.Tests.PilotSessions;
 public sealed class MachoNetReadTests
 {
     [Fact]
+    public void NativeAdministratorAclAndGameAdmissionUseTheSameBlockedNetworks()
+    {
+        const long account = 1000001;
+        LauncherOptions options = new() { BlockedGameNetworks = ["203.0.113.10/25", "2001:db8:1234::/48", "::ffff:198.51.100.0/120"] };
+        options.Validate();
+        Assert.Throws<InvalidDataException>(() => (options with { BlockedGameNetworks = ["203.0.113.0/33"] }).Validate());
+        using TestWorld world = new(launcher: options);
+        using var scope = world.Services.CreateScope();
+        var router = scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
+        var pilot = world.Store.FindPilot(account)!;
+        using var administrator = Open(PilotRole.Administrator);
+        using var programmer = Open(PilotRole.Programmer);
+        var pending = world.Services.GetRequiredService<PendingLogins>();
+
+        Assert.IsType<PilotCallResult.Failure>(Call(programmer, ["203.0.113.1"]));
+        Denied("203.0.113.127:26000", "203.0.113.127");
+        Denied("[::ffff:203.0.113.9]:26000", "203.0.113.9");
+        Denied("198.51.100.4", "198.51.100.4");
+        Denied("[2001:db8:1234::9]:26000", "2001:db8:1234::9");
+        Assert.Equal(0, pending.Count);
+
+        using var allowed = Assert.IsAssignableFrom<IDisposable>(pending.TryEnter(IPAddress.Parse("203.0.113.128")));
+        Assert.Same(PilotCallResult.None, Call(administrator, ["203.0.113.128"]));
+        Assert.Same(PilotCallResult.None, Call(administrator, [null], new() { ["espCheck"] = true }));
+        Assert.Same(PilotCallResult.None, Call(administrator, ["203.0.113.1", true]));
+        Assert.IsType<PilotCallResult.Failure>(Call(administrator, ["example.test:26000"]));
+        Assert.IsType<PilotCallResult.Failure>(Call(administrator, ["203.0.113.1", false], new() { ["espCheck"] = true }));
+        Assert.Equal(1, pending.Count);
+
+        PilotCallContext Open(PilotRole role) =>
+            new(account, pilot.Account, [pilot], _ => throw new InvalidOperationException(), 42, SignedSettings.Empty)
+            {
+                Roles = (long)role,
+            };
+
+        PilotCallResult Call(PilotCallContext context, object?[] args, Dictionary<string, object?>? keywords = null) =>
+            router.Call(context, "machoNet", "CheckACL", BlueMarshal.Decode(BlueMarshal.Encode(args)), _ => { }, keywords);
+
+        void Denied(string address, string normalized)
+        {
+            var reply = Assert.IsType<PilotCallResult.Success>(Call(administrator, [address]));
+            var denial = BlueRead.Tuple(BlueMarshal.Decode(reply.Reply.EncodeReply()), 3);
+            Assert.Equal("ACL_IPADDRESSBAN", BlueRead.Text(denial[1]));
+            Assert.Equal(normalized, BlueRead.Text(BlueRead.Fields(denial[2])["address"]));
+            Assert.Null(pending.TryEnter(IPAddress.Parse(normalized)));
+            if (normalized.Contains('.', StringComparison.Ordinal))
+            {
+                Assert.Null(pending.TryEnter(IPAddress.Parse(normalized).MapToIPv6()));
+            }
+        }
+    }
+
+    [Fact]
     public async Task NativeConnectionAndLocationReadsReflectTheLiveLocalHost()
     {
         const long account = 1000001;

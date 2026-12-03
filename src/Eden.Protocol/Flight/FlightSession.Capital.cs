@@ -11,8 +11,11 @@ internal sealed partial class FlightSession
 
     internal bool IndustrialProtectionActive => capitalTravel?.IndustrialProtectionActive(Pilot.ShipId) == true;
 
+    internal bool AnalysisLinkActive => analysisBeacons?.RestrictsShip(Pilot.ShipId) == true;
+
     internal bool CapitalModuleActive =>
-        capitalTravel?.Field(Pilot.PilotId)?.ShipId == Pilot.ShipId
+        AnalysisLinkActive
+        || capitalTravel?.Field(Pilot.PilotId)?.ShipId == Pilot.ShipId
         || capitalTravel?.Portal(Pilot.PilotId)?.ShipId == Pilot.ShipId
         || Pilot.ShipGroupId is (int)HullClass.Titan or (int)HullClass.LancerDreadnought
             && capitalTravel?.DoomsdayMovementLocked(Pilot.ShipId) == true

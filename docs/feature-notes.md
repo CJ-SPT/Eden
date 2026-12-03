@@ -429,8 +429,10 @@ Use **Orbit** or **Keep at Range** on a nearby ship, NPC, asteroid or wreck to c
 
 Hosts that enable legacy starbases can fit an Energy Neutralizing Battery to a fueled control tower. Corporation managers
 set standing, security and war criteria from the native tower window. Online batteries drain eligible nearby ships on their
-scheduled cycles. [Battery deployment](protocol/structures.md#legacy-energy-neutralizing-battery-deployment) ·
-[Tower sentry settings](protocol/structures.md#legacy-control-tower-sentry-settings)
+scheduled cycles. A qualified starbase gunner can lock targets and operate the battery directly. Releasing control returns the
+battery to the configured sentry policy. [Battery deployment](protocol/structures.md#legacy-energy-neutralizing-battery-deployment) ·
+[Tower sentry settings](protocol/structures.md#legacy-control-tower-sentry-settings) ·
+[Manual battery control](protocol/structures.md#manual-energy-neutralizing-battery-control)
 
 Structure managers can create, duplicate and assign Access List profiles in Structure Browser. Profiles set docking,
 defense, navigation and moon-drill access, and prices for market, industry, reprocessing, clone and office services.
@@ -743,6 +745,9 @@ insurance. The hull must be undamaged and free of cargo and rigs.
 
 ## Combat and NPC populations
 
+- **CONCORD Rogue Analysis Beacon.** On an enabled host, eligible capitals can link a deployed beacon using character energy
+  and local interference capacity. Defeat its Rogue Drone defender and finish the scan to uncover its reward.
+  [CONCORD Rogue Analysis Beacon](protocol/combat.md#concord-rogue-analysis-beacon)
 - **Sansha Incursions.** Find rotating highsec, lowsec and nullsec focuses in the Agency and star map. Fight the
   Scout, Vanguard, Assault and Headquarters variants under local system effects. Damage and effective remote
   repairs earn site ISK and bank CONCORD LP. Defeat the mothership to recover its wreck cargo and release the focus's LP.

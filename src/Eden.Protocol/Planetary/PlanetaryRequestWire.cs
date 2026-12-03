@@ -57,6 +57,36 @@ internal static class PlanetaryRequestWire
 
     internal static IReadOnlyList<long> Path(object? value) => Sequence(value).Select(Integer).ToArray();
 
+    internal static IReadOnlyList<PlanetaryOrbitalLocation> OrbitalsBySystem(object? value)
+    {
+        if (value is not Dictionary<long, object?> { Count: > 0 and <= PlanetaryCustomsRules.MaximumReversionSystems } systems)
+        {
+            throw new InvalidDataException("Supply a bounded map of solar systems and their customs office IDs.");
+        }
+        List<PlanetaryOrbitalLocation> orbitals = [];
+        HashSet<long> seen = [];
+        foreach (var (system, entries) in systems)
+        {
+            if (
+                system is <= 0 or > int.MaxValue
+                || entries is not List<object?> { Count: > 0 } offices
+                || offices.Count > PlanetaryCustomsRules.MaximumReversionOffices - orbitals.Count
+            )
+            {
+                throw new InvalidDataException("Supply valid solar system keys and bounded lists of customs office IDs.");
+            }
+            foreach (var entry in offices)
+            {
+                if (entry is not long id || !PlanetaryRules.IsOffice(id) || !seen.Add(id))
+                {
+                    throw new InvalidDataException("Supply each customs office ID once.");
+                }
+                orbitals.Add(new((int)system, id));
+            }
+        }
+        return orbitals;
+    }
+
     internal static IReadOnlyList<PlanetaryHead> Heads(object? value) =>
         Sequence(value)
             .Select(v =>

@@ -112,6 +112,7 @@ public sealed record CynoDeployableActivation(bool Active, long OnlineAt, long E
 {
     public long NextDecloakPingAt { get; init; }
     public InterdictionAnchoring? InterdictionAnchoring { get; init; }
+    public Eden.Gameplay.Exploration.AnalysisBeaconContact? AnalysisBeacon { get; init; }
 }
 
 public sealed record InterdictionAnchoring(bool Fixed, bool? Anchoring, long StartedAt, long EndsAt)

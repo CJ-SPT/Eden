@@ -18,9 +18,11 @@ public sealed record LauncherOptions
     public string? CertificatePath { get; init; }
     public string? CertificateAuthorityPath { get; init; }
     public bool DevelopmentLogin { get; init; }
+    public bool EnableLoadBenchmark { get; init; }
     public int MaximumActiveSessions { get; init; } = 8;
     public int MaximumPendingLogins { get; init; } = 16;
     public int MaximumPendingLoginsPerAddress { get; init; } = 4;
+    public string[] BlockedGameNetworks { get; init; } = [];
     public long[][] AlphaLoginGroups { get; init; } = [];
     public long[] ClientHudDiagnosticsAccounts { get; init; } = [];
     public long[] ClientInformationDiagnosticsAccounts { get; init; } = [];
@@ -37,6 +39,7 @@ public sealed record LauncherOptions
     public void Validate()
     {
         _ = LoginGroups();
+        _ = BlockedNetworks();
         _ = HudDiagnostics();
         _ = InformationDiagnostics();
         if (
@@ -81,6 +84,30 @@ public sealed record LauncherOptions
     }
 
     internal ClientHudDiagnosticsOptions HudDiagnostics() => new(ClientHudDiagnosticsAccounts);
+
+    internal IReadOnlyList<IPNetwork> BlockedNetworks()
+    {
+        const int maximumNetworks = 128;
+        const int mappedIPv4PrefixLength = 96;
+        if (BlockedGameNetworks is null || BlockedGameNetworks.Length > maximumNetworks)
+        {
+            throw new InvalidDataException("Configure up to 128 blocked game networks.");
+        }
+        List<IPNetwork> networks = [];
+        foreach (var entry in BlockedGameNetworks)
+        {
+            if (!IPNetwork.TryParse(entry, out var network))
+            {
+                throw new InvalidDataException("Blocked game networks must be IPv4 or IPv6 CIDR ranges.");
+            }
+            networks.Add(
+                network.BaseAddress.IsIPv4MappedToIPv6
+                    ? new(network.BaseAddress.MapToIPv4(), network.PrefixLength - mappedIPv4PrefixLength)
+                    : network
+            );
+        }
+        return networks;
+    }
 
     internal IReadOnlyDictionary<long, int> LoginGroups()
     {

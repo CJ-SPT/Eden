@@ -17,7 +17,8 @@ internal sealed class ActivityRewardMaintenance(
     IHostedTournaments? tournaments = null,
     IResourceWarsExpeditions? resourceWars = null,
     IStarbaseTowers? starbases = null,
-    IStarbaseSentries? sentries = null
+    IStarbaseSentries? sentries = null,
+    IAnalysisBeacons? analysisBeacons = null
 ) : IDisposable
 {
     private Task _loop = Task.CompletedTask;
@@ -49,6 +50,7 @@ internal sealed class ActivityRewardMaintenance(
             ess?.AdvanceReservePulses();
             rewards.Advance();
             ess?.AdvanceAutopay();
+            analysisBeacons?.Advance();
         }
         catch (Exception error)
         {

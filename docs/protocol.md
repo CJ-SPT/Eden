@@ -493,6 +493,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Combat and NPC populations
 
+- [CONCORD Rogue Analysis Beacon](protocol/combat.md#concord-rogue-analysis-beacon)
 - [Historical player bounties](protocol/combat.md#historical-player-bounties)
 - [Player bounty cache control](protocol/combat.md#player-bounty-cache-control)
 - [Staff reimbursement of retired character bounty pools](protocol/combat.md#staff-reimbursement-of-retired-character-bounty-pools)
@@ -573,6 +574,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Compatibility and route audits
 
+- [Standalone connection address policy](protocol/compatibility.md#standalone-connection-address-policy)
+- [Standalone load benchmark](protocol/compatibility.md#standalone-load-benchmark)
 - [Hosted tournaments](protocol/tournaments.md)
 - [Fancy UI combat telemetry](protocol/tournaments.md#fancy-ui-combat-telemetry)
 - [Hosted tournaments, login rewards and staff services](protocol/compatibility.md#hosted-tournaments-login-rewards-and-staff-services)
@@ -583,6 +586,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [System security, market recommendations and staff repairs](protocol/compatibility.md#system-security-market-recommendations-and-staff-repairs)
 - [Cluster admissions, QA Void Space and opt-in diagnostics](protocol/compatibility.md#cluster-admissions-qa-void-space-and-opt-in-diagnostics)
 - [Grouped login, QA presentation and tower sentries](protocol/compatibility.md#grouped-login-qa-presentation-and-tower-sentries)
+- [Battery control, customs recovery and host diagnostics](protocol/compatibility.md#battery-control-customs-recovery-and-host-diagnostics)
 - [Hosted inspection, scanning and cosmetics routes](protocol/compatibility.md#hosted-inspection-scanning-and-cosmetics-routes)
 - [Hosted challenge, encounter and administration routes](protocol/compatibility.md#hosted-challenge-encounter-and-administration-routes)
 - [Hosted player bounties, trade, fitting and Skyhook cleanup](protocol/compatibility.md#hosted-player-bounties-trade-fitting-and-skyhook-cleanup)
@@ -1171,6 +1175,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Planetary industry
 
+- [Stranded customs office recovery](protocol/planetary.md#stranded-customs-office-recovery)
 - [Staff legacy command center conversion](protocol/planetary.md#staff-legacy-command-center-conversion)
 
 - [Corporation customs offices, deployment and taxes](protocol/planetary.md#corporation-customs-offices)
@@ -1202,6 +1207,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Legacy control tower permissions](protocol/structures.md#legacy-control-tower-permissions)
 - [Legacy Energy Neutralizing Battery deployment](protocol/structures.md#legacy-energy-neutralizing-battery-deployment)
 - [Legacy control tower sentry settings](protocol/structures.md#legacy-control-tower-sentry-settings)
+- [Manual Energy Neutralizing Battery control](protocol/structures.md#manual-energy-neutralizing-battery-control)
 - [Native structure access profiles](protocol/structures.md#native-structure-access-profiles)
 - [Corporation ownership transfer](protocol/structures.md#corporation-ownership-transfer)
 - [Reinforcement schedule changes](protocol/structures.md#reinforcement-schedule-changes)

@@ -316,7 +316,7 @@ internal sealed partial class StarbaseTowerStore
                 .Where(row => row.State is StarbasePositionState.Online or StarbasePositionState.Onlining)
         )
         {
-            BatteryOffline(battery);
+            BatteryOffline(world, battery);
         }
     }
 

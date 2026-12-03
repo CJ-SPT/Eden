@@ -62,7 +62,8 @@ internal static class ServerServices
         EncodedFragmentOptions? encodedFragments = null,
         Eden.Gameplay.Characters.PopulationRelocationOptions? populationRelocation = null,
         Eden.Gameplay.Exploration.VoidSpaceOptions? voidSpace = null,
-        Eden.Gameplay.Characters.CharacterQaCohortOptions? characterQaCohorts = null
+        Eden.Gameplay.Characters.CharacterQaCohortOptions? characterQaCohorts = null,
+        AnalysisBeaconOptions? analysisBeacons = null
     )
     {
         if (loadConfiguration)
@@ -105,6 +106,9 @@ internal static class ServerServices
         services.AddSingleton(surveillance with { Enabled = liveWorld && surveillance.Enabled });
         services.AddSingleton(
             liveWorld ? resourceWars ?? ResourceWarsOptions.Read(Environment.GetEnvironmentVariable("EDEN_RESOURCE_WARS_SYSTEM")) : new()
+        );
+        services.AddSingleton(
+            liveWorld ? analysisBeacons ?? new AnalysisBeaconOptions(Environment.GetEnvironmentVariable("EDEN_CRAB") == "1") : new()
         );
         services.AddSingleton(
             wordPolicy

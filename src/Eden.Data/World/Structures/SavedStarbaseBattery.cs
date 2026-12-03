@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Eden.Gameplay.Structures;
 
 namespace Eden.Data.World.Structures;
@@ -17,4 +18,10 @@ public sealed record SavedStarbaseBattery
     public long? EndsAt { get; set; }
     public long? NextEffectAt { get; set; }
     public double? VolumeOverride { get; set; }
+
+    [JsonIgnore]
+    public StarbaseManualState? ManualControl { get; set; }
+
+    [JsonIgnore]
+    public long? ControllerId => ManualControl?.Token.PilotId;
 }

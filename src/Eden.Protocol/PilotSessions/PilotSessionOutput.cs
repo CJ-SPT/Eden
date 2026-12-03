@@ -82,6 +82,19 @@ internal sealed class PilotSessionOutput(
         );
     }
 
+    internal async Task FlushControlPrimesAsync()
+    {
+        if (context.NotificationsBeforeFlight.Count == 0)
+        {
+            return;
+        }
+        foreach (var notice in context.NotificationsBeforeFlight.OfType<Eden.Protocol.Structures.StarbaseGodmaLocation>().ToArray())
+        {
+            await SendNotificationAsync(notice);
+            context.NotificationsBeforeFlight.Remove(notice);
+        }
+    }
+
     public async Task FlushFlightUpdatesAsync()
     {
         // Cancelled scan RPCs invoke native FailLockTarget. Deliver that cleanup

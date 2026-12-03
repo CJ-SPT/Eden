@@ -1,5 +1,7 @@
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Structures;
 using Eden.Infrastructure.Registration;
+using Eden.Protocol.Flight;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 using Eden.Protocol.Sovereignty;
@@ -8,8 +10,11 @@ using Eden.Protocol.Structures;
 namespace Eden.Protocol.Maps;
 
 [Injectable]
-internal sealed class MapStartupHandler(Eden.Gameplay.Sovereignty.IPilotEntosis entosis, IPilotJumpBridges? bridges = null)
-    : ISelectedPilotCallHandler
+internal sealed class MapStartupHandler(
+    Eden.Gameplay.Sovereignty.IPilotEntosis entosis,
+    IPilotJumpBridges? bridges = null,
+    IAnalysisBeacons? analysisBeacons = null
+) : ISelectedPilotCallHandler
 {
     public PilotCallResult Call(
         PilotCallContext context,
@@ -55,8 +60,13 @@ internal sealed class MapStartupHandler(Eden.Gameplay.Sovereignty.IPilotEntosis 
             return new PilotCallResult.Failure("Map information does not accept arguments.");
         }
 
-        // No CRAB interference is simulated. Build 3662168 uses an absent system
-        // dictionary entry or a None local state as its no-interference fallback.
+        if (service == "solarsystemInterferenceMgr" && analysisBeacons is { Enabled: true })
+        {
+            return method == "GetLocalInterferenceState"
+                ? new AnalysisInterferenceReply(analysisBeacons.Interference(context.Pilot.SystemId))
+                : new BlueMap<int, string>(analysisBeacons.InterferenceBands());
+        }
+        // Build 3662168 allows the absent-entry and None fallbacks on a host without beacons.
         return service switch
         {
             "solarsystemInterferenceMgr" when method == "GetLocalInterferenceState" => PilotCallResult.None,

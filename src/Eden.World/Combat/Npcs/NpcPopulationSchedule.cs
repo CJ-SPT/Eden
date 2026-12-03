@@ -112,7 +112,8 @@ internal static class NpcPopulationSchedule
                 or NpcAnchorKind.MilitiaComplex
                 or NpcAnchorKind.MilitiaHub
                 or NpcAnchorKind.MilitiaObjective
-                or NpcAnchorKind.ResourceWars;
+                or NpcAnchorKind.ResourceWars
+                or NpcAnchorKind.RogueAnalysis;
 
     private readonly record struct EncounterDeadline(
         long Id,

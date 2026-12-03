@@ -409,6 +409,11 @@ Build **3662168** `appConst.py:1015,1521` defines rental bill type **2** and a *
 `GetCorporationBills` (`bf083f176e87`) and `GetCorporationBillsReceivable` (`6f72722c4408`). The existing automatic payment
 dictionary includes the rental type and `divisionID` (`corpBillsAutoPaySettingsPanel.py`, `3382c1abdcfe`).
 
+`walletSvc.py:126–136` selects `billMgr.CharPayBill(billID)` only when the selected character is the debtor. EVE.js
+`billMgrService.js` (`d025d8987907`) likewise passes the session character to a separate personal-wallet settlement.
+Eden's resident bills identify corporation or alliance debtors. The personal payment route remains open pending a
+hosted personal bill producer and corresponding personal wallet ledger entries.
+
 The issued notice uses type **10** and Bills group **2**. Pinned `notificationUtil.py:618–642,1105,1110` (`727dcbb400d4`)
 and localization **236462** establish the bill fields including `currentDate` and `dueDate`. The wallet refresh event
 `OnBillReceived()` carries no arguments. Local EVE.js **261108.1** `officeRentalBilling.js:211–228,431–525`

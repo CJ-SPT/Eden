@@ -21,6 +21,10 @@ internal sealed class PlanetaryInventoryHandler(IPilotPlanetaryIndustry industry
         Dictionary<string, object?>? keywords = null
     )
     {
+        if ((service, method) == ("planetOrbitalRegistryBroker", "RevertOrbitalsToInterBus"))
+        {
+            return RevertOrbitals(context, args, keywords);
+        }
         if (service == "planetOrbitalRegistryBroker" || service.StartsWith("@planetorbit:", StringComparison.Ordinal))
         {
             return Registry(context.Pilot.PilotId, method, args, keywords);
@@ -106,6 +110,27 @@ internal sealed class PlanetaryInventoryHandler(IPilotPlanetaryIndustry industry
             return new PilotCallResult.NamedFailure("NotEnoughCargoSpace", new CargoSpaceErrorValues(error.Available, error.Required));
         }
         catch (Exception error) when (error is InvalidDataException or OverflowException or ArgumentException)
+        {
+            return new PilotCallResult.Failure(error.Message);
+        }
+    }
+
+    private PilotCallResult RevertOrbitals(PilotCallContext context, object?[] args, Dictionary<string, object?>? keywords)
+    {
+        if ((context.Roles & (long)PilotRole.Programmer) == 0 || customs is null)
+        {
+            return new PilotCallResult.Failure("Orbital reversion requires programmer access.");
+        }
+        try
+        {
+            if (args is not [var offices] || keywords is { Count: > 0 })
+            {
+                throw new InvalidDataException("Supply the customs office IDs grouped by solar system.");
+            }
+            customs.RevertClosedCorporationOffices(PlanetaryRequestWire.OrbitalsBySystem(offices));
+            return PilotCallResult.None;
+        }
+        catch (InvalidDataException error)
         {
             return new PilotCallResult.Failure(error.Message);
         }

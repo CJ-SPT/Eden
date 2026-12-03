@@ -10,6 +10,7 @@ using Eden.Data.World.Structures;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Fleets;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
@@ -46,7 +47,8 @@ internal sealed partial class PilotCapitalTravelStore(
     TimeProvider clock,
     ICapitalInventoryEvents inventoryEvents,
     IConduitArrivalEvents conduitArrivals,
-    IPilotCombatPresence presence
+    IPilotCombatPresence presence,
+    AnalysisBeaconOptions? analysisBeacons = null
 ) : IPilotCapitalTravel, IPilotShipCompression, IMobileObservatoryMaintenance
 {
     private sealed record JumpPlan(
@@ -370,6 +372,10 @@ internal sealed partial class PilotCapitalTravelStore(
         bool allowSiegeMicroJump = false
     )
     {
+        if (AnalysisLinkActive(world, shipId, now))
+        {
+            return "Wait for the Rogue Analysis Beacon link to release the ship.";
+        }
         if (AreaWeaponStore.DoomsdayLocked(world, shipId, now, movement: true))
         {
             return "The doomsday has immobilized this ship.";

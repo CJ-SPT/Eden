@@ -12,6 +12,8 @@ internal static class StarbaseBatterySchema
         battery.ToTable("WorldStarbaseBattery").HasKey(row => row.Id);
         battery.HasIndex(row => row.SystemId);
         battery.HasIndex(row => row.TowerId);
+        battery.Ignore(row => row.ManualControl);
+        battery.Ignore(row => row.ControllerId);
     }
 
     internal static void Upgrade(WorldDbContext world) =>

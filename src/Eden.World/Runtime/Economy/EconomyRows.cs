@@ -1087,6 +1087,7 @@ internal sealed partial class ResidentEconomy
         RegisterStarbaseSentrySettings();
         RegisterTournamentJourneys();
         RegisterResourceWarsExpeditions();
+        RegisterAnalysisBeacons();
         RegisterSavedFittings();
         RegisterCharacterSettings();
         RegisterModState();

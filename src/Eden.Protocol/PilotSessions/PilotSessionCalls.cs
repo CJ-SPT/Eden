@@ -240,6 +240,7 @@ internal sealed class PilotSessionCalls(
         }
         else
         {
+            await output.FlushControlPrimesAsync();
             await output.WriteCallReplyAsync(packet, reply);
             latency.ReplyWritten();
             safeLogoff?.AdvanceAfterCall(context);

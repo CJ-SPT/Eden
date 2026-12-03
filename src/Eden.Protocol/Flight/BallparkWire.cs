@@ -120,7 +120,7 @@ internal sealed record StaticSlimItem(StaticSpaceObject Body) : SlimItem
             fields["incapacitated"] = false;
             fields["forceFieldID"] = tower.ForceFieldId;
             fields["controlTowerID"] = tower.ControlTowerId;
-            fields["controllerID"] = null;
+            fields["controllerID"] = tower.ControllerId;
         }
         if (Body.StarbaseForceField is { } field)
         {
@@ -188,6 +188,17 @@ internal sealed record StaticSlimItem(StaticSpaceObject Body) : SlimItem
         {
             fields["component_activate"] = new object?[] { deployable.Active, deployable.Active ? null : deployable.OnlineAt };
             fields["component_decay"] = deployable.ExpiresAt;
+            if (deployable.AnalysisBeacon is { } analysis)
+            {
+                fields["component_linkWithShip"] = new object?[]
+                {
+                    analysis.DeployedAt,
+                    (int)analysis.LinkState,
+                    analysis.LinkEndsAt,
+                    analysis.LinkedShip,
+                };
+                fields["component_hostileBaiter"] = new object?[] { analysis.ScanDeadline, analysis.ScanPausedAt, analysis.RewardedAt };
+            }
             if (Body.GroupId == MobileObservatoryRules.GroupId)
             {
                 fields["component_decloakemitter_nextPing"] = deployable.NextDecloakPingAt > 0 ? deployable.NextDecloakPingAt : null;

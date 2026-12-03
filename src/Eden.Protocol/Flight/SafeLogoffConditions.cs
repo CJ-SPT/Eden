@@ -43,7 +43,7 @@ internal sealed class SafeLogoffConditions(
         Add(timers.Npc.Running(now), SafeLogoffBlocker.PveTimer);
         Add(fleets.Identity(pilot.PilotId) is not null, SafeLogoffBlocker.Fleet);
         Add(flight.Cloaked, SafeLogoffBlocker.Cloaked);
-        Add(flight.HasActiveLogoffModule(_moduleEffects), SafeLogoffBlocker.ActiveModules);
+        Add(flight.AnalysisLinkActive || flight.HasActiveLogoffModule(_moduleEffects), SafeLogoffBlocker.ActiveModules);
         Add(probes.List(pilot.PilotId, pilot.SystemId, now).Count > 0, SafeLogoffBlocker.ActiveProbes);
         if (drones.HasControlled(pilot.PilotId, pilot.ShipId))
         {

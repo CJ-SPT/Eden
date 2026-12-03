@@ -22,7 +22,8 @@ public sealed record StarbaseTowerScene(
     long DelayMilliseconds,
     double Mass,
     long? ForceFieldId = null,
-    long? ControlTowerId = null
+    long? ControlTowerId = null,
+    long? ControllerId = null
 );
 
 public sealed record StarbaseForceFieldScene(long TowerId, long Harmonic, int? AccessCorporationId, int? AccessAllianceId);
@@ -137,4 +138,5 @@ public static class StarbaseBatteryRules
     public const int Type = 27672;
     public const int Group = 837;
     public const DogmaEffect NeutralizerEffect = (DogmaEffect)6696;
+    public const string NeutralizerEffectName = "starbaseEnergyNeutralizerFalloff";
 }

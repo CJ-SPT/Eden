@@ -211,6 +211,52 @@ Not performed; agent client testing is disabled.
 
 None.
 
+## Manual Energy Neutralizing Battery control
+
+With `EDEN_LEGACY_STARBASES=1`, a pilot in the owning corporation can assume control of an attached, online Energy Neutralizing
+Battery. The pilot needs the Infrastructure Tactical Officer role and one level of Starbase Defense Management per controlled battery.
+The control tower's mounted range is 15,000 m from its surface. Control belongs to the selected pilot's active ship and session.
+The client's ship stays in place while the turret HUD displays the battery and its dogma effects.
+
+`posMgr.AssumeStructureControl(batteryID)` primes the battery's Dogma item before replying and publishes its `controllerID` in the
+scene. `dogmaIM.AddTargetOBO(batteryID, targetShipID)` returns a pending flag and the current locked targets. The battery locks one
+pilot ship using its own scan resolution and emits `OnTargetOBO` when the lock completes. `RemoveTargetOBO` can cancel a pending lock
+or clear a completed lock. The stock `starbaseEnergyNeutralizerFalloff` activation requires that completed lock and uses the ship's
+actual capacitor, range, resistance and Crimewatch permissions. Deactivation ends repeat cycles and keeps the current lock.
+
+`posMgr.RelinquishStructureControl(batteryID)` clears the lease, lock and effect. The same cleanup runs on ship or session changes,
+loss of tower range or operating authority, and battery shutdown. The automatic sentry waits for the same battery's next paid cycle
+after manual operation. Control, target locks and manual repeats expire on a cold restart. Paid capacitor changes are durable.
+
+Build **3662168** `playerOwned.pyj`, `playerOwnedTargetMgr.pyj`, `moondefencebutton.pyj`, `bracketMgr.pyj`, `slotsContainer.pyj`
+and `godma.pyj` define the control arguments, OBO notice, lock timer, effect call and Dogma priming sequence. The mounted type **27672**
+defines effect **6696**, the targeting attributes, and the ten-second effect cycle. Tower attribute **1214** defines the control
+range. Skill **3373** has effect **2918**, which grants one battery per trained level. EVE.js **261130.2** `starbaseControlRuntime.js`,
+`dogmaService/targeting.js` and `dogmaService.js` corroborate session ownership and priming.
+[EVE University POS warfare](https://wiki.eveuniversity.org/POS_Warfare) ·
+[CCP starbase control patch notes](https://www.eveonline.com/news/view/revelations-ii-patch-notes-features-fixes-and-improvements-1)
+
+### Automated validation
+
+`StarbaseTowerTests.NativeManualBatteryLocksCyclesAndHandsBackToItsSentry` passed in **21.41 seconds** after a **34.97-second**
+build. It covers role and range checks, Dogma priming, pending lock cancellation, exact lock completion, recipient target state,
+manual capacitor payment and repeat timing, native release, automatic sentry handoff, checkpoint reopen and distance cleanup.
+The report is `artifacts/starbase-manual-source/artifacts/feature-tests/results/97510d5cba88498d8db9d8fdb259e5bc/tests.trx`.
+The route classifier passed 21 checks and the isolated catalog setup passed nine checks.
+
+The affected filter ran `StarbaseTowerTests` and the `CapacitorWarfareTests` cases for native repeats, recipient charge updates
+and lifecycle cancellation. All 18 passed in **31.58 seconds** after a **1.31-second** incremental build. The report is
+`artifacts/starbase-manual-source/artifacts/feature-tests/results/e26d8f1ff88240329858536c7386b656/tests.trx`.
+The wider capacitor run reproduced the Phase 17 build's missing skill **3421** probe in the admitted hull bonus theory.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
 ## Native Upwell docking denials
 
 When a structure denies docking access or cannot accept docking in its current lifecycle state, the native client receives

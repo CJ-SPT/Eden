@@ -16,6 +16,7 @@ using Eden.World.Catalog;
 using Eden.World.Combat;
 using Eden.World.FactionWarfare;
 using Eden.World.Fittings;
+using Eden.World.Flight;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
@@ -190,6 +191,7 @@ internal sealed class PilotTetherStore(WorldDatabase database, TimeProvider cloc
             || flight.Cloaked
             || flight.Disrupted
             || flight.DisallowedModule
+            || PilotCapitalTravelStore.AnalysisLinkActive(world, shipId, now)
             || !structure.HasCore
             || world.Pilots.Find(pilot) is not { } character
             || character.ActiveShipId != shipId

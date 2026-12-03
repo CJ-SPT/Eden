@@ -182,7 +182,7 @@ internal sealed partial class StarbaseTowerStore
         }
         if (!online)
         {
-            BatteryOffline(battery);
+            BatteryOffline(world, battery);
             return;
         }
         if (!TowerEnergized(tower, now))
@@ -213,10 +213,11 @@ internal sealed partial class StarbaseTowerStore
         battery.EndsAt = battery.NextEffectAt = checked(now + profile.OnlineTicks);
     }
 
-    private static void BatteryOffline(SavedStarbaseBattery battery)
+    private static void BatteryOffline(WorldAction world, SavedStarbaseBattery battery)
     {
         battery.State = StarbasePositionState.Anchored;
         battery.StartedAt = battery.EndsAt = battery.NextEffectAt = null;
+        SetManualState(world, battery, null);
     }
 
     private static SavedStarbaseTower BatteryAccess(
@@ -352,7 +353,8 @@ internal sealed partial class StarbaseTowerStore
                         transitioning ? row.StartedAt : null,
                         delay,
                         type.Mass is > 0 and double mass ? mass : 1,
-                        ControlTowerId: state != StarbasePositionState.Unanchored ? row.TowerId : null
+                        ControlTowerId: state != StarbasePositionState.Unanchored ? row.TowerId : null,
+                        ControllerId: row.ControllerId
                     ),
                 }
             );

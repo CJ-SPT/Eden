@@ -1,5 +1,6 @@
 using Eden.Data.Catalog;
 using Eden.Data.World.Characters;
+using Eden.Data.World.Flight;
 using Eden.Data.World.Industry;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Loot;
@@ -283,6 +284,20 @@ internal sealed class JetcanStore(WorldDatabase database) : ICargoJettison
         if (can is null || can.ExpiresAt <= now || can.SystemId != system || (can.OwnerId != pilotId && !allowForeign))
         {
             throw new InvalidDataException("The cargo container is unavailable or you do not have its loot rights.");
+        }
+        if (
+            world is EconomyTransaction
+            && world.Filter<SavedRogueAnalysis>(row => row.RewardContainerId == id).SingleOrDefault() is { } analysis
+        )
+        {
+            if (!allowForeign || analysis.RewardClosesAt > now && (pilot.Id != analysis.PilotId || pilot.ActiveShipId != analysis.ShipId))
+            {
+                throw new InvalidDataException("Only the ship that linked to the Rogue Analysis Beacon can open its reserved reward.");
+            }
+            if (analysis.RewardClosesAt <= now)
+            {
+                can.Abandoned = true;
+            }
         }
         var hull = catalog.RequireItem(pilot.ActiveShip.TypeId);
         var type = catalog.RequireItem(JetcanRules.TypeId);

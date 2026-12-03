@@ -1570,6 +1570,9 @@ Gameplay reference: [EVE University sovereignty](https://wiki.eveuniversity.org/
 
 ## Null-security system information, November 8, 2026
 
+December 3, 2026 added [CONCORD Rogue Analysis Beacon interference](combat.md#concord-rogue-analysis-beacon) on opted-in hosts.
+This record describes the original quiet-map fallback, which remains available to hosts with beacons disabled.
+
 The maintainer's screenshot shows `Invalid Packet Destination: Unsupported local call solarsystemInterferenceMgr.GetAllInterferenceBands` when opening a null-security system's information from the map. The selected-pilot map handler now owns `GetAllInterferenceBands` and `GetLocalInterferenceState`, both without arguments. Eden does not simulate CONCORD Rogue Analysis Beacon (CRAB) interference, so these return an empty Python dictionary and Python None respectively. Unknown methods remain unsupported; positional arguments and service keywords are rejected. Transport metadata such as `machoVersion` retains the router's existing handling.
 
 Inert inspection of build **3662168** `E:/EdenDev/3662168/tq/code.ccp`, SHA-256 **37FB2AF4FA0EC5C8FA320F34CD28C8B7DBF4917418336B38CBA20A7860DB0368**, confirms `infoContentBase.InfoWindowMonolith.update_description_caption_and_sub_caption` requests an interference band for eligible systems. `solarsystemInterferenceSvc.GetSolarSystemInterferenceBand` reads the local state for the current system and otherwise performs dictionary membership/indexing against `GetAllInterferenceBands`; a missing entry or None local state falls back to `INTERFERENCE_BAND_NONE`. Both map interference color handlers iterate the dictionary with `iteritems`. No client modules were executed.

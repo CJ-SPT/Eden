@@ -33,8 +33,11 @@ World schema 290 adds one resident checkpoint row per pilot, removed with the pi
 the supplied sample number. Pinned practice returns a score and solution for diagnosis and leaves normal experience, bonus allowance,
 tutorial progress, and aggregate accuracy intact.
 
-The fixed inventory still contains the inactive subcellular project calls `get_project_id` and `new_training_task`. Their original
-project identifiers and dataset lookup do not have a local backing service.
+The fixed inventory still contains `get_project_id` and `new_training_task` from the subcellular project. In pinned
+`projectdiscovery/client/projects/subcellular/tutorial.pyj` (`f4427c48de8c`), `get_project_id` selects a microscopy lesson table.
+`new_training_task` requests a lesson number and returns a `taskId`, image sources and class IDs in `solution`. The active local
+polygon project uses different lessons, images and answer data. EVE.js **261130.2** marks the old request unavailable, and Eden
+has no mounted subcellular lesson distribution. [EVE University Human Protein Atlas tutorial](https://wiki.eveuniversity.org/Project_Discovery%3A_Human_Protein_Atlas)
 
 ## Evidence
 
