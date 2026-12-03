@@ -16,6 +16,37 @@ namespace Eden.Protocol.Tests.Docking;
 public sealed class StationDirectoryTests
 {
     [Fact]
+    public void StationItemBitsReadTheCurrentNpcStation()
+    {
+        using TestWorld db = new();
+        var pilot = db.Store.FindPilot(1000001)!;
+        using var scope = db.Services.CreateScope();
+        var router = scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
+        using PilotCallContext context = new(
+            1000001,
+            pilot.Account,
+            [pilot],
+            p => new(db.Store, p, TimeProvider.System, new(), db.Objects),
+            42,
+            SignedSettings.Empty
+        );
+
+        Assert.Same(PilotCallResult.Unsupported, Call([]));
+        context.Select(pilot);
+        var reply = Assert.IsType<PilotCallResult.Success>(Call([])).Reply;
+        Assert.Equal(
+            [(long)pilot.StationOwnerId, pilot.DockedLocationId, (long)pilot.OperationId, (long)pilot.StationTypeId],
+            BlueRead.Tuple(BlueMarshal.Decode(BlueMarshal.Encode(reply)), 4)
+        );
+        Assert.IsType<PilotCallResult.Failure>(Call([pilot.DockedLocationId]));
+
+        context.Select(pilot with { Position = new SpacePosition(1_000_000, 0, 0) });
+        Assert.IsType<PilotCallResult.Failure>(Call([]));
+
+        PilotCallResult Call(object?[] args) => router.Call(context, "stationSvc", "GetStationItemBits", args, _ => { });
+    }
+
+    [Fact]
     public void NativeSolarSystemReadUsesTheRequestedCatalogSystem()
     {
         using TestWorld db = new(liveWorld: true);

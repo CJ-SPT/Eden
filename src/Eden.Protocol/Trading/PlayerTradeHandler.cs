@@ -125,11 +125,29 @@ internal sealed class PlayerTradeHandler(SharedPlayerTrades trades, IPlayerTrade
             ("List", []) => trades.Require(this, id),
             ("GetSelfInvItem" or "GetItem", []) => Container(context, id),
             ("GetItem", [long item]) when item == id => Container(context, id),
+            ("MultiMerge", [List<object?> rows, long source]) => Merge(id, rows, source),
             ("OfferMoney", [var amount]) => trades.OfferMoney(this, id, TradeManifest.MoneyCents(amount), store),
             ("MakeOffer", [var manifest]) => trades.Accept(this, id, TradeManifest.Read(manifest), store),
             ("Abort", []) => trades.Abort(this, id),
             _ => PilotCallResult.Unsupported,
         };
+    }
+
+    private PilotCallResult Merge(long id, List<object?> rows, long source)
+    {
+        // Build 3662168 BaseInvContainer.MultiMerge sends (source item, retained offer row, quantity) tuples.
+        if (source <= 0 || rows.Count is 0 or > PlayerTradeRules.MaximumItemsPerPilot)
+        {
+            throw new InvalidDataException("Choose available stacks and a valid inventory source for the trade.");
+        }
+        var operations = rows.Select(row =>
+                BlueRead.Tuple(row, 3) is [long item, long target, long quantity] && quantity is > 0 and <= int.MaxValue
+                    ? new InventoryStackMerge(item, target, (int)quantity)
+                    : throw new InvalidDataException("Invalid trade stack merge.")
+            )
+            .ToArray();
+        trades.Merge(this, id, store, source, operations);
+        return PilotCallResult.None;
     }
 
     private TradeContainer Container(PilotCallContext context, long id)

@@ -196,6 +196,69 @@ public sealed partial class PlayerTradeTests
     }
 
     [Fact]
+    public void NativeTradeMergeKeepsOneOfferRowAndTransfersOneStackAfterBothAccept()
+    {
+        using TestWorld world = new(liveWorld: true);
+        long primary = Stack(world);
+        long full = Stack(world, 6);
+        long partial = Stack(world, 9);
+        long partnerItem = Stack(world, 2, owner: Partner);
+        using Client first = new(world, Pilot);
+        using Client second = new(world, Partner);
+        var partnerItems = second.Inventory.List(Partner, Station).Select(item => item.Id).ToHashSet();
+        Start(first, second);
+        Assert.True(first.CallBound("Add", [primary, Station], new() { ["qty"] = 4L }).Value());
+        Assert.True(second.CallBound("Add", [partnerItem, Station]).Value());
+        var before = first.List();
+        long target = Assert.Single(before.Items.Rows, row => row.OwnerId == Pilot).Id;
+        long other = Assert.Single(before.Items.Rows, row => row.OwnerId == Partner).Id;
+        Assert.True(first.Accept(before));
+        first.Context.Notifications.Clear();
+        second.Advance();
+        second.Context.Notifications.Clear();
+
+        var invalid = new List<object?> { new object?[] { full, target, 6L }, new object?[] { partial, other, 3L } };
+        Assert.IsType<PilotCallResult.Failure>(first.CallBound("MultiMerge", [invalid, Station]));
+        var tooMany = new List<object?> { new object?[] { full, target, 7L } };
+        Assert.IsType<PilotCallResult.Failure>(first.CallBound("MultiMerge", [tooMany, Station]));
+        Assert.Empty(first.Context.Notifications);
+        Assert.NotNull(first.List().State.Initiator);
+        Assert.Equal(4, Assert.Single(first.List().Items.Rows, row => row.Id == target).Quantity);
+
+        var operations = new List<object?> { new object?[] { full, target, 6L }, new object?[] { partial, target, 3L } };
+        Assert.Equal(PilotCallResult.None, first.CallBound("MultiMerge", [operations, Station]));
+        Assert.IsType<PilotCallResult.Failure>(first.CallBound("MultiMerge", [operations, Station]));
+        second.Advance();
+        var updated = second.List();
+        var offered = Assert.Single(updated.Items.Rows, row => row.OwnerId == Pilot);
+        Assert.Equal(target, offered.Id);
+        Assert.Equal(13, offered.Quantity);
+        Assert.Null(updated.State.Initiator);
+        Assert.Equal(
+            4,
+            Assert.Single(second.Context.Notifications.OfType<ItemChanged>(), notice => notice.Item == offered).Previous[
+                InventoryColumn.Quantity
+            ]
+        );
+        var original = first.Inventory.List(Pilot, Station).ToDictionary(item => item.Id);
+        Assert.Equal(20, original[primary].Quantity);
+        Assert.Equal(6, original[full].Quantity);
+        Assert.Equal(9, original[partial].Quantity);
+
+        Assert.False(second.Accept(before));
+        updated = first.List();
+        Assert.True(first.Accept(updated));
+        Assert.True(second.Accept(updated));
+        var remaining = first.Inventory.List(Pilot, Station).ToDictionary(item => item.Id);
+        Assert.Equal(16, remaining[primary].Quantity);
+        Assert.False(remaining.ContainsKey(full));
+        Assert.Equal(6, remaining[partial].Quantity);
+        var received = Assert.Single(second.Inventory.List(Partner, Station), item => !partnerItems.Contains(item.Id));
+        Assert.Equal(offered.TypeId, received.TypeId);
+        Assert.Equal(13, received.Quantity);
+    }
+
+    [Fact]
     public void DeparturesAndCancellationInvalidateOnlyTheOldTrade()
     {
         using TestWorld world = new(liveWorld: true);

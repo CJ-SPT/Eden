@@ -59,6 +59,7 @@ public sealed record CargoContainerAuditPage(long? FromDate, long? FromId, bool 
 public interface IDeployedCargoContainers
 {
     bool HandlesDeployed(long id);
+    long? AnchoredExpiry(int systemId, long id, long now);
     void SetAnchoring(long pilotId, long shipId, long id, bool anchor, long now);
     IReadOnlyList<InventoryChange> Scoop(long pilotId, long shipId, long id, InventoryFlag destination, string? password, long now);
 }

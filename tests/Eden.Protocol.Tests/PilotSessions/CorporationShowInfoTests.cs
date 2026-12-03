@@ -98,7 +98,10 @@ public sealed class CorporationShowInfoTests(ITestOutputHelper output)
         Assert.Equal("eve.common.script.sys.rowset.Rowset", Assert.IsType<BlueInstance>(replies[8]).Name);
         Assert.Empty(Assert.IsType<Dictionary<string, object?>>(replies[9]));
         Assert.Empty(Assert.IsType<Dictionary<string, object?>>(replies[10]));
-        Assert.Empty(Rows(replies[11]));
+        var relationships = Rows(replies[11]);
+        Assert.Equal(390, relationships.Count);
+        Assert.Contains(relationships, row => row is object?[] args && args is [500003L, 500001L, 5d]);
+        Assert.Contains(relationships, row => row is object?[] args && args is [500002L, 500001L, 0d]);
         Assert.Empty(Assert.IsType<Dictionary<string, object?>>(replies[12]));
         Assert.Contains("addresses", Fields(replies[13]).Keys);
         var history = Assert.IsType<List<object?>>(replies[14]);

@@ -259,6 +259,21 @@ internal sealed record PublicNpcInfo(NpcCharacter Npc) : BlueModel
         );
 }
 
+internal sealed record AccountCharacterRoster(IReadOnlyList<DockedPilot> Pilots) : BlueModel
+{
+    public override object ToBlue() =>
+        new BlueList<AccountCharacterIdentity>(Pilots.Select(pilot => new AccountCharacterIdentity(pilot.PilotId, pilot.Name)).ToArray());
+
+    private sealed record AccountCharacterIdentity(long Id, string Name) : BlueModel
+    {
+        public override object ToBlue() =>
+            new BlueInstance(
+                "utillib.KeyVal",
+                new Dictionary<string, object?> { ["characterID"] = Id, ["characterName"] = new BlueUnicode(Name) }
+            );
+    }
+}
+
 internal sealed record CharacterSelectionReply(AccountProfile Account, IReadOnlyList<CharacterSelectionCard> Pilots) : BlueModel
 {
     public override object ToBlue() =>

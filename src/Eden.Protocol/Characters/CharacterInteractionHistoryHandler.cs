@@ -1,11 +1,13 @@
 using Eden.Gameplay.Characters;
 using Eden.Infrastructure.Registration;
+using Eden.Protocol.Docking;
 using Eden.Protocol.PilotSessions;
 
 namespace Eden.Protocol.Characters;
 
 [Injectable]
-internal sealed class CharacterInteractionHistoryHandler(IPilotInteractionHistory history) : ISelectedPilotCallHandler
+internal sealed class CharacterInteractionHistoryHandler(IPilotInteractionHistory history, INpcStandingRelationships relationships)
+    : ISelectedPilotCallHandler
 {
     public void NotifyDestruction(PilotCallContext context)
     {
@@ -65,6 +67,17 @@ internal sealed class CharacterInteractionHistoryHandler(IPilotInteractionHistor
             return new CharacterStandingsReply(
                 context.Pilot.PilotId,
                 method == "GetCharStandings" ? history.Standings(context.Pilot.PilotId) : []
+            );
+        }
+        if ((service, method) == ("standingMgr", "GetNPCNPCStandings"))
+        {
+            if (args.Length != 0 || keywords is { Count: > 0 })
+            {
+                return new PilotCallResult.Failure("Invalid NPC standings request.");
+            }
+            return new CompatibilityRowset(
+                ["fromID", "toID", "standing"],
+                relationships.Read().Select(row => new NpcStandingRelationshipRow(row)).ToArray()
             );
         }
         return PilotCallResult.Unsupported;

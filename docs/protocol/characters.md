@@ -839,6 +839,18 @@ scoped CSharpier, line width, and documentation links passed.
 
 **Optional maintainer checks.** None.
 
+## NPC faction relationship standings
+
+Build **3662168** `eve/client/script/ui/services/standingsvc.pyj` (decompressed SHA-256 prefix `10b7e3d2abf99`)
+calls `standingMgr.GetNPCNPCStandings()` in `__RefreshStandings` at offset 31. The client filters the returned
+rowset by both `toID` and `fromID`. Eden returns the captured NPC-faction relations in the native
+`eve.common.script.sys.rowset.Rowset` with `fromID`, `toID`, and `standing` columns. All **390** directional
+rows are available, including **48** zero standings. Storyline calculations continue to use the nonzero
+relations from the same snapshot. Local EVE.js **261130.2** `services/character/standingMgrService.js`
+(SHA-256 prefix `d6f3bd315b7a`) corroborates the rowset shape.
+[NPC faction standings snapshot](../../src/Eden.Data/Catalog/Agents/npc-faction-standings-tq-20260822.json) ·
+[EVE University NPC standings](https://wiki.eveuniversity.org/Standings)
+
 ## Character interaction history (November 5, 2026)
 
 Character Sheet → Interactions now reads saved combat reports and NPC standing transactions through `charMgr.GetRecentShipKillsAndLosses` and `standingMgr.GetStandingTransactions`. The supplied screenshots are pre-change evidence of unsupported-call dialogs. Gameplay owns typed report/standing records and the standing calculation; Server owns transactions and persistence; Protocol owns named native rows, XML and notifications.
@@ -908,6 +920,22 @@ References: inert inspection of `E:/EdenDev/3662168/tq/code.ccp`, SHA-256 **37FB
 **Live acceptance.** Not performed; agent client testing is disabled. Native layout, portraits and input remain unverified.
 
 **Optional maintainer checks.** After restarting with the updated server, open another station guest's Show Info; check the name, corporation, birth date and Unicode biography.
+
+## Activity window preferences
+
+Build **3662168** calls `activityMgr` from `eve/client/script/ui/services/activitiesSvc.pyj` (decompressed SHA-256
+prefix `6aea93cdb391`). `LoadActivityStatus` at offsets 0–30 converts the zero-argument `GetActivityBadgeStatuses`
+reply into a set of activity IDs. `OnActivitySeen` at offsets 31–74 calls `ActivitySeen(activityID)` and adds the ID
+locally only after a true reply. `GetStatus` reads the integer `GetActivitiesPopState()` result. The window's checkbox
+passes its checked value to `SetActivitiesPopState`, and `OnStatusChanged` at offsets 13–74 restores the checkbox
+if the reply is false. Eden accepts booleans and the integer states 0 and 1. A new pilot starts with the popup enabled.
+
+Eden admits seen IDs from the pinned `client/newactivities` catalog, which contains **46** records. The selected
+pilot's seen IDs and popup preference participate in the resident character-settings checkpoint. A repeated seen
+request succeeds without adding a second entry. The reply is a Python list of integer IDs. The client computes the
+red dot from its own active banners and the seen IDs it receives. Local EVE.js **261130.2**
+`services/activity/activityMgrService.js` (SHA-256 prefix `09d7cece1f0e`) corroborates the replies and default.
+[Pinned catalog sources](../../tools/catalog/build-3662168.json)
 
 ## Character settings
 

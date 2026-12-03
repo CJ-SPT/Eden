@@ -9,6 +9,32 @@ namespace Eden.World.Inventory;
 
 internal sealed partial class CargoContainerStore
 {
+    public long? AnchoredExpiry(int systemId, long id, long now) =>
+        Live.Economy.Inspect(world =>
+        {
+            if (
+                world.Set<SavedDeployedCargoContainer>().Find(id) is not { } deployed
+                || deployed.SystemId != systemId
+                || world.Set<OwnedItem>().Find(id) is not { } item
+                || item.LocationId != systemId
+                || item.FlagId != (int)InventoryFlag.None
+            )
+            {
+                return (long?)null;
+            }
+
+            long? expiry = deployed.AnchorState switch
+            {
+                CargoContainerAnchorState.Anchored => deployed.ExpiresAt,
+                CargoContainerAnchorState.Anchoring when deployed.AnchorCompletesAt <= now => CargoContainerDeployment.EffectiveExpiry(
+                    deployed
+                ),
+                CargoContainerAnchorState.Unanchoring when deployed.AnchorCompletesAt > now => deployed.ExpiresAt,
+                _ => null,
+            };
+            return expiry > now ? expiry : null;
+        });
+
     public void SetAnchoring(long pilotId, long shipId, long id, bool anchor, long now)
     {
         using var world = Live.Economy.Begin(new(pilots: [pilotId], ships: [shipId], resources: [new(SharedSimulationResource.Wreck, id)]));

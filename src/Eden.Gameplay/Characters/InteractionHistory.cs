@@ -61,6 +61,13 @@ public enum StandingEvent
 
 public sealed record NpcStanding(long SourceId, double Value);
 
+public sealed record NpcStandingRelationship(int SourceId, int TargetId, double Value);
+
+public interface INpcStandingRelationships
+{
+    IReadOnlyList<NpcStandingRelationship> Read();
+}
+
 public sealed record StandingTransaction(
     long Id,
     long PilotId,

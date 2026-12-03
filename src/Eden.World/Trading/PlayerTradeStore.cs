@@ -234,7 +234,7 @@ internal sealed class PlayerTradeStore(WorldDatabase database, TimeProvider cloc
         {
             CheckItem(world, restrictions, item, owner);
         }
-        return new(root, contents, hull?.Name);
+        return new(root, contents, hull?.Name) { VolumeOverride = stack?.VolumeOverride };
     }
 
     private static void CheckItem(WorldAction world, InventoryTypeList[] restrictions, InventoryItem item, long owner)
@@ -265,7 +265,7 @@ internal sealed class PlayerTradeStore(WorldDatabase database, TimeProvider cloc
     {
         long active = RequireDocked(world, side.PilotId, stationId);
         HashSet<long> checkedItems = [];
-        foreach (var offer in side.Items)
+        foreach (var offer in side.Items.SelectMany(stack => stack.Sources))
         {
             var asset = offer.Asset;
             var root = asset.Root;
@@ -273,6 +273,7 @@ internal sealed class PlayerTradeStore(WorldDatabase database, TimeProvider cloc
             if (
                 current.Root != root
                 || current.ShipName != asset.ShipName
+                || current.VolumeOverride != asset.VolumeOverride
                 || !current.Contents.SequenceEqual(asset.Contents)
                 || !checkedItems.Add(root.Id)
                 || current.Contents.Any(item => !checkedItems.Add(item.Id))
@@ -281,6 +282,14 @@ internal sealed class PlayerTradeStore(WorldDatabase database, TimeProvider cloc
                 throw new InvalidDataException("An offered asset or its contents changed. Cancel and start a new trade.");
             }
             PlayerTradeRules.Quantity(current, offer.Quantity);
+        }
+        foreach (var stack in side.Items)
+        {
+            int quantity = stack.Quantity;
+            foreach (var source in stack.Merged)
+            {
+                quantity = PlayerTradeRules.MergeQuantity(stack with { Quantity = quantity }, source);
+            }
         }
     }
 
@@ -297,6 +306,23 @@ internal sealed class PlayerTradeStore(WorldDatabase database, TimeProvider cloc
         foreach (var offer in offers)
         {
             var root = offer.Asset.Root;
+            int receivedQuantity = offer.Quantity;
+            foreach (var merged in offer.Merged)
+            {
+                var previous = merged.Asset.Root;
+                var item = world.Set<OwnedItem>().Find(previous.Id)!;
+                int remainder = previous.Quantity - merged.Quantity;
+                if (remainder == 0)
+                {
+                    world.Remove(item);
+                }
+                else
+                {
+                    item.Quantity = remainder;
+                }
+                outgoing.Add(new(previous with { Quantity = remainder }, previous));
+                receivedQuantity += merged.Quantity;
+            }
             if (offer.Quantity < root.Quantity)
             {
                 var source = world.Set<OwnedItem>().Find(root.Id)!;
@@ -310,18 +336,35 @@ internal sealed class PlayerTradeStore(WorldDatabase database, TimeProvider cloc
                     offer.Quantity
                 );
                 var separated = changes[1].Item;
-                world.Set<OwnedItem>().Local.Single(i => i.Id == separated.Id).OwnerId = owner;
+                var transferred = world.Set<OwnedItem>().Local.Single(i => i.Id == separated.Id);
+                transferred.OwnerId = owner;
+                transferred.Quantity = receivedQuantity;
                 outgoing.Add(changes[0]);
-                incoming.Add(new(separated with { OwnerId = owner }, null));
+                incoming.Add(new(separated with { OwnerId = owner, Quantity = receivedQuantity }, null));
                 continue;
             }
             Move(world, root.Id, owner, destination);
+            if (offer.Merged.Count != 0)
+            {
+                world.Set<OwnedItem>().Find(root.Id)!.Quantity = receivedQuantity;
+            }
             foreach (var child in offer.Asset.Contents)
             {
                 Move(world, child.Id, owner, null);
             }
             outgoing.Add(new(root with { Quantity = 0 }, root));
-            incoming.Add(new(root with { OwnerId = owner, LocationId = destination, FlagId = (int)InventoryFlag.Hangar }, null));
+            incoming.Add(
+                new(
+                    root with
+                    {
+                        OwnerId = owner,
+                        LocationId = destination,
+                        FlagId = (int)InventoryFlag.Hangar,
+                        Quantity = receivedQuantity,
+                    },
+                    null
+                )
+            );
         }
     }
 

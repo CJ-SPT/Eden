@@ -19,8 +19,6 @@ internal sealed class DockedCompatibilityHandler(
     Eden.Gameplay.Information.IPublicLocations publicLocations
 ) : ISelectedPilotCallHandler
 {
-    private static CompatibilityRowset Rows(string[] header, params IBlueWritable[] lines) => new(header, lines);
-
     public PilotCallResult Call(
         PilotCallContext context,
         string service,
@@ -32,7 +30,6 @@ internal sealed class DockedCompatibilityHandler(
         var pilot = context.Pilot;
         return (service, method) switch
         {
-            ("charMgr", "GetSettingsInfo") => context.SignedSettings,
             ("essMgr", "GetDataForClientSolarSystem") => PilotCallResult.None,
             ("insurgencySolarsystem", "GetLocalCampaignClientSnapshot") => new LocalSystemState(pilot.SystemId),
             ("beyonce", "GetFormations") => BlueEmpty.Tuple,
@@ -106,21 +103,13 @@ internal sealed class DockedCompatibilityHandler(
                     )
             ),
             ("shipCosmeticsMgr", "GetEnabledCosmetics") => BlueEmpty.Dictionary,
-            ("stationSvc", "GetStationItemBits") => new StationItemBits(pilot),
             ("air_npe", "get_air_npe_state") => 0,
             ("operationsManager", "can_character_play_the_tutorial") => false,
-            ("standingMgr", "GetNPCNPCStandings") => Rows(["fromID", "toID", "standing"]),
-
-
-            ("seasonManager", "get_season_data_for_character")
-            or
-            ("eventLog", "LogClientStats")
-            or
-            ("ProjectDiscovery", "initialize_tutorial_status")
-            or ("milestoneMgr", "ProcessCharacterLogon") => PilotCallResult.None,
-
+            ("seasonManager", "get_season_data_for_character") => PilotCallResult.None,
+            ("eventLog", "LogClientStats") => PilotCallResult.None,
+            ("ProjectDiscovery", "initialize_tutorial_status") => PilotCallResult.None,
+            ("milestoneMgr", "ProcessCharacterLogon") => PilotCallResult.None,
             ("securityMgr", "get_modified_systems") => BlueEmpty.Dictionary,
-
             ("insurgencySolarsystem", "GetAllVisibleCampaigns") => BlueEmpty.List,
             _ => PilotCallResult.Unsupported,
         };

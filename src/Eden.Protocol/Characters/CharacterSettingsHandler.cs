@@ -16,6 +16,13 @@ internal sealed class CharacterSettingsHandler(IPilotCharacterSettings settings)
         Dictionary<string, object?>? keywords = null
     )
     {
+        if (service == "charMgr" && method == "GetSettingsInfo")
+        {
+            // The settings statistics client verifies the signed expression received at login.
+            return args.Length == 0 && keywords is not { Count: > 0 }
+                ? context.SignedSettings
+                : new PilotCallResult.Failure("Signed settings information does not accept arguments.");
+        }
         if (service != "charMgr" || method is not ("GetCharacterSettings" or "SaveCharacterSetting" or "DeleteCharacterSetting"))
         {
             return PilotCallResult.Unsupported;

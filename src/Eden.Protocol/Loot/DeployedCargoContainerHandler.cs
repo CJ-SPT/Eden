@@ -19,6 +19,10 @@ internal sealed class DeployedCargoContainerHandler(IDeployedCargoContainers dep
         Dictionary<string, object?>? keywords = null
     )
     {
+        if ((service, method) == ("beyonce", "GetContainerExpiryDate"))
+        {
+            return ContainerExpiry(context, args, keywords);
+        }
         if (
             service != "ship"
             || method is not ("Scoop" or "ScoopToFleetHangar")
@@ -65,6 +69,24 @@ internal sealed class DeployedCargoContainerHandler(IDeployedCargoContainers dep
         {
             return new PilotCallResult.Failure(error.Message);
         }
+    }
+
+    private PilotCallResult ContainerExpiry(PilotCallContext context, object?[] args, Dictionary<string, object?>? keywords)
+    {
+        if (
+            args is not [long and > 0 and var id]
+            || keywords is { Count: > 0 }
+            || context.Pilot.Position is null
+            || !context.Flight.VisibleWrecks.Any(contact => contact.Id == id && contact.AnchorState.HasValue)
+        )
+        {
+            return new PilotCallResult.Failure("Choose an anchored secure container on grid.");
+        }
+
+        long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+        return deployed.AnchoredExpiry(context.Pilot.SystemId, id, now) is long expiry
+            ? expiry
+            : new PilotCallResult.Failure("The anchored secure container is unavailable.");
     }
 
     internal PilotCallResult SetAnchoring(PilotCallContext context, long id, bool anchor)

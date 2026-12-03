@@ -88,6 +88,14 @@ range check. `destiny/index.js:792–808` (`ce1c167978fe`) and `scene/presentati
 (`b65530e20944`) supply the slim field and the freedom update. `invBrokerService.js:6747–6793`
 (`8cec4112de1b`) refreshes the lifetime after inventory changes.
 
+The secure container's Show Info panel reads its expiry through bound `beyonce.GetContainerExpiryDate(itemID)`.
+In build **3662168**, `infosvc.pyj:Info.UpdateDataSecureContainer` checks that the Destiny ball exists and is fixed
+at offsets 53–87, calls the remote park at offsets 88–127, and subtracts the wallclock at offsets 130–159.
+The module SHA-256 begins `484a19c54c6c`, in pinned archive `37fb2af4fa0e`. Eden returns the resident deadline
+as an integer FILETIME for an anchored container on the caller's grid. A read leaves the deadline intact.
+An unanchoring container keeps its anchored deadline until the transition completes. The adapter uses the same
+transition state as the inventory and scene, including a completed anchor awaiting scheduled reconciliation.
+
 **Automated validation.** The exact `Test-Feature.ps1` filter passed three cases in 14.23 seconds after a
 9.43-second build. It selected `SecureContainerAnchoringSettlesAcrossRestartAndUnanchoringRestoresScoop`,
 `BoundDogmaAnchorEffectsChangeSlimAndBallFreedomInPlace`, and
@@ -1500,3 +1508,34 @@ The optional installed-catalog Rhea acquisition case skipped because its capture
 **Live acceptance.** Not performed; agent client testing is disabled.
 
 **Optional maintainer checks.** Drag vault PLEX into a station trade, accept on both clients, and inspect both vault journals.
+
+### Targeted stack merging in direct trades
+
+Dropping a packaged stack onto a compatible stack on your side of a trade increases that offer row's quantity and clears
+both acceptances. The source stacks stay in the owner's inventory until both pilots accept the updated manifest. At
+settlement Eden rechecks each source and transfers one stack to the recipient, preserving any quantities left with the
+sender. The existing trade item limit counts the backing assets and virtual PLEX offers.
+
+The build **3662168** `eve/client/script/ui/shared/item.pyj` drag handler calls the destination controller's `MultiMerge`
+with `(source item ID, target offer row ID, quantity)` tuples and the source inventory ID. In
+`eve/client/script/environment/invControllers.pyj`, `PlayerTrade._GetInvCacheContainer` forwards the inherited
+`BaseInvContainer.MultiMerge` to the bound trade session at offsets **120** and **625**. The checked-in call sites use stock archive SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. The same controller sets `viewOnly=True` and
+`hasCapacity=False`. The container menu and capacity widget check these flags before offering `StackAll` and calling
+`GetCapacity`, respectively. The static inventory finds those inherited methods as well. EVE.js **261130.2**
+`tradeMgrService.js` (SHA-256 prefix `ab85417724b0`) supplies existing trade operations and leaves these three inherited
+inventory methods undefined.
+[Pinned call sites](../client-routes/routes.json) ·
+[EVE University direct trade](https://wiki.eveuniversity.org/Alternate_characters#Transferring_goods_between_characters)
+
+**Automated validation.** The solution built in 30.82 seconds with zero warnings or errors. The exact
+`NativeTradeMergeKeepsOneOfferRowAndTransfersOneStackAfterBothAccept` filter passed in 12.54 seconds. It exercised bound
+dispatch, a mixed valid and foreign-target batch, excessive quantities, duplicate replay, stale acceptance, and the
+resulting inventory after dual acceptance. The focused `PlayerTradeTests`, `InventoryStackMergeTests`, and
+`MutaplasmidTests` filter passed all 67 cases in 46.03 seconds. The changed C# files passed CSharpier, and the protocol
+index link and local source evidence target resolved.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Drag two matching packaged stacks onto one offer row in a station trade. Check that both
+clients show the combined quantity, both acceptances clear, and the recipient receives one stack after acceptance.

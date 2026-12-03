@@ -46,13 +46,30 @@ public sealed partial class JettisonTests
         var flight = context.Flight;
         flight.Snapshot();
         Assert.Equal(CargoContainerAnchorState.Unanchored, Assert.Single(flight.VisibleWrecks).AnchorState);
+        Assert.IsType<PilotCallResult.Failure>(ReadExpiry(id));
         flight.Updates.Clear();
 
         Activate(DogmaEffect.AnchorDrop);
         AssertPhase(anchored: 0, free: null);
         clock.AdvanceWallTime(s_anchorDelay);
+        long expiry = clock.Now + CargoContainerAnchorRules.AnchoredLifetime;
+        Assert.Equal(expiry, Assert.IsType<long>(Assert.IsType<PilotCallResult.Success>(ReadExpiry(id)).Reply.ToBlue()));
         flight.RefreshWrecks();
         AssertPhase(anchored: 1, free: false);
+        var boundExpiry = Assert.IsType<object?[]>(
+            router.CallWire(
+                context,
+                "beyonce",
+                "MachoBindObject",
+                new object?[] { (long)SystemId, new object?[] { "GetContainerExpiryDate", new object?[] { id } } },
+                _ => { }
+            )
+        );
+        var park = Assert.IsType<BlueObjectReference>(boundExpiry[0]);
+        Assert.Equal(expiry, Assert.IsType<long>(boundExpiry[1]));
+        Assert.Equal("beyonce", context.ResolveReference(park.Id));
+        Assert.IsType<PilotCallResult.Failure>(ReadExpiry(id + 1));
+        Assert.IsType<PilotCallResult.Failure>(ReadExpiry(id, new() { ["unexpected"] = true }));
         var anchored = Assert.Single(flight.VisibleWrecks);
         using (BinaryReader snapshot = new(new MemoryStream(Ballpark.AddWrecks([anchored], 10).State)))
         {
@@ -69,12 +86,18 @@ public sealed partial class JettisonTests
             Assert.Equal(-1, snapshot.ReadSByte());
             Assert.Equal(snapshot.BaseStream.Length, snapshot.BaseStream.Position);
         }
+        clock.AdvanceWallTime(TimeSpan.FromTicks(1));
         Activate(DogmaEffect.AnchorLift);
         AssertPhase(anchored: 1, free: null);
+        Assert.Equal(expiry, Assert.IsType<long>(Assert.IsType<PilotCallResult.Success>(ReadExpiry(id)).Reply.ToBlue()));
         clock.AdvanceWallTime(s_anchorDelay);
         flight.RefreshWrecks();
         AssertPhase(anchored: 0, free: true);
+        Assert.IsType<PilotCallResult.Failure>(ReadExpiry(id));
         Assert.Equal(pilot.ShipId, context.Pilot.ShipId);
+
+        PilotCallResult ReadExpiry(long target, Dictionary<string, object?>? keywords = null) =>
+            router.Call(context, "beyonce", "GetContainerExpiryDate", new object?[] { target }, _ => { }, keywords);
 
         void Activate(DogmaEffect effect)
         {

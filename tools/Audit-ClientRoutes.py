@@ -58,8 +58,8 @@ CLIENT_REMOTE_FIELDS = {
     ("eve/client/script/environment/invControllers.pyj", "<module>.PlayerTrade", "tradeSession"): "trademgr",
 }
 
-# Bound containers and the fleet advert partial class dispatch without a
-# literal service argument. Match only the methods of the verified adapter.
+# These adapters dispatch without a literal service argument. Match only the
+# methods of the verified adapter.
 INDIRECT_DISPATCH = {
     "Docking/CargoContainerHandler.cs": ("@inventory", {"Add", "ALSCConfigGet", "List", "MultiAdd"}),
     "Docking/ShipRigHandler.cs": ("@inventory", {"DestroyFitting"}),
@@ -70,6 +70,7 @@ INDIRECT_DISPATCH = {
     "Reprocessing/ReprocessingHandler.cs": ("@inventory", {"Reprocess"}),
     "Structures/AssetSafetyHandler.cs": ("@inventory", {"GetPriceForItems"}),
     "Structures/StructureInventoryHandler.cs": ("@inventory", {"DestroyFitting"}),
+    "Structures/StructureProfileHandler.cs": ("structureProfiles", None),
 }
 
 

@@ -397,10 +397,12 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Direct skill purchasing, November 11, 2026](protocol/characters.md#direct-skill-purchasing-november-11-2026)
 - [Faction-warfare rank overview, November 8, 2026](protocol/characters.md#faction-warfare-rank-overview-november-8-2026)
 - <a id="character-interaction-history-november-5-2026"></a>[Character interaction history (November 5, 2026)](protocol/characters.md#character-interaction-history-november-5-2026)
+- [NPC faction relationship standings](protocol/characters.md#npc-faction-relationship-standings)
 - <a id="private-pilot-show-info-notes-november-4-2026"></a>[Private pilot Show Info notes (November 4, 2026)](protocol/characters.md#private-pilot-show-info-notes-november-4-2026)
 - <a id="pilot-show-info-header-and-tab-startup-follow-up-november-4-2026"></a>[Pilot Show Info header and tab startup follow-up (November 4, 2026)](protocol/characters.md#pilot-show-info-header-and-tab-startup-follow-up-november-4-2026)
 - <a id="other-pilot-show-info-november-4-2026"></a>[Other pilot Show Info (November 4, 2026)](protocol/characters.md#other-pilot-show-info-november-4-2026)
 - <a id="character-settings"></a>[Character settings](protocol/characters.md#character-settings)
+- [Activity window preferences](protocol/characters.md#activity-window-preferences)
 - <a id="persistent-task-tracking"></a>[Persistent task tracking](protocol/characters.md#persistent-task-tracking)
 - <a id="persistent-home-stations-and-docked-clone-transfer"></a>[Persistent home stations and docked clone transfer](protocol/characters.md#persistent-home-stations-and-docked-clone-transfer)
 - [Remote home station selection at corporation offices](protocol/characters.md#remote-home-station-selection-at-corporation-offices)
@@ -551,6 +553,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Compatibility and route audits
 
+- [Cluster, character and station route ownership](protocol/compatibility.md#cluster-character-and-station-route-ownership)
 - [Legacy directory, sovereignty and account reads](protocol/compatibility.md#legacy-directory-sovereignty-and-account-reads)
 - [Fleet, facility and QA state reads](protocol/compatibility.md#fleet-facility-and-qa-state-reads)
 - [Routes backed by existing Eden operations](protocol/compatibility.md#routes-backed-by-existing-eden-operations)
@@ -869,6 +872,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Loot abandonment and theft](protocol/inventory.md#loot-abandonment-and-theft-november-14-2026)
 - [Direct player trading](protocol/inventory.md#direct-player-trading)
 - [PLEX Vault offers in direct trades](protocol/inventory.md#plex-vault-offers-in-direct-trades)
+- [Targeted stack merging in direct trades](protocol/inventory.md#targeted-stack-merging-in-direct-trades)
 - [Targeted stack merging, November 9, 2026](protocol/inventory.md#targeted-stack-merging-november-9-2026)
 - [Trashing personal items and ships, November 8, 2026](protocol/inventory.md#trashing-personal-items-and-ships-november-8-2026)
 - [Cargo jettison, November 13, 2026](protocol/inventory.md#cargo-jettison-november-13-2026)

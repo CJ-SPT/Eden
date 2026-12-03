@@ -42,6 +42,7 @@ internal sealed class CatalogRuntimeSources
         "client/localization_fsd_en-us",
         "client/marketgroups",
         "client/missions",
+        "client/newactivities",
         "client/npccharacters",
         "client/npccorporations",
         "client/paperdolls",

@@ -410,6 +410,9 @@ The settings module hash begins `d784f970fc17`. The read-only EVE.js
 [CCP profiles guide](https://support.eveonline.com/hc/en-us/articles/208289635-Profiles) ·
 [UniWiki structure permissions](https://wiki.eveuniversity.org/Structure_permissions)
 
+The MachoNet source classifier traces all nine `structureProfiles` pairs through the registered structure service's
+delegation to `StructureProfileHandler`. The gameplay and wire tests drive the same selected-pilot entry point.
+
 ## Fuel jettison and Asset Safety timer controls
 
 The `structure` moniker binds the currently controlled structure ID. The fuel menu sends `JettisonStructureFuel([itemIDs])`

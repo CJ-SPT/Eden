@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Cluster, character and station route ownership](#cluster-character-and-station-route-ownership)
 - [Legacy directory, sovereignty and account reads](#legacy-directory-sovereignty-and-account-reads)
 - [Fleet, facility and QA state reads](#fleet-facility-and-qa-state-reads)
 - [Routes backed by existing Eden operations](#routes-backed-by-existing-eden-operations)
@@ -30,6 +31,70 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Console logging cleanup (November 5, 2026)](#console-logging-cleanup-november-5-2026)
 - [Placeholder route implementation (November 4, 2026)](#placeholder-route-implementation-november-4-2026)
 - [Gameplay rejection dialogs, November 2, 2026](#gameplay-rejection-dialogs-november-2-2026)
+
+## Cluster, character and station route ownership
+
+| Pinned route | Eden behavior |
+| --- | --- |
+| `machoNet.GetConnectedClusterName`, `GetConnectedClusterMode` | Return the Eden cluster name (`EDEN`) and the pinned Carbon standalone mode (`LOCAL`) in both authenticated session phases. |
+| `machoNet.GetTime`, `cache.GetServerVersionAndBuild` | Return the current server FILETIME and the boot version/build tuple used by the login handshake. |
+| `charUnboundMgr.GetCharacterInfo` | Return the authenticated account's current roster at character selection as a list of objects with `characterID` and `characterName`. |
+| `charMgr.GetSettingsInfo` | Return the signed settings expression from the established connection to the selected pilot. |
+| `stationSvc.GetStationItemBits` | Return the docked NPC station's owner ID, station ID, operation ID and station type ID as a four-field tuple. |
+
+The build 3662168 archive supplied the call sites and field consumers in `machoNet.pyj`, `connectionService.pyj`,
+`bugReporting.pyj`, `petitionWindow.pyj`, `settingsSvc.pyj` and station `base.pyj`. The petition window iterates the roster
+and reads both character fields directly. Settings statistics passes the signed expression to `Crypto.Verify`.
+The station service constructs its current station row immediately from the tuple.
+
+The EVE.js 261130.2 comparison used `machoNetService.js` (`6f12949ada73`), `charService.js` (`ea6eb3d53d7d`),
+`charMgrService.js` (`91e413dd9e7f`) and `stationService.js` (`85af44adb68c`), identified by SHA-256 prefix. The pinned
+petition client supplies the roster contract. [MachoNet call sites and archive hash](../client-routes/README.md) ·
+[EVE.js source](https://github.com/evejs-emu/evejs) ·
+[Carbon Blue serialization reference](https://github.com/carbonengine/blue/blob/fcbf0c2e7f092568adb82edb7b8fb97df75ad4ae/src/Marshal.cpp) ·
+[EVE University Neocom context](https://wiki.eveuniversity.org/Neocom)
+
+### MachoNet coverage
+
+The pinned inventory contains **990 of 1,364** pairs with ordinary handler candidates (**72.6%**), up from **963** at
+Eden `b16d5e67`. The scan records **22** compatibility-only pairs, **352** pairs without candidates, and **30**
+unresolved selectors. Nine of the 27 additional candidates come from recognizing the existing Upwell structure profile
+dispatcher. The rest have new or dedicated handlers. [Activity preferences](characters.md#activity-window-preferences) ·
+[NPC faction standings](characters.md#npc-faction-relationship-standings) ·
+[Direct trade merging](inventory.md#targeted-stack-merging-in-direct-trades)
+
+The fixed inventory also records proxy and retail dependencies. In the pinned archive, `http.pyj` sends `DB2.CallProc`
+to a Sol node to resolve Polaris. `ResolveGPCS.pyj` reads `machoNet.NoBlock` while forwarding an inter-proxy notice.
+`fastCheckoutClientService.pyj` submits payment confirmation to `FastCheckoutService.BuyOffer`, and `help.pyj` opens
+the retail URL from `petitioner.GetZendeskJwtLink`. Those pairs remain in the inventory with no ordinary candidate.
+
+### Automated validation
+
+The solution built in **34.98 seconds** with zero warnings or errors. The pinned archive scan took **153.80 seconds**.
+All 12,789 modules decoded without failures. The existing call sites matched, and the registry and unresolved selector
+list reproduced byte for byte. The Python route audit passed **21** tests, the catalog policy passed **9**, and the
+formatting policy passed **9**. `tools/Format.ps1 -Check` passed in **70.03 seconds** in a clean source snapshot.
+
+The final focused run passed **41 of 41** cases in **49.96 seconds**. `tools/Test-Feature.ps1` joined these selectors with
+OR and prefixed each with `FullyQualifiedName~`.
+
+| Area | Selectors |
+| --- | --- |
+| Session and character | `MachoNetReadTests`, `CharacterReadTests`, `ActivityPreferencesTests`, `CharacterSettingsServiceTests`, `AccountCompatibilityTests`, `LocalizationServiceTests`, `SubscriptionTimeMatchesSavedGradeBeforeAndAfterSelectionWithoutExpiring`, `PaperdollStateAndQaAccountNameUseTheirExistingSessionState`, `RouterReportsKnownClientRoutesWhenNoHandlerAcceptsThem` |
+| Station, inventory and structures | `StationDirectoryTests`, `BoundDogmaAnchorEffectsChangeSlimAndBallFreedomInPlace`, `StructureAccessProfileTests`, `MixedOfficeAndCloneProfileSettingsSaveTogetherAndRejectInvalidGroups`, `PlayerTradeTests` |
+| Faction standings | `NativeStartupAndAllTabReadsReturnExpectedShapesWithoutUnsupportedCalls`, `StorylineDerivedChangesUseTheIncomingRelationshipSizeRatioAndDirectionalCaps` |
+
+The broader .NET selection passed 101 of 105 cases in 97.75 seconds. Four store-catalog cases from
+`SubscriptionServiceTests` expected three offers where the store returns four. Running the two affected methods on
+`b16d5e67` reproduced all four failures in 13.55 seconds.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
 
 ## Legacy directory, sovereignty and account reads
 
@@ -334,9 +399,9 @@ covers the empty response, malformed payload and unsupported sibling request.
 
 ## Ping service keepalive reply, November 29, 2026
 
-The client periodically calls `pingService.Ping` with no arguments to keep its MachoNet connection alive. Eden's
-account compatibility handler now answers this exact call with Python `None`; the router removes the native
-`machoVersion` keyword before dispatch. Unsupported ping methods and calls with arguments remain unsupported.
+The client periodically calls `pingService.Ping` with no arguments to keep its MachoNet connection alive. The
+account session handler answers this exact call with Python `None`. The router removes the native `machoVersion`
+keyword before dispatch. Calls with arguments receive the native unsupported response.
 
 **Automated validation.** `Eden.Protocol.Tests.PilotSessions.AccountCompatibilityTests.PingServiceAcceptsKeepaliveCallsBeforeAndAfterPilotSelection`
 checks the native call shape both before and after pilot selection. The session-stall replay expects the ping to

@@ -21,7 +21,7 @@ internal sealed class SharedPlayerTrades
         internal List<InventoryChange> Inventory { get; } = [];
     }
 
-    private sealed record OfferedItem(TradeItemOffer Offer, InventoryRow Row);
+    private sealed record OfferedItem(TradeItemOffer Stack, InventoryRow Row);
 
     private sealed class Trader(Presence presence)
     {
@@ -29,12 +29,25 @@ internal sealed class SharedPlayerTrades
         internal long PilotId { get; } = presence.Pilot.PilotId;
         internal List<OfferedItem> Items { get; } = [];
         internal List<InventoryRow> VaultPlex { get; } = [];
-        internal int OfferCount => Items.Count + VaultPlex.Count;
+        internal int OfferCount => Items.Count + Items.Sum(item => item.Stack.Merged.Count) + VaultPlex.Count;
         internal long PlexQuantity => VaultPlex.Sum(row => (long)row.Quantity);
         internal long Money { get; set; }
         internal TradeManifest? Acceptance { get; set; }
 
-        internal TradeSide Side() => new(PilotId, Money, Items.Select(item => item.Offer).ToArray(), PlexQuantity);
+        internal TradeSide Side() => new(PilotId, Money, Items.Select(item => item.Stack).ToArray(), PlexQuantity);
+
+        internal void ValidateNewItems(IReadOnlyList<TradeItemOffer> quotes)
+        {
+            var heldIds = Items
+                .SelectMany(item => item.Stack.Sources)
+                .SelectMany(offer => offer.Asset.Contents.Append(offer.Asset.Root))
+                .Select(item => item.Id)
+                .ToHashSet();
+            if (quotes.SelectMany(offer => offer.Asset.Contents.Append(offer.Asset.Root)).Any(item => !heldIds.Add(item.Id)))
+            {
+                throw new InvalidDataException("A selected item is already included in the trade.");
+            }
+        }
     }
 
     private sealed class Trade(long id, Presence initiator, Presence partner)
@@ -197,18 +210,11 @@ internal sealed class SharedPlayerTrades
                 throw new InvalidDataException("The trade window has reached its item limit.");
             }
             var quotes = store.Quote(trader.PilotId, trade.StationId, request);
-            var heldIds = trader
-                .Items.SelectMany(item => item.Offer.Asset.Contents.Append(item.Offer.Asset.Root))
-                .Select(i => i.Id)
-                .ToHashSet();
-            if (quotes.SelectMany(offer => offer.Asset.Contents.Append(offer.Asset.Root)).Any(item => !heldIds.Add(item.Id)))
-            {
-                throw new InvalidDataException("A selected item is already included in the trade.");
-            }
+            trader.ValidateNewItems(quotes);
 
             var staged = quotes.Select(offer => new OfferedItem(offer, DisplayRow(trade, offer.Asset.Root, offer.Quantity))).ToArray();
             trader.Items.AddRange(staged);
-            long[] named = staged.Where(item => item.Offer.Asset.ShipName is not null).Select(item => item.Row.Id).ToArray();
+            long[] named = staged.Where(item => item.Stack.Asset.ShipName is not null).Select(item => item.Row.Id).ToArray();
             if (named.Length > 0)
             {
                 trade.Notify(new TradeLocationsNeeded(named));
@@ -220,6 +226,69 @@ internal sealed class SharedPlayerTrades
             }
             trade.Reset();
             return true;
+        }
+    }
+
+    internal void Merge(
+        PlayerTradeHandler connection,
+        long id,
+        IPlayerTradeStore store,
+        long source,
+        IReadOnlyList<InventoryStackMerge> operations
+    )
+    {
+        InventoryStackRules.CheckMergeSelection(operations);
+        lock (_gate)
+        {
+            var trade = Find(connection, id);
+            var trader = trade.For(_pilots[connection]);
+            if (trader.OfferCount + operations.Count > PlayerTradeRules.MaximumItemsPerPilot)
+            {
+                throw new InvalidDataException("The trade window has reached its item limit.");
+            }
+            var sources = operations.Select(operation => operation.SourceItemId).ToArray();
+            var quotes = store.Quote(trader.PilotId, trade.StationId, new(sources, source, (int)InventoryFlag.Hangar, null));
+            trader.ValidateNewItems(quotes);
+            var quotesById = quotes.ToDictionary(quote => quote.Asset.Root.Id);
+            Dictionary<int, OfferedItem> updates = [];
+            foreach (var operation in operations)
+            {
+                int index = trader.Items.FindIndex(item => item.Row.Id == operation.TargetItemId);
+                if (index < 0)
+                {
+                    throw new InvalidDataException("Choose a destination stack in your offer.");
+                }
+                var target = updates.GetValueOrDefault(index, trader.Items[index]);
+                var quote = quotesById[operation.SourceItemId] with { Quantity = operation.Quantity };
+                int quantity = PlayerTradeRules.MergeQuantity(target.Stack with { Quantity = target.Row.Quantity }, quote);
+                updates[index] = new(
+                    target.Stack with
+                    {
+                        Merged = [.. target.Stack.Merged, quote],
+                    },
+                    target.Row with
+                    {
+                        Quantity = quantity,
+                    }
+                );
+            }
+
+            foreach (var (index, updated) in updates)
+            {
+                var previous = trader.Items[index].Row;
+                trader.Items[index] = updated;
+                trade.Notify(
+                    new ItemChanged(
+                        updated.Row,
+                        new Dictionary<InventoryColumn, long>
+                        {
+                            [InventoryColumn.Quantity] = previous.Quantity,
+                            [InventoryColumn.StackSize] = previous.Quantity,
+                        }
+                    )
+                );
+            }
+            trade.Reset();
         }
     }
 
@@ -338,8 +407,8 @@ internal sealed class SharedPlayerTrades
             }
             var pilot = _pilots[connection].Pilot;
             return trade
-                .Offers.Where(item => ids.Contains(item.Row.Id) && item.Offer.Asset.ShipName is not null)
-                .Select(item => new LocationRow(item.Row.Id, item.Offer.Asset.ShipName!, pilot.SystemId, pilot.X, pilot.Y, pilot.Z))
+                .Offers.Where(item => ids.Contains(item.Row.Id) && item.Stack.Asset.ShipName is not null)
+                .Select(item => new LocationRow(item.Row.Id, item.Stack.Asset.ShipName!, pilot.SystemId, pilot.X, pilot.Y, pilot.Z))
                 .ToArray();
         }
     }

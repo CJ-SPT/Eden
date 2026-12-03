@@ -136,6 +136,11 @@ internal sealed record CharacterStandingRow(long PilotId, NpcStanding Standing) 
         );
 }
 
+internal sealed record NpcStandingRelationshipRow(NpcStandingRelationship Standing) : BlueModel
+{
+    public override object ToBlue() => new object?[] { Standing.SourceId, Standing.TargetId, Standing.Value };
+}
+
 internal sealed record CombatHistoryChanged() : PilotNotification("OnKillNotification")
 {
     public override object?[] Arguments => [];

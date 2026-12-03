@@ -26,6 +26,14 @@ internal sealed class StationDirectoryHandler(
         Dictionary<string, object?>? keywords = null
     )
     {
+        if (service == "stationSvc" && method == "GetStationItemBits")
+        {
+            // The pinned station service builds its current station row from these four fields.
+            var pilot = context.Pilot;
+            return args.Length == 0 && keywords is not { Count: > 0 } && pilot.Position is null && pilot.StationId > 0
+                ? new StationItemBits(pilot)
+                : new PilotCallResult.Failure("Dock at an NPC station to read its station item.");
+        }
         if (service == "stationSvc" && method == "GetSolarSystem")
         {
             if (args is not [long systemId] || systemId is <= 0 or > int.MaxValue || keywords is { Count: > 0 })

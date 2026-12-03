@@ -217,6 +217,17 @@ class ClientRoutesAuditTests(unittest.TestCase):
                 self.assertEqual(("handler-candidate", ["src/Eden.Protocol/" + owner]),
                                  audit.classify(service, method, candidates, exact))
 
+    def test_structure_profile_service_uses_its_dedicated_dispatcher(self):
+        candidates, exact = audit.server_candidates(ROOT)
+        dispatcher = ["src/Eden.Protocol/Structures/StructureProfileHandler.cs"]
+        for method in ("ChangeProfiles", "CreateProfile", "DeleteProfile", "DuplicateProfile", "GetProfileSettings",
+                       "GetProfiles", "SaveProfileSettings", "SetDefaultProfile", "UpdateProfile"):
+            with self.subTest(method=method):
+                self.assertEqual(("handler-candidate", dispatcher),
+                                 audit.classify("structureProfiles", method, candidates, exact))
+
+        self.assertEqual(("no-handler-found", []), audit.classify("structure", "GetProfiles", candidates, exact))
+
 
 if __name__ == "__main__":
     unittest.main()

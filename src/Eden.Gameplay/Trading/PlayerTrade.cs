@@ -3,9 +3,16 @@ using Eden.Gameplay.Market;
 
 namespace Eden.Gameplay.Trading;
 
-public sealed record TradeAsset(InventoryItem Root, IReadOnlyList<InventoryItem> Contents, string? ShipName);
+public sealed record TradeAsset(InventoryItem Root, IReadOnlyList<InventoryItem> Contents, string? ShipName)
+{
+    public double? VolumeOverride { get; init; }
+}
 
-public sealed record TradeItemOffer(TradeAsset Asset, int Quantity);
+public sealed record TradeItemOffer(TradeAsset Asset, int Quantity)
+{
+    public IReadOnlyList<TradeItemOffer> Merged { get; init; } = [];
+    public IEnumerable<TradeItemOffer> Sources => Merged.Prepend(this);
+}
 
 public sealed record TradeSide(long PilotId, long MoneyCents, IReadOnlyList<TradeItemOffer> Items, long VaultPlex = 0);
 
@@ -42,6 +49,28 @@ public static class PlayerTradeRules
             throw new InvalidDataException("Choose an available quantity or offer the whole assembled item.");
         }
         return quantity;
+    }
+
+    public static int MergeQuantity(TradeItemOffer target, TradeItemOffer source)
+    {
+        var first = target.Asset.Root;
+        var added = source.Asset.Root;
+        if (
+            target.Asset.Contents.Count != 0
+            || source.Asset.Contents.Count != 0
+            || source.Merged.Count != 0
+            || first.HasDynamicAttributes
+            || added.HasDynamicAttributes
+            || target.Asset.VolumeOverride != source.Asset.VolumeOverride
+            || first.BlueprintRuns != added.BlueprintRuns
+            || first.MaterialEfficiency != added.MaterialEfficiency
+            || first.TimeEfficiency != added.TimeEfficiency
+            || (long)target.Quantity + source.Quantity > int.MaxValue
+        )
+        {
+            throw new InvalidDataException("Choose compatible stacks that fit in one offer row.");
+        }
+        return InventoryStackRules.Merge(added, first with { Quantity = target.Quantity }, source.Quantity).Target;
     }
 
     public static long BalanceAfterTrade(long balance, long offered, long received)
