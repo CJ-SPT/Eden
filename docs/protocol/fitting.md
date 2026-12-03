@@ -3089,3 +3089,31 @@ checkpoint. The final 17-case survey and protection filter passed in 29.54 secon
 with zero warnings or errors. It verified the paid flight time of both launchers at two Covert Ops skill levels, the
 native survey results, the visible replacement capsule's protection deadline, and the existing gate-cloak lifecycle.
 [Validation filters](../feature-audit-3662168.md#modules-marked-complete-update-december-2-2026)
+## Published charge coverage
+
+Build 3662168 has **1,017** published charge types. The generated ship content inventory checks ordinary ship charges
+through their ammunition owners. It verifies each of the three moon survey probes against the published survey launchers
+and the paid survey launch profile. The three probes share group 492 and have distinct flight times. Each accepted launch
+spends one loaded probe and resolves through the survey result and removal events.
+[Moon survey protocol](information.md#moon-survey-probe-results)
+
+The 15 published Standup charges use the structure ammunition and activation paths. The audit builds a loaded fit for
+each charge using a Fortizar in low security and a compatible published Standup defense. It checks magazine capacity,
+reload timing, the default module effect and the applicable launch or electronic-warfare profile against the pinned Dogma
+data. EVE.js 261108.1 `weaponDogma.js` (`7346a3718ace`) recognizes the same three Standup missile and bomb launcher groups.
+The charge roster follows the catalog fingerprint in the generated inventory.
+
+| Family | Published types | Consumer |
+| --- | --- | --- |
+| Anti-capital missiles | 37843, 37844 | Anticapital Missile Launcher |
+| Anti-subcapital missiles | 37846–37848 | Multirole Missile Launcher |
+| Guided bombs | 37849, 37850 | Guided Bomb Launcher |
+| Variable Spectrum ECM scripts | 37821–37824 | Variable Spectrum ECM |
+| Focused warp scrambling script | 47336 | Focused Warp Disruptor |
+| Large fireworks | 47300, 47301 | Large Festival Launcher |
+| Flak | 63195 | Point Defense Battery |
+
+[Generated inventory](../ship-content-coverage.json) ·
+[Structure ammunition and reloads](structures.md#resident-structure-ammunition-and-reloads) ·
+[Standup area weapons and fireworks](structures.md#standup-area-weapons-and-fireworks) ·
+[Point defense batteries](structures.md#standup-point-defense-batteries)

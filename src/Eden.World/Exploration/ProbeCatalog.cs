@@ -12,8 +12,10 @@ internal static class ProbeCatalog
 {
     private const int AbyssalMetaGroup = 15;
     private const int ProbeLaunchingEffect = 3793;
+    private const DogmaAttributeId MaximumSurveyRange = (DogmaAttributeId)2697;
     private const int SurveyFlightTimeEffect = 6965;
     internal const DogmaAttributeId SurveyFlightTimeBonus = (DogmaAttributeId)2701;
+    private static readonly CatalogDefinition<SurveyProbeProfile?> s_surveyProbes = new("survey-probe", LoadSurveyProbe);
 
     internal static bool Launcher(CatalogDbContext catalog, int typeId, int group)
     {
@@ -59,8 +61,7 @@ internal static class ProbeCatalog
     {
         if (group == (int)HoldCargoGroup.SurveyProbe)
         {
-            return catalog.Read(CatalogData.Client.Types, (long)typeId)?.Published == 1
-                && catalog.FittingAttributes(typeId).GetValueOrDefault(DogmaAttributeId.MissileFlightTime) > 0;
+            return SurveyProbe(catalog, typeId) is not null;
         }
         if (
             group != ProbeScanRules.ProbeGroup
@@ -74,6 +75,32 @@ internal static class ProbeCatalog
         return a.GetValueOrDefault(DogmaAttributeId.ProbeStrength) > 0
             && a.GetValueOrDefault(DogmaAttributeId.ProbeBaseRange) > 0
             && a.GetValueOrDefault(DogmaAttributeId.ProbeRangeFactor) > 1;
+    }
+
+    internal static SurveyProbeProfile? SurveyProbe(CatalogDbContext catalog, int typeId) => catalog.Definition(s_surveyProbes, typeId);
+
+    private static SurveyProbeProfile? LoadSurveyProbe(CatalogDbContext catalog, int typeId)
+    {
+        if (
+            catalog.FittingType(typeId) is not { CategoryId: (int)InventoryCategory.Charge, GroupId: (int)HoldCargoGroup.SurveyProbe } type
+            || catalog.Read(CatalogData.Client.Types, (long)typeId)?.Published != 1
+        )
+        {
+            return null;
+        }
+
+        var attributes = catalog.FittingAttributes(typeId);
+        double duration = attributes.GetValueOrDefault(DogmaAttributeId.MissileFlightTime);
+        double range = attributes.GetValueOrDefault(MaximumSurveyRange);
+        double mass = type.Mass ?? 0;
+        float radius = (float)(type.Radius ?? 0);
+        float speed = (float)attributes.GetValueOrDefault(DogmaAttributeId.MaxVelocity);
+        float agility = (float)attributes.GetValueOrDefault(DogmaAttributeId.Agility);
+        return Positive(duration) && Positive(range) && Positive(mass) && Positive(radius) && Positive(speed) && Positive(agility)
+            ? new(range, mass, radius, speed, agility)
+            : null;
+
+        static bool Positive(double value) => double.IsFinite(value) && value > 0;
     }
 
     internal static bool Compatible(
@@ -180,3 +207,5 @@ internal static class ProbeCatalog
             a.GetValueOrDefault(DogmaAttributeId.MissileFlightTime)
         );
 }
+
+internal sealed record SurveyProbeProfile(double Range, double Mass, float Radius, float MaximumSpeed, float Agility);

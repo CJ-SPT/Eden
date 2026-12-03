@@ -75,6 +75,28 @@ public sealed class ShipContentCoverageTests
         Assert.Contains(probe.Checks, check => check.Operation == ContentOperation.ChargeLoading && check.Implemented);
     }
 
+    [Fact]
+    public void PublishedStandupChargesPassLoadingAndOperationCoverage()
+    {
+        using CatalogFixture fixture = new();
+        PassiveCatalogFixture.LoadStructures(fixture.Path);
+        using CatalogDbContext catalog = new(fixture.Path);
+        var entries = ShipContentAudit.Read(catalog).Entries.ToDictionary(entry => entry.TypeId);
+        int[] charges = [37821, 37822, 37823, 37824, 37843, 37844, 37846, 37847, 37848, 37849, 37850, 47300, 47301, 47336, 63195];
+        Assert.All(
+            charges,
+            typeId =>
+            {
+                var entry = entries[typeId];
+                Assert.Equal(InventoryCategory.Charge, entry.Category);
+                Assert.True(entry.Admitted, $"{entry.Name}: {string.Join(", ", entry.Issues.Select(issue => issue.Reason))}");
+                Assert.Equal(ContentSupportState.Complete, entry.State);
+                Assert.Contains(entry.Checks, check => check.Operation == ContentOperation.ChargeLoading && check.Implemented);
+                Assert.Contains(entry.Checks, check => check.Operation == ContentOperation.Operation && check.Implemented);
+            }
+        );
+    }
+
     [Theory]
     [InlineData(4274, 2, 43551)]
     [InlineData(4276, 2, 43551)]

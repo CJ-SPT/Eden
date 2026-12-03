@@ -1,3 +1,4 @@
+using Eden.Data.World.Combat;
 using Eden.Data.World.Combat.Npcs;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Docking;
@@ -8,6 +9,7 @@ using Eden.Protocol.Docking;
 using Eden.Protocol.PilotSessions;
 using Eden.World.Catalog;
 using Eden.World.Storage;
+using Eden.World.Structures;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using static Eden.Protocol.Tests.Structures.StructureDefenseFixture;
@@ -20,14 +22,18 @@ public sealed class StructureGuidedBombTests
     private const int Fortizar = 35833;
     private const int NpcType = 601;
     private const int Launcher = 35923;
+    private const int HeavyBomb = 37849;
     private const int LightBomb = 37850;
     private const int FestivalLauncher = 47303;
-    private const int LargeFirework = 47300;
+    private const int CapsuleerDawnFirework = 47300;
+    private const int CrimsonHelixFirework = 47301;
     private const double Shield = 100_000;
 
     [Theory]
+    [InlineData(Launcher, HeavyBomb, false)]
     [InlineData(Launcher, LightBomb, false)]
-    [InlineData(FestivalLauncher, LargeFirework, true)]
+    [InlineData(FestivalLauncher, CapsuleerDawnFirework, true)]
+    [InlineData(FestivalLauncher, CrimsonHelixFirework, true)]
     public void NativeStandupLaunchPaysOneChargeAndSettlesTheCorrectImpact(int moduleType, int chargeType, bool cosmetic)
     {
         using var f = StructureAttackTests.Prepare();
@@ -98,6 +104,10 @@ public sealed class StructureGuidedBombTests
         var projectile = Assert.Single(missiles.List(Fixture.SystemId));
         Assert.Equal(cosmetic, projectile.Cosmetic);
         Assert.Equal(chargeType, projectile.TypeId);
+        using (var launch = StructureAttackTests.Scope(f))
+        {
+            Assert.Equal(!cosmetic, StructureCombatTargets.Hostile(launch.World, structure.Id, Npc, f.Clock.Now));
+        }
         for (int tick = 0; tick < 100 && missiles.List(Fixture.SystemId).Count > 0; tick++)
         {
             f.Clock.AdvanceWallTime(TimeSpan.FromSeconds(1));
@@ -105,6 +115,7 @@ public sealed class StructureGuidedBombTests
         }
         Assert.Empty(missiles.List(Fixture.SystemId));
         using var read = StructureAttackTests.Scope(f);
+        Assert.Equal(MissileFlightStatus.Impact, read.World.Set<WorldMissile>().Find(projectile.Id)!.Status);
         if (cosmetic)
         {
             Assert.Equal(Shield, read.World.Set<WorldNpc>().Find(Npc)!.ShieldCharge);

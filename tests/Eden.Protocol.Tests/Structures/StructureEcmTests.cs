@@ -24,18 +24,24 @@ public sealed class StructureEcmTests
 {
     private const DogmaEffect Effect = DogmaEffect.StructureEcm;
     private const string NativeEffect = "structureModuleEffectECM";
+    private const int GravimetricScript = 37821;
+    private const int LadarScript = 37822;
+    private const int MagnetometricScript = 37823;
+    private const int RadarScript = 37824;
 
     [Theory]
-    [InlineData(35940, 75000, 3000, 30)]
-    [InlineData(47338, 90000, 3600, 36)]
-    [InlineData(46577, 97500, 3000, 39)]
-    public void EcmUsesCatalogScriptAndPaysOncePerCycle(int type, double range, double cost, double strength)
+    [InlineData(35940, GravimetricScript, 75000, 3000, 30)]
+    [InlineData(35940, LadarScript, 75000, 3000, 30)]
+    [InlineData(35940, MagnetometricScript, 75000, 3000, 30)]
+    [InlineData(35940, RadarScript, 75000, 3000, 30)]
+    [InlineData(47338, GravimetricScript, 90000, 3600, 36)]
+    [InlineData(46577, GravimetricScript, 97500, 3000, 39)]
+    public void EcmUsesCatalogScriptAndPaysOncePerCycle(int type, int script, double range, double cost, double strength)
     {
         using var f = StructureAttackTests.Prepare();
         var (structure, module) = Prepare(f, type);
         var ammunition = f.Db.Services.GetRequiredService<IPilotStructureAmmunition>();
-        const int gravimetricScript = 37821;
-        ammunition.Load(f.PilotId, structure.Id, [module], [f.Item(gravimetricScript)], f.ShipId);
+        ammunition.Load(f.PilotId, structure.Id, [module], [f.Item(script)], f.ShipId);
         f.Clock.AdvanceWallTime(TimeSpan.FromMilliseconds(1));
         using var lease = f.Db.Services.GetRequiredService<IPilotStructureControl>().Acquire(structure.Id, f.PilotId, 101);
         AddNpc(f, structure);
@@ -47,8 +53,11 @@ public sealed class StructureEcmTests
         var ecm = Assert.IsType<ElectronicWarfareActivation>(first.ElectronicWarfare);
         Assert.Equal(range, ecm.Module.Optimal);
         Assert.Equal(range, ecm.Module.Falloff);
-        Assert.Equal(strength * 2, ecm.Module.Power.Jamming!.Gravimetric);
-        Assert.Equal(strength / 2, ecm.Module.Power.Jamming.Radar);
+        var jamming = Assert.IsType<NpcJammingStrength>(ecm.Module.Power.Jamming);
+        Assert.Equal(ScriptStrength(GravimetricScript), jamming.Gravimetric);
+        Assert.Equal(ScriptStrength(LadarScript), jamming.Ladar);
+        Assert.Equal(ScriptStrength(MagnetometricScript), jamming.Magnetometric);
+        Assert.Equal(ScriptStrength(RadarScript), jamming.Radar);
         Assert.Equal(capacity - cost, ecm.Capacitor);
         Assert.Equal(TimeSpan.FromSeconds(20).Ticks, first.Cycle.ReadyAt - first.Cycle.StartedAt);
         Assert.Null(weapons.Activate(lease.Token, module, Npc, 1, 1, Effect).ElectronicWarfare);
@@ -64,12 +73,16 @@ public sealed class StructureEcmTests
         var repeat = Assert.Single(weapons.Advance(lease.Token, 2).Started);
         Assert.Equal(0, repeat.Cycle.Repeats);
         Assert.Equal(repeat.Cycle.StartedAt, Assert.Single(effects.Incoming(Npc)).StartedAt);
-        Assert.Equal(1, Assert.Single(ammunition.Read(f.PilotId, structure.Id)).Quantity);
+        var magazine = Assert.Single(ammunition.Read(f.PilotId, structure.Id));
+        Assert.Equal(script, magazine.TypeId);
+        Assert.Equal(1, magazine.Quantity);
         lease.Dispose();
         Assert.Empty(effects.Incoming(Npc));
         using var action = StructureAttackTests.Scope(f);
         Assert.Equal(repeat.Cycle.ReadyAt, action.World.Set<ModuleCooldown>().Find(module)!.ReadyAt);
         Assert.Equal(repeat.ElectronicWarfare!.Capacitor, action.World.Set<SavedStructureEnergy>().Find(structure.Id)!.Charge);
+
+        double ScriptStrength(int matchingScript) => script == matchingScript ? strength * 2 : strength / 2;
     }
 
     [Fact]

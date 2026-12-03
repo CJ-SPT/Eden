@@ -630,11 +630,14 @@ public sealed class StructureWeaponTests
     }
 
     [Theory]
-    [InlineData(35921, 37843, 15000)]
-    [InlineData(47323, 37843, 12000)]
-    [InlineData(35922, 37846, 3000)]
-    [InlineData(47298, 37846, 2400)]
-    public void PublishedLauncherVariantsUsePinnedCyclesAndOnePaidRound(int type, int charge, double milliseconds)
+    [InlineData(35921, 37843, 15000, 25000)]
+    [InlineData(47323, 37843, 12000, 25000)]
+    [InlineData(35921, 37844, 15000, 15000)]
+    [InlineData(35922, 37846, 3000, 500)]
+    [InlineData(47298, 37846, 2400, 500)]
+    [InlineData(35922, 37847, 3000, 200)]
+    [InlineData(35922, 37848, 3000, 100)]
+    public void PublishedLauncherVariantsUsePinnedCyclesAndOnePaidRound(int type, int charge, double milliseconds, double explosion)
     {
         using var f = StructureAttackTests.Prepare();
         var (structure, launcher) = Prepare(f, type, charge);
@@ -655,13 +658,30 @@ public sealed class StructureWeaponTests
         int quantity = Assert.Single(ammunition.Read(f.PilotId, structure.Id)).Quantity;
         var launch = f.Db.Services.GetRequiredService<IPilotStructureWeapons>().Activate(lease.Token, launcher, TargetId, 0, 1);
         Assert.Equal(milliseconds, launch.Cycle.DurationMilliseconds);
-        Assert.Equal(quantity - 1, launch.Launch!.Magazine.Quantity);
-        using var read = StructureAttackTests.Scope(f);
-        var payload = read.World.Set<WorldMissile>().Find(launch.Launch.Projectile.Id)!.Payload();
-        Assert.Equal(structure.Id, payload.Source!.EntityId);
-        Assert.Equal(structure.Profile.TypeId, payload.Source.ShipTypeId);
-        Assert.Equal(f.CorporationId, payload.Source.CorporationId);
-        Assert.True(payload.Warhead.Damage.Total > 0);
+        var shot = Assert.IsType<MissileLaunch>(launch.Launch);
+        Assert.Equal(quantity - 1, shot.Magazine.Quantity);
+        Assert.Equal(charge, shot.Projectile.TypeId);
+        using (var read = StructureAttackTests.Scope(f))
+        {
+            var payload = read.World.Set<WorldMissile>().Find(shot.Projectile.Id)!.Payload();
+            Assert.Equal(structure.Id, payload.Source!.EntityId);
+            Assert.Equal(structure.Profile.TypeId, payload.Source.ShipTypeId);
+            Assert.Equal(f.CorporationId, payload.Source.CorporationId);
+            Assert.Equal(explosion, payload.Warhead.ExplosionRadius);
+            Assert.True(payload.Warhead.Damage.Total > 0);
+        }
+        var missiles = f.Db.Services.GetRequiredService<IPilotMissiles>();
+        for (int tick = 0; tick < 120 && missiles.List(Fixture.SystemId).Count > 0; tick++)
+        {
+            f.Clock.AdvanceWallTime(TimeSpan.FromSeconds(1));
+            missiles.Advance(Fixture.SystemId, f.Clock.Now);
+        }
+        Assert.Empty(missiles.List(Fixture.SystemId));
+        var impact = Assert.Single(missiles.TakeImpacts(f.PilotId));
+        Assert.Equal(shot.Projectile.Id, impact.ProjectileId);
+        Assert.Equal(charge, impact.ChargeTypeId);
+        Assert.True(impact.Applied > 0);
+        Assert.Equal(quantity - 1, Assert.Single(ammunition.Read(f.PilotId, structure.Id)).Quantity);
     }
 
     [Theory]
