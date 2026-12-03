@@ -11,12 +11,7 @@
     {
       "category": "Module",
       "state": "Complete",
-      "count": 3974
-    },
-    {
-      "category": "Module",
-      "state": "Nonfunctional",
-      "count": 10
+      "count": 3984
     },
     {
       "category": "Charge",
@@ -21662,20 +21657,22 @@
       "techLevel": 2,
       "metaGroup": 2,
       "admitted": false,
-      "state": "Nonfunctional",
+      "state": "Complete",
       "effects": [
         12,
         16,
         5264
       ],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "Nonfunctional",
-          "milestone": "StaticCatalogClosure",
-          "reason": "Retired Mining Foreman Link with no activation effect in build 3662168. Its replacement is Mining Foreman Burst."
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "FleetServices",
+          "evidence": "The saved-world migration converts this retired link to Mining Foreman Burst type 43551 of the same tier.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 4276,
@@ -21686,20 +21683,22 @@
       "techLevel": 2,
       "metaGroup": 2,
       "admitted": false,
-      "state": "Nonfunctional",
+      "state": "Complete",
       "effects": [
         12,
         16,
         5264
       ],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "Nonfunctional",
-          "milestone": "StaticCatalogClosure",
-          "reason": "Retired Mining Foreman Link with no activation effect in build 3662168. Its replacement is Mining Foreman Burst."
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "FleetServices",
+          "evidence": "The saved-world migration converts this retired link to Mining Foreman Burst type 43551 of the same tier.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 4278,
@@ -21710,20 +21709,22 @@
       "techLevel": 2,
       "metaGroup": 2,
       "admitted": false,
-      "state": "Nonfunctional",
+      "state": "Complete",
       "effects": [
         12,
         16,
         5264
       ],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "Nonfunctional",
-          "milestone": "StaticCatalogClosure",
-          "reason": "Retired Mining Foreman Link with no activation effect in build 3662168. Its replacement is Mining Foreman Burst."
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "FleetServices",
+          "evidence": "The saved-world migration converts this retired link to Mining Foreman Burst type 43551 of the same tier.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 4292,
@@ -121166,20 +121167,22 @@
       "techLevel": 1,
       "metaGroup": 1,
       "admitted": false,
-      "state": "Nonfunctional",
+      "state": "Complete",
       "effects": [
         12,
         16,
         5264
       ],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "Nonfunctional",
-          "milestone": "StaticCatalogClosure",
-          "reason": "Retired Mining Foreman Link with no activation effect in build 3662168. Its replacement is Mining Foreman Burst."
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "FleetServices",
+          "evidence": "The saved-world migration converts this retired link to Mining Foreman Burst type 42528 of the same tier.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 22555,
@@ -121190,20 +121193,22 @@
       "techLevel": 1,
       "metaGroup": 1,
       "admitted": false,
-      "state": "Nonfunctional",
+      "state": "Complete",
       "effects": [
         12,
         16,
         5264
       ],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "Nonfunctional",
-          "milestone": "StaticCatalogClosure",
-          "reason": "Retired Mining Foreman Link with no activation effect in build 3662168. Its replacement is Mining Foreman Burst."
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "FleetServices",
+          "evidence": "The saved-world migration converts this retired link to Mining Foreman Burst type 42528 of the same tier.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 22557,
@@ -121214,20 +121219,22 @@
       "techLevel": 1,
       "metaGroup": 1,
       "admitted": false,
-      "state": "Nonfunctional",
+      "state": "Complete",
       "effects": [
         12,
         16,
         5264
       ],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "Nonfunctional",
-          "milestone": "StaticCatalogClosure",
-          "reason": "Retired Mining Foreman Link with no activation effect in build 3662168. Its replacement is Mining Foreman Burst."
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "FleetServices",
+          "evidence": "The saved-world migration converts this retired link to Mining Foreman Burst type 42528 of the same tier.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 22564,
@@ -169860,16 +169867,18 @@
       "techLevel": null,
       "metaGroup": null,
       "admitted": false,
-      "state": "Nonfunctional",
+      "state": "Complete",
       "effects": [],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "Nonfunctional",
-          "milestone": "StaticCatalogClosure",
-          "reason": "Lux NPC weapon record with no fitting or firing effect in build 3662168."
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "WeaponMechanics",
+          "evidence": "An admitted NPC host fires its catalog turret profile and reports this weapon type in space and combat history.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 34590,
@@ -199770,16 +199779,18 @@
       "techLevel": null,
       "metaGroup": null,
       "admitted": false,
-      "state": "Nonfunctional",
+      "state": "Complete",
       "effects": [],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "Nonfunctional",
-          "milestone": "StaticCatalogClosure",
-          "reason": "Lux NPC weapon record with no fitting or firing effect in build 3662168."
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "WeaponMechanics",
+          "evidence": "An admitted NPC host fires its catalog turret profile and reports this weapon type in space and combat history.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 47447,
@@ -220497,16 +220508,18 @@
       "techLevel": null,
       "metaGroup": null,
       "admitted": false,
-      "state": "Nonfunctional",
+      "state": "Complete",
       "effects": [],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "Nonfunctional",
-          "milestone": "StaticCatalogClosure",
-          "reason": "Lux NPC weapon record with no fitting or firing effect in build 3662168."
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "WeaponMechanics",
+          "evidence": "An admitted NPC host fires its catalog turret profile and reports this weapon type in space and combat history.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 88349,
@@ -220517,16 +220530,18 @@
       "techLevel": null,
       "metaGroup": null,
       "admitted": false,
-      "state": "Nonfunctional",
+      "state": "Complete",
       "effects": [],
-      "checks": [],
-      "issues": [
+      "checks": [
         {
-          "state": "Nonfunctional",
-          "milestone": "StaticCatalogClosure",
-          "reason": "Lux NPC weapon record with no fitting or firing effect in build 3662168."
+          "operation": "Operation",
+          "implemented": true,
+          "milestone": "WeaponMechanics",
+          "evidence": "An admitted NPC host fires its catalog turret profile and reports this weapon type in space and combat history.",
+          "role": null
         }
-      ]
+      ],
+      "issues": []
     },
     {
       "typeId": 88709,

@@ -2074,7 +2074,7 @@ FullyQualifiedName~Eden.Protocol.Tests.Combat.RemoteAssistance|FullyQualifiedNam
 
 ## Ship content coverage milestone 1, November 7, 2026
 
-The new [ship and module completion program](../feature-notes.md#ship-and-module-completion-program) resumes with an offline, typed inventory. `--export-ship-content-coverage <catalog.sqlite> <output.json>` reads the catalog without opening a saved world or starting listeners. It records production admission separately from capability completion and assigns missing work to the agreed 23 milestones. Unknown families/effects remain explicit evidence blockers. Structure equipment, structure fighters/charges, moon-survey and Entosis outcomes are external dependencies. Abyssal profiles and festival content are deferred; four Lux gun definitions remain nonfunctional. The report does not certify native acceptance or economic supply.
+The new [ship and module completion program](../feature-notes.md#ship-and-module-completion-program) resumes with an offline, typed inventory. `--export-ship-content-coverage <catalog.sqlite> <output.json>` reads the catalog without opening a saved world or starting listeners. It records production admission separately from capability completion and assigns missing work to the agreed 23 milestones. Unknown families/effects remain explicit evidence blockers. Structure equipment, structure fighters/charges, moon-survey and Entosis outcomes are external dependencies. The initial November export deferred Abyssal profiles and festival content and listed the four Lux weapon definitions as nonfunctional. The report does not certify native acceptance or economic supply. [Current Lux weapon coverage](combat.md#integrated-drifter-weapons)
 
 The committed [snapshot](../ship-content-coverage.json) contains all **6,079 published entries** across ships, modules/rigs, charges, drones, subsystems, structure modules and fighters. Source fingerprint: **45BBDCA5C79ECA0353BF05854CDE25042DA02CA3D4607C34BAFE10693C33B2EA**. An independent read-only SQL/typed-source comparison confirms the exact ID set, with no missing or duplicate published entries. A second process produced byte-identical JSON (SHA-256 **DC27161DD736F4EC3D4170BCC87083DE29D9AD2B2F5AF1F6C0ADFFEBAC2BFBD8**).
 
@@ -3003,18 +3003,41 @@ EVE.js 261108.1 `shipService.js` (`C34C3573C11C`), `shipServiceAccess.js` (`3768
 
 ## Published module eligibility
 
-The module inventory counts category 7 entries whose `client/types` record is published for build 3662168. Each
-playable profile must pass production fitting and operation checks. Ten published records have no playable effect
-program. They remain in the inventory as `Nonfunctional`.
+The module inventory counts every category 7 entry whose `client/types` record is published for build 3662168.
+Ship equipment passes production fitting and operation checks. For retired links, the operation is save conversion
+to a working replacement. For Lux turrets, the operation is firing through a supported NPC host. The `admitted` field
+records direct fitting admission for modules.
 
 | Catalog records | Build 3662168 evidence |
 | --- | --- |
-| Mining Foreman Links `4274`, `4276`, `4278`, `22553`, `22555`, `22557` | These group 316 records declare the high-slot, online and `warfareLinkCPUAddition` effects. They have no default effect and no market group. CCP replaced their fleet boosting with Mining Foreman Bursts and Mining Laser Optimization and Field Enhancement charges. |
-| Lux Kontos `34580`, Lux Xiphos `47446`, Lux Ballistra `88348`, Lux Kopis `88349` | The four group 53 records have no market group or Dogma effects. Their only Dogma attribute is `reloadTime` 1795. The catalog supplies no fitting slots, weapon statistics or firing effects for these NPC weapons. |
+| Mining Foreman Links `4274`, `4276`, `4278`, `22553`, `22555`, `22557` | The group 316 records declare the high-slot, online and `warfareLinkCPUAddition` effects. Their saved assets and unfinished jobs convert to the corresponding tier of Mining Foreman Burst. |
+| Lux Kontos `34580`, Lux Xiphos `47446`, Lux Ballistra `88348`, Lux Kopis `88349` | Build 3662168 NPC Dogma attribute `gfxTurretID` binds each of these group 53 records to an NPC attack profile. The host supplies the weapon's damage and cycle, and the turret record supplies its identity and graphic. |
 
+[Mining Foreman Link conversion](#mining-foreman-link-conversion) ·
+[Integrated Drifter weapons](combat.md#integrated-drifter-weapons) ·
 [CCP Mining Foreman Revolution](https://www.eveonline.com/fr/news/view/mining-foreman-revolution) ·
 [Energy weapon milestone](#fitting-expansion-milestone-16-energy-turrets-and-persistent-frequency-crystals) ·
 [Generated inventory](../ship-content-coverage.json)
+
+### Mining Foreman Link conversion
+
+CCP's Ascension release converted both tiers of Mining Foreman Links into their matching Mining Foreman Bursts. The conversion
+included blueprints and in-flight industry work, and refunded active market and contract escrow. Build 3662168 retains the retired
+module IDs with only fitted high-slot, online, and `warfareLinkCPUAddition` effects. Their successor modules have effect `6736` and
+use the existing paid fleet boost cycle with Mining Foreman Burst Charges. [CCP Ascension release notes](https://www.eveonline.com/news/view/patch-notes-for-eve-online-ascension)
+
+| Tier | Retired module IDs | Retired blueprint IDs | Burst module and blueprint |
+| --- | --- | --- | --- |
+| I | `22553`, `22555`, `22557` | `22554`, `22556`, `22558` | `42528`, `43544` |
+| II | `4274`, `4276`, `4278` | `4275`, `4277`, `4279` | `43551`, `43609` |
+
+World migration 282 applies the same-tier conversions in one startup transaction. Item identities, owners, locations, quantities,
+fitting positions, blueprint runs and research levels carry over. Fitted replacements start offline so the normal fitting owner
+can check the new burst prerequisites. Installed jobs retain their deadlines and prepaid work. The migration cancels open
+market orders and unsettled contracts containing retired IDs and returns their escrow before converting the assets. For an
+auction whose issuer has been paid, the migration converts the remaining goods or parcel contents and preserves the winner's claim.
+It expires open Eden HyperNet offers with ticket refunds and converts paid, unclaimed prizes and pending account grants to
+the matching tier. An intact redeemed stack remains reversible after conversion. [World migration](../../src/Eden.World/Storage/Migrations/RetiredMiningForemanLinkMigration.cs)
 
 ### Capital Emergency Hull Energizers
 

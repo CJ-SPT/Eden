@@ -10,6 +10,7 @@ using Eden.Data.World.Skills;
 using Eden.Data.World.Structures;
 using Eden.Gameplay.Contracts;
 using Eden.Gameplay.Docking;
+using Eden.Gameplay.Fleets;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Market;
 using Eden.Infrastructure.Registration;
@@ -225,6 +226,10 @@ internal sealed partial class PilotContractStore(WorldDatabase database, TimePro
             changes.AddRange(contents.Select(item => new InventoryChange(item with { Quantity = 0 }, item)));
             foreach (var item in contents.Prepend(root))
             {
+                if (RetiredMiningForemanLinks.IsRetired(item.TypeId))
+                {
+                    throw new InvalidDataException("A retired Mining Foreman Link or blueprint cannot be offered in a contract.");
+                }
                 if (item.TypeId == CourierRules.PackageType)
                 {
                     CourierPackageCustody.RequireIntact(world, item);
@@ -253,7 +258,11 @@ internal sealed partial class PilotContractStore(WorldDatabase database, TimePro
         foreach (var request in draft.RequestedItems)
         {
             var type = catalog.FittingType(request.TypeId) ?? throw new InvalidDataException("Unknown requested item type.");
-            if (type.Id == CourierRules.PackageType || Enum.IsDefined((ContractRequestGroup)type.GroupId))
+            if (
+                type.Id == CourierRules.PackageType
+                || RetiredMiningForemanLinks.IsRetired(type.Id)
+                || Enum.IsDefined((ContractRequestGroup)type.GroupId)
+            )
             {
                 throw new InvalidDataException("This type cannot be requested on a contract.");
             }

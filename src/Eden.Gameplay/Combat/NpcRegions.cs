@@ -79,6 +79,7 @@ public enum NpcPirateFaction
     BloodRaiders = 500012,
     Sansha = 500019,
     Serpentis = 500020,
+    Drifters = 500024,
     RogueDrones = 500025,
 }
 

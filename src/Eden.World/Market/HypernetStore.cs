@@ -7,6 +7,7 @@ using Eden.Data.World.Inventory;
 using Eden.Data.World.Mail;
 using Eden.Data.World.Market;
 using Eden.Gameplay.Agents;
+using Eden.Gameplay.Fleets;
 using Eden.Gameplay.Industry;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Market;
@@ -129,29 +130,64 @@ internal sealed class HypernetStore(WorldDatabase database, HypernetChangeSignal
             .ToArray();
         foreach (var row in due)
         {
-            var offer = Snapshot(row);
-            foreach (var party in offer.Tickets.GroupBy(ticket => ticket.OwnerId))
-            {
-                if (world.PilotExists(party.Key))
-                {
-                    Pay(
-                        world,
-                        party.Key,
-                        HypernetRules.BrokerCorporation,
-                        row.Id,
-                        WalletEntryType.HypernetRefund,
-                        Cost(offer, party.Count()),
-                        now
-                    );
-                }
-            }
-            var returned = Release(world, catalog, offer, offer.Draft.OwnerId);
-            offer = offer with { Status = HypernetStatus.Expired, EndedAt = offer.ExpiresAt };
-            Save(row, offer);
-            Publish(world, HypernetUpdateKind.Expired, new(offer, returned is null ? [] : [new(returned, null)]));
+            Publish(world, HypernetUpdateKind.Expired, ExpireOffer(world, catalog, row, now, row.ExpiresAt));
         }
         transaction.Commit();
         return due.Length;
+    }
+
+    internal static void ConvertRetiredOffers(
+        WorldAction world,
+        CatalogDbContext catalog,
+        int[] typeIds,
+        IReadOnlyDictionary<int, int> replacements,
+        long now
+    )
+    {
+        var offers = world
+            .Filter<SavedHypernetOffer>(row =>
+                typeIds.Contains(row.TypeId) && (row.Status == HypernetStatus.Running || row.Status == HypernetStatus.Unclaimed)
+            )
+            .OrderBy(row => row.Id)
+            .ToArray();
+        foreach (var row in offers)
+        {
+            if (row.Status == HypernetStatus.Running)
+            {
+                ExpireOffer(world, catalog, row, now, Math.Min(now, row.ExpiresAt));
+            }
+            else
+            {
+                // The seller has already been paid. Deliver the converted prize to its original winner on claim.
+                var offer = Snapshot(row);
+                row.TypeId = replacements[row.TypeId];
+                Save(row, offer with { Draft = offer.Draft with { TypeId = row.TypeId } });
+            }
+        }
+    }
+
+    private static HypernetAction ExpireOffer(WorldAction world, CatalogDbContext catalog, SavedHypernetOffer row, long now, long endedAt)
+    {
+        var offer = Snapshot(row);
+        foreach (var party in offer.Tickets.GroupBy(ticket => ticket.OwnerId))
+        {
+            if (world.PilotExists(party.Key))
+            {
+                Pay(
+                    world,
+                    party.Key,
+                    HypernetRules.BrokerCorporation,
+                    row.Id,
+                    WalletEntryType.HypernetRefund,
+                    Cost(offer, party.Count()),
+                    now
+                );
+            }
+        }
+        var returned = Release(world, catalog, offer, offer.Draft.OwnerId);
+        offer = offer with { Status = HypernetStatus.Expired, EndedAt = endedAt };
+        Save(row, offer);
+        return new(offer, returned is null ? [] : [new(returned, null)]);
     }
 
     public HypernetOffer? Find(long pilotId, string offerId) =>
@@ -464,7 +500,8 @@ internal sealed class HypernetStore(WorldDatabase database, HypernetChangeSignal
             throw new HypernetRejected("ItemInventoryError");
         }
         if (
-            catalog.Read(CatalogData.Client.Types, (long)item.TypeId) is not { Published: 1 }
+            RetiredMiningForemanLinks.IsRetired(item.TypeId)
+            || catalog.Read(CatalogData.Client.Types, (long)item.TypeId) is not { Published: 1 }
             || new[] { HypernetRules.BlockedTypeList, HypernetRules.UntradableTypeList, HypernetRules.SoulboundTypeList }.Any(list =>
                 catalog.Definition(s_typeList, list).Contains(item)
             )

@@ -7,6 +7,7 @@ using Eden.Data.World.Market;
 using Eden.Data.World.Skills;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Economy;
+using Eden.Gameplay.Fleets;
 using Eden.Gameplay.Industry;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Market;
@@ -19,6 +20,7 @@ using Eden.World.Catalog;
 using Eden.World.Economy;
 using Eden.World.Industry;
 using Eden.World.Inventory;
+using Eden.World.Runtime;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -87,10 +89,14 @@ public sealed class ProductionCatalogTests
         internal int StationId => Db.Store.FindPilot(1000001)!.StationId;
         internal int SystemId => Db.Store.FindPilot(1000001)!.SystemId;
 
-        internal Fixture(bool all = false)
+        internal Fixture(bool all = false, IReadOnlySet<int>? additionalBlueprints = null)
         {
             Db = new(clock: Clock);
-            var recipes = all ? Data.Recipes : Data.Recipes.Where(r => Data.Samples.Contains(r.BlueprintId)).ToArray();
+            var recipes = all
+                ? Data.Recipes
+                : Data
+                    .Recipes.Where(r => Data.Samples.Contains(r.BlueprintId) || additionalBlueprints?.Contains(r.BlueprintId) == true)
+                    .ToArray();
             var ids = recipes
                 .SelectMany(r =>
                     new[] { r.BlueprintId, r.ProductId }
@@ -240,6 +246,35 @@ public sealed class ProductionCatalogTests
         Assert.Equal(3662168, Data.Build);
         Assert.Equal(Data.Recipes.Where(r => r.Admitted).Select(r => r.BlueprintId).Order(), actual.Keys.Order());
         Assert.Equal(Data.Recipes.Where(r => r.Admitted).Select(r => r.ProductId).Distinct().Order(), f.Industry.ProductTypes().Order());
+    }
+
+    [Fact]
+    public void RetiredMiningForemanBlueprintsCannotStartJobsAndTheirReplacementsRemainAdmitted()
+    {
+        var replacements = RetiredMiningForemanLinks.Replacements.Where(entry => !RetiredMiningForemanLinks.IsModule(entry.Key)).ToArray();
+        using Fixture f = new(additionalBlueprints: replacements.SelectMany(entry => new[] { entry.Key, entry.Value }).ToHashSet());
+        var requests = replacements
+            .Select(entry => new IndustryRequest(f.Grant(entry.Key, 1), entry.Key, f.StationId, 1, null, 0, new Dictionary<int, int>()))
+            .ToArray();
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        using CatalogDbContext catalog = new(f.CatalogPath);
+        var recipes = ManufacturingCatalog.Recipes(catalog);
+        Assert.Equal(6, replacements.Length);
+        foreach ((int retired, int replacement) in replacements)
+        {
+            Assert.DoesNotContain(retired, recipes.Keys);
+            Assert.Contains(replacement, recipes.Keys);
+        }
+        foreach (var request in requests)
+        {
+            var manufacturing = Assert.Throws<InvalidDataException>(() => f.Industry.Install(f.PilotId, request));
+            Assert.Contains("no valid published manufacturing recipe", manufacturing.Message, StringComparison.Ordinal);
+            var copying = Assert.Throws<InvalidDataException>(() =>
+                f.Industry.Install(f.PilotId, request with { Activity = IndustryActivity.Copying, LicensedRuns = 1 })
+            );
+            Assert.Contains("Mining Foreman Link blueprints have been retired", copying.Message, StringComparison.Ordinal);
+        }
+        Assert.Empty(f.Industry.Jobs(f.PilotId, includeCompleted: false));
     }
 
     [Theory]

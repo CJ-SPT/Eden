@@ -8,11 +8,12 @@
   },
   "counts": {
     "manufacturing": 4890,
-    "admitted": 4053,
+    "admitted": 4047,
     "exclusions": {
       "invalid-materials": 1,
       "invalid-output-or-time": 24,
       "invalid-skills": 4,
+      "retired-mining-foreman-link": 6,
       "unpublished-blueprint": 805,
       "unpublished-product": 3
     }
@@ -112705,8 +112706,8 @@
       "productName": "Mining Foreman Link - Harvester Capacitor Efficiency II",
       "categoryId": 7,
       "groupId": 316,
-      "admitted": true,
-      "exclusion": null,
+      "admitted": false,
+      "exclusion": "retired-mining-foreman-link",
       "activity": {
         "skills": [
           {
@@ -112768,8 +112769,8 @@
       "productName": "Mining Foreman Link - Laser Optimization II",
       "categoryId": 7,
       "groupId": 316,
-      "admitted": true,
-      "exclusion": null,
+      "admitted": false,
+      "exclusion": "retired-mining-foreman-link",
       "activity": {
         "skills": [
           {
@@ -112831,8 +112832,8 @@
       "productName": "Mining Foreman Link - Mining Laser Field Enhancement II",
       "categoryId": 7,
       "groupId": 316,
-      "admitted": true,
-      "exclusion": null,
+      "admitted": false,
+      "exclusion": "retired-mining-foreman-link",
       "activity": {
         "skills": [
           {
@@ -158344,8 +158345,8 @@
       "productName": "Mining Foreman Link - Harvester Capacitor Efficiency I",
       "categoryId": 7,
       "groupId": 316,
-      "admitted": true,
-      "exclusion": null,
+      "admitted": false,
+      "exclusion": "retired-mining-foreman-link",
       "activity": {
         "skills": [
           {
@@ -158391,8 +158392,8 @@
       "productName": "Mining Foreman Link - Mining Laser Field Enhancement I",
       "categoryId": 7,
       "groupId": 316,
-      "admitted": true,
-      "exclusion": null,
+      "admitted": false,
+      "exclusion": "retired-mining-foreman-link",
       "activity": {
         "skills": [
           {
@@ -158438,8 +158439,8 @@
       "productName": "Mining Foreman Link - Laser Optimization I",
       "categoryId": 7,
       "groupId": 316,
-      "admitted": true,
-      "exclusion": null,
+      "admitted": false,
+      "exclusion": "retired-mining-foreman-link",
       "activity": {
         "skills": [
           {

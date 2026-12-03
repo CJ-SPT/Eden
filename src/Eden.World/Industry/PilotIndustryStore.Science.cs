@@ -6,6 +6,7 @@ using Eden.Data.World.Inventory;
 using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Economy;
+using Eden.Gameplay.Fleets;
 using Eden.Gameplay.Industry;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Market;
@@ -23,9 +24,15 @@ internal sealed partial class PilotIndustryStore
     // Pinned evetypes.TYPE_LIST_LOWER_INVENTION_SKILL_PROBABILITY.
     private const int LowerInventionSkillProbabilityList = 799;
 
-    private static ClientBlueprints BlueprintDefinition(CatalogDbContext catalog, int typeId) =>
-        catalog.Definitions.Find(CatalogData.Client.Blueprints, typeId.ToString(CultureInfo.InvariantCulture))
-        ?? throw new InvalidDataException("The blueprint definition is unavailable.");
+    private static ClientBlueprints BlueprintDefinition(CatalogDbContext catalog, int typeId)
+    {
+        if (RetiredMiningForemanLinks.IsRetired(typeId))
+        {
+            throw new InvalidDataException("Mining Foreman Link blueprints have been retired.");
+        }
+        return catalog.Definitions.Find(CatalogData.Client.Blueprints, typeId.ToString(CultureInfo.InvariantCulture))
+            ?? throw new InvalidDataException("The blueprint definition is unavailable.");
+    }
 
     private IndustryResult InstallScience(long pilotId, IndustryRequest request)
     {

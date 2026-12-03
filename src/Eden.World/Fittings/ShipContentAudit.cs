@@ -7,6 +7,7 @@ using Eden.Gameplay.Defenses;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Drones;
 using Eden.Gameplay.Exploration;
+using Eden.Gameplay.Fleets;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Information;
 using Eden.Gameplay.Inventory;
@@ -18,6 +19,7 @@ using Eden.Gameplay.Sovereignty;
 using Eden.World.Ammunition;
 using Eden.World.Catalog;
 using Eden.World.Characters;
+using Eden.World.Combat.Npcs;
 using Eden.World.Defenses;
 using Eden.World.Drones;
 using Eden.World.Exploration;
@@ -122,15 +124,59 @@ internal static class ShipContentAudit
                 )
             );
         }
+        else if (
+            category == InventoryCategory.Module
+            && RetiredMiningForemanLinks.IsModule(type.Id)
+            && RetiredMiningForemanLinks.Replacement(type.Id) is int replacement
+        )
+        {
+            bool convertsToBurst =
+                type.GroupId == LegacyMiningForemanLinkGroup
+                && FittingCatalog.DefaultEffect(catalog, type.Id) is null
+                && FittingCatalog.Definition(catalog, type.Id) is null
+                && FittingCatalog.Definition(catalog, replacement) is { Rack: ModuleRack.High }
+                && FittingCatalog.DefaultEffect(catalog, replacement) == DogmaEffect.MiningForemanBurst
+                && catalog.Read(CatalogData.Client.Types, (long)replacement)?.TechLevel == source.TechLevel;
+            checks.Add(
+                new(
+                    ContentOperation.Operation,
+                    convertsToBurst,
+                    ShipContentMilestone.FleetServices,
+                    $"The saved-world migration converts this retired link to Mining Foreman Burst type {replacement} of the same tier."
+                )
+            );
+        }
+        else if (category == InventoryCategory.Module && NpcIntegratedWeaponCatalog.IsIntegratedWeapon(type.Id))
+        {
+            if (NpcIntegratedWeaponCatalog.HasOperationalHost(catalog, type.Id) && FittingCatalog.Definition(catalog, type.Id) is null)
+            {
+                checks.Add(
+                    new(
+                        ContentOperation.Operation,
+                        true,
+                        ShipContentMilestone.WeaponMechanics,
+                        "An admitted NPC host fires its catalog turret profile and reports this weapon type in space and combat history."
+                    )
+                );
+            }
+            else
+            {
+                issues.Add(
+                    new(
+                        ContentSupportState.EvidenceBlocked,
+                        ShipContentMilestone.WeaponMechanics,
+                        "An integrated weapon requires a verified NPC firing host and the NPC-only fitting boundary."
+                    )
+                );
+            }
+        }
         else if (roadmap.NonfunctionalTypes.Contains(type.Id))
         {
             issues.Add(
                 new(
                     ContentSupportState.Nonfunctional,
                     ShipContentMilestone.StaticCatalogClosure,
-                    type.GroupId == LegacyMiningForemanLinkGroup
-                        ? "Retired Mining Foreman Link with no activation effect in build 3662168. Its replacement is Mining Foreman Burst."
-                        : "Lux NPC weapon record with no fitting or firing effect in build 3662168."
+                    "This published record has no supported operation in build 3662168."
                 )
             );
         }

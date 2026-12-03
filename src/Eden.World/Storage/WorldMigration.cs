@@ -25,7 +25,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = Eden.World.Propulsion.SpatialNavigationSchema.TacticalRecloneProtectionVersion;
+    internal const int CurrentVersion = RetiredMiningForemanLinkMigration.Version;
 
     public static void Open(
         WorldDbContext world,
@@ -427,6 +427,10 @@ internal static class WorldMigration
         if (version < DevelopmentMarketOrderMigration.Version)
         {
             DevelopmentMarketOrderMigration.RemoveUnusedAsks(world);
+        }
+        if (version < RetiredMiningForemanLinkMigration.Version)
+        {
+            RetiredMiningForemanLinkMigration.Convert(world, catalog, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
         }
         if (version < RetiredNpcTrafficMigration.Version)
         {

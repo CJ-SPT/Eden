@@ -4,6 +4,7 @@ using Eden.Gameplay.Combat;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
+using Eden.Protocol.Combat;
 using Eden.World.Catalog;
 using Eden.World.Combat.Npcs;
 using Eden.World.Runtime;
@@ -65,10 +66,12 @@ public sealed class AbyssalRoomContentTests
     }
 
     [Theory]
-    [InlineData(47847)]
-    [InlineData(48092)]
-    [InlineData(56188)]
-    public void PinnedAbyssalWeaponsAggressAndDamageTheResidentPilot(int typeId)
+    [InlineData(47847, null)]
+    [InlineData(48092, null)]
+    [InlineData(56188, null)]
+    [InlineData(47953, 34580)]
+    [InlineData(47958, 47446)]
+    public void PinnedAbyssalWeaponsAggressAndDamageTheResidentPilot(int typeId, int? integratedWeapon)
     {
         using Fixture f = new();
         AbyssalTests.Prepare(f);
@@ -97,6 +100,14 @@ public sealed class AbyssalRoomContentTests
         Assert.Contains(npcId, combat.Aggressors(ship));
         var shot = Assert.IsType<NpcShot>(combat.Fire(f.PilotId, ship, npcId, SpacePosition.Zero, f.Clock.Now, 0.5, 1));
         Assert.True(shot.Applied > 0);
+        if (integratedWeapon is int weapon)
+        {
+            Assert.Equal(weapon, shot.Weapon.TurretTypeId);
+            Assert.Equal(5_000, shot.Weapon.Duration);
+            var message = CombatMessages.Incoming(shot).ToBlue();
+            Assert.Equal(weapon, message["weapon"]);
+            Assert.Equal(npcId, message["attackerID"]);
+        }
         if (typeId == 48092)
         {
             f.Clock.AdvanceWallTime(TimeSpan.FromMilliseconds(shot.Weapon.Duration));

@@ -74,16 +74,33 @@ the possible output ranges and expected tax. A successful refine samples once pe
 remaining ore and charge together. The source uses the existing scanning and ore extraction loop.
 [CCP Catalyst resource and refining notes](https://www.eveonline.com/news/view/catalyst-expansion-notes)
 
-The refreshed Tech II model closes **1,100 of 1,188** published product paths. This is modeled reachability across
-supported acquisition paths. The remaining product rows record their specific unresolved source IDs, including seasonal
+The refreshed Tech II model closes **1,100 of 1,185** published product paths across supported acquisition routes.
+The other 85 product rows record their specific unresolved source IDs, including seasonal
 and retired rewards and inputs governed by the Agents and missions, Pochven, and live-event categories. World versions
 271 and 272 add corporation job attribution, reconcile production prices for existing economy worlds, and persist Upwell
-industry profile rates. The manufacturing export now accounts for the four unpublished Civilian Shuttle recipes already
-admitted by the Producer career workflow, giving **4,053** admitted recipes including **4,049** with published source and
-output types. [Tech II source audit](../tech-two-supply-audit.json) · [Manufacturing admission audit](../production-catalog.json)
+industry profile rates. The manufacturing export admits **4,047** recipes, including **4,043** with published source and
+output types and four unpublished Civilian Shuttle recipes used by the Producer career workflow.
+[Tech II source audit](../tech-two-supply-audit.json) · [Manufacturing admission audit](../production-catalog.json)
 
 The feature audit records the focused filters, fixture reproduction and live-acceptance scope.
 [Industry and reprocessing validation](../feature-audit-3662168.md#industry-and-reprocessing-update-december-2-2026)
+
+### Retired Mining Foreman production
+
+Ascension replaced the three Mining Foreman Links in each tech tier with the matching Mining Foreman Burst. CCP applied the
+same conversion to their blueprints and installed jobs. The pinned catalog still carries six published legacy manufacturing
+definitions and three Tech I invention activities that output the corresponding Tech II blueprints. The manufacturing index
+excludes each legacy blueprint and product, and science rejects a legacy blueprint as either a job input or an invention
+output. Both Mining Foreman Burst recipes remain admitted. The audit retains the six excluded definitions with the retirement
+reason. [CCP Ascension patch notes](https://www.eveonline.com/es/news/view/patch-notes-for-eve-online-ascension) ·
+[Manufacturing admission audit](../production-catalog.json)
+
+The twelve retired types have no positive market group. The regional market requires one when accepting any personal or
+corporation order, including immediate transactions and orders submitted directly through the native calls.
+No retired type appears in `client/npccorporations` corporation trades or `loyalty-offers.json`. The
+`client/typematerials` and `sde/typeMaterials` tables contain no retired refining outputs.
+Hosted loot pools and the captured `client/seasonalcampaignsloginrewards` likewise contain no retired items. Developer
+item grants and world-moderator fitting tools can grant these items through their privileged routes.
 
 ## Facility tax reads
 

@@ -54,6 +54,7 @@ internal sealed partial class CombatAnomalyStore
             }
             return;
         }
+        WithdrawDrifterDreadnought(world, site, npc, now);
         var alive = world
             .Set<WorldNpc>()
             .Where(n => n.EncounterId == site.Id && n.Id != npc.Id && n.DestroyedAt == null && n.RetiredAt == null)
