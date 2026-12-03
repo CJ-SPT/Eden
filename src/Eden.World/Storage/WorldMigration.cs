@@ -25,7 +25,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = 298;
+    internal const int CurrentVersion = 302;
 
     public static void Open(
         WorldDbContext world,
@@ -355,6 +355,10 @@ internal static class WorldMigration
         Eden.World.Alliances.AllianceSocialSchema.Upgrade(world);
         Eden.World.Sovereignty.SovereigntySchema.Upgrade(world);
         SovereigntyOwnershipHistorySchema.Upgrade(world);
+        if (version < Eden.World.Structures.StarbaseTowerSchema.FuelVersion)
+        {
+            Eden.World.Structures.StarbaseTowerSchema.BackfillFuelAuthorityHistory(world);
+        }
         Eden.World.Sovereignty.SovereigntySchema.UpgradeCapture(world, version);
         Eden.World.Sovereignty.SovereigntySchema.UpgradeHubSelfDestruct(world);
         Eden.World.Sovereignty.SovereigntyWarfareSchema.Upgrade(world);
@@ -384,6 +388,7 @@ internal static class WorldMigration
         Eden.World.Chat.ChatModerationSchema.Upgrade(world);
         MissionDialogStyleSchema.Upgrade(world);
         Eden.World.Chat.PlayerAbuseReportSchema.Upgrade(world);
+        AccountFeedbackSchema.Upgrade(world);
         Eden.World.Support.PetitionSchema.Upgrade(world);
         Eden.World.Redemption.SeasonalLoginSchema.Upgrade(world);
         Eden.World.Redemption.QaRedeemTokenSchema.Upgrade(world);

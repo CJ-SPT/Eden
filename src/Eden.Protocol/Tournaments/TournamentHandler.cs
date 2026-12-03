@@ -26,11 +26,15 @@ internal sealed class TournamentHandler(IHostedTournaments tournaments, Tourname
         }
         try
         {
+            if (service == "tourneyMgr" && method is ("BanShip" or "ExecuteMemberChange"))
+            {
+                RequirePositional(keywords);
+                return Respond(context, method, args);
+            }
             if (!CanReferee(context) && (service, method) != ("tourneyMgr", "QueryShipList"))
             {
                 throw new InvalidDataException("Tournament referee access is required.");
             }
-            RequirePositional(keywords);
             if (service != "tourneyMgr")
             {
                 if (
@@ -40,8 +44,9 @@ internal sealed class TournamentHandler(IHostedTournaments tournaments, Tourname
                 {
                     throw new InvalidDataException("Bind the match to a published arena.");
                 }
-                return Bound(context, system, method, args);
+                return Bound(context, system, method, args, keywords);
             }
+            RequirePositional(keywords);
             return (method, args) switch
             {
                 ("GetTourneySetup", []) => new TournamentSetupReply(tournaments.Directory()),
@@ -51,11 +56,8 @@ internal sealed class TournamentHandler(IHostedTournaments tournaments, Tourname
                 ("GetAllCurrentSeriesMatchDetails", [long tournament]) when ValidId(tournament) => new TournamentSeriesCounts(
                     tournaments.Series((int)tournament)
                 ),
-                ("QueryTournamentDetails", [long tournament]) when ValidId(tournament) => new TournamentRulesReply(
-                    Rules((int)tournament),
-                    true
-                ),
-                ("QueryShipList", [long tournament]) when ValidId(tournament) => new TournamentRulesReply(Rules((int)tournament), false),
+                ("QueryTournamentDetails", [long tournament]) when ValidId(tournament) => Rules((int)tournament, true),
+                ("QueryShipList", [long tournament]) when ValidId(tournament) => Rules((int)tournament, false),
                 ("MachoResolveObject", [long system]) when ValidId(system) && tournaments.CanBind((int)system) => PilotLogin.NodeId,
                 ("MachoBindObject", [long system, var first]) when ValidId(system) && tournaments.CanBind((int)system) => Bind(
                     context,
@@ -89,11 +91,12 @@ internal sealed class TournamentHandler(IHostedTournaments tournaments, Tourname
         {
             null => PilotCallResult.None,
             object?[] and [var method, object?[] args, null] => Bound(context, system, BlueRead.Text(method), args),
-            object?[] and [var method, object?[] args, Dictionary<string, object?> keywords] when ValidTransportKeywords(keywords) => Bound(
+            object?[] and [var method, object?[] args, Dictionary<string, object?> keywords] => Bound(
                 context,
                 system,
                 BlueRead.Text(method),
-                args
+                args,
+                keywords
             ),
             _ => throw new InvalidDataException("Provide a valid first tournament call."),
         };
@@ -102,8 +105,18 @@ internal sealed class TournamentHandler(IHostedTournaments tournaments, Tourname
             : reply;
     }
 
-    private PilotCallResult Bound(PilotCallContext context, int system, string method, object?[] args)
+    private PilotCallResult Bound(
+        PilotCallContext context,
+        int system,
+        string method,
+        object?[] args,
+        Dictionary<string, object?>? keywords = null
+    )
     {
+        if (method != "StartAutobanning")
+        {
+            RequirePositional(keywords);
+        }
         if (method is "TeleportToArena" or "TeleportToStation" or "TeleportRefHome")
         {
             return RefereeTravel(context, system, method, args);
@@ -114,6 +127,13 @@ internal sealed class TournamentHandler(IHostedTournaments tournaments, Tourname
         }
         return (method, args) switch
         {
+            ("StartAutobanning", [long match, long tournament]) when match > 0 && ValidId(tournament) => StartBans(
+                context,
+                system,
+                match,
+                (int)tournament,
+                keywords
+            ),
             ("CreateMatch", [long id, long series, long points, long seconds, long overtime, null])
                 when ValidId(id) && ValidSeries(series) && ValidId(points) && ValidId(seconds) && ValidSeries(overtime) => Create(
                 context,
@@ -209,11 +229,22 @@ internal sealed class TournamentHandler(IHostedTournaments tournaments, Tourname
                 id,
                 method == "AddPlayer"
             ),
+            ("OverrideMoveRestrict", [_, bool enabled]) => new TournamentAction.Restrict(TournamentRestrictions.Movement, enabled),
+            ("OverrideWarpRestrict", [_, bool enabled]) => new TournamentAction.Restrict(TournamentRestrictions.Warp, enabled),
+            ("OverrideLockRestrict", [_, bool enabled]) => new TournamentAction.Restrict(TournamentRestrictions.Lock, enabled),
+            ("OverrideDroneRestrict", [_, bool enabled]) => new TournamentAction.Restrict(TournamentRestrictions.Drones, enabled),
+            ("OverrideFleetBossID", [_, var side, long pilot]) when pilot > 0 => new TournamentAction.NominateCaptain(
+                Side(side),
+                pilot,
+                context.Pilot.PilotId
+            ),
+            ("OverrideError", [_, long pilot, var error]) when pilot > 0 => new TournamentAction.OverrideError(pilot, BlueRead.Text(error)),
             ("FinalizeBans", [_]) => new TournamentAction.Transition(TournamentPhase.Pregame),
             ("CompletePregameChecks", [_]) => new TournamentAction.Transition(TournamentPhase.Warpin, TournamentPhase.Pregame),
             ("AbortCountdown", [_]) => new TournamentAction.Transition(TournamentPhase.Warpin, TournamentPhase.Countdown),
             ("StartCountdown", [_]) => new TournamentAction.Transition(TournamentPhase.Countdown),
             ("MatchCompleted", [_]) => new TournamentAction.Transition(TournamentPhase.Complete),
+            ("CleanupGrid", [_]) => new TournamentAction.CleanupGrid(),
             ("ResetMatch", [_]) => new TournamentAction.Transition(TournamentPhase.Closed),
             _ => (TournamentAction?)null,
         };
@@ -244,11 +275,67 @@ internal sealed class TournamentHandler(IHostedTournaments tournaments, Tourname
         return PilotCallResult.None;
     }
 
+    private PilotCallResult StartBans(
+        PilotCallContext context,
+        int system,
+        long match,
+        int tournament,
+        Dictionary<string, object?>? keywords
+    )
+    {
+        if (
+            keywords is null
+            || keywords.Count != (keywords.ContainsKey("machoVersion") ? 4 : 3)
+            || keywords.GetValueOrDefault("redCharID") is not long red
+            || red <= 0
+            || keywords.GetValueOrDefault("blueCharID") is not long blue
+            || blue <= 0
+            || keywords.GetValueOrDefault("totalNumBans") is not long quantity
+            || quantity is < 1 or > 12
+        )
+        {
+            throw new InvalidDataException("Choose a pilot from each team and the number of hulls they can ban.");
+        }
+        monitor.Publish(context, tournaments.Update(system, match, new TournamentAction.RequestBans(tournament, red, blue, (int)quantity)));
+        return PilotCallResult.None;
+    }
+
+    private PilotCallResult Respond(PilotCallContext context, string method, object?[] args)
+    {
+        long pilot = context.Pilot.PilotId;
+        switch (method, args)
+        {
+            case ("BanShip", [long offer, List<object?> ships]) when offer > 0 && ships.Count <= 12:
+                tournaments.SubmitBans(
+                    pilot,
+                    offer,
+                    ships
+                        .Select(ship =>
+                            ship is long type && ValidId(type)
+                                ? (int)type
+                                : throw new InvalidDataException("Choose valid tournament ship type IDs.")
+                        )
+                        .ToArray()
+                );
+                break;
+            case ("ExecuteMemberChange", []) when monitor.CaptainOffer is long invitation:
+                tournaments.AcceptCaptain(pilot, invitation);
+                break;
+            default:
+                throw new InvalidDataException("Choose a pending tournament request and valid response.");
+        }
+        return PilotCallResult.None;
+    }
+
     private TournamentMatch Match(int system, long match) =>
         tournaments.Read(system, match) ?? throw new InvalidDataException("Choose a match in the bound arena.");
 
-    private TournamentSettings Rules(int tournament) =>
-        tournaments.Rules(tournament) ?? throw new InvalidDataException("Choose a hosted tournament.");
+    private TournamentRulesReply Rules(int tournament, bool full) =>
+        new(
+            tournaments.Rules(tournament) ?? throw new InvalidDataException("Choose a hosted tournament."),
+            tournaments.Hulls(tournament),
+            full
+        );
 
     private static void RequirePositional(Dictionary<string, object?>? keywords)
     {
@@ -283,8 +370,11 @@ internal sealed class TournamentHandler(IHostedTournaments tournaments, Tourname
 internal sealed class TournamentMonitor(IHostedTournaments tournaments, TimeProvider clock)
 {
     private (int System, long Match, long Revision)? _watch;
+    private long _pilotId;
+    private long _deliveredOfferId;
     private long _next;
-    internal bool Observing => _watch.HasValue;
+    internal bool Observing => _watch.HasValue || WaitingOffer() is not null;
+    internal long? CaptainOffer { get; private set; }
 
     internal bool Observes(long match) => _watch?.Match == match;
 
@@ -296,7 +386,15 @@ internal sealed class TournamentMonitor(IHostedTournaments tournaments, TimeProv
         }
     }
 
-    internal void Reset() => _watch = null;
+    internal void Enter(PilotCallContext context) => _pilotId = context.Pilot.PilotId;
+
+    internal void Reset()
+    {
+        _watch = null;
+        _pilotId = 0;
+        _deliveredOfferId = 0;
+        CaptainOffer = null;
+    }
 
     internal void Publish(PilotCallContext context, TournamentMatch match)
     {
@@ -306,13 +404,31 @@ internal sealed class TournamentMonitor(IHostedTournaments tournaments, TimeProv
 
     internal void Advance(PilotCallContext context)
     {
-        if (_watch is not { } watch || !context.Selected)
+        if (!context.Selected)
+        {
+            return;
+        }
+        if (WaitingOffer() is { } offer)
+        {
+            _deliveredOfferId = offer.Identity.Id;
+            switch (offer)
+            {
+                case TournamentOffer.Captain captain:
+                    CaptainOffer = captain.Identity.Id;
+                    context.Notifications.Add(new TournamentCaptainRequested(captain.RefereeId));
+                    break;
+                case TournamentOffer.Bans bans:
+                    context.Notifications.Add(new TournamentBanRequested(bans));
+                    break;
+            }
+        }
+        if (_watch is not { } watch)
         {
             return;
         }
         if (context.Pilot.SystemId != watch.System)
         {
-            Reset();
+            _watch = null;
             return;
         }
         long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
@@ -326,4 +442,12 @@ internal sealed class TournamentMonitor(IHostedTournaments tournaments, TimeProv
             Publish(context, match);
         }
     }
+
+    private TournamentOffer? WaitingOffer() =>
+        _pilotId != 0
+        && tournaments.PendingOffer(_pilotId) is { } offer
+        && offer.Identity.Id != _deliveredOfferId
+        && (offer is not TournamentOffer.Captain || CaptainOffer is null)
+            ? offer
+            : null;
 }

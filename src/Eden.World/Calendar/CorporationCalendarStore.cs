@@ -103,13 +103,13 @@ internal sealed class CorporationCalendarStore(WorldDatabase database, TimeProvi
         return id;
     }
 
-    internal static long Create(EconomyTransaction world, long pilotId, int corporationId, CalendarEventDraft draft, long now)
+    internal static long Create(WorldAction world, long pilotId, int corporationId, CalendarEventDraft draft, long now, bool accept = true)
     {
         var value = CalendarRules.Check(draft, now);
         long id = world.Next("WorldCalendarEvent");
         CalendarEvent entry = new(id, corporationId, value.Time, value.DurationMinutes, value.Title, value.Important, false, now);
         var saved = new SavedCorporationCalendarEvent { Id = id, CorporationId = corporationId };
-        saved.Write(new(entry, pilotId, value.Description, [new(pilotId, CalendarResponse.Accepted)]));
+        saved.Write(new(entry, pilotId, value.Description, accept ? [new(pilotId, CalendarResponse.Accepted)] : []));
         world.Add(saved);
         Notify(world, corporationId, CalendarChangeKind.Created, entry, entry.Time);
         return id;

@@ -2,6 +2,9 @@ namespace Eden.Gameplay.Planetary;
 
 public static class PlanetaryResources
 {
+    private const long MaximumSimulationDuration = 28 * TimeSpan.TicksPerDay;
+    private const int MaximumSimulatedBaseQuantity = 1_000_000;
+
     // inventorycommon.const planet type IDs and raw commodities. The eight ordinary
     // planet distributions are also documented by UniWiki's Planetary Commodities.
     public const int Temperate = 11;
@@ -107,6 +110,17 @@ public static class PlanetaryResources
         int bands,
         long now = 0,
         IReadOnlyList<PlanetaryExtraction>? extractions = null
+    ) => Coefficients(planet, typeId, bands, now, extractions, null);
+
+    private readonly record struct DepletionPatch(double Latitude, double Longitude, double Radius, double Pressure);
+
+    private static float[] Coefficients(
+        PlanetaryPlanet planet,
+        int typeId,
+        int bands,
+        long now,
+        IReadOnlyList<PlanetaryExtraction>? extractions,
+        IReadOnlyList<DepletionPatch>? patches
     )
     {
         if (bands is < 1 or > MaximumBands)
@@ -139,32 +153,20 @@ public static class PlanetaryResources
             {
                 continue;
             }
-            long elapsed = Math.Max(0, Math.Min(now, extraction.EndsAt) - extraction.InstalledAt);
-            long extractedTicks = elapsed / extraction.CycleTicks * extraction.CycleTicks;
-            double fraction = (double)extractedTicks / extraction.DurationTicks;
-            double hours = (double)extraction.DurationTicks / TimeSpan.TicksPerHour;
-            double regrowth = Math.Pow(0.5, (double)Math.Max(0, now - extraction.EndsAt) / RecoveryHalfLife);
-            double pressure = richness * fraction * regrowth * (0.11 + 0.08 * (1 - Math.Exp(-hours / 8)));
+            double pressure = Pressure(richness, extraction, now);
             if (pressure == 0)
             {
                 continue;
             }
-            int power = checked(
-                (int)
-                    Math.Round(
-                        130
-                            - 90
-                                * (
-                                    Math.Clamp(extraction.HeadRadius, PlanetaryRules.MinimumHeadRadius, PlanetaryRules.MaximumHeadRadius)
-                                    - PlanetaryRules.MinimumHeadRadius
-                                )
-                                / (PlanetaryRules.MaximumHeadRadius - PlanetaryRules.MinimumHeadRadius)
-                    )
-            );
+            int power = DepletionPower(extraction.HeadRadius);
             foreach (var head in extraction.Heads)
             {
                 AddPatch(values, bands, head.Latitude, head.Longitude, power, -pressure);
             }
+        }
+        foreach (var patch in patches ?? [])
+        {
+            AddPatch(values, bands, patch.Latitude, patch.Longitude, DepletionPower(patch.Radius), -patch.Pressure);
         }
         var coefficients = new float[values.Length];
         for (int i = 0; i < values.Length; i++)
@@ -172,6 +174,99 @@ public static class PlanetaryResources
             coefficients[i] = (float)values[i];
         }
         return coefficients;
+    }
+
+    public static IReadOnlyList<PlanetaryDepletionSample> SimulateDepletion(
+        PlanetaryPlanet planet,
+        int typeId,
+        long start,
+        long duration,
+        IReadOnlyList<PlanetaryExtraction> existing,
+        IReadOnlyList<PlanetaryDepletionPoint> points
+    )
+    {
+        if (
+            !Types(planet.TypeId).Contains(typeId)
+            || duration is < TimeSpan.TicksPerDay or > MaximumSimulationDuration
+            || points.Count is < 1 or > PlanetaryRules.MaximumHeads
+        )
+        {
+            throw new InvalidDataException("Choose a local resource, one to ten points and a forecast of one to twenty-eight days.");
+        }
+        long end = checked(start + duration);
+        var current = Coefficients(planet, typeId, MaximumBands, start, existing);
+        var baseline = Coefficients(planet, typeId, MaximumBands, end, existing);
+        double richness = Quality(planet);
+        var patches = points.Select(point => SimulatedPatch(point, typeId, start, end, richness, current)).ToArray();
+        var projected = Coefficients(planet, typeId, MaximumBands, end, existing, patches);
+        return points
+            .Select(point => new PlanetaryDepletionSample(
+                RawDensity(baseline, point.Latitude, point.Longitude),
+                RawDensity(projected, point.Latitude, point.Longitude)
+            ))
+            .ToArray();
+    }
+
+    private static DepletionPatch SimulatedPatch(
+        PlanetaryDepletionPoint point,
+        int typeId,
+        long start,
+        long end,
+        double richness,
+        float[] current
+    )
+    {
+        PlanetaryRules.Coordinates(point.Latitude, point.Longitude);
+        long programDuration = (long)point.DurationMinutes * TimeSpan.TicksPerMinute;
+        if (
+            point.BaseQuantity is < 0 or > MaximumSimulatedBaseQuantity
+            || programDuration is < 15 * TimeSpan.TicksPerMinute or > MaximumSimulationDuration
+            || !double.IsFinite(point.HeadRadius)
+            || point.HeadRadius is < PlanetaryRules.MinimumHeadRadius or > PlanetaryRules.MaximumHeadRadius
+        )
+        {
+            throw new InvalidDataException("Choose a valid base amount, extraction duration and head radius for each point.");
+        }
+        double cycleHours = PlanetaryRules.ExtractionCycleHours(programDuration / (double)TimeSpan.TicksPerHour);
+        long cycleTicks = checked((long)(cycleHours * TimeSpan.TicksPerHour));
+        // Relative to the ordinary yield of this head at the beginning of the forecast.
+        double estimated = PlanetaryRules.BaseExtractionQuantity(Density(current, point.Latitude, point.Longitude), point.HeadRadius);
+        double amountScale = point.BaseQuantity / Math.Max(estimated, 1);
+        var sample = new PlanetaryExtraction(0, typeId, start, start, programDuration, cycleTicks, point.HeadRadius, []);
+        double pressure = 0;
+        for (long installed = start; installed < end; installed += programDuration)
+        {
+            var repeat = sample with { InstalledAt = installed, EndsAt = checked(installed + programDuration) };
+            if (Recovering(repeat, end))
+            {
+                pressure += Pressure(richness, repeat, end);
+            }
+        }
+        return new(point.Latitude, point.Longitude, point.HeadRadius, pressure * amountScale);
+    }
+
+    private static double Pressure(double richness, PlanetaryExtraction extraction, long now)
+    {
+        long elapsed = Math.Max(0, Math.Min(now, extraction.EndsAt) - extraction.InstalledAt);
+        long extractedTicks = elapsed / extraction.CycleTicks * extraction.CycleTicks;
+        double fraction = (double)extractedTicks / extraction.DurationTicks;
+        double hours = (double)extraction.DurationTicks / TimeSpan.TicksPerHour;
+        double regrowth = Math.Pow(0.5, (double)Math.Max(0, now - extraction.EndsAt) / RecoveryHalfLife);
+        return richness * fraction * regrowth * (0.11 + 0.08 * (1 - Math.Exp(-hours / 8)));
+    }
+
+    private static int DepletionPower(double headRadius)
+    {
+        double radius = Math.Clamp(headRadius, PlanetaryRules.MinimumHeadRadius, PlanetaryRules.MaximumHeadRadius);
+        return checked(
+            (int)
+                Math.Round(
+                    130
+                        - 90
+                            * (radius - PlanetaryRules.MinimumHeadRadius)
+                            / (PlanetaryRules.MaximumHeadRadius - PlanetaryRules.MinimumHeadRadius)
+                )
+        );
     }
 
     public static bool Recovering(PlanetaryExtraction extraction, long now) =>

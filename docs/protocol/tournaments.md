@@ -66,8 +66,31 @@ active match. The configured match plus overtime duration also completes the mat
 a native `ProcessTournamentMatchUpdate` dictionary when the revision changes. The camera uses the recorded entrants
 once play starts, including after checkpoint reopen.
 
-The hosted flow uses ordinary in-system movement and combat. Automatic scoring, fleet-boss invitations, captain
-autobans, scene cleanup and tournament-specific flight controls are outside this implementation.
+## Referee controls and participant prompts
+
+In warp-in and countdown, a referee can prevent the two match rosters in that system from moving, warping, locking
+targets or launching drones. Throttle restrictions stop an active sublight course on its next flight update. A warp
+restriction cancels alignment to warp and blocks new warp orders. Ships already in warp finish their current flight.
+The lock restriction cancels outgoing pending and completed locks and prevents new acquisition. Drones already in
+space can be recovered. The four flags appear in the native referee update and clear when the countdown succeeds,
+the match closes, or the process restarts. Referees outside either roster and other pilots in the system are unaffected.
+
+A referee can invite one eligible pilot from each team corporation to submit bans during the ban phase. The client
+gets `OnTournamentPerformBan` with its prompt ID, allowance, current bans by side, deadline, node and tournament.
+Each pilot can submit catalog-backed bans or pass before the 60-second deadline. The owner checks the current ban
+allowance when accepting a response and commits the entire selection at once. The referee can finalize the bans and
+close outstanding prompts. Submitted bans persist across checkpoints.
+
+In pregame, a referee can nominate a qualified member of an unlocked team's corporation through `OverrideFleetBossID`.
+The nominee sees `OnChangeFleetBoss` with the nominating referee and must accept using that same selected session.
+The native response has no prompt ID, so a session receives at most one captain prompt. An unaccepted or declined
+nomination expires in 60 seconds. On acceptance, the match records the new captain and rebuilds the roster from their
+actual fleet, subject to corporation, account and roster limits. Outstanding prompts end when the process restarts.
+
+With `allowBannedFlagships` enabled in the hosted tournament rules, a referee can approve one banned-hull exception
+per team. The exception applies to the recorded pilot and individual hull. The hull retains its catalog point value
+and must pass all other roster, location and eligibility checks. The exception and accepted captain are saved with the
+match. Automatic scoring and the Fancy UI fleet telemetry are outside the hosted implementation.
 
 ## Arena travel and restoration
 
@@ -92,19 +115,28 @@ committed receipt survives checkpoint reopen and can restore a qualifying ship a
 Team returns are available in pregame and warp-in, or after a match closes or completes. Return outstanding team
 journeys before resetting the match or opening another match in that arena.
 
+After a completed match, `CleanupGrid` clears empty wrecks of the recorded entrants that the opposing team destroyed
+within the arena radius and combat interval. It preserves the losses, eligible wrecks still holding loot or a stored
+ship, and wrecks outside that match or grid.
+
 | Native call | Result |
 | --- | --- |
 | `GetTourneySetup()` | Tuple containing tournament names by ID, arena anchor lists by system and the active systems. |
 | `GetPotentialMatches(tournamentID)`, `GetAllCurrentSeriesMatchDetails(tournamentID)` | Pending series by ID with team names and any assigned arena, plus the first and only match number for each series. |
-| `QueryTournamentDetails(tournamentID)`, `QueryShipList(tournamentID)` | Host rules and permitted hull types, or the hull list alone. |
+| `QueryTournamentDetails(tournamentID)`, `QueryShipList(tournamentID)` | Host rules and permitted hull options, or the options alone. Each option is a tuple with its catalog name and type ID. |
 | `MachoResolveObject(systemID)`, `MachoBindObject(systemID, firstCall)` | Node ID and a connection-scoped arena reference with an optional nested reply. |
 | `CreateMatch`, `BanShipType`, `UnBanShipType`, `FinalizeBans` | Attach or open a scheduled match, revise its manual bans, and proceed to roster review. Creation returns match ID, beacon IDs and captain IDs. Adding a ban returns that side's current ban list. |
+| `StartAutobanning(matchID, tournamentID, redCharID=…, blueCharID=…, totalNumBans=…)`, `BanShip(banID, shipTypeIDs)` | Request bounded bans through the arena binding, and submit the recipient's complete selection through the direct service. |
 | `UpdateFleetDetails`, `LockMemberList`, `UnlockMemberList`, `AddPlayer`, `RemovePlayer` | Refresh the roster and control its confirmed membership. Successful operations return Python `None` and publish a match update. |
+| `OverrideFleetBossID(matchID, side, pilotID)`, `ExecuteMemberChange()` | Invite a corporation member through the arena binding. The selected nominee's direct acknowledgement changes the roster. |
+| `OverrideError(matchID, pilotID, error)` | Approve the host-enabled flagship exception for a hull whose only outstanding error is the match ban. |
+| `OverrideMoveRestrict`, `OverrideWarpRestrict`, `OverrideLockRestrict`, `OverrideDroneRestrict` | Accept a match ID and a Python boolean. `True` restricts that action. The native match update publishes the four named flags. |
 | `CompletePregameChecks`, `StartCountdown`, `AbortCountdown`, `MatchCompleted`, `ResetMatch` | Advance, abort, finish or cancel valid phases. The abort call returns whether it stopped the countdown. |
 | `GetActiveMatchForCamera`, `GetMatchSystem`, `GetTeamMembers` | Active match identity, bound system, and two native team lists with pilot, hull, ship and point values. |
 | `IsOtherMatchInProgress`, `RemoveSelfFromReferees` | Check for an active match other than the referee's watched match, and stop the current connection's match updates. |
 | `TeleportPlayers(matchID, side, beaconIndex)`, `ReturnTeamPlayers(matchID, side)`, `ReturnAllPlayers(matchID)` | Stage one locked team, return the named team, or restore all recorded team departures after the match. Successful requests return Python `None`. |
 | `TeleportToArena()`, `TeleportToStation()`, `TeleportRefHome(matchID)` | Move the referee from an approved staging station and restore their own recorded station. The postgame call requires a finished or closed match. |
+| `CleanupGrid(matchID)` | Remove eligible empty match wrecks after completion and return Python `None`. |
 
 ## Source evidence
 
@@ -121,9 +153,18 @@ and no client-supplied destination coordinates. `form_tournament.pyj` consumes t
 `tournamentmanagement/const.pyj` defines the phase numbers and `carbon/common/script/sys/serviceConst.pyj` supplies
 the referee role bit.
 
+Pinned `tournamentRefereeTools.pyj` passes restriction booleans and reads `moveRestrict`, `warpRestrict`,
+`lockRestrict` and `droneRestrict` in match updates. It also shows the autoban keyword names, captain nomination,
+flagship error and postgame cleanup arguments. `tourneyUISvc.pyj` and `tourneyBanUI.pyj` show both notifications and
+the node-addressed direct acknowledgement calls. Both ban selectors consume named `(label, typeID)` options from
+the hull directory. `ServiceCallGPCS.pyj` connects a direct service to the supplied node.
+`form_tournament.pyj` reads six live fleet statistics for each side in `GetFancyDetails`, plus timing and ban lists.
+
 Local EVE.js `261130.2` `server/src/services/tournament/tourneyMgrService.js` SHA-256
 `7c304a4abea688fa7fb1a1496251444f076b6c268bc6b6caa18e02236987476a` independently shows the directory and rules
 payload shapes. Eden's configured points, roster checks, phase transitions and persistence are host functionality.
+The donor's autoban and membership acknowledgement methods have no active match state. Eden verifies their effects
+against its own resident rules and the pinned client arguments.
 
 ## Validation
 
@@ -140,6 +181,21 @@ passed in 22.53 seconds alongside the original lifecycle test (66.88-second buil
 checks all six travel requests, the staging and referee boundaries, replay, group-return rollback under a weapons
 timer, preserving PvP timer expiry and wallet balances, and returning the same ships to their recorded stations after
 checkpoint reopen. Nine focused neighbor cases passed for ordinary translocation, station undock and character logoff.
+
+The referee rules and prompt changes passed six exact method filters in a clean baseline with the tournament changes
+applied, with a 40.75-second build and 20.82-second test invocation. The lifecycle test ran in 15.11 seconds and also
+checks the four restriction flags, denied flight and combat operations, cancellation of an outgoing lock while an
+unrelated incoming lock remains, release at the countdown deadline, and cleanup that preserves loot and loss records.
+`FullyQualifiedName=Eden.Protocol.Tests.Tournaments.HostedTournamentTests.NativeOffersAuthorizeRecipientsEnforceExactExpiryAndPersistCaptainAndFlagship`
+passed in 1.93 seconds. It covers the native prompt arguments, cross-pilot and replay rejection, the last accepted
+pre-deadline ban, rejection at the deadline, captain consent and checkpoint recovery of the captain, bans and hull
+exception. The other four exact filters selected the arena travel test above and the following cases.
+
+- `AutoNavigationTests.AlignToDistantGatePublishesHeadingToObserversCanStopAndThenWarp`
+- `TargetingTests.LockUsesScanTimeAndNotifiesBothPilotsUntilUnlocked`
+- `CombatDroneTests.PartialLaunchConservesStackAndFiveDroneLimitAcrossRepeatedRequests`
+
+All nine catalog setup checks and `Format.ps1 -Check` passed in the tournament validation checkout.
 
 **Live acceptance.** Not performed; agent client testing is disabled.
 

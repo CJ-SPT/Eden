@@ -2,6 +2,7 @@ using Eden.Gameplay.Combat;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Targeting;
+using Eden.Gameplay.Tournaments;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
@@ -103,6 +104,13 @@ internal sealed class TargetingHandler(
             }
             shared.RemoveShip(_shipId);
         }
+        else if (context.Flight.TournamentRestricts(TournamentRestrictions.Lock))
+        {
+            foreach (long target in _pending.Keys.Concat(_locked).ToArray())
+            {
+                Remove(context, target);
+            }
+        }
         else if (_pending.Count + _locked.Count > 0)
         {
             double range = fitting.ShipAttributes(context.Pilot.PilotId).GetValueOrDefault(DogmaAttributeId.MaxTargetRange);
@@ -202,6 +210,10 @@ internal sealed class TargetingHandler(
 
     private PilotCallResult Add(PilotCallContext context, long id, bool silent = false)
     {
+        if (context.Flight.TournamentRestricts(TournamentRestrictions.Lock))
+        {
+            return new PilotCallResult.Failure("The tournament referee has restricted target locks.");
+        }
         if (context.Flight.CanTarget && !context.Flight.CanAcquireTargets)
         {
             return new PilotCallResult.Failure("Wait for targeting systems to finish cloak recalibration.");

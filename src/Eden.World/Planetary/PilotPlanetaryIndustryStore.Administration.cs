@@ -41,6 +41,19 @@ internal sealed partial class PilotPlanetaryIndustryStore
             .ToDictionary(type => type, type => PlanetaryResources.LocalDistribution(planet, type, latitude, longitude, now, samples));
     }
 
+    public IReadOnlyList<PlanetaryDepletionSample> SimulateDepletion(
+        int planetId,
+        int typeId,
+        long duration,
+        IReadOnlyList<PlanetaryDepletionPoint> points
+    )
+    {
+        using CatalogDbContext catalog = new(database.CatalogPath);
+        var planet = PlanetaryCatalogReader.Planet(catalog, planetId);
+        var (now, samples) = AdministrationWorld.Economy.Inspect(world => (Now, ResourceExtractions(world, planetId)));
+        return PlanetaryResources.SimulateDepletion(planet, typeId, now, duration, samples, points);
+    }
+
     public void ForceInstallProgram(long pilotId, int planetId, long pinId, PlanetaryProgramDesign design)
     {
         var live = AdministrationWorld;

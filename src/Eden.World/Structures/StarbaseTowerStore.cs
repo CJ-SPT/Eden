@@ -2,6 +2,7 @@ using Eden.Data.World.Characters;
 using Eden.Data.World.Corporations;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Structures;
+using Eden.Gameplay.Alliances;
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Corporations;
@@ -10,6 +11,7 @@ using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Sovereignty;
 using Eden.Gameplay.Structures;
 using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
@@ -26,8 +28,14 @@ using Eden.World.Storage;
 
 namespace Eden.World.Structures;
 
-[Injectable]
-internal sealed class StarbaseTowerStore(WorldDatabase database, TimeProvider clock, StarbaseOptions options) : IStarbaseTowers
+[Injectable(InjectionType.Singleton)]
+internal sealed partial class StarbaseTowerStore(
+    WorldDatabase database,
+    TimeProvider clock,
+    StarbaseOptions options,
+    IAllianceMembership alliances,
+    IPilotEntosis entosis
+) : IStarbaseTowers
 {
     // Build 3662168 dogma/const.pyj and the installed tower dogma effects.
     private const DogmaEffect AnchorDrop = (DogmaEffect)1022;
@@ -60,7 +68,7 @@ internal sealed class StarbaseTowerStore(WorldDatabase database, TimeProvider cl
                     long now = Now;
                     return world
                         .Filter<SavedStarbaseTower>(tower =>
-                            tower.CorporationId == corporation && (tower.State == StarbasePositionState.Anchored || tower.EndsAt > now)
+                            tower.CorporationId == corporation && (tower.State != StarbasePositionState.Unanchored || tower.EndsAt > now)
                         )
                         .OrderBy(tower => tower.Id)
                         .Select(tower => new StarbaseTowerLocation(tower.TypeId, tower.Id, tower.SystemId))
@@ -138,7 +146,7 @@ internal sealed class StarbaseTowerStore(WorldDatabase database, TimeProvider cl
                     towerId,
                     StarbaseTowerRules.InteractionRange
                 );
-                return tower.MoonId is int moon && (tower.State == StarbasePositionState.Anchored || tower.EndsAt > Now)
+                return tower.MoonId is int moon && (tower.State != StarbasePositionState.Unanchored || tower.EndsAt > Now)
                     ? moon
                     : throw new InvalidDataException("Anchor this control tower at a moon before viewing it.");
             }
@@ -155,6 +163,10 @@ internal sealed class StarbaseTowerStore(WorldDatabase database, TimeProvider cl
         var tower = NearbyTower(world, catalog, pilot, towerId, StarbaseTowerRules.InteractionRange);
         RequireAuthority(world, pilot.Pilot, tower.CorporationId);
         long now = Now;
+        if (tower.State is StarbasePositionState.Onlining or StarbasePositionState.Online)
+        {
+            throw new InvalidDataException("Take the tower offline before changing its anchoring state.");
+        }
         var destination = anchor ? StarbasePositionState.Anchored : StarbasePositionState.Unanchored;
         if (tower.State == destination)
         {
@@ -163,6 +175,10 @@ internal sealed class StarbaseTowerStore(WorldDatabase database, TimeProvider cl
         if (tower.EndsAt > now)
         {
             throw new InvalidDataException("Wait for the current control tower transition to finish.");
+        }
+        if (!anchor && world.ContainedInventoryIds(towerId).Count > 0)
+        {
+            throw new InvalidDataException("Empty both tower fuel bays before unanchoring.");
         }
         if (PilotSkillReader.OperationalLevel(world, catalog, pilotId, CargoContainerAnchorRules.AnchoringSkill) < 1)
         {
@@ -226,7 +242,7 @@ internal sealed class StarbaseTowerStore(WorldDatabase database, TimeProvider cl
                 {
                     var type = catalog.RequireItem(tower.TypeId);
                     bool transitioning = tower.EndsAt > now;
-                    bool anchored = tower.State == StarbasePositionState.Anchored;
+                    bool anchored = tower.State != StarbasePositionState.Unanchored;
                     long delay =
                         transitioning && tower.StartedAt is long started && tower.EndsAt is long end
                             ? (end - started) / TimeSpan.TicksPerMillisecond
@@ -379,7 +395,7 @@ internal sealed class StarbaseTowerStore(WorldDatabase database, TimeProvider cl
         if (
             world
                 .Filter<SavedStarbaseTower>(row => row.SystemId == tower.SystemId && row.MoonId == moonId)
-                .Any(row => row.Id != tower.Id && (row.State == StarbasePositionState.Anchored || row.EndsAt > now))
+                .Any(row => row.Id != tower.Id && (row.State != StarbasePositionState.Unanchored || row.EndsAt > now))
         )
         {
             throw new InvalidDataException("A control tower already occupies this moon.");

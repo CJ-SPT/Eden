@@ -266,37 +266,34 @@ internal sealed partial class CorporationStorageStore(WorldDatabase database, Ti
         );
     }
 
-    public bool CanObserve(long actorId, long officeId, int flag)
+    public bool CanObserve(long actorId, long officeId, int flag) =>
+        WorldActionScope.Inspect(database, world => CanObserve(world, actorId, officeId, flag, Now));
+
+    internal static bool CanObserve(WorldAction world, long actorId, long officeId, int flag, long now)
     {
-        return WorldActionScope.Inspect<bool>(
-            database,
-            world =>
-            {
-                var pilot = world.Pilots.Find(actorId);
-                var office = world.Set<SavedCorporationOffice>().Find(officeId);
-                var corporation = office is null ? null : world.Set<SavedCorporation>().Find(office.CorporationId);
-                return pilot is not null
-                    && office is not null
-                    && corporation is not null
-                    && pilot.CorporationId == corporation.Id
-                    && UpwellOfficeBillingStore.IsActive(world, office, Now)
-                    && (
-                        office.StationId < StructureRules.FirstStructureId
-                        || pilot.ActiveShip is { Position: null, StoredInId: null } ship
-                            && ship.OwnerId == actorId
-                            && ship.StructureId == office.StationId
-                            && world.Set<SavedStructure>().Find(office.StationId) is { } structure
-                            && (structure.UnanchorAt is null || structure.UnanchorAt > Now)
-                            && PilotStructureStore.Access(world, structure, actorId)
-                    )
-                    && CorporationStorageRules.CanQuery(
-                        CorporationRoleStore.Effective(world, actorId, corporation),
-                        office.StationId,
-                        corporation.StationId,
-                        flag
-                    );
-            }
-        );
+        var pilot = world.Pilots.Find(actorId);
+        var office = world.Set<SavedCorporationOffice>().Find(officeId);
+        var corporation = office is null ? null : world.Set<SavedCorporation>().Find(office.CorporationId);
+        return pilot is not null
+            && office is not null
+            && corporation is not null
+            && pilot.CorporationId == corporation.Id
+            && UpwellOfficeBillingStore.IsActive(world, office, now)
+            && (
+                office.StationId < StructureRules.FirstStructureId
+                || pilot.ActiveShip is { Position: null, StoredInId: null } ship
+                    && ship.OwnerId == actorId
+                    && ship.StructureId == office.StationId
+                    && world.Set<SavedStructure>().Find(office.StationId) is { } structure
+                    && (structure.UnanchorAt is null || structure.UnanchorAt > now)
+                    && PilotStructureStore.Access(world, structure, actorId)
+            )
+            && CorporationStorageRules.CanQuery(
+                CorporationRoleStore.Effective(world, actorId, corporation),
+                office.StationId,
+                corporation.StationId,
+                flag
+            );
     }
 
     public IReadOnlyList<InventoryItem> Assets(long actorId, int corporationId, long stationId)

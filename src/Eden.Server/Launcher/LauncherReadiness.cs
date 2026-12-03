@@ -10,7 +10,10 @@ internal sealed record LauncherWorld(
     string? ChatCertificatePem,
     SkillClientPublisher? SkillPublisher,
     ModStore? Mods
-);
+)
+{
+    internal EncodedFragmentMedia? EncodedFragments { get; init; }
+}
 
 internal sealed record LauncherAvailability(string State, string? AdministrationUrl = null, LauncherWorld? World = null);
 

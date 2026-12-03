@@ -16,6 +16,7 @@ using Eden.Gameplay.Mining;
 using Eden.Gameplay.Propulsion;
 using Eden.Gameplay.Repair;
 using Eden.Gameplay.Ships;
+using Eden.Gameplay.Tournaments;
 using Eden.Protocol.Agents;
 using Eden.Protocol.Combat;
 using Eden.Protocol.Docking;
@@ -59,7 +60,8 @@ internal sealed partial class FlightSession(
     IPilotProbeScanning? probes = null,
     IWarzoneShipcasters? shipcasters = null,
     IEncounterSurveillance? ess = null,
-    IResourceWarsExpeditions? resourceWars = null
+    IResourceWarsExpeditions? resourceWars = null,
+    IHostedTournaments? tournaments = null
 ) : IDisposable
 {
     private readonly IWarzoneShipcasters? _shipcasters = shipcasters;
@@ -257,6 +259,9 @@ internal sealed partial class FlightSession(
         && !Translocating
         && _navigation.Warp is null;
     internal bool CanAcquireTargets => CanTarget && SpatialStatus.TargetingReadyAt <= clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+
+    internal bool TournamentRestricts(TournamentRestrictions rule) =>
+        ((tournaments?.Restrictions(Pilot.SystemId, Pilot.PilotId) ?? TournamentRestrictions.None) & rule) != 0;
 
     public bool InWarp => _navigation.Warp is not null;
     private bool _wormholeJumpCancelled;
@@ -594,6 +599,7 @@ internal sealed partial class FlightSession(
                     ApplyChanges(result.Changes, shared: true);
                 }
                 _simulatedStamp = now;
+                ApplyTournamentNavigationRestrictions();
                 RefreshTether();
                 if (recover && InBallpark)
                 {
@@ -617,12 +623,38 @@ internal sealed partial class FlightSession(
                 Evolve(position);
             }
             _simulatedStamp = now;
+            ApplyTournamentNavigationRestrictions();
             if (Pilot.Position != previous)
             {
                 world.SetPosition(Pilot.ShipId, Pilot.Position);
             }
             RefreshTether();
         }
+    }
+
+    private void ApplyTournamentNavigationRestrictions()
+    {
+        if (Pilot.Position is null || _navigation.Warp is not null || _travel.Gate is not null || Translocating)
+        {
+            return;
+        }
+        if (_navigation.WarpDestination is not null)
+        {
+            if (!TournamentRestricts(TournamentRestrictions.Warp))
+            {
+                return;
+            }
+            _navigation.CancelAlignment();
+            WarpEffect(Pilot.ShipId, false);
+        }
+        else if (_navigation.SpeedFraction <= 0 || !TournamentRestricts(TournamentRestrictions.Movement))
+        {
+            return;
+        }
+        _navigation.Stop();
+        Update(new DestinyCommand.Stop(Pilot.ShipId));
+        PublishMotion();
+        PublishContact();
     }
 
     internal IDisposable? UseSystem() => space.UseSystem(Pilot.SystemId);
@@ -1846,6 +1878,27 @@ internal sealed partial class FlightSession(
     private PilotCallResult ExecuteCommand(FlightCommand command, out FleetFormationDestination? formation)
     {
         formation = null;
+        if (
+            command is FlightCommand.WarpTo or FlightCommand.WarpToPoint or FlightCommand.ActivateAccelerationGate
+            && TournamentRestricts(TournamentRestrictions.Warp)
+        )
+        {
+            return new PilotCallResult.Failure("The tournament referee has restricted warping.");
+        }
+        if (
+            command
+                is FlightCommand.AlignTo
+                    or FlightCommand.AlignToPoint
+                    or FlightCommand.ApproachBookmark
+                    or FlightCommand.GoToPoint
+                    or FlightCommand.Heading
+                    or FlightCommand.Follow
+                    or FlightCommand.Speed { Fraction: > 0 }
+            && TournamentRestricts(TournamentRestrictions.Movement)
+        )
+        {
+            return new PilotCallResult.Failure("The tournament referee has restricted movement.");
+        }
         if (command is not (FlightCommand.RefreshState or FlightCommand.Stop) && CapitalModuleActive && !CanNavigateInSiege(command))
         {
             return new PilotCallResult.Failure("Wait for the active capital module to finish before moving the ship.");

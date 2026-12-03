@@ -118,6 +118,7 @@ internal static class AdministrationHost
             builder.Services.AddSingleton(worldServices.GetRequiredService<CatalogProvider>());
             builder.Services.AddSingleton(worldServices.GetRequiredService<IServerKillboard>());
             builder.Services.AddSingleton(worldServices.GetRequiredService<IPlayerAbuseReportInbox>());
+            builder.Services.AddSingleton(worldServices.GetRequiredService<IAccountFeedbackInbox>());
             builder.Services.AddSingleton(provider => new CatalogBrowser(provider.GetRequiredService<CatalogProvider>()));
             builder.Services.AddScoped<AdministrationOperations>();
             builder.Services.AddSingleton(worldServices.GetRequiredService<Eden.World.Modding.ModStore>());
@@ -368,6 +369,14 @@ internal static class AdministrationHost
     private static void MapWorldEndpoints(RouteGroupBuilder api)
     {
         api.MapGet("/performance", (ClaimsPrincipal user, AdministrationOperations operations) => operations.Performance(user));
+        api.MapGet(
+            "/account-feedback",
+            (HttpContext context, long? beforeAccount, IAccountFeedbackInbox feedback) =>
+            {
+                context.Response.Headers.CacheControl = "no-store";
+                return beforeAccount is <= 0 ? Results.BadRequest() : Results.Ok(feedback.Read(beforeAccount));
+            }
+        );
         api.MapGet(
             "/player-reports",
             (HttpContext context, long? before, IPlayerAbuseReportInbox reports) =>

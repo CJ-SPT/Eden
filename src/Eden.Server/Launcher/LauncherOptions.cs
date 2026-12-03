@@ -21,6 +21,8 @@ public sealed record LauncherOptions
     public int MaximumPendingLogins { get; init; } = 16;
     public int MaximumPendingLoginsPerAddress { get; init; } = 4;
 
+    internal Uri ApiOrigin => new UriBuilder(CertificatePath is null ? "http" : "https", new Uri(GatewayAddress).Host, ApiPort).Uri;
+
     public static LauncherOptions Load(string? path)
     {
         var options = path is null ? new() : JsonSerializer.Deserialize<LauncherOptions>(File.ReadAllText(path))!;

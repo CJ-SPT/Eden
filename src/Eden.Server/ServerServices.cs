@@ -58,7 +58,8 @@ internal static class ServerServices
         TournamentHostOptions? tournament = null,
         LocalizationTextOptions? localizationText = null,
         ResourceWarsOptions? resourceWars = null,
-        Eden.Gameplay.Structures.StarbaseOptions? starbases = null
+        Eden.Gameplay.Structures.StarbaseOptions? starbases = null,
+        EncodedFragmentOptions? encodedFragments = null
     )
     {
         if (loadConfiguration)
@@ -150,12 +151,12 @@ internal static class ServerServices
         services.AddSingleton<HostPerformanceSampler>();
         var launcher = options ?? new LauncherOptions();
         services.AddSingleton(launcher);
-        var discoveryOrigin = new UriBuilder(
-            launcher.CertificatePath is null ? "http" : "https",
-            new Uri(launcher.GatewayAddress).Host,
-            launcher.ApiPort
+        services.AddSingleton(new Eden.Protocol.Exploration.DiscoverySampleOrigin(launcher.ApiOrigin));
+        services.AddSingleton(
+            liveWorld
+                ? encodedFragments ?? new EncodedFragmentOptions(Environment.GetEnvironmentVariable("EDEN_ENCODED_FRAGMENT_DIRECTORY"))
+                : new EncodedFragmentOptions(null)
         );
-        services.AddSingleton(new Eden.Protocol.Exploration.DiscoverySampleOrigin(discoveryOrigin.Uri));
         foreach (Assembly assembly in ImplementationAssemblies)
         {
             foreach (Type implementation in assembly.GetTypes())

@@ -83,6 +83,16 @@ internal sealed class ModuleActivationHandler(
             return PilotCallResult.Unsupported;
         }
         if (
+            args[1] is Eden.Protocol.Structures.StarbaseTowerHandler.OnlineEffect
+            && args[0] is long onlineTower
+            && starbases?.OwnsId(onlineTower) == true
+        )
+        {
+            return args is [long, long] && keywords is not { Count: > 0 }
+                ? starbases.SetOnline(context, onlineTower, method == "Activate")
+                : new PilotCallResult.Failure("Choose a control tower and its online effect.");
+        }
+        if (
             method == "Activate"
             && args[1] is Eden.Protocol.Structures.StarbaseTowerHandler.UnanchorEffect
             && args[0] is long tower

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Structures;
@@ -10,10 +11,13 @@ using Eden.Protocol.Serialization;
 namespace Eden.Protocol.Structures;
 
 [Injectable]
-internal sealed class StarbaseTowerHandler(IStarbaseTowers towers, IStructureContacts contacts) : ISelectedPilotCallHandler
+internal sealed class StarbaseTowerHandler(IStarbaseTowers towers, IStructureContacts contacts, StarbaseFuelBayMonitor fuelMonitor)
+    : ISelectedPilotCallHandler
 {
     // Build 3662168 dogma/const.pyj. The menu invokes this two-argument effect for POS unanchoring.
     internal const long UnanchorEffect = 1023;
+    internal const long OnlineEffect = 901;
+    private const string FuelInventoryPrefix = "@starbase-fuel:";
 
     public PilotCallResult Call(
         PilotCallContext context,
@@ -23,7 +27,29 @@ internal sealed class StarbaseTowerHandler(IStarbaseTowers towers, IStructureCon
         Dictionary<string, object?>? keywords = null
     )
     {
-        if (service != "posMgr" || method is not ("GetControlTowers" or "GetMoonForTower" or "AnchorStructure"))
+        if (service == "invbroker" && method == "GetInventoryFromId" && args is [long tower, ..] && tower > 0 && towers.OwnsId(tower))
+        {
+            return FuelInventory(context, tower, "Bind", args, keywords);
+        }
+        if (
+            service.StartsWith(FuelInventoryPrefix, StringComparison.Ordinal)
+            && long.TryParse(service.AsSpan(FuelInventoryPrefix.Length), out long boundTower)
+        )
+        {
+            return FuelInventory(context, boundTower, method, args, keywords);
+        }
+        if (
+            service != "posMgr"
+            || method
+                is not (
+                    "GetControlTowers"
+                    or "GetMoonForTower"
+                    or "AnchorStructure"
+                    or "GetConsumptionFactor"
+                    or "GetTowerNotificationSettings"
+                    or "SetTowerNotifications"
+                )
+        )
         {
             return PilotCallResult.Unsupported;
         }
@@ -47,6 +73,17 @@ internal sealed class StarbaseTowerHandler(IStarbaseTowers towers, IStructureCon
                 case ("GetMoonForTower", [long id]) when id > 0:
                     Ready(context);
                     return new StarbaseTowerMoonReply(towers.ReadMoon(pilot.PilotId, pilot.ShipId, id));
+                case ("GetConsumptionFactor", [long id]) when id > 0:
+                    Ready(context);
+                    return towers.ConsumptionFactor(pilot.PilotId, pilot.ShipId, id);
+                case ("GetTowerNotificationSettings", [long id]) when id > 0:
+                    Ready(context);
+                    return new StarbaseFuelAdvisoriesReply(towers.FuelAdvisories(pilot.PilotId, pilot.ShipId, id));
+                case ("SetTowerNotifications", [long id, bool or 0L or 1L, bool or 0L or 1L]) when id > 0:
+                    Ready(context);
+                    towers.SetFuelAdvisories(pilot.PilotId, pilot.ShipId, id, new(args[1] is true or 1L, args[2] is true or 1L));
+                    Refresh(context);
+                    return PilotCallResult.None;
                 case ("AnchorStructure", [long id, object?[] and [var x, var y, var z]]) when id > 0:
                     Ready(context);
                     towers.SetAnchoring(
@@ -83,6 +120,108 @@ internal sealed class StarbaseTowerHandler(IStarbaseTowers towers, IStructureCon
     }
 
     internal bool OwnsId(long id) => towers.OwnsId(id);
+
+    internal PilotCallResult SetOnline(PilotCallContext context, long id, bool online)
+    {
+        try
+        {
+            Ready(context);
+            towers.SetOnline(context.Pilot.PilotId, context.Pilot.ShipId, id, online);
+            Refresh(context);
+            return online ? (PilotCallResult)1 : PilotCallResult.None;
+        }
+        catch (InvalidDataException error)
+        {
+            return new PilotCallResult.Failure(error.Message);
+        }
+    }
+
+    internal PilotCallResult MoveFuel(PilotCallContext context, long tower, long destination, InventoryMoveRequest request)
+    {
+        try
+        {
+            Ready(context);
+            var changes = towers.MoveFuel(context.Pilot.PilotId, context.Pilot.ShipId, tower, destination, request);
+            foreach (var change in changes)
+            {
+                InventoryChangesWire.NotifyItemChange(context, change);
+            }
+            fuelMonitor.ApplyLocalChanges(tower, changes);
+            Refresh(context);
+            return PilotCallResult.None;
+        }
+        catch (CargoCapacityException error)
+        {
+            return new PilotCallResult.NamedFailure("NotEnoughCargoSpace", new CargoSpaceErrorValues(error.Available, error.Required));
+        }
+        catch (InvalidDataException error)
+        {
+            return new PilotCallResult.Failure(error.Message);
+        }
+    }
+
+    private PilotCallResult FuelInventory(
+        PilotCallContext context,
+        long tower,
+        string method,
+        object?[] args,
+        Dictionary<string, object?>? keywords
+    )
+    {
+        try
+        {
+            if (method is "Add" or "MultiAdd")
+            {
+                return InventoryHandler.ReadMoveRequest(method, args, keywords, (int)InventoryFlag.None) is { } request
+                    ? MoveFuel(context, tower, tower, request)
+                    : new PilotCallResult.Failure("Choose fuel stacks from your active ship's cargo.");
+            }
+            if (method is not ("Bind" or "List" or "GetSelfInvItem" or "GetCapacity"))
+            {
+                return PilotCallResult.Unsupported;
+            }
+            Ready(context);
+            if (method == "Bind")
+            {
+                return args.Length is 1 or 2 && keywords is not { Count: > 0 }
+                    ? fuelMonitor.Bind(context, tower, FuelInventoryPrefix + tower.ToString(CultureInfo.InvariantCulture))
+                    : new PilotCallResult.Failure("Choose a control tower inventory.");
+            }
+            var bay = towers.FuelBay(context.Pilot.PilotId, context.Pilot.ShipId, tower);
+            if (method == "GetSelfInvItem" && args is [] && keywords is not { Count: > 0 })
+            {
+                return InventoryRow.From(bay.Tower);
+            }
+            object? flag = args.Length == 1 ? args[0] : keywords?.GetValueOrDefault("flag");
+            if (
+                args.Length > 1
+                || keywords?.Keys.Any(key => key != "flag") == true
+                || flag is not (null or (long)InventoryFlag.None or (long)InventoryFlag.StarbaseStrontiumBay)
+            )
+            {
+                return new PilotCallResult.Failure("Choose the tower's fuel or strontium bay.");
+            }
+            if (method == "List")
+            {
+                return new BlueList<InventoryRow>(
+                    bay.Contents.Where(item => flag is null || Equals(flag, (long)item.FlagId)).Select(InventoryRow.From).ToArray()
+                );
+            }
+            int bayFlag = flag is (long)InventoryFlag.StarbaseStrontiumBay
+                ? (int)InventoryFlag.StarbaseStrontiumBay
+                : (int)InventoryFlag.None;
+            return method == "GetCapacity"
+                ? new CargoContainerCapacity(
+                    bayFlag == (int)InventoryFlag.None ? bay.Capacity : bay.StrontiumCapacity,
+                    bay.Contents.Where(item => item.FlagId == bayFlag).Sum(item => item.Volume * item.Quantity)
+                )
+                : new PilotCallResult.Failure("Invalid control tower inventory request.");
+        }
+        catch (InvalidDataException error)
+        {
+            return new PilotCallResult.Failure(error.Message);
+        }
+    }
 
     internal PilotCallResult Release(PilotCallContext context, long id)
     {
@@ -125,7 +264,7 @@ internal sealed class StarbaseTowerHandler(IStarbaseTowers towers, IStructureCon
 
     private void Refresh(PilotCallContext context) => context.Flight.RefreshStructures(contacts.Contacts(context.Pilot.SystemId));
 
-    private static void Ready(PilotCallContext context)
+    internal static void Ready(PilotCallContext context)
     {
         var flight = context.Flight;
         flight.Checkpoint();
@@ -145,4 +284,17 @@ internal sealed record StarbaseTowerMoonReply(int Moon) : BlueModel
 {
     // Legacy moon abundance is independent of the refinery ore tables installed by build 3662168.
     public override object ToBlue() => new object?[] { Moon, null };
+}
+
+internal sealed record StarbaseFuelAdvisoriesReply(StarbaseFuelAdvisories Settings) : BlueModel
+{
+    public override object ToBlue() =>
+        new BlueInstance(
+            "utillib.KeyVal",
+            new Dictionary<string, object?>
+            {
+                ["showInCalendar"] = Settings.ShowInCalendar,
+                ["sendFuelNotifications"] = Settings.SendFuelNotifications,
+            }
+        );
 }

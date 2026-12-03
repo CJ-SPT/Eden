@@ -14,6 +14,7 @@ internal static class SovereigntyOwnershipHistorySchema
         var changes = model.Entity<SavedSovereigntyOwnershipChange>().ToTable(Table);
         changes.HasKey(row => row.Id);
         changes.Property(row => row.Id).ValueGeneratedNever();
+        changes.HasIndex(row => row.SystemId);
     }
 
     internal static void Upgrade(WorldDbContext world) =>
@@ -25,6 +26,7 @@ internal static class SovereigntyOwnershipHistorySchema
                 OwnerId INTEGER,
                 OldOwnerId INTEGER,
                 ChangedAt INTEGER NOT NULL);
+            CREATE INDEX IF NOT EXISTS IX_WorldSovereigntyOwnershipChange_SystemId ON WorldSovereigntyOwnershipChange(SystemId);
             """
         );
 }

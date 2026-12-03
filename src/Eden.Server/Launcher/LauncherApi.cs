@@ -84,6 +84,14 @@ internal static class LauncherApi
                         _ => new FixedWindowRateLimiterOptions { PermitLimit = 90, Window = TimeSpan.FromMinutes(1) }
                     )
             );
+            options.AddPolicy(
+                "encoded-fragments",
+                context =>
+                    RateLimitPartition.GetFixedWindowLimiter(
+                        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                        _ => new FixedWindowRateLimiterOptions { PermitLimit = 90, Window = TimeSpan.FromMinutes(1) }
+                    )
+            );
         });
         var app = builder.Build();
         app.Use(
@@ -120,6 +128,20 @@ internal static class LauncherApi
                 }
             )
             .RequireRateLimiting("discovery-samples");
+        app.MapGet(
+                EncodedFragmentMedia.AssetRoot + "{typeId:int}/{expiry:long}/{signature}.{extension}",
+                (int typeId, long expiry, string signature, string extension, HttpContext context) =>
+                {
+                    var media = readiness.RequireWorld().EncodedFragments;
+                    if (media?.Read(typeId, expiry, signature, extension) is not { } asset)
+                    {
+                        return Results.NotFound();
+                    }
+                    context.Response.Headers.XContentTypeOptions = "nosniff";
+                    return Results.Stream(asset.Stream, asset.ContentType, enableRangeProcessing: true);
+                }
+            )
+            .RequireRateLimiting("encoded-fragments");
         if (certificateAuthority is not null)
         {
             app.MapGet("/api/v1/ca-certificate", () => Results.Bytes(certificateAuthority, "application/pkix-cert"));

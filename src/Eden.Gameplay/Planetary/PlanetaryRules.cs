@@ -120,7 +120,7 @@ public static class PlanetaryRules
         }
         // planetCommon.GetProgramLengthFromHeadRadius / GetCycleTimeFromProgramLength, hours.
         double hours = 1 + 335 * (radius - MinimumHeadRadius) / (MaximumHeadRadius - MinimumHeadRadius);
-        double cycleHours = 0.25 * Math.Pow(2, Math.Max(0, Math.Floor(Math.Log2(hours / 25)) + 1));
+        double cycleHours = ExtractionCycleHours(hours);
         long cycle = checked((long)(cycleHours * TimeSpan.TicksPerHour));
         int cycles = Math.Max(1, (int)Math.Floor(hours / cycleHours));
         double quantity = 0;
@@ -145,13 +145,16 @@ public static class PlanetaryRules
             // Eden yield policy: the surveyed field, footprint and overlap determine the
             // base units per fifteen minutes; the client's decay/noise formula applies per cycle.
             quantity +=
-                12000
-                * PlanetaryResources.Density(coefficients, head.Latitude, head.Longitude)
-                * Math.Sqrt(radius / MinimumHeadRadius)
+                BaseExtractionQuantity(PlanetaryResources.Density(coefficients, head.Latitude, head.Longitude), radius)
                 * Math.Max(0.1, 1 - overlap);
         }
         return new(ScaleOutput(Math.Max(1, checked((int)Math.Floor(quantity))), policy?.ExtractionYieldMultiplier ?? 1), cycle, cycles);
     }
+
+    internal static double ExtractionCycleHours(double programHours) =>
+        0.25 * Math.Pow(2, Math.Max(0, Math.Floor(Math.Log2(programHours / 25)) + 1));
+
+    internal static double BaseExtractionQuantity(double density, double radius) => 12000 * density * Math.Sqrt(radius / MinimumHeadRadius);
 
     public static int ExtractionOutput(PlanetaryProgram program, PlanetaryType type, long time)
     {

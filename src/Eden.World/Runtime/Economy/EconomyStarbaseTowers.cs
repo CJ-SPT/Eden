@@ -19,7 +19,12 @@ internal sealed partial class ResidentEconomy
         double Z,
         StarbasePositionState State,
         long? StartedAt,
-        long? EndsAt
+        long? EndsAt,
+        long? NextFuelAt,
+        bool ShowFuelInCalendar,
+        bool SendFuelNotifications,
+        long? FuelCalendarEventId,
+        bool FuelAlertSent
     );
 
     private void RegisterStarbaseTowers() =>
@@ -39,7 +44,12 @@ internal sealed partial class ResidentEconomy
                         row.Z,
                         row.State,
                         row.StartedAt,
-                        row.EndsAt
+                        row.EndsAt,
+                        row.NextFuelAt,
+                        row.ShowFuelInCalendar,
+                        row.SendFuelNotifications,
+                        row.FuelCalendarEventId,
+                        row.FuelAlertSent
                     ),
                 row =>
                     new()
@@ -55,9 +65,15 @@ internal sealed partial class ResidentEconomy
                         State = row.State,
                         StartedAt = row.StartedAt,
                         EndsAt = row.EndsAt,
+                        NextFuelAt = row.NextFuelAt,
+                        ShowFuelInCalendar = row.ShowFuelInCalendar,
+                        SendFuelNotifications = row.SendFuelNotifications,
+                        FuelCalendarEventId = row.FuelCalendarEventId,
+                        FuelAlertSent = row.FuelAlertSent,
                     },
                 ProjectStarbaseTowers,
-                "Id,TypeId,CorporationId,SystemId,MoonId,X,Y,Z,State,StartedAt,EndsAt",
+                "Id,TypeId,CorporationId,SystemId,MoonId,X,Y,Z,State,StartedAt,EndsAt,NextFuelAt,"
+                    + "ShowFuelInCalendar,SendFuelNotifications,FuelCalendarEventId,FuelAlertSent",
                 row =>
                     new(
                         row.GetInt64(1),
@@ -70,7 +86,12 @@ internal sealed partial class ResidentEconomy
                         row.GetDouble(8),
                         (StarbasePositionState)row.GetInt32(9),
                         row.IsDBNull(10) ? null : row.GetInt64(10),
-                        row.IsDBNull(11) ? null : row.GetInt64(11)
+                        row.IsDBNull(11) ? null : row.GetInt64(11),
+                        row.IsDBNull(12) ? null : row.GetInt64(12),
+                        row.GetBoolean(13),
+                        row.GetBoolean(14),
+                        row.IsDBNull(15) ? null : row.GetInt64(15),
+                        row.GetBoolean(16)
                     ),
                 row => new(row.Id)
             )
@@ -85,12 +106,19 @@ internal sealed partial class ResidentEconomy
             world.Database.ExecuteSql(
                 $"""
                 DELETE FROM WorldStarbaseTower WHERE Id IN (SELECT value FROM json_each({deleted}));
-                INSERT INTO WorldStarbaseTower(Id,TypeId,CorporationId,SystemId,MoonId,X,Y,Z,State,StartedAt,EndsAt)
+                INSERT INTO WorldStarbaseTower(
+                    Id,TypeId,CorporationId,SystemId,MoonId,X,Y,Z,State,StartedAt,EndsAt,NextFuelAt,
+                    ShowFuelInCalendar,SendFuelNotifications,FuelCalendarEventId,FuelAlertSent
+                )
                 SELECT value->>'$.Id',value->>'$.TypeId',value->>'$.CorporationId',value->>'$.SystemId',value->>'$.MoonId',
-                       value->>'$.X',value->>'$.Y',value->>'$.Z',value->>'$.State',value->>'$.StartedAt',value->>'$.EndsAt'
+                       value->>'$.X',value->>'$.Y',value->>'$.Z',value->>'$.State',value->>'$.StartedAt',value->>'$.EndsAt',
+                       value->>'$.NextFuelAt',value->>'$.ShowFuelInCalendar',value->>'$.SendFuelNotifications',
+                       value->>'$.FuelCalendarEventId',value->>'$.FuelAlertSent'
                 FROM json_each({rows}) WHERE 1 ON CONFLICT(Id) DO UPDATE SET
                     MoonId=excluded.MoonId,X=excluded.X,Y=excluded.Y,Z=excluded.Z,State=excluded.State,
-                    StartedAt=excluded.StartedAt,EndsAt=excluded.EndsAt;
+                    StartedAt=excluded.StartedAt,EndsAt=excluded.EndsAt,NextFuelAt=excluded.NextFuelAt,
+                    ShowFuelInCalendar=excluded.ShowFuelInCalendar,SendFuelNotifications=excluded.SendFuelNotifications,
+                    FuelCalendarEventId=excluded.FuelCalendarEventId,FuelAlertSent=excluded.FuelAlertSent;
                 """
             );
         }

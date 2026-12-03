@@ -10,6 +10,7 @@ using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Loot;
 using Eden.Gameplay.Propulsion;
+using Eden.Gameplay.Tournaments;
 using Eden.Infrastructure.Registration;
 
 namespace Eden.Protocol.Flight;
@@ -48,7 +49,8 @@ internal sealed class FlightSessionFactory(
     IPilotProbeScanning? probes = null,
     IWarzoneShipcasters? shipcasters = null,
     IEncounterSurveillance? ess = null,
-    IResourceWarsExpeditions? resourceWars = null
+    IResourceWarsExpeditions? resourceWars = null,
+    IHostedTournaments? tournaments = null
 )
 {
     public FlightSession Create(DockedPilot pilot)
@@ -96,7 +98,8 @@ internal sealed class FlightSessionFactory(
                 probes: probes,
                 shipcasters: shipcasters,
                 ess: ess,
-                resourceWars: resourceWars
+                resourceWars: resourceWars,
+                tournaments: tournaments?.Enabled == true ? tournaments : null
             );
         }
         catch

@@ -121,7 +121,8 @@ internal sealed class PilotUpdateCoordinator(
     Eden.Protocol.Exploration.EssMonitor? ess = null,
     Eden.Protocol.Redemption.LoginMilestoneMonitor? loginMilestone = null,
     Eden.Protocol.Tournaments.TournamentMonitor? tournament = null,
-    Eden.Protocol.Tournaments.TournamentTravelHandler? tournamentTravel = null
+    Eden.Protocol.Tournaments.TournamentTravelHandler? tournamentTravel = null,
+    Eden.Protocol.Structures.StarbaseFuelBayMonitor? starbaseFuel = null
 )
 {
     public bool IsAccountMonitoring => redemption.IsMonitoring || entitlements?.IsMonitoring == true;
@@ -182,6 +183,7 @@ internal sealed class PilotUpdateCoordinator(
         // Warm the same resident views that subsequent RPCs and ticks will use.
         using var system = context.Flight.UseSystem();
         tournamentTravel?.Track(context);
+        tournament?.Enter(context);
         bountyPayouts.Enter(context);
         missionTracker.Enter(context);
         naniteRepairs.Enter(context);
@@ -225,6 +227,7 @@ internal sealed class PilotUpdateCoordinator(
 
     internal void Disconnect(PilotCallContext context)
     {
+        starbaseFuel?.Dispose();
         tournamentTravel?.Leave(context);
         tournament?.Reset();
         loginMilestone?.Leave(context);
@@ -235,6 +238,7 @@ internal sealed class PilotUpdateCoordinator(
 
     public void Leave(PilotCallContext context)
     {
+        starbaseFuel?.Dispose();
         tournamentTravel?.Leave(context);
         tournament?.Reset();
         loginMilestone?.Leave(context);
@@ -439,10 +443,14 @@ internal sealed class PilotUpdateCoordinator(
             boosters.Advance(context);
             personalMarket.Advance(context);
             hypernet?.Advance(context);
+            starbaseFuel?.Advance(context);
             walletBalance.Advance(context);
         }
         return beforeAttack;
     }
+
+    internal void ReleaseStarbaseFuelReferences(PilotCallContext context, IReadOnlyDictionary<string, object?> references) =>
+        starbaseFuel?.Release(context, references);
 
     public void ApplyPlayerDamage(PilotCallContext context)
     {

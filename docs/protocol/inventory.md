@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Decoding inventory fragments](#decoding-inventory-fragments)
 - [Anchoring secure cargo containers](#anchoring-secure-cargo-containers)
 - [Launching reusable cargo containers from a ship](#launching-reusable-cargo-containers-from-a-ship)
 - [Releasing reusable cargo containers from space loot](#releasing-reusable-cargo-containers-from-space-loot)
@@ -54,6 +55,38 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Venture ownership, boarding and mining holds](#venture-ownership-boarding-and-mining-holds)
 - [Native recovery corvettes, November 2, 2026](#native-recovery-corvettes-november-2-2026)
 - [Inventory refresh during capsule adoption, November 2, 2026](#inventory-refresh-during-capsule-adoption-november-2-2026)
+
+## Decoding inventory fragments
+
+The stock inventory menu sends `encodedItems.DecodeItem(itemID)`. The selected pilot can decode a fragment from
+their personal NPC Item Hangar, current structure Item Hangar, active ship cargo, or a corporation office division
+that they can view. Eden checks the item and the mounted encrypted fragment type list **492** under the resident
+owner. The call leaves the fragment in inventory.
+
+`EDEN_ENCODED_FRAGMENT_DIRECTORY` points to original or authorized host media named `<typeID>.png` or `<typeID>.webm`.
+Eden prefers PNG if both are available for a type. PNG files may be up to 16 MiB and WebM files up to 64 MiB. A
+successful call returns a short-lived signed URL on the host's launcher API. The native viewer reads the `.png` or
+`.webm` suffix and can play or download the result. Signed links expire in five minutes. Missing files, unknown
+fragments, and inaccessible inventory return Python `None`.
+
+Pinned build **3662168** archive SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+`menuSvcExtras/menuFunctions.pyj` sends the item ID only and passes the result into `EncodedItemsWindow`.
+The decompressed `encodedItemsWindow.pyj` SHA-256 is `f9fa2d25b598645a3f863f55d80f63a921dad659a1f8c01029d48600f8ffc597`.
+`menucheckers/itemCheckers.pyj` SHA-256 `45ec43a22336ef17967fb5fdd4f9f53d58d362e1042cb37b3b46483fd5490f97`
+defines the eligible item menu. The mounted catalog lists **65020** among the valid types. EVE.js 261130.2
+`encodedItemsService.js` SHA-256 `aa70937e01c4a783611a7c65982e04f85b8ca9b2b0cafa6af80a2af71c032e89` corroborates
+the type list, ownership check and nonconsumptive URL reply. [EVE University Triglavian fragment context](https://wiki.eveuniversity.org/Triglavian_Collective)
+
+**Automated validation.** `EncodedFragmentTests.NativeDecodeServesOnlyAuthorizedFragmentMediaAndExpiresWithoutConsumingInventory`
+passed with the existing `LauncherApiTests.PublicDiscoveryImagesAreBoundedAndCacheable` route. The fragment fixture
+checks owner and division access, media bytes, range reads, URL integrity and expiration, and unchanged stock. The
+combined focused run for fragments and account feedback passed **5/5** with an 80.12s build and 31.65s test run.
+The strengthened URL check and `CorporationStorageTests.MembersMayDepositWithoutQueryRightsAndOnlyAuthorizedLocalObserversReceiveChanges`
+passed in a follow-up **3/3** run with a 46.46s build and 23.13s test run.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.
 
 ## Anchoring secure cargo containers
 

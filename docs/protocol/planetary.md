@@ -87,6 +87,40 @@ filter `PlanetaryAdministrationTests|PlanetaryResourceTests|PlanetaryRulesTests`
 after a 50.44-second build with zero warnings or errors. The route classifier passed all 21 cases and recognizes
 the three methods as ordinary handler candidates.
 
+### Staff depletion forecast
+
+The bound `planetMgr.GMRunDepletionSim(typeID, info)` powers the Depletion Manager in the planet view. A low game
+master can select a resource on that planet and submit one to ten points for a one- to twenty-eight-day forecast.
+Eden reads the resident extraction history at one world timestamp, then evaluates the existing extraction cycles,
+harmonic footprint and recovery model. It repeats each hypothetical program at its entered duration and scales
+its pressure relative to the ordinary base yield at that point. The report compares each point's projected raw
+density with the baseline at the same future timestamp. Raw values retain changes outside the survey and production
+range. The forecast leaves colony and resource records unchanged.
+
+Build **3662168** `depletionPinManager.pyj` (`01fceb353f49`) sends `totalDuration` in 100 ns ticks and uses a fourteen-day
+default. `myPinManager.pyj` (`7f2443a78fb5`) assembles the `utillib.KeyVal` with a list of KeyVal points. `longitude` and
+`latitude` contain theta and phi, `amount` is a base extraction quantity, `duration` is in minutes, and `headRadius`
+sets the footprint. `planetUIPins.pyj` (`932343dfcaf0`) defaults a point to 500 units, 1,440 minutes and radius 0.05.
+`planetCommon.pyj` (`06d367dabb75`) supplies the cycle-length formula for a program duration.
+`clientPlanet.pyj` (`9ef4ad5d728a`) discards the remote return, so Eden acknowledges with Python `None` and displays the
+report through `gameui.pyj` (`40274aaed925`) `OnRemoteMessage` with `CustomInfo` and the requesting pilot's report text.
+EVE.js **261130.2** `planetMgrService.js` (`726ee5e88e5b`) provides point sampling. The forecast uses Eden's existing
+resource model. [EVE University planetary industry](https://wiki.eveuniversity.org/Planetary_Industry)
+
+**Automated validation.** The exact
+`Eden.Protocol.Tests.Planetary.PlanetaryAdministrationTests.NativeGmDepletionManagerDisplaysAReadOnlyForecastOfTheResidentResourceField`
+passed in 31.24 seconds after a 28.32-second build with zero warnings or errors. It covers native argument and notification
+encoding, staff and binding requirements, invalid inputs, a forecast using the recorded extraction history, zero hypothetical
+extraction and unchanged checkpoint records. The follow-up filter selected `PlanetaryAdministrationTests`,
+`PlanetaryResourceTests`, `PlanetaryRulesTests`, `PlanetarySkillExtractionTests`, and `PlanetaryProtocolTests`. All 66 cases
+passed in 36.68 seconds after a 5.84-second build. The route classifier recognizes `GMRunDepletionSim` and all 21 classifier
+cases passed with xdis 6.3.0.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** As a low game master, select a resource, add a depletion point, open the Depletion Manager by
+clicking the point, and submit its defaults. The server message should show the fourteen-day baseline and forecast.
+
 ## Customs access, tax quotes and transit routes
 
 An undocked, uncloaked pilot in the customs office's solar system can open their compartment and transfer commodities

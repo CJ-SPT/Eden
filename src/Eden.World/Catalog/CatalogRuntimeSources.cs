@@ -25,6 +25,7 @@ internal sealed class CatalogRuntimeSources
         "client/character_resources",
         "client/clonegrades",
         "client/compressibletypes",
+        "client/controltowerresources",
         "client/crates",
         "client/dbuffcollections",
         "client/dogmaattributes",

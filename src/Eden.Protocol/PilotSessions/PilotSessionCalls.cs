@@ -49,6 +49,10 @@ internal sealed class PilotSessionCalls(
 
         if (packet.Name != PacketNamespace + "CallReq")
         {
+            if (packet.Name == PacketNamespace + "Notification" && packet.ReleasedReferences() is { } references)
+            {
+                updates.ReleaseStarbaseFuelReferences(context, references);
+            }
             report($"Received {packet.Name}.");
             return;
         }

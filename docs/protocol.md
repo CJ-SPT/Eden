@@ -569,6 +569,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Hosted tournaments](protocol/tournaments.md)
 - [Hosted tournaments, login rewards and staff services](protocol/compatibility.md#hosted-tournaments-login-rewards-and-staff-services)
 - [Hosted Resource Wars, tournament travel and control towers](protocol/compatibility.md#hosted-resource-wars-tournament-travel-and-control-towers)
+- [Tournament controls, tower fuel and player services](protocol/compatibility.md#tournament-controls-tower-fuel-and-player-services)
 - [Hosted inspection, scanning and cosmetics routes](protocol/compatibility.md#hosted-inspection-scanning-and-cosmetics-routes)
 - [Hosted challenge, encounter and administration routes](protocol/compatibility.md#hosted-challenge-encounter-and-administration-routes)
 - [Hosted player bounties, trade, fitting and Skyhook cleanup](protocol/compatibility.md#hosted-player-bounties-trade-fitting-and-skyhook-cleanup)
@@ -1172,6 +1173,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 ### Player Upwell structures
 
 - [Legacy control tower anchoring](protocol/structures.md#legacy-control-tower-anchoring)
+- [Legacy control tower fuel and advisories](protocol/structures.md#legacy-control-tower-fuel-and-advisories)
 - [Native structure access profiles](protocol/structures.md#native-structure-access-profiles)
 - [Corporation ownership transfer](protocol/structures.md#corporation-ownership-transfer)
 - [Reinforcement schedule changes](protocol/structures.md#reinforcement-schedule-changes)

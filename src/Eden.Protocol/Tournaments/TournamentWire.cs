@@ -4,6 +4,24 @@ using Eden.Protocol.Serialization;
 
 namespace Eden.Protocol.Tournaments;
 
+internal sealed record TournamentCaptainRequested(long RefereeId) : PilotNotification("OnChangeFleetBoss")
+{
+    public override object?[] Arguments => [RefereeId, PilotLogin.NodeId];
+}
+
+internal sealed record TournamentBanRequested(TournamentOffer.Bans Offer) : PilotNotification("OnTournamentPerformBan")
+{
+    public override object?[] Arguments =>
+        [
+            Offer.Identity.Id,
+            Offer.Quantity,
+            new object?[] { new BlueList<int>(Offer.OwnBans), new BlueList<int>(Offer.OtherBans) },
+            Offer.Identity.ExpiresAt,
+            PilotLogin.NodeId,
+            Offer.TournamentId,
+        ];
+}
+
 internal sealed record TournamentSetupReply(TournamentDirectory Directory) : BlueModel
 {
     public override object ToBlue() =>
@@ -39,11 +57,14 @@ internal sealed record TournamentSeriesCounts(IReadOnlyList<TournamentSeries> Se
     public override object ToBlue() => Series.ToDictionary(series => (long)series.Id, _ => (object?)new object?[] { 0, 1 });
 }
 
-internal sealed record TournamentRulesReply(TournamentSettings Rules, bool Full) : BlueModel
+internal sealed record TournamentRulesReply(TournamentSettings Rules, IReadOnlyList<TournamentHullOption> Hulls, bool Full) : BlueModel
 {
     public override object ToBlue()
     {
-        Dictionary<string, object?> fields = new() { ["allowedShipList"] = new BlueList<int>(Rules.ShipPoints.Keys.Order().ToArray()) };
+        Dictionary<string, object?> fields = new()
+        {
+            ["allowedShipList"] = new BlueList<object?[]>(Hulls.Select(hull => new object?[] { hull.Name, hull.TypeId }).ToArray()),
+        };
         if (Full)
         {
             fields.Add("maximumPointsMatch", Rules.MaximumPoints);
@@ -107,6 +128,10 @@ internal sealed record TournamentMatchChangedReply(TournamentMatch Match) : Blue
             ["blueTeamDetails"] = Roster(Match.Blue),
             ["redTeamLocked"] = state.Red.Locked,
             ["blueTeamLocked"] = state.Blue.Locked,
+            ["moveRestrict"] = (state.Restrictions & TournamentRestrictions.Movement) != 0,
+            ["warpRestrict"] = (state.Restrictions & TournamentRestrictions.Warp) != 0,
+            ["lockRestrict"] = (state.Restrictions & TournamentRestrictions.Lock) != 0,
+            ["droneRestrict"] = (state.Restrictions & TournamentRestrictions.Drones) != 0,
         };
         if (state.StartsAt is long starts)
         {

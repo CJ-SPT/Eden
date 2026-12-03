@@ -162,7 +162,8 @@ internal sealed class PilotInboxStore(WorldDatabase database, InboxChangeSignal 
                 || n.Type == InboxNotificationType.WarOfferToAllyRetracted
             ),
             InboxGroup.Structures => rows.Where(n =>
-                n.Type == InboxNotificationType.OrbitalAttacked
+                n.Type == InboxNotificationType.StarbaseFuelWarning
+                || n.Type == InboxNotificationType.OrbitalAttacked
                 || n.Type == InboxNotificationType.OrbitalReinforced
                 || n.Type == InboxNotificationType.StructureOwnershipTransferred
                 || n.Type == InboxNotificationType.StructureReinforcementChanged

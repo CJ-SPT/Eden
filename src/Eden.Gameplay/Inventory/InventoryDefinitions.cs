@@ -65,6 +65,7 @@ public enum InventoryFlag
     RigSlot0 = 92,
     RigSlot1 = 93,
     RigSlot2 = 94,
+    StarbaseStrontiumBay = 122,
     SubsystemSlot0 = 125,
     SubsystemSlot1 = 126,
     SubsystemSlot2 = 127,

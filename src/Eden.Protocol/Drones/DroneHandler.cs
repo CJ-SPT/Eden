@@ -2,6 +2,7 @@ using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Drones;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Tournaments;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Characters;
 using Eden.Protocol.Combat;
@@ -112,6 +113,10 @@ internal sealed class DroneHandler(
             }
             if (launch)
             {
+                if (context.Flight.TournamentRestricts(TournamentRestrictions.Drones))
+                {
+                    return new PilotCallResult.Failure("The tournament referee has restricted drone launches.");
+                }
                 if (
                     args is not [List<object?> items, var behalf, bool]
                     || behalf is not null && !Equals(behalf, context.Pilot.PilotId) && !Equals(behalf, (long)context.Pilot.CorpId)

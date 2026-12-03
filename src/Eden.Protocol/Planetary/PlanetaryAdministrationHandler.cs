@@ -18,7 +18,7 @@ internal sealed class PlanetaryAdministrationHandler(IPlanetaryAdministration in
     )
     {
         if (
-            method is not ("GMAddCommodity" or "GMGetLocalDistributionReport" or "GMForceInstallProgram")
+            method is not ("GMAddCommodity" or "GMGetLocalDistributionReport" or "GMForceInstallProgram" or "GMRunDepletionSim")
             || (context.Roles & (long)PilotRole.GameMasterLow) == 0
         )
         {
@@ -79,6 +79,11 @@ internal sealed class PlanetaryAdministrationHandler(IPlanetaryAdministration in
                         )
                     );
                     break;
+                case "GMRunDepletionSim":
+                    var forecast = PlanetaryDepletionRequest.FromBlue(args);
+                    var samples = industry.SimulateDepletion(boundPlanet, forecast.ResourceTypeId, forecast.Duration, forecast.Points);
+                    context.Notifications.Add(new PlanetaryDepletionForecast(forecast.Duration, samples));
+                    return PilotCallResult.None;
             }
             context.Notifications.Add(new PlanetaryStateChanged(boundPlanet, CommandCentersChanged: false));
             return PilotCallResult.None;
@@ -87,6 +92,55 @@ internal sealed class PlanetaryAdministrationHandler(IPlanetaryAdministration in
         {
             return new PilotCallResult.Failure(error.Message);
         }
+    }
+}
+
+internal sealed record PlanetaryDepletionRequest(int ResourceTypeId, long Duration, IReadOnlyList<PlanetaryDepletionPoint> Points)
+{
+    internal static PlanetaryDepletionRequest FromBlue(object?[] args)
+    {
+        var payload = BlueRead.Tuple(args, 2);
+        int resource = checked((int)BlueRead.PositiveInteger(payload[0]));
+        var info = PlanetaryRequestWire.Fields(payload[1]);
+        long duration = PlanetaryRequestWire.Integer(info.GetValueOrDefault("totalDuration"));
+        var points = PlanetaryRequestWire.Sequence(info.GetValueOrDefault("points"));
+        if (points.Count is < 1 or > PlanetaryRules.MaximumHeads)
+        {
+            throw new InvalidDataException("Choose one to ten depletion points.");
+        }
+        return new(resource, duration, points.Select(ReadPoint).ToArray());
+    }
+
+    private static PlanetaryDepletionPoint ReadPoint(object? value)
+    {
+        var point = PlanetaryRequestWire.Fields(value);
+        return new(
+            PlanetaryRequestWire.Number(point.GetValueOrDefault("latitude")),
+            PlanetaryRequestWire.Number(point.GetValueOrDefault("longitude")),
+            PlanetaryRequestWire.Int32(point.GetValueOrDefault("amount")),
+            PlanetaryRequestWire.Int32(point.GetValueOrDefault("duration")),
+            PlanetaryRequestWire.Number(point.GetValueOrDefault("headRadius"))
+        );
+    }
+}
+
+internal sealed record PlanetaryDepletionForecast(long Duration, IReadOnlyList<PlanetaryDepletionSample> Samples)
+    : PilotNotification("OnRemoteMessage")
+{
+    public override object?[] Arguments => ["CustomInfo", new Dictionary<string, object?> { ["info"] = new BlueUnicode(Describe()) }];
+
+    private string Describe()
+    {
+        double days = Duration / (double)TimeSpan.TicksPerDay;
+        string header = string.Create(CultureInfo.InvariantCulture, $"Resource depletion forecast after {days:0.##} days (raw density)");
+        var points = Samples.Select(
+            (sample, index) =>
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"Point {index + 1} | Baseline {sample.Baseline:P2} | Forecast {sample.Simulated:P2}"
+                )
+        );
+        return string.Join("<br>", points.Prepend(header));
     }
 }
 

@@ -21,7 +21,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Eden.Protocol.Tests.Structures;
 
-public sealed class StarbaseTowerTests
+public sealed partial class StarbaseTowerTests
 {
     [Fact]
     public async Task CorporationTowerLaunchAnchorAndScoopUseNativeCustodyAcrossCheckpoint()

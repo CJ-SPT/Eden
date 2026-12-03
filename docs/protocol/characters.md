@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [System menu account feedback](#system-menu-account-feedback)
 - [Bonus Skill Point Weekend login campaign](#bonus-skill-point-weekend-login-campaign)
 - [In-game New Eden Store account offers](#in-game-new-eden-store-account-offers)
 - [Timed Omega and Multiple Character Training](#timed-omega-and-multiple-character-training)
@@ -653,6 +654,33 @@ Gameplay references: [EVE University New Eden Store](https://wiki.eveuniversity.
 **Live acceptance.** Not performed; agent client testing is disabled. The screenshot establishes the original rejection only; Personalization rendering and preview behavior remain unverified.
 
 **Optional maintainer checks.** Restart the updated server and reopen Personalization > SKINs. Confirm the owned count is zero and the static catalog/filter controls load without the reported dialog.
+
+## System menu account feedback
+
+The stock settings footer calls `userSvc.CastUpvote()` or `CastDownvote()`. The downvote tooltip can follow with
+`CastDownvote(feedback)` using at most 1,000 characters. An authenticated account has one current response, before
+or after pilot selection. A repeated downvote without a comment preserves the saved comment. An upvote clears it.
+Successful calls return the Python Boolean `True`. The resident checkpoint retains the response, and deleting the
+account removes it. The authenticated `/api/admin/account-feedback` endpoint provides paged review without caching
+the comments. The game call accepts no other account identity and exposes no feedback history.
+
+The build **3662168** `customersatisficationcont.pyj` caller has decompressed SHA-256
+`3a9eb669d9687a7e9903d850c807db8a0198b1f96780a638233804c7f22988ac` within archive SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. It supplies both button calls and the
+comment follow-up. EVE.js 261130.2 `userService.js` SHA-256
+`1c50c49552e94bdd989fb09183f2cec97a819f69affe9246a3cec4293b98ea1f` corroborates the Boolean acknowledgement.
+[EVE University game settings footer](https://wiki.eveuniversity.org/Game_Settings)
+
+**Automated validation.** `AccountFeedbackTests.NativeVotesKeepOneResponseAndPreserveRetriedCommentsAcrossCheckpoint`,
+`AdministrationTests.AccountFeedbackRequiresAdministratorAuthenticationAndIsNotCached` and the existing
+`AdministrationTests.PlayerReportContentRequiresAdministratorAuthenticationAndIsNotCached` passed. The vote fixture
+checks Unicode comments, argument validation and idempotent retries across a checkpoint. The administration fixture
+checks authentication and the response cache policy. The combined focused run for account feedback and fragments
+passed **5/5** with an 80.12s build and 31.65s test run.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.
 
 ## Bonus Skill Point Weekend login campaign
 

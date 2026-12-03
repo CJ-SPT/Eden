@@ -361,6 +361,7 @@ internal sealed record InboxNotificationReply(InboxNotification Notification) : 
         : notification.AllianceId is int alliance ? new InboxAllianceData(alliance, notification.AllianceMaintenanceBill?.DueAt)
         : notification.KillRight is { } killRight ? new InboxKillRightData(notification.Type, notification.SenderId, killRight.Right)
         : notification.StructureDelivery is { } delivery ? new InboxStructureDeliveryData(notification.SenderId, delivery)
+        : notification.StarbaseFuelWarning is { } fuel ? new InboxStarbaseFuelWarningData(fuel)
         : notification.StructureOwnershipTransfer is { } transfer ? new InboxStructureOwnershipTransferData(transfer)
         : notification.StructureReinforcement is { } reinforcement ? new InboxStructureReinforcementData(reinforcement)
         : notification.OrbitalCombat is { } orbital ? new InboxOrbitalCombatData(orbital)
@@ -392,6 +393,28 @@ internal sealed record InboxNotificationReply(InboxNotification Notification) : 
                 ["data"] = Data(Notification),
             }
         );
+}
+
+internal sealed record InboxStarbaseFuelWarningData(StarbaseFuelWarningContent Content) : BlueModel
+{
+    // Build 3662168 notificationUtil.FormatTowerResourceAlertNotification and localization IDs 236001 and 236813–236816.
+    public override object ToBlue() =>
+        new Dictionary<string, object?>
+        {
+            ["typeID"] = Content.TowerTypeId,
+            ["solarSystemID"] = Content.SystemId,
+            ["moonID"] = Content.MoonId,
+            ["corpID"] = Content.CorporationId,
+            ["allianceID"] = Content.AllianceId,
+            ["wants"] = new BlueList<InboxStarbaseFuelQuantity>(
+                Content.FuelNeeded.Select(item => new InboxStarbaseFuelQuantity(item)).ToArray()
+            ),
+        };
+}
+
+internal sealed record InboxStarbaseFuelQuantity(StructureDeliveryQuantity Fuel) : BlueModel
+{
+    public override object ToBlue() => new Dictionary<string, object?> { ["typeID"] = Fuel.TypeId, ["quantity"] = Fuel.Quantity };
 }
 
 internal sealed record InboxSovereigntySelfDestructData(SovereigntySelfDestructContent Countdown) : BlueModel

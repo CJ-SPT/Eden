@@ -15,4 +15,9 @@ public sealed class SavedStarbaseTower
     public StarbasePositionState State { get; set; }
     public long? StartedAt { get; set; }
     public long? EndsAt { get; set; }
+    public long? NextFuelAt { get; set; }
+    public bool ShowFuelInCalendar { get; set; }
+    public bool SendFuelNotifications { get; set; }
+    public long? FuelCalendarEventId { get; set; }
+    public bool FuelAlertSent { get; set; }
 }

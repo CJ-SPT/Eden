@@ -15,6 +15,10 @@ internal sealed partial class EconomyTransaction
                 {
                     Remove(milestone);
                 }
+                if (Set<Eden.Data.World.Characters.SavedAccountFeedback>().Find(removed.Id) is { } feedback)
+                {
+                    Remove(feedback);
+                }
                 RemoveRange(Set<Eden.Data.World.Characters.Pilot>().Where(child => child.AccountId == removed.Id));
                 break;
             case Eden.Data.World.Redemption.SavedRedeemToken removed:

@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Eden.Gameplay.Tournaments;
 
@@ -17,6 +18,8 @@ public sealed record TournamentTeamSettings(string Name, int CorporationId, long
 
 public sealed record TournamentSeriesSettings(int Id, TournamentTeamSettings Red, TournamentTeamSettings Blue);
 
+public sealed record TournamentHullOption(int TypeId, string Name);
+
 public sealed record TournamentSettings(
     int Id,
     string Name,
@@ -26,7 +29,8 @@ public sealed record TournamentSettings(
     int MaximumPilots,
     int BansPerTeam,
     Dictionary<int, int> ShipPoints,
-    TournamentSeriesSettings[] Series
+    TournamentSeriesSettings[] Series,
+    bool AllowBannedFlagships = false
 );
 
 public sealed record TournamentHostOptions(long[] RefereeAccounts, TournamentArenaSettings[] Arenas, TournamentSettings[] Tournaments)
@@ -60,12 +64,24 @@ public enum TournamentSide
     Blue,
 }
 
+[Flags]
+public enum TournamentRestrictions
+{
+    None = 0,
+    Movement = 1,
+    Warp = 2,
+    Lock = 4,
+    Drones = 8,
+}
+
 public sealed record TournamentTeamState(
     TournamentTeamSettings Definition,
     ImmutableArray<long> Pilots,
     ImmutableArray<int> Bans,
     bool Locked
 );
+
+public sealed record TournamentFlagship(long PilotId, long ShipId, int ShipTypeId);
 
 public sealed record TournamentMatchState(
     TournamentPhase Phase,
@@ -85,6 +101,11 @@ public sealed record TournamentMatchState(
     public ImmutableArray<TournamentPilot> RedEntered { get; init; } = [];
     public ImmutableArray<TournamentPilot> BlueEntered { get; init; } = [];
     public Guid? CountdownRuntime { get; init; }
+    public ImmutableDictionary<TournamentSide, TournamentFlagship> Flagships { get; init; } =
+        ImmutableDictionary<TournamentSide, TournamentFlagship>.Empty;
+
+    [JsonIgnore]
+    public TournamentRestrictions Restrictions { get; init; }
 }
 
 public sealed record TournamentPilot(
@@ -128,20 +149,36 @@ public abstract record TournamentAction
 
     public sealed record ChangePilot(TournamentSide Side, long PilotId, bool Add) : TournamentAction;
 
+    public sealed record Restrict(TournamentRestrictions Rule, bool Enabled) : TournamentAction;
+
+    public sealed record NominateCaptain(TournamentSide Side, long PilotId, long RefereeId) : TournamentAction;
+
+    public sealed record RequestBans(int TournamentId, long RedPilotId, long BluePilotId, int Quantity) : TournamentAction;
+
+    public sealed record OverrideError(long PilotId, string Error) : TournamentAction;
+
+    public sealed record CleanupGrid : TournamentAction;
+
     public sealed record Transition(TournamentPhase Phase, TournamentPhase? From = null) : TournamentAction;
 }
 
 public interface IHostedTournaments
 {
+    bool Enabled { get; }
     bool TravelEnabled { get; }
     bool CanBind(int systemId);
     TournamentDirectory Directory();
     TournamentSettings? Rules(int tournamentId);
+    IReadOnlyList<TournamentHullOption> Hulls(int tournamentId);
     IReadOnlyList<TournamentSeries> Series(int tournamentId);
     TournamentMatch? Current(int systemId);
     TournamentMatch? Read(int systemId, long matchId);
     TournamentMatch Create(int systemId, int tournamentId, int seriesId, int points, int seconds, int overtime);
     TournamentMatch Update(int systemId, long matchId, TournamentAction action);
+    TournamentRestrictions Restrictions(int systemId, long pilotId);
+    TournamentOffer? PendingOffer(long pilotId);
+    void AcceptCaptain(long pilotId, long offerId);
+    void SubmitBans(long pilotId, long offerId, int[] shipTypes);
     void TeleportTeam(int systemId, long matchId, TournamentSide side, int beaconIndex);
     void ReturnParticipants(int systemId, long matchId, TournamentSide? side);
     void TeleportReferee(int systemId, long pilotId, long shipId, long connectionId);

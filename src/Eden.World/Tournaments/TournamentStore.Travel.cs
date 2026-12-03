@@ -42,7 +42,7 @@ internal sealed partial class TournamentStore
                 {
                     throw new InvalidDataException("Confirm the team's roster in pregame before teleporting it.");
                 }
-                var roster = Team(world, state, team);
+                var roster = Team(world, state, side);
                 if (
                     roster.Length != expected.Length
                     || roster.Any(pilot => pilot.Errors.Length != 0)

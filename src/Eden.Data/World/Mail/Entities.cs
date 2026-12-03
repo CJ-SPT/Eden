@@ -57,6 +57,8 @@ public sealed class SavedInboxNotification
                 Type == InboxNotificationType.StructureItemsDelivered
                     ? JsonSerializer.Deserialize<StructureDeliveryContent>(Message)
                     : null,
+            StarbaseFuelWarning =
+                Type == InboxNotificationType.StarbaseFuelWarning ? JsonSerializer.Deserialize<StarbaseFuelWarningContent>(Message) : null,
             StructureOwnershipTransfer =
                 Type == InboxNotificationType.StructureOwnershipTransferred
                     ? JsonSerializer.Deserialize<StructureOwnershipTransferContent>(Message)

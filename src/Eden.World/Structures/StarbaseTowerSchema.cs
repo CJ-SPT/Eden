@@ -6,6 +6,8 @@ namespace Eden.World.Structures;
 
 internal static class StarbaseTowerSchema
 {
+    internal const int FuelVersion = 299;
+
     internal static void Configure(ModelBuilder model)
     {
         var tower = model.Entity<SavedStarbaseTower>();
@@ -14,7 +16,8 @@ internal static class StarbaseTowerSchema
         tower.HasIndex(row => row.CorporationId);
     }
 
-    internal static void Upgrade(WorldDbContext world) =>
+    internal static void Upgrade(WorldDbContext world)
+    {
         world.Database.ExecuteSqlRaw(
             """
             CREATE TABLE IF NOT EXISTS WorldStarbaseTower (
@@ -23,6 +26,40 @@ internal static class StarbaseTowerSchema
             );
             CREATE INDEX IF NOT EXISTS IX_WorldStarbaseTower_SystemId ON WorldStarbaseTower(SystemId);
             CREATE INDEX IF NOT EXISTS IX_WorldStarbaseTower_CorporationId ON WorldStarbaseTower(CorporationId);
+            """
+        );
+        var columns = world.Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('WorldStarbaseTower')").ToHashSet();
+        if (!columns.Contains("NextFuelAt"))
+        {
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldStarbaseTower ADD COLUMN NextFuelAt INTEGER");
+        }
+        if (!columns.Contains("ShowFuelInCalendar"))
+        {
+            world.Database.ExecuteSqlRaw(
+                """
+                ALTER TABLE WorldStarbaseTower ADD COLUMN ShowFuelInCalendar INTEGER NOT NULL DEFAULT 0;
+                ALTER TABLE WorldStarbaseTower ADD COLUMN SendFuelNotifications INTEGER NOT NULL DEFAULT 0;
+                ALTER TABLE WorldStarbaseTower ADD COLUMN FuelCalendarEventId INTEGER;
+                ALTER TABLE WorldStarbaseTower ADD COLUMN FuelAlertSent INTEGER NOT NULL DEFAULT 0;
+                """
+            );
+        }
+        world.Database.ExecuteSqlRaw("CREATE INDEX IF NOT EXISTS IX_WorldStarbaseTower_NextFuelAt ON WorldStarbaseTower(NextFuelAt)");
+    }
+
+    internal static void BackfillFuelAuthorityHistory(WorldDbContext world) =>
+        world.Database.ExecuteSqlRaw(
+            """
+            INSERT INTO WorldAllianceHistory (CorporationId, AllianceId, StartedAt)
+            SELECT member.CorporationId, member.AllianceId, member.JoinedAt FROM WorldAllianceMember member
+            WHERE member.JoinedAt > 0 AND NOT EXISTS (
+                SELECT 1 FROM WorldAllianceHistory history WHERE history.CorporationId = member.CorporationId
+            );
+            INSERT INTO WorldSovereigntyOwnershipChange (SystemId, OwnerId, ChangedAt)
+            SELECT claim.SystemId, claim.AllianceId, claim.ClaimedAt FROM WorldSovereigntyClaim claim
+            WHERE claim.AllianceId > 0 AND claim.ClaimedAt > 0 AND NOT EXISTS (
+                SELECT 1 FROM WorldSovereigntyOwnershipChange history WHERE history.SystemId = claim.SystemId
+            );
             """
         );
 }

@@ -96,6 +96,9 @@ internal sealed record IncomingMachoPacket(string Name, object?[] Fields)
         return route;
     }
 
+    internal IReadOnlyDictionary<string, object?>? ReleasedReferences() =>
+        Fields[5] is Dictionary<string, object?> outside ? outside.GetValueOrDefault("OID-") as Dictionary<string, object?> : null;
+
     private BlueInstance Response(string name, int command, object? body) => PilotSessionWire.Response(Fields, name, command, body);
 
     public BlueInstance CallSucceeded(BlueModel reply) => Response("CallRsp", 7, new object?[] { reply.EncodeReply() });

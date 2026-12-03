@@ -52,6 +52,7 @@ internal sealed partial class ResidentEconomy
         RegisterPersonalSettings();
         RegisterChatHistory();
         RegisterPlayerAbuseReports();
+        RegisterAccountFeedback();
         RegisterSupportPetitions();
         Register(
             new EconomyTable<TestingWalletGrant, EconomyTestingWalletGrant>(

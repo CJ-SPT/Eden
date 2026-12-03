@@ -58,6 +58,7 @@ internal sealed partial class ResidentEconomy
                         )
                     ),
                 row => new(row.Id),
+                indexes: [new(nameof(SavedSovereigntyOwnershipChange.SystemId), row => row.Change.SystemId)],
                 changed: (_, _) => _sovereigntyOwnershipChanges = null,
                 rowIdIsKey: true
             )

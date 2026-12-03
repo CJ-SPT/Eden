@@ -22,6 +22,7 @@ public enum InboxNotificationType
     MissionOfferExpired = 71,
     MissionTimedOut = 72,
     StorylineMissionAvailable = 73,
+    StarbaseFuelWarning = 76,
     ContactAdded = 89,
     ContactEdited = 90,
     OrbitalAttacked = 93,
@@ -146,6 +147,15 @@ public sealed record CorporationWarNotificationContent(
 
 public sealed record StructureDeliveryQuantity(int TypeId, long Quantity);
 
+public sealed record StarbaseFuelWarningContent(
+    int TowerTypeId,
+    int SystemId,
+    int MoonId,
+    int CorporationId,
+    int? AllianceId,
+    IReadOnlyList<StructureDeliveryQuantity> FuelNeeded
+);
+
 public sealed record StructureOwnershipTransferContent(
     long StructureId,
     int StructureTypeId,
@@ -205,6 +215,7 @@ public sealed record InboxNotification(
 )
 {
     public StructureDeliveryContent? StructureDelivery { get; init; }
+    public StarbaseFuelWarningContent? StarbaseFuelWarning { get; init; }
     public StructureOwnershipTransferContent? StructureOwnershipTransfer { get; init; }
     public StructureReinforcementNotice? StructureReinforcement { get; init; }
     public OrbitalCombatNotificationContent? OrbitalCombat { get; init; }

@@ -211,11 +211,21 @@ public sealed record PlanetaryDistributionSample(double Base, double Quality, do
 
 public sealed record PlanetaryProgramDesign(int TypeId, long CycleTicks, int LifetimeHours, int BaseQuantity, double HeadRadius);
 
+public sealed record PlanetaryDepletionPoint(double Latitude, double Longitude, int BaseQuantity, int DurationMinutes, double HeadRadius);
+
+public sealed record PlanetaryDepletionSample(double Baseline, double Simulated);
+
 public interface IPlanetaryAdministration
 {
     void AddCommodity(long pilotId, int planetId, long pinId, PlanetaryCommodity commodity);
     IReadOnlyDictionary<int, PlanetaryDistributionSample> LocalDistribution(int planetId, double latitude, double longitude);
     void ForceInstallProgram(long pilotId, int planetId, long pinId, PlanetaryProgramDesign design);
+    IReadOnlyList<PlanetaryDepletionSample> SimulateDepletion(
+        int planetId,
+        int typeId,
+        long duration,
+        IReadOnlyList<PlanetaryDepletionPoint> points
+    );
 }
 
 public sealed record PlanetaryCargoRequest(long ItemId, int Quantity);

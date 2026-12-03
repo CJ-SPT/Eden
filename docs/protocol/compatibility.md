@@ -636,6 +636,59 @@ Not performed; agent client testing is disabled.
 
 None.
 
+## Tournament controls, tower fuel and player services
+
+| Hosted operations | Added pairs |
+| --- | ---: |
+| [Tournament referee controls and participant prompts](tournaments.md#referee-controls-and-participant-prompts) | 10 |
+| [Legacy control tower fuel and advisories](structures.md#legacy-control-tower-fuel-and-advisories) | 3 |
+| [System menu account feedback](characters.md#system-menu-account-feedback) | 2 |
+| [Encoded fragment decoding](inventory.md#decoding-inventory-fragments) | 1 |
+| [Staff planetary depletion forecast](planetary.md#staff-depletion-forecast) | 1 |
+
+World version **302** preserves the scheduled tower fuel deadline and advisories, plus the last authenticated feedback
+response per account. Tournament offers and restrictions follow the current match owner and selected roster. The staff
+depletion forecast samples the resident planet without changing its resources. Encoded fragments use authorized host media.
+
+The build **3662168** archive scan ran in **191.06 seconds** over `b353734b` using archive SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. It found **1,216 of 1,364 pairs (89.1%)**,
+with **141 unmatched**, **7 compatibility-only** and **30 unresolved selectors** outside the pair count. All 12,789 modules
+and 171,678 code objects decoded without failures. The 1,929 caller sites, generated registry and unresolved CSV match
+the previous snapshot.
+
+### Automated validation
+
+The affected `Test-Feature.ps1` run passed **190** cases in **139.79 seconds** after a **44.75-second** build. It selected
+`HostedTournamentTests`, `TournamentTravelTests`, `StarbaseTowerTests`, `StructureAnchoringTests`, `MobileDisruptorProtocolTests`,
+`CorporationClosureTests`, `CorporationCalendarTests`, `ContactNotificationCostTests`, `StructureOwnershipTransferTests`,
+`MoonExtractionTests`, `PlanetaryAdministrationTests`, `PlanetaryResourceTests`, `PlanetaryRulesTests`,
+`PlanetarySkillExtractionTests`, `PlanetaryProtocolTests`, `TargetingTests`, `EncodedFragmentTests`, `AccountFeedbackTests`,
+`CorporationStorageTests`, `LauncherApiTests` and `GateCloakTests`, plus the account-feedback and player-report administrator
+authentication checks and `WorldMigrationTests.Version269UpgradePreservesExistingSleeperProgress`. The run skipped the
+launcher deadline case because the pinned source path was unset. The report is
+`artifacts/feature-tests/results/87643de684364a2e9cf59d570cdf74f7/tests.trx`.
+
+The final solution restore took **0.72 seconds**, and the build passed with zero warnings and errors in **33.95 seconds**.
+After the authority and upgrade changes, `StarbaseTowerTests`, `AllianceMembershipTests`, `AllianceBillingTests`,
+`EntosisCaptureTests`, `SovereigntyClaimCustodyTests` and the version 269 migration case passed **40/40 in 36.85 seconds**.
+The report is `artifacts/machonet-twelfth-solution/results/authority.trx`.
+
+The headless `LauncherApiTests.LaunchReplyReportsTheExactTicketDeadlineNearSessionExpiry` case passed against the pinned
+manifest and certificate bundle in **12.97 seconds**. The report is
+`artifacts/machonet-twelfth-solution/results/launcher-pinned.trx`. The full .NET suite was outside this validation.
+
+The route classifier passed 21 checks using the pinned xdis decoder, catalog setup passed nine, formatting policy passed
+nine, and the runtime catalog policy passed. The combined policy run took **6.01 seconds**. The full formatting check passed
+in **77.55 seconds**, including CSharpier on 4,080 files, and the added protocol links resolved.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
 ## Legacy directory, sovereignty and account reads
 
 | Feature | Pinned routes |

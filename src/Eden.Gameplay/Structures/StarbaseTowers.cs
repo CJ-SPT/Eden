@@ -11,6 +11,8 @@ public enum StarbasePositionState
 {
     Unanchored = 0,
     Anchored = 1,
+    Onlining = 2,
+    Online = 4,
 }
 
 public sealed record StarbaseTowerScene(StarbasePositionState State, long? StartedAt, long DelayMilliseconds, double Mass);
@@ -18,6 +20,15 @@ public sealed record StarbaseTowerScene(StarbasePositionState State, long? Start
 public sealed record StarbaseTowerLocation(int TypeId, long TowerId, int SystemId);
 
 public sealed record StarbaseTowerLaunch(long TowerId, InventoryChange Cargo);
+
+public sealed record StarbaseFuelBay(InventoryItem Tower, double Capacity, double StrontiumCapacity, IReadOnlyList<InventoryItem> Contents);
+
+public interface IStarbaseFuelBayWatch : IDisposable
+{
+    long Revision { get; }
+}
+
+public sealed record StarbaseFuelAdvisories(bool ShowInCalendar, bool SendFuelNotifications);
 
 public interface IStarbaseTowers
 {
@@ -28,6 +39,14 @@ public interface IStarbaseTowers
     int ReadMoon(long pilotId, long shipId, long towerId);
     void SetAnchoring(long pilotId, long shipId, long towerId, bool anchor, SpacePosition? requestedPosition = null);
     IReadOnlyList<InventoryChange> Scoop(long pilotId, long shipId, long towerId);
+    double ConsumptionFactor(long pilotId, long shipId, long towerId);
+    void SetOnline(long pilotId, long shipId, long towerId, bool online);
+    StarbaseFuelBay FuelBay(long pilotId, long shipId, long towerId);
+    IStarbaseFuelBayWatch WatchFuelBay(long towerId);
+    IReadOnlyList<InventoryChange> MoveFuel(long pilotId, long shipId, long towerId, long destinationId, InventoryMoveRequest request);
+    void AdvanceFuel();
+    StarbaseFuelAdvisories FuelAdvisories(long pilotId, long shipId, long towerId);
+    void SetFuelAdvisories(long pilotId, long shipId, long towerId, StarbaseFuelAdvisories settings);
 }
 
 public static class StarbaseTowerRules
@@ -36,6 +55,7 @@ public static class StarbaseTowerRules
     public const int TowerGroup = 365;
     public const int MoonGroup = 8;
     public const double InteractionRange = 30_000;
+    public const double ConfigurationRange = 50_000;
     public const double ScoopRange = 2_500;
     public const double MoonSnapOffset = 100_000;
     public const double MinimumClearance = 2_000;

@@ -130,6 +130,103 @@ public sealed class PlanetaryAdministrationTests
         Assert.Equal(design, PlanetaryRules.Pin(industry.Read(f.PilotId, PlanetId).Colony!, extractorId).Program);
     }
 
+    [Fact]
+    public async Task NativeGmDepletionManagerDisplaysAReadOnlyForecastOfTheResidentResourceField()
+    {
+        using var f = Prepare();
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        var colony = Deploy(f);
+        var extractor = colony.Pins.Single(pin => pin.TypeId == Extractor);
+        var head = Assert.Single(extractor.Heads!);
+        using var scope = f.Db.Services.CreateScope();
+        var router = scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
+        using var gm = PlanetaryProtocolTests.Context(f, roles: PilotRole.GameMasterLow);
+        using var player = PlanetaryProtocolTests.Context(f);
+        string service = Bind(router, gm);
+        const string method = "GMRunDepletionSim";
+        const int resource = PlanetaryResources.BaseMetals;
+        const long duration = 14 * TimeSpan.TicksPerDay;
+        var point = DepletionPoint(head.Latitude, head.Longitude, 500, 1440, PlanetaryRules.MaximumHeadRadius);
+        object?[] forecast = [(long)resource, DepletionRequest(duration, [point])];
+        Assert.Same(PilotCallResult.Unsupported, Call(router, gm, "planetMgr", method, forecast));
+        Assert.Same(PilotCallResult.Unsupported, Call(router, player, Bind(router, player), method, forecast));
+        Assert.IsType<PilotCallResult.Failure>(Call(router, gm, service, method, [(long)resource, DepletionRequest(1, [point])]));
+        Assert.IsType<PilotCallResult.Failure>(Call(router, gm, service, method, [(long)Water, DepletionRequest(duration, [point])]));
+        var invalidPoint = DepletionPoint(head.Latitude, head.Longitude, 500, 1440, 1);
+        Assert.IsType<PilotCallResult.Failure>(
+            Call(router, gm, service, method, [(long)resource, DepletionRequest(duration, [invalidPoint])])
+        );
+        Assert.Empty(gm.Notifications);
+
+        long installed = f.Clock.Now;
+        const long cycle = TimeSpan.TicksPerHour;
+        const int programHours = 4;
+        const double radius = 1;
+        Assert.Same(
+            PilotCallResult.None,
+            Call(router, gm, service, "GMForceInstallProgram", [extractor.Id, (long)resource, cycle, (long)programHours, 1800L, radius])
+        );
+        gm.Notifications.Clear();
+        f.Clock.AdvanceWallTime(TimeSpan.FromHours(1));
+        var planet = PlanetaryIndustryTests.Industry(f).Read(f.PilotId, PlanetId).Planet;
+        await live.FlushAsync();
+        var persisted = DepletionState(f.Db.Path, f.PilotId);
+        object?[] location = [(long)PlanetId, new object?[] { head.Longitude, head.Latitude }];
+        double current = Value(Report(router, gm, service, location), "final", resource);
+
+        Assert.Same(PilotCallResult.None, Call(router, gm, service, method, forecast));
+        var notification = Assert.IsType<PlanetaryDepletionForecast>(Assert.Single(gm.Notifications));
+        var sample = Assert.Single(notification.Samples);
+        long lifetime = programHours * TimeSpan.TicksPerHour;
+        PlanetaryExtraction expected = new(extractor.Id, resource, installed, installed + lifetime, lifetime, cycle, radius, [head]);
+        long end = f.Clock.Now + duration;
+        var resourceField = PlanetaryResources.LocalDistribution(planet, resource, head.Latitude, head.Longitude, end, [expected]);
+        Assert.Equal(resourceField.Raw, sample.Baseline, 10);
+        Assert.True(resourceField.Depletion > 0);
+        Assert.True(sample.Simulated < sample.Baseline);
+        Assert.Equal("OnRemoteMessage", notification.Name);
+        var arguments = Assert.IsType<object?[]>(BlueMarshal.Decode(BlueMarshal.Encode(notification.Arguments)));
+        Assert.Equal("CustomInfo", BlueRead.Text(arguments[0]));
+        var contents = Assert.IsType<Dictionary<string, object?>>(arguments[1]);
+        string message = BlueRead.Text(contents["info"]);
+        Assert.Contains("forecast after 14 days", message, StringComparison.Ordinal);
+        Assert.Contains("Point 1 | Baseline", message, StringComparison.Ordinal);
+
+        gm.Notifications.Clear();
+        var zero = DepletionPoint(head.Latitude, head.Longitude, 0, 1440, PlanetaryRules.MaximumHeadRadius);
+        Assert.Same(PilotCallResult.None, Call(router, gm, service, method, [(long)resource, DepletionRequest(duration, [zero])]));
+        var noExtraction = Assert.Single(Assert.IsType<PlanetaryDepletionForecast>(Assert.Single(gm.Notifications)).Samples);
+        Assert.Equal(noExtraction.Baseline, noExtraction.Simulated);
+        Assert.Equal(current, Value(Report(router, gm, service, location), "final", resource));
+        await live.FlushAsync();
+        Assert.Equal(persisted, DepletionState(f.Db.Path, f.PilotId));
+    }
+
+    private static BlueInstance DepletionRequest(long duration, List<object?> points) =>
+        new("utillib.KeyVal", new Dictionary<string, object?> { ["totalDuration"] = duration, ["points"] = points });
+
+    private static BlueInstance DepletionPoint(double latitude, double longitude, long amount, long minutes, double radius) =>
+        new(
+            "utillib.KeyVal",
+            new Dictionary<string, object?>
+            {
+                ["longitude"] = longitude,
+                ["latitude"] = latitude,
+                ["amount"] = amount,
+                ["duration"] = minutes,
+                ["headRadius"] = radius,
+            }
+        );
+
+    private static (string Resources, string Colony) DepletionState(string path, long pilotId)
+    {
+        using WorldDbContext saved = new(path);
+        return (
+            saved.Set<SavedPlanetaryResources>().Find(PlanetId)!.StateJson,
+            saved.Set<SavedPlanetaryColony>().Find(pilotId, PlanetId)!.StateJson
+        );
+    }
+
     private static Dictionary<string, object?> Report(PilotCallRouter router, PilotCallContext context, string service, object?[] point)
     {
         var reply = Assert.IsType<PilotCallResult.Success>(Call(router, context, service, "GMGetLocalDistributionReport", point));

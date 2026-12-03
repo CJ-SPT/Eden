@@ -17,8 +17,7 @@ solarSystemID)` tuples. `GetMoonForTower(itemID)` returns the associated moon ID
 abundance. Pilots can use the native unanchor effect and scoop a fully released tower into available cargo space.
 
 The flight scene sends position and state changes to active observers. The saved tower reserves the same item identity
-until recovery to cargo. Corporation closure requires recovery of all placed towers. Fuel, forcefields, tower combat
-and historical moon production remain open.
+until recovery to cargo. Corporation closure requires recovery of all placed towers.
 
 Build **3662168** `eve/client/script/parklife/posAnchorSvc.pyj`, `playerOwned.pyj`, `ui/inflight/moonmining.pyj` and
 `eve/common/script/mgt/posConst.pyj` define the positional arguments, moon read and state fields. The mounted Amarr
@@ -31,6 +30,52 @@ tuple shape. The archive SHA-256 is recorded in the [pinned route inventory](../
 The exact lifecycle test and its corporation-closure and mobile-disruptor dependencies passed all 12 cases in
 20.04 seconds after a 38.01-second build. The lifecycle verifies native bound calls, launch inventory and ball state,
 the corporation directory and moon, restart during anchoring, a refused closure, unanchor authority and the cargo return.
+
+## Legacy control tower fuel and advisories
+
+The same `EDEN_LEGACY_STARBASES=1` host setting enables fuel handling after anchoring. Pilots with the corporation's
+starbase configuration or caretaker role can approach within 2,500 m of the tower to view its fuel and strontium bays
+and load eligible cargo. The configuration role can also withdraw from the bays. The bay owns the moved stacks, each
+with normal quantity and capacity checks. The mounted resource rules determine which items belong in each bay.
+
+An open bay receives native `OnItemChange` notifications for committed fuel burns and transfers. Eden checks the
+viewer's current ship, range and corporation roles when that bay changes. `moonmining.pyj` refreshes the fuel panel
+on inventory changes. Build **3662168** `ObjectCallGPCS.pyj`, decompressed SHA-256
+`f6aa69c71c05c85e59dea171bf23e30f22ae4c3836b2ff6435b1c2d363afa6e3`, sends the matching `OID-` object release.
+Ending a bound view, location scope, or pilot session stops its updates.
+
+The exact `FuelBurnNotifiesOnlyNearbyAuthorizedBoundBaysUntilNativeRelease` case and the existing fuel and custody
+cases passed **3/3** with a 48.83s build and 17.92s test run. The observer fixture checks authorization, changed and
+exhausted stacks, native release, role revocation, and duplicate suppression.
+
+The configuration role can use the native online effect **901**. A tower needs enough fuel for its first cycle before it
+starts its mounted onlining timer. At completion it pays for that cycle and publishes the Online state. Subsequent cycles
+charge at their recorded deadlines. The tower becomes anchored and offline at the first unpaid deadline. Checkpoints
+retain the exact next deadline, including during onlining. Resident sovereignty ownership and corporation alliance membership
+determine the fuel discount and the `posMgr.GetConsumptionFactor(itemID)` float shown by the stock panel. Catch-up cycles use
+the recorded ownership and membership at each deadline. The fuel owner advances due alliance and sovereignty changes
+before charging and seeds history for pre-existing ownership during the world upgrade.
+
+`posMgr.GetTowerNotificationSettings(itemID)` returns `utillib.KeyVal` with `showInCalendar` and `sendFuelNotifications`.
+`SetTowerNotifications(itemID, showInCalendar, sendFuelNotifications)` updates those preferences in the tower owner's
+configuration role. The calendar forecasts the first cycle the reserves cannot pay for. Refueling reschedules the event,
+and taking a tower offline cancels it. With fuel alerts enabled, the tower sends a native Structures notification to the
+configuration and caretaker roles once per low-fuel interval. Eden uses a 24-hour warning window.
+
+Build **3662168** `ui/services/menusvc.pyj`, `ui/inflight/moonmining.pyj`, `environment/invControllers.pyj`,
+`dogma/const.pyj` and `posConst.pyj` establish the native calls, storage flags and timing fields. The mounted data supplies
+tower type **12235**'s 30-minute onlining delay, hourly burn of 40 Amarr Fuel Blocks, 140,000 m³ fuel bay and separate
+50,000 m³ strontium bay. `notificationUtil.pyj` and localization messages **236001** and **236813–236816** establish
+the native low-fuel fields and shortage lines. EVE.js **261130.2** `posMgrService.js` and `starbaseFuelRuntime.js`
+corroborate the float, settings shape and cycle lifecycle. High-security deployment, shield access, combat, reinforcement
+and historical moon production remain outside the hosted tower runtime.
+[EVE University POS setup](https://wiki.eveuniversity.org/POS_Setup) ·
+[CCP starbase fuel calendar patch](https://www.eveonline.com/news/view/patch-notes-for-escalation-to-inferno)
+
+`StarbaseTowerTests.NativeTowerFuelBaysChargeOnDeadlineAcrossRestartAndStopWhenEmpty` passed in **13.33 seconds** after a
+**20.24-second** isolated build. It covers physical cargo custody, native role checks, a saved onlining deadline, the first
+unpaid cycle, the notification payload and calendar cancellation. It also verifies a catch-up window with three cycles paid
+at full, discounted and restored full rates. The report is `artifacts/starbase-fuel/results/historical-payment-and-advisories.trx`.
 
 ## Native Upwell docking denials
 

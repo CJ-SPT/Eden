@@ -36,7 +36,8 @@ internal sealed class InventoryTransfers(
     IPilotShipSharing? sharing = null,
     IPilotMobileRefitting? mobileRefitting = null,
     IIncursionCargo? incursionCargo = null,
-    Eden.Gameplay.Structures.IMetenoxHarvesting? metenox = null
+    Eden.Gameplay.Structures.IMetenoxHarvesting? metenox = null,
+    Eden.Protocol.Structures.StarbaseTowerHandler? starbases = null
 )
 {
     internal PilotCallResult Move(PilotCallContext context, string service, InventoryMoveRequest request, string? passwordBinding = null)
@@ -52,6 +53,10 @@ internal sealed class InventoryTransfers(
             : InventoryHandler.ShipContainer(service, context.Pilot);
         try
         {
+            if (destination == context.Pilot.ShipId && starbases?.OwnsId(source) == true)
+            {
+                return starbases.MoveFuel(context, source, destination, request);
+            }
             if (
                 context.Pilot.Position is null
                 && source == context.Pilot.DockedLocationId

@@ -1,5 +1,6 @@
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Exploration;
+using Eden.Gameplay.Structures;
 using Eden.Gameplay.Tournaments;
 using Eden.Infrastructure.Diagnostics;
 using Eden.Infrastructure.Operations;
@@ -14,7 +15,8 @@ internal sealed class ActivityRewardMaintenance(
     IPilotOperationScope? operations = null,
     IEncounterSurveillance? ess = null,
     IHostedTournaments? tournaments = null,
-    IResourceWarsExpeditions? resourceWars = null
+    IResourceWarsExpeditions? resourceWars = null,
+    IStarbaseTowers? starbases = null
 ) : IDisposable
 {
     private Task _loop = Task.CompletedTask;
@@ -68,6 +70,15 @@ internal sealed class ActivityRewardMaintenance(
         catch (Exception error)
         {
             ServerLog.Console.Error($"Resource Wars deadline settlement failed and will retry: {error}");
+        }
+        try
+        {
+            using var operation = operations?.Begin();
+            starbases?.AdvanceFuel();
+        }
+        catch (Exception error)
+        {
+            ServerLog.Console.Error($"Control tower fuel settlement failed and will retry: {error}");
         }
     }
 

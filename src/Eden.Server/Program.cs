@@ -516,7 +516,10 @@ internal static class Program
                         services.GetRequiredService<ChatCertificate>().PublicPem,
                         services.GetRequiredService<SkillClientPublisher>(),
                         services.GetRequiredService<Eden.World.Modding.ModStore>()
-                    ),
+                    )
+                    {
+                        EncodedFragments = services.GetRequiredService<EncodedFragmentMedia>(),
+                    },
                     administrationUrl
                 );
                 lifetime.OnStop("launcher account access", readiness.StartWorld);

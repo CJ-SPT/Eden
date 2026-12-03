@@ -26,6 +26,7 @@ internal sealed partial class TournamentStore(
     private const string MatchSequence = "HostedTournamentMatch";
     private const int CountdownSeconds = 10;
     private const int ShipCategory = 6;
+    private const string BannedHullError = "Hull banned for this match";
 
     private sealed record Arena(TournamentArenaSettings Settings, SpacePosition Center, FrozenDictionary<long, StaticSpaceObject> Anchors);
 
@@ -34,6 +35,7 @@ internal sealed partial class TournamentStore(
     private readonly Guid _runtime = Guid.NewGuid();
     private long _nextDeadline;
     private long Now => clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+    public bool Enabled => _rules.Count != 0;
     public bool TravelEnabled { get; } = options.Arenas?.Any(arena => arena.StagingStations is { Length: > 0 }) == true;
 
     public bool CanBind(int systemId) => _arenas.Value.ContainsKey(systemId);
@@ -50,6 +52,11 @@ internal sealed partial class TournamentStore(
     }
 
     public TournamentSettings? Rules(int tournamentId) => _rules.GetValueOrDefault(tournamentId);
+
+    public IReadOnlyList<TournamentHullOption> Hulls(int tournamentId) =>
+        Rules(tournamentId) is { } rules
+            ? rules.ShipPoints.Keys.Order().Select(type => new TournamentHullOption(type, database.Catalog.Items[type].Name)).ToArray()
+            : [];
 
     public IReadOnlyList<TournamentSeries> Series(int tournamentId)
     {
@@ -209,6 +216,16 @@ internal sealed partial class TournamentStore(
                 change.Side,
                 (team, other) => ChangePilot(world, state, team, other, change)
             ),
+            TournamentAction.Restrict restrict when state.Phase is TournamentPhase.Warpin or TournamentPhase.Countdown =>
+                ChangeRestrictions(state, restrict),
+            TournamentAction.NominateCaptain nomination when state.Phase == TournamentPhase.Pregame => NominateCaptain(
+                world,
+                row,
+                nomination
+            ),
+            TournamentAction.RequestBans request when state.Phase == TournamentPhase.Banning => RequestBans(world, row, request),
+            TournamentAction.OverrideError exception when state.Phase == TournamentPhase.Pregame => ApproveFlagship(world, row, exception),
+            TournamentAction.CleanupGrid when state.Phase == TournamentPhase.Complete => CleanupGrid(world, row, arena),
             TournamentAction.Transition transition when transition.From is null || transition.From == state.Phase => Transition(
                 world,
                 live,
@@ -219,6 +236,11 @@ internal sealed partial class TournamentStore(
             _ => throw new InvalidDataException("The requested action is unavailable in this match phase."),
         };
         row.State = next with { Revision = state.Revision + 1 };
+        PublishRestrictionChanges(world, systemId, state, row.State);
+        if (next.Phase != state.Phase)
+        {
+            CloseOffers(world, row.Id);
+        }
         var view = Snapshot(world, arena, row);
         world.Commit();
         Volatile.Write(ref _nextDeadline, Math.Min(_nextDeadline, Deadline(view.State)));
@@ -228,11 +250,16 @@ internal sealed partial class TournamentStore(
     public void Advance()
     {
         long now = Now;
-        if (_rules.Count == 0 || now < Volatile.Read(ref _nextDeadline) || LiveWorld.Find(database.Path) is not { } live)
+        if (
+            _rules.Count == 0
+            || now < Volatile.Read(ref _nextDeadline) && now < Volatile.Read(ref _nextOfferExpiry)
+            || LiveWorld.Find(database.Path) is not { } live
+        )
         {
             return;
         }
         using var world = live.Economy.Begin(TransactionParticipants.None);
+        ExpireOffers(world, now);
         long next = long.MaxValue;
         foreach (var row in Matches(world).Where(row => row.State.Phase is TournamentPhase.Countdown or TournamentPhase.InProgress))
         {
@@ -262,7 +289,7 @@ internal sealed partial class TournamentStore(
                 };
             case (TournamentPhase.Pregame, TournamentPhase.Warpin):
                 RequireReady(world, live, arena, row, requireRange: false);
-                return state with { Phase = to };
+                return state with { Phase = to, Restrictions = TournamentRestrictions.None };
             case (TournamentPhase.Warpin, TournamentPhase.Countdown):
                 var ready = RequireReady(world, live, arena, row, requireRange: true);
                 long starts = Now + CountdownSeconds * TimeSpan.TicksPerSecond;
@@ -284,7 +311,7 @@ internal sealed partial class TournamentStore(
                 {
                     throw new InvalidDataException("Return the match participants before resetting it.");
                 }
-                return state with { Phase = to };
+                return state with { Phase = to, Restrictions = TournamentRestrictions.None };
             default:
                 throw new InvalidDataException("The requested match phase does not follow the current phase.");
         }
@@ -310,12 +337,19 @@ internal sealed partial class TournamentStore(
                 row.State = Abort(state) with { Revision = state.Revision + 1 };
                 return;
             }
-            state = state with { Phase = TournamentPhase.InProgress, Revision = state.Revision + 1, CountdownRuntime = null };
+            state = state with
+            {
+                Phase = TournamentPhase.InProgress,
+                Revision = state.Revision + 1,
+                CountdownRuntime = null,
+                Restrictions = TournamentRestrictions.None,
+            };
         }
         if (state.Phase == TournamentPhase.InProgress && state.EndsAt <= now)
         {
             state = state with { Phase = TournamentPhase.Complete, Revision = state.Revision + 1 };
         }
+        PublishRestrictionChanges(world, row.SystemId, row.State, state);
         row.State = state;
     }
 
@@ -523,15 +557,17 @@ internal sealed partial class TournamentStore(
         var state = row.State;
         var red = state.Phase is TournamentPhase.InProgress or TournamentPhase.Complete
             ? state.RedEntered.ToArray()
-            : Team(world, state, state.Red);
+            : Team(world, state, TournamentSide.Red);
         var blue = state.Phase is TournamentPhase.InProgress or TournamentPhase.Complete
             ? state.BlueEntered.ToArray()
-            : Team(world, state, state.Blue);
+            : Team(world, state, TournamentSide.Blue);
         return new(row.Id, row.TournamentId, row.SeriesId, row.SystemId, state, red, blue, arena.Settings.Beacons);
     }
 
-    private static TournamentPilot[] Team(WorldAction world, TournamentMatchState state, TournamentTeamState team)
+    private static TournamentPilot[] Team(WorldAction world, TournamentMatchState state, TournamentSide side)
     {
+        var (team, _) = Teams(state, side);
+        var flagship = state.Flagships.GetValueOrDefault(side);
         List<TournamentPilot> roster = [];
         foreach (long id in team.Pilots)
         {
@@ -548,15 +584,34 @@ internal sealed partial class TournamentStore(
             {
                 errors.Add("Hull unavailable under this tournament rule set");
             }
-            if (state.Red.Bans.Contains(ship.TypeId) || state.Blue.Bans.Contains(ship.TypeId))
+            if (Banned(state, ship.TypeId) && flagship != new TournamentFlagship(id, ship.Id, ship.TypeId))
             {
-                errors.Add("Hull banned for this match");
+                errors.Add(BannedHullError);
             }
             long location = world.Positions.Find(ship.Id)?.SystemId is int systemId ? systemId : ship.DockedLocationId;
             roster.Add(new(id, ship.TypeId, ship.Id, location, points, errors.ToArray()));
         }
         return roster.ToArray();
     }
+
+    private TournamentMatchState ApproveFlagship(WorldAction world, SavedTournamentMatch row, TournamentAction.OverrideError exception)
+    {
+        var state = row.State;
+        var side = state.Red.Pilots.Contains(exception.PilotId) ? TournamentSide.Red : TournamentSide.Blue;
+        var pilot = Team(world, state, side).SingleOrDefault(member => member.Id == exception.PilotId);
+        if (
+            Rules(row.TournamentId)?.AllowBannedFlagships != true
+            || exception.Error != BannedHullError
+            || pilot?.Errors is not [BannedHullError]
+            || state.Flagships.ContainsKey(side)
+        )
+        {
+            throw new InvalidDataException("This pilot does not qualify for the team's permitted flagship exception.");
+        }
+        return state with { Flagships = state.Flagships.Add(side, new(pilot.Id, pilot.ShipId, pilot.ShipTypeId)) };
+    }
+
+    private static bool Banned(TournamentMatchState state, int type) => state.Red.Bans.Contains(type) || state.Blue.Bans.Contains(type);
 
     private static FrozenDictionary<int, TournamentSettings> ValidateRules(TournamentHostOptions options, WorldDatabase database)
     {

@@ -249,6 +249,7 @@ public sealed partial class WorldDbContext(string path) : DbContext
         Eden.World.Chat.PlayerChatRoomSchema.Configure(model);
         Eden.World.Chat.ChatModerationSchema.Configure(model);
         Eden.World.Chat.PlayerAbuseReportSchema.Configure(model);
+        AccountFeedbackSchema.Configure(model);
         Eden.World.Support.PetitionSchema.Configure(model);
         Eden.World.Redemption.SeasonalLoginSchema.Configure(model);
         Eden.World.Redemption.DailyLoginSchema.Configure(model);
