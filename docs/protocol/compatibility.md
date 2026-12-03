@@ -9,6 +9,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 ## Contents
 
 - [Native client diagnostics](#native-client-diagnostics)
+- [Opt-in HUD settings diagnostics](#opt-in-hud-settings-diagnostics)
 - [Cluster, character and station route ownership](#cluster-character-and-station-route-ownership)
 - [Additional hosted MachoNet routes](#additional-hosted-machonet-routes)
 - [Hosted petitions, player reports and client diagnostics](#hosted-petitions-player-reports-and-client-diagnostics)
@@ -95,6 +96,52 @@ Not performed; agent client testing is disabled.
 ### Optional maintainer checks
 
 None.
+
+## Opt-in HUD settings diagnostics
+
+The launcher configuration field `ClientHudDiagnosticsAccounts` defaults to an empty array. Operators can list up to
+64 distinct account IDs for participants who agree to the local diagnostics. Remove an account and restart the host
+to withdraw enrollment.
+
+Build **3662168** runs `SettingsSvc.UpdateSettingsStatistics` on initial character selection. It verifies the signed
+`charMgr.GetSettingsInfo()` reply, installs the Python 2.7 function and sends its result to `charMgr.LogSettings` as one
+positional argument when the dictionary has entries. Eden's fixed producer returns the native HUD settings
+`showModuleTooltips` and `showEmptySlots` as booleans, using their pinned defaults of on and off respectively.
+Accounts outside enrollment receive the established empty function. The handler reads the selected session's authenticated
+account and requires exactly those two booleans. Successful reports return Python None.
+
+`GET /api/admin/client-hud-diagnostics` requires the current administrator session and returns the number of reporting
+accounts and counts with each option enabled. The response uses `Cache-Control: no-store`. The host keeps only the
+latest accepted sample per enrolled account in memory. Samples age out after 24 hours and clear with the process.
+The aggregate response carries counts only. The feature has no database, report log or external upload.
+
+The pinned archive SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+
+| Member | SHA-256 |
+| --- | --- |
+| `carbonui/services/settingsSvc.pyj` | `bb8d6a55e7a24780724ba958cb5e170a9202ff783e1b181e1a7589a52bf8d99c` |
+| `eve/client/script/ui/inflight/shipHud/shipUI.pyj` | `c665deb07eb3af9445f1ef303a8a89b17c69084b48960f0f4756a62ddbace341` |
+| `eve/client/script/ui/inflight/shipHud/slotsContainer.pyj` | `b193edc3881b26f9d15fd7e45420397e64cb2ade0a9ea89a05f44cea8705f4d0` |
+
+EVE.js **261130.2** `server/src/services/character/charMgrService.js:1205–1214` reads a positional settings object and
+returns null. Its SHA-256 is `91e413dd9e7f019b0046f51f5b9fbaad774852d042873131d55b8200d691de29`.
+EVE University describes the module HUD. The implementation follows the CPython 2.7 code object and operand order.
+[Module interface](https://wiki.eveuniversity.org/Module) · [CPython 2.7.18 bytecode execution](https://github.com/python/cpython/blob/v2.7.18/Python/ceval.c)
+
+**Automated validation.** The exact `NativeSignedSettingsReportsOnlyEnrolledHudOptionsAndExpiresTheSample` and
+`ClientHudDiagnosticsExposeOnlyAggregateCountsToAdministrator` cases passed in 34.02 seconds after an 84.00-second build
+with zero warnings or errors. The wire case checks the RSA signature and runs the emitted Python 2.7 instructions
+through a bounded test verifier. It compares both function bodies with readable reference behavior over three mocked
+settings objects. The cases also check enrollment, strict fields, retry replacement, expiry and the protected aggregate.
+The affected login, character read/settings, launcher account and administration filter passed 28 of 29 cases in
+51.13 seconds. The remaining login case timed out during the first handshake packet, before any settings code could run.
+All six `PilotLoginTests` passed in 11.42 seconds on the serial retry. The tests used an isolated overlay of checkpoint
+`5850232`. Targeted CSharpier and repository line-width checks passed.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Enroll a consenting test account, change a HUD option before selecting its pilot, then
+check the counts in the protected administrator endpoint after session startup.
 
 ## Cluster, character and station route ownership
 
@@ -729,6 +776,58 @@ The report is `artifacts/feature-tests/results/5a340f2b687c4b93aa056d2b1ddf585b/
 The route classifier passed 21 checks using the pinned xdis decoder. Catalog setup and formatting policy each passed nine
 checks, and the runtime catalog policy passed. The combined policy run took **6.86 seconds**. The final format check passed
 on 4,096 files in **76.62 seconds**, and the nine added protocol links resolved.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
+## Recommended operations, tower access and vector travel
+
+| Hosted operations | Added pairs |
+| --- | ---: |
+| [Recommended operations](operations.md#recommended-operations) | 8 |
+| [Legacy control tower permissions](structures.md#legacy-control-tower-permissions) | 2 |
+| [Jovian Symbolic Navigator travel](navigation.md#jovian-symbolic-navigator-travel) | 1 |
+| [Player bounty cache control](combat.md#player-bounty-cache-control) | 1 |
+| [Opt-in HUD settings diagnostics](#opt-in-hud-settings-diagnostics) | 1 |
+
+World version **308** persists recommended operation progress and control-tower deployment and fuel grants. Committed mining,
+reprocessing and personal manufacturing deliveries advance operations. Navigator items use the mounted Dogma vector and the
+resident flight rules. Staff cache clearing rebuilds live bounty reads. Enrolled HUD samples feed a short-lived host report.
+
+The build **3662168** archive scan over `5850232` used SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. The result moved to **1,235 of 1,364 pairs (90.5%)**,
+with **122 unmatched**, **7 compatibility-only** and **30 unresolved selectors** outside the pair count. All 12,789 modules
+and 171,678 code objects decoded successfully. The generated registry, unresolved-selector CSV and all 1,929 caller sites
+matched the previous snapshot. The final source classifications matched the scan for all 1,364 pairs.
+
+### Automated validation
+
+The solution and tool restore took **1.02 seconds**. The solution build passed in **66.15 seconds** with zero warnings and
+errors. The tower, anchoring, structure control and corporation administration filter passed **30/30 in 110.88 seconds**
+after a **64.22-second** build. [Tower permissions](structures.md#legacy-control-tower-permissions) records the exact case.
+
+The [recommended operations](operations.md#recommended-operations) filter passed **4/4 in 30.88 seconds**, including the
+native progress and checkpoint case and its mining, reprocessing and industry dependencies. The
+[bounty cache](combat.md#player-bounty-cache-control) exact passed, and the immediate dependency filter passed **9/9**.
+The [Navigator](navigation.md#jovian-symbolic-navigator-travel) exact passed, and its warp, cloak and inventory filter passed **52/52**.
+Both [HUD diagnostics](#opt-in-hud-settings-diagnostics) exacts passed. All six login tests passed on serial retry after
+an initial packet timeout during the affected run.
+
+The integrated solution ran **41/41 cases in 39.52 seconds**, with zero skips. It selected `StarbaseTowerTests`,
+`WarpVectorTests`, `PlayerBountyTests`, `KillRightLifecycleTests`, `ShipKillMarkTests`, `MachoNetReadTests`, HUD diagnostics,
+`CharacterReadTests` and `ReprocessingTests`, plus the exact mining, bulk manufacturing delivery, version-269 migration
+and launcher ticket deadline cases. The last case read the pinned manifest and certificate bundle without launching the
+client. The report is `artifacts/machonet-fourteenth-solution/results/milestone.trx`.
+
+The classifier passed 21 checks with the pinned xdis decoder. Catalog setup and formatting policy each passed nine checks,
+and the runtime catalog policy passed. The combined policy run took **8.40 seconds**. The format check passed on 4,117 files
+in **78.81 seconds**, and all 12 added internal documentation links resolved. A final build after formatting passed without
+warnings or errors in **19.32 seconds**.
 
 ### Live acceptance
 

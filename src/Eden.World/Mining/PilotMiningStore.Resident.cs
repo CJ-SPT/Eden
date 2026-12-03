@@ -413,6 +413,7 @@ internal sealed partial class PilotMiningStore
             );
             ActivityRewardTickStore.RecordMining(world, pilotId, points, now);
             PilotTaskTrackingStore.RecordMining(world, catalog, pilotId, now, extracted + bonus);
+            HostedOperationsStore.Record(world, catalog, pilotId, HostedOperationEvent.Mine, product, extracted + bonus);
             var contribution = new ProjectContribution(
                 ProjectContributionKind.MineOre,
                 pilotId,

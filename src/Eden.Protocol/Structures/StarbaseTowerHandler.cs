@@ -57,6 +57,8 @@ internal sealed class StarbaseTowerHandler(
                     or "GetTowerNotificationSettings"
                     or "SetTowerNotifications"
                     or "SetTowerPassword"
+                    or "GetStarbasePermissions"
+                    or "SetStarbasePermissions"
                 )
         )
         {
@@ -101,6 +103,14 @@ internal sealed class StarbaseTowerHandler(
                         id,
                         new(args[1] is false ? null : BlueRead.Text(args[1]), args[2] is true or 1L, args[3] is true or 1L)
                     );
+                case ("GetStarbasePermissions", [long id]) when id > 0:
+                    Ready(context);
+                    return new StarbasePermissionsReply(id, towers.Permissions(pilot.PilotId, pilot.ShipId, id));
+                case ("SetStarbasePermissions", [long id, var deploy, var usage]) when id > 0:
+                    var permissions = StarbasePermissionsReply.Read(id, deploy, usage);
+                    Ready(context);
+                    towers.SetPermissions(pilot.PilotId, pilot.ShipId, id, permissions);
+                    return PilotCallResult.None;
                 case ("AnchorStructure", [long id, object?[] and [var x, var y, var z]]) when id > 0:
                     Ready(context);
                     towers.SetAnchoring(

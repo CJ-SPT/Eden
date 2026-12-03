@@ -22,7 +22,8 @@ internal sealed partial class StarbaseTowerStore
                     world.Set<SavedStarbaseTower>().Find(id) is { NextFuelAt: long due } tower
                     && due <= now
                     && pilotId is long pilot
-                    && world.Pilots.Find(pilot)?.CorporationId == tower.CorporationId
+                    && world.Pilots.Find(pilot) is { } actor
+                    && IsTowerAffiliate(world, tower.CorporationId, actor.CorporationId)
                     ? [tower.SystemId]
                     : [];
             });

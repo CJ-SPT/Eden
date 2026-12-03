@@ -6,9 +6,11 @@ using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Notifications;
 using Eden.Gameplay.Structures;
+using Eden.Protocol.Docking;
 using Eden.Protocol.Notifications;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
+using Eden.Protocol.Structures;
 using Eden.Protocol.Tests.Fixtures;
 using Eden.Protocol.Tests.PilotSessions;
 using Eden.Server;
@@ -76,6 +78,12 @@ public sealed partial class StarbaseTowerTests
         long fuelStack;
         long strontium;
         long firstDeadline = clock.Now + TimeSpan.FromSeconds(2).Ticks;
+        var delegated = StarbasePermissions.Default with
+        {
+            Online = StarbaseAccessLevel.Corporation,
+            Offline = StarbaseAccessLevel.Corporation,
+            ReadOrDeposit = StarbaseAccessLevel.Corporation,
+        };
         using (var host = Host())
         {
             using (WorldActionScope action = new(database, new(systems: [system], pilots: [manager.PilotId])))
@@ -130,7 +138,27 @@ public sealed partial class StarbaseTowerTests
             Assert.IsType<PilotCallResult.Failure>(regular.CallService("posMgr", "SetTowerNotifications", [towerId, true, true]));
             Assert.Same(PilotCallResult.None, commander.CallService("posMgr", "SetTowerNotifications", [towerId, true, true]));
             Assert.IsType<PilotCallResult.Failure>(regular.CallService("dogmaIM", "Activate", [towerId, onlineEffect]));
-            Assert.Equal(1L, Reply(commander.CallService("dogmaIM", "Activate", [towerId, onlineEffect])));
+            Assert.IsType<PilotCallResult.Failure>(regular.CallService("posMgr", "GetStarbasePermissions", [towerId]));
+            AssertPermissions(commander, StarbasePermissions.Default);
+            var proposed = Assert.IsType<object?[]>(new StarbasePermissionsReply(towerId, delegated).ToBlue());
+            Assert.IsType<PilotCallResult.Failure>(
+                regular.CallService("posMgr", "SetStarbasePermissions", [towerId, proposed[0], proposed[1]])
+            );
+            var wrongTower = Assert.IsType<object?[]>(new StarbasePermissionsReply(towerId + 1, delegated).ToBlue());
+            Assert.IsType<PilotCallResult.Failure>(
+                commander.CallService("posMgr", "SetStarbasePermissions", [towerId, wrongTower[0], wrongTower[1]])
+            );
+            AssertPermissions(commander, StarbasePermissions.Default);
+            Assert.Same(
+                PilotCallResult.None,
+                commander.CallService("posMgr", "SetStarbasePermissions", [towerId, proposed[0], proposed[1]])
+            );
+            string delegatedBay = BindInventory(regular, towerId);
+            var blocks = Success(regular.CallService(delegatedBay, "List", [(long)InventoryFlag.None]));
+            Assert.Equal(Fuel(host).Id, Assert.Single(Assert.IsType<BlueList<InventoryRow>>(blocks).Items).Id);
+            string employeeCargo = BindInventory(regular, employee.ShipId);
+            Assert.IsType<PilotCallResult.Failure>(regular.CallService(employeeCargo, "Add", [Fuel(host).Id, towerId]));
+            Assert.Equal(1L, Reply(regular.CallService("dogmaIM", "Activate", [towerId, onlineEffect])));
             SecureAdvisories(host);
             var onlining = Assert.Single(host.GetRequiredService<IStructureContacts>().Contacts(system)).StarbaseTower!;
             Assert.Equal(StarbasePositionState.Onlining, onlining.State);
@@ -145,6 +173,8 @@ public sealed partial class StarbaseTowerTests
         using var reopened = Host();
         var towers = reopened.GetRequiredService<IStarbaseTowers>();
         using var returned = Client(reopened, managerAccount);
+        using var returnedEmployee = Client(reopened, ordinaryAccount);
+        AssertPermissions(returned, delegated);
         string towerBay = BindInventory(returned, towerId);
         Assert.Equal(StarbasePositionState.Onlining, Saved(reopened).State);
         var settings = Success(returned.CallService("posMgr", "GetTowerNotificationSettings", [towerId]));
@@ -170,8 +200,18 @@ public sealed partial class StarbaseTowerTests
         Assert.IsType<PilotCallResult.Failure>(returned.CallService("dogmaIM", "Activate", [towerId, 1023L]));
         string cargo = BindInventory(returned, manager.ShipId);
         long remaining = Fuel(reopened).Id;
-        Assert.Same(PilotCallResult.None, returned.CallService(cargo, "MultiAdd", [new List<object?> { remaining, strontium }, towerId]));
-        Assert.Equal(manager.PilotId, StoredItem(reopened, remaining)!.OwnerId);
+        var expanded = delegated with { Withdraw = StarbaseAccessLevel.Corporation };
+        var permissionTuple = Assert.IsType<object?[]>(new StarbasePermissionsReply(towerId, expanded).ToBlue());
+        Assert.Same(
+            PilotCallResult.None,
+            returned.CallService("posMgr", "SetStarbasePermissions", [towerId, permissionTuple[0], permissionTuple[1]])
+        );
+        AssertPermissions(returned, expanded);
+        string returnedEmployeeCargo = BindInventory(returnedEmployee, employee.ShipId);
+        Assert.Same(PilotCallResult.None, returnedEmployee.CallService(returnedEmployeeCargo, "Add", [remaining, towerId]));
+        Assert.Equal(employee.PilotId, StoredItem(reopened, remaining)!.OwnerId);
+        Assert.Equal(employee.ShipId, StoredItem(reopened, remaining)!.LocationId);
+        Assert.Same(PilotCallResult.None, returned.CallService(cargo, "MultiAdd", [new List<object?> { strontium }, towerId]));
         Assert.Equal(manager.ShipId, StoredItem(reopened, strontium)!.LocationId);
         Assert.Empty(Assert.IsType<List<object?>>(Reply(returned.CallService(towerBay, "List", []))));
 
@@ -206,6 +246,17 @@ public sealed partial class StarbaseTowerTests
         towers.AdvanceFuel();
         Assert.Equal(1, Fuel(reopened).Quantity);
         Assert.Equal(secondStart + TimeSpan.FromSeconds(32).Ticks, Saved(reopened).NextFuelAt);
+        Assert.Same(PilotCallResult.None, returnedEmployee.CallService("dogmaIM", "Deactivate", [towerId, onlineEffect]));
+        Assert.Equal(StarbasePositionState.Anchored, Saved(reopened).State);
+        var employeeBay = Assert.IsType<BlueObjectReference>(
+            Success(returnedEmployee.CallService("invbroker", "GetInventoryFromId", [towerId, false])).ToBlue()
+        );
+        var reset = Assert.IsType<object?[]>(new StarbasePermissionsReply(towerId, StarbasePermissions.Default).ToBlue());
+        Assert.Same(PilotCallResult.None, returned.CallService("posMgr", "SetStarbasePermissions", [towerId, reset[0], reset[1]]));
+        returnedEmployee.Services.GetRequiredService<StarbaseFuelBayMonitor>().Advance(returnedEmployee.Context);
+        Assert.Null(returnedEmployee.Context.ResolveReference(employeeBay.Id));
+        Assert.IsType<PilotCallResult.Failure>(returnedEmployee.CallService("invbroker", "GetInventoryFromId", [towerId, false]));
+        Assert.Equal(1, Fuel(reopened).Quantity);
 
         ServiceProvider Host() =>
             ServerServices.Build(database, clock, population: new TestNpcPopulationSeeder(), liveWorld: true, starbases: new(true));
@@ -246,6 +297,32 @@ public sealed partial class StarbaseTowerTests
 
         static OwnedItem? StoredItem(IServiceProvider host, long id) =>
             host.GetRequiredService<LiveWorld>().Economy.Inspect(world => world.Set<OwnedItem>().Find(id));
+
+        void AssertPermissions(CorporationTestClient client, StarbasePermissions expected)
+        {
+            var response = Success(
+                client.CallService(
+                    "posMgr",
+                    "MachoBindObject",
+                    [system, new object?[] { "GetStarbasePermissions", new object?[] { towerId } }]
+                )
+            );
+            var wire = Assert.IsType<BoundPilotReply>(response).Reply.ToBlue();
+            var tuple = Assert.IsType<object?[]>(BlueMarshal.Decode(BlueMarshal.Encode(wire)));
+            var deploy = BlueRead.Fields(tuple[0]);
+            Assert.Equal(4, deploy.Count);
+            Assert.Equal((long)expected.Anchor, deploy["anchor"]);
+            Assert.Equal((long)expected.Unanchor, deploy["unanchor"]);
+            Assert.Equal((long)expected.Online, deploy["online"]);
+            Assert.Equal((long)expected.Offline, deploy["offline"]);
+            var usage = Assert.IsType<BlueInstance>(tuple[1]);
+            Assert.Equal("util.Rowset", usage.Name);
+            var usageFields = BlueRead.Fields(usage.State);
+            var header = Assert.IsType<List<object?>>(usageFields["header"]);
+            Assert.Equal(new[] { "structureID", "viewput", "viewputtake", "use" }, header.Select(BlueRead.Text));
+            var line = Assert.IsType<List<object?>>(Assert.Single(Assert.IsType<List<object?>>(usageFields["lines"])));
+            Assert.Equal(new object?[] { towerId, (long)expected.ReadOrDeposit, (long)expected.Withdraw, 0L }, line);
+        }
 
         static string BindInventory(CorporationTestClient client, long location)
         {

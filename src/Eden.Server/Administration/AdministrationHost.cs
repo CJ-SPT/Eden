@@ -120,6 +120,7 @@ internal static class AdministrationHost
             builder.Services.AddSingleton(worldServices.GetRequiredService<IServerKillboard>());
             builder.Services.AddSingleton(worldServices.GetRequiredService<IPlayerAbuseReportInbox>());
             builder.Services.AddSingleton(worldServices.GetRequiredService<IAccountFeedbackInbox>());
+            builder.Services.AddSingleton(worldServices.GetRequiredService<IClientHudDiagnosticsReport>());
             builder.Services.AddSingleton(worldServices.GetRequiredService<IServerNoticeAdministration>());
             builder.Services.AddSingleton(provider => new CatalogBrowser(provider.GetRequiredService<CatalogProvider>()));
             builder.Services.AddScoped<AdministrationOperations>();
@@ -371,6 +372,14 @@ internal static class AdministrationHost
     private static void MapWorldEndpoints(RouteGroupBuilder api)
     {
         api.MapGet("/performance", (ClaimsPrincipal user, AdministrationOperations operations) => operations.Performance(user));
+        api.MapGet(
+            "/client-hud-diagnostics",
+            (HttpContext context, IClientHudDiagnosticsReport diagnostics) =>
+            {
+                context.Response.Headers.CacheControl = "no-store";
+                return Results.Ok(diagnostics.Read());
+            }
+        );
         MapServerNotices(api);
         api.MapGet(
             "/account-feedback",

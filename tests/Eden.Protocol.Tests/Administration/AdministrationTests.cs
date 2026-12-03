@@ -9,6 +9,7 @@ using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.Configuration;
 using Eden.Gameplay.Skills;
 using Eden.Server.Administration;
+using Eden.Server.Launcher;
 using Eden.World.Storage;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
@@ -226,9 +227,15 @@ public sealed partial class AdministrationTests
         internal WebApplication App { get; }
         internal HttpClient Client { get; }
 
-        internal Fixture(bool liveWorld, string? publicOrigin = null, string? certificatePath = null, HttpClientHandler? handler = null)
+        internal Fixture(
+            bool liveWorld,
+            string? publicOrigin = null,
+            string? certificatePath = null,
+            HttpClientHandler? handler = null,
+            LauncherOptions? launcher = null
+        )
         {
-            World = new(liveWorld: liveWorld);
+            World = new(liveWorld: liveWorld, launcher: launcher);
             Accounts = new(World.Path);
             Accounts.SetPassword("Corey", Password);
             App = AdministrationHost.Create(World.Services, World.Path, 0, publicOrigin, IPAddress.Any, certificatePath);
@@ -237,9 +244,9 @@ public sealed partial class AdministrationTests
             Client = new(handler);
         }
 
-        internal static async Task<Fixture> Start(bool liveWorld = false, string? culture = null)
+        internal static async Task<Fixture> Start(bool liveWorld = false, string? culture = null, LauncherOptions? launcher = null)
         {
-            Fixture fixture = new(liveWorld);
+            Fixture fixture = new(liveWorld, launcher: launcher);
             if (culture is not null)
             {
                 fixture.App.UseRequestLocalization(

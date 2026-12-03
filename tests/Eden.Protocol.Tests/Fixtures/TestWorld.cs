@@ -1,6 +1,7 @@
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Market;
 using Eden.Server;
+using Eden.Server.Launcher;
 using Eden.World.Docking;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
@@ -74,7 +75,8 @@ internal sealed class TestWorld : IDisposable
         WorldEconomySettings? economy = null,
         Eden.Gameplay.Combat.PlayerBountyOptions? playerBounties = null,
         Eden.Gameplay.Combat.EncounterSurveillanceOptions? ess = null,
-        Eden.Gameplay.Tournaments.TournamentHostOptions? tournament = null
+        Eden.Gameplay.Tournaments.TournamentHostOptions? tournament = null,
+        LauncherOptions? launcher = null
     )
     {
         bool useSeed = emptyWallets && clock is null && !freshInitialization && economy is null;
@@ -97,6 +99,7 @@ internal sealed class TestWorld : IDisposable
         Services = ServerServices.Build(
             new WorldDatabase(Path),
             clock,
+            options: launcher,
             population: regionalNpcs ? null : new TestNpcPopulationSeeder(),
             liveWorld: liveWorld,
             simulationObjects: simulationObjects,

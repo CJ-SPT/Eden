@@ -3,6 +3,7 @@ using Eden.Gameplay.Chat;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Configuration;
 using Eden.Gameplay.Tournaments;
+using Eden.Infrastructure.Diagnostics;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Serialization;
 using Eden.Protocol.Transport;
@@ -19,7 +20,8 @@ public sealed class PilotLogin(
     EncounterSurveillanceOptions? ess = null,
     ChatWordPolicy? wordPolicy = null,
     TournamentHostOptions? tournament = null,
-    MissionDialogStyleSession? missionDialogStyle = null
+    MissionDialogStyleSession? missionDialogStyle = null,
+    ClientHudDiagnosticsOptions? hudDiagnostics = null
 )
 {
     private static long s_nextClientId = DateTime.UtcNow.Ticks;
@@ -89,26 +91,14 @@ public sealed class PilotLogin(
         );
         (diagnostics?.Information ?? report)($"Authenticated account {accountId}; session {clientId} established.");
 
-        // Build 3662168 expects a signed Python 2.7 function body for its optional settings statistics.
-        // marshal.dumps((lambda: {}).__code__) returns no settings and captures no client data.
-        byte[] settingsCode = BlueMarshal.Encode(
-            Convert.FromHexString(
-                "630000000000000000010000004300000073040000006900005328010000004E280000000028000000002800000000280000"
-                    + "000074080000003C737472696E673E74080000003C6C616D6264613E010000007300000000"
-            )
-        );
-        byte[] settingsSignature = key.SignData(
-            PilotLoginWire.HashArgument(settingsCode),
-            HashAlgorithmName.SHA256,
-            RSASignaturePadding.Pkcs1
-        );
+        var signedSettings = ClientHudSettingsCode.Sign(key, hudDiagnostics?.Accounts.Contains(accountId) == true);
         await session.RunAsync(
             packets.ReadAsync,
             packets.WriteAsync,
             report,
             accountId,
             clientId,
-            new SignedSettings(settingsCode, settingsSignature),
+            signedSettings,
             cancellationToken,
             credentials.LanguageId
         );

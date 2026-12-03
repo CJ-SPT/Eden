@@ -160,8 +160,9 @@ internal sealed partial class StarbaseTowerStore(
         var world = action.World;
         using CatalogDbContext catalog = new(database.CatalogPath);
         var pilot = Active(world, catalog, pilotId, shipId);
-        var tower = NearbyTower(world, catalog, pilot, towerId, StarbaseTowerRules.InteractionRange);
-        RequireAuthority(world, pilot.Pilot, tower.CorporationId);
+        var tower = NearbyTower(world, catalog, pilot, towerId, StarbaseTowerRules.InteractionRange, requireCorporation: false);
+        var permissions = AccessPolicy(world, tower.Id);
+        RequireTowerOperation(world, pilot, tower, anchor ? permissions.Anchor : permissions.Unanchor);
         long now = Now;
         if (tower.State is StarbasePositionState.Onlining or StarbasePositionState.Online)
         {
@@ -231,6 +232,10 @@ internal sealed partial class StarbaseTowerStore(
         if (world.Set<SavedStarbaseForceField>().Find(tower.Id) is { } field)
         {
             world.Remove(field);
+        }
+        if (world.Set<SavedStarbasePermissions>().Find(tower.Id) is { } permissions)
+        {
+            world.Remove(permissions);
         }
         world.Remove(tower);
         world.Add(packaged);
@@ -306,16 +311,25 @@ internal sealed partial class StarbaseTowerStore(
         );
     }
 
-    private static SavedStarbaseTower NearbyTower(WorldAction world, CatalogDbContext catalog, ActivePilot pilot, long id, double range)
+    private static SavedStarbaseTower NearbyTower(
+        WorldAction world,
+        CatalogDbContext catalog,
+        ActivePilot pilot,
+        long id,
+        double range,
+        bool requireCorporation = true
+    )
     {
         if (
             world.Set<SavedStarbaseTower>().Find(id) is not { } tower
             || tower.SystemId != pilot.System
-            || tower.CorporationId != pilot.Pilot.CorporationId
+            || requireCorporation && tower.CorporationId != pilot.Pilot.CorporationId
             || Position(tower).DistanceTo(pilot.Position) > range + pilot.ShipRadius + (catalog.RequireItem(tower.TypeId).Radius ?? 0)
         )
         {
-            throw new InvalidDataException("Approach a control tower owned by your corporation.");
+            throw new InvalidDataException(
+                requireCorporation ? "Approach a control tower owned by your corporation." : "Approach the control tower."
+            );
         }
         return tower;
     }

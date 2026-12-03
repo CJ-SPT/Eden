@@ -1,15 +1,12 @@
 using Eden.Data.Catalog;
 using Eden.Data.World.Alliances;
-using Eden.Data.World.Corporations;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Sovereignty;
 using Eden.Data.World.Structures;
-using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Structures;
 using Eden.World.Catalog;
-using Eden.World.Corporations;
 using Eden.World.Fittings;
 using Eden.World.Flight;
 using Eden.World.Inventory;
@@ -48,7 +45,7 @@ internal sealed partial class StarbaseTowerStore
             world =>
             {
                 var pilot = Active(world, catalog, pilotId, shipId);
-                var tower = NearbyTower(world, catalog, pilot, towerId, StarbaseTowerRules.ConfigurationRange);
+                var tower = NearbyTower(world, catalog, pilot, towerId, StarbaseTowerRules.ConfigurationRange, requireCorporation: false);
                 RequireFuelRole(world, pilot, tower, withdraw: false);
                 _ = catalog.Definition(s_fuel, tower.TypeId);
                 return FuelFactor(world, tower);
@@ -65,8 +62,9 @@ internal sealed partial class StarbaseTowerStore
         var world = action.World;
         using CatalogDbContext catalog = new(database.CatalogPath);
         var pilot = Active(world, catalog, pilotId, shipId);
-        var tower = NearbyTower(world, catalog, pilot, towerId, StarbaseTowerRules.InteractionRange);
-        RequireAuthority(world, pilot.Pilot, tower.CorporationId);
+        var tower = NearbyTower(world, catalog, pilot, towerId, StarbaseTowerRules.InteractionRange, requireCorporation: false);
+        var permissions = AccessPolicy(world, tower.Id);
+        RequireTowerOperation(world, pilot, tower, online ? permissions.Online : permissions.Offline);
         var profile = catalog.Definition(s_fuel, tower.TypeId);
         if (tower.State == StarbasePositionState.Unanchored || tower.State == StarbasePositionState.Anchored && tower.EndsAt > now)
         {
@@ -105,7 +103,7 @@ internal sealed partial class StarbaseTowerStore
         var world = action.World;
         using CatalogDbContext catalog = new(database.CatalogPath);
         var pilot = Active(world, catalog, pilotId, shipId);
-        var tower = NearbyTower(world, catalog, pilot, towerId, StarbaseTowerRules.ScoopRange);
+        var tower = NearbyTower(world, catalog, pilot, towerId, StarbaseTowerRules.ScoopRange, requireCorporation: false);
         RequireFuelRole(world, pilot, tower, withdraw: false);
         RequireAnchoredBay(tower, now);
         var profile = catalog.Definition(s_fuel, tower.TypeId);
@@ -147,7 +145,7 @@ internal sealed partial class StarbaseTowerStore
         var world = action.World;
         using CatalogDbContext catalog = new(database.CatalogPath);
         var pilot = Active(world, catalog, pilotId, shipId);
-        var tower = NearbyTower(world, catalog, pilot, towerId, StarbaseTowerRules.ScoopRange);
+        var tower = NearbyTower(world, catalog, pilot, towerId, StarbaseTowerRules.ScoopRange, requireCorporation: false);
         bool withdraw = destinationId == shipId && request.SourceId == towerId && request.FlagId == (int)InventoryFlag.Cargo;
         bool deposit = destinationId == towerId && request.SourceId == shipId && IsFuelFlag(request.FlagId);
         if (
@@ -470,14 +468,13 @@ internal sealed partial class StarbaseTowerStore
 
     private static void RequireFuelRole(WorldAction world, ActivePilot pilot, SavedStarbaseTower tower, bool withdraw)
     {
-        if (world.Set<SavedCorporation>().Find(tower.CorporationId) is { } owner)
+        var flags = AccessPolicy(world, tower.Id);
+        if (
+            !HasTowerAccess(world, pilot.Pilot, tower, flags.Withdraw)
+            && (withdraw || !HasTowerAccess(world, pilot.Pilot, tower, flags.ReadOrDeposit))
+        )
         {
-            var roles = CorporationRoleStore.Effective(world, pilot.Pilot.Id, owner).Roles;
-            if (roles.Has(CorporationRole.StarbaseConfig) || !withdraw && roles.Has(CorporationRole.StarbaseCaretaker))
-            {
-                return;
-            }
+            throw new InvalidDataException("You do not have permission to use this control tower's fuel bays.");
         }
-        throw new InvalidDataException("Your corporation must grant you access to the control tower fuel bays.");
     }
 }

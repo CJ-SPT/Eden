@@ -482,6 +482,7 @@ internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvide
         foreach (var (item, quote) in items.Zip(quotes))
         {
             var previous = PilotInventoryStore.Read(catalog, item);
+            HostedOperationsStore.Record(world, catalog, pilotId, HostedOperationEvent.Reprocess, item.TypeId, quote.QuantityToProcess);
             item.Quantity = quote.LeftOvers;
             changes.Add(new(previous with { Quantity = item.Quantity }, previous));
             if (item.Quantity == 0)

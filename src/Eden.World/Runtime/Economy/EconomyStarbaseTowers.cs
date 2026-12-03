@@ -17,6 +17,8 @@ internal sealed partial class ResidentEconomy
         string PasswordVerifier
     );
 
+    private sealed record StarbasePermissionsRow(long TowerId, StarbasePermissions Flags);
+
     private sealed record StarbaseTowerRow(
         long Id,
         int TypeId,
@@ -156,6 +158,57 @@ internal sealed partial class ResidentEconomy
                        value->>'$.PasswordSalt',value->>'$.PasswordVerifier' FROM json_each({rows}) WHERE 1
                 ON CONFLICT(TowerId) DO UPDATE SET AllowCorporation=excluded.AllowCorporation,AllowAlliance=excluded.AllowAlliance,
                     PasswordSalt=excluded.PasswordSalt,PasswordVerifier=excluded.PasswordVerifier;
+                """
+            );
+        }
+    }
+
+    private void RegisterStarbasePermissions() =>
+        Register(
+            new EconomyTable<SavedStarbasePermissions, StarbasePermissionsRow>(
+                "WorldStarbasePermissions",
+                row => new(row.TowerId),
+                row => new(row.TowerId, row.Snapshot()),
+                row =>
+                {
+                    SavedStarbasePermissions result = new() { TowerId = row.TowerId };
+                    result.Apply(row.Flags);
+                    return result;
+                },
+                ProjectStarbasePermissions,
+                "TowerId,Anchor,Unanchor,Online,Offline,ReadOrDeposit,Withdraw",
+                reader =>
+                    new(
+                        reader.GetInt64(1),
+                        new(
+                            (StarbaseAccessLevel)reader.GetInt32(2),
+                            (StarbaseAccessLevel)reader.GetInt32(3),
+                            (StarbaseAccessLevel)reader.GetInt32(4),
+                            (StarbaseAccessLevel)reader.GetInt32(5),
+                            (StarbaseAccessLevel)reader.GetInt32(6),
+                            (StarbaseAccessLevel)reader.GetInt32(7)
+                        )
+                    ),
+                row => new(row.TowerId),
+                primaryColumn: "TowerId"
+            )
+        );
+
+    private static void ProjectStarbasePermissions(WorldDbContext world, IReadOnlyList<EconomyChange<StarbasePermissionsRow>> changes)
+    {
+        foreach (var batch in changes.Chunk(ProjectionBatchSize))
+        {
+            string deleted = JsonSerializer.Serialize(batch.Where(change => change.Value is null).Select(change => change.Key.Id));
+            string rows = JsonSerializer.Serialize(batch.Select(change => change.Value).OfType<StarbasePermissionsRow>());
+            world.Database.ExecuteSql(
+                $"""
+                DELETE FROM WorldStarbasePermissions WHERE TowerId IN (SELECT value FROM json_each({deleted}));
+                INSERT INTO WorldStarbasePermissions(TowerId,Anchor,Unanchor,Online,Offline,ReadOrDeposit,Withdraw)
+                SELECT value->>'$.TowerId',value->>'$.Flags.Anchor',value->>'$.Flags.Unanchor',value->>'$.Flags.Online',
+                       value->>'$.Flags.Offline',value->>'$.Flags.ReadOrDeposit',value->>'$.Flags.Withdraw'
+                FROM json_each({rows}) WHERE 1 ON CONFLICT(TowerId) DO UPDATE SET Anchor=excluded.Anchor,
+                    Unanchor=excluded.Unanchor,Online=excluded.Online,Offline=excluded.Offline,
+                    ReadOrDeposit=excluded.ReadOrDeposit,Withdraw=excluded.Withdraw;
                 """
             );
         }

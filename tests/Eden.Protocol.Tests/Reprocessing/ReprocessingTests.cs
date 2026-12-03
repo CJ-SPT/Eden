@@ -7,12 +7,14 @@ using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Reprocessing;
 using Eden.Gameplay.Skills;
+using Eden.Protocol.Characters;
 using Eden.Protocol.Flight;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 using Eden.Protocol.Tests.Fixtures;
 using Eden.Protocol.Tests.Industry;
 using Eden.Protocol.Tests.Persistence;
+using Eden.Protocol.Tests.PilotSessions;
 using Eden.Server;
 using Eden.World.Catalog;
 using Eden.World.Inventory;
@@ -26,6 +28,98 @@ namespace Eden.Protocol.Tests.Reprocessing;
 
 public sealed class ReprocessingTests
 {
+    [Fact]
+    public async Task NativeRecommendedOperationTracksOnlyCommittedOreAndRestoresItsProgress()
+    {
+        const int category = HostedOperationRules.Recommendations;
+        const int operation = 2780;
+        const int task = 4258;
+        TestClock clock = new();
+        using Fixture fixture = new(hostedOperations: true);
+        var database = new WorldDatabase(fixture.Db.Path);
+        using (var live = new LiveWorld(database, clock, _ => { }))
+        using (CorporationTestClient player = new(fixture.Db, 1000001))
+        using (CorporationTestClient other = new(fixture.Db, 1000002))
+        {
+            Assert.Equal(21L, Reply(Call(player, "get_category_state", (long)category)));
+            Assert.Equal(20L, Reply(Call(player, "get_category_state", 2113L)));
+            Assert.Null(Reply(Call(player, "get_active_category_id")));
+            Assert.Equal(new object?[] { (long)task, 10L, 0L }, Task(player));
+            Assert.IsType<PilotCallResult.Failure>(Call(player, "activate_operation_in_solar_system", (long)category, 2397L));
+            Assert.Equal(true, Reply(Call(player, "activate_operation_in_solar_system", (long)category, (long)operation)));
+            var notice = Assert.Single(player.Context.Notifications.OfType<HostedOperationActivated>());
+            var arguments = Assert.IsType<object?[]>(BlueMarshal.Decode(BlueMarshal.Encode(notice.Arguments)));
+            Assert.Equal(new object?[] { (long)category, (long)operation, (long)task }, arguments[2]);
+            Assert.Equal((long)category, Reply(Call(player, "get_active_category_id")));
+            Assert.Null(Reply(Call(other, "get_active_category_id")));
+            Assert.IsType<PilotCallResult.Failure>(Call(other, "block_task", (long)category, (long)operation, (long)task));
+            Assert.Same(PilotCallResult.None, Call(player, "block_task", (long)category, (long)operation, (long)task));
+            Assert.Equal(true, Reply(Call(player, "activate_operation_in_solar_system", (long)category, (long)operation)));
+            Assert.Single(player.Context.Notifications.OfType<HostedOperationActivated>());
+            fixture.Run(OreId);
+            Assert.Equal(new object?[] { (long)task, 13L, 0L }, Task(player));
+            Assert.Same(PilotCallResult.None, Call(player, "unblock_task", (long)category, (long)operation, (long)task));
+            fixture.Run(OreId + 1);
+            Assert.Throws<InvalidDataException>(() => fixture.Run(OreId + 1));
+            Assert.Equal(true, Reply(Call(player, "activate_operation_in_solar_system", (long)category, (long)operation)));
+            Assert.Single(player.Context.Notifications.OfType<HostedOperationActivated>());
+            Assert.Equal(new object?[] { (long)task, 11L, 100L }, Task(player));
+            Assert.Empty(Assert.IsType<List<object?>>(Reply(Call(player, "get_operations_completed_at_least_once", (long)category))));
+            await live.FlushAsync();
+        }
+
+        using var reopened = ServerServices.Build(database, clock, liveWorld: true);
+        using CorporationTestClient restored = new(reopened, 1000001);
+        Assert.Equal(new object?[] { (long)task, 11L, 100L }, Task(restored));
+        var pilot = restored.Context.Pilot;
+        var refinery = restored.Services.GetRequiredService<IPilotReprocessing>();
+        Refine(OreId + 2);
+        var monitor = restored.Services.GetRequiredService<HostedOperationsMonitor>();
+        monitor.Publish(restored.Context);
+        monitor.Publish(restored.Context);
+        Assert.Single(restored.Context.Notifications.OfType<HostedOperationTaskCompleted>());
+        Assert.Single(restored.Context.Notifications.OfType<HostedOperationCategoryCompleted>());
+        Assert.Single(restored.Context.Notifications.OfType<HostedOperationDeactivated>());
+        Assert.Equal(new object?[] { (long)task, 12L, 200L }, Task(restored));
+        Assert.Equal(
+            (long)operation,
+            Assert.Single(Assert.IsType<List<object?>>(Reply(Call(restored, "get_operations_completed_at_least_once", (long)category))))
+        );
+        Assert.Equal(true, Reply(Call(restored, "is_category_complete", (long)category)));
+        Assert.Equal(true, Reply(Call(restored, "activate_operation_in_solar_system", (long)category, (long)operation)));
+        Assert.Equal(new object?[] { (long)task, 11L, 0L }, Task(restored));
+        Refine(OreId + 3, OreId + 4);
+        monitor.Publish(restored.Context);
+        Assert.Equal(2, restored.Context.Notifications.OfType<HostedOperationTaskCompleted>().Count());
+        Assert.Single(restored.Context.Notifications.OfType<HostedOperationCategoryCompleted>());
+
+        void Refine(params long[] ores) =>
+            refinery.Reprocess(
+                pilot.PilotId,
+                pilot.StationId,
+                ores,
+                pilot.StationId,
+                pilot.PilotId,
+                pilot.StationId,
+                (int)InventoryFlag.Hangar
+            );
+
+        static PilotCallResult Call(CorporationTestClient client, string method, params object?[] args) =>
+            client.CallService("operationsManager", method, args);
+
+        static object? Reply(PilotCallResult result) =>
+            BlueMarshal.Decode(BlueMarshal.Encode(Assert.IsType<PilotCallResult.Success>(result).Reply));
+
+        static object?[] Task(CorporationTestClient client)
+        {
+            var categories = Assert.IsType<Dictionary<long, object?>>(Reply(Call(client, "get_character_progress")));
+            Assert.DoesNotContain(2113L, categories.Keys);
+            var rows = Assert.IsType<List<object?>>(categories[category]);
+            var row = rows.Cast<object?[]>().Single(item => Equals(item[0], (long)operation));
+            return Assert.IsType<object?[]>(Assert.Single(Assert.IsType<List<object?>>(row[2])));
+        }
+    }
+
     [Fact]
     public async Task PrismaticiteReprocessingRollsOneMaterialPerBatchAndKeepsTheRemainder()
     {
@@ -354,7 +448,7 @@ public sealed class ReprocessingTests
         public IPilotReprocessing Store => Db.Services.GetRequiredService<IPilotReprocessing>();
         public IPilotInventory Inventory => Db.Services.GetRequiredService<IPilotInventory>();
 
-        public Fixture(int quantity = 133)
+        public Fixture(int quantity = 133, bool hostedOperations = false)
         {
             using CatalogDbContext catalog = new(new WorldDatabase(Db.Path).CatalogPath, writable: true);
             catalog.Database.ExecuteSqlRaw(
@@ -376,18 +470,39 @@ public sealed class ReprocessingTests
                     (3385,275,1),(3389,275,3),(60377,275,3);
                 """
             );
+            if (hostedOperations)
+            {
+                catalog.Database.ExecuteSqlRaw(
+                    """
+                    INSERT INTO ItemGroup VALUES (460,'Scordite ore',25);
+                    UPDATE ItemType SET GroupId=460 WHERE Id=1228;
+                    INSERT INTO SourceRecord VALUES
+                        ('client/operationcategories','2113','{{"operationTrees":[]}}'),
+                        ('client/operationcategories','2126','{{"operationTrees":[2468]}}'),
+                        ('client/operationtreestructures','2468','{{"connections":{{"2780":[],"2397":[]}}}}'),
+                        ('client/operations','2780','{{"tasksInOperation":[4258],"isReplayable":1}}'),
+                        ('client/operations','2397','{{"tasksInOperation":[4258],"siteConnection":36}}'),
+                        ('client/operationtasks','4258',
+                            '{{"achievementEventType":72,"targetValue":200,"eventConditions":{{"groupID":["460"]}}}}');
+                    """
+                );
+            }
             using WorldDbContext world = new(Db.Path);
-            world.Add(
-                new OwnedItem
-                {
-                    Id = OreId,
-                    OwnerId = Pilot.PilotId,
-                    TypeId = ScorditeType,
-                    LocationId = Pilot.StationId,
-                    FlagId = (int)InventoryFlag.Hangar,
-                    Quantity = quantity,
-                }
-            );
+            int stacks = hostedOperations ? 5 : 1;
+            for (int offset = 0; offset < stacks; offset++)
+            {
+                world.Add(
+                    new OwnedItem
+                    {
+                        Id = OreId + offset,
+                        OwnerId = Pilot.PilotId,
+                        TypeId = ScorditeType,
+                        LocationId = Pilot.StationId,
+                        FlagId = (int)InventoryFlag.Hangar,
+                        Quantity = quantity,
+                    }
+                );
+            }
             world.SaveChanges();
         }
 

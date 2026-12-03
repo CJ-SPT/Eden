@@ -122,7 +122,8 @@ internal sealed class PilotUpdateCoordinator(
     Eden.Protocol.Redemption.LoginMilestoneMonitor? loginMilestone = null,
     Eden.Protocol.Tournaments.TournamentMonitor? tournament = null,
     Eden.Protocol.Tournaments.TournamentTravelHandler? tournamentTravel = null,
-    Eden.Protocol.Structures.StarbaseFuelBayMonitor? starbaseFuel = null
+    Eden.Protocol.Structures.StarbaseFuelBayMonitor? starbaseFuel = null,
+    HostedOperationsMonitor? hostedOperations = null
 )
 {
     public bool IsAccountMonitoring => redemption.IsMonitoring || entitlements?.IsMonitoring == true;
@@ -132,6 +133,7 @@ internal sealed class PilotUpdateCoordinator(
         || ess?.HasLink == true
         || loginMilestone?.IsMonitoring == true
         || tournament?.Observing == true
+        || hostedOperations?.Tracking == true
         || overload.IsMonitoring
         || capacitorBoosters.IsMonitoring
         || corporations.IsMonitoring
@@ -230,6 +232,7 @@ internal sealed class PilotUpdateCoordinator(
         starbaseFuel?.Dispose();
         tournamentTravel?.Leave(context);
         tournament?.Reset();
+        hostedOperations?.Reset();
         loginMilestone?.Leave(context);
         ess?.Leave(context);
         crimewatch.Reset();
@@ -241,6 +244,7 @@ internal sealed class PilotUpdateCoordinator(
         starbaseFuel?.Dispose();
         tournamentTravel?.Leave(context);
         tournament?.Reset();
+        hostedOperations?.Reset();
         loginMilestone?.Leave(context);
         ess?.Leave(context);
         shipEmblems?.Dispose();
@@ -345,6 +349,7 @@ internal sealed class PilotUpdateCoordinator(
         ess?.Advance(context);
         loginMilestone?.Advance(context);
         tournament?.Advance(context);
+        hostedOperations?.Advance(context);
         using (SessionPerformance.Phase("update.targeting"))
         {
             targeting.Advance(context);

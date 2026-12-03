@@ -799,6 +799,36 @@ Live acceptance: Not performed; agent client testing is disabled.
 Optional maintainer checks: after restart, compare a familiar route with the suggested solo settings and inspect
 the active ship's fitting readouts and warp animation.
 
+## Jovian Symbolic Navigator travel
+
+`warpVectorMgr.UseVector(itemID)` accepts a Jovian Symbolic Navigator in the selected pilot's active ship cargo. The
+resident world checks custody, the current system and the origin distance from its star. It adds the item's catalog
+vector to the ship's current position and sends the destination through the normal coordinate warp. The ordinary warp
+handles tackle, cloak capability, capacitor, landing variance and any destination restrictions. The Navigator remains
+in cargo after activation. The thirty stock Navigator types are unpublished in the pinned catalog.
+
+Build **3662168** `menucheckers/itemCheckers.pyj` (`45ec43a22336`) checks item group, ownership and location.
+`menuFunctions.pyj` (`1562efd4bfe0`) passes only the item ID. `inventorycommon/const.pyj` (`08e60e6f4614`) identifies
+group **4599**. All thirty matching records contain Dogma attributes **5429–5431** for the signed meter offsets and
+**5432** for the activation range. Their range is 1,496,000,000,000 m from the star. EVE.js **261130.2**
+`warpVectorMgrService.js` (`bdc35542d348`) provides an inventory-ownership comparison. Contemporary activation accounts
+and the documented safe-spot technique corroborate reuse of the same Navigator.
+[CCP Operation Epiphany](https://www.eveonline.com/news/view/eve-operation-epiphany) ·
+[EVE University Jove Observatory](https://wiki.eveuniversity.org/Jove_Observatory#Jovian_Symbolic_Navigators) ·
+[Player observations from the 2023 event](https://www.reddit.com/r/Eve/comments/15z53zq/eve_operation_epiphany_jovian_symbolic_navigator/)
+
+**Automated validation.** The exact `NativeNavigatorWarpsAlongCatalogVectorAndRetainsItsCargoStack` case passed in
+17.46 seconds after a 30.76-second build. The `WarpVectorTests`, `WarpCapacitorTests`, `OnlyCovertCloaksPermitWarp` and
+`ItemSpawningTests` dependency filter passed 52 cases in 31.82 seconds after a 1.91-second build. Both builds completed
+with zero warnings and errors. Validation covers operator stocking, cargo custody, star range, field scramble, an
+already-preparing warp, the native Destiny warp and retained items across checkpoint. The 21 route classifier tests
+passed.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Activate a stocked Navigator from active ship cargo while in space, then check the
+resulting warp and the retained cargo stack.
+
 ## Stargate handoff timing, November 14, 2026
 
 Death Scout's client reported an intermittent hang after the Jachanu to Kihtaled autopilot leg. The game log recorded the
@@ -1203,7 +1233,7 @@ See [current implementation and open gaps](#native-slash-implementation-status) 
 | Character creation image picker | `/create <typeID> 1 <stationID>` from `eveImagePicker.GMCreateItem` | The fourth token is rejected by the two/three-token item grammar. The native call also refreshes available appearance types after creation. Verify when this UI has a selected pilot before choosing its routing phase. |
 | GM / WM travel and console travel helpers | `/tr me <id>`, `/tr me me offset=...`, `/tr me pos=...`, `/tr <pilotID> me noblock`; the warp-vector tool uses `/getpos` and `/warptopoint` | Ordinary numeric GM travel works for supported destinations. Position/offset, other-subject, mass move and point tools are absent. A direct Upwell structure ID has no resolver branch. A target pilot docked in an Upwell structure currently resolves through the ship's saved NPC `StationId`, since the resolver ignores `StructureId` and docking sets that field independently. [Resolver](../../src/Eden.World/Flight/PilotTranslocationTargets.cs) · [Structure docking](../../src/Eden.World/Docking/SqliteWorld.Structures.cs) |
 | Legacy starbase tools | `/pos anchor`, `unanchor`, `online`, `offline`, `fuel`, `reinforce`, `interrupt` from `GetGMStructureStateMenu` and `svc_poser` | Requires the legacy POS lifecycle. Eden's player Upwell implementation uses the separate modern state machine. [Structure scope](structures.md#implemented-structure-foundation) |
-| GM kill-right and bounty tools | `/killright <arguments>` from `svc_slash.cmd_killright`; `bountyProxy.GMReimburseBounties` and `GMClearBountyCache` | The slash command and two direct GM bounty RPCs are absent. The client wrapper forwards free-form arguments, so its full GM grammar is unresolved. Eden separately implements [kill rights](combat.md#character-kill-rights) and [historical player bounties](combat.md#historical-player-bounties). |
+| GM kill-right and bounty tools | `/killright <arguments>` from `svc_slash.cmd_killright`; `bountyProxy.GMReimburseBounties` and `GMClearBountyCache` | The kill-right wrapper forwards free-form arguments and its full GM grammar is unresolved. Administrative reimbursement remains open. The historical-bounty option supports [staff cache clearing](combat.md#player-bounty-cache-control) for live pool replies. |
 | GM chat moderation | `/baniskspammer <pilotID>` and `/gagiskspammer <pilotID>`; ordinary reporting calls `userSvc.ReportISKSpammer` | All three server actions are absent. Reporting, chat restrictions and account sanctions need distinct authority and persistence. |
 | Console diagnostics | `/reportdesync` from `svc_console.cmd_reportdesync` | Client collection has a separate server call. Eden has no handler for the command. |
 

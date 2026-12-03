@@ -32,8 +32,13 @@ internal sealed class PlayerBountyHandler(IPlayerBounties bounties, TimeProvider
                     or "SearchCharBounties"
                     or "SearchCorpBounties"
                     or "SearchAllianceBounties"
+                    or "GMClearBountyCache"
                 )
         )
+        {
+            return PilotCallResult.Unsupported;
+        }
+        if (method == "GMClearBountyCache" && (context.Roles & (long)PilotRole.GameMasterLow) == 0)
         {
             return PilotCallResult.Unsupported;
         }
@@ -66,6 +71,7 @@ internal sealed class PlayerBountyHandler(IPlayerBounties bounties, TimeProvider
                 ("SearchCharBounties", [var id]) => Search(PlayerBountyOwnerKind.Character, BlueRead.PositiveInteger(id)),
                 ("SearchCorpBounties", [var id]) => Search(PlayerBountyOwnerKind.Corporation, BlueRead.PositiveInteger(id)),
                 ("SearchAllianceBounties", [var id]) => Search(PlayerBountyOwnerKind.Alliance, BlueRead.PositiveInteger(id)),
+                ("GMClearBountyCache", []) => ClearPoolCache(),
                 _ => new PilotCallResult.Failure("Invalid player bounty arguments."),
             };
         }
@@ -76,6 +82,12 @@ internal sealed class PlayerBountyHandler(IPlayerBounties bounties, TimeProvider
     }
 
     private long Timestamp => clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+
+    private PilotCallResult ClearPoolCache()
+    {
+        bounties.ClearPoolCache();
+        return PilotCallResult.None;
+    }
 
     private PlayerBountyLeaderboard<PlayerBountyPoolReply> Top(PlayerBountyOwnerKind kind, int page) =>
         new(bounties.Top(kind, page).Select(row => new PlayerBountyPoolReply(row)).ToArray(), Timestamp);

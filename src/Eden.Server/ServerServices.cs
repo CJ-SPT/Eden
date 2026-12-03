@@ -152,6 +152,9 @@ internal static class ServerServices
         services.AddSingleton<HostPerformanceSampler>();
         var launcher = options ?? new LauncherOptions();
         services.AddSingleton(launcher);
+        services.AddSingleton(launcher.HudDiagnostics());
+        services.AddSingleton<ClientHudDiagnostics>();
+        services.AddSingleton<IClientHudDiagnosticsReport>(provider => provider.GetRequiredService<ClientHudDiagnostics>());
         services.AddSingleton(new Eden.Protocol.Exploration.DiscoverySampleOrigin(launcher.ApiOrigin));
         services.AddSingleton(
             liveWorld

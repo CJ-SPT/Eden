@@ -1,9 +1,11 @@
+using Eden.Data.World.Combat;
 using Eden.Data.World.Economy;
 using Eden.Data.World.Market;
 using Eden.Gameplay.Alliances;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Market;
+using Eden.Infrastructure.Diagnostics;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 using Eden.Protocol.Tests.Alliances;
@@ -12,6 +14,7 @@ using Eden.Server;
 using Eden.World.Catalog;
 using Eden.World.Characters;
 using Eden.World.Combat;
+using Eden.World.Corporations;
 using Eden.World.Runtime;
 using Eden.World.Storage;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,6 +28,92 @@ public sealed class PlayerBountyTests
     private const long Account = 1000001;
     private const int Merlin = 603;
     private const long StartingCents = 20_000_000_000;
+
+    [Fact]
+    public void NativeStaffBountyCacheClearRebuildsTheSharedReadWithoutChangingBalances()
+    {
+        TestClock clock = new();
+        using TestWorld world = new(clock: clock, liveWorld: true, playerBounties: new(true));
+        int corporation = AllianceCreationTests.Corporation(world, Killer, "Bounty Custody", "BOOK");
+        var live = world.Services.GetRequiredService<LiveWorld>();
+        var bounties = world.Services.GetRequiredService<IPlayerBounties>();
+        using (var funding = live.Economy.Begin(new(pilots: [Killer])))
+        {
+            var wallet = funding.Set<PilotWallet>().Find(Killer) ?? funding.Add(new PilotWallet { PilotId = Killer }).Entity;
+            wallet.Cents = StartingCents;
+            funding.Commit();
+        }
+        using CorporationTestClient player = new(world, Account);
+        using CorporationTestClient gm = new(world, Account + 1, roles: PilotRole.GameMasterLow);
+        const string clear = "GMClearBountyCache";
+        const long unknown = long.MaxValue;
+        const long placed = 1_000_000;
+        const long placedCents = placed * MarketDefinitions.CentsPerIsk;
+
+        var cold = Read(player, 1, unknown, Victim);
+        Assert.Equal([Victim, unknown], cold.Select(row => row.Id));
+        Assert.All(cold, row => Assert.Equal(0d, row.Bounty));
+        Assert.Equal(cold, Read(gm, 0, Victim, unknown));
+        Assert.Same(PilotCallResult.Unsupported, player.CallService("bountyProxy", clear, []));
+        Assert.IsType<PilotCallResult.Failure>(gm.CallService("bountyProxy", clear, [Victim]));
+        Assert.Equal(cold, Read(player, 0, Victim, unknown));
+
+        Assert.Equal((double)placed, Fields(Reply(player.CallService("bountyProxy", "AddToBounty", [Victim, placed])))["bounty"]);
+        Assert.Equal(cold[1], Assert.Single(Read(player, 0, unknown)));
+        var funded = Assert.Single(Read(gm, 1, Victim));
+        Assert.Equal((double)placed, funded.Bounty);
+
+        using (var uncommitted = live.Economy.Begin(new(pilots: [Victim])))
+        {
+            uncommitted.Set<SavedPlayerBounty>().Find(Victim)!.PoolCents = 1;
+            Assert.Equal(1, Assert.Single(bounties.Read([Victim])).Cents);
+        }
+        Assert.Equal(funded, Assert.Single(Read(player, 0, Victim)));
+
+        using (var membership = live.Economy.Begin(new(pilots: [Victim])))
+        {
+            CorporationMembershipStore.Move(membership, membership.Pilots.Find(Victim)!, corporation, clock.Now);
+            membership.Commit();
+        }
+        var current = Assert.Single(Read(player, 1, Victim));
+        Assert.Equal((long)corporation, current.Corporation);
+        Assert.Equal((double)placed, current.Bounty);
+        Assert.Equal(cold[1], Assert.Single(Read(player, 0, unknown)));
+        Assert.Same(PilotCallResult.None, gm.CallService("bountyProxy", clear, []));
+        Assert.Equal([current, cold[1]], Read(player, 1, Victim, unknown));
+        Assert.Equal([current, cold[1]], Read(gm, 0, unknown, Victim));
+        Assert.Equal(StartingCents - placedCents, world.Services.GetRequiredService<IPilotWalletReader>().Balance(Killer));
+        Assert.Equal(placedCents, Assert.Single(bounties.Placed(Killer)).Cents);
+
+        static (long Id, double Bounty, long? Corporation)[] Read(CorporationTestClient observer, int expectedLoads, params long[] ids)
+        {
+            List<PerformanceSample> metrics = [];
+            var selected = new BlueConstructor("__builtin__.set", [ids.Cast<object?>().ToList()]);
+            PilotCallResult result;
+            using (SessionPerformance.Capture("native-bounty-lookup", metrics.Add))
+            {
+                result = observer.CallService("bountyProxy", "GetBounties", [selected]);
+            }
+            Assert.Equal(expectedLoads, metrics.Count(sample => sample.Name == "resident.playerBountyPoolLoad"));
+            var call = Assert.Single(metrics, sample => sample.Name == "native-bounty-lookup");
+            Assert.Equal(0, call.Commands);
+            Assert.Equal(0, call.Connections);
+            Assert.Equal(0, call.Fittings);
+            return Assert
+                .IsType<List<object?>>(Reply(result))
+                .Select(row =>
+                {
+                    var pair = BlueRead.Tuple(row, 2);
+                    var values = Fields(pair[1]);
+                    return (
+                        Assert.IsType<long>(pair[0]),
+                        Assert.IsType<double>(values["bounty"]),
+                        values.GetValueOrDefault("corporationID") as long?
+                    );
+                })
+                .ToArray();
+        }
+    }
 
     [Fact]
     public async Task HistoricalBountiesFundNativeBoardsAndPayOnlyFromEscrowAcrossCheckpoint()

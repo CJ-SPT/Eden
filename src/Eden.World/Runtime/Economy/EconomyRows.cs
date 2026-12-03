@@ -1073,6 +1073,7 @@ internal sealed partial class ResidentEconomy
         RegisterDailyLoginProgress();
         RegisterLoginMilestones();
         RegisterWarpathProgress();
+        RegisterHostedOperations();
         RegisterDiscoveryProgress();
         RegisterPlayerBounties();
         RegisterEssBanks();
@@ -1080,6 +1081,7 @@ internal sealed partial class ResidentEconomy
         RegisterTournamentMatches();
         RegisterStarbaseTowers();
         RegisterStarbaseForceFields();
+        RegisterStarbasePermissions();
         RegisterTournamentJourneys();
         RegisterResourceWarsExpeditions();
         RegisterSavedFittings();

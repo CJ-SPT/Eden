@@ -738,4 +738,10 @@ public enum DogmaAttributeId
 
     // Build 3662168 dogma.const: Security Office processing fee per tag.
     SecurityProcessingFee = 1904,
+
+    // Build 3662168 catalog attributes on Jovian Symbolic Navigators.
+    WarpDistanceXAxis = 5429,
+    WarpDistanceYAxis = 5430,
+    WarpDistanceZAxis = 5431,
+    WarpItemActivationLimit = 5432,
 }

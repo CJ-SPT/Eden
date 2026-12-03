@@ -48,6 +48,50 @@ public interface IStarbaseFuelBayWatch : IDisposable
 
 public sealed record StarbaseFuelAdvisories(bool ShowInCalendar, bool SendFuelNotifications);
 
+// Build 3662168 moonmining.pyj ShowAccess and StructureAccess.
+public enum StarbaseAccessLevel
+{
+    ConfigurationRole = 0,
+    Corporation = 1,
+    Alliance = 2,
+    FuelTechnician = 3,
+}
+
+public sealed record StarbasePermissions(
+    StarbaseAccessLevel Anchor,
+    StarbaseAccessLevel Unanchor,
+    StarbaseAccessLevel Online,
+    StarbaseAccessLevel Offline,
+    StarbaseAccessLevel ReadOrDeposit,
+    StarbaseAccessLevel Withdraw
+)
+{
+    public static StarbasePermissions Default { get; } =
+        new(
+            StarbaseAccessLevel.ConfigurationRole,
+            StarbaseAccessLevel.ConfigurationRole,
+            StarbaseAccessLevel.ConfigurationRole,
+            StarbaseAccessLevel.ConfigurationRole,
+            StarbaseAccessLevel.FuelTechnician,
+            StarbaseAccessLevel.ConfigurationRole
+        );
+
+    public void Validate()
+    {
+        if (
+            !Enum.IsDefined(Anchor)
+            || !Enum.IsDefined(Unanchor)
+            || !Enum.IsDefined(Online)
+            || !Enum.IsDefined(Offline)
+            || !Enum.IsDefined(ReadOrDeposit)
+            || !Enum.IsDefined(Withdraw)
+        )
+        {
+            throw new InvalidDataException("Choose valid starbase access levels.");
+        }
+    }
+}
+
 public interface IStarbaseTowers
 {
     bool Enabled { get; }
@@ -65,6 +109,8 @@ public interface IStarbaseTowers
     void AdvanceFuel();
     StarbaseFuelAdvisories FuelAdvisories(long pilotId, long shipId, long towerId);
     void SetFuelAdvisories(long pilotId, long shipId, long towerId, StarbaseFuelAdvisories settings);
+    StarbasePermissions Permissions(long pilotId, long shipId, long towerId);
+    void SetPermissions(long pilotId, long shipId, long towerId, StarbasePermissions permissions);
 }
 
 public static class StarbaseTowerRules

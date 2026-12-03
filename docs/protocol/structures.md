@@ -34,8 +34,8 @@ the corporation directory and moon, restart during anchoring, a refused closure,
 ## Legacy control tower fuel and advisories
 
 The same `EDEN_LEGACY_STARBASES=1` host setting enables fuel handling after anchoring. Pilots with the corporation's
-starbase configuration or caretaker role can approach within 2,500 m of the tower to view its fuel and strontium bays
-and load eligible cargo. The configuration role can also withdraw from the bays. The bay owns the moved stacks, each
+starbase configuration or caretaker role can, by default, approach within 2,500 m of the tower to view its fuel and strontium
+bays and load eligible cargo. The configuration role can also withdraw from the bays. The bay owns the moved stacks, each
 with normal quantity and capacity checks. The mounted resource rules determine which items belong in each bay.
 
 An open bay receives native `OnItemChange` notifications for committed fuel burns and transfers. Eden checks the
@@ -109,6 +109,33 @@ It passed alongside all five `CollisionsTransferMotionOnlyWithinTheSameForceFiel
 after a **73.88-second** build. The report is `artifacts/feature-tests/results/0c0747e225504cedaabb5d4c0ec7fdc0/tests.trx`.
 The isolated `ShipCollisionTests` suite passed **24/24 in 26.77 seconds**, and `StaticCollisionAllocationTests` and
 `CollisionIndexTests` passed **11/11 in 2.55 seconds**.
+
+## Legacy control tower permissions
+
+With `EDEN_LEGACY_STARBASES=1`, a nearby pilot with the tower owner's starbase configuration role can open the native Access
+panel. `posMgr.GetStarbasePermissions(itemID)` returns the `anchor`, `unanchor`, `online` and `offline` deployment settings and
+a `util.Rowset` with `structureID`, `viewput`, `viewputtake` and `use` columns. `SetStarbasePermissions(itemID, deploy, usage)`
+accepts that same shape and updates only the selected tower. The tower row leaves `use` at zero. The stock panel displays that
+control for certain attached arrays.
+
+Each setting can select the configuration role (**0**), the owning corporation (**1**), its corporation and current alliance
+(**2**) or fuel technicians in the owning corporation (**3**). The configuration role retains access. The resident tower checks
+the saved policy at the action or transfer. Withdrawal access also allows viewing and depositing. New towers and worlds upgraded
+to version **308** retain the existing default deployment and fuel permissions. The policy persists until the tower is recovered
+to cargo. A deployment or fuel grant leaves ownership, force-field access and the role needed to change the policy unchanged.
+
+Build **3662168** `eve/client/script/ui/inflight/moonmining.pyj` `ShowAccess`, `SaveAccess` and `StructureAccess` establish the
+native deployment dictionary, mutable rows, permission values and visibility. EVE.js **261130.2** `starbaseAccessRuntime.js`,
+`starbaseAnchoringPolicy.js`, `controlTowerRuntime.js` and `starbaseInventoryRuntime.js` corroborate the wire shape and checks.
+[EVE University POS structures](https://wiki.eveuniversity.org/POS_Structures) ·
+[EVE University POS warfare](https://wiki.eveuniversity.org/POS_Warfare)
+
+The exact `NativeTowerFuelBaysChargeOnDeadlineAcrossRestartAndStopWhenEmpty` case passed in **18.80 seconds** after a
+**59.16-second** build. It checks the native bound reply and setter, a rejected row from a different tower, denied configuration
+by an ordinary member, delegated fuel listing and custody, and delegated onlining and offlining across a checkpoint. The final
+test also verifies access revocation releases an open fuel-bay binding. It passed in the **30/30** tower, anchoring, structure
+control and corporation administration run, which took **110.88 seconds** after a **64.22-second** build. The report is
+`artifacts/feature-tests/results/2782dfdcdc614f7c8675875ee9b27665/tests.trx`.
 
 ## Native Upwell docking denials
 

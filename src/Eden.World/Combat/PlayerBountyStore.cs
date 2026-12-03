@@ -57,21 +57,27 @@ internal sealed class PlayerBountyStore(WorldDatabase database) : IPlayerBountie
         {
             throw new InvalidDataException("Supply a bounded set of positive bounty owner IDs.");
         }
-        if (LiveWorld.Find(database.Path) is not { PlayerBounties: true } live || targetIds.Count == 0)
+        long[] owners = targetIds.Order().ToArray();
+        if (LiveWorld.Find(database.Path) is not { PlayerBounties: true } live || owners.Length == 0)
         {
-            return targetIds.Order().Select(id => new PlayerBountyPool(new(id, PlayerBountyOwnerKind.Character), 0)).ToArray();
+            return owners.Select(id => new PlayerBountyPool(new(id, PlayerBountyOwnerKind.Character), 0)).ToArray();
         }
-        return live.Economy.Inspect(world =>
-            targetIds
-                .Order()
-                .Select(id =>
-                    world.Set<SavedPlayerBounty>().Find(id) is { PoolCents: > 0 } row
-                        ? Pool(world, row)
-                        : new PlayerBountyPool(new(id, PlayerBountyOwnerKind.Character), 0)
+
+        return live.PlayerBountyPools(
+            owners,
+            ids =>
+                live.Economy.Inspect(world =>
+                    ids.Select(id =>
+                            world.Set<SavedPlayerBounty>().Find(id) is { PoolCents: > 0 } row
+                                ? Pool(world, row)
+                                : new PlayerBountyPool(new(id, PlayerBountyOwnerKind.Character), 0)
+                        )
+                        .ToArray()
                 )
-                .ToArray()
         );
     }
+
+    public void ClearPoolCache() => Resident().ClearPlayerBountyPools();
 
     public IReadOnlyList<PlayerBountyPlacement> Placed(long actorId) =>
         Resident()

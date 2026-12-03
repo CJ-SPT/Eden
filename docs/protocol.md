@@ -40,6 +40,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 | Topic | Coverage |
 | --- | --- |
 | [The Agency](protocol/agency.md) | Native activity directories, Agent Finder and mission cards. |
+| [Recommended operations](protocol/operations.md#recommended-operations) | Hosted Opportunities tasks and progress from mining, reprocessing and personal manufacturing. |
 | [Sansha Incursions](protocol/incursions.md) | Highsec, lowsec and nullsec focuses, site variants, logistics, flagship loot and system effects. |
 | [Agent missions and research](protocol/agents.md) | Offers, objectives, standings, storylines, career chains, epic arcs, militia missions and R&D agents. |
 | [Information modules and salvage](protocol/information.md) | Scanning, hacking, targeting, tractors and salvage. |
@@ -490,6 +491,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 ### Combat and NPC populations
 
 - [Historical player bounties](protocol/combat.md#historical-player-bounties)
+- [Player bounty cache control](protocol/combat.md#player-bounty-cache-control)
 - [Integrated Drifter weapons](protocol/combat.md#integrated-drifter-weapons)
 - [Native duel challenges](protocol/combat.md#native-duel-challenges)
 - [CONCORD squad reuse and pulling](protocol/combat.md#concord-squad-reuse-and-pulling)
@@ -573,6 +575,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Hosted Resource Wars, tournament travel and control towers](protocol/compatibility.md#hosted-resource-wars-tournament-travel-and-control-towers)
 - [Tournament controls, tower fuel and player services](protocol/compatibility.md#tournament-controls-tower-fuel-and-player-services)
 - [Force-field access, tournament telemetry and private notices](protocol/compatibility.md#force-field-access-tournament-telemetry-and-private-notices)
+- [Recommended operations, tower access and vector travel](protocol/compatibility.md#recommended-operations-tower-access-and-vector-travel)
 - [Hosted inspection, scanning and cosmetics routes](protocol/compatibility.md#hosted-inspection-scanning-and-cosmetics-routes)
 - [Hosted challenge, encounter and administration routes](protocol/compatibility.md#hosted-challenge-encounter-and-administration-routes)
 - [Hosted player bounties, trade, fitting and Skyhook cleanup](protocol/compatibility.md#hosted-player-bounties-trade-fitting-and-skyhook-cleanup)
@@ -580,6 +583,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Hosted reserve ESS, Keeper, login milestone and ballpark operations](protocol/compatibility.md#hosted-reserve-ess-keeper-login-milestone-and-ballpark-operations)
 - [Hosted catalog, reward and staff routes](protocol/compatibility.md#hosted-catalog-reward-and-staff-routes)
 - [Native client diagnostics](protocol/compatibility.md#native-client-diagnostics)
+- [Opt-in HUD settings diagnostics](protocol/compatibility.md#opt-in-hud-settings-diagnostics)
 - [Cluster, character and station route ownership](protocol/compatibility.md#cluster-character-and-station-route-ownership)
 - [Additional hosted MachoNet routes](protocol/compatibility.md#additional-hosted-machonet-routes)
 - [Hosted petitions, player reports and client diagnostics](protocol/compatibility.md#hosted-petitions-player-reports-and-client-diagnostics)
@@ -1039,6 +1043,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Navigation and travel
 
+- [Jovian Symbolic Navigator travel](protocol/navigation.md#jovian-symbolic-navigator-travel)
+
 - [Native travel filament deployment and fleet jump](protocol/travel-filaments.md#native-deployment-and-fleet-jump)
 - [Current vacant hull positions for movement and cloaking](protocol/navigation.md#current-vacant-hull-positions-for-movement-and-cloaking)
 - [Exordium rookie shipcaster travel](protocol/navigation.md#exordium-rookie-shipcaster-travel)
@@ -1179,6 +1185,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Legacy control tower anchoring](protocol/structures.md#legacy-control-tower-anchoring)
 - [Legacy control tower fuel and advisories](protocol/structures.md#legacy-control-tower-fuel-and-advisories)
 - [Legacy control tower force-field access](protocol/structures.md#legacy-control-tower-force-field-access)
+- [Legacy control tower permissions](protocol/structures.md#legacy-control-tower-permissions)
 - [Native structure access profiles](protocol/structures.md#native-structure-access-profiles)
 - [Corporation ownership transfer](protocol/structures.md#corporation-ownership-transfer)
 - [Reinforcement schedule changes](protocol/structures.md#reinforcement-schedule-changes)

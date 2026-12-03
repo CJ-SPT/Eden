@@ -1387,7 +1387,7 @@ Build 3662168 `bountySvc.pyj` and `bountyWindow.pyj` consume placement history, 
 and `(rows, fetchedAt)` leaderboard replies. Hunter rows carry `bountyHunterID`, `bountiesClaimed`, `numberOfKills`, and
 `rowNumber`. EVE.js 261130.2 comparison uses `bountyProxyService.js` (`3a18873955e5`) and `playerBountyState.js`
 (`0e4481391175`). Eden supports funded ship and capsule combat reports. Structure awards, self-destruct without a
-combat report, administrative reimbursement, and administrative cache clearing remain open.
+combat report, and administrative reimbursement remain open.
 
 **Automated validation.** The focused `PlayerBountyTests.HistoricalBountiesFundNativeBoardsAndPayOnlyFromEscrowAcrossCheckpoint`
 case passed. It verifies minimums, wallet conservation, ordered pilot and organization pool debits, native leaderboard
@@ -1399,6 +1399,32 @@ and placement rows, repeat loss rejection, and checkpoint recovery. The same cas
 
 **Optional maintainer checks.** Enable the historical mode, place a bounty from the Bounty Office, and verify the
 kill report's payout and pool reduction after an eligible pilot loss.
+
+### Player bounty cache control
+
+`GetBounties` and `GetBountiesAndKillRights` share a bounded world cache of per-owner bounty pool replies. A read batches
+missing owners into one resident lookup. Pool changes, character changes, and relevant corporation or alliance membership
+changes invalidate the affected replies after commit. A read inside an open transaction stays local to that transaction.
+
+The low game master role can call `bountyProxy.GMClearBountyCache()` while historical bounties are enabled. The command
+clears the host's cached pool replies and returns Python `None`. The next lookup reads the authoritative pool. The wallet,
+placement history and kill-right records remain intact.
+
+Build **3662168** `svc_slash.pyj` (`c1dedbceb627`) exposes `/clearbountycache`. `bountySvc.pyj` (`efc3d0043769`) invalidates
+local cached calls and invokes the argument-free proxy method. The cache uses Eden's resident read model. EVE.js **261130.2**
+`bountyProxyService.js` (`3a18873955e5`) confirms the method name. CCP identified repeated client bounty lookups as the main
+bounty-side performance cost. [CCP 2020 suspension](https://forums.eveonline.com/t/player-bounties-killrights-temporarily-disabled/273017)
+
+**Automated validation.** The exact `NativeStaffBountyCacheClearRebuildsTheSharedReadWithoutChangingBalances` passed
+in 13.20 seconds after a 28.53-second build. It checks a shared warm lookup, narrowly scoped invalidation, transaction
+rollback, role and argument gates, and wallet and placement continuity. The native lookup performed zero SQL commands,
+connections, and fitting calculations throughout the test. `PlayerBountyTests|KillRightLifecycleTests|ShipKillMarkTests|MachoNetReadTests`
+passed all nine cases in 30.01 seconds after a 2.89-second build. Both builds had zero warnings or errors.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Run `/clearbountycache` under a low game master account with historical bounties enabled,
+then reopen a wanted pilot's information to confirm the displayed pool matches the Bounty Office.
 
 ## Native target locking, November 2, 2026
 

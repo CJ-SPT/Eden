@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Eden.Infrastructure.Diagnostics;
 using Eden.Server.Chat;
 
 namespace Eden.Server.Launcher;
@@ -20,6 +21,7 @@ public sealed record LauncherOptions
     public int MaximumActiveSessions { get; init; } = 8;
     public int MaximumPendingLogins { get; init; } = 16;
     public int MaximumPendingLoginsPerAddress { get; init; } = 4;
+    public long[] ClientHudDiagnosticsAccounts { get; init; } = [];
 
     internal Uri ApiOrigin => new UriBuilder(CertificatePath is null ? "http" : "https", new Uri(GatewayAddress).Host, ApiPort).Uri;
 
@@ -32,6 +34,7 @@ public sealed record LauncherOptions
 
     public void Validate()
     {
+        _ = HudDiagnostics();
         if (
             MaximumActiveSessions < 1
             || MaximumPendingLogins < 1
@@ -72,4 +75,6 @@ public sealed record LauncherOptions
             throw new InvalidDataException("Keep port 5222 available for native chat.");
         }
     }
+
+    internal ClientHudDiagnosticsOptions HudDiagnostics() => new(ClientHudDiagnosticsAccounts);
 }

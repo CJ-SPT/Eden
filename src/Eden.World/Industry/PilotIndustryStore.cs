@@ -1113,6 +1113,17 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
         {
             MarketProgressionStore.Claim(world, catalog, job);
             PilotTaskTrackingStore.Record(world, catalog, pilotId, job.CompletedAt.Value, TaskEvents.IndustryDelivered);
+            if (job.CorporationId is null && job.PilotId == pilotId)
+            {
+                HostedOperationsStore.Record(
+                    world,
+                    catalog,
+                    pilotId,
+                    HostedOperationEvent.Manufacture,
+                    job.ProductTypeId,
+                    job.OutputQuantity
+                );
+            }
             RecordManufacturing(world, catalog, job, systemId, ProjectContributionKind.CompleteManufacturingJob, 1, now);
             RecordManufacturing(world, catalog, job, systemId, ProjectContributionKind.ManufactureItem, job.OutputQuantity, now);
         }
