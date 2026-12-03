@@ -235,7 +235,13 @@ internal sealed partial class NpcMiningSeeder
             : NpcMiningTravel.Working;
     }
 
-    private void SpawnDefense(WorldAction world, CatalogDbContext catalog, WorldNpcMiningOperation operation, long now)
+    private void SpawnDefense(
+        WorldAction world,
+        CatalogDbContext catalog,
+        WorldNpcMiningOperation operation,
+        SavedNpcMiningFleet? fleet,
+        long now
+    )
     {
         var roster = NpcMiningRules.Roster(operation.FactionId)!;
         int[] types =
@@ -254,6 +260,7 @@ internal sealed partial class NpcMiningSeeder
         {
             return;
         }
+        List<long>? response = fleet is null ? null : new(types.Length);
         for (int slot = 0; slot < types.Length; slot++)
         {
             var destination = new SpacePosition(
@@ -272,6 +279,7 @@ internal sealed partial class NpcMiningSeeder
                 origin,
                 now
             );
+            response?.Add(npc.Id);
             WorldNpcMiningMember member = new()
             {
                 NpcId = npc.Id,
@@ -281,10 +289,14 @@ internal sealed partial class NpcMiningSeeder
             };
             world.Add(member);
             BeginWarp(world, npc, member, hull, destination, NpcMiningTravel.Inbound, now);
-            if (npc.Role == NpcRole.MiningDefender && operation.ThreatShipId is long target)
+            if (fleet is null && npc.Role == NpcRole.MiningDefender && operation.ThreatShipId is long target)
             {
                 world.Add(NpcAggression.Start(npc.Id, target, 0, now));
             }
+        }
+        if (fleet is not null)
+        {
+            fleet.State = fleet.State with { ResponseIds = [.. response!] };
         }
     }
 

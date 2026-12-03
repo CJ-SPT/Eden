@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Globalization;
 using Eden.Data.Catalog;
+using Eden.Gameplay.Agents;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Mining;
@@ -24,7 +25,8 @@ internal sealed class SystemObjects(
     Eden.Gameplay.Combat.IEncounterSurveillance? ess = null,
     Eden.Gameplay.Exploration.IVoidSpace? voidSpace = null,
     Eden.Gameplay.Exploration.IDungeonPlaytest? dungeonPlaytest = null,
-    Eden.Gameplay.Exploration.IAbyssalPlaytest? abyssalPlaytest = null
+    Eden.Gameplay.Exploration.IAbyssalPlaytest? abyssalPlaytest = null,
+    WarpathSchedule? warpath = null
 ) : ISystemObjects
 {
     private const long ObjectEstimatedBytes = 192;
@@ -73,6 +75,10 @@ internal sealed class SystemObjects(
             ? [launcher]
             : [];
         StaticSpaceObject[] surveillance = ess?.Site(systemId) is { } site ? [site.Beacon, site.Gate, site.Bank] : [];
+        StaticSpaceObject[] landmarkContacts =
+            warpath?.ObserveLandmark == true && systemId == WarpathLandmark.SystemId && WarpathLandmarkCatalog.Read(catalog) is { } landmark
+                ? [landmark]
+                : [];
         return
         [
             .. catalog.Definition(s_objects, systemId),
@@ -81,6 +87,7 @@ internal sealed class SystemObjects(
             .. shipcasterContacts,
             .. starterContacts,
             .. surveillance,
+            .. landmarkContacts,
         ];
     }
 

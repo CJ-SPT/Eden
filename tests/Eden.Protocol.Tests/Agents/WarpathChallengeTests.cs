@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Eden.Data.World.Agents;
 using Eden.Gameplay.Agents;
+using Eden.Gameplay.Flight;
 using Eden.Gameplay.Redemption;
 using Eden.Protocol.Agents;
 using Eden.Protocol.Flight;
@@ -19,6 +20,104 @@ public sealed class WarpathChallengeTests
 {
     private const long Account = 1000001;
     private const int MissionId = 921;
+
+    [Fact]
+    public async Task NativeCameraReportCompletesOnlyAnEnrolledPhysicalLandmarkVisitAcrossCheckpoint()
+    {
+        WarpathSchedule schedule = new(new DateOnly(2026, 11, 9), RequireEnrollment: true, ObserveLandmark: true);
+        using MissionFixture fixture = new(division: MissionRules.SecurityDivision, live: true, configure: Prepare, warpath: schedule);
+        var seasons = fixture.Services.GetRequiredService<IWarpathChallenges>();
+        var objects = fixture.Services.GetRequiredService<ISystemObjects>().Load(WarpathLandmark.SystemId);
+        var landmark = Assert.Single(objects, item => item.Id == WarpathLandmark.ObjectId);
+        var gate = Assert.Single(objects, item => item.Id == 50_002_751);
+        var atGate = gate.Position + new SpacePosition(20_000, 0, 0);
+        var far = landmark.Position + new SpacePosition(1_000_000, 0, 0);
+        const long pilot = MissionFixture.PilotId;
+        fixture.Clock.AdvanceWallTime(TimeSpan.FromHours(11));
+
+        var offers = Assert.IsType<List<object?>>(MissionFixture.Reply(Call("get_season_data_for_character")));
+        var offer = BlueRead.Fields(Assert.IsType<BlueInstance>(Assert.Single(offers)).State);
+        var eventTypes = Assert.IsType<List<object?>>(offer["tracked_event_types"]);
+        Assert.Equal(WarpathLandmark.EventType, BlueRead.Text(Assert.Single(eventTypes)));
+        fixture.Relocate(WarpathLandmark.SystemId, atGate);
+        Assert.Same(PilotCallResult.None, Report());
+        Assert.Null(seasons.Read(pilot));
+        Assert.Same(PilotCallResult.None, Call("select_season", (long)WarpathSchedule.SeasonId));
+
+        var previous = seasons.Read(pilot)!;
+        var observation = Assert.IsType<WarpathChallenge>(previous.Observation);
+        Assert.Equal(2L, MissionFixture.Reply(Call("get_max_active_challenges")));
+        var challenges = Assert.IsType<Dictionary<long, object?>>(
+            MissionFixture.Reply(Call("fill_up_and_return_challenges_for_character"))
+        );
+        Assert.Equal(2, challenges.Count);
+        var card = BlueRead.Fields(Assert.IsType<BlueNewObject>(challenges[observation.Id]).State);
+        Assert.Equal(WarpathLandmark.EventType, BlueRead.Text(card["event_type"]));
+        Assert.Equal(0L, card["points_awarded"]);
+        Assert.Equal(0L, card["isk_awarded"]);
+        Assert.Null(card["reward_type"]);
+        Assert.Equal(false, MissionFixture.Reply(Call("challenge_is_dormant", observation.Id)));
+        Assert.IsType<PilotCallResult.Failure>(Report(amount: 2));
+        Assert.IsType<PilotCallResult.Failure>(Report(suppliedItem: landmark.Id));
+        Assert.Same(PilotCallResult.None, Report(type: WarpathLandmark.TypeId + 1));
+        Assert.IsType<PilotCallResult.Failure>(Call("claim_challenge_rewards", observation.Id, "agency"));
+
+        fixture.Relocate(WarpathLandmark.SystemId, far);
+        Assert.Same(PilotCallResult.None, Report());
+        Assert.Null(seasons.RecordObservation(new(pilot, fixture.Context.Flight.Pilot.ShipId)));
+        Assert.Null(seasons.Read(pilot)!.Observation!.CompletedAt);
+        fixture.Relocate(WarpathLandmark.SystemId, atGate);
+        Assert.IsType<PilotCallResult.Success>(fixture.Context.Flight.Execute(new FlightCommand.WarpToPoint(-1, far, 0)));
+        Assert.Same(PilotCallResult.None, Report());
+        Assert.Null(seasons.Read(pilot)!.Observation!.CompletedAt);
+        fixture.Relocate(WarpathLandmark.SystemId, atGate);
+
+        Assert.Same(PilotCallResult.None, Report());
+        var completed = seasons.Read(pilot)!;
+        Assert.Equal(previous.Challenge, completed.Challenge);
+        Assert.Equal(previous.Points, completed.Points);
+        Assert.Equal(fixture.Clock.Now, completed.Observation!.CompletedAt);
+        Assert.Equal(1, completed.Observation.Progress);
+        Assert.Equal(true, MissionFixture.Reply(Call("challenge_is_dormant", observation.Id)));
+        var finished = BlueRead.Fields(Assert.IsType<BlueNewObject>(MissionFixture.Reply(Call("get_challenge", observation.Id))).State);
+        Assert.Equal(completed.Observation.CompletedAt, finished["finish_date"]);
+        Assert.Empty(fixture.Context.Notifications.OfType<WarpathTaskReady>());
+        Assert.Empty(fixture.Context.Notifications.OfType<WarpathPointsUpdated>());
+        Assert.Equal(observation.Id, Assert.Single(fixture.Context.Notifications.OfType<WarpathTaskAdvanced>()).ChallengeId);
+        Assert.Equal(observation.Id, Assert.Single(fixture.Context.Notifications.OfType<WarpathTaskCompleted>()).ChallengeId);
+        Assert.Same(PilotCallResult.None, Report());
+        Assert.Single(fixture.Context.Notifications.OfType<WarpathTaskCompleted>());
+        Assert.IsType<PilotCallResult.Failure>(Call("claim_challenge_rewards", observation.Id, "agency"));
+        Assert.Empty(fixture.Services.GetRequiredService<IAccountRedemption>().Read(Account));
+
+        await LiveWorld.Find(fixture.Db.Path)!.FlushAsync();
+        long ship = fixture.Context.Flight.Pilot.ShipId;
+        fixture.StopResident();
+        using var reopened = ServerServices.Build(new(fixture.Db.Path), fixture.Clock, liveWorld: true, warpath: schedule);
+        var restored = reopened.GetRequiredService<IWarpathChallenges>();
+        Assert.Equal(completed.Observation, restored.Read(pilot)!.Observation);
+        Assert.Null(restored.RecordObservation(new(pilot, ship)));
+
+        PilotCallResult Call(string method, params object?[] args) => fixture.Call("seasonManager", method, args);
+
+        PilotCallResult Report(long type = WarpathLandmark.TypeId, long amount = 1, long? suppliedItem = null)
+        {
+            Dictionary<string, object?> extra = new() { ["typeID"] = type };
+            if (suppliedItem is long item)
+            {
+                extra.Add("itemID", item);
+            }
+            Dictionary<string, object?> options = new() { ["extra_data"] = extra, ["amount"] = amount };
+            var keywords = BlueRead.Fields(BlueMarshal.Decode(BlueMarshal.Encode(options)));
+            return fixture.Call("seasonManager", "process_client_event", [WarpathLandmark.EventType], keywords);
+        }
+
+        static void Prepare(CatalogDbContext catalog)
+        {
+            SeedCatalog(catalog);
+            WarpathLandmarkCatalogTests.Prepare(catalog.Database.GetDbConnection().DataSource);
+        }
+    }
 
     [Fact]
     public async Task NativeSeasonSelectionEnrollsInHostedWarpathAndPreservesEarnedProgress()

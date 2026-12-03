@@ -1060,6 +1060,7 @@ internal sealed partial class ResidentEconomy
         RegisterInterdiction();
         RegisterAreaWeapons();
         RegisterMiningPollutionClouds();
+        RegisterNpcMiningFleets();
         RegisterLanceDisruptions();
         RegisterCloneTrainingTables();
         RegisterCharacterServices();

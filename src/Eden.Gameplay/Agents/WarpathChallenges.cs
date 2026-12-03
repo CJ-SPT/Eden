@@ -4,7 +4,12 @@ using Eden.Gameplay.Market;
 
 namespace Eden.Gameplay.Agents;
 
-public sealed record WarpathSchedule(DateOnly? StartsOn, string? PresentationPath = null, bool RequireEnrollment = false)
+public sealed record WarpathSchedule(
+    DateOnly? StartsOn,
+    string? PresentationPath = null,
+    bool RequireEnrollment = false,
+    bool ObserveLandmark = false
+)
 {
     // Hosted identity from EVE.js 261130.2 warpathMissionRuntime.js, preserved for existing Eden progress.
     public const int SeasonId = 9012360;
@@ -12,10 +17,20 @@ public sealed record WarpathSchedule(DateOnly? StartsOn, string? PresentationPat
     public long? Start => StartsOn?.ToDateTime(new TimeOnly(11, 0), DateTimeKind.Utc).ToFileTimeUtc();
     public long? End => Start + TimeSpan.FromDays(33).Ticks;
 
-    public static WarpathSchedule Read(string? value, string? presentationPath = null, bool requireEnrollment = false) =>
+    public static WarpathSchedule Read(
+        string? value,
+        string? presentationPath = null,
+        bool requireEnrollment = false,
+        bool observeLandmark = false
+    ) =>
         string.IsNullOrWhiteSpace(value) ? new((DateOnly?)null)
         : DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
-            ? new(date, string.IsNullOrWhiteSpace(presentationPath) ? null : Path.GetFullPath(presentationPath), requireEnrollment)
+            ? new(
+                date,
+                string.IsNullOrWhiteSpace(presentationPath) ? null : Path.GetFullPath(presentationPath),
+                requireEnrollment,
+                observeLandmark
+            )
         : throw new InvalidDataException("EDEN_WARPATH_START must be a date in yyyy-MM-dd format.");
 }
 
@@ -31,10 +46,12 @@ public sealed record WarpathTask(
     IReadOnlyList<int> FactionIds,
     int NextTypeId,
     bool StartsActive,
-    bool Once
+    bool Once,
+    string EventType = "agentDungeonMissionCompleted",
+    string Category = "PvE"
 );
 
-public sealed record WarpathChallenge(long Id, WarpathTask Task, int Progress, long StartedAt, long? ReadyAt);
+public sealed record WarpathChallenge(long Id, WarpathTask Task, int Progress, long StartedAt, long? ReadyAt, long? CompletedAt = null);
 
 public sealed record WarpathGoal(int Index, int Points, int TypeId, int Quantity, bool Completed, bool Claimed);
 
@@ -45,10 +62,11 @@ public sealed record WarpathProgress(
     long PresentationRevision,
     int Points,
     IReadOnlyList<WarpathGoal> Goals,
-    WarpathChallenge? Challenge
+    WarpathChallenge? Challenge,
+    WarpathChallenge? Observation = null
 );
 
-public sealed record WarpathSeasonView(long Start, long End, WarpathProgress? Progress);
+public sealed record WarpathSeasonView(long Start, long End, WarpathProgress? Progress, bool ObservationAvailable = false);
 
 public sealed record WarpathEnrollment(WarpathProgress Progress, bool Joined);
 
@@ -60,7 +78,19 @@ public interface IWarpathChallenges
     bool ReloadPresentation();
     WarpathProgress? ClaimChallenge(long pilotId, long challengeId);
     bool ClaimGoal(long pilotId, int index);
+    WarpathProgress? RecordObservation(WarpathLandmarkVisit visit);
 }
+
+public static class WarpathLandmark
+{
+    public const int SystemId = 30_000_146;
+    public const int TypeId = 52_203;
+    public const long ObjectId = 6_204_000_000_001L;
+    public const string EventType = "client_lookAtObject";
+    public const double ObservationDistance = 150_000;
+}
+
+public sealed record WarpathLandmarkVisit(long PilotId, long ShipId);
 
 public static class WarpathRewardTypes
 {

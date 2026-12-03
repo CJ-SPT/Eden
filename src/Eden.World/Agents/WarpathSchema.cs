@@ -14,13 +14,26 @@ internal static class WarpathSchema
         row.HasOne<Pilot>().WithMany().HasForeignKey(p => p.PilotId);
     }
 
-    internal static void Upgrade(WorldDbContext world) =>
+    internal static void Upgrade(WorldDbContext world)
+    {
         world.Database.ExecuteSqlRaw(
             """
             CREATE TABLE IF NOT EXISTS WorldWarpathProgress(
                 PilotId INTEGER NOT NULL REFERENCES WorldPilot(Id) ON DELETE CASCADE,
                 SeasonStart INTEGER NOT NULL, Cycle INTEGER NOT NULL, Progress INTEGER NOT NULL, Points INTEGER NOT NULL,
-                StartedAt INTEGER NOT NULL, ReadyAt INTEGER, ClaimedGoals INTEGER NOT NULL, PRIMARY KEY(PilotId,SeasonStart));
+                StartedAt INTEGER NOT NULL, ReadyAt INTEGER, ClaimedGoals INTEGER NOT NULL, LandmarkObservedAt INTEGER,
+                PRIMARY KEY(PilotId,SeasonStart));
             """
         );
+        if (
+            !world
+                .Database.SqlQueryRaw<int>(
+                    "SELECT 1 AS Value FROM pragma_table_info('WorldWarpathProgress') WHERE name='LandmarkObservedAt'"
+                )
+                .Any()
+        )
+        {
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldWarpathProgress ADD COLUMN LandmarkObservedAt INTEGER;");
+        }
+    }
 }

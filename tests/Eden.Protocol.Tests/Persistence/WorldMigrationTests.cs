@@ -25,6 +25,43 @@ namespace Eden.Protocol.Tests.Persistence;
 public sealed class WorldMigrationTests
 {
     [Fact]
+    public void Version318UpgradePreservesWarpathProgressAndAddsFleetAwareness()
+    {
+        TestClock clock = new();
+        using TestWorld fixture = new(clock: clock, freshInitialization: true);
+        long pilot = fixture.Store.FindPilot(1_000_001)!.PilotId;
+        long start = clock.Now;
+        using (WorldDbContext saved = new(fixture.Path))
+        {
+            saved.Database.ExecuteSqlRaw(
+                """
+                DROP TABLE WorldNpcMiningFleet;
+                ALTER TABLE WorldWarpathProgress DROP COLUMN LandmarkObservedAt;
+                PRAGMA user_version=318;
+                """
+            );
+            saved.Database.ExecuteSql(
+                $"""
+                INSERT INTO WorldWarpathProgress(PilotId,SeasonStart,Cycle,Progress,Points,StartedAt,ReadyAt,ClaimedGoals)
+                VALUES({pilot},{start},1,2,100,{start},NULL,1)
+                """
+            );
+        }
+        WorldDatabase database = new(fixture.Path);
+        WorldInitialization.Initialize(database);
+        WorldInitialization.Initialize(database);
+        using var reopened = ServerServices.Build(database, clock, liveWorld: true);
+        var economy = reopened.GetRequiredService<LiveWorld>().Economy;
+        var progress = economy.Inspect(world => world.Set<SavedWarpathProgress>().Find(pilot, start)!);
+        Assert.Equal(
+            (1, 2, 100, 1, start),
+            (progress.Cycle, progress.Progress, progress.Points, progress.ClaimedGoals, progress.StartedAt)
+        );
+        Assert.Null(progress.LandmarkObservedAt);
+        Assert.True(economy.Inspect(world => !world.Set<SavedNpcMiningFleet>().Any()));
+    }
+
+    [Fact]
     public void Version316UpgradeRestoresTheResidentPlaytestAndAssemblyTables()
     {
         TestClock clock = new();

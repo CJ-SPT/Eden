@@ -498,6 +498,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 ### Combat and NPC populations
 
 - [Cluster Visualizer spawn pool evidence](protocol/combat.md#cluster-visualizer-spawn-pool-evidence)
+- [Resident mining fleet clusters](protocol/combat.md#resident-mining-fleet-clusters)
 - [CONCORD Rogue Analysis Beacon](protocol/combat.md#concord-rogue-analysis-beacon)
 - [Historical player bounties](protocol/combat.md#historical-player-bounties)
 - [Player bounty cache control](protocol/combat.md#player-bounty-cache-control)
@@ -595,6 +596,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Warpath enrollment, silo storage and dungeon playtests](protocol/compatibility.md#warpath-enrollment-silo-storage-and-dungeon-playtests)
 - [QA graph execution and Abyssal spawn reports](protocol/compatibility.md#qa-graph-execution-and-abyssal-spawn-reports)
 - [Abyssal geometry authoring and assembly taxes](protocol/compatibility.md#abyssal-geometry-authoring-and-assembly-taxes)
+- [Mining fleet clusters and landmark observation](protocol/compatibility.md#mining-fleet-clusters-and-landmark-observation)
 - [Pinned MachoNet handler dependencies](protocol/ordinary-handler-blockers.md)
 - [Hosted inspection, scanning and cosmetics routes](protocol/compatibility.md#hosted-inspection-scanning-and-cosmetics-routes)
 - [Hosted challenge, encounter and administration routes](protocol/compatibility.md#hosted-challenge-encounter-and-administration-routes)
@@ -1470,6 +1472,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Warpath security mission season](protocol/agency.md#warpath-security-mission-season)
 - [Warpath presentation reload](protocol/agency.md#warpath-presentation-reload)
 - [Warpath enrollment](protocol/agency.md#warpath-enrollment)
+- [Warpath landmark observation](protocol/agency.md#warpath-landmark-observation)
 - [Private operation site evidence](protocol/operations.md#private-operation-site-evidence)
 - [Dynamic bounty payouts and map output](protocol/agency.md#dynamic-bounty-payouts-and-map-output)
 - [Hosted public activities](protocol/agency.md#hosted-public-activities)

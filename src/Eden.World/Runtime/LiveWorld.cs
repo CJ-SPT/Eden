@@ -103,6 +103,7 @@ internal sealed partial class LiveWorld : IDisposable
     internal LiveOwnerDirectory OwnerDirectory { get; }
     internal Eden.World.Structures.StarbaseShipCredentials StarbaseCredentials { get; } = new();
     internal bool StarbasesEnabled { get; }
+    internal bool NpcMiningFleetsEnabled { get; }
     private long _inboxRevision;
     internal long InboxRevision => Interlocked.Read(ref _inboxRevision);
 
@@ -546,7 +547,8 @@ internal sealed partial class LiveWorld : IDisposable
         bool playerBounties = false,
         Eden.World.Combat.EssBankStore? ess = null,
         Eden.World.Redemption.AccountLoginMilestoneStore? loginMilestones = null,
-        bool starbases = false
+        bool starbases = false,
+        bool npcMiningFleets = false
     )
     {
         Fleets = fleets;
@@ -556,6 +558,7 @@ internal sealed partial class LiveWorld : IDisposable
         CombatPresence = combatPresence;
         PlayerBounties = playerBounties;
         StarbasesEnabled = starbases;
+        NpcMiningFleetsEnabled = npcMiningFleets;
         Ess = ess;
         _loginMilestones = loginMilestones;
         JumpCloneLossEvents = jumpCloneLossEvents;

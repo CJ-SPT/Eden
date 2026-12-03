@@ -10,4 +10,5 @@ public sealed class SavedWarpathProgress
     public long StartedAt { get; set; }
     public long? ReadyAt { get; set; }
     public int ClaimedGoals { get; set; }
+    public long? LandmarkObservedAt { get; set; }
 }

@@ -13,6 +13,8 @@
   [Scanning and hacking](protocol/information.md) · [Wormholes](protocol/wormholes.md#mapped-statics-and-high-class-escalations) ·
   [Abyssal Deadspace](protocol/abyssal.md) · [QA NPC spawn report](protocol/abyssal.md#qa-npc-spawn-report) ·
   [QA Abyssal geometry authoring](protocol/abyssal.md#qa-abyssal-geometry-authoring)
+  During enabled Warpath seasons, pilots can visit the Saisio memorial and complete an authenticated observation.
+  [Warpath landmark observation](protocol/agency.md#warpath-landmark-observation)
 - **Industry and trade.** Mine resources, operate planetary colonies and moon refineries, run blueprint and production jobs,
   and trade under the world's market preset. [Industry](#mining-industry-and-economy) · [Planetary industry](protocol/planetary.md)
   Planetary colonies use shared, regenerating resource deposits and reusable native templates. Corporations can deploy,
@@ -767,7 +769,9 @@ insurance. The hull must be undamaged and free of cargo and rigs.
   player and bot filters for final blows and losses. [Server killboard](protocol/combat.md#server-killboard)
 - Belt pirates use regional catalog pools with supported missiles, turrets, electronic warfare and self-repairs.
   Empire guards defend gates and stations, and civilian convoys and NPC mining fleets run local routes.
-  [Populations and combat behavior](protocol/combat.md)
+  Hosts can enable mining defenders to coordinate against nearby attackers. QA pilots can inspect their active enemy groups.
+  [Populations and combat behavior](protocol/combat.md) ·
+  [Resident mining fleet clusters](protocol/combat.md#resident-mining-fleet-clusters)
 - Locks use scan resolution, target signature, range and the fitted target limit. Pilot attacks follow safety and aggression
   rules. High-security CONCORD responds with fresh, local or relocated squads according to availability at the offense.
   [Safety and aggression](protocol/combat.md#enforced-safety-and-persistent-aggression-november-6-2026) ·

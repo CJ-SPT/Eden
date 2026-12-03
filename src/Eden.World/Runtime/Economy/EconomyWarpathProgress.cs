@@ -15,7 +15,8 @@ internal sealed partial class ResidentEconomy
         int Points,
         long StartedAt,
         long? ReadyAt,
-        int ClaimedGoals
+        int ClaimedGoals,
+        long? LandmarkObservedAt
     );
 
     private void RegisterWarpathProgress() =>
@@ -23,7 +24,18 @@ internal sealed partial class ResidentEconomy
             new EconomyTable<SavedWarpathProgress, WarpathRow>(
                 "WorldWarpathProgress",
                 p => new(p.PilotId, p.SeasonStart),
-                p => new(p.PilotId, p.SeasonStart, p.Cycle, p.Progress, p.Points, p.StartedAt, p.ReadyAt, p.ClaimedGoals),
+                p =>
+                    new(
+                        p.PilotId,
+                        p.SeasonStart,
+                        p.Cycle,
+                        p.Progress,
+                        p.Points,
+                        p.StartedAt,
+                        p.ReadyAt,
+                        p.ClaimedGoals,
+                        p.LandmarkObservedAt
+                    ),
                 p =>
                     new()
                     {
@@ -35,9 +47,10 @@ internal sealed partial class ResidentEconomy
                         StartedAt = p.StartedAt,
                         ReadyAt = p.ReadyAt,
                         ClaimedGoals = p.ClaimedGoals,
+                        LandmarkObservedAt = p.LandmarkObservedAt,
                     },
                 ProjectWarpath,
-                "PilotId,SeasonStart,Cycle,Progress,Points,StartedAt,ReadyAt,ClaimedGoals",
+                "PilotId,SeasonStart,Cycle,Progress,Points,StartedAt,ReadyAt,ClaimedGoals,LandmarkObservedAt",
                 r =>
                     new(
                         r.GetInt64(1),
@@ -47,7 +60,8 @@ internal sealed partial class ResidentEconomy
                         r.GetInt32(5),
                         r.GetInt64(6),
                         r.IsDBNull(7) ? null : r.GetInt64(7),
-                        r.GetInt32(8)
+                        r.GetInt32(8),
+                        r.IsDBNull(9) ? null : r.GetInt64(9)
                     ),
                 p => new(p.PilotId, p.SeasonStart),
                 indexes: [new(nameof(SavedWarpathProgress.PilotId), p => p.PilotId)],
@@ -65,11 +79,14 @@ internal sealed partial class ResidentEconomy
                 $"""
                 DELETE FROM WorldWarpathProgress WHERE (PilotId,SeasonStart) IN
                     (SELECT value->>'$.Id',value->>'$.Part' FROM json_each({removed}));
-                INSERT INTO WorldWarpathProgress(PilotId,SeasonStart,Cycle,Progress,Points,StartedAt,ReadyAt,ClaimedGoals)
+                INSERT INTO WorldWarpathProgress(
+                    PilotId,SeasonStart,Cycle,Progress,Points,StartedAt,ReadyAt,ClaimedGoals,LandmarkObservedAt)
                 SELECT value->>'$.PilotId',value->>'$.SeasonStart',value->>'$.Cycle',value->>'$.Progress',value->>'$.Points',
-                    value->>'$.StartedAt',value->>'$.ReadyAt',value->>'$.ClaimedGoals' FROM json_each({rows}) WHERE 1
+                    value->>'$.StartedAt',value->>'$.ReadyAt',value->>'$.ClaimedGoals',value->>'$.LandmarkObservedAt'
+                    FROM json_each({rows}) WHERE 1
                 ON CONFLICT(PilotId,SeasonStart) DO UPDATE SET Cycle=excluded.Cycle,Progress=excluded.Progress,Points=excluded.Points,
-                    StartedAt=excluded.StartedAt,ReadyAt=excluded.ReadyAt,ClaimedGoals=excluded.ClaimedGoals;
+                    StartedAt=excluded.StartedAt,ReadyAt=excluded.ReadyAt,ClaimedGoals=excluded.ClaimedGoals,
+                    LandmarkObservedAt=excluded.LandmarkObservedAt;
                 """
             );
         }

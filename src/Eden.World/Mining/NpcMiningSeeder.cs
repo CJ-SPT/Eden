@@ -98,6 +98,7 @@ internal sealed partial class NpcMiningSeeder(NpcMiningCatalog profiles)
             world.SaveChanges();
             SpawnMiners(world, catalog, operation, encounter, rock, now);
         }
+        var fleet = NpcMiningFleetStore.Register(world, operation);
         encounter!.NextSpawnAt = checked(now + TimeSpan.TicksPerSecond);
         var npcs = world.Set<WorldNpc>();
         var active = NpcPopulationMember
@@ -122,6 +123,10 @@ internal sealed partial class NpcMiningSeeder(NpcMiningCatalog profiles)
             world.SaveChanges();
             if (operation.Stage == NpcMiningStage.Alarm)
             {
+                if (fleet is not null)
+                {
+                    fleet.State = new(null, [], []);
+                }
                 operation.Stage = NpcMiningStage.Cooldown;
                 operation.ResetAt = checked(now + NpcMiningRules.CooldownSeconds * TimeSpan.TicksPerSecond);
                 encounter.NextSpawnAt = operation.ResetAt;
@@ -191,8 +196,17 @@ internal sealed partial class NpcMiningSeeder(NpcMiningCatalog profiles)
         }
         if (operation.Stage == NpcMiningStage.Alarm && operation.ResponseAt is long response && now >= response)
         {
-            SpawnDefense(world, catalog, operation, now);
+            SpawnDefense(world, catalog, operation, fleet, now);
             operation.ResponseAt = null;
+        }
+        if (fleet is not null && operation.Stage == NpcMiningStage.Alarm)
+        {
+            // Older saves may already have a response fleet when their registration is first allocated.
+            if (operation.ThreatShipId is long initial && fleet.State.Enemies.IsEmpty)
+            {
+                NpcMiningFleetStore.Attribute(world, operation, fleet, initial, now);
+            }
+            NpcMiningFleetStore.Assign(world, operation, fleet, now);
         }
         Support(world, catalog, operation, active, members, now);
     }

@@ -4,6 +4,7 @@ using Eden.Gameplay.Chat;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Localization;
+using Eden.Gameplay.Mining;
 using Eden.Gameplay.Redemption;
 using Eden.Gameplay.Tournaments;
 using Eden.Infrastructure.Diagnostics;
@@ -66,7 +67,8 @@ internal static class ServerServices
         AnalysisBeaconOptions? analysisBeacons = null,
         Eden.Gameplay.Exploration.DungeonPlaytestOptions? dungeonPlaytest = null,
         Eden.Gameplay.NodeGraphs.QaNodeGraphOptions? qaNodeGraph = null,
-        Eden.Gameplay.Exploration.AbyssalPlaytestOptions? abyssalPlaytest = null
+        Eden.Gameplay.Exploration.AbyssalPlaytestOptions? abyssalPlaytest = null,
+        NpcMiningFleetOptions? npcMiningFleets = null
     )
     {
         if (loadConfiguration)
@@ -91,7 +93,8 @@ internal static class ServerServices
                 ?? WarpathSchedule.Read(
                     Environment.GetEnvironmentVariable("EDEN_WARPATH_START"),
                     Environment.GetEnvironmentVariable("EDEN_WARPATH_PRESENTATION"),
-                    Environment.GetEnvironmentVariable("EDEN_WARPATH_REQUIRE_ENROLLMENT") == "1"
+                    Environment.GetEnvironmentVariable("EDEN_WARPATH_REQUIRE_ENROLLMENT") == "1",
+                    Environment.GetEnvironmentVariable("EDEN_WARPATH_OBSERVE_LANDMARK") == "1"
                 )
         );
         services.AddSingleton(
@@ -146,6 +149,7 @@ internal static class ServerServices
         var legacyTowers =
             starbases ?? new Eden.Gameplay.Structures.StarbaseOptions(Environment.GetEnvironmentVariable("EDEN_LEGACY_STARBASES") == "1");
         services.AddSingleton(legacyTowers with { Enabled = liveWorld && legacyTowers.Enabled });
+        var miningFleets = npcMiningFleets ?? new(Environment.GetEnvironmentVariable("EDEN_NPC_MINING_FLEETS") == "1");
         services.AddSingleton(
             liveWorld
                 ? (
@@ -191,7 +195,8 @@ internal static class ServerServices
                     playerBounties: bounties.Enabled,
                     ess: surveillance.Enabled ? provider.GetRequiredService<Eden.World.Combat.EssBankStore>() : null,
                     loginMilestones: provider.GetRequiredService<Eden.World.Redemption.AccountLoginMilestoneStore>(),
-                    starbases: legacyTowers.Enabled
+                    starbases: legacyTowers.Enabled,
+                    npcMiningFleets: miningFleets.Enabled
                 )
             );
         }

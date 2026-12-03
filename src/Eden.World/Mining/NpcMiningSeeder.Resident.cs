@@ -36,6 +36,11 @@ internal sealed partial class NpcMiningSeeder
             operation.ResetAt = checked(now + NpcMiningRules.DefenseLifetimeSeconds * TimeSpan.TicksPerSecond);
             (operation.AlertX, operation.AlertY, operation.AlertZ) = (attacked.X, attacked.Y, attacked.Z);
         }
+        if (NpcMiningFleetStore.Register(world, operation) is { } fleet)
+        {
+            NpcMiningFleetStore.Attribute(world, operation, fleet, shipId, now);
+            return;
+        }
         foreach (
             var defender in world
                 .Set<WorldNpc>()

@@ -403,6 +403,7 @@ internal sealed partial class EconomyTransaction
                 break;
             case Eden.Data.World.Mining.WorldNpcMiningOperation removed:
                 RemoveRange(Set<Eden.Data.World.Mining.WorldNpcMiningMember>().Where(child => child.EncounterId == removed.EncounterId));
+                RemoveRange(Set<Eden.Data.World.Mining.SavedNpcMiningFleet>().Where(child => child.EncounterId == removed.EncounterId));
                 break;
         }
     }

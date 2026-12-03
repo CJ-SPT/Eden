@@ -6,6 +6,9 @@ Targeting, health, weapons, NPC populations and behavior, losses, wrecks and rep
 
 ## Cluster Visualizer spawn pool evidence
 
+The initial protocol review established the client contract below. The [resident mining fleet](#resident-mining-fleet-clusters)
+now supplies the tool with a local response fleet.
+
 Build 3662168 exposes Cluster Visualizer in the Insider QA menu. The tool calls
 `entity.GetDebugSpawnPoolFleetEnemyClusters(poolID)` through `eveMoniker.GetEntityAccess()`, which binds to the selected pilot's
 current solar system and requires flight. The pool selector accepts integers **1–999**. The tool sorts a Python list of cluster
@@ -20,13 +23,10 @@ selection code filters missing or cloaked balls, recomputes the cluster center a
 threat helper measures recent damage to NPCs plus healing by each ship and discounts abandoned ships. The generator itself is
 absent from the shipped archive, and the mounted catalog supplies no pool instances.
 
-Eden's ordinary `NpcSpawnCatalog` pools hold immutable faction and hull profiles. Its resident mining response fleets keep
-encounter membership and a single `WorldNpcMiningOperation.ThreatShipId`. Individual defenders persist their selected target in
-`NpcAggression.TargetShipId`. This behavior has no location-local spawn-point pool allocation, shared enemy-cluster snapshot or
-cluster threat value. EVE.js 261130.2 `npcData.js` defines named NPC profile pools, and its `entityService.js` supplies bound drone
-commands. Those references supply no fleet-awareness result for the visualizer. The route needs a resident pool owner and real
-fleet target clustering before the native tool can observe it.
-[EVE University NPC mining response fleets](https://wiki.eveuniversity.org/NullSec_Ratting#NPC_Mining_Fleets)
+EVE.js 261130.2 `npcData.js` defines named NPC profile pools, and its `entityService.js` supplies bound drone commands.
+The published mining gameplay includes NPC miners that leave the belt and call a physical response fleet when threatened.
+[CCP mining operations announcement](https://forums-archive.eveonline.com/message/6686600)
+[EVE University NPC mining operations](https://wiki.eveuniversity.org/NPC_Mining_Operations)
 
 | Extracted build 3662168 bytecode | SHA-256 |
 | --- | --- |
@@ -36,12 +36,50 @@ fleet target clustering before the native tool can observe it.
 | `behaviors/actions/awareness.pyj` | `487a1501ef5373cccf41bc0789ec4608ef15584174c8ab1e4c58668c1d66af7d` |
 | `behaviors/utility/threat.pyj` | `7837152bbbd9cd1961667cd9d17b1815cfd8567a411ebb3318914d37077d2b5d` |
 
-**Automated validation.** Inspected the pinned archive and queried its mounted catalog read-only. The protocol inventory still
-classifies the method as missing a handler. No production code changed.
+**Automated validation.** The original evidence pass inspected the pinned archive and queried its mounted catalog read-only.
 
 **Live acceptance.** Not performed; agent client testing is disabled.
 
 **Optional maintainer checks.** None.
+
+## Resident mining fleet clusters
+
+`EDEN_NPC_MINING_FLEETS=1` enables Eden's mining fleet awareness on a resident host. A mining operation registers its own first
+free pool ID in the current solar system. The first operation uses pool **1**, the stock Cluster Visualizer default. The pool
+registration and the response ship IDs survive checkpoints. The existing mining alarm, reinforcement warp, logistics and
+retirement drive those physical ships.
+
+The mining operation attributes attacks to their actual active hulls. It groups attributed hostile ships within the operation's
+grid using Eden's 20 km maximum separation between cluster members. Defender aggression uses those groups to distribute targets.
+The observer excludes departed, stored and cloaked hulls. Threat adds actual damage the fleet suffered in the previous ten
+seconds, capped at 128 timestamps per hostile ship. A hostile ship can have zero recent damage. The fleet keeps up to 24
+hostile hulls and clears combat attribution when the response expires. Repeated visualizer calls read current state without
+advancing the encounter.
+
+In space, QA can open **Insider → QA → Cluster Visualizer**, enter the local pool ID and start polling. The bound
+`entity.GetDebugSpawnPoolFleetEnemyClusters` call returns Python list rows with `item_ids` and `threat`. An empty active pool,
+an unknown local pool or an expired response yields an empty list. The client colors only ships with a current bracket.
+
+### Automated validation
+
+The exact `NpcMiningTests.NativeClusterVisualizerReadsLiveResponseTargetsAndRecentAppliedDamageAcrossCheckpoint` filter passed
+one case on the Phase 21 baseline with the fleet changes. The build took 23.27 seconds and the test run took 17.70 seconds.
+It covers actual applied damage, defender target assignments, two clusters after separation, checkpoint and reopen, the gate
+cloak and threat deadlines, retirement, and the QA, system and host-option checks.
+
+The affected filter selected `Mining.NpcMiningTests`, `Combat.NpcCombatTests`, `Combat.NpcEwarTests`,
+`Persistence.NpcPopulationValidationTests` and `Persistence.WorldMigrationTests`. Its 187 cases passed after a 1.22-second build
+and 120.66-second test run. This run preceded the final persisted alarm-identity check covered by the exact run above.
+The final build also passed all 56 `Mining.NpcMiningTests` cases in 57.09 seconds. Selected CSharpier checks and the repository
+line-width check passed.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
 
 ## CONCORD Rogue Analysis Beacon
 

@@ -38,6 +38,11 @@ internal sealed partial class EconomyTransaction(
     private readonly Dictionary<string, long> _sequences = new(StringComparer.Ordinal);
     private readonly Dictionary<int, InstitutionalPreparation> _preparations = [];
 
+    internal bool NpcMiningFleetsEnabled => owner?.NpcMiningFleetsEnabled == true;
+
+    internal bool ShipCloaked(long ship, long now) =>
+        store.Cloaked(ship) || Set<Eden.Data.World.Propulsion.SpatialNavigationState>().Find(ship)?.GateCloakUntil > now;
+
     internal override decimal IndustryCostIndex(int system, IndustryActivity activity, long now, decimal minimum) =>
         store.IndustryCostIndex(system, activity, now, minimum);
 

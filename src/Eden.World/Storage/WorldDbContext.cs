@@ -243,6 +243,7 @@ public sealed partial class WorldDbContext(string path) : DbContext
         model.Entity<WorldNpcMiningOperation>().ToTable("WorldNpcMiningOperation").HasKey(o => o.EncounterId);
         model.Entity<WorldNpcMiningOperation>().HasOne<WorldNpcEncounter>().WithMany().HasForeignKey(o => o.EncounterId);
         model.Entity<WorldNpcMiningOperation>().HasIndex(o => o.SystemId);
+        Eden.World.Mining.NpcMiningFleetSchema.Configure(model);
         model.Entity<WorldNpcMiningMember>().ToTable("WorldNpcMiningMember").HasKey(m => m.NpcId);
         model.Entity<WorldNpcMiningMember>().HasOne<WorldNpc>().WithMany().HasForeignKey(m => m.NpcId);
         model.Entity<WorldNpcMiningMember>().HasOne<WorldNpcMiningOperation>().WithMany().HasForeignKey(m => m.EncounterId);

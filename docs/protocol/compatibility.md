@@ -24,6 +24,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Warpath enrollment, silo storage and dungeon playtests](#warpath-enrollment-silo-storage-and-dungeon-playtests)
 - [QA graph execution and Abyssal spawn reports](#qa-graph-execution-and-abyssal-spawn-reports)
 - [Abyssal geometry authoring and assembly taxes](#abyssal-geometry-authoring-and-assembly-taxes)
+- [Mining fleet clusters and landmark observation](#mining-fleet-clusters-and-landmark-observation)
 - [Legacy directory, sovereignty and account reads](#legacy-directory-sovereignty-and-account-reads)
 - [Fleet, facility and QA state reads](#fleet-facility-and-qa-state-reads)
 - [Routes backed by existing Eden operations](#routes-backed-by-existing-eden-operations)
@@ -1297,6 +1298,43 @@ Not performed; agent client testing is disabled.
 
 Create and replay a geometry preview through the stock QA tool. Configure a legacy ammunition array's facility tax and
 compare the quote and corporate journal for a completed Antimatter Charge S job.
+
+## Mining fleet clusters and landmark observation
+
+The stock Cluster Visualizer reads the active defenders and enemies of a resident mining fleet. The Warpath event
+accepts a reported camera action after checking the selected ship's live position near the mounted Saisio memorial.
+Mining fleet targeting and landmark observation each have a separate host option.
+
+| Service | Ordinary pairs added |
+| --- | --- |
+| `entity` | `GetDebugSpawnPoolFleetEnemyClusters` |
+| `seasonManager` | `process_client_event` |
+
+The build 3662168 inventory keeps all 1,364 exact pairs. It has **1,277 ordinary handler candidates**, 82 pairs without
+a candidate and five compatibility-only pairs. The 30 unresolved selectors remain separate.
+[Resident mining fleet clusters](combat.md#resident-mining-fleet-clusters) ·
+[Warpath landmark observation](agency.md#warpath-landmark-observation)
+
+### Automated validation
+
+- The solution built in 17.84 seconds with zero warnings or errors. The integrated filter passed all 171 cases in
+  98.07 seconds. It covered Warpath, the landmark contact, NPC mining, combat, aggression, scene updates, bounty
+  ownership, regional NPCs, host services, catalog reads and the schema 316 and 318 upgrade cases.
+- The exact catalog and schema 318 cases passed in 18.34 seconds after a 27.58-second isolated build. The owning
+  feature records list the native exact and neighbor filters.
+- The pinned scan took 75.51 seconds. It reproduced all 1,929 caller sites, the runtime registry and the unresolved
+  selector list byte for byte. It decoded 12,789 modules and 171,678 code objects without failures.
+- The route, catalog and formatting policy suites passed 21, nine and nine checks. Catalog runtime policy passed.
+  `Format.ps1 -Check` checked 4,230 files and the 140-character limit in 65.28 seconds.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+Open Cluster Visualizer after triggering an NPC mining response and verify the marked ships. Travel to the Abagawa gate
+in Saisio during an enabled Warpath season and report an observation of the memorial.
 
 ## Legacy directory, sovereignty and account reads
 

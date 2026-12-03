@@ -619,3 +619,37 @@ progress before and after enrollment, replay, checkpoint recovery, and the closi
 **Live acceptance.** Not performed; agent client testing is disabled.
 
 **Optional maintainer checks.** None.
+
+### Warpath landmark observation
+
+Set `EDEN_WARPATH_OBSERVE_LANDMARK=1` alongside `EDEN_WARPATH_START` to offer a zero-reward observation in the hosted Warpath.
+Pilots can warp to the Abagawa gate in Saisio and use **Look At** on the Journey of Katia Sae Memorial. The observation sits beside
+the security-mission challenge and uses the season's existing enrollment and deadline. Its progress commits once for that pilot and
+season. Completion sends `OnChallengeProgressUpdate(challengeID, 1)` and `OnChallengeCompleted(challengeID)`. The observation card
+uses the client's localized landmark name and camera action label, with zero points, zero ISK and no item reward.
+
+Build **3662168** `monolith_task_tracker/client/eventHandler.pyj:112–120,296–306` receives a local camera target item ID and sends
+`seasonManager.process_client_event('client_lookAtObject', extra_data={'typeID': typeID}, amount=1)`. The season card advertises
+that event in `tracked_event_types`. The handler checks the selected ship's scene and uses its current resident position to confirm
+the registered memorial contact within 150 km before recording the visit. The report expresses a client camera action, and the
+server independently verifies the physical visit. Build **3662168** `seasons/client/seasonservice.pyj:362–375` consumes completion
+and progress. EVE.js **261130.2** `seasonManagerService.js:292–301` accepts the same report parameters. Its fallback can use
+the reported amount to advance a generic challenge.
+
+Mounted `client/dungeons[8538]` room 27079 supplies statue object 1066639, type 52203 and its room-relative position. Eden applies
+that position relative to mounted Saisio gate 50002751 as the hosted placement. Stock travel records locate the memorial near the
+same Abagawa gate. [CCP's memorial entry](https://www.eveonline.com/news/view/17-must-see-locations-in-eve-online)
+[EVE University's Saisio visit](https://wiki.eveuniversity.org/Archive:Salute_to_Katia_Sae)
+
+**Automated validation.** `WarpathChallengeTests.NativeCameraReportCompletesOnlyAnEnrolledPhysicalLandmarkVisitAcrossCheckpoint`
+passed **1/1** after a **34.65-second** build and a **15.20-second** test invocation. It covers the native option and challenge
+payloads, enrollment, malformed reports, wrong target, range and ship motion, reward isolation, notices and checkpoint recovery.
+The exact report is `artifacts/feature-tests/results/9a0a7ec5e5ee4eff8cb407d6d3bcf2f0/tests.trx`. The related `WarpathChallengeTests`,
+`WarpathLandmarkCatalogTests`, `MissionBonusTests`, `LocalizationTextTests`, and `RedemptionServiceTests` filter passed **22/22**
+after an **18.15-second** build and a **33.21-second** test invocation. The related report is
+`artifacts/feature-tests/results/460bf3332266458eaba67d3e50431e42/tests.trx`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Open the Warpath card with the host option enabled, warp to Saisio's Abagawa gate and use **Look At**
+on the memorial. Verify the observation clears while the security mission challenge stays on the card.

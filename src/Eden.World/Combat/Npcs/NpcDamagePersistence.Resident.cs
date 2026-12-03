@@ -24,6 +24,7 @@ using Eden.World.Inventory;
 using Eden.World.Loot;
 using Eden.World.Maps;
 using Eden.World.Market;
+using Eden.World.Mining;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
@@ -124,6 +125,10 @@ internal static partial class NpcDamagePersistence
             attacker = attacker with { ShipTypeId = sourceType };
         }
         PilotInteractionHistoryStore.Damage(world, npc.Id, attacker, result.Applied);
+        if (NpcPopulationRules.IsMining(npc.Role))
+        {
+            NpcMiningFleetStore.TrackAppliedDamage(world, npc.EncounterId, attackingShip, now, result.Applied);
+        }
         if (npc.Role is NpcRole.MissionStructure or NpcRole.MilitiaObjective)
         {
             ProjectContributions.RecordStructureDamage(

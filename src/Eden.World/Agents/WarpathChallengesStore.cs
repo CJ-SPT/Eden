@@ -1,6 +1,7 @@
 using Eden.Data.World.Agents;
 using Eden.Data.World.Characters;
 using Eden.Gameplay.Agents;
+using Eden.Gameplay.Flight;
 using Eden.Gameplay.Market;
 using Eden.Gameplay.Redemption;
 using Eden.Infrastructure.Registration;
@@ -21,6 +22,25 @@ internal sealed class WarpathChallengesStore(WorldDatabase database, TimeProvide
     private const int RewardCap = 1500;
     private const string EventType = "agentDungeonMissionCompleted";
     private const string RewardLabel = "Capsuleer Day XXIII: Warpath";
+    private const long ObservationChallengeBase = 1L << 40;
+
+    // This hosted task uses the mounted landmark name and the stock Look At action label as separate messages.
+    private static readonly WarpathTask s_observationTask = new(
+        2_000_000_001,
+        548859,
+        548859,
+        580954,
+        1,
+        0,
+        null,
+        0,
+        [],
+        0,
+        true,
+        true,
+        WarpathLandmark.EventType,
+        "Exploration"
+    );
 
     // The published Capsuleer Day XXIII reward track, resolved to pinned catalog type identities.
     private static readonly (int Points, int TypeId, int Quantity)[] GoalRewards =
@@ -53,6 +73,7 @@ internal sealed class WarpathChallengesStore(WorldDatabase database, TimeProvide
     private readonly Lazy<WarpathTask[]> _baseline = new(() => database.Catalog.GlobalDefinition(Tasks));
     private TaskDefinitions? _definitions;
     private long Now => clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+    private StaticSpaceObject? Landmark => schedule.ObserveLandmark ? WarpathLandmarkCatalog.Read(database.Catalog) : null;
 
     private sealed record TaskDefinitions(WarpathTask[] Tasks, long Revision);
 
@@ -120,7 +141,12 @@ internal sealed class WarpathChallengesStore(WorldDatabase database, TimeProvide
                     return null;
                 }
                 var state = AvailableState(world, pilotId, season.Start);
-                return new(season.Start, season.End, state is null ? null : Snapshot(state, season.End, definitions, now));
+                return new(
+                    season.Start,
+                    season.End,
+                    state is null ? null : Snapshot(state, season.End, definitions, now),
+                    Landmark is not null
+                );
             },
             new(pilots: [pilotId])
         );
@@ -243,6 +269,38 @@ internal sealed class WarpathChallengesStore(WorldDatabase database, TimeProvide
         return true;
     }
 
+    public WarpathProgress? RecordObservation(WarpathLandmarkVisit visit)
+    {
+        if (
+            Active(Now) is null
+            || Landmark is not { } landmark
+            || LiveWorld.Find(database.Path) is not { } live
+            || Definitions() is not { Tasks.Length: > 0 } definitions
+        )
+        {
+            return null;
+        }
+
+        using var world = live.Economy.Begin(new(pilots: [visit.PilotId], ships: [visit.ShipId], systems: [WarpathLandmark.SystemId]));
+        long now = Now;
+        if (
+            Active(now) is not { } season
+            || world.Pilots.Find(visit.PilotId)?.ActiveShipId != visit.ShipId
+            || world.Positions.Find(visit.ShipId) is not { SystemId: WarpathLandmark.SystemId } position
+            || !(new SpacePosition(position.X, position.Y, position.Z).DistanceTo(landmark.Position) <= WarpathLandmark.ObservationDistance)
+            || AvailableState(world, visit.PilotId, season.Start) is not { LandmarkObservedAt: null } state
+        )
+        {
+            return null;
+        }
+
+        state = SaveState(world, state);
+        state.LandmarkObservedAt = now;
+        var result = Snapshot(state, season.End, definitions, now);
+        world.Commit();
+        return result;
+    }
+
     private void Grant(WorldAction world, Pilot pilot, SavedWarpathProgress state, string reward, int type, int quantity, long now)
     {
         using CatalogDbContext catalog = new(database.CatalogPath);
@@ -320,7 +378,7 @@ internal sealed class WarpathChallengesStore(WorldDatabase database, TimeProvide
 
     private static int PointCap(long start, long now) => now - start >= ExtensionDelay ? RewardCap : LaunchRewardCap;
 
-    private static WarpathProgress Snapshot(SavedWarpathProgress state, long end, TaskDefinitions definitions, long now) =>
+    private WarpathProgress Snapshot(SavedWarpathProgress state, long end, TaskDefinitions definitions, long now) =>
         new(
             state.PilotId,
             state.SeasonStart,
@@ -343,6 +401,16 @@ internal sealed class WarpathChallengesStore(WorldDatabase database, TimeProvide
                 .ToArray(),
             state.Points >= PointCap(state.SeasonStart, now)
                 ? null
-                : new(ChallengeId(state), Task(state, definitions.Tasks), state.Progress, state.StartedAt, state.ReadyAt)
+                : new(ChallengeId(state), Task(state, definitions.Tasks), state.Progress, state.StartedAt, state.ReadyAt),
+            Landmark is not null
+                ? new(
+                    ObservationChallengeBase + DateOnly.FromDateTime(DateTime.FromFileTimeUtc(state.SeasonStart)).DayNumber,
+                    s_observationTask,
+                    state.LandmarkObservedAt is null ? 0 : 1,
+                    state.SeasonStart,
+                    null,
+                    state.LandmarkObservedAt
+                )
+                : null
         );
 }

@@ -1,5 +1,6 @@
 using Eden.Gameplay.Agents;
 using Eden.Infrastructure.Registration;
+using Eden.Protocol.Flight;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 
@@ -32,12 +33,13 @@ internal sealed class WarpathHandler(IWarpathChallenges seasons, WarpathMonitor 
                     or "claim_challenge_rewards"
                     or "claim_goal_reward"
                     or "reload_fsd_data"
+                    or "process_client_event"
                 )
         )
         {
             return PilotCallResult.Unsupported;
         }
-        if (keywords is { Count: > 0 })
+        if (method != "process_client_event" && keywords is { Count: > 0 })
         {
             return new PilotCallResult.Failure("Seasonal challenge calls take positional arguments.");
         }
@@ -50,17 +52,18 @@ internal sealed class WarpathHandler(IWarpathChallenges seasons, WarpathMonitor 
                 ("select_season", [long id]) => SelectSeason(context, pilot, id),
                 ("get_character_progress_by_character_id", []) => Progress(context),
                 ("get_character_progress_by_character_id", [long owner]) when owner == pilot => Progress(context),
-                ("get_max_active_challenges", []) => seasons.Read(pilot) is null ? 0 : 1,
+                ("get_max_active_challenges", []) => MaximumChallenges(seasons.Read(pilot)),
                 ("get_season_end_time", []) => seasons.ReadSeason(pilot) is { } season ? season.End : PilotCallResult.None,
-                ("fill_up_and_return_challenges_for_character", []) => new WarpathChallengesReply(pilot, seasons.Read(pilot)?.Challenge),
+                ("fill_up_and_return_challenges_for_character", []) => Challenges(pilot),
                 ("get_challenge", [var id]) => Find(pilot, BlueRead.PositiveInteger(id)) is { } challenge
                     ? new WarpathChallengeReply(pilot, challenge)
                     : PilotCallResult.None,
-                ("challenge_is_dormant", [var id]) => Find(pilot, BlueRead.PositiveInteger(id)) is null,
+                ("challenge_is_dormant", [var id]) => Find(pilot, BlueRead.PositiveInteger(id)) is not { CompletedAt: null },
                 ("get_challenge_expiration_date", [var id]) => Expiration(pilot, BlueRead.PositiveInteger(id)),
                 ("claim_challenge_rewards", [var id, null or string or byte[] or long]) => Claim(context, BlueRead.PositiveInteger(id)),
                 ("claim_goal_reward", [long index]) when index is >= 0 and <= int.MaxValue => ClaimGoal(context, (int)index),
                 ("reload_fsd_data", []) => Reload(context),
+                ("process_client_event", [var eventType]) => ProcessClientEvent(context, WarpathCameraReport.Read(eventType, keywords)),
                 _ => new PilotCallResult.Failure("Invalid seasonal challenge arguments."),
             };
         }
@@ -76,7 +79,7 @@ internal sealed class WarpathHandler(IWarpathChallenges seasons, WarpathMonitor 
         {
             return PilotCallResult.None;
         }
-        var card = new WarpathSeasonReply(season.Start, season.End);
+        var card = new WarpathSeasonReply(season.Start, season.End, season.ObservationAvailable);
         if (season.Progress is not null)
         {
             return card;
@@ -117,8 +120,24 @@ internal sealed class WarpathHandler(IWarpathChallenges seasons, WarpathMonitor 
         return progress is null ? PilotCallResult.None : new WarpathProgressReply(progress);
     }
 
-    private WarpathChallenge? Find(long pilot, long challengeId) =>
-        seasons.Read(pilot)?.Challenge is { } challenge && challenge.Id == challengeId ? challenge : null;
+    private static int MaximumChallenges(WarpathProgress? progress) =>
+        progress is null ? 0
+        : progress.Observation is null ? 1
+        : 2;
+
+    private WarpathChallengesReply Challenges(long pilot)
+    {
+        var progress = seasons.Read(pilot);
+        return new(pilot, progress?.Challenge, progress?.Observation);
+    }
+
+    private WarpathChallenge? Find(long pilot, long challengeId)
+    {
+        var progress = seasons.Read(pilot);
+        return progress?.Challenge is { } mission && mission.Id == challengeId ? mission
+            : progress?.Observation is { } observation && observation.Id == challengeId ? observation
+            : null;
+    }
 
     private PilotCallResult Expiration(long pilot, long challengeId) =>
         Find(pilot, challengeId) is not null
@@ -147,6 +166,42 @@ internal sealed class WarpathHandler(IWarpathChallenges seasons, WarpathMonitor 
         }
         monitor.Observe(context, seasons.Read(pilot));
         return true;
+    }
+
+    private PilotCallResult ProcessClientEvent(PilotCallContext context, WarpathCameraReport report)
+    {
+        var flight = context.Flight;
+        if (
+            report.TypeId != WarpathLandmark.TypeId
+            || LandmarkVisit(flight) is not { } visit
+            || seasons.Read(visit.PilotId) is not { Observation: { CompletedAt: null } } before
+        )
+        {
+            return PilotCallResult.None;
+        }
+        flight.Checkpoint();
+        if (LandmarkVisit(flight) == visit && seasons.RecordObservation(visit) is { } progress)
+        {
+            monitor.Publish(context, before, progress);
+            monitor.Observe(context, progress);
+        }
+        return PilotCallResult.None;
+    }
+
+    private static WarpathLandmarkVisit? LandmarkVisit(FlightSession flight)
+    {
+        var pilot = flight.Pilot;
+        return
+            pilot.SystemId == WarpathLandmark.SystemId
+            && !pilot.InStructure
+            && flight.CanUseSelfModules
+            && !flight.InWarp
+            && !flight.PreparingWarp
+            && pilot.Position is { } position
+            && flight.LocalObject(WarpathLandmark.ObjectId) is { TypeId: WarpathLandmark.TypeId } landmark
+            && position.DistanceTo(landmark.Position) <= WarpathLandmark.ObservationDistance
+            ? new(pilot.PilotId, pilot.ShipId)
+            : null;
     }
 }
 
@@ -250,6 +305,15 @@ internal sealed class WarpathMonitor(IWarpathChallenges seasons, WarpathSchedule
             {
                 context.Notifications.Add(new WarpathTaskReady(pilot, updated.Id));
             }
+        }
+        if (
+            before.Observation is { CompletedAt: null } observation
+            && after.Observation is { CompletedAt: not null } completed
+            && observation.Id == completed.Id
+        )
+        {
+            context.Notifications.Add(new WarpathTaskAdvanced(pilot, completed.Id, completed.Progress));
+            context.Notifications.Add(new WarpathTaskCompleted(pilot, completed.Id));
         }
     }
 }

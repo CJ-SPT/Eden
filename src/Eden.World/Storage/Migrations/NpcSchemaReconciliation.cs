@@ -27,5 +27,6 @@ internal static class NpcSchemaReconciliation
         // Idempotent even when another feature upgraded a save to a newer
         // version before the mining tables were introduced on its branch.
         NpcMiningSchema.Upgrade(world);
+        NpcMiningFleetSchema.Upgrade(world);
     }
 }

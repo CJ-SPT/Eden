@@ -80,10 +80,18 @@ The pinned controller sends `start_site(categoryID, operationID)` for the active
 and the warp menu checks the bound park's `GetOperationSpawnpointPosition(siteID)` before submitting the operation dungeon warp.
 These calls depend on a pilot's actual site instance and its authoritative system, position and membership.
 
-Mounted `client/operationsites` enables only site **2064** for spawning. It belongs to AIR operation **2433** and uses
-dungeon **9105** and client node graph **30**. The eight tasks require named progress events from that encounter, including
-fleet arrivals and ship and pod loss. None of the published site definitions belongs to hosted recommendation category **2126**.
-The recommendation resume call continues to serve the active task. Private site spawning and completion remain outside this slice.
+Build **3662168** loads operation IDs, task lists, category trees and site connections from local FSD. The server can publish
+progress for those mounted definitions. An original operation definition would also need to be available to the client.
+The `shouldSpawn` field specifies immediate spawning. The stock warp button checks site relevance, destination and distance.
+
+Eight mounted operations have site connections. The graph-free, zero-reward operation **2397** uses site **36** and dungeon
+**6433**. Its school-system rule resolves the destination through the local school map, bypassing the keeper solar-system call.
+Its tasks still require an authored dungeon trigger and specific navigation and combat outcomes. AIR operations **2423** and
+**2433** use sites **2063** and **2064** and client graphs **3** and **30**. Only **2064** is marked for immediate spawning.
+Its eight tasks require named fleet, combat and ship and pod loss events. The legacy combat operations **2402**, **2403**,
+**2404**, **2405** and **2407** use sites **2056**, **40**, **41**, **42** and **2059**. Each specifies an ISK or item reward
+alongside its authored tasks. Recommendation category **2126** and user-test category **2132** contain zero site connections.
+The existing resume call serves the active recommendation task.
 [EVE University AIR New Player Experience](https://wiki.eveuniversity.org/AIR_New_Player_Experience)
 
 ### AIR startup and skip dependencies
