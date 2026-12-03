@@ -535,7 +535,8 @@ internal sealed class PilotCallRouter(
                 }
                 if (
                     service is "beyonce" or "entity" or "posMgr"
-                    && (context.Pilot.Position is null && !context.Pilot.InStructure || !Equals(args[0], (long)context.Pilot.SystemId))
+                    && args[0] is long targetSystemId
+                    && (context.Pilot.Position is null && !context.Pilot.InStructure || targetSystemId != context.Pilot.SystemId)
                 )
                 {
                     return PilotCallResult.Unsupported;
