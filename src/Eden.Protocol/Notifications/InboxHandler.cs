@@ -357,6 +357,7 @@ internal sealed record InboxNotificationReply(InboxNotification Notification) : 
 {
     internal static BlueModel Data(InboxNotification notification) =>
         notification.MilitiaStanding is { } militia ? new InboxMilitiaStandingData(notification.Type, militia)
+        : notification.SovereigntySelfDestruct is { } selfDestruct ? new InboxSovereigntySelfDestructData(selfDestruct)
         : notification.AllianceId is int alliance ? new InboxAllianceData(alliance, notification.AllianceMaintenanceBill?.DueAt)
         : notification.KillRight is { } killRight ? new InboxKillRightData(notification.Type, notification.SenderId, killRight.Right)
         : notification.StructureDelivery is { } delivery ? new InboxStructureDeliveryData(notification.SenderId, delivery)
@@ -391,6 +392,28 @@ internal sealed record InboxNotificationReply(InboxNotification Notification) : 
                 ["data"] = Data(Notification),
             }
         );
+}
+
+internal sealed record InboxSovereigntySelfDestructData(SovereigntySelfDestructContent Countdown) : BlueModel
+{
+    public override object ToBlue()
+    {
+        Dictionary<string, object?> fields = new()
+        {
+            ["structureTypeID"] = Countdown.StructureTypeId,
+            ["solarSystemID"] = Countdown.SystemId,
+        };
+        if (Countdown.CharacterId is long character)
+        {
+            fields["charID"] = character;
+        }
+        if (Countdown.Deadline is long deadline)
+        {
+            fields["corpName"] = Countdown.CorporationName;
+            fields["destructTime"] = deadline;
+        }
+        return fields;
+    }
 }
 
 internal sealed record InboxHypernetData(HypernetInboxContent Offer) : BlueModel

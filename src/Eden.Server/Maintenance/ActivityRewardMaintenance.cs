@@ -6,8 +6,12 @@ using Eden.Infrastructure.Registration;
 namespace Eden.Server.Maintenance;
 
 [Injectable(InjectionType.Singleton)]
-internal sealed class ActivityRewardMaintenance(IActivityRewardTicks rewards, TimeProvider clock, IPilotOperationScope? operations = null)
-    : IDisposable
+internal sealed class ActivityRewardMaintenance(
+    IActivityRewardTicks rewards,
+    TimeProvider clock,
+    IPilotOperationScope? operations = null,
+    IEncounterSurveillance? ess = null
+) : IDisposable
 {
     private Task _loop = Task.CompletedTask;
     private PeriodicTimer? _timer;
@@ -36,6 +40,7 @@ internal sealed class ActivityRewardMaintenance(IActivityRewardTicks rewards, Ti
         {
             using var operation = operations?.Begin();
             rewards.Advance();
+            ess?.AdvanceAutopay();
         }
         catch (Exception error)
         {

@@ -47,6 +47,9 @@ public enum InboxNotificationType
     CorporationApplicationWithdrawn = 130,
     CorporationApplicationInvited = 139,
     CorporationApplicationDeclinedWithMessage = 142,
+    SovereigntySelfDestructRequested = 167,
+    SovereigntySelfDestructCancelled = 168,
+    SovereigntySelfDestructFinished = 169,
 
     // Build 3662168 eve.common.script.util.notificationconst.
     StructureItemsDelivered = 199,
@@ -108,6 +111,14 @@ public sealed record MedalAwardNotificationContent(long MedalId, int Corporation
 public sealed record OfficeRentalBillNotice(int DebtorId, int CreditorId, long StructureId, long IssuedAt, long DueAt, long AmountCents);
 
 public sealed record AllianceMaintenanceBillNotificationContent(long DueAt);
+
+public sealed record SovereigntySelfDestructContent(
+    int StructureTypeId,
+    int SystemId,
+    long? CharacterId = null,
+    string? CorporationName = null,
+    long? Deadline = null
+);
 
 public sealed record CorporationApplicationNotificationContent(
     long CharacterId,
@@ -198,6 +209,7 @@ public sealed record InboxNotification(
     public StructureReinforcementNotice? StructureReinforcement { get; init; }
     public OrbitalCombatNotificationContent? OrbitalCombat { get; init; }
     public AllianceMaintenanceBillNotificationContent? AllianceMaintenanceBill { get; init; }
+    public SovereigntySelfDestructContent? SovereigntySelfDestruct { get; init; }
     public int? ExpertSystemTypeId { get; init; }
     public CorporationWarNotificationContent? CorporationWar { get; init; }
     public MedalAwardNotificationContent? MedalAward { get; init; }

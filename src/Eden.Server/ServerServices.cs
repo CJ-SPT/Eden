@@ -1,5 +1,6 @@
 using System.Reflection;
 using Eden.Gameplay.Agents;
+using Eden.Gameplay.Chat;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Redemption;
 using Eden.Infrastructure.Diagnostics;
@@ -47,7 +48,9 @@ internal static class ServerServices
         bool loadConfiguration = true,
         SeasonalLoginSchedule? seasonalLogin = null,
         WarpathSchedule? warpath = null,
-        Eden.Gameplay.Combat.PlayerBountyOptions? playerBounties = null
+        Eden.Gameplay.Combat.PlayerBountyOptions? playerBounties = null,
+        Eden.Gameplay.Combat.EncounterSurveillanceOptions? ess = null,
+        ChatWordPolicy? wordPolicy = null
     )
     {
         if (loadConfiguration)
@@ -63,6 +66,15 @@ internal static class ServerServices
         services.AddSingleton(warpath ?? WarpathSchedule.Read(Environment.GetEnvironmentVariable("EDEN_WARPATH_START")));
         var bounties = playerBounties ?? new(Environment.GetEnvironmentVariable("EDEN_HISTORICAL_PLAYER_BOUNTIES") == "1");
         services.AddSingleton(bounties with { Enabled = liveWorld && bounties.Enabled });
+        var surveillance = ess ?? new(Environment.GetEnvironmentVariable("EDEN_ENABLE_ESS") == "1");
+        services.AddSingleton(surveillance with { Enabled = liveWorld && surveillance.Enabled });
+        services.AddSingleton(
+            wordPolicy
+                ?? ChatWordPolicy.Read(
+                    Environment.GetEnvironmentVariable("EDEN_BLOCKED_WORDS"),
+                    Environment.GetEnvironmentVariable("EDEN_BLOCKED_SEARCH_TERMS")
+                )
+        );
         services.AddSingleton(_ => CatalogProvider.Open(database.CatalogPath));
         services.AddSingleton(
             new SessionDiagnostics(ServerLog.Console.Information, ServerLog.Console.Warning, ServerLog.Console.Trace)
@@ -88,7 +100,8 @@ internal static class ServerServices
                     jumpCloneLossEvents: provider.GetRequiredService<Eden.Gameplay.Characters.IJumpCloneLossEvents>(),
                     homeStationMoveEvents: provider.GetRequiredService<Eden.Gameplay.Characters.IHomeStationMoveEvents>(),
                     combatPresence: provider.GetRequiredService<Eden.Gameplay.Combat.IPilotCombatPresence>(),
-                    playerBounties: bounties.Enabled
+                    playerBounties: bounties.Enabled,
+                    ess: surveillance.Enabled ? provider.GetRequiredService<Eden.World.Combat.EssBankStore>() : null
                 )
             );
         }
@@ -100,7 +113,14 @@ internal static class ServerServices
         services.AddSingleton(clock ?? TimeProvider.System);
         services.AddSingleton<SessionFrameMonitor>();
         services.AddSingleton<HostPerformanceSampler>();
-        services.AddSingleton(options ?? new LauncherOptions());
+        var launcher = options ?? new LauncherOptions();
+        services.AddSingleton(launcher);
+        var discoveryOrigin = new UriBuilder(
+            launcher.CertificatePath is null ? "http" : "https",
+            new Uri(launcher.GatewayAddress).Host,
+            launcher.ApiPort
+        );
+        services.AddSingleton(new Eden.Protocol.Exploration.DiscoverySampleOrigin(discoveryOrigin.Uri));
         foreach (Assembly assembly in ImplementationAssemblies)
         {
             foreach (Type implementation in assembly.GetTypes())

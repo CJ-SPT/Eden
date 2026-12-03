@@ -105,6 +105,7 @@ public interface IPilotChat
     ChatRoom CreatePrivate(Guid session, long otherPilot);
     ChatRoom CreatePublic(Guid session, string name);
     bool GrantPlayerRoomOwnership(Guid session, ChatRoom room);
+    bool SetStaffMute(Guid session, ChatRoom room, long pilotId, int? durationSeconds, string reason);
     void AllowPrivate(Guid session, ChatRoom room, long pilotId);
     void SetMotd(Guid session, ChatRoom room, string text);
 }

@@ -77,4 +77,13 @@ internal static class SovereigntySchema
             );
         }
     }
+
+    internal static void UpgradeHubSelfDestruct(WorldDbContext world)
+    {
+        var columns = world.Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('WorldSovereigntyClaim')");
+        if (!columns.AsEnumerable().Contains(nameof(SavedSovereigntyClaim.SelfDestructAt)))
+        {
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldSovereigntyClaim ADD COLUMN SelfDestructAt INTEGER");
+        }
+    }
 }

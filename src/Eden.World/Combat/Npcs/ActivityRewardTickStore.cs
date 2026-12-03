@@ -86,7 +86,8 @@ internal sealed class ActivityRewardTickStore(WorldDatabase database, TimeProvid
         }
         if (events is not null)
         {
-            BountyPayoutNotice notice = new(pilot.Id, cents, dueAt ?? now, npc.TypeId, isModified);
+            long direct = LiveWorld.Find(world.WorldPath)?.Ess?.DirectShare(npc.SystemId, cents) ?? cents;
+            BountyPayoutNotice notice = new(pilot.Id, direct, dueAt ?? now, npc.TypeId, isModified || direct != cents);
             world.AfterCommit(() => events.Publish(notice));
         }
         return paid;
@@ -153,6 +154,10 @@ internal sealed class ActivityRewardTickStore(WorldDatabase database, TimeProvid
         if (world is EconomyTransaction resident)
         {
             DynamicBountyStore.RecordPaid(resident, system, bounty.AmountCents, now);
+            if (LiveWorld.Find(world.WorldPath)?.Ess is { } ess)
+            {
+                bounty = bounty with { AmountCents = ess.Fund(world, system, pilot.Id, bounty.AmountCents, now) };
+            }
         }
         var wallet = world.Set<PilotWallet>().Find(pilot.Id) ?? world.Set<PilotWallet>().Add(new() { PilotId = pilot.Id }).Entity;
         wallet.Cents = checked(wallet.Cents + bounty.AmountCents);

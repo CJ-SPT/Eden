@@ -251,8 +251,8 @@ the payout. Resident player-versus-player losses contribute the hull's existing 
 and victim are different accounts. Capsule, corvette and unpriced hull losses contribute no pressure. Pressure from one
 period adjusts the following period. An idle period moves the multiplier a percentage point toward 100%.
 The world commits pressure with the existing reward or combat transaction and checkpoints the system's period, accumulated
-amounts and multiplier together. Eden applies the full adjusted bounty through its existing wallet payout because the
-Encounter Surveillance System bank, physical access, theft, and reserve-key payout systems are separate gameplay.
+amounts and multiplier together. The adjusted bounty is the input to the wallet split when a system hosts an
+[Encounter Surveillance System](#encounter-surveillance-system-main-bank).
 The client memoizes the current-system response for 90 minutes and clears it on system changes. Eden does not broadcast
 `OnSystemDynamicBountyStateChanged` for projected deadlines in this milestone.
 
@@ -301,6 +301,78 @@ warmed reads.
 
 **Optional maintainer checks.** None.
 
+## Encounter Surveillance System main bank
+
+Set `EDEN_ENABLE_ESS=1` to host main banks in claimable null security systems. The default server leaves the stock
+ESS feature disabled. A hosted system has a warpable beacon, a nearby acceleration gate and an off-grid bank pocket.
+Eden places the entrance beyond the system's static geometry and uses the bank and gate positions from mounted dungeon
+`8872`. The gate uses allowlist `372`. The bank link uses list `231`, the selected pilot's active ship and a 10 km range.
+Warping to coordinates inside the pocket routes the ship to the beacon. The bank's 75 km field prevents ordinary warp.
+Other field effects such as module inhibition and boarding restrictions remain outside the hosted implementation.
+
+Resident NPC bounty settlement credits the pilot with 60% of the adjusted amount and records the remaining 40% as
+their main bank contribution. The first contribution opens a 2 hour 45 minute window. Whole contributions are credited
+to the contributing wallets at its deadline, including offline pilots. The resident transaction records journal entry
+type `155`. Balances, contributor shares, the deadline and the most recent 50 successful thefts survive a checkpoint.
+A main bank link must remain in range and on the same ship for six minutes. A link with a completion time before the
+autopayment can exchange 80% of the bank for physical SCC encrypted bonds, rounded down to available denominations.
+The settlement records theft history when the bonds fit in the linking ship's cargo. Bounties credited at or after
+the link deadline remain in the next bank window. Interrupted links clear without touching escrow. A disconnect or
+restart clears live links.
+
+| Request | Native reply and behavior |
+| --- | --- |
+| `essMgr.GetDataForClientSolarSystem()` | A system dictionary with the bank and beacon IDs, funds, bounty multiplier, autopayment deadline, active main link and idle reserve fields. Outside hosted systems the reply is Python `None`. |
+| `essMgr.AttemptLinkToMainBank()` and `essMgr.RequestMainBankUnlink()` | Python `None` on a successful request. The linking session receives native link, success or disconnect events and normal cargo updates. Sessions observing the bank receive `OnSystemESSDataChanged`. |
+| `essMgr.GetMainBankTheftsForClientSolarSystem()` | Recent theft dictionaries with pilot, settled ISK-equivalent bond value, date and link ID. |
+| `dynamicResourceCacheMgr.GetESSSystemDetails(solarSystemID)` | Dictionary with the main bank's current payment-window stage and active link count. The disabled reserve fields report an idle state. |
+| `dynamicResourceCacheMgr.GetESSReserveBankKeys(solarSystemID)` | List of reserve key type IDs whose mounted localized item descriptions name the requested hosted system's region. The catalog's reserve key definitions supply valid 15- and 45-pulse keys. |
+| `dynamicResourceCacheMgr.GetESSAgencyData()` | System-to-bank dictionary for funded main banks, including adjusted bounty output, main bank balance and idle reserve status. |
+
+The stock reserve feature flag remains disabled. The main bank receives the entire withheld share. The key directory
+describes catalog items. Reserve bank unlocking, transfer links and payouts require a separate gameplay implementation.
+The stock main bank history dialog calls both history methods. Its reserve history compatibility reply is an empty list.
+
+### References and pinned-client evidence
+
+The public ESS description documents the 40% bounty share, six-minute main link, 10 km link range, automatic payouts
+and the field. CCP's patch notes document the regional reserve keys and their one-minute pulse cadence.
+[EVE University ESS](https://wiki.eveuniversity.org/Encounter_Surveillance_System) ·
+[CCP ESS update](https://www.eveonline.com/news/view/encounter-surveillance-system-update) ·
+[CCP 19.06 patch notes](https://www.eveonline.com/news/view/patch-notes-version-19-06)
+
+Static inspection used build `3662168` and the `dynamicResourceSvc.pyj` archive entry recorded above. The stock client
+reads the current-system dictionary and cache detail fields, converts link timestamps from FILETIME, and handles
+`OnESSMainBankLinkNotification`, `OnMainBankPlayerHackSuccess` and `OnMainBankPlayerLinkDisconnected`.
+`dynamicresources/common/ess/const.pyj` supplies the link type list, range and native disconnect reasons. Mounted
+`client/dungeons`, `client/typelist` and `client/types` supply gate geometry, hull admission and bond composition.
+The client omits the reserve keys' server-side location lists. Mounted `client/essreservekeys` and region links in
+`client/localization_fsd_en-us` item descriptions establish each key's item and region authority.
+
+Local EVE.js version `261130.2` supplies a second reference for the result shapes and payment-window defaults. Eden
+settles theft in the physical bonds described by the published ESS gameplay.
+
+| EVE.js source under `server/src/services/dynamic/` | SHA-256 |
+| --- | --- |
+| `essMgrService.js` | `14794db6ccd5e7090237df7ce69dddddcf29f924a099d7b7ba867cd58a48195f` |
+| `dynamicResourceCacheMgrService.js` | `dcd7e37adcd0c7bb4f6ded5b615c305cb3b35545c859e37a68a70cbe05472198` |
+| `essSettlementRuntime.js` | `ffe091fdb4552accda386719919b91037b4dcd7584092ffa240b2b84cc7a8b51` |
+| `essReserveKeyAuthority.json` | `f60e6499c6e9c180e43a7c784b8b978c514073784ea0adbc2061c08501d4763e` |
+
+### Validation
+
+**Automated validation.**
+`FullyQualifiedName=Eden.Protocol.Tests.Combat.EssMainBankTests.BountyFundsMainBankAndNativeLinksCancelStealAndAutopayAcrossCheckpoint`
+passed in 29.60 seconds (48.94-second build, 32.84-second test invocation). It covers the bounty split, native main
+and reserve history replies, regional key data, gate eligibility, settlement at the exact deadline with a concurrent
+bounty credit, transport disconnect after a system change, physical bond cargo, and restored autopayment after
+checkpoint. A focused run of the dynamic bounty, bounty journal and Agency methods passed all 24 cases in 32 seconds.
+The catalog setup checks passed 9 of 9 in 2.44 seconds.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.
+
 ## Native Agency directories — November 10, 2026
 
 The Agency now connects the pinned client's cosmic-signature and ice-field providers to Eden's saved sites.
@@ -317,7 +389,7 @@ respective sources. The client owns category layout, filters, distance ordering 
 | `custom_agency_provider.get_content_data()` | Empty Python list; no custom campaigns or pirate strongholds are advertised. |
 | `map.GetIncursionGlobalReport()` | Empty Python list; no active incursion simulation. |
 | `map.GetSystemsInIncursions()` | Empty native rowset with `locationID`, `sceneType`, `templateNameID`. |
-| `dynamicResourceCacheMgr.GetESSAgencyData()` | Empty dictionary for ESS banks, which Eden does not host. |
+| `dynamicResourceCacheMgr.GetESSAgencyData()` | Funded bank data when the [ESS main bank is enabled](#encounter-surveillance-system-main-bank). |
 | `GetDynamicResourceSettings()` | Native settings for ESS filters and [dynamic bounty output](#dynamic-bounty-payouts-and-map-output). |
 | `GetDBSMapData()` | Catalog system IDs and the [hosted dynamic bounty multiplier](#dynamic-bounty-payouts-and-map-output). |
 

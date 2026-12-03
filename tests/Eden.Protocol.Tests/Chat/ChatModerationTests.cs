@@ -2,7 +2,10 @@ using System.Net;
 using System.Xml.Linq;
 using Eden.Gameplay.Chat;
 using Eden.Protocol.Chat;
+using Eden.Protocol.PilotSessions;
+using Eden.Protocol.Serialization;
 using Eden.Protocol.Tests.Fixtures;
+using Eden.Protocol.Tests.PilotSessions;
 using Eden.Server;
 using Eden.Server.Chat;
 using Eden.World.Runtime;
@@ -18,6 +21,61 @@ public sealed class ChatModerationTests
     private const string Domain = "eden.chat";
     private const string Admin = "http://jabber.org/protocol/muc#admin";
     private const string Timed = "urn:xmpp:expiring_record";
+
+    [Fact]
+    public async Task NativeStaffMuteIsChannelScopedAndKeepsItsDeadlineAcrossReopen()
+    {
+        TestClock clock = new();
+        using TestWorld fixture = new(clock: clock, liveWorld: true);
+        var room = HelpChatChannels.Rookie;
+        var otherRoom = HelpChatChannels.ForLanguage(SessionLanguage.DefaultId);
+        string channel = XmppWire.Channel(room);
+        var runtime = fixture.Services.GetRequiredService<ChatRuntime>();
+        using (CorporationTestClient moderator = new(fixture, 1000001, roles: PilotRole.WorldMod))
+        using (CorporationTestClient ordinary = new(fixture, 1000001))
+        using (CorporationTestClient target = new(fixture, 1000002))
+        {
+            var connection = Join(runtime, target, room);
+            runtime.Join(connection.Id, otherRoom, "other");
+            Assert.Equal(false, Reply(ordinary.CallService("XmppChatMgr", "GMMute", [channel, Guest, "Flooding", 10L])));
+            Assert.Equal(false, Reply(moderator.CallService("XmppChatMgr", "GMMute", [channel, long.MaxValue, "Invalid pilot", 10L])));
+            Assert.IsType<PilotCallResult.Failure>(moderator.CallService("XmppChatMgr", "GMMute", [channel, Guest, "Bad delay", -1L]));
+            Assert.Equal(true, Reply(moderator.CallService("XmppChatMgr", "GMMute", [channel, Guest, "Flooding", 10L])));
+            Assert.Contains(
+                "Flooding",
+                Assert.Throws<InvalidDataException>(() => runtime.Send(connection.Id, room, "blocked", "a")).Message
+            );
+            runtime.Send(connection.Id, otherRoom, "separate channel", "b");
+            Assert.Equal(false, Reply(target.CallService("XmppChatMgr", "GMUnmute", [channel, Guest])));
+            clock.AdvanceWallTime(TimeSpan.FromSeconds(9));
+            await fixture.Services.GetRequiredService<LiveWorld>().FlushAsync();
+        }
+
+        fixture.Services.Dispose();
+        using var reopened = ServerServices.Build(new(fixture.Path), clock, liveWorld: true);
+        var restarted = reopened.GetRequiredService<ChatRuntime>();
+        using CorporationTestClient staff = new(reopened, 1000001, roles: PilotRole.GameMasterLow);
+        using CorporationTestClient guest = new(reopened, 1000002);
+        var restored = Join(restarted, guest, room);
+        Assert.Throws<InvalidDataException>(() => restarted.Send(restored.Id, room, "still blocked", "c"));
+        clock.AdvanceWallTime(TimeSpan.FromSeconds(1));
+        restarted.Send(restored.Id, room, "deadline reached", "d");
+        Assert.Equal(true, Reply(staff.CallService("XmppChatMgr", "GMMute", [channel, Guest, "Further warning", 0L])));
+        Assert.Throws<InvalidDataException>(() => restarted.Send(restored.Id, room, "muted again", "e"));
+        Assert.Equal(true, Reply(staff.CallService("XmppChatMgr", "GMUnmute", [XmppWire.RoomJid(room, Domain), Guest])));
+        restarted.Send(restored.Id, room, "explicit restoration", "f");
+
+        static XmppChatConnection Join(ChatRuntime chat, CorporationTestClient client, ChatRoom room)
+        {
+            string token = BlueRead.Text(Reply(client.CallService("chatAuthenticationService", "GetAuthenticationToken", [])));
+            var connection = chat.Authenticate(Guest.ToString(System.Globalization.CultureInfo.InvariantCulture), token);
+            chat.Join(connection.Id, room, "first");
+            return connection;
+        }
+
+        static object? Reply(PilotCallResult result) =>
+            BlueMarshal.Decode(BlueMarshal.Encode(Assert.IsType<PilotCallResult.Success>(result).Reply));
+    }
 
     [Fact]
     public void MembersOnlyRoomsApplyOrganizationAccessAndKeepAnOwnerDuringTransfer()

@@ -46,7 +46,8 @@ internal sealed class FlightSessionFactory(
     Eden.Gameplay.Structures.IPilotTethering? tethering = null,
     IPilotSpaceBoarding? spaceBoarding = null,
     IPilotProbeScanning? probes = null,
-    IWarzoneShipcasters? shipcasters = null
+    IWarzoneShipcasters? shipcasters = null,
+    IEncounterSurveillance? ess = null
 )
 {
     public FlightSession Create(DockedPilot pilot)
@@ -92,7 +93,8 @@ internal sealed class FlightSessionFactory(
                 tethering: tethering?.Available == true ? tethering : null,
                 spaceBoarding: spaceBoarding,
                 probes: probes,
-                shipcasters: shipcasters
+                shipcasters: shipcasters,
+                ess: ess
             );
         }
         catch

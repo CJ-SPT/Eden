@@ -27,6 +27,40 @@ internal sealed class ChatModerationStore(WorldDatabase database) : IChatModerat
                 .ToArray()
         );
 
+    public IReadOnlyList<StaffChatMute> ReadStaffMutes(long now) =>
+        LiveWorld
+            .Find(database.Path)
+            ?.Economy.Inspect(world =>
+                world.Set<SavedStaffChatMutes>().AsEnumerable().SelectMany(StaffMutes).Where(mute => mute.Until > now).ToArray()
+            )
+        ?? [];
+
+    public void SaveStaffMute(StaffChatMute mute, long now)
+    {
+        using var world = Economy.Begin(TransactionParticipants.None);
+        var room = mute.Room;
+        if (room.Kind == ChatRoomKind.Player && world.Set<SavedPlayerChatRoom>().Find(room.Id) is null)
+        {
+            throw new InvalidDataException("This channel is unavailable.");
+        }
+        var saved = world.Set<SavedStaffChatMutes>().Find(room.Id, (int)room.Kind);
+        var current = StaffMutes(saved).Where(entry => entry.Until > now && entry.PilotId != mute.PilotId).ToList();
+        if (mute.Until > now)
+        {
+            current.Add(mute);
+        }
+        if (current.Count > 0)
+        {
+            saved ??= world.Add(new SavedStaffChatMutes { RoomId = room.Id, Kind = room.Kind }).Entity;
+            saved.MutesJson = JsonSerializer.Serialize(current);
+        }
+        else if (saved is not null)
+        {
+            world.Remove(saved);
+        }
+        world.Commit();
+    }
+
     public void Save(ChatRoom room, IReadOnlyList<ChatRoomModeration> changes, long now)
     {
         using var world = Economy.Begin(TransactionParticipants.None);
@@ -82,10 +116,17 @@ internal sealed class ChatModerationStore(WorldDatabase database) : IChatModerat
         {
             world.Remove(saved);
         }
+        if (world.Set<SavedStaffChatMutes>().Find(roomId, (int)ChatRoomKind.Player) is { } staffMutes)
+        {
+            world.Remove(staffMutes);
+        }
     }
 
     private static ChatRoomModeration[] Policies(SavedChatModeration? saved) =>
         saved is null ? [] : JsonSerializer.Deserialize<ChatRoomModeration[]>(saved.PoliciesJson) ?? [];
+
+    private static StaffChatMute[] StaffMutes(SavedStaffChatMutes? saved) =>
+        saved is null ? [] : JsonSerializer.Deserialize<StaffChatMute[]>(saved.MutesJson) ?? [];
 
     private static bool HasActiveOwner(
         WorldAction world,
@@ -102,8 +143,13 @@ internal sealed class ChatModerationStore(WorldDatabase database) : IChatModerat
 internal static class ChatModerationSchema
 {
     internal const string Table = "WorldChatModeration";
+    internal const string StaffTable = "WorldStaffChatMutes";
 
-    internal static void Configure(ModelBuilder model) => model.Entity<SavedChatModeration>().ToTable(Table).HasKey(row => row.RoomId);
+    internal static void Configure(ModelBuilder model)
+    {
+        model.Entity<SavedChatModeration>().ToTable(Table).HasKey(row => row.RoomId);
+        model.Entity<SavedStaffChatMutes>().ToTable(StaffTable).HasKey(row => new { row.RoomId, row.Kind });
+    }
 
     internal static void Upgrade(WorldDbContext world) =>
         world.Database.ExecuteSqlRaw(
@@ -111,6 +157,11 @@ internal static class ChatModerationSchema
             CREATE TABLE IF NOT EXISTS WorldChatModeration(
                 RoomId INTEGER PRIMARY KEY REFERENCES WorldPlayerChatRoom(Id) ON DELETE CASCADE,
                 PoliciesJson TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS WorldStaffChatMutes(
+                RoomId INTEGER NOT NULL,
+                Kind INTEGER NOT NULL,
+                MutesJson TEXT NOT NULL,
+                PRIMARY KEY(RoomId,Kind));
             """
         );
 }

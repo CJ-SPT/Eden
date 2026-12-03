@@ -3,7 +3,7 @@ using Eden.Protocol.Serialization;
 
 namespace Eden.Protocol.Exploration;
 
-internal sealed record AgencyEssSettings : BlueModel
+internal sealed record AgencyEssSettings(bool MainOnly = false) : BlueModel
 {
     private const double MinimumOutput = (double)DynamicBountyRules.Minimum;
     private const double MaximumOutput = (double)DynamicBountyRules.Maximum;
@@ -13,8 +13,8 @@ internal sealed record AgencyEssSettings : BlueModel
     // Native ESS filters/tooltips require these bank defaults even when the system list is empty.
     private const double BountyCut = 0.4;
     private const double MainBankPayRatio = 0.975;
-    private const int AutopaymentIntervalSeconds = 9900;
-    private const int BufferSeconds = 360;
+    private const int AutopaymentIntervalSeconds = EssRules.AutopaymentSeconds;
+    private const int BufferSeconds = EssRules.LinkSeconds;
     private const int ReservePulseSeconds = 60;
     private const int MaximumReservePayout = 15_000_000;
     private const int ReserveTimeAccessFactor = 3;
@@ -32,7 +32,7 @@ internal sealed record AgencyEssSettings : BlueModel
             ["equilibriumValue"] = EquilibriumOutput,
             ["timeIntervalSeconds"] = OutputIntervalSeconds,
             ["bountiesCut"] = BountyCut,
-            ["mainBankPayRatio"] = MainBankPayRatio,
+            ["mainBankPayRatio"] = MainOnly ? 1d : MainBankPayRatio,
             ["autopaymentIntervalSeconds"] = AutopaymentIntervalSeconds,
             ["bufferTimeSeconds"] = BufferSeconds,
             ["reservePulseIntervalSeconds"] = ReservePulseSeconds,

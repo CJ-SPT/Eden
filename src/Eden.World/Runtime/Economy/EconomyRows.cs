@@ -1070,7 +1070,9 @@ internal sealed partial class ResidentEconomy
         RegisterRedemption();
         RegisterSeasonalLoginClaims();
         RegisterWarpathProgress();
+        RegisterDiscoveryProgress();
         RegisterPlayerBounties();
+        RegisterEssBanks();
         RegisterSavedFittings();
         RegisterCharacterSettings();
         RegisterModState();
@@ -1081,6 +1083,7 @@ internal sealed partial class ResidentEconomy
         RegisterCalendarTables();
         RegisterPlayerChatRooms();
         RegisterChatModeration();
+        RegisterStaffChatMutes();
         RegisterBookmarksTables();
         RegisterAccessGroupsTables();
         RegisterPlanetaryTables();

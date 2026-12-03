@@ -48,6 +48,7 @@ internal sealed partial class PilotEntosisStore
         foreach (var claim in claims)
         {
             claim.CorporationId = executor;
+            claim.SelfDestructAt = null;
             if (world.Set<SavedStructure>().Find(claim.HubId) is { State: not StructureState.Destroyed } hub)
             {
                 hub.CorporationId = executor;

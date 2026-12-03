@@ -16,6 +16,20 @@ public sealed record SovereigntyHub(
 {
     public SovereigntyConflict? Conflict { get; init; }
     public SovereigntyDevelopment? Development { get; init; }
+    public long? SelfDestructAt { get; init; }
+}
+
+public interface ISovereigntyHubSelfDestruct
+{
+    void Start(long pilotId, long shipId, int systemId, long hubId);
+    void Abort(long pilotId, long shipId, int systemId, long hubId);
+}
+
+public static class SovereigntyHubSelfDestructRules
+{
+    // Build 3662168 menuFunctions.secondsUntilStructureSelfDestruct and appConst.maxConfigureDistance.
+    public const long Countdown = 20 * TimeSpan.TicksPerMinute;
+    public const double ConfigurationRange = 5000;
 }
 
 public sealed record CaptureProgress(

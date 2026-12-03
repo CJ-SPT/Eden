@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Eden.Gameplay.Chat;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Configuration;
 using Eden.Infrastructure.Registration;
@@ -13,7 +14,9 @@ public sealed class PilotLogin(
     IPilotSession session,
     SessionDiagnostics? diagnostics = null,
     IWorldTuning? tuning = null,
-    PlayerBountyOptions? bounties = null
+    PlayerBountyOptions? bounties = null,
+    EncounterSurveillanceOptions? ess = null,
+    ChatWordPolicy? wordPolicy = null
 )
 {
     private static long s_nextClientId = DateTime.UtcNow.Ticks;
@@ -57,7 +60,9 @@ public sealed class PilotLogin(
                 challenge,
                 new SignedSettings(expression, signature),
                 PilotLoginWire.HashArgument(credentials.Challenge),
-                bounties?.Enabled == true
+                bounties?.Enabled == true,
+                ess?.Enabled == true,
+                wordPolicy
             )
         );
         var proof = LoginProof.Read(await packets.ReadAsync());

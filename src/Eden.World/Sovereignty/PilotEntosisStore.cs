@@ -35,7 +35,7 @@ internal sealed partial class PilotEntosisStore(
     ISovereignty sovereignty,
     IPilotTargetLocks locks,
     TimeProvider clock
-) : IPilotEntosis
+) : IPilotEntosis, ISovereigntyHubSelfDestruct
 {
     // Paid reservations survive checkpoints; scoring leases deliberately do not.
     private readonly Dictionary<long, long?> _scoringLeases = [];
@@ -220,6 +220,7 @@ internal sealed partial class PilotEntosisStore(
         {
             Development = SovereigntyDevelopmentPersistence.Read(world, system, now),
             Conflict = world.Set<SavedSovereigntyConflict>().Find(system) is { } conflict ? Conflict(conflict) : null,
+            SelfDestructAt = claim?.SelfDestructAt,
         };
     }
 

@@ -438,6 +438,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Chat, mail and contacts
 
+- [Staff chat mutes](protocol/social.md#staff-chat-mutes)
+- [Native word policy checks](protocol/social.md#native-word-policy-checks)
 - [Persistent player channels and moderation](protocol/social.md#persistent-player-channels-and-moderation)
 - [Native chat history](protocol/social.md#native-chat-history)
 - [Chat certificate required for launch, December 1, 2026](protocol/social.md#chat-certificate-required-for-launch-december-1-2026)
@@ -560,6 +562,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Hosted inspection, scanning and cosmetics routes](protocol/compatibility.md#hosted-inspection-scanning-and-cosmetics-routes)
 - [Hosted challenge, encounter and administration routes](protocol/compatibility.md#hosted-challenge-encounter-and-administration-routes)
 - [Hosted player bounties, trade, fitting and Skyhook cleanup](protocol/compatibility.md#hosted-player-bounties-trade-fitting-and-skyhook-cleanup)
+- [Hosted Discovery, main-bank ESS, chat and Hub commands](protocol/compatibility.md#hosted-discovery-main-bank-ess-chat-and-hub-commands)
 - [Hosted catalog, reward and staff routes](protocol/compatibility.md#hosted-catalog-reward-and-staff-routes)
 - [Native client diagnostics](protocol/compatibility.md#native-client-diagnostics)
 - [Cluster, character and station route ownership](protocol/compatibility.md#cluster-character-and-station-route-ownership)
@@ -1346,6 +1349,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Sovereignty Hub fuel access group lookup](protocol/sovereignty.md#sovereignty-hub-fuel-access-group-lookup)
 - [Sovereignty Hub fuel access group assignment](protocol/sovereignty.md#sovereignty-hub-fuel-access-group-assignment)
 - [Skyhook cleanup after a Sovereignty Hub claim](protocol/sovereignty.md#skyhook-cleanup-after-a-sovereignty-hub-claim)
+- [Sovereignty hub self-destruct](protocol/sovereignty.md#sovereignty-hub-self-destruct)
 
 ### Startup and authentication
 
@@ -1396,6 +1400,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### The Agency
 
+- [Project Discovery local geometry training](protocol/project-discovery.md)
+- [Encounter Surveillance System main bank](protocol/agency.md#encounter-surveillance-system-main-bank)
 - [Warpath security mission season](protocol/agency.md#warpath-security-mission-season)
 - [Dynamic bounty payouts and map output](protocol/agency.md#dynamic-bounty-payouts-and-map-output)
 - [Hosted public activities](protocol/agency.md#hosted-public-activities)

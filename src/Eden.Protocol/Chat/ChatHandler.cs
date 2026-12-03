@@ -67,6 +67,9 @@ internal sealed class ChatHandler(IPilotChat chat, IAlliances? alliances = null,
                     HelpChatChannels.ForLanguage(SessionLanguage.Read(args[0]) ?? SessionLanguage.DefaultId)
                 ),
                 ("XmppChatMgr", "GetRookieChannel", []) => XmppWire.Channel(HelpChatChannels.Rookie),
+                ("XmppChatMgr", "GMMute", [var room, long pilotId, var reason, long duration]) when duration is >= 0 and <= int.MaxValue =>
+                    chat.SetStaffMute(_session, StaffRoom(room), pilotId, (int)duration, BlueRead.Text(reason)),
+                ("XmppChatMgr", "GMUnmute", [var room, long pilotId]) => chat.SetStaffMute(_session, StaffRoom(room), pilotId, null, ""),
                 ("XmppChatMgr", "CreatePrivateChannel", [long id]) when id > 0 => XmppWire.Channel(chat.CreatePrivate(_session, id)),
                 ("XmppChatMgr", "CreatePlayerOwnedChannel", [var name]) when name is string or byte[] => XmppWire.Channel(
                     chat.CreatePublic(_session, BlueMarshal.Text(name))
@@ -88,6 +91,8 @@ internal sealed class ChatHandler(IPilotChat chat, IAlliances? alliances = null,
                     "ResyncSystemChannelAccess"
                         or "GetHelpChannel"
                         or "GetRookieChannel"
+                        or "GMMute"
+                        or "GMUnmute"
                         or "CreatePrivateChannel"
                         or "CreatePlayerOwnedChannel"
                         or "GrantChannelOwnership"
@@ -109,6 +114,12 @@ internal sealed class ChatHandler(IPilotChat chat, IAlliances? alliances = null,
     {
         chat.SetMotd(_session, XmppWire.ParseRoom(room, chat.Endpoint.Domain), text);
         return PilotCallResult.None;
+    }
+
+    private ChatRoom StaffRoom(object? room)
+    {
+        string address = BlueRead.Text(room);
+        return address.Contains('@') ? XmppWire.ParseRoom(address, chat.Endpoint.Domain) : XmppWire.ParseChannel(address);
     }
 
     private PilotCallResult Allow(string name, long pilot)

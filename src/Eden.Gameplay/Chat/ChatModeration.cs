@@ -72,10 +72,14 @@ public abstract record ChatModerationChange(ChatAccessTarget Target)
 
 public sealed record ChatModerationEntry(ChatAccessTarget Target, ChatRoomAffiliation Affiliation, ChatRoomRole Role, string Reason = "");
 
+public sealed record StaffChatMute(ChatRoom Room, long PilotId, long ModeratorId, long Until, string Reason);
+
 public interface IChatModerationStore
 {
     IReadOnlyList<ChatRoomModeration> ReadAll(long now);
     void Save(ChatRoom room, IReadOnlyList<ChatRoomModeration> changes, long now);
+    IReadOnlyList<StaffChatMute> ReadStaffMutes(long now);
+    void SaveStaffMute(StaffChatMute mute, long now);
 }
 
 public static class ChatModerationRules

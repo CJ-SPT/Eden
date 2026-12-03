@@ -182,8 +182,13 @@ internal sealed partial class PilotEntosisStore
     {
         int constellation = catalog.RequireSystem(system).ConstellationId;
         var systems = EntosisCatalog.ConstellationSystems(catalog, constellation);
+        List<HubCountdown>? dueCountdowns = null;
         foreach (var claim in systems.Select(id => world.Set<SavedSovereigntyClaim>().Find(id)).OfType<SavedSovereigntyClaim>())
         {
+            if (claim.SelfDestructAt is long deadline && deadline <= now)
+            {
+                (dueCountdowns ??= []).Add(new(claim.SystemId, claim.HubId, deadline));
+            }
             SovereigntyDevelopmentPersistence.ReconcileCapital(world, claim.AllianceId, now);
             var row = EnsureConflict(world, catalog, claim, now);
             if (row.WindowCenter == 0)
@@ -200,7 +205,10 @@ internal sealed partial class PilotEntosisStore
             .OrderBy(row => row.At)
             .ThenBy(row => row.Id)
             .ToArray();
+        HubCountdown[] countdowns =
+            dueCountdowns?.OrderBy(countdown => countdown.ExpiresAt).ThenBy(countdown => countdown.SystemId).ToArray() ?? [];
         int index = 0;
+        int countdownIndex = 0;
         while (true)
         {
             var conflicts = world.Filter<SavedSovereigntyConflict>(row => row.ConstellationId == constellation).ToArray();
@@ -218,6 +226,10 @@ internal sealed partial class PilotEntosisStore
             {
                 next = Math.Min(next, Math.Max(from, pending[index].At));
             }
+            if (countdownIndex < countdowns.Length)
+            {
+                next = Math.Min(next, Math.Max(from, countdowns[countdownIndex].ExpiresAt));
+            }
             foreach (var row in conflicts.Where(row => row.DevelopmentAt <= next))
             {
                 LockWindows(world, row, Math.Max(0, next - 1), row.AppliedAdm);
@@ -231,6 +243,10 @@ internal sealed partial class PilotEntosisStore
             {
                 SovereigntyDevelopmentPersistence.Apply(world, pending[index++], next);
                 credited = true;
+            }
+            while (countdownIndex < countdowns.Length && countdowns[countdownIndex].ExpiresAt <= next)
+            {
+                CompleteSelfDestruct(world, catalog, countdowns[countdownIndex++]);
             }
             foreach (var row in world.Filter<SavedSovereigntyConflict>(row => row.ConstellationId == constellation))
             {

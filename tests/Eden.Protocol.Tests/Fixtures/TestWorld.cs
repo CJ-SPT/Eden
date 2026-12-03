@@ -72,7 +72,8 @@ internal sealed class TestWorld : IDisposable
         bool simulationObjects = true,
         bool freshInitialization = false,
         WorldEconomySettings? economy = null,
-        Eden.Gameplay.Combat.PlayerBountyOptions? playerBounties = null
+        Eden.Gameplay.Combat.PlayerBountyOptions? playerBounties = null,
+        Eden.Gameplay.Combat.EncounterSurveillanceOptions? ess = null
     )
     {
         bool useSeed = emptyWallets && clock is null && !freshInitialization && economy is null;
@@ -98,7 +99,8 @@ internal sealed class TestWorld : IDisposable
             population: regionalNpcs ? null : new TestNpcPopulationSeeder(),
             liveWorld: liveWorld,
             simulationObjects: simulationObjects,
-            playerBounties: playerBounties
+            playerBounties: playerBounties,
+            ess: ess
         );
         Store = Services.GetRequiredService<SqliteWorld>();
     }

@@ -57,7 +57,8 @@ internal sealed partial class FlightSession(
     Eden.Gameplay.Structures.IPilotTethering? tethering = null,
     IPilotSpaceBoarding? spaceBoarding = null,
     IPilotProbeScanning? probes = null,
-    IWarzoneShipcasters? shipcasters = null
+    IWarzoneShipcasters? shipcasters = null,
+    IEncounterSurveillance? ess = null
 ) : IDisposable
 {
     private readonly IWarzoneShipcasters? _shipcasters = shipcasters;
@@ -1608,6 +1609,16 @@ internal sealed partial class FlightSession(
         {
             return blocked;
         }
+        var surveillance = ess?.Site(Pilot.SystemId);
+        if (
+            !accelerationGate
+            && surveillance is { } field
+            && Pilot.Position is { } inSpace
+            && inSpace.DistanceTo(field.Bank.Position) <= EssRules.InhibitionRadius
+        )
+        {
+            return new PilotCallResult.Failure("The ESS warp disruption field prevents your ship from warping.");
+        }
         RefreshTackle(true);
         if (SpatialStatus.FieldScrambledUntil > clock.GetUtcNow().UtcDateTime.ToFileTimeUtc())
         {
@@ -1643,6 +1654,11 @@ internal sealed partial class FlightSession(
             return PilotCallResult.Unsupported;
         }
         var anchor = coordinates ?? CelestialWarpPoint.Resolve(body!, origin);
+        if (!accelerationGate && surveillance is { } site && anchor.DistanceTo(site.Bank.Position) <= EssRules.PocketBoundary)
+        {
+            anchor = site.Beacon.Position;
+            formationLanding = null;
+        }
         if (!double.IsFinite(anchor.X) || !double.IsFinite(anchor.Y) || !double.IsFinite(anchor.Z))
         {
             return PilotCallResult.Unsupported;
@@ -1876,7 +1892,8 @@ internal sealed partial class FlightSession(
         }
         switch (command)
         {
-            case FlightCommand.ActivateAccelerationGate gate when missions is not null || dedComplexes is not null || complexes is not null:
+            case FlightCommand.ActivateAccelerationGate gate
+                when missions is not null || dedComplexes is not null || complexes is not null || ess?.Enabled == true:
                 try
                 {
                     if (!CanTarget)
@@ -1884,6 +1901,20 @@ internal sealed partial class FlightSession(
                         return new PilotCallResult.Failure("Wait until your ship can navigate before activating the gate.");
                     }
                     long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+                    if (EssRules.IsGateId(gate.GateId) && ess?.Enabled == true)
+                    {
+                        var pilot = new EssPilot(
+                            Pilot.PilotId,
+                            Pilot.ShipId,
+                            _connectionId,
+                            Pilot.SystemId,
+                            Pilot.ShipTypeId,
+                            Pilot.Position,
+                            CanTarget && !Cloaked
+                        );
+                        var arrival = ess.Enter(pilot, gate.GateId, Pilot.Flight.ShipRadius);
+                        return StartWarp(gate.GateId, 0, out _, arrival, accelerationGate: true);
+                    }
                     if (MilitiaComplexRules.IsGate(gate.GateId) && complexes is not null)
                     {
                         return StartWarp(gate.GateId, 0, out _, complexes.Gate(Pilot.PilotId, gate.GateId, now), accelerationGate: true);

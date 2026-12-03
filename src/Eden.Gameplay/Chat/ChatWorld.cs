@@ -4,7 +4,12 @@ namespace Eden.Gameplay.Chat;
 
 // The host serializes operations and delivers the resulting immutable events.
 // No network callback runs while these membership rules are being evaluated.
-public sealed partial class ChatWorld(long roomSeed = 0, TimeProvider? clock = null, IChatPilotDirectory? pilotDirectory = null)
+public sealed partial class ChatWorld(
+    long roomSeed = 0,
+    TimeProvider? clock = null,
+    IChatPilotDirectory? pilotDirectory = null,
+    ChatWordPolicy? wordPolicy = null
+)
 {
     private readonly Dictionary<Guid, ChatPilot> _sessions = [];
     private readonly Dictionary<Guid, Guid> _connections = [];
@@ -340,7 +345,7 @@ public sealed partial class ChatWorld(long roomSeed = 0, TimeProvider? clock = n
         if (_pendingMessages.TryGetValue(connection, out var pending) && pending.Room == room)
         {
             _pendingMessages.Remove(connection);
-            if (now - pending.QueuedAt < ChatRules.PendingMessageLifetime.Ticks)
+            if (now - pending.QueuedAt < ChatRules.PendingMessageLifetime.Ticks && StaffMute(room, pilot.Id) is null)
             {
                 events.AddRange(Broadcast(connection, room, pending.Text, pending.Id));
             }
@@ -400,6 +405,11 @@ public sealed partial class ChatWorld(long roomSeed = 0, TimeProvider? clock = n
     public IReadOnlyList<ChatDelivery> Send(Guid connection, ChatRoom room, string text, string id, long now)
     {
         ChatRules.CheckMessage(text);
+        RequireStaffVoice(room, ConnectedPilot(connection));
+        if (wordPolicy?.Allows(ChatWordPolicyKind.Text, text) == false)
+        {
+            throw new InvalidDataException("This message contains a term blocked by the chat word policy.");
+        }
         if (!_members.TryGetValue(room, out var members) || !members.Contains(connection))
         {
             var selected = ConnectedPilot(connection);

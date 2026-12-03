@@ -20,7 +20,8 @@ internal sealed class SystemObjects(
     Eden.Gameplay.Structures.IStructureContacts structures,
     Eden.Gameplay.Exploration.IAbyssalDeadspace? abyss = null,
     Eden.Gameplay.FactionWarfare.IWarzoneShipcasters? shipcasters = null,
-    Eden.Gameplay.Exploration.IProvingGrounds? proving = null
+    Eden.Gameplay.Exploration.IProvingGrounds? proving = null,
+    Eden.Gameplay.Combat.IEncounterSurveillance? ess = null
 ) : ISystemObjects
 {
     private const long ObjectEstimatedBytes = 192;
@@ -56,6 +57,7 @@ internal sealed class SystemObjects(
         StaticSpaceObject[] starterContacts = StarterShipcasterCatalog.Route(catalog, systemId) is { Launcher: var launcher }
             ? [launcher]
             : [];
+        StaticSpaceObject[] surveillance = ess?.Site(systemId) is { } site ? [site.Beacon, site.Gate, site.Bank] : [];
         return
         [
             .. catalog.Definition(s_objects, systemId),
@@ -63,6 +65,7 @@ internal sealed class SystemObjects(
             .. structureContacts,
             .. shipcasterContacts,
             .. starterContacts,
+            .. surveillance,
         ];
     }
 

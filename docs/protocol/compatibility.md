@@ -441,6 +441,57 @@ Not performed; agent client testing is disabled.
 
 None.
 
+## Hosted Discovery, main-bank ESS, chat and Hub commands
+
+| Hosted operations | Added pairs |
+| --- | ---: |
+| [Local Project Discovery training](project-discovery.md) | 16 |
+| [Encounter Surveillance System main bank and regional key directory](agency.md#encounter-surveillance-system-main-bank) | 6 |
+| [Native word policy checks](social.md#native-word-policy-checks) | 3 |
+| [Staff chat mutes](social.md#staff-chat-mutes) | 2 |
+| [Sovereignty hub self-destruct](sovereignty.md#sovereignty-hub-self-destruct) | 2 |
+
+World version **290** saves Discovery task progress, main-bank ESS balances and actions, staff chat restrictions,
+and claimed Hub self-destruct timers. The main bank uses the opt-in ESS setting, and Discovery uses original
+locally generated samples. Configured term lists drive the native word checks.
+The disabled reserve bank's empty theft history remains a compatibility response used by the main-bank history panel.
+
+A 128.66-second scan used the build 3662168 archive, SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`, and the working tree over `50b0d031`.
+It found **1,139 of 1,364 pairs (83.5%)**, with **213 unmatched**, **12 compatibility-only**,
+**30 unresolved selectors**, and zero decode failures. All 1,929 caller sites agree with the original inventory.
+The generated route registry and unresolved CSV match byte for byte.
+
+### Automated validation
+
+Exact checks cover Discovery assignment scoring and receipt replay, the synthetic PNG endpoint, main-bank ESS
+funding and payouts, word policy and staff mutes, and the native Hub countdown and persistent destruction.
+The route classifier passed 21 tests, catalog setup passed nine, and formatting policy passed nine. The checks
+and the runtime catalog policy completed in 5.22 seconds.
+
+The first affected run exposed an XMPP startup regression on hosts without resident player rooms. Staff mute
+hydration now runs independently. The XMPP and staff mute filter passed 20 of 20 after the change. The two
+`PilotServicesTests.CharacterLogoffUsesClientSessionResetAndAllowsAnotherOwnedPilotOnTheSameConnection`
+cases passed in 20.87 seconds, covering the session lifecycle affected by ESS disconnect cleanup.
+Tool restore, solution restore and solution build completed in 6.28 seconds with zero warnings and errors.
+The final `Format.ps1 -Check` passed for 3,984 files and line widths in a 115.79-second snapshot check.
+
+The first filter also saw a warp-landing range of 7,367.31 m against a 7,400 m lower bound. Running the same
+test on `50b0d031` with a fixed random seed that samples near the inward edge reproduced the failure at 7,189.90 m.
+The final affected filter passed **162 of 162** tests in 136.08 seconds after a 60.39-second build.
+
+```text
+FullyQualifiedName~Eden.Protocol.Tests.Chat.ChatModerationTests|FullyQualifiedName~Eden.Protocol.Tests.Chat.BannedWordsTests|FullyQualifiedName~Eden.Protocol.Tests.Chat.ChatWorldTests|FullyQualifiedName~Eden.Protocol.Tests.Chat.XmppChatTests|FullyQualifiedName~Eden.Protocol.Tests.Chat.PlayerChatRoomTests|FullyQualifiedName~Eden.Protocol.Tests.Chat.ChatHistoryTests|FullyQualifiedName~Eden.Protocol.Tests.PilotSessions.MachoNetReadTests|FullyQualifiedName~Eden.Protocol.Tests.PilotSessions.PilotLoginTests|FullyQualifiedName~Eden.Protocol.Tests.Combat.EssMainBankTests|FullyQualifiedName~Eden.Protocol.Tests.Combat.DynamicBountyTests|FullyQualifiedName~Eden.Protocol.Tests.Combat.NpcBountyJournalTests|FullyQualifiedName~Eden.Protocol.Tests.Combat.NpcBountyOwnerTests|FullyQualifiedName~Eden.Protocol.Tests.Exploration.ProjectDiscoveryTests|FullyQualifiedName~Eden.Protocol.Tests.Exploration.AgencyTests|FullyQualifiedName~Eden.Protocol.Tests.Flight.FlightSessionTests|FullyQualifiedName~Eden.Protocol.Tests.Sovereignty.SovereigntyHubSelfDestructTests|FullyQualifiedName~Eden.Protocol.Tests.Sovereignty.SovereigntyProtocolTests|FullyQualifiedName~Eden.Protocol.Tests.Sovereignty.SovereigntyCampaignTests|FullyQualifiedName~Eden.Protocol.Tests.Sovereignty.SovereigntyClaimCustodyTests|FullyQualifiedName~Eden.Protocol.Tests.Sovereignty.SovereigntyDissolutionNotificationTests|FullyQualifiedName~Eden.Protocol.Tests.Persistence.WorldInitializationTests|FullyQualifiedName=Eden.Protocol.Tests.Launcher.LauncherApiTests.PublicDiscoveryImagesAreBoundedAndCacheable
+```
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
 ## Legacy directory, sovereignty and account reads
 
 | Feature | Pinned routes |

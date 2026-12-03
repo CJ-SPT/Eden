@@ -36,6 +36,10 @@ public sealed partial class ChatWorld
         _playerRooms.Remove(room);
         _pendingInvitations.Remove(room);
         ClearPlayerModeration(room);
+        foreach (var key in _staffMutes.Keys.Where(key => key.Room == room).ToArray())
+        {
+            _staffMutes.Remove(key);
+        }
         return events;
     }
 

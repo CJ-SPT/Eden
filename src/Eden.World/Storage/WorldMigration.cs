@@ -25,7 +25,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = 289;
+    internal const int CurrentVersion = 290;
 
     public static void Open(
         WorldDbContext world,
@@ -355,6 +355,7 @@ internal static class WorldMigration
         Eden.World.Sovereignty.SovereigntySchema.Upgrade(world);
         SovereigntyOwnershipHistorySchema.Upgrade(world);
         Eden.World.Sovereignty.SovereigntySchema.UpgradeCapture(world, version);
+        Eden.World.Sovereignty.SovereigntySchema.UpgradeHubSelfDestruct(world);
         Eden.World.Sovereignty.SovereigntyWarfareSchema.Upgrade(world);
         Eden.World.Sovereignty.SovereigntyActivitySchema.Upgrade(world, version);
         Eden.World.Sovereignty.SovereigntyResourceSchema.Upgrade(world);
@@ -384,6 +385,7 @@ internal static class WorldMigration
         Eden.World.Support.PetitionSchema.Upgrade(world);
         Eden.World.Redemption.SeasonalLoginSchema.Upgrade(world);
         DynamicBountySchema.Upgrade(world);
+        Eden.World.Combat.EssBankSchema.Upgrade(world);
         Eden.World.Combat.ShipKillMarksSchema.Upgrade(world);
         Eden.World.Chat.ChatHistorySchema.Upgrade(world);
         Eden.World.Skills.PersonalSkillPlanSchema.Upgrade(world);
@@ -393,6 +395,7 @@ internal static class WorldMigration
         Eden.World.Docking.AppliedShipSkinSchema.Upgrade(world);
         Eden.World.Docking.ShipEmblemFittingSchema.Upgrade(world);
         Eden.World.Agents.WarpathSchema.Upgrade(world);
+        Eden.World.Exploration.DiscoverySchema.Upgrade(world);
         Eden.World.Combat.PlayerBountySchema.Upgrade(world);
         if (version < 155)
         {

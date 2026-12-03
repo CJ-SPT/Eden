@@ -30,14 +30,18 @@ internal sealed class DockedCompatibilityHandler(
         var pilot = context.Pilot;
         return (service, method) switch
         {
-            ("essMgr", "GetDataForClientSolarSystem") => PilotCallResult.None,
             ("insurgencySolarsystem", "GetLocalCampaignClientSnapshot") => new LocalSystemState(pilot.SystemId),
             ("beyonce", "GetFormations") => BlueEmpty.Tuple,
-            ("ProjectDiscovery", "is_enabled") => false,
             // Build 3662168 OpenLpstore probes event presence before creating the store tabs.
             ("RWManager", "solarsystem_contains_rw_instances") when args.Length == 0 && keywords is null or { Count: 0 } => false,
             ("RWManager", "solarsystem_contains_rw_instances") => new PilotCallResult.Failure(
                 "Read Resource Wars presence for your current system without additional arguments."
+            ),
+            // The stock main bank history window reads both tabs even with the reserve bank disabled.
+            ("essMgr", "GetReserveBankTheftsForClientSolarSystem") when args.Length == 0 && keywords is null or { Count: 0 } =>
+                BlueEmpty.List,
+            ("essMgr", "GetReserveBankTheftsForClientSolarSystem") => new PilotCallResult.Failure(
+                "Read reserve bank theft history for your current system without additional arguments."
             ),
             ("config", "GetMultiLocationsEx") when args is [List<object?> ids] => LocationsWithAssetNames(
                 pilot.PilotId,
@@ -100,7 +104,6 @@ internal sealed class DockedCompatibilityHandler(
             ),
             ("air_npe", "get_air_npe_state") => 0,
             ("operationsManager", "can_character_play_the_tutorial") => false,
-            ("ProjectDiscovery", "initialize_tutorial_status") => PilotCallResult.None,
             ("milestoneMgr", "ProcessCharacterLogon") => PilotCallResult.None,
             ("securityMgr", "get_modified_systems") => BlueEmpty.Dictionary,
             ("insurgencySolarsystem", "GetAllVisibleCampaigns") => BlueEmpty.List,

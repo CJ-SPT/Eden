@@ -2,7 +2,9 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Threading.RateLimiting;
+using Eden.Gameplay.Exploration;
 using Eden.Infrastructure.Diagnostics;
+using Eden.Protocol.Exploration;
 using Eden.Protocol.Transport;
 using Eden.Server.Administration;
 using Eden.Server.Authentication;
@@ -74,6 +76,14 @@ internal static class LauncherApi
                         _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromHours(1) }
                     )
             );
+            options.AddPolicy(
+                "discovery-samples",
+                context =>
+                    RateLimitPartition.GetFixedWindowLimiter(
+                        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                        _ => new FixedWindowRateLimiterOptions { PermitLimit = 90, Window = TimeSpan.FromMinutes(1) }
+                    )
+            );
         });
         var app = builder.Build();
         app.Use(
@@ -97,6 +107,19 @@ internal static class LauncherApi
             }
         );
         app.UseRateLimiter();
+        app.MapGet(
+                DiscoverySampleOrigin.AssetRoot + "{key:int}.png",
+                (int key, HttpContext context) =>
+                {
+                    if (!DiscoveryTraining.Available(key))
+                    {
+                        return Results.NotFound();
+                    }
+                    context.Response.Headers.CacheControl = "public,max-age=86400";
+                    return Results.Bytes(DiscoverySampleAsset.Png(key), "image/png");
+                }
+            )
+            .RequireRateLimiting("discovery-samples");
         if (certificateAuthority is not null)
         {
             app.MapGet("/api/v1/ca-certificate", () => Results.Bytes(certificateAuthority, "application/pkix-cert"));

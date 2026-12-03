@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Eden.Gameplay.Chat;
 using Eden.Protocol.Serialization;
 using Eden.Protocol.Transport;
 
@@ -47,8 +48,14 @@ internal sealed record LoginProof(byte[] ResponseHash)
     public static LoginProof Read(object? value) => new(BlueRead.Bytes(BlueRead.Tuple(value, 3)[0]));
 }
 
-internal sealed record LoginChallenge(byte[] Challenge, SignedSettings Expression, byte[] ResponseHash, bool PlayerBounties = false)
-    : BlueModel
+internal sealed record LoginChallenge(
+    byte[] Challenge,
+    SignedSettings Expression,
+    byte[] ResponseHash,
+    bool PlayerBounties = false,
+    bool Ess = false,
+    ChatWordPolicy? WordPolicy = null
+) : BlueModel
 {
     public override object ToBlue() =>
         new object?[]
@@ -67,16 +74,25 @@ internal sealed record LoginChallenge(byte[] Challenge, SignedSettings Expressio
                 ["cluster_usercount"] = 1,
                 ["proxy_nodeid"] = PilotLogin.NodeId,
                 ["user_logonqueueposition"] = 0,
-                ["config_vals"] = new ClientGlobalConfiguration(PlayerBounties),
+                ["config_vals"] = new ClientGlobalConfiguration(PlayerBounties, Ess, WordPolicy),
             },
         };
 }
 
-internal sealed record ClientGlobalConfiguration(bool PlayerBounties = false) : BlueModel
+internal sealed record ClientGlobalConfiguration(bool PlayerBounties = false, bool Ess = false, ChatWordPolicy? WordPolicy = null)
+    : BlueModel
 {
     // Build 3662168 defaults this flag off. Publish Eden's host policy during login so
     // both the Bounty Office window and the old bounty actions honor the suspension.
-    public override object ToBlue() => new Dictionary<string, object?> { ["hide_player_bounties"] = PlayerBounties ? 0 : 1 };
+    public override object ToBlue() =>
+        new Dictionary<string, object?>
+        {
+            ["hide_player_bounties"] = PlayerBounties ? 0 : 1,
+            ["ess_disabled"] = !Ess,
+            ["ess_reserve_disabled"] = true,
+            ["banned_words_enabled"] = WordPolicy?.Terms(ChatWordPolicyKind.Text).Count > 0,
+            ["banned_words_search_enabled"] = WordPolicy?.Terms(ChatWordPolicyKind.Search).Count > 0,
+        };
 }
 
 internal sealed record ServerVersionAndBuild : BlueModel

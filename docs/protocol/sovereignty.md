@@ -1631,3 +1631,43 @@ FullyQualifiedName~Eden.Protocol.Tests.Sovereignty|FullyQualifiedName~Eden.Proto
 **Live acceptance.** Not performed; agent client testing is disabled.
 
 **Optional maintainer checks.** None additional for this merge; milestone-specific optional checks remain above.
+
+## Sovereignty hub self-destruct
+
+The native `beyonce.CmdSelfDestructStructure(hubID)` and `CmdAbortSelfDestructStructure(hubID)` commands require an
+in-space director of the corporation that owns the claimed Infrastructure Hub (`32458`). Both commands require the
+pilot to be within 5,000 meters of the hub's surface. The first start sets a 20-minute deadline in the resident
+sovereignty claim and publishes `selfDestructTime` in the hub slim item. Repeating a start retains the original deadline.
+Aborting clears it and repeating an abort leaves the hub idle. An ordinary custody change clears the former owner's
+countdown. Schema version 290 stores the deadline on the claim so a checkpoint and restart preserve it.
+
+Sovereignty maintenance settles the deadline alongside warfare. At expiry the same resident claim-loss operation used
+for conquest destroys the hub, withdraws its services and resources, removes the campaign and records the ownership
+change at the scheduled time. The owning alliance receives native inbox notices for the request, cancellation and
+completion (167, 168 and 169). The elapsed deadline can also be settled after a restart. Territorial Claim Units have
+no resident claim lifecycle in Eden.
+
+The pinned build `3662168` archive SHA-256 is
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. `menuFunctions.pyj` (`1562efd4bfe0`)
+supplies the two command arguments and countdown. `menucheckers/celestialCheckers.pyj` (`3335a638a518`) supplies
+authority, proximity and slim-field behavior. `notifications/common/formatters/structureDestructRequested.pyj`,
+`structureDestructCancel.pyj` and `sovBase.pyj` supply the notification fields. The local EVE.js `261130.2`
+`server/src/services/structure/structureSelfDestructRuntime.js` SHA-256 is
+`fba9cdfcd9cd38c91156cee579cc617b529c47571a60a16ca1bd2b9c66c9024e`. The sovereignty gameplay reference describes the
+same alliance notice and director authority. [EVE University sovereignty](https://wiki.eveuniversity.org/Sovereignty)
+
+**Automated validation.** The exact filter
+`FullyQualifiedName=Eden.Protocol.Tests.Sovereignty.SovereigntyHubSelfDestructTests.NativeHubCountdownChecksDirectorAndRangeThenSurvivesRestart`
+passed **1/1** after a zero-warning build (**50.01 s** build, **20.12 s** test runner). It covers authorization, proximity,
+both native first bound commands, repeat calls, slim and notification fields, cancellation, and settlement one tick after
+reopening immediately before the deadline. The MachoNet audit classifies both exact pairs as ordinary handler candidates.
+The following dependency filter passed **20/20** (**21.17 s** test runner). It also exercises existing hub claims, campaigns,
+alliance custody and dissolution. CSharpier and Git whitespace checks passed for the changed files.
+
+```text
+FullyQualifiedName~SovereigntyHubSelfDestructTests|FullyQualifiedName~SovereigntyProtocolTests|FullyQualifiedName~SovereigntyCampaignTests|FullyQualifiedName~SovereigntyClaimCustodyTests|FullyQualifiedName~SovereigntyDissolutionNotificationTests
+```
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.

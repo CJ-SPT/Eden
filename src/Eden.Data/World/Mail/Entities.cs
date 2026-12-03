@@ -48,6 +48,11 @@ public sealed class SavedInboxNotification
                 Type == InboxNotificationType.AllianceMaintenanceBill && Message.Length > 0
                     ? JsonSerializer.Deserialize<AllianceMaintenanceBillNotificationContent>(Message)
                     : null,
+            SovereigntySelfDestruct = Type
+                is >= InboxNotificationType.SovereigntySelfDestructRequested
+                    and <= InboxNotificationType.SovereigntySelfDestructFinished
+                ? JsonSerializer.Deserialize<SovereigntySelfDestructContent>(Message)
+                : null,
             StructureDelivery =
                 Type == InboxNotificationType.StructureItemsDelivered
                     ? JsonSerializer.Deserialize<StructureDeliveryContent>(Message)

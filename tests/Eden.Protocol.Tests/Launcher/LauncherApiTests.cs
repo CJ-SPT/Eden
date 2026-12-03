@@ -5,6 +5,8 @@ using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using Eden.Gameplay.Docking;
+using Eden.Gameplay.Exploration;
+using Eden.Protocol.Exploration;
 using Eden.Protocol.Tests.Administration;
 using Eden.Server.Authentication;
 using Eden.Server.Chat;
@@ -17,6 +19,30 @@ namespace Eden.Protocol.Tests.Launcher;
 
 public sealed class LauncherApiTests
 {
+    [Fact]
+    public async Task PublicDiscoveryImagesAreBoundedAndCacheable()
+    {
+        using TestWorld world = new();
+        var options = new LauncherOptions { ApiPort = AvailablePort() };
+        var store = new LauncherStore(new WorldDatabase(world.Path), TimeProvider.System);
+        using var identity = new DevelopmentIdentity(TimeProvider.System, store, options);
+        await using var api = LauncherApi.Create(options, store, identity);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        await api.StartAsync(timeout.Token);
+        using HttpClient client = new();
+        DiscoverySampleOrigin origin = new(new Uri($"http://127.0.0.1:{options.ApiPort}"));
+        const int key = 31;
+        using var image = await client.GetAsync(origin.Address(key), timeout.Token);
+        Assert.Equal(HttpStatusCode.OK, image.StatusCode);
+        Assert.Equal("image/png", image.Content.Headers.ContentType!.MediaType);
+        Assert.True(image.Headers.CacheControl!.Public);
+        Assert.Equal(TimeSpan.FromDays(1), image.Headers.CacheControl.MaxAge);
+        Assert.Equal(DiscoverySampleAsset.Png(key), await image.Content.ReadAsByteArrayAsync(timeout.Token));
+        using var missing = await client.GetAsync(origin.Address(DiscoveryTraining.SampleCount), timeout.Token);
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+        await api.StopAsync(timeout.Token);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

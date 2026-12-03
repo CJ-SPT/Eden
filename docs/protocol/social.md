@@ -9,6 +9,8 @@ These records preserve milestone evidence and historical observations. Dates, sc
 ## Contents
 
 - [Persistent player channels and moderation](#persistent-player-channels-and-moderation)
+- [Staff chat mutes](#staff-chat-mutes)
+- [Native word policy checks](#native-word-policy-checks)
 - [Native chat history](#native-chat-history)
 - [Chat certificate required for launch, December 1, 2026](#chat-certificate-required-for-launch-december-1-2026)
 - [Help and Rookie Help chat](#help-and-rookie-help-chat)
@@ -75,6 +77,48 @@ The stock archive SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cb
 EVE.js **261108.1** `xmppChatMgrService.js` (SHA-256 prefix `9d976fd0b8ae`) and `xmppStubServer.js`
 (`9058203c0dc4`) supplied reference behavior for channel administration. [XMPP Multi-User Chat](https://xmpp.org/extensions/xep-0045.html) ·
 [EVE University Help channels](https://wiki.eveuniversity.org/Getting_Started_in_EVE_Online)
+
+## Staff chat mutes
+
+The native GM menu sends `XmppChatMgr.GMMute(channelID, characterID, reason, durationSeconds)` and
+`GMUnmute(channelID, characterID)`. Eden authorizes low game masters and world moderators from their selected
+account sessions. Both calls return a boolean. The mute applies to one pilot in the chosen channel on Eden's XMPP host.
+A zero duration sets a mute that lasts until staff clears it. A timed mute expires at the saved wall-clock deadline.
+
+Schema **290** stores staff mute deadlines and reasons through the resident owner. Active restrictions load before
+the first join or send, and apply both to immediate messages and to the initial system-channel send queue.
+The affected sender receives the reason. Player channel affiliations and owner moderation remain independent.
+
+Pinned build **3662168** `chat/client/chat_service.pyj` forwards the exact positional arguments from the GM menu.
+EVE.js **261130.2** corroborates the account roles and boolean replies in `xmppChatMgrService.js` (SHA-256
+`5ba9677588fa0275075b50cc8ddce3da86825e2ee75598970210148c51c6dcec`). Eden uses the existing XMPP send authority.
+[CCP Chat Channel Rules of Conduct](https://support.eveonline.com/hc/en-us/articles/8563313875484-Chat-Channel-Rules-of-Conduct) ·
+[EVE University Getting Started](https://wiki.eveuniversity.org/Getting_Started_in_EVE_Online)
+
+`ChatModerationTests.NativeStaffMuteIsChannelScopedAndKeepsItsDeadlineAcrossReopen` and the existing
+native moderation checkpoint test passed in 13.46 seconds after a 13.36-second isolated build.
+The staff mute test and all existing XMPP session cases passed **20 of 20** in 30.38 seconds after a
+44.46-second build when staff mute hydration was separated from player-room initialization.
+
+## Native word policy checks
+
+`bannedwords.check_words_allowed` and `check_search_words_allowed` check positional text with separate case-insensitive
+literal term lists. Configure `EDEN_BLOCKED_WORDS` and `EDEN_BLOCKED_SEARCH_TERMS` as JSON string arrays. Eden
+advertises each configured list in login and `machoNet.GetGlobalConfig`. Message publication uses the text list.
+The search list serves the client's search preflight.
+
+`fetch_regexes('blocked')` returns the text rules. `fetch_regexes('intercepted')` returns the search rules. Each
+row contains a Python-compatible Unicode `regex` and a stable `hash` version key. Escaping keeps punctuation
+literal. The native success reply is Python None, and blocked input uses the published client validation errors.
+
+Build **3662168** `bannedwords/client/bannedwords_client.pyj` supplies the feature flags and selects the service call.
+Its `bannedwords_regexes.pyj` reads `regex` and `hash` before compiling the list. EVE.js **261130.2**
+`bannedwordsService.js` corroborates both selectors and the separate rejection keys.
+[CCP Chat Channel Rules of Conduct](https://support.eveonline.com/hc/en-us/articles/8563313875484-Chat-Channel-Rules-of-Conduct)
+
+`BannedWordsTests.NativeWordChecksAdvertiseSeparateRulesAndEnforceTheChatList` and the staff mute exact case
+passed together in 26.80 seconds after a 26.43-second build. The word check covers separate flags and wire lists,
+literal punctuation, named validation replies, and enforcement on the chat send path.
 
 ## Native chat history
 

@@ -25,7 +25,8 @@ internal sealed partial class ChatRuntime(
     IChatHistoryStore? history = null,
     IPlayerChatRooms? playerRooms = null,
     IChatModerationStore? moderation = null,
-    IChatPilotDirectory? pilotDirectory = null
+    IChatPilotDirectory? pilotDirectory = null,
+    ChatWordPolicy? wordPolicy = null
 ) : IPilotChat, IXmppChat
 {
     private const int QueueCapacity = 256;
@@ -46,7 +47,8 @@ internal sealed partial class ChatRuntime(
     private readonly ChatWorld _world = new(
         BitConverter.ToInt64(RandomNumberGenerator.GetBytes(sizeof(long))) & (long.MaxValue / 2),
         clock,
-        pilotDirectory
+        pilotDirectory,
+        wordPolicy
     );
     private readonly Dictionary<string, PendingToken> _tokens = [];
     private readonly Dictionary<Guid, Channel<ChatDelivery>> _queues = [];
@@ -147,6 +149,7 @@ internal sealed partial class ChatRuntime(
     {
         lock (_motdGate)
         {
+            EnsureStaffMutes();
             bool passwordVerified = false;
             if (room.Kind == ChatRoomKind.Player)
             {
@@ -216,6 +219,7 @@ internal sealed partial class ChatRuntime(
     {
         lock (_motdGate)
         {
+            EnsureStaffMutes();
             using var archive = BeginArchive(room);
             lock (_gate)
             {

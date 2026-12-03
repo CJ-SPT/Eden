@@ -33,6 +33,7 @@ internal sealed class CatalogRuntimeSources
         "client/dungeons",
         "client/dynamicitemattributes",
         "client/epicarcs",
+        "client/essreservekeys",
         "client/expertsystems",
         "client/factions",
         "client/fighterabilitiesbytype",

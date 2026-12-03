@@ -1,3 +1,4 @@
+using Eden.Gameplay.Combat;
 using Eden.Gameplay.Exploration;
 using Eden.Gameplay.FactionWarfare;
 using Eden.Infrastructure.Registration;
@@ -11,7 +12,9 @@ internal sealed class AgencyHandler(
     IAgencyDirectory directory,
     TimeProvider clock,
     IMilitiaComplexes? complexes = null,
-    IAgencyActivities? activities = null
+    IAgencyActivities? activities = null,
+    IEncounterSurveillance? ess = null,
+    IDynamicBounties? bounties = null
 ) : ISelectedPilotCallHandler
 {
     public PilotCallResult Call(
@@ -72,7 +75,8 @@ internal sealed class AgencyHandler(
             "GetOreAnomaliesCount" => new AgencyCounts(directory.Ore(now).Available),
             "GetOreAnomaliesCountInRange" => new AgencyCounts(directory.OreInRange(context.Pilot.SystemId, now)),
             "GetBulwarkMiningSiteCounts" => new AgencyCounts(directory.Bulwark(now)),
-            "GetDynamicResourceSettings" => new AgencyEssSettings(),
+            "GetDynamicResourceSettings" => new AgencyEssSettings(ess?.Enabled == true),
+            "GetESSAgencyData" when ess is { Enabled: true } && bounties is not null => new EssAgencyBanks(ess.Banks(), bounties.ReadMap()),
             "get_content_data" => BlueEmpty.List,
             // Preserve the native collection shape of dormant providers.
             _ => BlueEmpty.IndexedDictionary,

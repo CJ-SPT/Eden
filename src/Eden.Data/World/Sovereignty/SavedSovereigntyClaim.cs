@@ -9,4 +9,5 @@ public sealed class SavedSovereigntyClaim
     public int CorporationId { get; set; }
     public int AllianceId { get; set; }
     public long ClaimedAt { get; set; }
+    public long? SelfDestructAt { get; set; }
 }

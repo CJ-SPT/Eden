@@ -181,6 +181,7 @@ public enum WalletEntryType
     PlayerDonation = 10,
     PlayerBountyPlacement = 16,
     PlayerBountyPrize = 17,
+    EssMainBankAutopayment = 155,
 
     // Build 3662168 appConst.refKillRightBuy.
     KillRightPurchase = 116,

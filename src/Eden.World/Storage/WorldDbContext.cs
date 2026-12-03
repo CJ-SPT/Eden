@@ -178,6 +178,7 @@ public sealed partial class WorldDbContext(string path) : DbContext
         Eden.World.Capsuleers.CapsuleerPopulationStore.Configure(model);
         Eden.World.Capsuleers.RegionalConflictSchema.Configure(model);
         Eden.World.Combat.Npcs.DynamicBountySchema.Configure(model);
+        Eden.World.Combat.EssBankSchema.Configure(model);
         ShipHeatSchema.Configure(model);
         NaniteRepairSchema.Configure(model);
         WorldConfigurationSchema.Configure(model);
@@ -253,6 +254,7 @@ public sealed partial class WorldDbContext(string path) : DbContext
         Eden.World.Docking.AppliedShipSkinSchema.Configure(model);
         Eden.World.Docking.ShipEmblemFittingSchema.Configure(model);
         Eden.World.Agents.WarpathSchema.Configure(model);
+        Eden.World.Exploration.DiscoverySchema.Configure(model);
         Eden.World.Combat.PlayerBountySchema.Configure(model);
         model.Entity<SavedPilotNote>().ToTable("WorldPilotNote").HasKey(note => new { note.PilotId, note.TargetId });
         model.Entity<SavedPilotNote>().HasOne<Pilot>().WithMany().HasForeignKey(note => note.PilotId);

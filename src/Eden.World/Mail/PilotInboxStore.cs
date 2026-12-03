@@ -167,6 +167,10 @@ internal sealed class PilotInboxStore(WorldDatabase database, InboxChangeSignal 
                 || n.Type == InboxNotificationType.StructureOwnershipTransferred
                 || n.Type == InboxNotificationType.StructureReinforcementChanged
             ),
+            InboxGroup.Sovereignty => rows.Where(n =>
+                n.Type >= InboxNotificationType.SovereigntySelfDestructRequested
+                && n.Type <= InboxNotificationType.SovereigntySelfDestructFinished
+            ),
             InboxGroup.Miscellaneous => rows.Where(n =>
                 n.Type == InboxNotificationType.StructureItemsDelivered
                 || n.Type == InboxNotificationType.ExpertSystemExpired

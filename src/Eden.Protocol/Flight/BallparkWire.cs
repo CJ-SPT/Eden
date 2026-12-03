@@ -232,6 +232,7 @@ internal sealed record StaticSlimItem(StaticSpaceObject Body) : SlimItem
         {
             fields["allianceID"] = hub.Claim?.AllianceId;
             fields["claimTime"] = hub.Claim?.ClaimedAt;
+            fields["selfDestructTime"] = hub.SelfDestructAt;
             fields["entosis_score"] = new object?[]
             {
                 hub.Capture.ControllingAllianceId,
