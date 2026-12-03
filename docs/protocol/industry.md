@@ -2000,6 +2000,33 @@ the site and fixture data from a read-only pinned SQLite catalog.
 discovery and identity, resource geometry, depletion, restart, and explosion timing and damage. The build and test
 details are recorded in the [feature audit](../feature-audit-3662168.md#mining-compression-and-salvage-update-december-2-2026).
 
+### Warping to mining sites
+
+`beyonce.CmdWarpToStuff("item", siteID)` resolves a saved mining-site ID against active sites in the
+pilot's current system. The flight handler uses the same site position and landing obstacles as
+`CmdWarpToStuff("scan", targetID)`. Both paths require a 100% result for signatures and reject sites
+that are unavailable in the current system.
+
+The failing build-3662168 request used a numeric mining-site ID and `minRange=0`, recorded in
+Eden commit `97070231`. The pinned client inspection in the [Agency notes](agency.md#sovereignty-ore-discovery)
+records the scanner target form. The local EVE.js `beyonceService.js` snapshot (SHA-256 prefix
+`37c8064f988d`) also handles numeric instance targets and scanner targets.
+
+**Automated validation.** The exact method filters below passed six cases in 14.99 seconds after a
+warning-free 18.93-second solution build. The tests cover local mining sites by item and scan ID,
+unknown targets, combat-anomaly routing, and per-pilot scan authorization. Before the fix, the mining
+item route returned an unsupported call for an unknown site ID.
+
+```text
+FullyQualifiedName=Eden.Protocol.Tests.Exploration.AgencyTests.MiningSiteWarpResolvesLocalIceAndRejectsUnknownTargets
+FullyQualifiedName=Eden.Protocol.Tests.Exploration.CombatAnomalyTests.WarpEntryPointsResolveCurrentSiteAndRejectStaleTargets
+FullyQualifiedName=Eden.Protocol.Tests.Exploration.ProbeScanningTests.NativeLaunchScanNotificationsAndWarpRequireAPerPilotPerfectResult
+```
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Warp to a local ore anomaly or ice field from its client listing.
+
 ## Known-space gas defenders
 
 Twenty-three build-3662168 nebula layouts contain NPC entity anchors. Eden attaches their defenders to the saved gas

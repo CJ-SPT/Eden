@@ -4,6 +4,7 @@ using Eden.Gameplay.Configuration;
 using Eden.Gameplay.Exploration;
 using Eden.Gameplay.FactionWarfare;
 using Eden.Gameplay.Flight;
+using Eden.Gameplay.Mining;
 using Eden.Gameplay.Planetary;
 using Eden.Gameplay.Structures;
 using Eden.Infrastructure.Registration;
@@ -206,6 +207,7 @@ internal sealed class FlightCallHandler(
                     || MilitiaComplexRules.IsSite(siteWarpRequest.TargetId)
                     || MilitiaObjectiveRules.IsSite(siteWarpRequest.TargetId)
                     || ResourceWarsRules.IsSite(siteWarpRequest.TargetId)
+                    || MiningSiteRules.IsSite(siteWarpRequest.TargetId)
                 )
         )
         {
@@ -224,7 +226,7 @@ internal sealed class FlightCallHandler(
                     );
             if (site is null)
             {
-                return new PilotCallResult.Failure("This combat anomaly is no longer available in this system.");
+                return new PilotCallResult.Failure("This site is no longer available in this system.");
             }
             if (
                 site.IsSignature

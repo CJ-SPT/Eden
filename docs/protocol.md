@@ -1013,6 +1013,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [deep-core mining](protocol/industry.md#deep-core-mining-and-morphite)
 - [Fullerite reservoirs](protocol/industry.md#fullerite-reservoirs-and-wormhole-access)
 - [Mining site distribution](protocol/industry.md#mining-site-distribution)
+- [Warping to mining sites](protocol/industry.md#warping-to-mining-sites)
 - [Known-space gas defenders](protocol/industry.md#known-space-gas-defenders)
 - [Ice harvesting and public ice fields, November 9, 2026](protocol/industry.md#ice-harvesting-and-public-ice-fields-november-9-2026)
 - [Gas harvesting and Mykoserocin nebulae, November 9, 2026](protocol/industry.md#gas-harvesting-and-mykoserocin-nebulae-november-9-2026)

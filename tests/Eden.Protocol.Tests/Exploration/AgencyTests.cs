@@ -1,6 +1,7 @@
 using Eden.Data.World.Exploration;
 using Eden.Data.World.Mining;
 using Eden.Gameplay.Exploration;
+using Eden.Gameplay.Flight;
 using Eden.Gameplay.Mining;
 using Eden.Infrastructure.Diagnostics;
 using Eden.Protocol.Exploration;
@@ -19,6 +20,32 @@ namespace Eden.Protocol.Tests.Exploration;
 
 public sealed partial class AgencyTests
 {
+    [Theory]
+    [InlineData("item")]
+    [InlineData("scan")]
+    public void MiningSiteWarpResolvesLocalIceAndRejectsUnknownTargets(string subject)
+    {
+        using Fixture fixture = new(select: false);
+        PassiveCatalogFixture.LoadMining(fixture.Database.CatalogPath);
+        int system = AddIceSystem(fixture.Database.CatalogPath);
+        var pilot = fixture.Db.Store.FindPilot(1000001)!;
+        fixture.Db.Store.SetPosition(pilot.ShipId, SpacePosition.Zero, system);
+        fixture.Context.Select(fixture.Db.Store.FindPilot(1000001)!);
+        using LiveWorld live = new(fixture.Database, fixture.Clock, _ => { });
+        fixture.Context.Flight.Snapshot();
+
+        var sites = fixture.Db.Services.GetRequiredService<ICombatAnomalies>();
+        var site = Assert.Single(sites.List(system, fixture.Clock.Now), site => site.Mining == MiningFamily.Ice);
+        var directory = Assert.IsType<Dictionary<long, object?>>(fixture.Reply("dungeonInstanceCacheMgr", "GetIceBeltInstances"));
+        var fields = Fields(Assert.Single(Assert.IsType<List<object?>>(directory[system])));
+        object? target = subject == "item" ? fields["siteID"] : fields["targetID"];
+        object missing = subject == "item" ? site.Id + 1 : "EDN-MISSING";
+        Dictionary<string, object?> keywords = new() { ["minRange"] = 0L };
+
+        Assert.IsType<PilotCallResult.Failure>(fixture.Call("beyonce", "CmdWarpToStuff", [subject, missing], keywords));
+        Assert.Same(PilotCallResult.None, fixture.Call("beyonce", "CmdWarpToStuff", [subject, target], keywords));
+    }
+
     [Fact]
     public void IceDiscoveryKeepsUnknownFieldsSeparateAndTracksDepletionReplacementAndReopen()
     {

@@ -46,5 +46,7 @@ public static class MiningSiteRules
     public const double GasBlastRange = 15000;
     public const long BulwarkReplacementDelay = TimeSpan.TicksPerHour;
 
+    public static bool IsSite(long id) => id is >= FirstSiteId and < FirstDepositId;
+
     public static bool IsDeposit(long id) => id >= FirstDepositId && id < DepositEndId;
 }
