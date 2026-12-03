@@ -259,13 +259,13 @@ public sealed partial class ShipSkinLicenseTests
         private readonly PilotCallContext _context;
         private readonly PilotCallRouter _router;
 
-        public Client(IServiceProvider services, long account)
+        public Client(IServiceProvider services, long account, PilotRole role = PilotRole.Player)
         {
             var pilot = services.GetRequiredService<SqliteWorld>().FindPilot(account)!;
             _scope = services.CreateScope();
             _router = _scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
             var factory = _scope.ServiceProvider.GetRequiredService<FlightSessionFactory>();
-            _context = new(account, pilot.Account, [pilot], factory.Create, account, SignedSettings.Empty);
+            _context = new(account, pilot.Account, [pilot], factory.Create, account, SignedSettings.Empty) { Roles = (long)role };
             _context.Select(pilot);
         }
 
@@ -289,7 +289,7 @@ public sealed partial class ShipSkinLicenseTests
 
         public PilotNotification[] Notifications() => _context.NotificationsBeforeFlight.Concat(_context.Notifications).ToArray();
 
-        private PilotCallResult Call(string method, object?[] args) =>
+        public PilotCallResult Call(string method, object?[] args) =>
             _router.Call(_context, "shipCosmeticsMgr", method, BlueMarshal.Decode(BlueMarshal.Encode(args)), _ => { });
 
         private object? Wire(string method, object?[] args) =>

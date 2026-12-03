@@ -45,7 +45,7 @@ internal sealed class AgencyHandler(
                 or
                 ("custom_agency_provider", "get_content_data")
                 or
-                ("dynamicResourceCacheMgr", "GetESSAgencyData" or "GetDynamicResourceSettings" or "GetDBSMapData")
+                ("dynamicResourceCacheMgr", "GetESSAgencyData" or "GetDynamicResourceSettings")
             )
         )
         {

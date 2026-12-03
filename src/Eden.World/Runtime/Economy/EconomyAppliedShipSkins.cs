@@ -26,6 +26,7 @@ internal sealed partial class ResidentEconomy
                 "ShipId,PilotId,SkinId,Expires",
                 reader => new(reader.GetInt64(1), reader.GetInt64(2), reader.GetInt32(3), reader.IsDBNull(4) ? null : reader.GetInt64(4)),
                 state => new(state.ShipId),
+                indexes: [new(nameof(SavedAppliedShipSkin.PilotId), state => state.PilotId)],
                 primaryColumn: "ShipId"
             )
         );

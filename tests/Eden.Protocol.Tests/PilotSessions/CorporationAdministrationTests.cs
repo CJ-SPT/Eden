@@ -397,10 +397,10 @@ internal sealed class CorporationTestClient : IDisposable
     public PilotCallContext Context { get; }
     public IServiceProvider Services => _scope.ServiceProvider;
 
-    public CorporationTestClient(TestWorld world, long account, long? pilotId = null)
-        : this(world.Services, account, pilotId) { }
+    public CorporationTestClient(TestWorld world, long account, long? pilotId = null, PilotRole roles = PilotRole.Player)
+        : this(world.Services, account, pilotId, roles) { }
 
-    public CorporationTestClient(IServiceProvider server, long account, long? pilotId = null)
+    public CorporationTestClient(IServiceProvider server, long account, long? pilotId = null, PilotRole roles = PilotRole.Player)
     {
         _scope = server.CreateScope();
         var services = _scope.ServiceProvider;
@@ -413,7 +413,10 @@ internal sealed class CorporationTestClient : IDisposable
             services.GetRequiredService<FlightSessionFactory>().Create,
             account,
             SignedSettings.Empty
-        );
+        )
+        {
+            Roles = (long)roles,
+        };
         Context.Select(pilot);
         _router = services.GetRequiredService<PilotCallRouter>();
         _handler = services.GetRequiredService<CorporationHandler>();

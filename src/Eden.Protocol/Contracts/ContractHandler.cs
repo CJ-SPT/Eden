@@ -112,6 +112,7 @@ internal sealed class ContractHandler(IPilotContracts contracts, IPilotWalletRea
                     or "PlaceBid"
                     or "FinishAuction"
                     or "DeleteContractNotification"
+                    or "GM_ExpireContract"
                 )
         )
         {
@@ -161,6 +162,8 @@ internal sealed class ContractHandler(IPilotContracts contracts, IPilotWalletRea
                 case ("DeleteContract", [long id]):
                     contracts.Delete(pilot, id);
                     return true;
+                case ("GM_ExpireContract", [long id]) when id > 0:
+                    return (context.Roles & (long)PilotRole.GameMasterLow) != 0 && contracts.ExpireOutstanding(id);
                 case ("DeleteMultipleContracts", [List<object?> ids]) when ids.Count <= ContractRules.MaximumDeletionBatch:
                     return new ContractDeletionReply(contracts.DeleteMany(pilot, ids.Select(ContractRequestWire.Id).ToArray()));
                 case ("CompleteContract", [long id, (long)ContractStatus.Finished]):

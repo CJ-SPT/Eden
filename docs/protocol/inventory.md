@@ -48,6 +48,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Persistent ship dirt and native cleaning](#persistent-ship-dirt-and-native-cleaning)
 - [First-party ship SKIN licenses](#first-party-ship-skin-licenses)
 - [First-party ship SKIN application](#first-party-ship-skin-application)
+- [Game master SKIN license controls](#game-master-skin-license-controls)
 - [Persistent cargo and hangar items, November 2, 2026](#persistent-cargo-and-hangar-items-november-2-2026)
 - [Partial-stack capacity recovery, November 2, 2026](#partial-stack-capacity-recovery-november-2-2026)
 - [Venture ownership, boarding and mining holds](#venture-ownership-boarding-and-mining-holds)
@@ -1252,6 +1253,23 @@ FullyQualifiedName~Eden.Protocol.Tests.PilotSessions.ShipSkinLicenseTests|FullyQ
 
 **Optional maintainer checks.** In fitting, apply a compatible first-party SKIN. Undock with a nearby observer, then
 clear the SKIN and verify both views return to the default appearance.
+
+## Game master SKIN license controls
+
+In build 3662168, `skinPanel.pyj` exposes the staff menu under `ROLE_GML`. `devMenuFunctions.pyj` calls
+`shipCosmeticsMgr.RemoveSkin(skinID, licenseeID)` or `GMExpireSkinLicense(skinID)`. Eden scopes both calls
+to the selected game master's personal licenses. Removal deletes the entitlement and expiration records the
+current FILETIME. Both changes take effect immediately and clear matching applied appearances in the same
+resident transaction. The `OnSkinLicenseRemoved` notification carries `(skinID, shipID, typeID)` for each affected
+owned hull, as consumed by `cosmeticsSvc.pyj` and `shipSkinApplicationSvc.pyj`.
+
+The native expiry menu mentions a later login refresh. Eden uses immediate invalidation so the same simulation
+state governs visibility and reapplication. Corporation structure SKIN licenses have a separate owner.
+EVE.js 261130.2 `shipCosmeticsMgrService.js` and `shipCosmeticsState.js` provide comparison for state and notice shape.
+[CCP ship SKINs](https://support.eveonline.com/hc/en-us/articles/203280701-Ship-SKINs) ·
+[EVE University New Eden Store](https://wiki.eveuniversity.org/New_Eden_Store)
+
+Evidence and test results are recorded in [Hosted catalog, reward and staff routes](compatibility.md#hosted-catalog-reward-and-staff-routes).
 
 ## Persistent cargo and hangar items, November 2, 2026
 

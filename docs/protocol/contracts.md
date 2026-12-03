@@ -22,6 +22,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Personal item-exchange contracts](#personal-item-exchange-contracts)
 - [Personal courier contracts](#personal-courier-contracts)
 - [Personal auction contracts](#personal-auction-contracts)
+- [Game master contract expiration](#game-master-contract-expiration)
 - [Bulk fitted-ship contract creation](#bulk-fitted-ship-contract-creation)
 - [Bulk personal contract cancellation](#bulk-personal-contract-cancellation)
 - [Corporation contracts and private assignments](#corporation-contracts-and-private-assignments)
@@ -335,6 +336,19 @@ References: inert inspection of build **3662168** `code.ccp`, with the archive/h
 **Live acceptance.** Not performed; agent client testing is disabled.
 
 **Optional maintainer checks.** Create a public auction and bid from two pilots, checking native current-bid displays and outbid refunds. Take a buyout with cents and inspect immediate goods delivery. Let another auction expire, reconnect and collect goods/proceeds in either order. Native rendering, input and contract-window behavior remain unverified.
+
+## Game master contract expiration
+
+Build 3662168 `contractentry.pyj` calls `contractProxy.GM_ExpireContract(contractID)` from the `ROLE_GML`
+contract menu. The selected game master can move an outstanding contract's deadline to the current server time.
+The operation reuses Eden's resident contract state. It releases auction goods and proceeds for the existing
+claims and leaves those claims to the bidder and issuer. Repeating expiry on an outstanding expired contract
+returns success. Expiry returns false for completed contracts and callers without the required role.
+
+EVE.js 261130.2 `contractProxyService.js` and `contractRuntimeState.js` confirm the boolean reply and its
+deadline-based settlement. See [Auction Contracts](https://support.eveonline.com/hc/en-us/articles/203280371-Auction-Contracts)
+and the [EVE University contract guide](https://wiki.eveuniversity.org/Contracts).
+Evidence and test results are recorded in [Hosted catalog, reward and staff routes](compatibility.md#hosted-catalog-reward-and-staff-routes).
 
 ## Bulk fitted-ship contract creation
 

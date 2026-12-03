@@ -201,6 +201,7 @@ public sealed record ContractDeletionResult(IReadOnlyList<long> Deleted, IReadOn
 
 public interface IPilotContracts
 {
+    bool ExpireOutstanding(long contractId);
     long Revision { get; }
     long Observe(long pilotId);
     ContractChanges Changes(long pilotId, long after);

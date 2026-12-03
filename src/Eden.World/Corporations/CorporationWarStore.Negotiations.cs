@@ -212,15 +212,19 @@ internal sealed partial class CorporationWarStore
         int otherAllies = world.Filter<SavedCorporationWarAlly>(row => row.WarId == war.Id && row.EndsAt > now).Count();
         long fee = otherAllies == 0 ? 0 : checked(AllyBaseCost(world, catalog, pilotId) * (1L << Math.Min(otherAllies - 1, 20)));
         TransferNegotiation(world, offer, payer, recipient, CorporationWalletStore.SelectedKey(world, pilotId, payer), fee, now);
+        return SaveAlly(world, war, offer.FromOwnerId, now);
+    }
 
+    private static CorporationWarAlly SaveAlly(WorldAction world, SavedCorporationWar war, int ownerId, long now)
+    {
         var row =
-            world.Set<SavedCorporationWarAlly>().Find(war.Id, offer.FromOwnerId)
+            world.Set<SavedCorporationWarAlly>().Find(war.Id, ownerId)
             ?? world
                 .Add(
                     new SavedCorporationWarAlly
                     {
                         WarId = war.Id,
-                        OwnerId = offer.FromOwnerId,
+                        OwnerId = ownerId,
                         AttackerId = war.AttackerId,
                     }
                 )

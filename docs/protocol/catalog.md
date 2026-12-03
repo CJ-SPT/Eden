@@ -10,6 +10,24 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 
 
+## Dungeon editor catalog reads
+
+Build 3662168 `eveCommands.pyj` exposes the Dungeon Editor to `ROLE_CONTENT`. Eden advertises that role at login
+for existing launcher developer accounts. In the pinned `dungeoneditor.pyj`,
+the five `DEGet*` calls load dungeon metadata, archetype labels, faction IDs, room IDs and the object palette.
+`DEGetDungeons` accepts optional `dungeonID`, `archetypeID` and `factionID` keyword filters. `DEGetRooms` takes
+`dungeonID` and returns a list of `(roomID, name)` tuples. The palette returns a dictionary with
+`(groupID, name)` tuple keys and lists of `(typeID, name)` tuple values.
+
+Eden caches scalar summaries of installed `client/dungeons` and loads room records by dungeon ID. It builds the
+palette from the installed item and group catalog using the scene-object categories in EVE.js 261130.2
+`dungeonEditorAuthority.js`. The local snapshot has 5,516 client dungeon records, including definitions with
+multiple pockets. Archetype labels use the meanings exposed by the pinned `appConst.pyj`, with numbered labels
+for additional IDs. Room traversal, spawning and publishing are separate operations.
+[Deadspace in the EVE University Wiki](https://wiki.eveuniversity.org/Deadspace)
+
+Evidence and test results are recorded in [Hosted catalog, reward and staff routes](compatibility.md#hosted-catalog-reward-and-staff-routes).
+
 ## Completed catalog adoption and access guard, November 7, 2026
 
 The final access policy reports zero ordinary catalog bypasses and accounts for all 442 datasets and 4,913,627 records. The coverage report includes 522 generated payload classes, 27 named union types, zero unresolved fields, explicit storage/verification boundaries and 140 classified identifier/selection entries. [Adoption and remaining constants](../catalog-adoption.md) documents each category and the procedure for extending it.

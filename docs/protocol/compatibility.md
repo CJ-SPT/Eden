@@ -12,6 +12,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Cluster, character and station route ownership](#cluster-character-and-station-route-ownership)
 - [Additional hosted MachoNet routes](#additional-hosted-machonet-routes)
 - [Hosted petitions, player reports and client diagnostics](#hosted-petitions-player-reports-and-client-diagnostics)
+- [Hosted catalog, reward and staff routes](#hosted-catalog-reward-and-staff-routes)
 - [Legacy directory, sovereignty and account reads](#legacy-directory-sovereignty-and-account-reads)
 - [Fleet, facility and QA state reads](#fleet-facility-and-qa-state-reads)
 - [Routes backed by existing Eden operations](#routes-backed-by-existing-eden-operations)
@@ -244,6 +245,53 @@ The route registry and unresolved selector list matched byte for byte. The Pytho
 catalog setup and formatting policy each passed **9**, and catalog runtime policy passed. `tools/Format.ps1 -Check`
 passed in **72.73 seconds** in a clean source snapshot. The broader diagnostics selection reproduced an existing flight
 notification ordering failure on the previous milestone's binaries.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
+## Hosted catalog, reward and staff routes
+
+This checkpoint adds **20** ordinary MachoNet handler candidates to build **3662168**.
+
+| Hosted operations | Added pairs |
+| --- | ---: |
+| [Dungeon editor catalog reads](catalog.md#dungeon-editor-catalog-reads) | 5 |
+| [War administration and moniker release](corporations.md#war-administration-and-moniker-release) | 8 |
+| [Game master contract expiration](contracts.md#game-master-contract-expiration) | 1 |
+| [Game master SKIN license controls](inventory.md#game-master-skin-license-controls) | 2 |
+| [Bonus Skill Point Weekend login campaign](characters.md#bonus-skill-point-weekend-login-campaign) | 3 |
+| [Dynamic bounty payouts and map output](agency.md#dynamic-bounty-payouts-and-map-output) | 1 |
+
+The original archive SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. The
+scan used the working tree over `eaffb14a` and reported **1,067 of 1,364 pairs (78.2%)**, with **283 unmatched**,
+**14 compatibility-only**, **30 unresolved selectors**, and zero decode failures. The scan covered 12,789 modules,
+171,678 code objects and 1,929 resolved call sites. The resolved pairs and their caller evidence match the original
+inventory, and the unresolved CSV and runtime route registry match byte for byte. This checkpoint reports source
+coverage and focused automated validation. The feature audit still records its prior completed review.
+
+### Automated validation
+
+Seven exact method filters through `Test-Feature.ps1` passed eight cases with a warning-free build in 37.83 seconds
+and 22.59 seconds of test runner time. The tests cover the dungeon palette and native collection shapes, role
+checks, contract expiration, war admin lifecycle and scoped unbinding, SKIN invalidation, seasonal redemption and
+bounty payout checkpoints.
+
+The final affected filter passed **66 of 66** cases in 62.20 seconds after an 18.43-second build. Tool restore,
+solution restore and solution build completed in 2.27 seconds with zero warnings and errors.
+
+```text
+FullyQualifiedName~DungeonEditorCatalogTests|FullyQualifiedName~ShipSkinLicenseTests|FullyQualifiedName~ShipCosmeticsServiceTests|FullyQualifiedName~AuctionServiceTests|FullyQualifiedName~CorporationWarAdministrationTests|FullyQualifiedName~CorporationWarNegotiationTests|FullyQualifiedName~CorporationWarNegotiationWireTests|FullyQualifiedName~SeasonalLoginCampaignTests|FullyQualifiedName~DynamicBountyTests|FullyQualifiedName~TypedCallResultTests|FullyQualifiedName~LoyaltyStoreSkinLicenseTests|FullyQualifiedName~DeveloperAccountTests|FullyQualifiedName~PilotLoginTests|FullyQualifiedName~PilotBindingsTests.CorporationRegistrySurvivesTravelAndReleasesWhenCorporationChanges|FullyQualifiedName~AgencyTests.ProvidersRequireSelectionRejectForgedFiltersAndPreserveNativeCollections|FullyQualifiedName~NpcBountyJournalTests.NativeBountyJournalPreservesVictimCountsAcrossBothCheckpoints
+```
+
+The route classifier passed 21 tests, catalog setup passed nine and formatting policy passed nine. Their combined
+run with the runtime catalog boundary check took 6.37 seconds. `Format.ps1 -Check` checked 3,909 files and line
+widths in a 76.48-second restore and formatting sequence. The seasonal validation excluded the pre-existing SKIN
+eligibility expectation from its final focused run after reproducing the mismatch on the preceding milestone.
 
 ### Live acceptance
 

@@ -233,6 +233,74 @@ sites by system. Its local `dungeonInstanceCacheMgrService.js` SHA-256 starts wi
 7.54 seconds. It covers the native map and ore directory payloads, exact depletion and expiry boundaries, replacement
 under a new scanner ID, checkpoint reopen, and a warm map read with zero SQL commands or connection opens.
 
+## Dynamic bounty payouts and map output
+
+| Request | Native reply |
+| --- | --- |
+| `dynamicBountyMgr.GetOutputForClientSolarSystem()` | `(output, active)` as a Python float and Boolean. Eden uses the selected pilot's current system. An ineligible system returns `(1.0, False)`. |
+| `dynamicResourceCacheMgr.GetDBSMapData()` | A dictionary with numeric solar-system IDs and Python float multipliers for all eligible catalog systems. |
+| `dynamicResourceCacheMgr.GetDynamicResourceSettings()` | The existing string-keyed settings dictionary includes the hosted dynamic bounty extrema, equilibrium, and period length. |
+
+These reads require selection. They accept zero service arguments and retain the router's handling of `machoVersion`.
+Eden enables the multiplier for known-space systems with true security below 0.45 and excludes Pochven and wormholes.
+Systems begin at 100%. The hosted floor is 50%, the ceiling is 200%, and the first eligible award or ship loss starts a 24-hour period.
+Current-system and map reads project elapsed periods against the resident state without altering saved windows.
+
+Eligible NPC bounties use the current rate when earned. The wallet settlement records gross bounty pressure once with
+the payout. Resident player-versus-player losses contribute the hull's existing insurance valuation when the killer
+and victim are different accounts. Capsule, corvette and unpriced hull losses contribute no pressure. Pressure from one
+period adjusts the following period. An idle period moves the multiplier a percentage point toward 100%.
+The world commits pressure with the existing reward or combat transaction and checkpoints the system's period, accumulated
+amounts and multiplier together. Eden applies the full adjusted bounty through its existing wallet payout because the
+Encounter Surveillance System bank, physical access, theft, and reserve-key payout systems are separate gameplay.
+The client memoizes the current-system response for 90 minutes and clears it on system changes. Eden does not broadcast
+`OnSystemDynamicBountyStateChanged` for projected deadlines in this milestone.
+
+### References and pinned-client evidence
+
+The published system lowers bounty output as ratting pressure increases, raises it with PvP losses, and recovers idle
+systems toward equilibrium. CCP subsequently expanded it to low security space and lowered the minimum to 50%.
+EVE University's gameplay notes distinguish the adjustment from ESS bank operation.
+[CCP system announcement](https://www.eveonline.com/news/view/concord-introduces-the-dynamic-bounty-system)
+[CCP 18.12 patch notes](https://www.eveonline.com/ru/news/view/patch-notes-version-18-12)
+[CCP 20.02 patch notes](https://www.eveonline.com/news/view/patch-notes-version-20-02)
+[EVE University ratting](https://wiki.eveuniversity.org/NullSec_Ratting)
+[EVE University ESS](https://wiki.eveuniversity.org/Encounter_Surveillance_System)
+
+The local EVE.js package identifies itself as version `261130.2`. Eden uses its paid bounty and hull-value pressure
+model, 100 million ISK softening term, and one- and two-percentage-point adjustments. The neutral baseline of 100%
+preserves the original Eden payout in untouched systems.
+
+| EVE.js source | SHA-256 |
+| --- | --- |
+| `server/src/services/dynamic/dynamicBountyPolicy.js` | `ccb1184728bdc99c6ea2dbdd080738f7e7df42097142f84672c92d2da0ca1d34` |
+| `server/src/services/dynamic/dynamicBountyRuntime.js` | `33b8d300bad3c87788c30f7ebf45468aaaf5799ca44624a4256790c70d62835c` |
+
+Static inspection used the original build `3662168` archive with SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+`DynamicResourceSvc.GetDynamicBountySettingForCurrentSystem` calls the zero-argument method at offset 43 and unpacks
+both values. `MapFilterDynamicBounty._ConstructDataBySolarSystemID` and
+`MapViewColorHandler.ColorStarsByDynamicBountyOutput` read the system-to-output dictionary. The map reads the minimum
+and maximum from settings to calculate its color range.
+
+| Decompressed archive entry | SHA-256 |
+| --- | --- |
+| `eve/client/script/ui/shared/dynamicResource/dynamicResourceSvc.pyj` | `e5991fc23de949fe5342456aaf86a3d907b33825831fe7be58eb39b84f20f42d` |
+| `eve/client/script/ui/shared/mapView/filters/mapFilterDynamicBounty.pyj` | `f839f8617a4515531c894030305a62c3a607f598d67a95a52766e70c6a80ac76` |
+| `eve/client/script/ui/shared/mapView/mapViewColorHandler.pyj` | `677c8cd5633a5a27c480ff27df2273ad42d3abe5655a6e476e51afa89b0070e0` |
+
+### Validation
+
+**Automated validation.** `FullyQualifiedName=Eden.Protocol.Tests.Combat.DynamicBountyTests.PaidBountiesProjectNativeOutputAcrossCheckpointAndIdlePeriods`
+passed in 1.16 seconds in the shared focused run (24.87-second build, 21.72-second test invocation). It checks the
+native tuple and map, selection and argument validation, paid NPC bounty pressure without double counting, qualified
+PvP loss pressure, exact period and idle recovery, checkpoint reopen, and zero SQL commands and connection opens on
+warmed reads.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.
+
 ## Native Agency directories — November 10, 2026
 
 The Agency now connects the pinned client's cosmic-signature and ice-field providers to Eden's saved sites.
@@ -249,9 +317,9 @@ respective sources. The client owns category layout, filters, distance ordering 
 | `custom_agency_provider.get_content_data()` | Empty Python list; no custom campaigns or pirate strongholds are advertised. |
 | `map.GetIncursionGlobalReport()` | Empty Python list; no active incursion simulation. |
 | `map.GetSystemsInIncursions()` | Empty native rowset with `locationID`, `sceneType`, `templateNameID`. |
-| `dynamicResourceCacheMgr.GetESSAgencyData()` | Empty dictionary; no ESS banks or dynamic bounty systems are advertised. |
-| `GetDynamicResourceSettings()` | Named dormant display defaults from evejs for the ESS filter bounds and tooltips, which load even without any banks. They do not change Eden's bounty rewards. |
-| `GetDBSMapData()` | Empty dictionary for the accompanying dynamic-bounty map filter. |
+| `dynamicResourceCacheMgr.GetESSAgencyData()` | Empty dictionary for ESS banks, which Eden does not host. |
+| `GetDynamicResourceSettings()` | Native settings for ESS filters and [dynamic bounty output](#dynamic-bounty-payouts-and-map-output). |
+| `GetDBSMapData()` | Catalog system IDs and the [hosted dynamic bounty multiplier](#dynamic-bounty-payouts-and-map-output). |
 
 All requests above require a selected pilot and zero service arguments. Forged positional filters and service
 keywords fail before reading the directory; the router continues to strip its native `machoVersion` transport

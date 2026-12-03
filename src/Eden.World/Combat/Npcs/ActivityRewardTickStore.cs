@@ -150,6 +150,10 @@ internal sealed class ActivityRewardTickStore(WorldDatabase database, TimeProvid
 
     private static NpcBounty PayBounty(WorldAction world, Pilot pilot, int system, SavedActivityBounty bounty, long now)
     {
+        if (world is EconomyTransaction resident)
+        {
+            DynamicBountyStore.RecordPaid(resident, system, bounty.AmountCents, now);
+        }
         var wallet = world.Set<PilotWallet>().Find(pilot.Id) ?? world.Set<PilotWallet>().Add(new() { PilotId = pilot.Id }).Entity;
         wallet.Cents = checked(wallet.Cents + bounty.AmountCents);
         long tax = CorporationWalletStore.TaxBounty(world, pilot, bounty.AmountCents, now);

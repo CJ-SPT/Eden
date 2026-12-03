@@ -6,6 +6,7 @@ ROOT = Path(__file__).resolve().parents[2]
 BOUNDARIES = {
     "src/Eden.Data/Catalog/Entities.cs": "Installed-record storage and typed deserialization models.",
     "src/Eden.World/Catalog/CatalogDbContext.cs": "Catalog context, writable fixtures and generated lookup adapters.",
+    "src/Eden.World/Catalog/CatalogDungeonReads.cs": "Typed dungeon catalog summary and room-object palette projections.",
     "src/Eden.World/Catalog/CatalogFittingReads.cs": "Typed core projections and explicit writable fixture reads.",
     "src/Eden.World/Catalog/CatalogGeographyReads.cs": "Typed geography projections and writable fixture reads.",
     "src/Eden.World/Catalog/CatalogConnectionScope.cs": "Operation-owned read-only catalog connection transport.",

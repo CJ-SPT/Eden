@@ -55,6 +55,7 @@ internal sealed class CatalogRuntimeSources
         "client/schematics",
         "client/schoolmap",
         "client/schools",
+        "client/seasonalcampaignsloginrewards",
         "client/shipcosmeticlicenses",
         "client/skillplans",
         "client/skinlicenses",

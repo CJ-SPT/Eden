@@ -19,7 +19,8 @@ namespace Eden.World.Corporations;
 [Injectable]
 internal sealed partial class CorporationWarStore(WorldDatabase database, TimeProvider clock, InboxChangeSignal inbox)
     : ICorporationWars,
-        ICorporationWarMaintenance
+        ICorporationWarMaintenance,
+        ICorporationWarAdministration
 {
     private long Now => clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
 

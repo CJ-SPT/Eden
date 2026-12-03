@@ -344,6 +344,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Catalog and provenance
 
+- [Dungeon editor catalog reads](protocol/catalog.md#dungeon-editor-catalog-reads)
 - [Completed catalog adoption and access guard, November 7, 2026](protocol/catalog.md#completed-catalog-adoption-and-access-guard-november-7-2026)
 - [Local Blazor catalog and configuration editor, November 7, 2026](protocol/catalog.md#local-blazor-catalog-and-configuration-editor-november-7-2026)
 - [Versioned world configuration, November 7, 2026](protocol/catalog.md#versioned-world-configuration-november-7-2026)
@@ -361,6 +362,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Characters and skills
 
+- [Bonus Skill Point Weekend login campaign](protocol/characters.md#bonus-skill-point-weekend-login-campaign)
 - [Auroral capsule and clone implant](protocol/characters.md#auroral-capsule-and-clone-implant)
 - [Post-creation character appearance](protocol/characters.md#post-creation-character-appearance)
 - [Prepared catalog for appearance saves, December 1, 2026](protocol/characters.md#prepared-catalog-for-appearance-saves-december-1-2026)
@@ -553,6 +555,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Compatibility and route audits
 
+- [Hosted catalog, reward and staff routes](protocol/compatibility.md#hosted-catalog-reward-and-staff-routes)
 - [Native client diagnostics](protocol/compatibility.md#native-client-diagnostics)
 - [Cluster, character and station route ownership](protocol/compatibility.md#cluster-character-and-station-route-ownership)
 - [Additional hosted MachoNet routes](protocol/compatibility.md#additional-hosted-machonet-routes)
@@ -624,6 +627,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Native War Permit status and refresh](protocol/corporations.md#native-war-permit-status-and-refresh)
 - [War report side filters and former ally updates](protocol/corporations.md#war-report-side-filters-and-former-ally-updates)
 - [Defender allies, surrender and War Reports](protocol/corporations.md#defender-allies-surrender-and-war-reports)
+- [War administration and moniker release](protocol/corporations.md#war-administration-and-moniker-release)
 - [Corporation Edit Member identity](protocol/corporations.md#edit-member-private-identity-reply-november-16-2026)
 - [Ordinary corporation member auto-removal](protocol/corporations.md#ordinary-member-auto-removal-november-15-2026)
 - [Corporation blueprint lock/unlock votes](protocol/corporations.md#blueprint-lock-and-unlock-votes-november-15-2026)
@@ -889,6 +893,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - <a id="persistent-ship-dirt-and-native-cleaning"></a>[Persistent ship dirt and native cleaning](protocol/inventory.md#persistent-ship-dirt-and-native-cleaning)
 - [First-party ship SKIN licenses](protocol/inventory.md#first-party-ship-skin-licenses)
 - [First-party ship SKIN application](protocol/inventory.md#first-party-ship-skin-application)
+- [Game master SKIN license controls](protocol/inventory.md#game-master-skin-license-controls)
 - <a id="persistent-cargo-and-hangar-items-november-2-2026"></a>[Persistent cargo and hangar items, November 2, 2026](protocol/inventory.md#persistent-cargo-and-hangar-items-november-2-2026)
 - <a id="partial-stack-capacity-recovery-november-2-2026"></a>[Partial-stack capacity recovery, November 2, 2026](protocol/inventory.md#partial-stack-capacity-recovery-november-2-2026)
 - <a id="venture-ownership-boarding-and-mining-holds"></a>[Venture ownership, boarding and mining holds](protocol/inventory.md#venture-ownership-boarding-and-mining-holds)
@@ -1108,6 +1113,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - <a id="personal-item-exchange-contracts"></a>[Personal item-exchange contracts](protocol/contracts.md#personal-item-exchange-contracts)
 - <a id="personal-courier-contracts"></a>[Personal courier contracts](protocol/contracts.md#personal-courier-contracts)
 - <a id="personal-auction-contracts"></a>[Personal auction contracts](protocol/contracts.md#personal-auction-contracts)
+- [Game master contract expiration](protocol/contracts.md#game-master-contract-expiration)
 - <a id="bulk-fitted-ship-contract-creation"></a>[Bulk fitted-ship contract creation](protocol/contracts.md#bulk-fitted-ship-contract-creation)
 
 ### Planetary industry
@@ -1374,6 +1380,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### The Agency
 
+- [Dynamic bounty payouts and map output](protocol/agency.md#dynamic-bounty-payouts-and-map-output)
 - [Hosted public activities](protocol/agency.md#hosted-public-activities)
 - [Sovereignty ore discovery](protocol/agency.md#sovereignty-ore-discovery)
 - [Bulwark mining reserves](protocol/agency.md#bulwark-mining-reserves)

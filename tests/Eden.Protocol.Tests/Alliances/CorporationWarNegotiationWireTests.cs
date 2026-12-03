@@ -182,7 +182,7 @@ public sealed class CorporationWarNegotiationWireTests
         return (attacker, defender, Assert.IsType<long>(Fields(declared)["warID"]));
     }
 
-    private static long CreateAlly(TestWorld world)
+    internal static long CreateAlly(TestWorld world)
     {
         TestCatalog.AddSchool(new WorldDatabase(world.Path).CatalogPath, 18, 1, 1, 30001392, 60015159, 601);
         var creation = world.Services.GetRequiredService<ICharacterCreation>();

@@ -3,11 +3,37 @@ using Eden.Protocol.Market;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 using Eden.Protocol.Tests.Persistence;
+using Eden.World.Runtime;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Eden.Protocol.Tests.PilotSessions;
 
 public sealed class AuctionServiceTests
 {
+    [Fact]
+    public async Task NativeGmExpiryKeepsAuctionEscrowAvailableForBothClaims()
+    {
+        using AuctionTestData.Fixture f = new(live: true);
+        using CourierServiceTests.Client owner = new(f.Db, f.Clock, 1000001, PilotRole.Player | PilotRole.GameMasterLow);
+        using CourierServiceTests.Client bidder = new(f.Db, f.Clock, 1000002);
+        Assert.Same(PilotCallResult.Unsupported, owner.Call("GM_ExpireContract", [1L]));
+        owner.Refresh();
+        bidder.Refresh();
+        var id = f.Create();
+        Assert.Equal(true, Reply(bidder.Call("PlaceBid", [id, 1_000_000d, false])));
+        Assert.Equal(false, Reply(bidder.Call("GM_ExpireContract", [id])));
+        Assert.True(f.Contracts.Details(AuctionTestData.Issuer, id).Contract.Expires > f.Clock.Now);
+        Assert.Equal(true, Reply(owner.Call("GM_ExpireContract", [id])));
+        Assert.Equal(true, Reply(owner.Call("GM_ExpireContract", [id])));
+        Assert.Equal(f.Clock.Now, f.Contracts.Details(AuctionTestData.Issuer, id).Contract.Expires);
+        Assert.IsType<PilotCallResult.Failure>(bidder.Call("PlaceBid", [id, 1_100_000d, false]));
+        Assert.Equal(AuctionTestData.Funds - 100_000_000, f.Balance(AuctionTestData.Bidder));
+        await f.Db.Services.GetRequiredService<LiveWorld>().FlushAsync();
+        Assert.Equal(true, Reply(bidder.Call("FinishAuction", [id, false])));
+        Assert.Equal(true, Reply(owner.Call("FinishAuction", [id, true])));
+        Assert.Equal(false, Reply(owner.Call("GM_ExpireContract", [id])));
+    }
+
     [Fact]
     public void NativeAuctionCreationAndBuyoutPreserveFractionalIskAndRejectTheOmitted28DayOption()
     {

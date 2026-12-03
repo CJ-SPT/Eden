@@ -138,6 +138,7 @@ internal static partial class ShipLossPersistence
             if (playerAttacker is not null)
             {
                 ShipKillMarkStore.Award(world, catalog, pilot, old, playerAttacker);
+                DynamicBountyStore.RecordLoss(world, catalog, pilot, old, playerAttacker, system, now);
                 MilitiaPlayerKills.Settle(
                     world,
                     catalog,

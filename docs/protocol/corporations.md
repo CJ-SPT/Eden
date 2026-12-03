@@ -942,6 +942,40 @@ evicted war. The local EVE.js 261108.1 comparison used `warStatisticMgrService.j
 regular war update for the aggressor. `WarReportSideFiltersMatchTheClientBeforeAndAfterCheckpoint` verifies both
 report sides, incompatible final blows, direct killmail links, and the same outcomes after reopening a checkpoint.
 
+## War administration and moniker release
+
+The six War Registry administration calls require the selected connection's `ROLE_GML`. The server resolves the
+operator's corporation or alliance from resident membership. `GMSetDeclareTime` and `GMSetWarFinishTime` require that
+organization to be a principal in the war, as in the client menu. The declaration edit applies during warmup and keeps
+the paid billing deadline. A finish edit shortens the current war window. The Force Finish menu sends a date in the
+past, which takes effect at the current server time. Existing billing, eligibility, war ending, and combat checks use
+the same updated dates.
+
+`GMJoinDefender` validates the requested war, its attacker, and the operator's current organization before registering
+that organization as an eligible defending ally. The ally uses the ordinary warmup and contract window. The defender
+or the ally itself can use `GMActivateDefender`, `GMDeactivateDefender`, and `GMExtendAllyContract` on that ally's
+contract. The first two apply at the current server time, and the extension adds the one week passed by the client
+menu. The resident war snapshots, notifications, and checkpoint use the same war and ally rows.
+
+The cached corporation and war monikers send `corpRegistry.UnBind()` and `warRegistry.UnBind()`. Each removes its
+connection's bound object reference. Rebinding creates a fresh reference.
+
+Build **3662168** evidence includes `war_cso.pyj` (SHA-256 prefix `891b103fce19`) for the six calls and war moniker refresh,
+`warEntry.pyj` (`7bd10fa19eaf`) for FILETIMEs and principal controls, `warAllyEntry.pyj` (`d93c7b01404b`) for the ally menu,
+and `base_corporation.pyj` (`f133da5410f0`) for corporation moniker refresh. The Carbon moniker client in
+`moniker.pyj` (`bda452c5bb91`) forwards capitalized `UnBind` through its remote method wrapper. Local EVE.js **261130.2**
+`server/src/services/corporation/warRegistryService.js` served as a comparison for war and ally negotiation.
+[EVE University War Declarations](https://wiki.eveuniversity.org/War_declarations)
+
+### Automated validation
+
+`CorporationWarAdministrationTests.NativeWarAdministrationAppliesOnlyAuthorizedResidentChanges` verifies role checks,
+organization authority, war and ally deadlines, combat eligibility, and checkpoint reopening.
+`CorporationWarAdministrationTests.NativeOrganizationUnbindReleasesOnlyItsConnectionReference` verifies native binding,
+malformed requests, successful unbind, connection isolation, and rebinding. Both exact method filters passed in the
+shared run. The build took 24.87 seconds, and the combined test runner took 21.72 seconds. The route classifier suite
+passed all 21 cases and reports each of the eight pairs as an ordinary handler candidate.
+
 ## Edit member private identity reply, November 16, 2026
 
 The user's screenshot reports **Unsupported local call charMgr.GetPrivateInfo**. Static inspection of

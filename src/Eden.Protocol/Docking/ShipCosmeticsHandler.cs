@@ -30,6 +30,8 @@ internal sealed class ShipCosmeticsHandler(IPilotShipSkinLicenses licenses, IPil
                     or "GiveSkin"
                     or "ActivateSkinLicense"
                     or "ApplySkinToShip"
+                    or "RemoveSkin"
+                    or "GMExpireSkinLicense"
                 )
         )
         {
@@ -59,6 +61,12 @@ internal sealed class ShipCosmeticsHandler(IPilotShipSkinLicenses licenses, IPil
                     (int)skinId
                 ),
                 ("GiveSkin", _) => new PilotCallResult.Failure("GiveSkin requires development permissions and a valid skin ID."),
+                ("RemoveSkin", [long skinId, long licenseeId]) when licenseeId == pilotId && skinId is > 0 and <= int.MaxValue => Remove(
+                    context,
+                    (int)skinId,
+                    expire: false
+                ),
+                ("GMExpireSkinLicense", [long skinId]) when skinId is > 0 and <= int.MaxValue => Remove(context, (int)skinId, expire: true),
                 ("ActivateSkinLicense", [List<object?> items]) => Activate(context, items),
                 ("ApplySkinToShip", [long shipId, null]) when shipId > 0 => Apply(context, shipId, null),
                 ("ApplySkinToShip", [long shipId, long skinId]) when shipId > 0 && skinId is > 0 and <= int.MaxValue => Apply(
@@ -101,6 +109,20 @@ internal sealed class ShipCosmeticsHandler(IPilotShipSkinLicenses licenses, IPil
         }
 
         gateway.Applied(context.AccountId, pilotId, context.Pilot.ShipId, application.State.ShipId);
+        return PilotCallResult.None;
+    }
+
+    private PilotCallResult Remove(PilotCallContext context, int skinId, bool expire)
+    {
+        if ((context.Roles & (long)PilotRole.GameMasterLow) == 0)
+        {
+            return new PilotCallResult.Failure("Managing SKIN licenses this way requires game master permissions.");
+        }
+        long pilotId = context.Pilot.PilotId;
+        foreach (var removal in licenses.Remove(pilotId, skinId, expire))
+        {
+            context.Notifications.Add(new ShipSkinLicenseRemoved(skinId, removal.ShipId, removal.HullTypeId, pilotId));
+        }
         return PilotCallResult.None;
     }
 

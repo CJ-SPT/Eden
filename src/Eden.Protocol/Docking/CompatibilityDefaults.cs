@@ -8,8 +8,3 @@ internal sealed record LocalSystemState(int SystemId) : BlueModel
 {
     public override object ToBlue() => new object?[] { SystemId, null };
 }
-
-internal sealed record DynamicBountyState() : BlueModel
-{
-    public override object ToBlue() => new object?[] { 1d, false };
-}

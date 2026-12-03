@@ -229,7 +229,7 @@ public sealed partial class AgencyTests
             double minimum = Assert.IsType<double>(settings["minOutput"]);
             double maximum = Assert.IsType<double>(settings["maxOutput"]);
             Assert.True(minimum < maximum);
-            Assert.Equal(1d, minimum);
+            Assert.Equal(0.5d, minimum);
             Assert.Equal(2d, maximum);
             Assert.Equal(86400L, settings["timeIntervalSeconds"]);
             Assert.Equal(9900L, settings["autopaymentIntervalSeconds"]);

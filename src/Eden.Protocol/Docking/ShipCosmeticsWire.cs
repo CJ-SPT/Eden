@@ -23,3 +23,9 @@ internal sealed record ShipSkinLicenseActivated(int SkinId, long LicenseeId)
 {
     public override object?[] Arguments => [SkinId, LicenseeId];
 }
+
+internal sealed record ShipSkinLicenseRemoved(int SkinId, long ShipId, int HullTypeId, long LicenseeId)
+    : PilotNotification("OnSkinLicenseRemoved", BroadcastCharacterId: LicenseeId)
+{
+    public override object?[] Arguments => [SkinId, ShipId, HullTypeId];
+}

@@ -25,7 +25,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = 285;
+    internal const int CurrentVersion = 286;
 
     public static void Open(
         WorldDbContext world,
@@ -382,6 +382,8 @@ internal static class WorldMigration
         Eden.World.Chat.ChatModerationSchema.Upgrade(world);
         Eden.World.Chat.PlayerAbuseReportSchema.Upgrade(world);
         Eden.World.Support.PetitionSchema.Upgrade(world);
+        Eden.World.Redemption.SeasonalLoginSchema.Upgrade(world);
+        DynamicBountySchema.Upgrade(world);
         Eden.World.Combat.ShipKillMarksSchema.Upgrade(world);
         Eden.World.Chat.ChatHistorySchema.Upgrade(world);
         Eden.World.Skills.PersonalSkillPlanSchema.Upgrade(world);

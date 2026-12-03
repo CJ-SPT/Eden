@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Bonus Skill Point Weekend login campaign](#bonus-skill-point-weekend-login-campaign)
 - [In-game New Eden Store account offers](#in-game-new-eden-store-account-offers)
 - [Timed Omega and Multiple Character Training](#timed-omega-and-multiple-character-training)
 - [Legacy owner and solar-system lookups](#legacy-owner-and-solar-system-lookups)
@@ -652,6 +653,54 @@ Gameplay references: [EVE University New Eden Store](https://wiki.eveuniversity.
 **Live acceptance.** Not performed; agent client testing is disabled. The screenshot establishes the original rejection only; Personalization rendering and preview behavior remain unverified.
 
 **Optional maintainer checks.** Restart the updated server and reopen Personalization > SKINs. Confirm the owned count is zero and the static catalog/filter controls load without the reported dialog.
+
+## Bonus Skill Point Weekend login campaign
+
+Eden can host a dated replay of seasonal login campaign **2223**. Set `EDEN_BONUS_SKILL_POINT_WEEKEND_START` to a
+`YYYY-MM-DD` date at server startup to open the campaign at 11:00 UTC on that date. It closes three days later at
+11:00 UTC. An unset value keeps the campaign inactive. The 2022 event provides the historical December 2–5 schedule.
+[Historical campaign dates and rewards](https://wiki.eveuniversity.org/Bonus_Skill_Point_Weekend_%282022%29) ·
+[CCP login campaign rules](https://support.eveonline.com/hc/en-us/articles/360007432240-Daily-Login-Campaigns)
+
+Build **3662168** `client/seasonalcampaignsloginrewards` provides three Alpha rewards of **10,000**, **15,000**, and
+**20,000** SP, and three additional Omega rewards of **20,000**, **35,000**, and **50,000** SP. Tokens expire 30 days after
+issuance. The mounted dataset SHA-256 is `04561918e9eecea63c71007ad6a980bb94fe6d2a413a799fa26060b33f4bb70e`.
+The account earns the next slot on a claim after turnover. Upgrading to Omega during the campaign allows a separate claim
+of previously earned Omega rewards, including an Alpha claim on the same day. Timed Omega uses the account's effective
+clone grade at the claim time.
+
+The pinned `loginrewards/client/seasonalLoginCampaignService.pyj` calls `get_active_campaign` at offset **42**,
+`get_claim_history` at **30**, and `claim_reward` at **56**. The campaign tuple includes the campaign ID, exclusive end-day
+ordinal, the `11:00:00` turnover string, and remaining daily claims. History maps Python date ordinals to Alpha **0** or Omega **1**.
+EVE.js **261130.2** `loginCampaignPayloads.js` (`7b7a1e86ab1f`) and `loginCampaignRuntime.js` (`a51aa984ecce`) supplied the
+comparison for the tuple, claim history, and retroactive track behavior. [Pinned call sites](../client-routes/routes.json)
+
+World version **286** adds `WorldSeasonalLoginClaim` for the authenticated account and activation window. A single
+resident transaction records claims and issues matching account redeem tokens. Repeated or concurrent claims issue a reward
+once. The redeem queue notification follows the commit, including before pilot selection. The evergreen daily campaign and
+gameplay challenge seasons use separate catalog and service contracts and remain open.
+[Persistent account redemption](#persistent-account-redemption)
+
+Project Discovery remains open. The pinned client expects external task images, classifications and scoring, and the
+mounted catalog has no sample corpus or labeled solutions. The EVE.js comparison uses an authored local corpus, which is
+separate from CCP's scientific project data. Eden continues to accept existing Analysis Kredits through its loyalty system.
+[Analysis Kredits](loyalty-market.md#analysis-kredits-and-paragon-emblems)
+
+**Automated validation.** The solution built in 31.55 seconds with zero warnings or errors. The exact
+`NativeBonusWeekendIssuesUniqueAlphaAndRetroactiveOmegaRewardsAcrossCheckpoint` case passed in 26.53 seconds. It covered
+schema upgrade from 285, claim timing, Alpha and same-day Omega rewards, duplicate and concurrent requests, private
+history, SP redemption, and restart. A read-only check verified the six reward entries and expiries in the installed
+build 3662168 catalog. The catalog access policy, nine catalog setup tests, changed-file formatting and anchor checks passed.
+
+The expanded redemption filter passed 42 of 43 cases in 26.25 seconds. The `ShipSkin` case in
+`SpecialActivationRewardsCannotBeIssuedAsOrdinaryInventory` also failed on the preceding milestone's binaries in 2.49
+seconds. The current redemption rule admits physical ship SKIN items. The focused seasonal, redemption, compatibility
+wire, and server registration selection passed all 34 cases in 25.05 seconds with that existing theory excluded.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** On a test world, schedule the replay and claim before selecting a pilot. Check the Redeem
+Items queue and repeat the claim after the next 11:00 UTC turnover.
 
 ## In-game New Eden Store account offers
 

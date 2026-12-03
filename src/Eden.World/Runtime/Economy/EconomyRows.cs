@@ -1067,6 +1067,7 @@ internal sealed partial class ResidentEconomy
         RegisterLoyaltyStoreEntitlements();
         RegisterAppliedShipSkins();
         RegisterRedemption();
+        RegisterSeasonalLoginClaims();
         RegisterSavedFittings();
         RegisterCharacterSettings();
         RegisterModState();
@@ -1228,6 +1229,7 @@ internal sealed partial class ResidentEconomy
         );
         RegisterCombatReports();
         RegisterShipKillMarks();
+        RegisterDynamicBounties();
         Register(
             new EconomyTable<Ship, EconomyShip>(
                 "WorldShip",

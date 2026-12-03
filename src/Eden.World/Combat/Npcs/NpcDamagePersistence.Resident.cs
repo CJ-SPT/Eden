@@ -286,6 +286,10 @@ internal static partial class NpcDamagePersistence
             decimal multiplier =
                 world.Settings.Rewards.BountyMultiplier
                 * IncursionSystemEffectStore.Bounties(LiveWorld.Find(world.WorldPath), npc.SystemId, now);
+            if (originalCents > 0 && multiplier > 0)
+            {
+                multiplier *= DynamicBountyStore.BeginAward(world, catalog, npc.SystemId, now);
+            }
             long cents = WorldTuningRules.Reward(originalCents, multiplier);
             long skillPoints = NpcSkillPointRewards.FromBounty(
                 cents,

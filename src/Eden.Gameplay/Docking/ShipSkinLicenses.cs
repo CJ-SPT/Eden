@@ -6,12 +6,15 @@ public sealed record ShipSkinLicense(int SkinId, long? Expires, bool IsSingleUse
 
 public sealed record ShipSkinActivation(ShipSkinLicense License, InventoryChange ItemChange);
 
+public sealed record ShipSkinRemoval(long ShipId, int HullTypeId);
+
 public interface IPilotShipSkinLicenses
 {
     IReadOnlyList<ShipSkinLicense> List(long pilotId, int? hullTypeId = null);
     ShipSkinLicense? Read(long pilotId, int skinId);
     IReadOnlyList<ShipSkinActivation> Activate(long pilotId, IReadOnlyList<long> itemIds);
     bool GivePermanent(long pilotId, int skinId);
+    IReadOnlyList<ShipSkinRemoval> Remove(long pilotId, int skinId, bool expire);
 }
 
 public static class ShipSkinLicenseRules

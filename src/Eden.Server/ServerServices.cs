@@ -1,6 +1,7 @@
 using System.Reflection;
 using Eden.Gameplay.Agents;
 using Eden.Gameplay.Combat;
+using Eden.Gameplay.Redemption;
 using Eden.Infrastructure.Diagnostics;
 using Eden.Infrastructure.Operations;
 using Eden.Infrastructure.Registration;
@@ -43,7 +44,8 @@ internal static class ServerServices
         bool combatObjects = true,
         bool residentReads = true,
         bool simulationObjects = true,
-        bool loadConfiguration = true
+        bool loadConfiguration = true,
+        SeasonalLoginSchedule? seasonalLogin = null
     )
     {
         if (loadConfiguration)
@@ -53,6 +55,9 @@ internal static class ServerServices
         }
         IServiceCollection services = new ServiceCollection();
         services.AddSingleton(database);
+        services.AddSingleton(
+            seasonalLogin ?? SeasonalLoginSchedule.Read(Environment.GetEnvironmentVariable("EDEN_BONUS_SKILL_POINT_WEEKEND_START"))
+        );
         services.AddSingleton(_ => CatalogProvider.Open(database.CatalogPath));
         services.AddSingleton(
             new SessionDiagnostics(ServerLog.Console.Information, ServerLog.Console.Warning, ServerLog.Console.Trace)

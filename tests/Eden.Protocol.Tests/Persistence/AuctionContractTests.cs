@@ -47,9 +47,9 @@ internal static class AuctionTestData
         internal IPilotContracts Contracts { get; }
         internal long Item { get; }
 
-        internal Fixture()
+        internal Fixture(bool live = false)
         {
-            Db = new(clock: Clock);
+            Db = new(clock: Clock, liveWorld: live);
             ContractTests.Fund(Db, Issuer, Funds);
             ContractTests.Fund(Db, Bidder, Funds);
             Item = ContractAssetTestData.Stack(Db, 7);

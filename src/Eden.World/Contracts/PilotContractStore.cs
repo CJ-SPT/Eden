@@ -34,6 +34,25 @@ internal sealed partial class PilotContractStore(WorldDatabase database, TimePro
     public long Revision => database.ContractRevision;
     private long Now => clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
 
+    public bool ExpireOutstanding(long contractId)
+    {
+        var economy =
+            LiveWorld.Find(database.Path)?.Economy ?? throw new InvalidDataException("Contract expiration requires a resident world.");
+        using var world = economy.Begin(TransactionParticipants.None);
+        if (world.Set<SavedContract>().Find(contractId) is not { Status: ContractStatus.Outstanding } contract)
+        {
+            return false;
+        }
+        long now = Now;
+        if (contract.Expires > now)
+        {
+            contract.Expires = now;
+            world.AfterCommit(database.NotifyContractsChanged);
+            world.Commit();
+        }
+        return true;
+    }
+
     private T Read<T>(Func<WorldAction, CatalogDbContext, T> read)
     {
         using CatalogDbContext catalog = new(database.CatalogPath);

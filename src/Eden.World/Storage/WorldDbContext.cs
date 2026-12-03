@@ -177,6 +177,7 @@ public sealed partial class WorldDbContext(string path) : DbContext
         Eden.World.Capsuleers.CapsuleerCommunityStore.Configure(model);
         Eden.World.Capsuleers.CapsuleerPopulationStore.Configure(model);
         Eden.World.Capsuleers.RegionalConflictSchema.Configure(model);
+        Eden.World.Combat.Npcs.DynamicBountySchema.Configure(model);
         ShipHeatSchema.Configure(model);
         NaniteRepairSchema.Configure(model);
         WorldConfigurationSchema.Configure(model);
@@ -243,6 +244,7 @@ public sealed partial class WorldDbContext(string path) : DbContext
         Eden.World.Chat.ChatModerationSchema.Configure(model);
         Eden.World.Chat.PlayerAbuseReportSchema.Configure(model);
         Eden.World.Support.PetitionSchema.Configure(model);
+        Eden.World.Redemption.SeasonalLoginSchema.Configure(model);
         Eden.World.Chat.ChatHistorySchema.Configure(model);
         PersonalSkillPlanSchema.Configure(model);
         ExpertSystemSchema.Configure(model);

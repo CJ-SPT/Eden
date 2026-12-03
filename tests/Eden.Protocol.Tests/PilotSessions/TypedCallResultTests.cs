@@ -3,6 +3,7 @@ using Eden.Protocol.Combat;
 using Eden.Protocol.Docking;
 using Eden.Protocol.Flight;
 using Eden.Protocol.PilotSessions;
+using Eden.Protocol.Redemption;
 using Eden.Protocol.Serialization;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -189,7 +190,7 @@ public sealed class TypedCallResultTests
             ),
             (new SeasonalCampaignState(), new object?[] { null, null, null, 0 }),
             (new LocalSystemState(30000142), new object?[] { 30000142, null }),
-            (new DynamicBountyState(), new object?[] { 1d, false }),
+            (new Eden.Protocol.Exploration.DynamicBountyReply(new(1m, false)), new object?[] { 1d, false }),
             (new JumpTimerState(), new object?[] { null, null, null }),
             (
                 new Eden.Protocol.Fighters.FighterDeckReply(new([], [])),

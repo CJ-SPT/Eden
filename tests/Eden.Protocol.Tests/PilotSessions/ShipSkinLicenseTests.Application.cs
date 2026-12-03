@@ -1,4 +1,5 @@
 using Eden.Data.World.Inventory;
+using Eden.Gameplay.Docking;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Protocol.Gateway;
@@ -17,6 +18,72 @@ namespace Eden.Protocol.Tests.PilotSessions;
 
 public sealed partial class ShipSkinLicenseTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task NativeGmRevocationClearsOwnedApplicationsAndCommitsBeforeNotifying(bool expire)
+    {
+        TestClock clock = new(new DateTimeOffset(2026, 11, 23, 0, 0, 0, TimeSpan.Zero));
+        using TestWorld world = new(clock: clock, liveWorld: true);
+        WorldDatabase database = new(world.Path);
+        LoadSkins(database.CatalogPath);
+        var live = world.Services.GetRequiredService<LiveWorld>();
+        var owner = world.Store.FindPilot(OwnerAccount)!;
+        var other = world.Store.FindPilot(OtherAccount)!;
+        var licenses = world.Services.GetRequiredService<IPilotShipSkinLicenses>();
+        var skins = world.Services.GetRequiredService<IPilotShipSkins>();
+
+        long ship;
+        using (var setup = live.Economy.Begin(new(pilots: [owner.PilotId])))
+        {
+            ship = setup.NextItemId();
+            setup.Add(
+                new Ship
+                {
+                    Id = ship,
+                    OwnerId = owner.PilotId,
+                    StationId = owner.StationId,
+                    TypeId = Merlin,
+                    Name = "Merlin",
+                }
+            );
+            setup.Commit();
+        }
+        Assert.True(licenses.GivePermanent(owner.PilotId, MerlinSkin));
+        Assert.True(licenses.GivePermanent(other.PilotId, MerlinSkin));
+        Assert.True(skins.Apply(owner.PilotId, ship, MerlinSkin).Changed);
+
+        string method = expire ? "GMExpireSkinLicense" : "RemoveSkin";
+        object?[] args = expire ? [(long)MerlinSkin] : [(long)MerlinSkin, owner.PilotId];
+        using (Client player = new(world.Services, OwnerAccount, PilotRole.Player))
+        {
+            Assert.IsType<PilotCallResult.Failure>(player.Call(method, args));
+            Assert.Empty(player.Notifications());
+            Assert.NotNull(player.Detail(owner.PilotId, MerlinSkin));
+        }
+        using (Client gm = new(world.Services, OwnerAccount, PilotRole.Player | PilotRole.GameMasterLow))
+        {
+            Assert.IsType<PilotCallResult.Failure>(gm.Call("RemoveSkin", [(long)MerlinSkin, other.PilotId]));
+            Assert.Same(PilotCallResult.None, gm.Call(method, args));
+            Assert.Null(gm.Detail(owner.PilotId, MerlinSkin));
+            Assert.Null(skins.ReadOwned(owner.PilotId, ship)!.SkinId);
+            Assert.NotNull(gm.Detail(other.PilotId, MerlinSkin));
+            var notice = Assert.IsType<Eden.Protocol.Docking.ShipSkinLicenseRemoved>(Assert.Single(gm.Notifications()));
+            Assert.Equal("OnSkinLicenseRemoved", notice.Name);
+            Assert.Equal(new object?[] { MerlinSkin, ship, Merlin }, notice.Arguments);
+            Assert.Equal(owner.PilotId, notice.BroadcastCharacterId);
+            Assert.Same(PilotCallResult.None, gm.Call(method, args));
+            Assert.Single(gm.Notifications());
+        }
+
+        await live.FlushAsync();
+        world.Services.Dispose();
+        WorldInitialization.Initialize(database, clock);
+        using var reopened = ServerServices.Build(database, clock, liveWorld: true);
+        Assert.Null(reopened.GetRequiredService<IPilotShipSkinLicenses>().Read(owner.PilotId, MerlinSkin));
+        Assert.Null(reopened.GetRequiredService<IPilotShipSkins>().ReadOwned(owner.PilotId, ship)!.SkinId);
+    }
+
     [Fact]
     public async Task NativeApplicationAndGatewayReflectOwnershipVisibilityAndExpiryAcrossCheckpoint()
     {

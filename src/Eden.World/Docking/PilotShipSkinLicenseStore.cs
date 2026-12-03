@@ -83,6 +83,41 @@ internal sealed class PilotShipSkinLicenseStore(WorldDatabase database, TimeProv
         return true;
     }
 
+    public IReadOnlyList<ShipSkinRemoval> Remove(long pilotId, int skinId, bool expire)
+    {
+        using var world = Resident.Economy.Begin(new(pilots: [pilotId]));
+        var license = world.Set<SavedShipSkinLicense>().Find(pilotId, skinId);
+        if (license is null)
+        {
+            return [];
+        }
+
+        long now = Now;
+        if (expire)
+        {
+            if (ShipSkinLicenseRules.IsActive(license.Expires, now))
+            {
+                license.Expires = now;
+            }
+        }
+        else
+        {
+            world.Remove(license);
+        }
+
+        List<ShipSkinRemoval> removals = [];
+        foreach (var applied in world.Filter<SavedAppliedShipSkin>(row => row.PilotId == pilotId && row.SkinId == skinId).ToArray())
+        {
+            world.Remove(applied);
+            if (world.Ships.Find(applied.ShipId) is { } ship && ship.OwnerId == pilotId)
+            {
+                removals.Add(new(ship.Id, ship.TypeId));
+            }
+        }
+        world.Commit();
+        return removals;
+    }
+
     public IReadOnlyList<ShipSkinActivation> Activate(long pilotId, IReadOnlyList<long> itemIds)
     {
         if (itemIds.Count == 0)
