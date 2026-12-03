@@ -1051,6 +1051,7 @@ internal sealed partial class ResidentEconomy
         RegisterAssetSafety();
         RegisterStructureLoot();
         RegisterPilotActivity();
+        RegisterStarterShipcasterUse();
         RegisterCommandBursts();
         RegisterInterdiction();
         RegisterAreaWeapons();

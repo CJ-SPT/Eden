@@ -554,6 +554,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 ### Compatibility and route audits
 
 - [Cluster, character and station route ownership](protocol/compatibility.md#cluster-character-and-station-route-ownership)
+- [Additional hosted MachoNet routes](protocol/compatibility.md#additional-hosted-machonet-routes)
 - [Legacy directory, sovereignty and account reads](protocol/compatibility.md#legacy-directory-sovereignty-and-account-reads)
 - [Fleet, facility and QA state reads](protocol/compatibility.md#fleet-facility-and-qa-state-reads)
 - [Routes backed by existing Eden operations](protocol/compatibility.md#routes-backed-by-existing-eden-operations)
@@ -644,6 +645,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Update corporation with CEO skills](protocol/corporations.md#update-corporation-with-ceo-skills)
 - [Current recruitment filters and inbox notices](protocol/corporations.md#current-recruitment-filters-and-inbox-notices)
 - [Corporation contacts and standings, November 11, 2026](protocol/corporations.md#corporation-contacts-and-standings--november-11-2026)
+- [NPC standings and member contributions](protocol/corporations.md#npc-standings-and-member-contributions)
 - <a id="corporation-share-holdings-and-native-wallet-panels"></a>[Corporation share holdings and native wallet panels](protocol/corporations.md#corporation-share-holdings-and-native-wallet-panels)
 - <a id="corporation-bills-and-market-transactions-panel-calls"></a>[Corporation Bills and Market Transactions panel calls](protocol/corporations.md#corporation-bills-and-market-transactions-panel-calls)
 - <a id="corporation-isk-header-permission-correction"></a>[Corporation ISK header permission correction](protocol/corporations.md#corporation-isk-header-permission-correction)
@@ -899,6 +901,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Resting corporation market orders](protocol/corporation-market.md#resting-corporation-orders)
 - [Upwell order books and profile fees](protocol/upwell-markets.md#orders-and-access)
 - [Loyalty store offer coverage](protocol/loyalty-market.md)
+- [Fixed cosmetic crate previews and delivery](protocol/loyalty-market.md#fixed-cosmetic-crate-previews-and-delivery)
 - [HyperNet Relay](protocol/hypernet.md#native-offer-and-ticket-workflows)
 - [Market Order History status and dates](protocol/industry.md#market-order-history-status-and-dates)
 - [Station and System market ask tuples](protocol/industry.md#station-and-system-market-ask-tuples)
@@ -999,6 +1002,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 - [Native travel filament deployment and fleet jump](protocol/travel-filaments.md#native-deployment-and-fleet-jump)
 - [Current vacant hull positions for movement and cloaking](protocol/navigation.md#current-vacant-hull-positions-for-movement-and-cloaking)
+- [Exordium rookie shipcaster travel](protocol/navigation.md#exordium-rookie-shipcaster-travel)
 - [Vacant hull collisions](protocol/navigation.md#vacant-hull-collisions)
 - [Shared bookmark move notifications](protocol/navigation.md#shared-bookmark-move-notifications)
 - [Positional flight controls](protocol/navigation.md#positional-flight-controls)

@@ -1,9 +1,20 @@
 using System.Collections.Immutable;
 using Eden.Data.Catalog;
 using Eden.Gameplay.Flight;
+using Eden.Gameplay.Inventory;
 using Microsoft.EntityFrameworkCore;
 
 namespace Eden.World.Catalog;
+
+internal sealed record CatalogCelestialSearchRow(
+    int Id,
+    int TypeId,
+    int SystemId,
+    int? CelestialIndex,
+    int? OrbitIndex,
+    int? NameId,
+    string? LocalizedName
+);
 
 public sealed partial class CatalogDbContext
 {
@@ -144,6 +155,23 @@ public sealed partial class CatalogDbContext
                 .Where(body => body.GroupId == PlanetCelestialGroup && body.Radius > 0)
                 .OrderBy(body => body.Id)
             : ReadPlanetBodies(systems);
+
+    internal IEnumerable<CatalogCelestialSearchRow> CelestialSearchRows(int groupId) =>
+        Database
+            .SqlQuery<CatalogCelestialSearchRow>(
+                $"""
+                SELECT body.Id, body.TypeId, body.SolarSystemId AS SystemId,
+                    source.Data->>'$.celestialIndex' AS CelestialIndex, source.Data->>'$.orbitIndex' AS OrbitIndex,
+                    source.Data->>'$.celestialNameID' AS NameId, names.Data->>'$.text' AS LocalizedName
+                FROM Celestial body
+                JOIN ItemGroup inventoryGroup ON inventoryGroup.Id = body.GroupId
+                JOIN SourceRecord source ON source.Dataset = 'map/celestials' AND source.Key = CAST(body.Id AS TEXT)
+                LEFT JOIN SourceRecord names ON names.Dataset = 'client/localization_fsd_en-us'
+                    AND names.Key = CAST(source.Data->>'$.celestialNameID' AS TEXT)
+                WHERE body.GroupId = {groupId} AND inventoryGroup.CategoryId = {(int)InventoryCategory.Celestial}
+                """
+            )
+            .AsEnumerable();
 
     private IEnumerable<CatalogCelestialDefinition> ReadPlanetBodies(int[] systems) =>
         CatalogProvider

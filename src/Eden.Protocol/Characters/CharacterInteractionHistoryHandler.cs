@@ -58,16 +58,14 @@ internal sealed class CharacterInteractionHistoryHandler(IPilotInteractionHistor
                 destination == context.Pilot.PilotId ? history.Transactions(destination, source) : []
             );
         }
-        if (service == "standingMgr" && method is "GetCharStandings" or "GetCorpStandings")
+        if ((service, method) == ("standingMgr", "GetCharStandings"))
         {
             if (args.Length != 0 || keywords is { Count: > 0 })
             {
                 return new PilotCallResult.Failure("Invalid standings request.");
             }
-            return new CharacterStandingsReply(
-                context.Pilot.PilotId,
-                method == "GetCharStandings" ? history.Standings(context.Pilot.PilotId) : []
-            );
+            long pilot = context.Pilot.PilotId;
+            return new NpcStandingsReply(pilot, history.Standings(pilot));
         }
         if ((service, method) == ("standingMgr", "GetNPCNPCStandings"))
         {

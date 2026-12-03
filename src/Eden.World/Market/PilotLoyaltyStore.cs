@@ -180,7 +180,7 @@ internal sealed class PilotLoyaltyStore(WorldDatabase database, TimeProvider clo
                     InventoryCategory.Personalization => corporationId == CurrencyRewardRules.ParagonCorporation
                         && offer.Quantity == 1
                         && catalog.Definitions.GlobalDefinition(Emblems).ContainsKey(type.Id),
-                    InventoryCategory.SpecialEditionAssets => LoyaltyBlueprintCrateRules.IsScanningCrate(type.Id),
+                    InventoryCategory.SpecialEditionAssets => CrateRules.IsScanningCrate(type.Id),
                     var category => RedemptionRules.Deliverable(category)
                         || Eden.Gameplay.FactionWarfare.MilitiaObjectiveRules.IsDeployable(type.Id),
                 }

@@ -30,12 +30,23 @@ public sealed record SearchEntry(SearchCategory Category, long Id, string Name, 
 
 public sealed record SearchGroup(SearchCategory Category, IReadOnlyList<long> Ids);
 
+public sealed record KnownLocationSearchResult(
+    int Id,
+    string Name,
+    int TypeId,
+    int GroupId,
+    int SystemId,
+    int ConstellationId,
+    int RegionId
+);
+
 public interface IUniversalSearch
 {
     IReadOnlyList<SearchGroup> Search(SearchRequest request);
     IReadOnlyList<SearchEntry> SearchEntries(SearchRequest request);
     IReadOnlyList<SearchEntry> Owners(IReadOnlyList<long> ids);
     IReadOnlyList<SearchEntry> PlayerOrganizations(CharacterSearchQuery query);
+    IReadOnlyList<KnownLocationSearchResult> KnownLocations(int groupId, CharacterSearchQuery query);
 }
 
 public static class UniversalSearchRules

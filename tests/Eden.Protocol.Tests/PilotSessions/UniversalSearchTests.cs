@@ -76,6 +76,90 @@ public sealed class UniversalSearchTests
         }
     }
 
+    [Fact]
+    public void NativeKnownLocationsSearchUsesPinnedCelestialNamesGroupsAndBounds()
+    {
+        using TestWorld db = new(liveWorld: true);
+        string path = db.Services.GetRequiredService<WorldDatabase>().CatalogPath;
+        using (CatalogDbContext catalog = new(path, writable: true))
+        {
+            catalog.Database.ExecuteSqlRaw(
+                """
+                INSERT INTO ItemGroup(Id,Name,CategoryId) VALUES (6,'Sun',2),(7,'Planet',2),(9,'Asteroid Belt',2);
+                INSERT INTO ItemType(Id,Name,GroupId) VALUES (3796,'Sun',6),(2016,'Planet',7),(15,'Asteroid Belt',9);
+                INSERT INTO Celestial(Id,SolarSystemId,TypeId,GroupId,X,Y,Z) VALUES
+                    (40009076,30000142,3796,6,0,0,0),
+                    (40009082,30000142,2016,7,1,2,3),
+                    (40009092,30000142,15,9,3,2,1);
+                INSERT INTO SourceRecord(Dataset,Key,Data) VALUES
+                    ('map/celestials','40009076','{{}}'),
+                    ('map/celestials','40009082','{{"celestialIndex":4,"celestialNameID":900010}}'),
+                    ('map/celestials','40009087','{{"celestialIndex":4,"orbitIndex":4}}'),
+                    ('map/celestials','40009092','{{"celestialIndex":4,"orbitIndex":2}}'),
+                    ('client/asteroidcountbytypeidbeltid','40009092','{{}}'),
+                    ('map/celestials','50001249','{{"celestialNameID":30000144}}'),
+                    ('client/localization_fsd_en-us','900010','{{"text":"Éden Prime"}}');
+                WITH RECURSIVE ids(n) AS (VALUES(0) UNION ALL SELECT n+1 FROM ids WHERE n<504)
+                INSERT INTO Celestial(Id,SolarSystemId,TypeId,GroupId,X,Y,Z)
+                    SELECT 41000000+n,30000142,52673,8,0,0,0 FROM ids;
+                WITH RECURSIVE ids(n) AS (VALUES(0) UNION ALL SELECT n+1 FROM ids WHERE n<504)
+                INSERT INTO SourceRecord(Dataset,Key,Data)
+                    SELECT 'map/celestials',CAST(41000000+n AS TEXT),json_object('celestialNameID',910000+n) FROM ids
+                    UNION ALL
+                    SELECT 'client/localization_fsd_en-us',CAST(910000+n AS TEXT),json_object('text',printf('Public Moon %03d',n)) FROM ids;
+                """
+            );
+        }
+
+        using CourierServiceTests.Client client = new(db, CalendarTestData.Clock(), 1000001);
+        Assert.Same(PilotCallResult.Unsupported, Call(8L, "Jita"));
+        client.Refresh();
+        var moon = Row(8, "Moon JITA iv 4");
+        Assert.Equal(40009087L, moon["itemID"]);
+        Assert.Equal("Jita IV - Moon 4", moon["itemName"]);
+        Assert.Equal(52673L, moon["typeID"]);
+        Assert.Equal(8L, moon["groupID"]);
+        Assert.Equal(30000142L, moon["solarSystemID"]);
+        Assert.Equal(20000020L, moon["constellationID"]);
+        Assert.Equal(10000002L, moon["regionID"]);
+        Assert.Equal("Jita - Star", Row(6, "Jita Star")["itemName"]);
+        Assert.Equal("Éden Prime", Row(7, "éden pri")["itemName"]);
+        Assert.Equal("Jita IV - Asteroid Belt 2", Row(9, "jita belt")["itemName"]);
+        Assert.Equal(50001249L, Row(10, "Perimeter")["itemID"]);
+        Assert.Empty(Rows(7, "Jita"));
+        Assert.Empty(Rows(12, "Jita"));
+        Assert.IsType<PilotCallResult.Failure>(Call(long.MaxValue, "Jita"));
+        Assert.IsType<PilotCallResult.Failure>(Call(8L, " "));
+        Assert.IsType<PilotCallResult.Failure>(Call(8L, "Jita", 0L));
+        Assert.IsType<PilotCallResult.Failure>(
+            client.Call("LookupKnownLocationsByGroup", [8L, "Jita"], "lookupSvc", new() { ["exact"] = 0L })
+        );
+
+        var bounded = Rows(8, "Public Moon");
+        Assert.Equal(CharacterSearchRules.MaximumResults, bounded.Count);
+        Assert.Equal(41000000L, Fields(bounded[0])["itemID"]);
+        Assert.Equal(41000499L, Fields(bounded[^1])["itemID"]);
+        using (CatalogDbContext catalog = new(path, writable: true))
+        {
+            catalog.Database.ExecuteSqlRaw(
+                "UPDATE SourceRecord SET Data=json_object('text','New Celestial Name') "
+                    + "WHERE Dataset='client/localization_fsd_en-us' AND Key='900010'"
+            );
+        }
+        Assert.Empty(Rows(7, "Éden"));
+        Assert.Equal(40009082L, Row(7, "New Celestial")["itemID"]);
+
+        PilotCallResult Call(params object?[] args) => client.Call("LookupKnownLocationsByGroup", args, "lookupSvc");
+        List<object?> Rows(long group, string query) => Assert.IsType<List<object?>>(Reply(Call(group, new BlueUnicode(query))));
+        Dictionary<string, object?> Row(long group, string query) => Fields(Assert.Single(Rows(group, query)));
+        static Dictionary<string, object?> Fields(object? value)
+        {
+            var row = Assert.IsType<BlueInstance>(value);
+            Assert.Equal("utillib.KeyVal", row.Name);
+            return BlueRead.Fields(row.State);
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

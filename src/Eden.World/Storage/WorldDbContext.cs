@@ -434,6 +434,8 @@ public sealed partial class WorldDbContext(string path) : DbContext
             )
             .HasKey(s => new { s.PilotId, s.Key });
         model.Entity<SavedCharacterSetting>().HasOne<Pilot>().WithMany().HasForeignKey(s => s.PilotId);
+        model.Entity<Eden.Data.World.Flight.SavedStarterShipcasterUse>().ToTable("WorldStarterShipcasterUse").HasKey(row => row.PilotId);
+        model.Entity<Eden.Data.World.Flight.SavedStarterShipcasterUse>().HasOne<Pilot>().WithMany().HasForeignKey(row => row.PilotId);
         model.Entity<Eden.Data.World.Modding.SavedWorldModState>().ToTable("WorldModState").HasKey(s => s.Id);
         model.Entity<SavedCharacterSheet>().ToTable("WorldCharacterSheet").HasKey(s => s.PilotId);
         model.Entity<SavedCharacterSheet>().HasOne<Pilot>().WithMany().HasForeignKey(s => s.PilotId);

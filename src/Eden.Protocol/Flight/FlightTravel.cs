@@ -1,7 +1,6 @@
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Exploration;
-using Eden.Gameplay.FactionWarfare;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Structures;
@@ -16,10 +15,8 @@ internal sealed record GateDestination(
     IReadOnlyList<StaticSpaceObject> Objects,
     IWormholeTravel? Wormhole = null,
     IPilotJumpBridges? Bridge = null,
-    ShipcasterHandoff? Shipcaster = null
+    Func<long, long, DockedPilot>? Shipcaster = null
 );
-
-internal sealed record ShipcasterHandoff(IWarzoneShipcasters Travel, ShipcasterTransit Transit);
 
 internal sealed record GateTransit(GateDestination Destination, int TransferStamp, long? DepartureSentAt = null);
 

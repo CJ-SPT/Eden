@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Exordium rookie shipcaster travel](#exordium-rookie-shipcaster-travel)
 - [Current vacant hull positions for movement and cloaking](#current-vacant-hull-positions-for-movement-and-cloaking)
 - [Vacant hull collisions](#vacant-hull-collisions)
 - [Triglavian and EDENCOM victory systems](#triglavian-and-edencom-victory-systems)
@@ -71,6 +72,32 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Stargate travel, November 2, 2026](#stargate-travel-november-2-2026)
 - [Native player Orbit and moving navigation targets](#native-player-orbit-and-moving-navigation-targets)
 - [Shared ship motion and collision correction](#shared-ship-motion-and-collision-correction)
+
+## Exordium rookie shipcaster travel
+
+The launcher service exposes `starterShipcasterTravelMgr.CanCharacterJump()` and
+`CmdJumpThroughStarterShipcaster(launcherID)`. Build 3662168 `shipcasterSvc.pyj` uses an empty eligibility request and
+sends the launcher ID through the native `jump` session-change path. Eden derives the destination from the server's
+catalog route and checks active ship custody, the source system, the 5,000 m surface range and travel restrictions.
+
+| Launcher | Source | Destination | Catalog station |
+| --- | --- | --- | ---: |
+| Imperial Rookie Shipcaster (93968) | Ichorah (30100084) | Mehatoor (30002974) | 60015185 |
+| State Rookie Shipcaster (93980) | Tatrys (30100070) | Onnamon (30045324) | 60015184 |
+| Federation Rookie Shipcaster (93984) | Mondaekus (30100063) | Intaki (30003788) | 60015180 |
+| Republic Rookie Shipcaster (94018) | Dettisolin (30100077) | Amo (30002055) | 60015186 |
+
+Source systems come from CCP's expansion notes. The pinned `client/spacecomponentsbytype` rows supply `destinationID`
+and `landingPadID`. Eden places each launcher near a catalog body in its source system and uses the destination
+station's exterior for arrival. A pilot with an unused departure may use any of the four launchers.
+The available references describe the retail onboarding requirement without exposing its server-side eligibility rule.
+EVE.js 261130.2 `starterShipcasterTravelMgrService.js` (SHA-256 prefix `faf0330229f6`) confirms the two dispatch shapes.
+[CCP expansion notes](https://www.eveonline.com/news/view/cradle-of-war-expansion-notes) ·
+[EVE University Exordium](https://wiki.eveuniversity.org/Exordium) · [Pinned MachoNet routes](../client-routes/README.md)
+
+World version **284** adds the one-use pilot record. Navigation publishes the existing Shipcaster departure effect.
+The resident transfer commits the used marker with the ship's new position, gate cloak, probe recovery and jump
+statistics. Failed approaches and aborted departures consume no use. Checkpoints retain both the transfer and the marker.
 
 ## Current vacant hull positions for movement and cloaking
 

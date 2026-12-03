@@ -188,6 +188,7 @@ public sealed class LoyaltyStoreEntitlementTests
             long crateId = Assert
                 .Single(client.Context.Notifications.OfType<ItemChanged>(), change => change.Item.TypeId == NavyCrateType)
                 .Item.Id;
+            Assert.IsType<PilotCallResult.Failure>(client.CallService("crateService", "PeekInsideFixedCrate", [crateId]));
             object?[] location = Assert.IsType<object?[]>(Reply(client.CallService("crateService", "GetCrateLocation", [crateId])));
             Assert.Equal([(long)pilot.StationId, (long)InventoryFlag.Hangar], location);
             var loot = Assert.IsType<object?[]>(
@@ -213,6 +214,80 @@ public sealed class LoyaltyStoreEntitlementTests
         var copies = hangar.Where(item => item.TypeId == NavyPinpointingBlueprint).ToArray();
         Assert.Equal(3, copies.Select(item => item.Id).Distinct().Count());
         Assert.All(copies, item => Assert.True(item.Singleton && item.BlueprintRuns == 1));
+    }
+
+    [Fact]
+    public async Task FixedCratePreviewUsesPinnedContentsAndMatchesDeliveryAfterCheckpoint()
+    {
+        const int crateType = 50036;
+        const int mensType = 50051;
+        const int womensType = 50052;
+        using TestWorld db = new(liveWorld: true);
+        WorldDatabase database = new(db.Path);
+        var pilot = db.Store.FindPilot(Account)!;
+        var other = db.Store.FindPilot(Account + 1)!;
+        using (CatalogDbContext catalog = new(database.CatalogPath, writable: true))
+        {
+            catalog.Database.ExecuteSqlRaw(
+                """
+                INSERT OR IGNORE INTO ItemCategory VALUES (63,'Special Edition Assets'),(30,'Apparel');
+                INSERT OR IGNORE INTO ItemGroup VALUES (1194,'Special Edition Commodities',63),(1670,'Augmentations',30);
+                INSERT OR IGNORE INTO ItemType (Id,Name,GroupId) VALUES
+                    (50036,'Amaranthine Divide Facial Augmentation Package',1194),
+                    (50051,'Male Facial Augmentation',1670),(50052,'Female Facial Augmentation',1670);
+                """
+            );
+            catalog.Database.ExecuteSql(
+                $"INSERT INTO SourceRecord VALUES ('client/crates','145',{JsonSerializer.Serialize(new
+                {
+                    typeID = crateType,
+                    lootPresentationType = "fixed",
+                    lootTableType = "byType",
+                    fixedLootItems = new[] { mensType, womensType },
+                })})"
+            );
+            foreach (int type in new[] { crateType, mensType, womensType })
+            {
+                TypeRecord(catalog, type, new { volume = 1, published = 1 });
+            }
+        }
+        var live = db.Services.GetRequiredService<LiveWorld>();
+        long crate = StoreStack(live, pilot.PilotId, pilot.StationId, crateType, 3);
+        long foreign = StoreStack(live, other.PilotId, pilot.StationId, crateType, 1);
+        long remote = StoreStack(live, pilot.PilotId, pilot.StationId + 1, crateType, 1);
+        using (CorporationTestClient client = new(db, Account))
+        {
+            var preview = Assert.IsType<List<object?>>(Reply(Call("PeekInsideFixedCrate", [crate])));
+            Assert.Collection(
+                preview,
+                item => Assert.Equal([(long)mensType, 1L, Array.Empty<byte>()], Assert.IsType<object?[]>(item)),
+                item => Assert.Equal([(long)womensType, 1L, Array.Empty<byte>()], Assert.IsType<object?[]>(item))
+            );
+            Assert.IsType<PilotCallResult.Failure>(Call("PeekInsideFixedCrate", [foreign]));
+            Assert.IsType<PilotCallResult.Failure>(Call("PeekInsideFixedCrate", [remote]));
+            Assert.Empty(client.Context.Notifications.OfType<ItemChanged>());
+            var inventory = db.Services.GetRequiredService<IPilotInventory>();
+            Assert.Equal(3, Assert.Single(inventory.List(pilot.PilotId, pilot.StationId), item => item.Id == crate).Quantity);
+
+            object?[] location = Assert.IsType<object?[]>(Reply(Call("GetCrateLocation", [crate])));
+            Assert.Equal([(long)pilot.StationId, (long)InventoryFlag.Hangar], location);
+            var loot = Assert.IsType<List<object?>>(Reply(Call("OpenCrate", [crate]))).Cast<object?[]>().ToArray();
+            Assert.Equal(preview.Select(item => Assert.IsType<object?[]>(item).Take(2).ToArray()), loot.Select(item => item[1..]));
+            Assert.Same(PilotCallResult.None, Call("ClaimLoot", [loot[0][0], .. location]));
+            Assert.Same(PilotCallResult.None, Call("ClaimLoot", [loot[0][0], .. location]));
+            Assert.IsType<PilotCallResult.Failure>(Call("ClaimLoot", [loot[0][0], (long)pilot.StationId + 1, (long)InventoryFlag.Hangar]));
+            Assert.Equal([2L, 2L], Assert.IsType<object?[]>(Reply(Call("ClaimLootFromCrateStack", [crate, 2L]))));
+            Assert.IsType<PilotCallResult.Failure>(Call("PeekInsideFixedCrate", [crate]));
+
+            PilotCallResult Call(string method, object?[] args) => client.CallService("crateService", method, args);
+        }
+        await live.FlushAsync();
+        db.Services.Dispose();
+        using var reopened = ServerServices.Build(database, liveWorld: true);
+        var hangar = reopened.GetRequiredService<IPilotInventory>().List(pilot.PilotId, pilot.StationId);
+        Assert.DoesNotContain(hangar, item => item.Id == crate);
+        Assert.Equal(3, hangar.Where(item => item.TypeId == mensType).Sum(item => item.Quantity));
+        Assert.Equal(3, hangar.Where(item => item.TypeId == womensType).Sum(item => item.Quantity));
     }
 
     [Theory]
@@ -322,13 +397,14 @@ public sealed class LoyaltyStoreEntitlementTests
             $"INSERT OR REPLACE INTO SourceRecord VALUES ('client/types',{type.ToString()},{JsonSerializer.Serialize(definition)})"
         );
 
-    private static void StoreStack(LiveWorld live, long pilotId, int station, int typeId, int quantity)
+    private static long StoreStack(LiveWorld live, long pilotId, int station, int typeId, int quantity)
     {
         using var action = live.Economy.Begin(new(pilots: [pilotId]));
+        long id = action.NextItemId();
         action.Add(
             new OwnedItem
             {
-                Id = action.NextItemId(),
+                Id = id,
                 OwnerId = pilotId,
                 LocationId = station,
                 FlagId = (int)InventoryFlag.Hangar,
@@ -337,5 +413,6 @@ public sealed class LoyaltyStoreEntitlementTests
             }
         );
         action.Commit();
+        return id;
     }
 }

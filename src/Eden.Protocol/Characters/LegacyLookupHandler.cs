@@ -30,7 +30,14 @@ internal sealed class LegacyLookupHandler(
     {
         if (
             service != "lookupSvc"
-            || method is not ("LookupCorporations" or "LookupFactions" or "LookupOwners" or "LookupLocationsByGroup")
+            || method
+                is not (
+                    "LookupCorporations"
+                    or "LookupFactions"
+                    or "LookupOwners"
+                    or "LookupLocationsByGroup"
+                    or "LookupKnownLocationsByGroup"
+                )
         )
         {
             return PilotCallResult.Unsupported;
@@ -44,6 +51,10 @@ internal sealed class LegacyLookupHandler(
             if (method == "LookupLocationsByGroup")
             {
                 return Locations(args);
+            }
+            if (method == "LookupKnownLocationsByGroup")
+            {
+                return KnownLocations(args);
             }
 
             var query = ReadQuery(args);
@@ -70,12 +81,23 @@ internal sealed class LegacyLookupHandler(
         }
         var query = ReadQuery(args.AsSpan(1));
         return group == SolarSystemGroup
-            ? new BlueList<SolarSystemLookupRow>(
+            ? new BlueList<LocationLookupRow>(
                 Find(query, SearchCategory.SolarSystem)
-                    .Select(entry => new SolarSystemLookupRow(entry.Name, systems.GetSystem((int)entry.Id)))
+                    .Select(entry => new LocationLookupRow(entry.Name, systems.GetSystem((int)entry.Id)))
                     .ToArray()
             )
             : PilotCallResult.Unsupported;
+    }
+
+    private BlueList<LocationLookupRow> KnownLocations(object?[] args)
+    {
+        if (args is not [long and > 0 and <= int.MaxValue and var group, var name])
+        {
+            throw new InvalidDataException("Choose a celestial group and a search name.");
+        }
+        // Build 3662168 searchOld.__Search passes only the group and text to this route.
+        CharacterSearchQuery query = new(BlueRead.Text(name), CharacterSearchMatch.PartialTerms);
+        return new(search.KnownLocations((int)group, query).Select(result => new LocationLookupRow(result)).ToArray());
     }
 
     private BlueList<CorporationLookupRow> Corporations(CharacterSearchQuery query)
@@ -145,20 +167,33 @@ internal sealed record FactionLookupRow(SearchEntry Owner) : BlueModel
     }
 }
 
-internal sealed record SolarSystemLookupRow(string Name, FlightSystem System) : BlueModel
+internal sealed record LocationLookupRow(KnownLocationSearchResult Location) : BlueModel
 {
+    internal LocationLookupRow(string name, FlightSystem system)
+        : this(
+            new KnownLocationSearchResult(
+                system.Id,
+                name,
+                LegacyLookupHandler.SolarSystemType,
+                LegacyLookupHandler.SolarSystemGroup,
+                system.Id,
+                system.ConstellationId,
+                system.RegionId
+            )
+        ) { }
+
     public override object ToBlue() =>
         new BlueInstance(
             "utillib.KeyVal",
             new Dictionary<string, object?>
             {
-                ["itemID"] = System.Id,
-                ["itemName"] = new BlueUnicode(Name),
-                ["typeID"] = LegacyLookupHandler.SolarSystemType,
-                ["groupID"] = LegacyLookupHandler.SolarSystemGroup,
-                ["solarSystemID"] = System.Id,
-                ["constellationID"] = System.ConstellationId,
-                ["regionID"] = System.RegionId,
+                ["itemID"] = Location.Id,
+                ["itemName"] = new BlueUnicode(Location.Name),
+                ["typeID"] = Location.TypeId,
+                ["groupID"] = Location.GroupId,
+                ["solarSystemID"] = Location.SystemId,
+                ["constellationID"] = Location.ConstellationId,
+                ["regionID"] = Location.RegionId,
             }
         );
 }

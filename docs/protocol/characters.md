@@ -1875,8 +1875,10 @@ The selected-pilot `lookupSvc` calls `LookupOwners`, `LookupCorporations`, `Look
 `LookupLocationsByGroup` share Eden's existing search indexes, matching modes and result cap. Owner
 lookups include catalog NPC owners and public player identities. Corporation results include the catalog
 or committed ticker, and faction results identify the catalog faction. The observed solar-system group
-returns its own `itemID`, name, constellation and region. The separate known-location lookup for named
-celestials needs its own index.
+returns its own `itemID`, name, constellation and region. `LookupKnownLocationsByGroup` reads the
+pinned catalog's suns, planets, moons, asteroid belts and stargates. Each group shares an ordered index
+within the catalog generation. Name queries use the existing partial-term rules and the 500-row cap.
+Reply rows include the location ID, Unicode name, inventory type and group, system, constellation and region.
 
 Build 3662168 `searchOld.pyj:SearchOwners` calls `LookupOwners(searchStr, exact)` at offset 602 and reads
 `groupID`, `ownerID`, `ownerName` and `typeID`. `svc_slash.pyj:cmd_massstanding` calls
@@ -1885,6 +1887,25 @@ the matching corporation or faction ID. `insider.pyj:RegionGateTest` sends `(gro
 at offset 522 and reads `itemID`. EVE.js 261108.1 `lookupSvcService.js` (SHA-256 prefix
 `5ab15e89a91a`) confirms the optional lookup mode and the category-specific KeyVal fields.
 [Pinned route inventory](../client-routes/README.md) · [EVE University star-map search](https://wiki.eveuniversity.org/Star_Map#Search_tab)
+
+Pinned `searchOld.pyj:__Search` (`008485e28067`, archive SHA-256 `37fb2af4fa0e`) calls
+`LookupKnownLocationsByGroup(groupID, searchStr)` at offsets 454–502 for celestial groups. At offsets
+505–551 it reads `itemID` and primes `cfg.evelocations` through the packaged map. `eveCfg.pyj` (`06c007fce8f6`)
+uses explicit localization when available. Otherwise it formats the star or numbered orbital name and
+resolves stargates through their destination system. Pinned English message IDs **277126–277130** supply
+those formats. EVE.js **261130.2** `lookupSvcService.js` (`c2d126bb3794`) corroborates the KeyVal shape
+and group-scoped matching over the static map. The installed catalog contains **475,859** rows in the five
+supported groups. [EVE University map search](https://wiki.eveuniversity.org/Map#Using_the_Map_Beta_Controls)
+
+**Automated validation.** The focused `Test-Feature.ps1` run included
+`UniversalSearchTests.NativeKnownLocationsSearchUsesPinnedCelestialNamesGroupsAndBounds` and
+`UniversalSearchTests.NativeLegacyDirectoryLookupsUseCommittedNamesAndPinnedRowShapes`. Both passed within the
+**20-case** run in **22.63 seconds**. The new case checks selection gating, reply fields, all five groups,
+Unicode, malformed calls, the ordered result cap, and catalog invalidation.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.
 
 ## Universal native search, November 9, 2026
 

@@ -1,6 +1,7 @@
 using Eden.Data.World.Characters;
 using Eden.Data.World.Corporations;
 using Eden.Data.World.Docking;
+using Eden.Data.World.Flight;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Loot;
 using Eden.Data.World.Market;
@@ -28,6 +29,7 @@ internal static class EconomyOwnership
             SavedTaskCounter counter => counter.PilotId,
             SavedCharacterSetting setting => setting.PilotId,
             SavedPilotActivity activity => activity.PilotId,
+            SavedStarterShipcasterUse departure => departure.PilotId,
             SavedPersonalSkillPlans plans => plans.PilotId,
             SavedExpertSystem system => system.PilotId,
             SavedShipSkinLicense license => license.PilotId,

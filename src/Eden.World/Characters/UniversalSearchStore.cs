@@ -13,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Eden.World.Characters;
 
 [Injectable]
-internal sealed class UniversalSearchStore(WorldDatabase database, IAlliances alliances) : IUniversalSearch
+internal sealed partial class UniversalSearchStore(WorldDatabase database, IAlliances alliances) : IUniversalSearch
 {
     private static readonly CatalogDefinition<ImmutableDictionary<SearchCategory, SearchNameIndex>> s_index = new(
         "search/universe",

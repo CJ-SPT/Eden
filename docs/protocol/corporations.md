@@ -1837,6 +1837,24 @@ Tool and solution restore, build, both Python policy suites and formatting passe
 **Optional maintainer checks.** After updating the server, reopen Corporation after a gate jump. From an eligible pilot,
 apply through a recruiting corporation's Show Info window and check My Applications.
 
+## NPC standings and member contributions
+
+`standingMgr.GetCorpStandings()` returns the current player corporation's NPC standings keyed by source ID. The value
+for each source is the mean of the saved raw standings of current members who have belonged to the corporation for
+at least seven days. An unset standing contributes no sample. A saved zero contributes normally. The seven-day
+boundary follows Eden's existing faction warfare corporation-standing rule. Both reads sample committed membership,
+employment dates, and raw standings in a single resident inspection. A departed member stops contributing immediately.
+
+Build **3662168** `standingsPanel.pyj` (decompressed SHA-256 prefix `318eff608377`) passes the source and corporation IDs
+to `GetStandingCompositions` when the panel's target is a corporation. `standingCompositionScroll.pyj`
+(`aafd804274eb`) consumes `ownerID` and `standing` on each row. Eden checks the requested corporation against the
+caller's current, authoritative membership before returning any member rows. The cache payload is a native `CRowset`
+with a float64 `standing` and an int32 `ownerID`. The cache envelope uses the server's current FILETIME and a
+five-minute version interval scoped to `corpid`, as consumed by Carbon's `__ShouldVersionCheck`. EVE.js **261108.1**
+`standingMgrService.js` (`d6f3bd315b7a`) and `standingRuntime.js` (`53c0b1aa9adf`)
+corroborate the cached rowset, the per-member breakdown, and the aggregate mean.
+[EVE University NPC standings](https://wiki.eveuniversity.org/Standings)
+
 ## Corporation contacts and standings — November 11, 2026
 
 Milestone 6 replaces the empty corporate-contact placeholder with authoritative contacts, standings and labels.

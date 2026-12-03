@@ -9,6 +9,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 ## Contents
 
 - [Cluster, character and station route ownership](#cluster-character-and-station-route-ownership)
+- [Additional hosted MachoNet routes](#additional-hosted-machonet-routes)
 - [Legacy directory, sovereignty and account reads](#legacy-directory-sovereignty-and-account-reads)
 - [Fleet, facility and QA state reads](#fleet-facility-and-qa-state-reads)
 - [Routes backed by existing Eden operations](#routes-backed-by-existing-eden-operations)
@@ -87,6 +88,40 @@ OR and prefixed each with `FullyQualifiedName~`.
 The broader .NET selection passed 101 of 105 cases in 97.75 seconds. Four store-catalog cases from
 `SubscriptionServiceTests` expected three offers where the store returns four. Running the two affected methods on
 `b16d5e67` reproduced all four failures in 13.55 seconds.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
+## Additional hosted MachoNet routes
+
+The pinned inventory records **995 of 1,364** ordinary handler candidates (**72.9%**), up five pairs from `4ecedc67`.
+The added pairs cover catalog celestial search, corporation standing breakdowns, fixed crate previews, and both
+rookie shipcaster calls. The classifier records **22** compatibility-only pairs and **347** pairs without candidates.
+[Celestial search](characters.md#legacy-owner-and-solar-system-lookups) ·
+[Corporation standings](corporations.md#npc-standings-and-member-contributions) ·
+[Fixed crate previews](loyalty-market.md#fixed-cosmetic-crate-previews-and-delivery) ·
+[Rookie shipcaster travel](navigation.md#exordium-rookie-shipcaster-travel)
+
+### Automated validation
+
+The solution built in **14.47 seconds** with zero warnings or errors. The focused run passed **20 of 20** cases in
+**23.18 seconds**. `tools/Test-Feature.ps1` selected the following case and class names with `FullyQualifiedName~`.
+
+| Area | Selectors |
+| --- | --- |
+| Travel and checkpoint | `StarterShipcasterTests`, `WarzoneShipcasterTests`, `Version230UpgradeLoadsAllThreeNewResidentTablesAndRetainsThePilot`, `Version185AddsAnInactiveGateCloakWithoutChangingExistingNavigationDeadlines` |
+| Search and standings | `NativeKnownLocationsSearchUsesPinnedCelestialNamesGroupsAndBounds`, `NativeLegacyDirectoryLookupsUseCommittedNamesAndPinnedRowShapes`, `CorporationStandingServiceTests`, `NativeStartupAndAllTabReadsReturnExpectedShapesWithoutUnsupportedCalls`, `MatureMemberStandingsDriveTheSeparateOrganizationWarning` |
+| Crates and loyalty | `LoyaltyStoreEntitlementTests` |
+
+The pinned archive scan took **108.02 seconds** and decoded all 12,789 modules without failures. All client call sites
+matched the archived inventory. The 30 unresolved selectors and embedded registry matched byte for byte. The Python
+route audit passed **21** cases, the catalog policy passed **9**, and the formatting policy passed **9**.
+Catalog runtime policy passed, and `tools/Format.ps1 -Check` passed in **74.11 seconds** in a clean source snapshot.
 
 ### Live acceptance
 

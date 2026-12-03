@@ -7,6 +7,7 @@ using Eden.Gameplay.Mining;
 using Eden.Gameplay.Structures;
 using Eden.Infrastructure.Registration;
 using Eden.World.Agents;
+using Eden.World.Flight;
 using Eden.World.Storage;
 using Eden.World.Structures;
 
@@ -52,7 +53,17 @@ internal sealed class SystemObjects(
         using CatalogDbContext catalog = new(database.CatalogPath);
         var structureContacts = structures.Contacts(systemId);
         var shipcasterContacts = shipcasters?.Contacts(systemId) ?? [];
-        return [.. catalog.Definition(s_objects, systemId), .. asteroids.List(systemId), .. structureContacts, .. shipcasterContacts];
+        StaticSpaceObject[] starterContacts = StarterShipcasterCatalog.Route(catalog, systemId) is { Launcher: var launcher }
+            ? [launcher]
+            : [];
+        return
+        [
+            .. catalog.Definition(s_objects, systemId),
+            .. asteroids.List(systemId),
+            .. structureContacts,
+            .. shipcasterContacts,
+            .. starterContacts,
+        ];
     }
 
     internal static IReadOnlyList<StaticSpaceObject> Load(WorldDbContext world, CatalogDbContext catalog, int systemId, long now)

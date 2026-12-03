@@ -114,15 +114,13 @@ internal sealed record StandingTransactionRow(StandingTransaction Transaction) :
         );
 }
 
-internal sealed record CharacterStandingsReply(long PilotId, IReadOnlyList<NpcStanding> Standings) : BlueModel
+internal sealed record NpcStandingsReply(long OwnerId, IReadOnlyList<NpcStanding> Standings) : BlueModel
 {
     public override object ToBlue() =>
-        new BlueMap<long, CharacterStandingRow>(
-            Standings.ToDictionary(s => s.SourceId, s => new CharacterStandingRow(PilotId, s))
-        ).ToBlue();
+        new BlueMap<long, NpcStandingRow>(Standings.ToDictionary(s => s.SourceId, s => new NpcStandingRow(OwnerId, s))).ToBlue();
 }
 
-internal sealed record CharacterStandingRow(long PilotId, NpcStanding Standing) : BlueModel
+internal sealed record NpcStandingRow(long OwnerId, NpcStanding Standing) : BlueModel
 {
     public override object ToBlue() =>
         new BlueInstance(
@@ -130,7 +128,7 @@ internal sealed record CharacterStandingRow(long PilotId, NpcStanding Standing) 
             new Dictionary<string, object?>
             {
                 ["fromID"] = Standing.SourceId,
-                ["toID"] = PilotId,
+                ["toID"] = OwnerId,
                 ["standing"] = Standing.Value,
             }
         );

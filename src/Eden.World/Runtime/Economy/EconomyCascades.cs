@@ -104,6 +104,10 @@ internal sealed partial class EconomyTransaction
                 RemoveRange(Filter<Eden.Data.World.FactionWarfare.SavedMilitiaRank>(child => child.PilotId == removed.Id));
                 RemoveRange(Filter<Eden.Data.World.FactionWarfare.SavedMilitiaStandingWarning>(child => child.PilotId == removed.Id));
                 RemoveRange(Set<Eden.Data.World.Characters.SavedPilotActivity>().Where(child => child.PilotId == removed.Id));
+                if (Set<Eden.Data.World.Flight.SavedStarterShipcasterUse>().Find(removed.Id) is { } departure)
+                {
+                    Remove(departure);
+                }
                 RemoveRange(Filter<Eden.Data.World.Market.SavedRedeemedCurrency>(child => child.PilotId == removed.Id));
                 RemoveRange(Filter<Eden.Data.World.Market.TestingWalletGrant>(child => child.PilotId == removed.Id));
                 RemoveRange(Filter<Eden.Data.World.Characters.SavedNotepadEntry>(child => child.PilotId == removed.Id));

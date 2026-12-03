@@ -1497,7 +1497,7 @@ internal sealed partial class FlightSession(
             {
                 if (jump.Shipcaster is { } shipcaster)
                 {
-                    position = shipcaster.Travel.Transfer(Pilot.PilotId, Pilot.ShipId, shipcaster.Transit).Position!;
+                    position = shipcaster(Pilot.PilotId, Pilot.ShipId).Position!;
                 }
                 else if (jump.Bridge is { } bridge)
                 {

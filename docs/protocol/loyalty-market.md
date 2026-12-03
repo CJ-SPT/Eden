@@ -51,6 +51,24 @@ Client evidence is from the inert build 3662168 source and catalog, using `code.
 `lpStoreMgrService.js` and `lpStoreOfferCatalog.js` were checked for static offer settlement and catalog custody.
 The existing Blue codec and gateway envelope carry the new replies and notices.
 
+## Fixed cosmetic crate previews and delivery
+
+`crateService.PeekInsideFixedCrate(itemID)` returns a list of `(typeID, quantity, customInfo)` tuples for a supported
+crate in the selected pilot's current NPC-station Item Hangar. The peek reads the resident inventory and prepared catalog
+without consuming the crate. The same definitions drive `GetCrateLocation`, `OpenCrate` and `ClaimLootFromCrateStack`.
+Opening delivers the items and consumes the crate stack in one transaction. `ClaimLoot` checks the already delivered
+item and destination, so repeating the claim cannot deliver more items.
+
+Build **3662168** `client/crates` records **145, 448, 450, 451 and 453** supply the Amaranthine Divide augmentation
+package and four Halloween Horrors SKIN crates. Their `fixedLootItems` arrays list the exact reward types. Pinned English
+loot-description messages **545239, 552796, 552799, 552802 and 552806** establish one of each listed type per crate.
+The catalog dataset SHA-256 is `b161ab1a2d12f2eee07e0767d59cea53058eea3b922b1a1d438d9b806f8e6bff`.
+`eve/client/script/ui/crate/controller.pyj` `FixedCrateStackController.PeekInsideFixedCrate` at offset **67** reads the
+first two tuple fields, then loads any special rewards separately. EVE.js **261130.2** `crateService.js`
+(SHA-256 prefix `618577bf181f`) uses an empty custom field for ordinary loot previews.
+Ship fittings, skill bundles and race-indexed server loot tables require separate data. The client catalog supplies their
+references. [Pinned call sites](../client-routes/routes.json)
+
 ## Automated validation
 
 The production offer predicate admitted **3,222 of 3,222 distinct offers** and **31,869 of 31,869 issuer/offer
@@ -64,6 +82,14 @@ The exact `LegacyAnalysisKreditOfferSpendsPersonalBalanceAcrossCheckpoint` case 
 It covers the native calls and wire replies, funds and issuer checks, private entitlement notices, blueprint copy
 delivery and checkpoint reopen. The catalog access policy and nine catalog setup checks passed.
 
+For fixed crate previews, the solution build passed in 32.02 seconds with zero warnings or errors. The exact
+`FixedCratePreviewUsesPinnedContentsAndMatchesDeliveryAfterCheckpoint` case passed in 12.96 seconds. It verified the
+preview reply, ownership and location checks, single and bulk opening, replay-safe claims, and checkpointed delivery.
+A read-only check resolved all five fixed crate definitions and nine physical reward entries in the installed build
+3662168 catalog. The focused `Market.LoyaltyStore`, `PilotSessions.LoyaltyWalletServiceTests` and
+`PilotSessions.CorporationLoyaltyTests` filter passed all 50 cases in 29.08 seconds. The catalog access policy, nine catalog
+setup checks and changed-file formatting verification passed.
+
 ## Live acceptance
 
 Not performed; agent client testing is disabled.
@@ -72,4 +98,4 @@ Not performed; agent client testing is disabled.
 
 - Buy a Paragon emblem and verify that its offer changes to Acquired in the same window.
 - Spend a funded Analysis Kredit balance in the Sisters of EVE store and confirm the refreshed balance and Item Hangar result.
-- Buy and open a navy blueprint crate through the native single-open and bulk-open controls.
+- Preview and open a fixed cosmetic crate, then buy and open a navy blueprint crate through the native single-open and bulk-open controls.
