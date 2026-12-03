@@ -32,14 +32,14 @@ internal sealed class CharacterLogoffHandler(
             return false;
         }
         abyssalPlaytest?.Advance(context, disconnect: true);
-        updates.Leave(context);
+        var graphStop = updates.Leave(context);
         context.LogOff();
         context.Roster = pilots.ListPilots(context.AccountId);
-        return new CharacterLogoffReply();
+        return new CharacterLogoffReply(graphStop);
     }
 }
 
-internal sealed record CharacterLogoffReply : BlueModel
+internal sealed record CharacterLogoffReply(PilotNotification? GraphStop = null) : BlueModel
 {
     // GameUI.LogOffCharacter only resets the client session after a truthy reply.
     public override object ToBlue() => true;

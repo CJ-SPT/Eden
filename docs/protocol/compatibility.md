@@ -25,6 +25,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [QA graph execution and Abyssal spawn reports](#qa-graph-execution-and-abyssal-spawn-reports)
 - [Abyssal geometry authoring and assembly taxes](#abyssal-geometry-authoring-and-assembly-taxes)
 - [Mining fleet clusters and landmark observation](#mining-fleet-clusters-and-landmark-observation)
+- [Native QA map onboarding messages](#native-qa-map-onboarding-messages)
 - [Legacy directory, sovereignty and account reads](#legacy-directory-sovereignty-and-account-reads)
 - [Fleet, facility and QA state reads](#fleet-facility-and-qa-state-reads)
 - [Routes backed by existing Eden operations](#routes-backed-by-existing-eden-operations)
@@ -1335,6 +1336,41 @@ Not performed; agent client testing is disabled.
 
 Open Cluster Visualizer after triggering an NPC mining response and verify the marked ships. Travel to the Abagawa gate
 in Saisio during an enabled Warpath season and report an observation of the memorial.
+
+## Native QA map onboarding messages
+
+The stock QA graph editor can start the installed MAP Onboarding lessons. The server handles
+`node_graph.process_client_graph_message` for that pilot's owned graph instance and accepts only messages from the installed
+client lesson family. It saves each completed lesson before activating the next one and terminates the client graph on stop
+or logoff. [QA map onboarding lesson](catalog.md#qa-map-onboarding-lesson)
+
+Build 3662168 still supplies 1,364 exact pairs. The comparison identifies **1,278 ordinary handler candidates (93.7%)**,
+81 pairs without a candidate and five compatibility-only pairs. The 30 unresolved selectors remain separate.
+
+### Automated validation
+
+- The exact `QaMapLessonTests.NativeMapLessonAdvancesOnlyExpectedMountedChildAndResumesAfterCharacterLogoff` test passed
+  in 14.89 seconds after a 41.55-second isolated build. Its replay checks cover duplicate completion both after leaving
+  the original station and after the last lesson closes. The focused map, QA graph, logoff, catalog and migration tests
+  passed all 42 cases in 38.31 seconds.
+- The exact schema 320 upgrade case passed in 15.25 seconds after a 58.21-second isolated build. It verifies the new map
+  checkpoint table and preserves the previous Warpath observation.
+- The isolated solution built in 27.28 seconds with zero warnings or errors. All 38 integration cases passed in 25.96
+  seconds across NodeGraphs, character and safe logoff, MachoNet reads, server composition, catalog access, dungeon and
+  Abyssal playtests, and the schema 318 and 320 upgrades.
+- The pinned route scan took 118.54 seconds. It reproduced the original 1,929 call sites, runtime registry and unresolved
+  selector list. All 12,789 modules and 171,678 code objects decoded without failures.
+- The route, catalog and formatting policy suites passed 21, nine and nine checks. The catalog runtime policy passed.
+  `Format.ps1 -Check` passed in 89.72 seconds across 4,237 files, including the line-width check.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+Start graph 976 from the stock QA editor while docked at an NPC station. Complete a lesson, log off and verify the next
+lesson after selecting the same pilot again.
 
 ## Legacy directory, sovereignty and account reads
 

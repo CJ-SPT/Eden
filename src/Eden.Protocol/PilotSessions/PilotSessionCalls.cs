@@ -247,6 +247,10 @@ internal sealed class PilotSessionCalls(
         }
         else
         {
+            if (reply is CharacterLogoffReply { GraphStop: { } graphStop })
+            {
+                await output.SendNotificationAsync(graphStop);
+            }
             await output.FlushControlPrimesAsync();
             await output.WriteCallReplyAsync(packet, reply);
             latency.ReplyWritten();

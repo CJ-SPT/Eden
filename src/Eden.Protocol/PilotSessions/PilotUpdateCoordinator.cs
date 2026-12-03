@@ -245,9 +245,9 @@ internal sealed class PilotUpdateCoordinator(
         autoMining?.Cancel(context);
     }
 
-    public void Leave(PilotCallContext context)
+    public PilotNotification? Leave(PilotCallContext context)
     {
-        qaNodeGraph?.Reset();
+        var graphStop = qaNodeGraph?.Reset(context.ActiveFlight?.Pilot.PilotId);
         starbaseFuel?.Dispose();
         tournamentTravel?.Leave(context);
         tournament?.Reset();
@@ -272,6 +272,7 @@ internal sealed class PilotUpdateCoordinator(
         fleets.Dispose();
         missionTracker.Reset();
         PrepareTranslocation(context);
+        return graphStop;
     }
 
     // Travel cancels old activities, but the selected pilot remains online.

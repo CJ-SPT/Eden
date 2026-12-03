@@ -179,6 +179,7 @@ public sealed partial class WorldDbContext(string path) : DbContext
         Eden.World.Exploration.VoidSpaceSchema.Configure(model);
         Eden.World.Exploration.DungeonPlaytestSchema.Configure(model);
         Eden.World.Exploration.AbyssalPlaytestSchema.Configure(model);
+        Eden.World.NodeGraphs.QaMapCheckpointSchema.Configure(model);
         Eden.World.Exploration.ProvingSchema.Configure(model);
         ModuleConditionSchema.Configure(model);
         SpatialNavigationSchema.Configure(model);

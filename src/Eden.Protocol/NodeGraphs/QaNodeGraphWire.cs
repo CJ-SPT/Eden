@@ -47,7 +47,7 @@ internal sealed record QaNodeGraphLogEntry(QaNodeGraphLog Log) : BlueModel
         };
         return new Dictionary<string, object?>
         {
-            ["node_graph_id"] = QaNodeGraphRules.GraphId,
+            ["node_graph_id"] = Log.GraphId,
             ["node_graph_instance_id"] = Log.InstanceId.ToString("D"),
             ["type"] = type,
             ["event"] = action,
@@ -89,4 +89,37 @@ internal sealed record QaNodeGraphLogEntry(QaNodeGraphLog Log) : BlueModel
         }
         return fields;
     }
+}
+
+internal sealed record QaMapLessonNotification(long PilotId, QaMapLessonEvent Event)
+    : PilotNotification(
+        Event switch
+        {
+            QaMapLessonEvent.Start => "OnStartClientNodeGraph",
+            QaMapLessonEvent.Activate => "OnClientNodeGraphMessage",
+            QaMapLessonEvent.Stop => "OnStopClientNodeGraph",
+            _ => throw new InvalidDataException("Unsupported map lesson notification."),
+        },
+        PilotId
+    )
+{
+    public override object?[] Arguments =>
+        Event switch
+        {
+            QaMapLessonEvent.Start start =>
+            [
+                QaMapLessonRules.ClientGraphId,
+                start.ClientInstanceId.ToString("D"),
+                new Dictionary<string, object?>
+                {
+                    ["character_id"] = PilotId,
+                    ["location_id"] = start.LocationId,
+                    ["server_graph_instance_id"] = start.ServerInstanceId.ToString("D"),
+                    ["active_task_from_server"] = start.Task,
+                },
+            ],
+            QaMapLessonEvent.Activate activate => [activate.ClientInstanceId.ToString("D"), QaMapLessonRules.ActivateTask, activate.Task],
+            QaMapLessonEvent.Stop stop => [stop.ClientInstanceId.ToString("D")],
+            _ => throw new InvalidDataException("Unsupported map lesson notification."),
+        };
 }

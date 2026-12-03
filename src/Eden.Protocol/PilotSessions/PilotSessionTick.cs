@@ -145,6 +145,7 @@ internal sealed class PilotSessionTick(
         }
         DockedPilot? beforeAttack = null;
         long? safelyLoggedOff = null;
+        PilotNotification? graphStop = null;
         using var destinationContext = context.Flight.UseSystem();
         void PrepareUpdates()
         {
@@ -203,7 +204,7 @@ internal sealed class PilotSessionTick(
                 if (flight.TryCompleteSafeLogoff(countdown.TargetingWatch, StillEligibleForSafeLogoff))
                 {
                     safelyLoggedOff = context.Pilot.PilotId;
-                    updates.Leave(context);
+                    graphStop = updates.Leave(context);
                     context.LogOff();
                     if (pilots is not null)
                     {
@@ -238,6 +239,10 @@ internal sealed class PilotSessionTick(
         }
         if (safelyLoggedOff is long loggedOffPilot)
         {
+            if (graphStop is not null)
+            {
+                await output.SendNotificationAsync(graphStop);
+            }
             // Native activation owns the client-side session reset or process exit.
             await output.WriteAsync(PilotSessionWire.Notification(accountId, clientId, new SafeLogoffActivated()));
             (diagnostics?.Information ?? report)($"Safely logged off pilot {loggedOffPilot}.");

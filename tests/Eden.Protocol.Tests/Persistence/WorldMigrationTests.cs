@@ -5,6 +5,7 @@ using Eden.Data.World.Exploration;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Mail;
 using Eden.Data.World.Mining;
+using Eden.Data.World.NodeGraphs;
 using Eden.Data.World.Propulsion;
 using Eden.Data.World.Sovereignty;
 using Eden.Data.World.Structures;
@@ -24,6 +25,40 @@ namespace Eden.Protocol.Tests.Persistence;
 
 public sealed class WorldMigrationTests
 {
+    [Fact]
+    public void Version320UpgradePreservesPriorObservationAndAddsTheMapCheckpoint()
+    {
+        TestClock clock = new();
+        using TestWorld fixture = new(clock: clock, freshInitialization: true);
+        long pilot = fixture.Store.FindPilot(1_000_001)!.PilotId;
+        long observedAt = clock.Now;
+        using (WorldDbContext saved = new(fixture.Path))
+        {
+            saved.Database.ExecuteSqlRaw(
+                """
+                DROP TABLE WorldQaMapCheckpoint;
+                PRAGMA user_version=320;
+                """
+            );
+            saved.Database.ExecuteSql(
+                $"""
+                INSERT INTO WorldWarpathProgress (
+                    PilotId, SeasonStart, Cycle, Progress, Points, StartedAt, ReadyAt, ClaimedGoals, LandmarkObservedAt
+                )
+                VALUES({pilot},{observedAt},0,0,0,{observedAt},NULL,0,{observedAt});
+                """
+            );
+        }
+        WorldDatabase database = new(fixture.Path);
+        WorldInitialization.Initialize(database);
+        WorldInitialization.Initialize(database);
+        using var reopened = ServerServices.Build(database, clock, liveWorld: true);
+        var economy = reopened.GetRequiredService<LiveWorld>().Economy;
+        Assert.Null(economy.Inspect(world => world.Set<SavedQaMapCheckpoint>().Find(pilot)));
+        var progress = economy.Inspect(world => world.Set<SavedWarpathProgress>().Find(pilot, observedAt)!);
+        Assert.Equal(observedAt, progress.LandmarkObservedAt);
+    }
+
     [Fact]
     public void Version318UpgradePreservesWarpathProgressAndAddsFleetAwareness()
     {

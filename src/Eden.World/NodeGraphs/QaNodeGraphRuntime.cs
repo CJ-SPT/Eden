@@ -8,7 +8,7 @@ namespace Eden.World.NodeGraphs;
 
 // Session dispatch and its scheduled frames serialize access to this scoped owner.
 [Injectable(InjectionType.Scoped)]
-internal sealed class QaNodeGraphRuntime(WorldDatabase database, TimeProvider clock, QaNodeGraphOptions options) : IQaNodeGraph
+internal sealed partial class QaNodeGraphRuntime(WorldDatabase database, TimeProvider clock, QaNodeGraphOptions options) : IQaNodeGraph
 {
     private QaNodeGraphOwner? _owner;
     private Run? _run;
@@ -17,6 +17,7 @@ internal sealed class QaNodeGraphRuntime(WorldDatabase database, TimeProvider cl
 
     public bool Enabled => options.Enabled && LiveWorld.Find(database.Path) is not null;
     public bool HasPendingDelay => _run?.DelayStartedAt is not null;
+    public bool HasActiveMapLesson => _map is not null;
 
     public QaNodeGraphResult Execute(QaNodeGraphOwner owner, QaNodeGraphCommand command)
     {
@@ -28,7 +29,12 @@ internal sealed class QaNodeGraphRuntime(WorldDatabase database, TimeProvider cl
         if (command is QaNodeGraphCommand.Subscribe)
         {
             _subscribed = true;
-            return new([], Snapshot: _run is { } subscribed ? new(subscribed.Id, subscribed.History()) : null);
+            return new(
+                [],
+                Snapshot: _run is { } subscribed ? new(subscribed.Id, subscribed.History())
+                    : _map is { } map ? new(map.Id, map.History)
+                    : null
+            );
         }
         if (command is QaNodeGraphCommand.Unsubscribe)
         {
@@ -37,11 +43,19 @@ internal sealed class QaNodeGraphRuntime(WorldDatabase database, TimeProvider cl
         }
         if (command is QaNodeGraphCommand.StartGraph start)
         {
-            return StartGraph(start.GraphId);
+            return start.GraphId == QaMapLessonRules.ServerGraphId ? StartMap(owner) : StartGraph(start.GraphId);
         }
         if (command is QaNodeGraphCommand.StopGraph alreadyStopped && alreadyStopped.InstanceId == _stopped)
         {
             return new([]);
+        }
+        if (command is QaNodeGraphCommand.MapMessage message)
+        {
+            return ProcessMap(owner, message);
+        }
+        if (command is QaNodeGraphCommand.StopGraph stop && _map is { } active && active.Id == stop.InstanceId)
+        {
+            return StopMap(active);
         }
 
         List<QaNodeGraphLog> updates = [];
@@ -82,19 +96,27 @@ internal sealed class QaNodeGraphRuntime(WorldDatabase database, TimeProvider cl
         return updates;
     }
 
-    public void Reset()
+    public QaMapLessonEvent.Stop? Reset()
     {
+        var stopped = _map is { } map ? new QaMapLessonEvent.Stop(map.ClientId) : null;
         _owner = null;
         _run = null;
+        _map = null;
+        _lastMapCompletion = null;
         _stopped = null;
         _subscribed = false;
+        return stopped;
     }
 
     private QaNodeGraphResult StartGraph(int graphId)
     {
         if (graphId != QaNodeGraphRules.GraphId)
         {
-            throw new InvalidDataException("Choose the mounted Test - Dungeon Variants server graph.");
+            throw new InvalidDataException("Choose the mounted Test - Dungeon Variants or MAP Onboarding server graph.");
+        }
+        if (_map is not null)
+        {
+            throw new InvalidDataException("Stop the active map lesson before starting another QA graph.");
         }
         if (_run is { } existing)
         {
@@ -104,6 +126,7 @@ internal sealed class QaNodeGraphRuntime(WorldDatabase database, TimeProvider cl
         var definition =
             QaNodeGraphCatalog.Read(catalog) ?? throw new InvalidDataException("The mounted QA graph definition is unavailable.");
         var run = new Run(definition);
+        _lastMapCompletion = null;
         _run = run;
         List<QaNodeGraphLog> updates = [];
         Emit(run, QaNodeGraphEvent.Starting, updates);

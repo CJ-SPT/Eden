@@ -50,8 +50,10 @@ The feature audit records the pinned export and the focused test runs. [Validati
 
 The pinned drone menu gates `entity.CmdUnanchor(droneIDs, targetID)` on group **470**. The mounted Unanchoring Drone,
 type **17565**, is unpublished in both `client/types` and `sde/types`. Its targeted Dogma effect **1129** forces structure
-unanchoring. The normal published-drone launch policy has no eligible hull for that command. EVE.js **261130.2** identifies
-the command as unavailable in `evejsWebGatewayRuntime.js`. [Pinned route inventory](../client-routes/README.md)
+unanchoring. The effect is offensive and reads range and duration from attributes **76** and **676**. Type 17565
+provides **5,000 m** and **120 seconds**, respectively. The normal published-drone launch policy has no eligible drone.
+The command needs a hosted actor, target authorization and timed execution. EVE.js **261130.2** identifies it as unavailable
+in `evejsWebGatewayRuntime.js`. [Pinned route inventory](../client-routes/README.md)
 
 ## Salvage targets and repair drone safety
 

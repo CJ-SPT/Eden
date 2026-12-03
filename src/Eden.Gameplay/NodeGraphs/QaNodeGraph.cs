@@ -19,6 +19,14 @@ public abstract record QaNodeGraphCommand
     public sealed record StopNode(Guid InstanceId, Guid NodeId) : QaNodeGraphCommand;
 
     public sealed record StopActiveNodes(Guid InstanceId) : QaNodeGraphCommand;
+
+    public abstract record MapMessage(Guid InstanceId, int ClientGraphId) : QaNodeGraphCommand;
+
+    public sealed record CompleteMapTask(Guid InstanceId, int ClientGraphId, int Task) : MapMessage(InstanceId, ClientGraphId);
+
+    public sealed record MapOffPath(Guid InstanceId, int ClientGraphId, bool Away) : MapMessage(InstanceId, ClientGraphId);
+
+    public sealed record DisableMap(Guid InstanceId, int ClientGraphId) : MapMessage(InstanceId, ClientGraphId);
 }
 
 public enum QaNodeGraphEvent
@@ -43,7 +51,8 @@ public sealed record QaNodeGraphLog(
     Guid? NodeId = null,
     Guid? FromNodeId = null,
     int? Variant = null,
-    int? PreviousVariant = null
+    int? PreviousVariant = null,
+    int GraphId = QaNodeGraphRules.GraphId
 );
 
 public sealed record QaNodeGraphSnapshot(Guid InstanceId, IReadOnlyList<QaNodeGraphLog> History);
@@ -51,7 +60,8 @@ public sealed record QaNodeGraphSnapshot(Guid InstanceId, IReadOnlyList<QaNodeGr
 public sealed record QaNodeGraphResult(
     IReadOnlyList<QaNodeGraphLog> Notifications,
     Guid? StartedInstance = null,
-    QaNodeGraphSnapshot? Snapshot = null
+    QaNodeGraphSnapshot? Snapshot = null,
+    IReadOnlyList<QaMapLessonEvent>? MapEvents = null
 );
 
 public interface IQaNodeGraph
@@ -60,7 +70,8 @@ public interface IQaNodeGraph
     bool HasPendingDelay { get; }
     QaNodeGraphResult Execute(QaNodeGraphOwner owner, QaNodeGraphCommand command);
     IReadOnlyList<QaNodeGraphLog> Advance(QaNodeGraphOwner owner);
-    void Reset();
+    bool HasActiveMapLesson { get; }
+    QaMapLessonEvent.Stop? Reset();
 }
 
 public static class QaNodeGraphRules

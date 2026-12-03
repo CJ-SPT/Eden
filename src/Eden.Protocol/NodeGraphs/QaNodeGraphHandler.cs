@@ -8,7 +8,7 @@ namespace Eden.Protocol.NodeGraphs;
 [Injectable]
 internal sealed class QaNodeGraphHandler(IQaNodeGraph runtime) : ISelectedPilotCallHandler
 {
-    internal bool IsMonitoring => runtime.HasPendingDelay;
+    internal bool IsMonitoring => runtime.HasPendingDelay || runtime.HasActiveMapLesson;
 
     public PilotCallResult Call(
         PilotCallContext context,
@@ -29,6 +29,7 @@ internal sealed class QaNodeGraphHandler(IQaNodeGraph runtime) : ISelectedPilotC
                     or "qa_start_node"
                     or "qa_stop_node"
                     or "qa_stop_active_nodes"
+                    or "process_client_graph_message"
                 )
         )
         {
@@ -54,6 +55,13 @@ internal sealed class QaNodeGraphHandler(IQaNodeGraph runtime) : ISelectedPilotC
             Advance(context);
             var result = runtime.Execute(Owner(context), command);
             Publish(context, result.Notifications);
+            if (result.MapEvents is { } events)
+            {
+                foreach (var lessonEvent in events)
+                {
+                    context.Notifications.Add(new QaMapLessonNotification(context.Pilot.PilotId, lessonEvent));
+                }
+            }
             if (command is QaNodeGraphCommand.Subscribe)
             {
                 return new QaNodeGraphSnapshotReply(result.Snapshot);
@@ -68,13 +76,22 @@ internal sealed class QaNodeGraphHandler(IQaNodeGraph runtime) : ISelectedPilotC
 
     internal void Advance(PilotCallContext context)
     {
+        if (runtime.HasActiveMapLesson && !CanUse(context))
+        {
+            context.Notifications.RemoveAll(notification => notification is QaMapLessonNotification);
+            if (Reset(context.ActiveFlight?.Pilot.PilotId) is { } stopped)
+            {
+                context.Notifications.Add(stopped);
+            }
+        }
         if (runtime.HasPendingDelay && CanUse(context))
         {
             Publish(context, runtime.Advance(Owner(context)));
         }
     }
 
-    internal void Reset() => runtime.Reset();
+    internal QaMapLessonNotification? Reset(long? pilotId = null) =>
+        runtime.Reset() is { } stopped && pilotId is long pilot ? new(pilot, stopped) : null;
 
     private bool CanUse(PilotCallContext context) =>
         context.Selected && (context.Roles & (long)PilotRole.QualityAssurance) != 0 && runtime.Enabled;
@@ -101,8 +118,27 @@ internal sealed class QaNodeGraphHandler(IQaNodeGraph runtime) : ISelectedPilotC
             ("qa_start_node", [var instance, var node]) => new QaNodeGraphCommand.StartNode(ReadId(instance), ReadId(node)),
             ("qa_stop_node", [var instance, var node]) => new QaNodeGraphCommand.StopNode(ReadId(instance), ReadId(node)),
             ("qa_stop_active_nodes", [var instance]) => new QaNodeGraphCommand.StopActiveNodes(ReadId(instance)),
+            ("process_client_graph_message", [long graph, var instance, var key, var value]) when graph is > 0 and <= int.MaxValue =>
+                ReadMapMessage((int)graph, ReadId(instance), BlueRead.Text(key), value),
             _ => throw new InvalidDataException("Supply a valid QA graph request. This test uses a server-owned blackboard."),
         };
+
+    private static QaNodeGraphCommand.MapMessage ReadMapMessage(int graph, Guid instance, string key, object? value)
+    {
+        // The mounted type-33 client nodes forward their FSD literals directly, without evaluating the strings as integers.
+        string? literal = value is string or byte[] ? BlueRead.Text(value) : null;
+        return key switch
+        {
+            QaMapLessonRules.CompleteTask when literal is ['1' or '2' or '3' or '4' or '5'] => new QaNodeGraphCommand.CompleteMapTask(
+                instance,
+                graph,
+                literal[0] - '0'
+            ),
+            QaMapLessonRules.OffPath when literal is "0" or "1" => new QaNodeGraphCommand.MapOffPath(instance, graph, literal == "1"),
+            QaMapLessonRules.Disabled when value is null => new QaNodeGraphCommand.DisableMap(instance, graph),
+            _ => throw new InvalidDataException("Supply a valid mounted map lesson message."),
+        };
+    }
 
     private static Guid ReadId(object? value) =>
         Guid.TryParseExact(BlueRead.Text(value), "D", out var id) && id != Guid.Empty

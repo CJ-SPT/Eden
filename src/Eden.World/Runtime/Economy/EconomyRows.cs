@@ -1001,6 +1001,7 @@ internal sealed partial class ResidentEconomy
         RegisterVoidSpace();
         RegisterDungeonPlaytest();
         RegisterAbyssalPlaytest();
+        RegisterQaMapCheckpoints();
         RegisterProvingMatches();
         RegisterCorporationRecruitment();
         RegisterStructureReinforcementDefaults();

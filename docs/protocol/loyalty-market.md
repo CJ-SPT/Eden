@@ -66,8 +66,26 @@ The catalog dataset SHA-256 is `b161ab1a2d12f2eee07e0767d59cea53058eea3b922b1a1d
 `eve/client/script/ui/crate/controller.pyj` `FixedCrateStackController.PeekInsideFixedCrate` at offset **67** reads the
 first two tuple fields, then loads any special rewards separately. EVE.js **261130.2** `crateService.js`
 (SHA-256 prefix `618577bf181f`) uses an empty custom field for ordinary loot previews.
-Ship fittings, skill bundles and race-indexed server loot tables require separate data. The client catalog supplies their
-references. [Pinned call sites](../client-routes/routes.json)
+Race-indexed server loot tables require separate data. The client catalog supplies their references.
+
+### Crate fitting and skill-bundle records
+
+Build **3662168** `client/crates` has 20 records with fitting references and six with skill-bundle references.
+`eve/client/script/ui/crate/controller.pyj:76–87,253–262` loads each fitting's name label, icon, hull and insurance through
+`ship.GetShipFittingInfo(fittingID)`. `lootItem.pyj:83–105` loads a bundle's name label and icon through
+`@skills.GetSkillBundleInfo(skillBundleID)` and claims either reward with the crate item ID and reward definition ID.
+[Pinned call sites](../client-routes/routes.json)
+
+Mounted `client/crates[480]` assigns bundle 38 to the Gallente Catalyst Combat Crate. The same-numbered `sde/skillPlans[38]`
+is the AIR Amarr Soldier of Fortune plan. `client/crates[1233]` points Venture Starter Crate type 91023 at fitting 87.
+Its type description identifies the fitted Venture and Morphite Shine SKIN. Delivery still requires fitting 87's module IDs,
+slot flags, quantities and insurance terms.
+
+EVE.js **261130.2** `crateService.js:496–560,798–799,937–974` (`618577bf181f`) derives pending entitlements from custom
+crate item data scoped to the owning character and the opened crate. `shipService.js:1339–1367` (`cc3b510186a0`) reads
+an owner saved-fitting store and falls back to hull ID zero for an unknown fitting. The mounted references and donor code
+leave the authoritative reward definitions unresolved. Previews need verified fitting or bundle records. Claim settlement
+also needs the exact reward contents and a durable entitlement tied to an owned crate opening.
 
 ## Automated validation
 

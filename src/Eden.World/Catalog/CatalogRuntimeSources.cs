@@ -115,7 +115,7 @@ internal sealed class CatalogRuntimeSources
         "client/localization_fsd_zh",
     ];
 
-    // The QA editor executes only its pinned test graph and needs three records, regardless of catalog size.
+    // The QA editor reads only the admitted test and map lesson families, regardless of catalog size.
     private static readonly string[] QaNodeGraphNames = ["client/nodegraphs", "client/nodetypes", "client/atoms"];
 
     private static readonly string[] StarbaseAssemblyNames = ["sde/industryInstallationTypes", "sde/industryAssemblyLines"];
@@ -134,7 +134,14 @@ internal sealed class CatalogRuntimeSources
             .ToDictionary(name => name, _ => new Dictionary<string, Payload>(StringComparer.Ordinal), StringComparer.Ordinal);
         string names = JsonSerializer.Serialize(fullSources);
         string agentDungeonNames = JsonSerializer.Serialize(AgentDungeonLocalizationNames);
-        string graph = QaNodeGraphRules.GraphId.ToString(CultureInfo.InvariantCulture);
+        string graphKeys = JsonSerializer.Serialize(
+            QaMapLessonRules
+                .TaskGraphs.Append(QaMapLessonRules.ServerGraphId)
+                .Append(QaMapLessonRules.ClientGraphId)
+                .Append(QaMapLessonRules.OpportunitiesGraphId)
+                .Append(QaNodeGraphRules.GraphId)
+                .Select(graph => graph.ToString(CultureInfo.InvariantCulture))
+        );
         string delay = QaNodeGraphRules.DelayType.ToString(CultureInfo.InvariantCulture);
         string random = QaNodeGraphRules.RandomIntegerAtomId.ToString(CultureInfo.InvariantCulture);
         string array = StarbaseAssemblyRules.AmmunitionArray.ToString(CultureInfo.InvariantCulture);
@@ -154,7 +161,7 @@ internal sealed class CatalogRuntimeSources
             )
             UNION ALL
             SELECT Dataset, Key, CAST(Data AS BLOB) AS Data FROM SourceRecord
-            WHERE (Dataset = {QaNodeGraphNames[0]} AND Key = {graph})
+            WHERE (Dataset = {QaNodeGraphNames[0]} AND Key IN (SELECT value FROM json_each({graphKeys})))
                OR (Dataset = {QaNodeGraphNames[1]} AND Key = {delay})
                OR (Dataset = {QaNodeGraphNames[2]} AND Key = {random})
                OR (Dataset = {StarbaseAssemblyNames[0]} AND Key = {array})

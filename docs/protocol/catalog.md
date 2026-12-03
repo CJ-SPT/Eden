@@ -164,6 +164,56 @@ CSharpier and the repository line-width check passed.
 **Optional maintainer checks.** Subscribe in the stock editor, start graph 668 and verify the `VARIANT_ID` write. Start its
 Delay manually and use Stop Active Nodes before the deadline to check the cancelled output.
 
+## QA Map Onboarding lesson
+
+On a resident host with `EDEN_QA_NODE_GRAPH=1`, dock a selected QA pilot at a mounted NPC station. Open the Node Graph
+Editor from Insider and start **[MAP Onboarding] Server Graph** (`976`) from FSD Graphs. Eden starts the linked installed
+client graph `977` for that pilot. Open the primary map and follow the installed prompts for basic navigation, filters,
+the 2D map, layouts and the final recap. The stock lesson uses local conversations `4056`–`4071` and observes actual map
+actions such as focusing systems, setting a waypoint and changing the layout. [EVE University Map Beta](https://wiki.eveuniversity.org/Map_Beta)
+
+`qa_start_node_graph(976)` returns the private server instance UUID. The character-addressed
+`OnStartClientNodeGraph(977, clientInstanceId, blackboard)` uses its own client UUID. The initial blackboard contains the
+authenticated `character_id`, the starting station `location_id`, the `server_graph_instance_id` and the numeric
+`active_task_from_server`. `OnClientNodeGraphMessage(clientInstanceId, "server_on_activate_task", task)` sends the
+numeric task to the same client graph. The seeded task lets the client initialize even when it starts processing after
+the first activation arrives.
+
+| Native `process_client_graph_message(graphId, serverInstanceId, key, value)` | Effect |
+| --- | --- |
+| Child `979`–`983`, `client_complete_task`, string `"1"`–`"5"` | Advances only the expected child and step while the pilot is docked at the starting station. The reply is Python None. An exact retry of the last accepted step also replies None and emits no repeated notice. |
+| Root `977`, `client_off_path`, string `"0"` or `"1"` | Confirms return to the starting station or departure according to resident ship custody. The reply is Python None. |
+| Root `977`, `client_disabled`, Python None | Closes the lesson and preserves its checkpoint. The reply is Python None. |
+
+The resident world stores one checkpoint per pilot in `WorldQaMapCheckpoint` as of migration 321. It begins at `101`,
+advances once per accepted step, and closes at `106`. Concurrent sessions must still match the saved checkpoint to
+advance it. A fresh start after logoff or disconnection creates new paired UUIDs and resumes the saved step at the
+pilot's current NPC station. Finishing, disabling, stopping from the editor or logging off sends
+`OnStopClientNodeGraph(clientInstanceId)` for the paired client. Role loss closes the active lesson. The QA editor
+receives scoped start and stop logs. Ordinary gameplay rewards and progress are outside this flow.
+
+Build 3662168 archive SHA-256 is recorded in the [QA server graph debugger](#qa-server-node-graph-debugger).
+`nodegraph/client/service.pyj` defines the three character notifications and the remote request.
+`nodegraph/client/graph.pyj`, `nodegraph/common/graph.pyj` and `nodegraph/client/nodes/node_graph.pyj` show that a child
+inherits the paired server UUID and sends its own graph ID and literal values. The mounted `client/nodegraphs`
+records contain the character-scoped reciprocal 976/977 pair, five step children and Opportunities Sync child `987`.
+EVE.js 261130.2 `server/src/services/nodegraph/nodeGraphService.js` and `nodeGraphRuntime.js` corroborate the native
+four-argument request, paired instance ownership and `charid` notifications.
+
+**Automated validation.** The exact `Eden.Protocol.Tests.NodeGraphs.QaMapLessonTests.NativeMapLessonAdvancesOnlyExpectedMountedChildAndResumesAfterCharacterLogoff`
+passed after a 41.55-second build and a 14.89-second run. It covers all five native steps, type and owner checks,
+duplicate receipts, station departure and return, stale sessions, ordered logoff packets, checkpoint persistence and
+unaffected reward state. The affected run passed 42 tests in 38.31 seconds. It repeated the exact alongside
+`QaNodeGraphTests`, `CharacterLogoffTests`, `SafeLogoffTests`, `MapNavigationTests`, `CatalogProviderTests` and
+`WorldMigrationTests.Version320UpgradePreservesPriorObservationAndAddsTheMapCheckpoint`. The production catalog
+validator accepted all eight graph records in the actual build 3662168 mount in 1.27 seconds. Catalog runtime policy
+and source formatting checks passed.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Start the lesson at an NPC station, complete Basic Navigation in the primary map, and
+log off. Reopen the same pilot and start the graph to confirm it resumes at Filters.
+
 ## Completed catalog adoption and access guard, November 7, 2026
 
 The final access policy reports zero ordinary catalog bypasses and accounts for all 442 datasets and 4,913,627 records. The coverage report includes 522 generated payload classes, 27 named union types, zero unresolved fields, explicit storage/verification boundaries and 140 classified identifier/selection entries. [Adoption and remaining constants](../catalog-adoption.md) documents each category and the procedure for extending it.

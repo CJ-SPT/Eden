@@ -94,8 +94,9 @@ additional character training certificates and body resculpt certificates. Omega
 
 The native localization QA settings update now accepts its boolean flag before and after character selection and keeps it for the connection. See the [localization compatibility notes](protocol/compatibility.md#localization-qa-wrap-compatibility-november-5-2026).
 
-QA hosts can enable the stock Node Graph Editor to run and observe the mounted Dungeon Variants test graph.
-[QA server node graph debugger](protocol/catalog.md#qa-server-node-graph-debugger)
+QA hosts can enable the stock Node Graph Editor to run the mounted Dungeon Variants test graph and MAP Onboarding lesson.
+[QA server node graph debugger](protocol/catalog.md#qa-server-node-graph-debugger) ·
+[QA map onboarding lesson](protocol/catalog.md#qa-map-onboarding-lesson)
 
 Eden uses the client's language preference at login and accepts changes from the native Language settings.
 [Client session language](protocol/startup.md#client-session-language)

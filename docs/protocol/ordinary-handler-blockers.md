@@ -34,8 +34,11 @@ reward receipts have different authorities.
 `eve/client/script/ui/login/charSelection/characterSelectionUtils.pyj`, `IsMonochromeStyleEnabled` offset **31**, calls
 `kiringMgr.IsMonochromeStyleEnabled` only if `localization/util.pyj` finds `boot.region == 'optic'`. The shipped
 `tq/start.ini` has `region = ccp`. [The development launcher](../../tools/DevelopmentClient.ps1) overrides the server
-and settings profile while retaining the boot region. A host presentation setting would need a supported Optic profile
-to reach this stock call. EVE.js **261130.2** `kiringMgrService.js` (SHA-256 prefix `d5f66189f7d0`) confirms the boolean reply.
+and settings profile while retaining the boot region. Pinned `GPS.pyj` rejects a codename and region mismatch before
+authentication. Eden advertises `V24.01@ccp` in the compatibility handshake and `ccp` in the secure login reply.
+The Optic client reaches the regional configuration and age-check workflow before selecting a character. Serving the
+monochrome setting needs a supported Optic profile and those transport and login owners. EVE.js **261130.2**
+`kiringMgrService.js` (SHA-256 prefix `d5f66189f7d0`) confirms the boolean reply.
 
 ## Character creator validation toggle
 
