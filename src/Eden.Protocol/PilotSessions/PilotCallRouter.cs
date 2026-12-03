@@ -575,9 +575,11 @@ internal sealed class PilotCallRouter(
                 }
                 // A failed first call is an RPC failure, not a value to embed in
                 // the successful (bound reference, result) tuple.
-                if (result is not (PilotCallResult.Success or PilotCallResult.ClientCall))
+                // None means "no result yet, proceed to handlers"; only terminal
+                // error results short-circuit here.
+                if (result is PilotCallResult.Failure or PilotCallResult.NativeFailure or PilotCallResult.UnsupportedCall)
                 {
-                    return PilotCallResult.Unsupported;
+                    return result;
                 }
                 var reference = context.Reference(
                     boundService,
