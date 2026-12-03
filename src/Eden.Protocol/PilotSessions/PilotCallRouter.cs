@@ -577,7 +577,7 @@ internal sealed class PilotCallRouter(
                 // the successful (bound reference, result) tuple.
                 if (result is not (PilotCallResult.Success or PilotCallResult.ClientCall))
                 {
-                    return result;
+                    return PilotCallResult.Unsupported;
                 }
                 var reference = context.Reference(
                     boundService,
