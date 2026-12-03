@@ -1,3 +1,4 @@
+using Eden.Gameplay.Chat;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
@@ -5,7 +6,7 @@ using Eden.Protocol.Serialization;
 namespace Eden.Protocol.Chat;
 
 [Injectable]
-internal sealed class ChatSafetyHandler : IPilotCallHandler
+internal sealed class ChatSafetyHandler(BrowserAccessPolicy? policy = null) : IPilotCallHandler
 {
     // SitesSvc hashes Python str([]) with MD5 to version its local URL cache.
     // Eden has no configured site flags; return the matching list and digest.
@@ -19,7 +20,10 @@ internal sealed class ChatSafetyHandler : IPilotCallHandler
         Dictionary<string, object?>? keywords
     )
     {
-        if (service != "browserLockdownSvc" || method is not ("GetFlaggedSitesHash" or "GetFlaggedSitesList"))
+        if (
+            service != "browserLockdownSvc"
+            || method is not ("GetFlaggedSitesHash" or "GetFlaggedSitesList" or "GetDefaultHomePage" or "IsBrowserInLockdown")
+        )
         {
             return PilotCallResult.Unsupported;
         }
@@ -27,6 +31,12 @@ internal sealed class ChatSafetyHandler : IPilotCallHandler
         {
             return new PilotCallResult.Failure("Invalid chat URL-safety request.");
         }
-        return method == "GetFlaggedSitesHash" ? EmptySitesHash : BlueEmpty.List;
+        return method switch
+        {
+            "GetFlaggedSitesHash" => EmptySitesHash,
+            "GetDefaultHomePage" => policy?.HomePage ?? BrowserAccessPolicy.BlankPage,
+            "IsBrowserInLockdown" => policy?.LockedDown == true,
+            _ => BlueEmpty.List,
+        };
     }
 }

@@ -193,12 +193,7 @@ public sealed partial class SqliteWorld : IDockedWorld, IStationDocking, ISystem
         }
         if (LiveWorld.Find(_database.Path) is { } live)
         {
-            using CatalogDbContext source = new(_database.CatalogPath);
-            using var action = live.Economy.Begin(new(pilots: [pilotId], ships: [shipId]));
-            var docked = Dock(action, source, pilotId, shipId, (int)stationId);
-            action.Commit();
-            live.Heat.ClearSelection(pilotId, shipId);
-            return new DockingAttempt.Docked(docked);
+            return DockResident(live, pilotId, shipId, (int)stationId, requireApproach: true);
         }
         using WorldDbContext world = new(_database.Path);
         using var transaction = world.Database.BeginTransaction();
@@ -207,6 +202,25 @@ public sealed partial class SqliteWorld : IDockedWorld, IStationDocking, ISystem
         transaction.Commit();
         LiveWorld.Find(_database.Path)?.Heat.ClearSelection(pilotId, shipId);
         return new DockingAttempt.Docked(result);
+    }
+
+    public DockingAttempt RequestStaffStationDock(long pilotId, long shipId, long stationId)
+    {
+        if (stationId is <= 0 or > int.MaxValue || LiveWorld.Find(_database.Path) is not { } live)
+        {
+            return new DockingAttempt.Denied(DockingDenial.Unavailable, "Choose an NPC station in the current resident solar system.");
+        }
+        return DockResident(live, pilotId, shipId, (int)stationId, requireApproach: false);
+    }
+
+    private DockingAttempt DockResident(LiveWorld live, long pilotId, long shipId, int stationId, bool requireApproach)
+    {
+        using CatalogDbContext source = new(_database.CatalogPath);
+        using var action = live.Economy.Begin(new(pilots: [pilotId], ships: [shipId]));
+        var docked = Dock(action, source, pilotId, shipId, stationId, requireApproach);
+        action.Commit();
+        live.Heat.ClearSelection(pilotId, shipId);
+        return new DockingAttempt.Docked(docked);
     }
 
     internal DockedPilot Dock(WorldDbContext world, CatalogDbContext catalog, long pilotId, long shipId, int stationId)

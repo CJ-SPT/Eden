@@ -62,6 +62,38 @@ internal sealed class FlightCallHandler(
         {
             return fleets.ReadState(context, args, keywords);
         }
+        if (service == "beyonce" && method == "GetFormations")
+        {
+            return args.Length == 0 && keywords is not { Count: > 0 }
+                ? new PilotCallResult.Success(BallparkFormationReply.Standard)
+                : new PilotCallResult.Failure("Read ballpark formations without arguments.");
+        }
+        if (service == "beyonce" && method == "AdminGetBubbleID")
+        {
+            const PilotRole view = PilotRole.Content | PilotRole.GameMasterHigh | PilotRole.GameMasterLow | PilotRole.QualityAssurance;
+            if ((context.Roles & (long)view) == 0)
+            {
+                return PilotCallResult.None;
+            }
+            if (args is not [long shipId] || shipId <= 0 || keywords is { Count: > 0 })
+            {
+                return new PilotCallResult.Failure("Choose a ship in the current ballpark.");
+            }
+            return context.Flight.SightPartition(shipId) is long id ? id : PilotCallResult.None;
+        }
+        if (service == "beyonce" && method == "CmdTurboDock")
+        {
+            if ((context.Roles & (long)PilotRole.GameMasterLow) == 0)
+            {
+                return new PilotCallResult.Failure("Fast station docking requires a game master.");
+            }
+            if (args is not [long station] || station <= 0 || keywords is { Count: > 0 })
+            {
+                return new PilotCallResult.Failure("Choose an NPC station for fast docking.");
+            }
+            fleets.CancelMovementOrders(context.Pilot.PilotId);
+            return context.Flight.Execute(new FlightCommand.Dock(station, context.Pilot.ShipId) { RemoteStationDock = true });
+        }
         var request = FlightRequestWire.Read(service, method, args, keywords);
         if (request.Command is not { } command)
         {

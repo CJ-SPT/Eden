@@ -52,5 +52,8 @@ public abstract record FlightCommand
 
     public sealed record Stop : FlightCommand;
 
-    public sealed record Dock(long StationId, long ShipId) : FlightCommand;
+    public sealed record Dock(long StationId, long ShipId) : FlightCommand
+    {
+        public bool RemoteStationDock { get; init; }
+    }
 }

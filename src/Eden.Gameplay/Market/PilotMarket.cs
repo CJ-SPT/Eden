@@ -183,6 +183,9 @@ public enum WalletEntryType
     PlayerBountyPrize = 17,
     EssMainBankAutopayment = 155,
 
+    // Build 3662168 appConst.refMilestoneRewardPayment.
+    LoginMilestoneReward = 156,
+
     // Build 3662168 appConst.refKillRightBuy.
     KillRightPurchase = 116,
     SecurityTagProcessingFee = 117,

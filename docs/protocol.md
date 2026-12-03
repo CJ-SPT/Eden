@@ -346,6 +346,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 ### Catalog and provenance
 
 - [Dungeon editor catalog reads](protocol/catalog.md#dungeon-editor-catalog-reads)
+- [Keeper editor binding and room navigation](protocol/catalog.md#keeper-editor-binding-and-room-navigation)
 - [Completed catalog adoption and access guard, November 7, 2026](protocol/catalog.md#completed-catalog-adoption-and-access-guard-november-7-2026)
 - [Local Blazor catalog and configuration editor, November 7, 2026](protocol/catalog.md#local-blazor-catalog-and-configuration-editor-november-7-2026)
 - [Versioned world configuration, November 7, 2026](protocol/catalog.md#versioned-world-configuration-november-7-2026)
@@ -363,6 +364,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Characters and skills
 
+- [Login playtime milestone](protocol/characters.md#login-playtime-milestone)
 - [Bonus Skill Point Weekend login campaign](protocol/characters.md#bonus-skill-point-weekend-login-campaign)
 - [Auroral capsule and clone implant](protocol/characters.md#auroral-capsule-and-clone-implant)
 - [Post-creation character appearance](protocol/characters.md#post-creation-character-appearance)
@@ -440,6 +442,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 - [Staff chat mutes](protocol/social.md#staff-chat-mutes)
 - [Native word policy checks](protocol/social.md#native-word-policy-checks)
+- [Native browser preferences](protocol/social.md#native-browser-preferences)
 - [Persistent player channels and moderation](protocol/social.md#persistent-player-channels-and-moderation)
 - [Native chat history](protocol/social.md#native-chat-history)
 - [Chat certificate required for launch, December 1, 2026](protocol/social.md#chat-certificate-required-for-launch-december-1-2026)
@@ -563,6 +566,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Hosted challenge, encounter and administration routes](protocol/compatibility.md#hosted-challenge-encounter-and-administration-routes)
 - [Hosted player bounties, trade, fitting and Skyhook cleanup](protocol/compatibility.md#hosted-player-bounties-trade-fitting-and-skyhook-cleanup)
 - [Hosted Discovery, main-bank ESS, chat and Hub commands](protocol/compatibility.md#hosted-discovery-main-bank-ess-chat-and-hub-commands)
+- [Hosted reserve ESS, Keeper, login milestone and ballpark operations](protocol/compatibility.md#hosted-reserve-ess-keeper-login-milestone-and-ballpark-operations)
 - [Hosted catalog, reward and staff routes](protocol/compatibility.md#hosted-catalog-reward-and-staff-routes)
 - [Native client diagnostics](protocol/compatibility.md#native-client-diagnostics)
 - [Cluster, character and station route ownership](protocol/compatibility.md#cluster-character-and-station-route-ownership)
@@ -1041,6 +1045,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Bookmark approach](protocol/navigation.md#bookmark-approach)
 - [Space position diagnostics](protocol/navigation.md#space-position-diagnostics)
 - [Native ballpark relativity](protocol/navigation.md#native-ballpark-relativity)
+- [Native ballpark formations and staff operations](protocol/navigation.md#native-ballpark-formations-and-staff-operations)
 - [Peer gate and cloak history](protocol/navigation.md#peer-gate-and-cloak-history)
 - [Peer movement history](protocol/navigation.md#peer-movement-history)
 - [Peer warp and target locks](protocol/navigation.md#peer-warp-and-target-locks)
@@ -1402,6 +1407,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 - [Project Discovery local geometry training](protocol/project-discovery.md)
 - [Encounter Surveillance System main bank](protocol/agency.md#encounter-surveillance-system-main-bank)
+- [Encounter Surveillance System reserve bank](protocol/agency.md#encounter-surveillance-system-reserve-bank)
 - [Warpath security mission season](protocol/agency.md#warpath-security-mission-season)
 - [Dynamic bounty payouts and map output](protocol/agency.md#dynamic-bounty-payouts-and-map-output)
 - [Hosted public activities](protocol/agency.md#hosted-public-activities)

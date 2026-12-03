@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Globalization;
 using Eden.Gameplay.Exploration;
 using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
@@ -30,23 +29,13 @@ internal sealed class DungeonEditorCatalog(WorldDatabase database) : IDungeonEdi
 
     public IReadOnlyList<int> Factions() => ReadSites().Select(site => site.FactionId).OfType<int>().Distinct().Order().ToArray();
 
-    public IReadOnlyList<DungeonEditorLabel> Rooms(int dungeonId)
+    public IReadOnlyList<DungeonEditorLabel> Rooms(int dungeonId) =>
+        PreviewRooms(dungeonId).Select(room => new DungeonEditorLabel(room.Id, room.Name)).ToArray();
+
+    public IReadOnlyList<DungeonEditorRoom> PreviewRooms(int dungeonId)
     {
         using CatalogDbContext catalog = new(database.CatalogPath);
-        var rooms = catalog.Read(CatalogData.Client.Dungeons, (long)dungeonId)?.Rooms;
-        if (rooms is null)
-        {
-            return [];
-        }
-        return rooms
-            .Select(room =>
-            {
-                int id = int.Parse(room.Key, NumberStyles.None, CultureInfo.InvariantCulture);
-                string? name = room.Value.RoomName?.TrimStart('\uFEFF').Trim();
-                return new DungeonEditorLabel(id, string.IsNullOrEmpty(name) ? $"Room {id}" : name);
-            })
-            .OrderBy(room => room.Id)
-            .ToArray();
+        return catalog.DungeonEditorRooms(dungeonId);
     }
 
     public IReadOnlyList<DungeonEditorPaletteGroup> Palette()

@@ -54,7 +54,8 @@ internal sealed record LoginChallenge(
     byte[] ResponseHash,
     bool PlayerBounties = false,
     bool Ess = false,
-    ChatWordPolicy? WordPolicy = null
+    ChatWordPolicy? WordPolicy = null,
+    bool EssReserve = false
 ) : BlueModel
 {
     public override object ToBlue() =>
@@ -74,13 +75,17 @@ internal sealed record LoginChallenge(
                 ["cluster_usercount"] = 1,
                 ["proxy_nodeid"] = PilotLogin.NodeId,
                 ["user_logonqueueposition"] = 0,
-                ["config_vals"] = new ClientGlobalConfiguration(PlayerBounties, Ess, WordPolicy),
+                ["config_vals"] = new ClientGlobalConfiguration(PlayerBounties, Ess, WordPolicy, EssReserve),
             },
         };
 }
 
-internal sealed record ClientGlobalConfiguration(bool PlayerBounties = false, bool Ess = false, ChatWordPolicy? WordPolicy = null)
-    : BlueModel
+internal sealed record ClientGlobalConfiguration(
+    bool PlayerBounties = false,
+    bool Ess = false,
+    ChatWordPolicy? WordPolicy = null,
+    bool EssReserve = false
+) : BlueModel
 {
     // Build 3662168 defaults this flag off. Publish Eden's host policy during login so
     // both the Bounty Office window and the old bounty actions honor the suspension.
@@ -89,7 +94,7 @@ internal sealed record ClientGlobalConfiguration(bool PlayerBounties = false, bo
         {
             ["hide_player_bounties"] = PlayerBounties ? 0 : 1,
             ["ess_disabled"] = !Ess,
-            ["ess_reserve_disabled"] = true,
+            ["ess_reserve_disabled"] = !Ess || !EssReserve,
             ["banned_words_enabled"] = WordPolicy?.Terms(ChatWordPolicyKind.Text).Count > 0,
             ["banned_words_search_enabled"] = WordPolicy?.Terms(ChatWordPolicyKind.Search).Count > 0,
         };

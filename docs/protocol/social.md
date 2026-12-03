@@ -11,6 +11,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Persistent player channels and moderation](#persistent-player-channels-and-moderation)
 - [Staff chat mutes](#staff-chat-mutes)
 - [Native word policy checks](#native-word-policy-checks)
+- [Native browser preferences](#native-browser-preferences)
 - [Native chat history](#native-chat-history)
 - [Chat certificate required for launch, December 1, 2026](#chat-certificate-required-for-launch-december-1-2026)
 - [Help and Rookie Help chat](#help-and-rookie-help-chat)
@@ -119,6 +120,21 @@ Its `bannedwords_regexes.pyj` reads `regex` and `hash` before compiling the list
 `BannedWordsTests.NativeWordChecksAdvertiseSeparateRulesAndEnforceTheChatList` and the staff mute exact case
 passed together in 26.80 seconds after a 26.43-second build. The word check covers separate flags and wire lists,
 literal punctuation, named validation replies, and enforcement on the chat send path.
+
+## Native browser preferences
+
+`browserLockdownSvc.GetDefaultHomePage()` and `IsBrowserInLockdown()` read the host's browser preferences before or
+after pilot selection. `EDEN_BROWSER_HOME_PAGE` accepts a credential-free HTTP or HTTPS address. The default is
+`about:blank`. `EDEN_BROWSER_LOCKDOWN=1` activates the client's restricted state and selects `about:blank`, which
+the pinned client's site list allows by default. These settings are read at startup.
+
+Build **3662168** `carbonui/control/browser/sites.pyj` requests both values and adds `about:blank` to its whitelist.
+EVE.js **261130.2** `browserLockdownService.js` corroborates the default home and unrestricted state. The RPCs supply
+preferences to the retained site helper. The original in-game browser was retired in 2016.
+[EVE University Neocom history](https://wiki.eveuniversity.org/Neocom#Browser)
+
+`ChatStartupTests.NativeBrowserPolicyReadsSiteSettingsAndUsesTheBlankPageDuringLockdown` passed all three
+cases in 13.55 seconds after a 33.03-second build.
 
 ## Native chat history
 

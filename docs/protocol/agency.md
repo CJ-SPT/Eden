@@ -310,8 +310,9 @@ Eden places the entrance beyond the system's static geometry and uses the bank a
 Warping to coordinates inside the pocket routes the ship to the beacon. The bank's 75 km field prevents ordinary warp.
 Other field effects such as module inhibition and boarding restrictions remain outside the hosted implementation.
 
-Resident NPC bounty settlement credits the pilot with 60% of the adjusted amount and records the remaining 40% as
-their main bank contribution. The first contribution opens a 2 hour 45 minute window. Whole contributions are credited
+Resident NPC bounty settlement credits the pilot with 60% of the adjusted amount. The remaining 40% funds the main
+bank under the main-only setting or both banks when the [reserve bank is enabled](#encounter-surveillance-system-reserve-bank).
+The first main contribution opens a 2 hour 45 minute window. Whole contributions are credited
 to the contributing wallets at its deadline, including offline pilots. The resident transaction records journal entry
 type `155`. Balances, contributor shares, the deadline and the most recent 50 successful thefts survive a checkpoint.
 A main bank link must remain in range and on the same ship for six minutes. A link with a completion time before the
@@ -322,16 +323,12 @@ restart clears live links.
 
 | Request | Native reply and behavior |
 | --- | --- |
-| `essMgr.GetDataForClientSolarSystem()` | A system dictionary with the bank and beacon IDs, funds, bounty multiplier, autopayment deadline, active main link and idle reserve fields. Outside hosted systems the reply is Python `None`. |
+| `essMgr.GetDataForClientSolarSystem()` | A system dictionary with the bank and beacon IDs, funds, bounty multiplier, autopayment deadline, active main link and reserve fields. Outside hosted systems the reply is Python `None`. |
 | `essMgr.AttemptLinkToMainBank()` and `essMgr.RequestMainBankUnlink()` | Python `None` on a successful request. The linking session receives native link, success or disconnect events and normal cargo updates. Sessions observing the bank receive `OnSystemESSDataChanged`. |
 | `essMgr.GetMainBankTheftsForClientSolarSystem()` | Recent theft dictionaries with pilot, settled ISK-equivalent bond value, date and link ID. |
-| `dynamicResourceCacheMgr.GetESSSystemDetails(solarSystemID)` | Dictionary with the main bank's current payment-window stage and active link count. The disabled reserve fields report an idle state. |
+| `dynamicResourceCacheMgr.GetESSSystemDetails(solarSystemID)` | Dictionary with the main bank's current payment-window stage, reserve timing and total active link count. |
 | `dynamicResourceCacheMgr.GetESSReserveBankKeys(solarSystemID)` | List of reserve key type IDs whose mounted localized item descriptions name the requested hosted system's region. The catalog's reserve key definitions supply valid 15- and 45-pulse keys. |
-| `dynamicResourceCacheMgr.GetESSAgencyData()` | System-to-bank dictionary for funded main banks, including adjusted bounty output, main bank balance and idle reserve status. |
-
-The stock reserve feature flag remains disabled. The main bank receives the entire withheld share. The key directory
-describes catalog items. Reserve bank unlocking, transfer links and payouts require a separate gameplay implementation.
-The stock main bank history dialog calls both history methods. Its reserve history compatibility reply is an empty list.
+| `dynamicResourceCacheMgr.GetESSAgencyData()` | System-to-bank dictionary for funded or open banks, including adjusted bounty output, both balances and reserve status. |
 
 ### References and pinned-client evidence
 
@@ -368,6 +365,65 @@ and reserve history replies, regional key data, gate eligibility, settlement at 
 bounty credit, transport disconnect after a system change, physical bond cargo, and restored autopayment after
 checkpoint. A focused run of the dynamic bounty, bounty journal and Agency methods passed all 24 cases in 32 seconds.
 The catalog setup checks passed 9 of 9 in 2.44 seconds.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.
+
+## Encounter Surveillance System reserve bank
+
+Set both `EDEN_ENABLE_ESS=1` and `EDEN_ENABLE_ESS_RESERVE=1` on a resident host to enable reserve transfers. Reserve
+funding receives 2.5% of the amount withheld for ESS, equivalent to 1% of adjusted NPC bounties before cent rounding.
+The remainder funds the main bank. Each successful unlock consumes one matching regional reserve security key from
+the selected pilot's active cargo hold. Keys open 15- or 45-pulse sessions. A funded bank accepts links from eligible
+ships within 10 km. A pilot can hold one ESS link at a time across both banks.
+
+Every minute, the eligible linked pilots share the pulse's budget. The budget follows the pinned lead and tail payout
+formula and is capped by the actual reserve. Payments issue physical SCC encrypted bonds when the planned denominations
+fit the ship's cargo hold. An unpaid share stays in reserve. The durable balance, pulse deadlines and latest 50 payment
+records survive a checkpoint. Live links end when pilots disconnect, leave range, change ships or reach the end of the window. On
+restart the reserve retains its original window and starts with no active links. Elapsed pulses without links spend no
+funds and leave the next deadline aligned to the original window.
+
+| Request | Native reply and behavior |
+| --- | --- |
+| `essMgr.RequestUnlockReserveBank(typeID)` | Consumes the matching key and returns Python `None` on success. The opening reaches active pilot sessions in that region as `OnReserveBankUnlock`. |
+| `essMgr.AttemptLinkToReserveBank()` and `essMgr.RequestReserveBankUnlink()` | Return Python `None` on a successful request. Link and disconnect notifications follow the selected session. Pulse awards use native inventory changes, and full holds receive the native inventory-full notification. |
+| `essMgr.IsClientLinkedToReserveBank()` | Native Boolean for the selected pilot's current ship and system on this session. |
+| `essMgr.GetReserveBankTheftsForClientSolarSystem()` | Lists the bank's committed physical bond payments with pilot, value, date and link ID. The stock history dialog reads this beside main bank thefts. |
+
+The opt-in feature consumes regular inventory keys. The live key discovery sites described by CCP are outside Eden's
+hosted content. The mounted catalog supplies the eight key definitions, their allowed regions and their pulse counts.
+The checked build has at least one matching regional key for each of the 2,712 claimable systems.
+
+### References and pinned-client evidence
+
+CCP describes the keyed region access, one-minute transfers and region-wide unlock signal. The release notes specify
+physical bond sharing, 15- and 45-minute windows, and a single intrusion link per pilot.
+[CCP Grand Heist](https://www.eveonline.com/news/view/the-grand-heist) ·
+[CCP 19.06 patch notes](https://www.eveonline.com/news/view/patch-notes-version-19-06) ·
+[EVE University ESS](https://wiki.eveuniversity.org/Encounter_Surveillance_System)
+
+Build `3662168` `dynamicresources/common/ess/formulas.pyj` supplies the rising and falling pulse formula. The stock
+`essSystemInfoContainer.pyj` derives the duration label from total pulses and divides the `reserveTimeChosen` tooltip
+field by 60. `notifications/client/essNotificationAdapter.pyj` identifies the regional unlock and inventory-full event
+shapes. Eden uses the policy from local EVE.js `261130.2` for the 97.5% main share of withheld bounty, 15 million ISK
+maximum pulse payout, 1.5 window factor, quadratic lead and tail, and zero padding. Both server settlement and the
+client-facing dynamic resource settings use those same values and the donor's time access factor of 3.
+
+| EVE.js source under `server/src/services/dynamic/` | SHA-256 |
+| --- | --- |
+| `essReserveRuntime.js` | `814d6456a246f2549469734654c3d389792069d9e6c48ae8d825de7a763ad707` |
+| `dynamicResourceState.js` | `371ae8d8e13838652819c1bee4b6d11171942ed7714af886beeb422e4032c750` |
+
+### Validation
+
+**Automated validation.**
+`FullyQualifiedName=Eden.Protocol.Tests.Combat.EssMainBankTests.ReserveKeyOpensFundedWindowAndPulsesSettleOnlyCurrentLinksAcrossCheckpoint`
+passed in 13.02 seconds alongside the main bank exact test (20.63-second build, 17.00-second test invocation). It
+covers native key selection and consumption, authoritative displacement before unlock, exact shared payout deadlines,
+disconnect, the checkpoint's remaining deadline and the next 45-pulse window. The earlier combined ESS, dynamic
+bounty, journal and Agency run passed all 25 cases. Catalog setup checks passed 9 of 9.
 
 **Live acceptance.** Not performed; agent client testing is disabled.
 

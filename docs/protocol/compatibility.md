@@ -492,6 +492,52 @@ Not performed; agent client testing is disabled.
 
 None.
 
+## Hosted reserve ESS, Keeper, login milestone and ballpark operations
+
+| Hosted operations | Added pairs |
+| --- | ---: |
+| [Encounter Surveillance System reserve bank](agency.md#encounter-surveillance-system-reserve-bank) | 5 |
+| [Keeper editor binding and room navigation](catalog.md#keeper-editor-binding-and-room-navigation) | 4 |
+| [Native ballpark formations and staff operations](navigation.md#native-ballpark-formations-and-staff-operations) | 3 |
+| [Login playtime milestone](characters.md#login-playtime-milestone) | 2 |
+| [Native browser preferences](social.md#native-browser-preferences) | 2 |
+
+World version **291** stores reserve funding, unlock windows, pulse history and account milestone progress.
+The reserve bank has its own opt-in setting. Keeper uses the installed dungeon catalog and per-connection editor
+state. Ballpark inspection uses the live sight partition and fleet layout, and fast docking uses resident station custody.
+
+A 110.11-second scan used the build 3662168 archive, SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`, and the working tree over `4ccb76f3`.
+It found **1,155 of 1,364 pairs (84.7%)**, with **200 unmatched**, **9 compatibility-only**,
+**30 unresolved selectors**, and zero decode failures. All 1,929 caller sites agree with the original inventory.
+The generated route registry and unresolved CSV match byte for byte.
+
+### Automated validation
+
+Exact checks cover reserve keys, timed payouts and checkpoint recovery, the private Keeper editor and catalog reads,
+ballpark layouts and partition changes, fast NPC station docking, login milestone leases and payout, and host browser
+configuration. The route classifier passed 21 tests, catalog setup passed nine, and formatting policy passed nine.
+The checks and the runtime catalog policy completed in 5.15 seconds.
+
+The affected filter passed **141 of 141** tests in 98.36 seconds after a 30.18-second build. The final ESS
+position check also passed both main and reserve exact lifecycle cases, including a displacement immediately
+before a key request and an unchanged cargo key count after the refusal. That final two-case run took 15.22 seconds
+after a 10.25-second build. The final solution restore and build took 1.57 seconds with zero warnings and errors.
+
+```text
+FullyQualifiedName~Eden.Protocol.Tests.Chat.ChatStartupTests|FullyQualifiedName~Eden.Protocol.Tests.Flight.BallparkStaffTests|FullyQualifiedName~Eden.Protocol.Tests.Flight.FlightSessionTests|FullyQualifiedName~Eden.Protocol.Tests.Flight.AutoNavigationTests|FullyQualifiedName~Eden.Protocol.Tests.Fleets.FleetRulesTests|FullyQualifiedName~Eden.Protocol.Tests.Combat.EssMainBankTests|FullyQualifiedName~Eden.Protocol.Tests.Combat.DynamicBountyTests|FullyQualifiedName~Eden.Protocol.Tests.Combat.NpcBountyJournalTests|FullyQualifiedName~Eden.Protocol.Tests.Exploration.DungeonEditorHandlerTests|FullyQualifiedName~Eden.Protocol.Tests.Exploration.DungeonEditorCatalogTests|FullyQualifiedName~Eden.Protocol.Tests.Exploration.AgencyTests|FullyQualifiedName~Eden.Protocol.Tests.PilotSessions.LoginMilestoneTests|FullyQualifiedName~Eden.Protocol.Tests.PilotSessions.PilotLoginTests|FullyQualifiedName~Eden.Protocol.Tests.PilotSessions.SeasonalLoginCampaignTests|FullyQualifiedName~Eden.Protocol.Tests.PilotSessions.CharacterLogoffTests|FullyQualifiedName~Eden.Protocol.Tests.Persistence.DetachedCheckpointTests|FullyQualifiedName~Eden.Protocol.Tests.Persistence.WorldInitializationTests|FullyQualifiedName=Eden.Protocol.Tests.PilotSessions.PilotServicesTests.CharacterLogoffUsesClientSessionResetAndAllowsAnotherOwnedPilotOnTheSameConnection
+```
+
+`Format.ps1 -Check` checked 4,000 files and line widths in a 73.91-second final snapshot check.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
 ## Legacy directory, sovereignty and account reads
 
 | Feature | Pinned routes |

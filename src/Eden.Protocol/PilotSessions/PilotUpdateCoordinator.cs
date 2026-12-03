@@ -118,7 +118,8 @@ internal sealed class PilotUpdateCoordinator(
     PetitionMonitor? petitions = null,
     ShipEmblemMonitor? shipEmblems = null,
     WarpathMonitor? warpath = null,
-    Eden.Protocol.Exploration.EssMonitor? ess = null
+    Eden.Protocol.Exploration.EssMonitor? ess = null,
+    Eden.Protocol.Redemption.LoginMilestoneMonitor? loginMilestone = null
 )
 {
     public bool IsAccountMonitoring => redemption.IsMonitoring || entitlements?.IsMonitoring == true;
@@ -126,6 +127,7 @@ internal sealed class PilotUpdateCoordinator(
         autoMining?.IsMonitoring == true
         || hacking?.IsMonitoring == true
         || ess?.HasLink == true
+        || loginMilestone?.IsMonitoring == true
         || overload.IsMonitoring
         || capacitorBoosters.IsMonitoring
         || corporations.IsMonitoring
@@ -214,6 +216,7 @@ internal sealed class PilotUpdateCoordinator(
 
     internal void Disconnect(PilotCallContext context)
     {
+        loginMilestone?.Leave(context);
         ess?.Leave(context);
         crimewatch.Reset();
         autoMining?.Cancel(context);
@@ -221,6 +224,7 @@ internal sealed class PilotUpdateCoordinator(
 
     public void Leave(PilotCallContext context)
     {
+        loginMilestone?.Leave(context);
         ess?.Leave(context);
         shipEmblems?.Dispose();
         hypernet?.Reset();
@@ -322,6 +326,7 @@ internal sealed class PilotUpdateCoordinator(
         shipEmblems?.Advance(context);
         warpath?.Advance(context);
         ess?.Advance(context);
+        loginMilestone?.Advance(context);
         using (SessionPerformance.Phase("update.targeting"))
         {
             targeting.Advance(context);

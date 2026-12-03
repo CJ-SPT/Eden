@@ -75,7 +75,7 @@ internal sealed class AgencyHandler(
             "GetOreAnomaliesCount" => new AgencyCounts(directory.Ore(now).Available),
             "GetOreAnomaliesCountInRange" => new AgencyCounts(directory.OreInRange(context.Pilot.SystemId, now)),
             "GetBulwarkMiningSiteCounts" => new AgencyCounts(directory.Bulwark(now)),
-            "GetDynamicResourceSettings" => new AgencyEssSettings(ess?.Enabled == true),
+            "GetDynamicResourceSettings" => new AgencyEssSettings(ess is { Enabled: true, ReserveEnabled: false }),
             "GetESSAgencyData" when ess is { Enabled: true } && bounties is not null => new EssAgencyBanks(ess.Banks(), bounties.ReadMap()),
             "get_content_data" => BlueEmpty.List,
             // Preserve the native collection shape of dormant providers.

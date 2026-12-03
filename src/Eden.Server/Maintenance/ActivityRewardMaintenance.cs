@@ -39,6 +39,7 @@ internal sealed class ActivityRewardMaintenance(
         try
         {
             using var operation = operations?.Begin();
+            ess?.AdvanceReservePulses();
             rewards.Advance();
             ess?.AdvanceAutopay();
         }

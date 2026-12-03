@@ -14,17 +14,36 @@ internal sealed class PilotSightGrid
     {
         internal readonly List<long> Ids = [];
         internal readonly Dictionary<long, int> Slots = [];
+        internal long PartitionId;
     }
 
     private const int SamplesPerCell = 16;
     private const int MaximumSightings = 12;
     private readonly Dictionary<Cell, Occupants> _cells = [];
     private readonly object _gate = new();
+    private long _nextPartitionId;
 
     private static Cell? Key(int system, SpacePosition? position) =>
         position is null ? null : new(system, Coordinate(position.X), Coordinate(position.Y), Coordinate(position.Z));
 
     private static long Coordinate(double meters) => (long)Math.Floor(meters / NpcEncounterDefinitions.VisibilityRange);
+
+    internal long? PartitionId(int system, long shipId, SpacePosition? position)
+    {
+        var cell = Key(system, position);
+        lock (_gate)
+        {
+            if (cell is not { } current || !_cells.TryGetValue(current, out var occupants) || !occupants.Slots.ContainsKey(shipId))
+            {
+                return null;
+            }
+            if (occupants.PartitionId == 0)
+            {
+                occupants.PartitionId = ++_nextPartitionId;
+            }
+            return occupants.PartitionId;
+        }
+    }
 
     internal IReadOnlyList<long> Nearby(int system, SpacePosition origin)
     {

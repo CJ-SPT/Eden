@@ -66,7 +66,12 @@ internal static class ServerServices
         services.AddSingleton(warpath ?? WarpathSchedule.Read(Environment.GetEnvironmentVariable("EDEN_WARPATH_START")));
         var bounties = playerBounties ?? new(Environment.GetEnvironmentVariable("EDEN_HISTORICAL_PLAYER_BOUNTIES") == "1");
         services.AddSingleton(bounties with { Enabled = liveWorld && bounties.Enabled });
-        var surveillance = ess ?? new(Environment.GetEnvironmentVariable("EDEN_ENABLE_ESS") == "1");
+        var surveillance =
+            ess
+            ?? new(
+                Environment.GetEnvironmentVariable("EDEN_ENABLE_ESS") == "1",
+                Environment.GetEnvironmentVariable("EDEN_ENABLE_ESS_RESERVE") == "1"
+            );
         services.AddSingleton(surveillance with { Enabled = liveWorld && surveillance.Enabled });
         services.AddSingleton(
             wordPolicy
@@ -74,6 +79,12 @@ internal static class ServerServices
                     Environment.GetEnvironmentVariable("EDEN_BLOCKED_WORDS"),
                     Environment.GetEnvironmentVariable("EDEN_BLOCKED_SEARCH_TERMS")
                 )
+        );
+        services.AddSingleton(
+            BrowserAccessPolicy.Read(
+                Environment.GetEnvironmentVariable("EDEN_BROWSER_LOCKDOWN") == "1",
+                Environment.GetEnvironmentVariable("EDEN_BROWSER_HOME_PAGE")
+            )
         );
         services.AddSingleton(_ => CatalogProvider.Open(database.CatalogPath));
         services.AddSingleton(
@@ -101,7 +112,8 @@ internal static class ServerServices
                     homeStationMoveEvents: provider.GetRequiredService<Eden.Gameplay.Characters.IHomeStationMoveEvents>(),
                     combatPresence: provider.GetRequiredService<Eden.Gameplay.Combat.IPilotCombatPresence>(),
                     playerBounties: bounties.Enabled,
-                    ess: surveillance.Enabled ? provider.GetRequiredService<Eden.World.Combat.EssBankStore>() : null
+                    ess: surveillance.Enabled ? provider.GetRequiredService<Eden.World.Combat.EssBankStore>() : null,
+                    loginMilestones: provider.GetRequiredService<Eden.World.Redemption.AccountLoginMilestoneStore>()
                 )
             );
         }

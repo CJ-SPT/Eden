@@ -25,6 +25,7 @@ public interface IStationDocking
 {
     DockedPilot Dock(long pilotId, long shipId, long stationId);
     DockingAttempt RequestDock(long pilotId, long shipId, long stationId);
+    DockingAttempt RequestStaffStationDock(long pilotId, long shipId, long stationId);
     bool HasDockingStanding(long pilotId, int stationId);
 }
 

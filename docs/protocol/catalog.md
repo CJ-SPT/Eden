@@ -28,6 +28,50 @@ for additional IDs. Room traversal, spawning and publishing are separate operati
 
 Evidence and test results are recorded in [Hosted catalog, reward and staff routes](compatibility.md#hosted-catalog-reward-and-staff-routes).
 
+### Keeper editor binding and room navigation
+
+The pinned scenario manager calls `keeper.GetLevelEditor()` and binds the returned moniker. The stock `/dgoto` path constructs
+the same service moniker with `session.userid` as its bind parameter. Eden authorizes selected pilots with the authenticated
+content account role. The returned moniker checks the owning account. A fresh binding can be requested after pilot selection.
+Bound references and room selections belong to the current connection and end when the pilot logs off.
+
+| Call | Request and result |
+| --- | --- |
+| `keeper.GetLevelEditor` | No arguments. Returns the native Carbon moniker with the service, node, account bind parameter and session check. |
+| `keeper.MachoResolveObject` | Own account ID. Returns the hosting node ID. |
+| `keeper.MachoBindObject` | Own account ID and a pending first call or Python None. Returns the bound reference and the first result. |
+| Bound `EditDungeon` | Installed dungeon ID and optional `roomID` keyword. Opens the requested room or the first indexed room. |
+| Bound `GotoRoom` | Room ID in the selected dungeon. Updates the editor cursor and returns Python None. Selects by installed room identity. |
+| Bound `GetCurrentlyEditedRoomID`, `Reset` | Read the current room ID or clear the editor selection. An empty selection reads as Python None. |
+
+Room navigation uses the cached room metadata shared with `DEGetRooms`. The owner receives `OnDungeonEdit(dungeonID, roomID, roomPos)`
+with the installed room origin after a successful selection. This record covers the editor cursor. Playtest spawning needs an
+isolated scene lifecycle, and AIR Operations presence and spawnpoint reads need their own assignment authority.
+
+The original build 3662168 archive hash is
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. EVE.js 261130.2 corroborates a
+connection-owned editor context, installed room selection and Reset.
+
+| Evidence file | SHA-256 |
+| --- | --- |
+| `eve/client/script/parklife/scenarioMgr.pyj` | `7ac1c53343ddef7ef2bc06d29f79ea5c919ce008410d8f0d48b7f164932c70f9` |
+| `eve/client/script/ui/inflight/dungeoneditor.pyj` | `e89611d2baea9bda0b094b1fa109473350ad82508762bcfd025f044a8b7a078d` |
+| `eve/devtools/script/svc_slash.pyj` | `c1dedbceb6272261fdb36b3f39e0480141db941ea87d27232248e6b88e12e1e4` |
+| `carbon/common/script/net/moniker.pyj` | `bda452c5bb916d27bbafa8421b38589b0fe09363647c600d0639acd071ec7464` |
+| EVE.js `server/src/services/dungeon/dungeonLevelEditorService.js` | `94599b5375a5d5246b8cd94dd38a03496f1d812b7c197061b8b95b3b4b0e0a53` |
+| EVE.js `server/src/services/dungeon/dungeonEditorAuthority.js` | `9560cde057452307c37f3ddc3b1d6f240da9747bca34c0e7075ca73ef7ad41cc` |
+
+**Automated validation.** `Test-Feature.ps1 -Filter` matched and passed the two cases below in an isolated checkout of
+`4ccb76f3` plus the editor changes. The build took 25.38 s and the test runner took 37.21 s. Checks covered the moniker wire data,
+permission and session boundaries, default and cross-dungeon selection, room state and notices, and the existing catalog palette.
+
+- `Eden.Protocol.Tests.Exploration.DungeonEditorHandlerTests.NativeEditorMonikerNavigatesOnlyInstalledRoomsForItsOwnContentSession`
+- `Eden.Protocol.Tests.Exploration.DungeonEditorCatalogTests.ContentRoleReadsPinnedLayoutAndPaletteWithNativeCollections`
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.
+
 ## Completed catalog adoption and access guard, November 7, 2026
 
 The final access policy reports zero ordinary catalog bypasses and accounts for all 442 datasets and 4,913,627 records. The coverage report includes 522 generated payload classes, 27 named union types, zero unresolved fields, explicit storage/verification boundaries and 140 classified identifier/selection entries. [Adoption and remaining constants](../catalog-adoption.md) documents each category and the procedure for extending it.

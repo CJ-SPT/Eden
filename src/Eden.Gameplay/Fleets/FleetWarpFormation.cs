@@ -21,8 +21,10 @@ public enum FleetFormationSkill
 
 public sealed record FleetFormationSettings(FleetFormation Type, int Spacing, int Size)
 {
-    private static readonly int[] Spacings = [1_000, 2_000, 3_000, 4_000, 5_000, 10_000];
-    private static readonly int[] Sizes = [10_000, 20_000, 30_000, 40_000, 50_000, 100_000];
+    public const int DefaultSpacing = 1_000;
+    public const int DefaultSize = 10_000;
+    private static readonly int[] Spacings = [DefaultSpacing, 2_000, 3_000, 4_000, 5_000, 10_000];
+    private static readonly int[] Sizes = [DefaultSize, 20_000, 30_000, 40_000, 50_000, 100_000];
 
     public void Validate(int formationLevel, int coordinationLevel)
     {

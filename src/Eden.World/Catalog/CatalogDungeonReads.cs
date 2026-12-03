@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Globalization;
 using Eden.Data.Catalog;
 using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Inventory;
@@ -8,6 +9,27 @@ namespace Eden.World.Catalog;
 
 public sealed partial class CatalogDbContext
 {
+    private static readonly CatalogDefinition<ImmutableArray<DungeonEditorRoom>> s_editorRooms = new(
+        "dungeon/editor-rooms",
+        (catalog, dungeonId) =>
+            catalog
+                .Read(CatalogData.Client.Dungeons, (long)dungeonId)
+                ?.Rooms?.Select(room =>
+                {
+                    int id = int.Parse(room.Key, NumberStyles.None, CultureInfo.InvariantCulture);
+                    string? name = room.Value.RoomName?.TrimStart('\uFEFF').Trim();
+                    return new DungeonEditorRoom(
+                        id,
+                        string.IsNullOrEmpty(name) ? $"Room {id}" : name,
+                        new(room.Value.X ?? 0, room.Value.Y ?? 0, room.Value.Z ?? 0)
+                    );
+                })
+                .OrderBy(room => room.Id)
+                .ToImmutableArray()
+            ?? [],
+        Estimate: rooms => rooms.Sum(room => 96L + room.Name.Length * 2L)
+    );
+
     private static readonly CatalogDefinition<ImmutableArray<DungeonEditorSite>> s_sites = new(
         "dungeon/editor-sites",
         (catalog, _) =>
@@ -71,6 +93,8 @@ public sealed partial class CatalogDbContext
     );
 
     internal ImmutableArray<DungeonEditorSite> DungeonEditorSites() => GlobalDefinition(s_sites);
+
+    internal ImmutableArray<DungeonEditorRoom> DungeonEditorRooms(int dungeonId) => Definition(s_editorRooms, dungeonId);
 
     internal ImmutableArray<DungeonEditorPaletteGroup> DungeonEditorPalette() => GlobalDefinition(s_palette);
 }

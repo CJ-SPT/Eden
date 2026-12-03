@@ -29,7 +29,7 @@ internal sealed class MachoNetReadHandler(
             ("machoNet", "GetConnectedClusterName") => ReadClusterValue(arguments, keywords, ClusterName),
             ("machoNet", "GetConnectedClusterMode") => ReadClusterValue(arguments, keywords, ClusterMode),
             ("machoNet", "GetGlobalConfig") => arguments is object?[] { Length: 0 } && keywords is not { Count: > 0 }
-                ? new ClientGlobalConfiguration(bounties?.Enabled == true, ess?.Enabled == true, wordPolicy)
+                ? new ClientGlobalConfiguration(bounties?.Enabled == true, ess?.Enabled == true, wordPolicy, ess?.ReserveEnabled == true)
                 : new PilotCallResult.Failure("Global configuration does not accept arguments."),
             ("machoNet", "GetTime") => clock.GetUtcNow().UtcDateTime.ToFileTimeUtc(),
             ("cache", "GetServerVersionAndBuild") => arguments is object?[] { Length: 0 } && keywords is not { Count: > 0 }

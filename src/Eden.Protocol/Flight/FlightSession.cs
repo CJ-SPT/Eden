@@ -991,6 +991,8 @@ internal sealed partial class FlightSession(
 
     public IEnumerable<PilotContact> VisiblePilots() => space.Peers(Pilot).Select(ship => ship.Pilot).Prepend(PilotContact.From(Pilot));
 
+    internal long? SightPartition(long shipId) => InBallpark ? space.SightPartition(Pilot, shipId) : null;
+
     private void LeaveSpace(bool keepBallpark = false)
     {
         EndUndockProtection(publish: false);
@@ -1990,7 +1992,7 @@ internal sealed partial class FlightSession(
                 _navigation.Stop();
                 Update(new DestinyCommand.Stop(Pilot.ShipId));
                 return PilotCallResult.None;
-            case FlightCommand.Dock(var station, var ship)
+            case FlightCommand.Dock(var station, var ship) dock
                 when ship == Pilot.ShipId
                     && station > 0
                     && Scene.Objects.FirstOrDefault(o =>
@@ -2003,7 +2005,8 @@ internal sealed partial class FlightSession(
                     return denied;
                 }
                 if (
-                    !NearEnoughToDock(destination)
+                    !dock.RemoteStationDock && !NearEnoughToDock(destination)
+                    || dock.RemoteStationDock && (docking is null || destination.CategoryId != (int)InventoryCategory.Station)
                     || docking is null && (station != Pilot.StationId || Pilot.SystemId != Pilot.HomeSystemId)
                 )
                 {
@@ -2011,7 +2014,10 @@ internal sealed partial class FlightSession(
                 }
                 if (docking is not null)
                 {
-                    switch (docking.RequestDock(Pilot.PilotId, ship, station))
+                    var attempt = dock.RemoteStationDock
+                        ? docking.RequestStaffStationDock(Pilot.PilotId, ship, station)
+                        : docking.RequestDock(Pilot.PilotId, ship, station);
+                    switch (attempt)
                     {
                         case DockingAttempt.Docked docked:
                             Pilot = docked.Pilot;

@@ -184,7 +184,14 @@ public sealed partial class SqliteWorld
         return transfer;
     }
 
-    internal DockedPilot Dock(WorldAction world, CatalogDbContext catalog, long pilotId, long shipId, long locationId)
+    internal DockedPilot Dock(
+        WorldAction world,
+        CatalogDbContext catalog,
+        long pilotId,
+        long shipId,
+        long locationId,
+        bool requireApproach = true
+    )
     {
         if (world is EconomyTransaction)
         {
@@ -226,8 +233,9 @@ public sealed partial class SqliteWorld
         double shipRadius = catalog.RequireItem(pilot.ActiveShip.TypeId).Radius ?? 0;
         if (
             destination.SolarSystemId != system
-            || new SpacePosition(position.X, position.Y, position.Z).DistanceTo(new(destination.X, destination.Y, destination.Z))
-                > (catalog.RequireItem(destination.TypeId).Radius ?? 0) + shipRadius + DockingDefinitions.MaximumRange
+            || requireApproach
+                && new SpacePosition(position.X, position.Y, position.Z).DistanceTo(new(destination.X, destination.Y, destination.Z))
+                    > (catalog.RequireItem(destination.TypeId).Radius ?? 0) + shipRadius + DockingDefinitions.MaximumRange
         )
         {
             throw new InvalidDataException("The station is outside docking range.");

@@ -110,6 +110,7 @@ internal sealed partial class LiveWorld
                 continue;
             }
             var activity = CapsuleerActivity.Capture();
+            _loginMilestones?.Checkpoint(Economy);
             if (activity is not null && activity.ElapsedTicks != _activityCheckpointTicks)
             {
                 _activityCheckpointTicks = activity.ElapsedTicks;

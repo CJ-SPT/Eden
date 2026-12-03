@@ -1,6 +1,9 @@
 using System.Security.Cryptography;
+using Eden.Gameplay.Chat;
+using Eden.Protocol.Chat;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
+using Eden.Protocol.Tests.PilotSessions;
 using Eden.Server.Chat;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -8,6 +11,36 @@ namespace Eden.Protocol.Tests.Chat;
 
 public sealed class ChatStartupTests
 {
+    [Theory]
+    [InlineData(false, null, "about:blank")]
+    [InlineData(false, "https://portal.example.invalid/start", "https://portal.example.invalid/start")]
+    [InlineData(true, "https://portal.example.invalid/start", "about:blank")]
+    public void NativeBrowserPolicyReadsSiteSettingsAndUsesTheBlankPageDuringLockdown(bool locked, string? home, string expectedHome)
+    {
+        using TestWorld world = new();
+        using CorporationTestClient client = new(world, 1000001);
+        ChatSafetyHandler handler = new(BrowserAccessPolicy.Read(locked, home));
+        Assert.Equal(expectedHome, BlueRead.Text(Reply("GetDefaultHomePage")));
+        Assert.Equal(locked, Reply("IsBrowserInLockdown"));
+        Assert.Equal(ChatSafetyHandler.EmptySitesHash, BlueRead.Text(Reply("GetFlaggedSitesHash")));
+        Assert.IsType<PilotCallResult.Failure>(
+            handler.Call(client.Context, "browserLockdownSvc", "GetDefaultHomePage", new object?[] { 1L }, null)
+        );
+        Assert.Throws<InvalidDataException>(() => BrowserAccessPolicy.Read(false, "https://user:token@example.invalid/"));
+        Assert.Throws<InvalidDataException>(() => BrowserAccessPolicy.Read(false, "file:///local"));
+
+        object? Reply(string method) =>
+            BlueMarshal.Decode(
+                BlueMarshal.Encode(
+                    Assert
+                        .IsType<PilotCallResult.Success>(
+                            handler.Call(client.Context, "browserLockdownSvc", method, Array.Empty<object?>(), null)
+                        )
+                        .Reply
+                )
+            );
+    }
+
     [Fact]
     public void NativeHelpRoutesUseConnectionLocaleAndOptionalOverride()
     {

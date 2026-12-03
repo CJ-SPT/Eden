@@ -62,7 +62,8 @@ public sealed class PilotLogin(
                 PilotLoginWire.HashArgument(credentials.Challenge),
                 bounties?.Enabled == true,
                 ess?.Enabled == true,
-                wordPolicy
+                wordPolicy,
+                ess?.ReserveEnabled == true
             )
         );
         var proof = LoginProof.Read(await packets.ReadAsync());

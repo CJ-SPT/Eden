@@ -850,6 +850,15 @@ internal sealed class SharedSpace(
 
     public ShipContact[] Peers(DockedPilot pilot) => Peers(pilot.SystemId, pilot.ShipId, pilot.Position);
 
+    internal long? SightPartition(DockedPilot viewer, long shipId)
+    {
+        var position =
+            shipId == viewer.ShipId
+                ? viewer.Position
+                : FindTargetablePeer(viewer.SystemId, viewer.ShipId, viewer.Position, shipId)?.Pilot.Position;
+        return _sightGrid.PartitionId(viewer.SystemId, shipId, position);
+    }
+
     internal ShipContact[] Peers(int system, long viewerId, SpacePosition? viewer) =>
         viewer is null ? [] : RunMotion(system, () => PeersOwned(system, viewerId, viewer), nameof(Peers));
 

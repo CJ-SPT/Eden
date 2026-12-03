@@ -1069,10 +1069,12 @@ internal sealed partial class ResidentEconomy
         RegisterShipEmblemFits();
         RegisterRedemption();
         RegisterSeasonalLoginClaims();
+        RegisterLoginMilestones();
         RegisterWarpathProgress();
         RegisterDiscoveryProgress();
         RegisterPlayerBounties();
         RegisterEssBanks();
+        RegisterEssReserves();
         RegisterSavedFittings();
         RegisterCharacterSettings();
         RegisterModState();

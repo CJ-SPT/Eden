@@ -88,11 +88,14 @@ internal sealed class PilotCallContext(
 
     public DockedPilot? DestroyedShip { get; private set; }
     internal ClientActivityObservation? ClientActivity { get; set; }
+    internal DungeonEditorPosition? DungeonEditor { get; set; }
     public FlightSession Flight => ActiveFlight ?? throw new InvalidOperationException("Select a pilot before entering flight.");
 
     public void Select(DockedPilot pilot)
     {
         ReleaseStructureControl();
+        DungeonEditor = null;
+        ReleaseReference(DungeonEditorHandler.BoundService);
         _combatProbeContacts = null;
         ReportedSkillTypes.Clear();
         ObserveExpertSystems(null);
@@ -161,6 +164,7 @@ internal sealed class PilotCallContext(
         _combatProbeContacts = null;
         ReportedSkillTypes.Clear();
         ObserveExpertSystems(null);
+        DungeonEditor = null;
         _bindings.ReleasePilotReferences();
         NotificationsBeforeFlight.Clear();
         Notifications.Clear();

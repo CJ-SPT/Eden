@@ -17,7 +17,7 @@ using Eden.World.Storage;
 namespace Eden.World.Combat;
 
 [Injectable(InjectionType.Singleton)]
-internal sealed class EssBankStore(WorldDatabase database, TimeProvider clock, EncounterSurveillanceOptions options)
+internal sealed partial class EssBankStore(WorldDatabase database, TimeProvider clock, EncounterSurveillanceOptions options)
     : IEncounterSurveillance
 {
     private const string LinkSequence = "EssBankLink";
@@ -79,7 +79,10 @@ internal sealed class EssBankStore(WorldDatabase database, TimeProvider clock, E
                 world
                     .Filter<SavedEssBank>(bank => bank.MainCents > 0)
                     .AsEnumerable()
-                    .Select(row => Site(row.SystemId))
+                    .Select(row => row.SystemId)
+                    .Concat(ReserveSystems(world))
+                    .Distinct()
+                    .Select(Site)
                     .OfType<EssSite>()
                     .Select(site => Snapshot(world, site))
                     .ToArray()
@@ -98,10 +101,17 @@ internal sealed class EssBankStore(WorldDatabase database, TimeProvider clock, E
 
     internal long Fund(WorldAction world, int systemId, long pilotId, long gross, long now)
     {
-        long main = gross - DirectShare(systemId, gross);
-        if (main <= 0)
+        long withheld = gross - DirectShare(systemId, gross);
+        if (withheld <= 0)
         {
             return gross;
+        }
+        long main = ReserveEnabled
+            ? (long)Math.Round(withheld * EssReserveRules.MainBankPayRatio, MidpointRounding.AwayFromZero)
+            : withheld;
+        if (withheld > main)
+        {
+            FundReserve(world, systemId, withheld - main, now);
         }
         var row = world.Set<SavedEssBank>().Find(systemId) ?? world.Add(new SavedEssBank { SystemId = systemId }).Entity;
         if (DueForAutopay(row, now))
@@ -126,7 +136,7 @@ internal sealed class EssBankStore(WorldDatabase database, TimeProvider clock, E
             // Keep the full durable contribution if travel, cancellation or restart ends the pending theft.
             world.AfterCommit(() => active.AccrueAfterDeadline(pilotId, main, now));
         }
-        return gross - main;
+        return gross - withheld;
     }
 
     public SpacePosition Enter(EssPilot pilot, long gateId, float radius)
@@ -164,7 +174,7 @@ internal sealed class EssBankStore(WorldDatabase database, TimeProvider clock, E
         {
             return new(Snapshot(world, site), existing.Link);
         }
-        if (existing is not null || _linkedSystems.ContainsKey(pilot.PilotId))
+        if (existing is not null || _linkedSystems.ContainsKey(pilot.PilotId) || _reserveLinks.ContainsKey(pilot.PilotId))
         {
             throw new InvalidDataException("The pilot or the ESS main bank already has an active link.");
         }
@@ -242,6 +252,28 @@ internal sealed class EssBankStore(WorldDatabase database, TimeProvider clock, E
     {
         EssLink link = active.Link;
         long maximum = EssRules.RobberyShare(row.MainCents - active.LateCents);
+        using CatalogDbContext catalog = new(database.CatalogPath);
+        var grant = GrantBonds(world, catalog, link.PilotId, link.ShipId, maximum);
+        if (grant.Cents == 0)
+        {
+            return (null, []);
+        }
+        EssTheft theft = new(link.Id, link.PilotId, grant.Cents, now);
+        row.Thefts = [theft, .. row.Thefts.Take(HistoryLimit - 1)];
+        row.MainCents = active.LateCents;
+        row.Contributors = active.LateContributors;
+        row.AutopayAt = active.NextWindow;
+        return (theft, grant.Items);
+    }
+
+    private (long Cents, InventoryChange[] Items, bool Full) GrantBonds(
+        WorldAction world,
+        CatalogDbContext catalog,
+        long pilotId,
+        long shipId,
+        long maximum
+    )
+    {
         long remaining = maximum;
         List<(Bond Bond, int Quantity)> payout = [];
         foreach (var bond in database.Catalog.GlobalDefinition(Bonds))
@@ -253,28 +285,21 @@ internal sealed class EssBankStore(WorldDatabase database, TimeProvider clock, E
                 payout.Add((bond, quantity));
             }
         }
-        using CatalogDbContext catalog = new(database.CatalogPath);
-        const int cargo = (int)InventoryFlag.Cargo;
-        double capacity = PilotInventoryStore.HoldCapacity(world, catalog, link.PilotId, link.ShipId, cargo);
-        double used = InventoryPersistence.UsedVolume(world, catalog, link.PilotId, link.ShipId, cargo);
-        if (
-            payout.Count == 0
-            || payout.Sum(entry => entry.Bond.Volume * entry.Quantity) > capacity - used + InventoryDefinitions.ResourceTolerance
-        )
+        if (payout.Count == 0)
         {
-            return (null, []);
+            return (0, [], false);
+        }
+        const int cargo = (int)InventoryFlag.Cargo;
+        double capacity = PilotInventoryStore.HoldCapacity(world, catalog, pilotId, shipId, cargo);
+        double used = InventoryPersistence.UsedVolume(world, catalog, pilotId, shipId, cargo);
+        if (payout.Sum(entry => entry.Bond.Volume * entry.Quantity) > capacity - used + InventoryDefinitions.ResourceTolerance)
+        {
+            return (0, [], true);
         }
         var changes = payout
-            .Select(entry =>
-                InventoryPersistence.MergeOutput(world, catalog, link.PilotId, link.ShipId, cargo, entry.Bond.TypeId, entry.Quantity)
-            )
+            .Select(entry => InventoryPersistence.MergeOutput(world, catalog, pilotId, shipId, cargo, entry.Bond.TypeId, entry.Quantity))
             .ToArray();
-        EssTheft theft = new(link.Id, link.PilotId, maximum - remaining, now);
-        row.Thefts = [theft, .. row.Thefts.Take(HistoryLimit - 1)];
-        row.MainCents = active.LateCents;
-        row.Contributors = active.LateContributors;
-        row.AutopayAt = active.NextWindow;
-        return (theft, changes);
+        return (maximum - remaining, changes, false);
     }
 
     public void AdvanceAutopay()
@@ -352,14 +377,17 @@ internal sealed class EssBankStore(WorldDatabase database, TimeProvider clock, E
     private EssBank Snapshot(WorldAction world, EssSite site)
     {
         var row = world.Set<SavedEssBank>().Find(site.SystemId);
-        return new(
+        return new EssBank(
             site.SystemId,
             site.Beacon.Id,
             site.Bank.Id,
             row?.MainCents ?? 0,
             row?.AutopayAt,
             _links.GetValueOrDefault(site.SystemId)?.Link
-        );
+        )
+        {
+            Reserve = ReserveSnapshot(world, site.SystemId),
+        };
     }
 
     private LiveWorld Resident() => LiveWorld.Find(database.Path) ?? throw new InvalidDataException("The ESS requires the resident world.");

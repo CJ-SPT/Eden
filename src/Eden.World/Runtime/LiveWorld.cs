@@ -515,6 +515,7 @@ internal sealed partial class LiveWorld : IDisposable
     internal IPilotCombatPresence? CombatPresence { get; }
     internal bool PlayerBounties { get; }
     internal Eden.World.Combat.EssBankStore? Ess { get; }
+    private readonly Eden.World.Redemption.AccountLoginMilestoneStore? _loginMilestones;
     internal ConcurrentDictionary<int, (long From, long Until)> SleeperEscalationViews { get; } = [];
     internal Eden.Gameplay.Characters.IJumpCloneLossEvents? JumpCloneLossEvents { get; }
     internal Eden.Gameplay.Characters.IHomeStationMoveEvents? HomeStationMoveEvents { get; }
@@ -541,7 +542,8 @@ internal sealed partial class LiveWorld : IDisposable
         Eden.Gameplay.Characters.IHomeStationMoveEvents? homeStationMoveEvents = null,
         IPilotCombatPresence? combatPresence = null,
         bool playerBounties = false,
-        Eden.World.Combat.EssBankStore? ess = null
+        Eden.World.Combat.EssBankStore? ess = null,
+        Eden.World.Redemption.AccountLoginMilestoneStore? loginMilestones = null
     )
     {
         Fleets = fleets;
@@ -551,6 +553,7 @@ internal sealed partial class LiveWorld : IDisposable
         CombatPresence = combatPresence;
         PlayerBounties = playerBounties;
         Ess = ess;
+        _loginMilestones = loginMilestones;
         JumpCloneLossEvents = jumpCloneLossEvents;
         HomeStationMoveEvents = homeStationMoveEvents;
         TargetLocks = targetLocks;

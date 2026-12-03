@@ -397,6 +397,31 @@ the existing flight frame. EVE.js 261130.2 provides other `beyonce` diagnostics 
 `GetRelativity` implementation. Evidence came from the original build 3662168 archive, SHA-256
 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
 
+## Native ballpark formations and staff operations
+
+The selected pilot's `beyonce.GetFormations()` reply supplies Sphere, Plane, Wall and Arrow geometry using the
+same layout rules as Eden's fleet warp. The Carbon cached method reply contains named rows with four spatial slots
+each, the run-version flag and an Adler-32 payload version. Michelle loads the geometry when it creates a ballpark.
+
+`beyonce.AdminGetBubbleID(shipID)` returns the current sight partition of an indexed and visible ship. The partition
+identity belongs to Eden's active sight cell and stays stable while that cell has occupants. Content, QA and game
+master roles can read it. Unknown contacts and accounts without a view role receive Python None.
+
+The bound `beyonce.CmdTurboDock(stationID)` call checks the low game master account role. It docks the active ship
+directly at a local NPC station. It keeps the ordinary docking eligibility checks and
+commits the same resident position, recovery and docking task changes as standard docking.
+
+Build **3662168** `michelle.pyj` calls `GetFormations` and forwards the selected item to `AdminGetBubbleID`.
+`menuSvcExtras/movementFunctions.pyj` calls `CmdTurboDock` with one station ID under `ROLE_GML`. EVE.js **261130.2**
+`beyonceService.js` corroborates the formation and diagnostic replies (SHA-256
+`37c8064f988d2b7ba32d2eda1da9a54cac0895ba7cdb3ac5bf07a6746c18dc3a`).
+[Carbon Destiny](https://github.com/carbonengine/destiny) ·
+[EVE University Fleet Formations](https://wiki.eveuniversity.org/Fleet_User_Interface#Formations)
+
+All three `BallparkStaffTests` exact methods passed in 29.09 seconds after a 62.81-second build. The cases cover
+the cached formation slots, view-role checks, changes in active sight cells, and a native bound staff docking call
+followed by checkpoint reopen.
+
 ## Peer gate and cloak history
 
 An observer now drops gate arrival and departure history after the existing presentation windows close. An arrival

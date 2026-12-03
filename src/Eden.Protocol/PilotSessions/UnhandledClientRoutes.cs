@@ -49,6 +49,7 @@ internal static class UnhandledClientRoutes
         return family switch
         {
             AbyssalContentInspectionHandler.BoundService => "abyssal_content_manager",
+            DungeonEditorHandler.BoundService => "keeper",
             DeveloperItemInspector.BoundService => "i2",
             "@agent:" => "agentMgr",
             PlanetaryIndustryHandler.BindingPrefix => "planetMgr",

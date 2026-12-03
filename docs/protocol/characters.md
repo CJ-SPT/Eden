@@ -2103,3 +2103,45 @@ passed **169 tests**, with build, both Python policy suites and formatting verif
 the reported failure, not acceptance of this correction. Native rendering and gameplay feel remain unverified.
 
 **Optional maintainer checks.** Open the Ship Tree after updating the server and confirm that the dialog no longer appears.
+
+## Login playtime milestone
+
+`milestoneMgr.ProcessCharacterLogon()` starts or resumes milestone 1 for the selected pilot's account. The server measures
+120 minutes of connected play with its monotonic clock. `OnMilestoneTimerStarted` sends one UTC FILETIME deadline for the
+client timer, and `OnLoginMilestoneAchieved` sends the milestone ID and the 500,000 ISK amount. Progress follows the account
+across pilot changes. Each account has one active session lease. A new session settles and replaces the previous lease, and
+an older session's disconnect cannot end the replacement. Disconnects and character logoff settle elapsed time, and the
+resident checkpoint samples live leases into schema version 291. Time between connections does not unlock the reward.
+
+`ClaimRewards(1)` credits the selected pilot's personal wallet once per account and writes the `refMilestoneRewardPayment`
+journal entry (`156`) with the claim in the same resident operation. Early claims and retries have no wallet effect. Eden
+enrolls each locally hosted account on its first selected `ProcessCharacterLogon` call. The pinned constants also name a
+24-hour first-logon threshold and a 119-minute grace value. The inspected callers do not apply them, and Eden uses the
+full 120-minute connected threshold and durable enrollment documented here.
+
+Build 3662168 archive SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368` supplied the following bytecode.
+
+| Client entry | SHA-256 |
+| --- | --- |
+| `milestones/client/milestoneSvc.pyj` | `4ad2bf0eeceb4e5b236d988e063ee25f444877b0a237f0cc7028292ccc0a2a34` |
+| `milestones/common/constants.pyj` | `ccc16d1c046eb728969eb30d7dd5c4cc650acc085b6f7c64f32b324bb365746a` |
+| `eve/client/script/ui/shared/infoPanels/milestoneTimer/milestoneTimer.pyj` | `f38ddcbe6c577c7532450ee458748c25e270d9d2061ebe1d8067f32af0052d3b` |
+| `eve/common/lib/appConst.pyj` | `91fcb869cb6c9ef98ff32d807b947ccb6348b154f1a127239f273806cd3ae60e` |
+
+EVE.js 261130.2 `server/src/services/character/milestoneMgrService.js` has SHA-256
+`9c68c4708c9c75fbdaa9455cd176aee834306eddfc14810d439394d10a51a067` and corroborates the timer and claim shapes,
+account ownership, and progress across disconnects. The new pilot tutorial and career reward programs are separate flows.
+[EVE University Getting Started](https://wiki.eveuniversity.org/Getting_Started_In_EVE_Online)
+
+**Automated validation.** The exact filter
+`FullyQualifiedName=Eden.Protocol.Tests.PilotSessions.LoginMilestoneTests.NativeLoginMilestonePersistsOnlyOnlineTimeAndCreditsAnAccountOnce`
+passed **1/1** (zero-warning build **84.85 s**, test runner **13.28 s**). It verifies the native timer and achievement payloads,
+two-hour boundary, offline gaps, live checkpoint and restart, replacement session, account ownership, and one durable
+wallet credit. The focused dependency run passed **9/9** in **24.07 s** with
+`FullyQualifiedName~LoginMilestoneTests|FullyQualifiedName~SeasonalLoginCampaignTests|FullyQualifiedName~CharacterLogoffTests|FullyQualifiedName~DetachedCheckpointTests`.
+The audit classifies both exact pairs as ordinary handler candidates.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.

@@ -3,17 +3,35 @@ using Eden.Gameplay.Inventory;
 
 namespace Eden.Gameplay.Combat;
 
-public sealed record EncounterSurveillanceOptions(bool Enabled = false);
+public sealed record EncounterSurveillanceOptions(bool Enabled = false, bool ReserveEnabled = false);
 
 public sealed record EssSite(int SystemId, StaticSpaceObject Beacon, StaticSpaceObject Gate, StaticSpaceObject Bank, SpacePosition Arrival);
 
 public sealed record EssLink(long Id, long PilotId, long ShipId, long SessionId, long StartedAt, long EndsAt);
 
-public sealed record EssBank(int SystemId, long BeaconId, long BankId, long MainCents, long? AutopayAt, EssLink? Link);
+public sealed record EssBank(int SystemId, long BeaconId, long BankId, long MainCents, long? AutopayAt, EssLink? Link)
+{
+    public EssReserveBank? Reserve { get; init; }
+}
 
 public sealed record EssTheft(long LinkId, long PilotId, long Cents, long Time);
 
 public sealed record EssReserveKey(int TypeId, int Pulses);
+
+public sealed record EssReserveWindow(int Total, int Remaining, long LastPulseAt, long? NextPulseAt);
+
+public sealed record EssReserveBank(long Cents, EssReserveWindow? Window, int LinkCount);
+
+public sealed record EssReserveUnlock(EssBank Bank, InventoryChange Key);
+
+public sealed record EssReserveNotice(
+    int SystemId,
+    IReadOnlyList<InventoryChange> Items,
+    EssUnlinkReason? Unlinked = null,
+    bool CargoFull = false
+);
+
+public sealed record EssRegionUnlock(long Sequence, int RegionId);
 
 public sealed record EssPilot(
     long PilotId,
@@ -44,6 +62,7 @@ public sealed record EssLinkResult(
 public interface IEncounterSurveillance
 {
     bool Enabled { get; }
+    bool ReserveEnabled { get; }
     EssSite? Site(int systemId);
     EssBank? Bank(int systemId);
     IReadOnlyList<EssBank> Banks();
@@ -54,6 +73,48 @@ public interface IEncounterSurveillance
     EssLinkResult? Unlink(EssPilot pilot);
     EssLinkResult? Advance(EssPilot pilot);
     void AdvanceAutopay();
+    EssReserveUnlock UnlockReserve(EssPilot pilot, int keyType);
+    EssBank LinkReserve(EssPilot pilot);
+    bool IsReserveLinked(EssPilot pilot);
+    EssBank? UnlinkReserve(EssPilot pilot, bool disconnect = false);
+    IReadOnlyList<EssTheft> ReserveThefts(int systemId);
+    IReadOnlyList<EssReserveNotice> AdvanceReserveLink(EssPilot pilot);
+    void AdvanceReservePulses();
+    long ReserveUnlockHead { get; }
+    IReadOnlyList<EssRegionUnlock> ReserveUnlocks(int regionId, long after);
+}
+
+public static class EssReserveRules
+{
+    public const decimal MainBankPayRatio = 0.975m;
+    public const int PulseSeconds = 60;
+    public const int MaximumPayoutIsk = 15_000_000;
+    public const int TimeAccessFactor = 3;
+    public const double WindowAccessFactor = 1.5;
+    public const int PayoutExponentLead = 2;
+    public const int PayoutExponentTail = 2;
+    public const int PayoutPaddingIsk = 0;
+    public const long PulseInterval = PulseSeconds * TimeSpan.TicksPerSecond;
+
+    public static long BudgetCents(int pulse, int total)
+    {
+        double peak = total / WindowAccessFactor;
+        double curve = pulse < peak ? Math.Pow(pulse / peak, PayoutExponentLead) : Math.Pow(peak / pulse, PayoutExponentTail);
+        return (long)Math.Round((MaximumPayoutIsk * curve + PayoutPaddingIsk) * 100, MidpointRounding.AwayFromZero);
+    }
+
+    public static int Stage(EssReserveWindow? window)
+    {
+        if (window is not { Remaining: > 0 })
+        {
+            return 0;
+        }
+        int pulse = window.Total - window.Remaining + 1;
+        double peak = window.Total / WindowAccessFactor;
+        return pulse < peak ? 1
+            : pulse == peak ? 2
+            : 3;
+    }
 }
 
 public static class EssRules
