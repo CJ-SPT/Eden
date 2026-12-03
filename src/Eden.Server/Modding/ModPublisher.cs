@@ -37,6 +37,7 @@ internal sealed class ModPublisher(WorldDatabase database, ModStore store)
                 snapshot
             );
             overlay = TravelRouteProjection.Apply(Path.Combine(temporary, "catalog.sqlite"), overlay, packages);
+            SystemSecurityProjection.Apply(Path.Combine(temporary, "catalog.sqlite"), packages);
             string identity =
                 ClientCompositionVersion + snapshot.CatalogFingerprint + overlay + string.Join("", packages.Select(p => p.Hash));
             string id = ModPackages.Hash(Encoding.UTF8.GetBytes(identity));

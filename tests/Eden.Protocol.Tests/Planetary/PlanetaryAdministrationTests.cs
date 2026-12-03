@@ -1,11 +1,17 @@
+using System.Text.Json;
+using Eden.Data.World.Inventory;
+using Eden.Data.World.Market;
 using Eden.Data.World.Planetary;
 using Eden.Gameplay.Planetary;
 using Eden.Protocol.Flight;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Planetary;
 using Eden.Protocol.Serialization;
+using Eden.World.Catalog;
+using Eden.World.Planetary;
 using Eden.World.Runtime;
 using Eden.World.Storage;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using static Eden.Protocol.Tests.Planetary.PlanetaryIndustryTests;
 
@@ -13,6 +19,154 @@ namespace Eden.Protocol.Tests.Planetary;
 
 public sealed class PlanetaryAdministrationTests
 {
+    [Fact]
+    public async Task NativeGmConvertsAnOwnedLegacyCommandCenterWithoutReplacingTheColony()
+    {
+        const int advancedBarren = 2132;
+        const int advancedTemperate = 2585;
+        const long otherAccountId = 1000002;
+        const string method = "GMConvertCommandCenter";
+        using var f = Prepare();
+        using (CatalogDbContext catalog = new(f.CatalogPath, writable: true))
+        {
+            foreach (var (id, name, planetType) in new[] { (advancedBarren, "Barren", 2016), (advancedTemperate, "Temperate", 11) })
+            {
+                string typeName = $"Advanced {name} Command Center";
+                catalog.Database.ExecuteSql(
+                    $"""
+                    INSERT INTO ItemType(Id,Name,GroupId,Mass,Radius,Capacity) VALUES({id},{typeName},1027,5000,1,500)
+                    """
+                );
+                catalog.Database.ExecuteSql(
+                    $"""
+                    INSERT INTO TypeAttribute(ItemTypeId,AttributeId,Value) VALUES
+                    ({id},11,17000),({id},48,21315),({id},182,2505),({id},277,4),({id},633,4),({id},1632,{planetType}),({id},1639,3)
+                    """
+                );
+                const string definition = "{\"published\":0,\"volume\":800}";
+                catalog.Database.ExecuteSql($"INSERT INTO SourceRecord VALUES('client/types',{id.ToString()},{definition})");
+            }
+        }
+
+        var database = new WorldDatabase(f.Db.Path);
+        var industry = PlanetaryIndustryTests.Industry(f);
+        long cargo;
+        long center;
+        PlanetaryColony network;
+        using (LiveWorld live = new(database, f.Clock, _ => { }))
+        {
+            cargo = f.Grant(advancedBarren, cargo: true);
+            Assert.Throws<InvalidDataException>(() =>
+            {
+                industry.Update(f.PilotId, PlanetId, [new CreatePlanetaryPin(new(cargo), advancedBarren, 1, 1)]);
+            });
+            Assert.Null(industry.Read(f.PilotId, PlanetId).Colony);
+            var initial = Deploy(f);
+            center = initial.Pins.Single(pin => pin.TypeId == CommandCenter).Id;
+            long port = initial.Pins.Single(pin => pin.TypeId == Launchpad).Id;
+            industry.Update(f.PilotId, PlanetId, [new CreatePlanetaryLink(new(center), new(port), 0)]);
+            f.Db.Services.GetRequiredService<IPlanetaryAdministration>().AddCommodity(f.PilotId, PlanetId, center, new(Water, 10));
+            network = industry.Read(f.PilotId, PlanetId).Colony!;
+            await live.FlushAsync();
+        }
+
+        var otherPilot = f.Db.Store.FindPilot(otherAccountId)!;
+        long otherPilotId = otherPilot.PilotId;
+        long otherPinId = center + 1_000;
+        var imported = network with
+        {
+            Level = 0,
+            Pins = network.Pins.Select(pin => pin.Id == center ? pin with { TypeId = advancedBarren } : pin).ToArray(),
+        };
+        var mismatched = PlanetaryRules.Empty(otherPilotId, PlanetId, f.Clock.Now) with
+        {
+            Pins = [new(otherPinId, advancedTemperate, 1, 1, f.Clock.Now, [])],
+        };
+        string originalHash;
+        long originalEditAt;
+        long balance;
+        long nextPin;
+        using (WorldDbContext world = new(database.Path))
+        {
+            var saved = world.Set<SavedPlanetaryColony>().Find(f.PilotId, PlanetId)!;
+            PilotPlanetaryIndustryStore.Save(saved, imported);
+            originalHash = saved.LastEditHash;
+            originalEditAt = saved.LastEditAt;
+            balance = world.Set<PilotWallet>().Find(f.PilotId)!.Cents;
+            nextPin = world.Set<SavedPlanetaryIdentity>().Find(1)!.NextPinId;
+            Assert.Equal(1, world.Set<OwnedItem>().Find(cargo)!.Quantity);
+            world.Add(
+                new SavedPlanetaryColony
+                {
+                    PilotId = otherPilotId,
+                    PlanetId = PlanetId,
+                    StateJson = JsonSerializer.Serialize(mismatched),
+                }
+            );
+            world.SaveChanges();
+        }
+
+        using (LiveWorld live = new(database, f.Clock, _ => { }))
+        {
+            using var scope = f.Db.Services.CreateScope();
+            var services = scope.ServiceProvider;
+            var router = services.GetRequiredService<PilotCallRouter>();
+            using var player = PlanetaryProtocolTests.Context(f);
+            using var gm = PlanetaryProtocolTests.Context(f, roles: PilotRole.GameMasterLow);
+            using PilotCallContext otherGm = new(
+                otherAccountId,
+                otherPilot.Account,
+                [otherPilot],
+                services.GetRequiredService<FlightSessionFactory>().Create,
+                43,
+                SignedSettings.Empty
+            )
+            {
+                Roles = (long)PilotRole.GameMasterLow,
+            };
+            otherGm.Select(otherPilot);
+            string service = Bind(router, gm);
+            string otherService = Bind(router, otherGm);
+            var data = Assert.IsType<PilotCallResult.Success>(Call(router, gm, service, "GetPlanetInfo", []));
+            var original = Assert.IsType<PlanetaryPlanetReply>(data.Reply).Snapshot.Colony!;
+            Assert.Equal(advancedBarren, PlanetaryRules.Pin(original, center).TypeId);
+            Assert.Equal(10, PlanetarySimulation.Quantity(PlanetaryRules.Pin(original, center), Water));
+            var port = original.Pins.Single(pin => pin.TypeId == Launchpad);
+            Assert.Same(PilotCallResult.Unsupported, Call(router, player, Bind(router, player), method, [center]));
+            Assert.Same(PilotCallResult.Unsupported, Call(router, gm, "planetMgr", method, [center]));
+            Assert.IsType<PilotCallResult.Failure>(Call(router, gm, service, method, [center, 4L]));
+            Assert.IsType<PilotCallResult.Failure>(Call(router, gm, service, method, [port.Id]));
+            Assert.IsType<PilotCallResult.Failure>(Call(router, otherGm, otherService, method, [center]));
+            Assert.IsType<PilotCallResult.Failure>(Call(router, otherGm, otherService, method, [otherPinId]));
+            Assert.Empty(gm.Notifications);
+            Assert.Empty(otherGm.Notifications);
+
+            Assert.Same(PilotCallResult.None, Call(router, gm, service, method, [center]));
+            Assert.Equal(new PlanetaryStateChanged(PlanetId, CommandCentersChanged: false), Assert.Single(gm.Notifications));
+            Assert.Same(PilotCallResult.None, Call(router, gm, service, method, [center]));
+            Assert.Single(gm.Notifications);
+            await live.FlushAsync();
+        }
+
+        using (WorldDbContext savedWorld = new(database.Path))
+        {
+            var saved = savedWorld.Set<SavedPlanetaryColony>().Find(f.PilotId, PlanetId)!;
+            Assert.Equal(JsonSerializer.Serialize(network), saved.StateJson);
+            Assert.Equal(originalHash, saved.LastEditHash);
+            Assert.Equal(originalEditAt, saved.LastEditAt);
+            Assert.Equal(balance, savedWorld.Set<PilotWallet>().Find(f.PilotId)!.Cents);
+            Assert.Equal(nextPin, savedWorld.Set<SavedPlanetaryIdentity>().Find(1)!.NextPinId);
+            Assert.Equal(
+                JsonSerializer.Serialize(mismatched),
+                savedWorld.Set<SavedPlanetaryColony>().Find(otherPilotId, PlanetId)!.StateJson
+            );
+        }
+        using LiveWorld reopened = new(database, f.Clock, _ => { });
+        var restored = industry.Read(f.PilotId, PlanetId).Colony!;
+        Assert.Equal(CommandCenter, PlanetaryRules.Pin(restored, center).TypeId);
+        Assert.Equal(4, restored.Level);
+    }
+
     [Fact]
     public async Task NativeGmCommodityAdditionUsesOnlyOwnedPinCapacityAndPersists()
     {

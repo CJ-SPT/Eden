@@ -28,6 +28,7 @@ public interface IPlayerBounties
     IReadOnlyList<PlayerBountyPlacement> Placed(long actorId);
     IReadOnlyList<PlayerBountyPool> Read(IReadOnlyCollection<long> targetIds);
     void ClearPoolCache();
+    void ReimburseRetiredTargets();
     IReadOnlyList<PlayerBountyPool> Top(PlayerBountyOwnerKind kind, int page);
     IReadOnlyList<PlayerBountyHunter> Hunters(PlayerBountyOwnerKind kind, int page);
     PlayerBountyRank? Search(PlayerBountyOwnerKind kind, long targetId);

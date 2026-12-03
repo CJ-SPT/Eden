@@ -186,6 +186,7 @@ public enum DogmaAttributeId
     SpecialAmmoHoldCapacity = 1573,
     SpecialCommandCenterHoldCapacity = 1646,
     SpecialPlanetaryCommoditiesHoldCapacity = 1653,
+    LegacyMetaLevel = 633,
     PlanetaryLinkCapacity = 1631,
     PlanetaryPlanetRestriction = 1632,
     PlanetaryLinkPowerPerKm = 1633,

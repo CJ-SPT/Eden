@@ -2,8 +2,9 @@
 
 Eden hosts a portion of the pinned recommendation category `2126`. The catalog selects the operations and their
 ordered tasks. A task can require an amount of ore extracted, material reprocessed or items delivered from a
-personal manufacturing job, with matching type, group and category filters. The mounted build contains 119 eligible
-recommendations across those activities. Other published recommendations in the native tree stay locked.
+personal manufacturing job, with matching type, group and category filters. Six market recommendations count personal
+buy orders. The mounted build contains 125 eligible recommendations across these activities. Other published
+recommendations in the native tree stay locked.
 
 A selected pilot can start a recommendation in known space and pause or resume its current task. Each pilot has
 one active recommendation. Repeating its activation keeps the current progress and pause state. Starting a different
@@ -30,6 +31,27 @@ sites and reward-bearing recommendations have separate content requirements.
 | `get_operations_completed_at_least_once(categoryID)` | Sorted operation IDs from the pilot's durable history. |
 | `activate_operation_in_solar_system(categoryID, operationID)` | Starts an eligible recommendation, returns a Python boolean and publishes its native activation update. |
 | `block_task(categoryID, operationID, taskID)`, `unblock_task(categoryID, operationID, taskID)` | Pause or resume the current task and return Python `None`. |
+| `process_client_event(eventType, extra_data={"typeID": typeID}, amount=1)` | Consumes one matching committed buy-order receipt and returns Python `None`. |
+
+## Market order recommendations
+
+The stock client asks `can_character_play_the_tutorial(characterID)` before activating its shared operations UI and event
+forwarding. Eden enables that gate for the selected pilot when the resident world has hosted recommendations. The AIR scenario
+uses its own enable flag and category. AIR stays disabled and its category stays locked by the hosted recommendation service.
+On reconnect, the pinned controller sends `start_site` after selecting a persisted active operation. For hosted recommendations,
+that compatibility call resumes observation of the pilot's active task. Scripted sites still require their own runtime.
+
+Placing a personal buy order with a positive duration records a receipt for the current eligible recommendation in the same
+transaction as the order. The order receipt survives a checkpoint and reopen. The native callback must name the same item type
+and can consume only one receipt. Immediate purchases, corporate orders, rejected orders and work done while paused earn no
+receipt. Switching recommendations discards unconfirmed receipts. Repeating a callback after its receipt was used has no effect.
+
+In build `3662168`, `operations/common/util.pyj` guards the common operations UI, and `storylines/client/airnpe.pyj` checks the
+separate `air_npe` flag. `eve/client/script/ui/services/marketsvc.pyj` emits `OnClientEvent_OrderPlaced` after the market responds.
+`monolith_task_tracker/client/eventHandler.pyj` forwards one `client_marketOrderPlaced` event per reported item type. Mounted
+`client/achievementevents` event `36` links the report to the six buy-order tasks in recommendation category `2126`.
+EVE.js's `operationsManagerService.js` exposes the availability RPC and records client event arguments. Eden validates the
+event against the transaction that charged and placed the order. [EVE University Trading](https://wiki.eveuniversity.org/Trading)
 
 ## Source evidence
 
@@ -59,6 +81,14 @@ The `Test-Feature.ps1` filter matched four tests by fully qualified method name.
 
 `catalog_setup_test.py` passed nine tests in 2.33 seconds. CSharpier passed on the nine hosted-operation code and fixture
 files, and `check_formatting.py` passed the repository line-width check.
+
+`PersonalMarketTests.NativeRecommendedBuyOrderNeedsAnOwnCommittedReceiptAndConsumesItOnceAfterReopen` passed in 24.75 seconds
+after a 64.65-second build. It covers recommendation eligibility, inactive and wrong-category resume, reconnect, rejected,
+immediate and foreign orders, item matching, checkpoint reopen and one-time receipt use. The combined `Test-Feature.ps1`
+filter repeated that test with `PersonalMarketTests.FullyFundedBuyOrdersRefundPriceImprovementAndDoNotChargeTheWalletTwice`,
+`PersonalMarketTests.NativeBuyMinimumVolumeSurvivesCheckpointAndAllowsOnlyTheFullFinalRemainder` and the refinery recommendation
+test above. All five cases passed in 25.27 seconds after a 39.98-second build. The pinned route classifier passed 21 checks
+in 0.95 seconds, catalog setup passed nine in 2.29 seconds, and CSharpier and the repository line-width check passed.
 
 ## Live acceptance
 

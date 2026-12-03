@@ -9,6 +9,35 @@ internal sealed partial class PilotPlanetaryIndustryStore
     private LiveWorld AdministrationWorld =>
         LiveWorld.Find(database.Path) ?? throw new InvalidDataException("Planetary administration requires a running world.");
 
+    public bool ConvertCommandCenter(long pilotId, int planetId, long pinId) =>
+        AdministrationWorld.Run(() =>
+            Write(
+                pilotId,
+                (world, catalog, _) =>
+                {
+                    var saved = Require(world, pilotId, planetId);
+                    var original = ReadState(saved);
+                    if (original.OwnerId != pilotId)
+                    {
+                        throw new InvalidDataException("The saved colony belongs to a different pilot.");
+                    }
+                    var converted = PlanetaryRules.ConvertCommandCenter(
+                        original,
+                        PlanetaryCatalogReader.Planet(catalog, planetId),
+                        PlanetaryCatalogReader.Read(catalog),
+                        pinId,
+                        database.Settings.PlanetaryIndustry
+                    );
+                    if (ReferenceEquals(original, converted))
+                    {
+                        return false;
+                    }
+                    Save(saved, converted);
+                    return true;
+                }
+            )
+        );
+
     public void AddCommodity(long pilotId, int planetId, long pinId, PlanetaryCommodity commodity)
     {
         var live = AdministrationWorld;

@@ -837,6 +837,58 @@ Not performed; agent client testing is disabled.
 
 None.
 
+## System security, market recommendations and staff repairs
+
+| Hosted operations | Added ordinary pairs |
+| --- | ---: |
+| [Hosted solar-system security changes](navigation.md#hosted-solar-system-security-changes) | 2 |
+| [Market order recommendations](operations.md#market-order-recommendations) | 1 |
+| [Staff reimbursement of retired character bounty pools](combat.md#staff-reimbursement-of-retired-character-bounty-pools) | 1 |
+| [Staff legacy command center conversion](planetary.md#staff-legacy-command-center-conversion) | 1 |
+
+Mod API **1.2.0** can publish system security changes for the active world. Recommended buy-order tasks advance from the
+selected pilot's own committed orders. The legacy Operations reconnect call for recommendations without a site remains a
+compatibility route. Staff reimbursements use verified funders and legacy command center repair preserves the live colony.
+These changes use the existing world schema version **308**.
+
+The build **3662168** archive scan over `b176539a` took **141.02 seconds** with SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. It found **1,240 of 1,364 ordinary pairs (90.9%)**,
+with **118 unmatched**, **6 compatibility-only** and **30 unresolved selectors** outside the pair count. It decoded all
+12,789 modules and 171,678 code objects without failures. All 1,929 caller sites, the generated registry and the unresolved
+CSV matched the previous snapshot. The final source classifications also matched the scan for every pair.
+
+### Automated validation
+
+The two [system security and mod package](navigation.md#hosted-solar-system-security-changes) exacts passed in
+**15.27 seconds** after a **15.37-second** build. They check native replies before and after selection, Crimewatch authority,
+rollback on failed composition, and the offline publication, activation and removal of a set with travel and security changes.
+The report is `artifacts/feature-tests/results/03e92758f8f8477bbe4d9043632e149a/tests.trx`.
+
+The [market recommendation](operations.md#market-order-recommendations) exact passed in **24.75 seconds** after a
+**64.65-second** build. Its affected market and operations filter passed **5/5 in 25.27 seconds**. Both
+[reimbursement](combat.md#staff-reimbursement-of-retired-character-bounty-pools) exacts passed,
+and all **28** affected cases passed in **47.24 seconds**. The
+[planetary conversion](planetary.md#staff-legacy-command-center-conversion) exact passed, and **80/80** affected planetary
+cases passed in **62.07 seconds**.
+
+The route classifier passed 21 checks with pinned xdis. Catalog setup and formatting policy each passed nine checks,
+and the runtime catalog policy passed. The combined run took **6.31 seconds**. The format check passed on 4,125 files in
+**96.31 seconds**, and all 16 added internal links resolved.
+
+The final solution restore took **1.39 seconds** and the build passed with zero warnings and errors in **34.52 seconds**.
+The integrated feature filter passed **148/148 with no skips in 74.39 seconds**. It selected the system security and travel
+mod, Crimewatch, CONCORD, dynamic and player bounty, staff reimbursement, planetary administration and protocol cases,
+plus exact market funding, order recommendation and refinery recommendation cases. The report is
+`artifacts/machonet-fifteenth-solution/results/milestone.trx`.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
 ## Legacy directory, sovereignty and account reads
 
 | Feature | Pinned routes |

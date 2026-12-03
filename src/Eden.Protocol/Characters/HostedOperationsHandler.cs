@@ -26,6 +26,8 @@ internal sealed class HostedOperationsHandler(IHostedOperations operations, Host
                     or "get_character_progress"
                     or "get_operations_completed_at_least_once"
                     or "activate_operation_in_solar_system"
+                    or "can_character_play_the_tutorial"
+                    or "process_client_event"
                     or "block_task"
                     or "unblock_task"
                 )
@@ -35,6 +37,10 @@ internal sealed class HostedOperationsHandler(IHostedOperations operations, Host
         }
         try
         {
+            if (method == "process_client_event")
+            {
+                return ConfirmBuyOrder(context, HostedBuyOrderReport.Read(args, keywords));
+            }
             if (keywords is { Count: > 0 } && (keywords.Count != 1 || !keywords.ContainsKey("machoVersion")))
             {
                 throw new InvalidDataException("Choose valid operation arguments.");
@@ -42,6 +48,7 @@ internal sealed class HostedOperationsHandler(IHostedOperations operations, Host
             long pilot = context.Pilot.PilotId;
             return (method, args) switch
             {
+                ("can_character_play_the_tutorial", [long character]) => character == pilot && operations.Available(),
                 ("get_active_category_id", []) => operations.State(pilot).Active.HasValue
                     ? (PilotCallResult)HostedOperationRules.Recommendations
                     : PilotCallResult.None,
@@ -70,6 +77,15 @@ internal sealed class HostedOperationsHandler(IHostedOperations operations, Host
         {
             return new PilotCallResult.Failure(error.Message);
         }
+    }
+
+    private PilotCallResult ConfirmBuyOrder(PilotCallContext context, HostedBuyOrderReport report)
+    {
+        if (operations.ConfirmBuyOrder(context.Pilot.PilotId, report.Type))
+        {
+            monitor.Publish(context);
+        }
+        return PilotCallResult.None;
     }
 
     private PilotCallResult Progress(PilotCallContext context)
@@ -116,6 +132,19 @@ internal sealed class HostedOperationsMonitor(IHostedOperations operations, Time
     private long _revision;
     private long _next;
     internal bool Tracking => _pilot != 0;
+
+    internal bool Resume(long pilot, int category, int operation)
+    {
+        if (operations.Resume(pilot, category, operation) is not { } state)
+        {
+            return false;
+        }
+        if (_pilot != pilot)
+        {
+            Watch(pilot, state);
+        }
+        return true;
+    }
 
     internal void Watch(long pilot, HostedOperationState state)
     {

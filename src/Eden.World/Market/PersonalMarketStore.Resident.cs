@@ -662,6 +662,10 @@ internal sealed partial class PilotMarketStore
             {
                 placedOrders?.Add(order.Id);
                 Event(world, order, MarketOrderChangeKind.Placed, changes.Skip(start).ToArray());
+                if (!corporationId.HasValue && world is EconomyTransaction)
+                {
+                    HostedOperationsStore.RecordBuyOrder(world, catalog, pilotId, request.TypeId);
+                }
             }
         }
         PilotTaskTrackingStore.Record(world, catalog, pilotId, Now, TaskEvents.Bought, trades.Count);

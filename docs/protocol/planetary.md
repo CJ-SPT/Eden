@@ -121,6 +121,37 @@ cases passed with xdis 6.3.0.
 **Optional maintainer checks.** As a low game master, select a resource, add a depletion point, open the Depletion Manager by
 clicking the point, and submit its defaults. The server message should show the fourteen-day baseline and forecast.
 
+### Staff legacy command center conversion
+
+The bound `planetMgr.GMConvertCommandCenter(pinID)` repairs an already deployed retired command center in the selected
+low game master's own restored colony. It changes the existing pin to the published center for that planet and carries
+over the retired model's CPU and power level. Pin identity, stored commodities, links, routes, production schedules and
+wallet balances are preserved. The resident owner validates the complete colony before persistence. The first conversion
+returns Python `None` and sends `OnMajorPlanetStateUpdate` to refresh the current view. A repeat on the converted pin
+returns `None` without sending another update. Retired models remain unavailable for new placement.
+
+In build **3662168**, archive members `planetUIPins.pyj` (`d94135c133dd`) and `clientPlanet.pyj` (`39ee1991a78c`)
+expose the GML menu outside edit mode and send only the bound pin ID. `planetSvc.pyj` (`c69233df64f7`) reloads the
+planet and pin data on the state update. The pinned catalog has 40 unpublished command centers across eight planet
+types. Each records `metaLevelOld` (633), the matching Command Center Upgrades requirement, `planetRestriction` (1632),
+`cpuOutput` (48) and `powerOutput` (11). All pairs match the modern upgrade table. EVE.js **261130.2**
+`planetMgrService.js` (`726ee5e88e5b`) provides a comparison for current center placement. CCP introduced the upgradable
+model in Incursion 1.1.0.
+[CCP Incursion planetary changes](https://www.eveonline.com/news/view/planetary-interaction-changes-brought-with-incursion-1.1.0-1) ·
+[EVE University planetary buildings](https://wiki.eveuniversity.org/Planetary_Buildings)
+
+**Automated validation.** `NativeGmConvertsAnOwnedLegacyCommandCenterWithoutReplacingTheColony` passed in 33.82 seconds
+after a 29.10-second build. The `PlanetaryAdministrationTests`, `PlanetaryIndustryTests`, `PlanetaryProtocolTests`,
+`PlanetaryRulesTests` and `PlanetarySkillExtractionTests` filter passed 80 cases in 62.07 seconds after an 8.15-second
+build. Both builds completed with zero warnings and errors. The exact case covers the native read and role, invalid
+arguments, a wrong planet variant and cross-pilot requests, ordinary placement refusal, a single update on repeat,
+unchanged resources and wallet, and checkpoint reopening. All 21 route classifier cases passed.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Open an owned restored colony with a retired command center as a low game master.
+Use Convert Command Center and verify the same links and contents appear at the matching upgrade level.
+
 ## Customs access, tax quotes and transit routes
 
 An undocked, uncloaked pilot in the customs office's solar system can open their compartment and transfer commodities

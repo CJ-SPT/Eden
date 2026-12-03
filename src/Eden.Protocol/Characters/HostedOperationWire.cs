@@ -4,6 +4,30 @@ using Eden.Protocol.Serialization;
 
 namespace Eden.Protocol.Characters;
 
+internal readonly record struct HostedBuyOrderReport(int Type)
+{
+    internal static HostedBuyOrderReport Read(object?[] args, Dictionary<string, object?>? keywords)
+    {
+        if (
+            args is not [var name]
+            || BlueRead.Text(name) != HostedOperationRules.BuyOrderPlaced
+            || keywords is null
+            || keywords.Count != (keywords.ContainsKey("machoVersion") ? 3 : 2)
+            || keywords.GetValueOrDefault("amount") is not 1L
+        )
+        {
+            throw new InvalidDataException("Choose a single buy-order event.");
+        }
+        var fields = BlueRead.Fields(keywords.GetValueOrDefault("extra_data"));
+        long type = BlueRead.PositiveInteger(fields.GetValueOrDefault("typeID"));
+        if (fields.Count != 1 || type > int.MaxValue)
+        {
+            throw new InvalidDataException("Choose a market item type.");
+        }
+        return new((int)type);
+    }
+}
+
 internal sealed record HostedOperationsReply(IReadOnlyList<HostedOperationProgress> Rows) : BlueModel
 {
     public override object ToBlue()

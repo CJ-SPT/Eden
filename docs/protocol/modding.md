@@ -230,6 +230,22 @@ interactive autopilot remain unverified.
 Optional maintainer checks: after activation, inspect gate art at both ends of an empire–nullsec link; plot and
 fly a route through that link using native autopilot.
 
+## System security packages
+
+A mod manifest with `apiVersion` **1.2.0** may declare `system-security.json` at the package root. Each change names a
+known-space solar system and a finite security value between **−1** and **1**. An installed set can assign each system once.
+
+```json
+[
+  { "systemId": 30000142, "security": 0.2 }
+]
+```
+
+Use the existing package build and restart activation flow. Eden validates the whole set and applies security to its
+detached catalog before publication. The active set supplies the server's effective security and the
+[native map security replies](navigation.md#hosted-solar-system-security-changes). Building and activating a set without
+that mod restores the mounted security value. API **1.0.0** and **1.1.0** packages remain supported.
+
 ## Client package retention — November 15, 2026
 
 Generated packages each contain a complete projected catalog. Retaining every generation and directories left

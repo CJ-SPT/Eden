@@ -47,9 +47,9 @@ public static class TravelRouteProjection
             {
                 continue;
             }
-            if (package.Manifest.ApiVersion != ModFormat.TravelApiVersion)
+            if (package.Manifest.ApiVersion is not (ModFormat.TravelApiVersion or ModFormat.SecurityApiVersion))
             {
-                throw new InvalidDataException("Travel route packages require mod API 1.1.0.");
+                throw new InvalidDataException("Travel route packages require mod API 1.1.0 or later.");
             }
             var routes =
                 JsonSerializer.Deserialize<ModTravelRoute[]>(bytes, ModFormat.Json)

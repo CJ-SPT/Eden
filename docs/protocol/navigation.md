@@ -18,6 +18,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Keyboard steering](#keyboard-steering)
 - [Native solar-system faction read](#native-solar-system-faction-read)
 - [Personal agent and corporation map filters](#personal-agent-and-corporation-map-filters)
+- [Hosted solar-system security changes](#hosted-solar-system-security-changes)
 - [Fleet boosts during same-system translocation](#fleet-boosts-during-same-system-translocation)
 - [Cynosural cycles and travel restrictions](#cynosural-cycles-and-travel-restrictions)
 - [Space position diagnostics](#space-position-diagnostics)
@@ -338,6 +339,28 @@ one system ID and reads `factionID` for the QA test report. EVE.js **261108.1** 
 
 The focused test reads a remote catalog system and checks selection, invalid IDs and unknown systems.
 [Validation record](compatibility.md#routes-backed-by-existing-eden-operations)
+
+## Hosted solar-system security changes
+
+An active [system security mod](modding.md#system-security-packages) supplies the effective security used by Crimewatch,
+travel and other security-based gameplay checks. Eden projects the mod into the same detached catalog generation those
+checks query. The projection retains each changed system's original display value for the stock map.
+
+Before character selection, `map.GetSecurityModifiedSystems()` returns a `Rowset` with `solarSystemID`, `security` and
+`modifiedSecurity`. After selection, `securityMgr.get_modified_systems()` indexes `utillib.KeyVal` rows by system ID.
+Both replies list the same modified systems. Without an active security mod, the replies contain no rows.
+
+Build **3662168** `eve/client/script/ui/login/charSelection/characterSlots.pyj` `_GetSecurityModifierText` indexes the
+map Rowset and compares both values. `security/client/securitySvc.pyj` `Initialize` reads the indexed values directly
+and applies the client display floor of **0.05** to positive security below it. `eveuniverse/security.pyj`
+`SecurityClassFromLevel` treats **0.45** as the boundary between low and high security. EVE.js **261130.2**
+`map/mapService.js` and `security/securityMgrService.js` corroborate the two container shapes with no host overrides.
+[CCP's published system security change](https://www.eveonline.com/news/view/patch-notes-version-21-06) ·
+[EVE University system security](https://wiki.eveuniversity.org/System_Security)
+
+The exact native map test and the headless package publication, activation and removal test both passed. The integrated
+run also exercises existing Crimewatch, CONCORD and travel rules.
+[Validation record](compatibility.md#system-security-market-recommendations-and-staff-repairs)
 
 ## Fleet boosts during same-system translocation
 
@@ -1233,7 +1256,7 @@ See [current implementation and open gaps](#native-slash-implementation-status) 
 | Character creation image picker | `/create <typeID> 1 <stationID>` from `eveImagePicker.GMCreateItem` | The fourth token is rejected by the two/three-token item grammar. The native call also refreshes available appearance types after creation. Verify when this UI has a selected pilot before choosing its routing phase. |
 | GM / WM travel and console travel helpers | `/tr me <id>`, `/tr me me offset=...`, `/tr me pos=...`, `/tr <pilotID> me noblock`; the warp-vector tool uses `/getpos` and `/warptopoint` | Ordinary numeric GM travel works for supported destinations. Position/offset, other-subject, mass move and point tools are absent. A direct Upwell structure ID has no resolver branch. A target pilot docked in an Upwell structure currently resolves through the ship's saved NPC `StationId`, since the resolver ignores `StructureId` and docking sets that field independently. [Resolver](../../src/Eden.World/Flight/PilotTranslocationTargets.cs) · [Structure docking](../../src/Eden.World/Docking/SqliteWorld.Structures.cs) |
 | Legacy starbase tools | `/pos anchor`, `unanchor`, `online`, `offline`, `fuel`, `reinforce`, `interrupt` from `GetGMStructureStateMenu` and `svc_poser` | Requires the legacy POS lifecycle. Eden's player Upwell implementation uses the separate modern state machine. [Structure scope](structures.md#implemented-structure-foundation) |
-| GM kill-right and bounty tools | `/killright <arguments>` from `svc_slash.cmd_killright`; `bountyProxy.GMReimburseBounties` and `GMClearBountyCache` | The kill-right wrapper forwards free-form arguments and its full GM grammar is unresolved. Administrative reimbursement remains open. The historical-bounty option supports [staff cache clearing](combat.md#player-bounty-cache-control) for live pool replies. |
+| GM kill-right and bounty tools | `/killright <arguments>` from `svc_slash.cmd_killright`, `bountyProxy.GMReimburseBounties` and `GMClearBountyCache` | The kill-right wrapper forwards free-form arguments and its full GM grammar is unresolved. The historical-bounty option supports [staff cache clearing](combat.md#player-bounty-cache-control) and [reimbursement of verified retired-character pools](combat.md#staff-reimbursement-of-retired-character-bounty-pools). |
 | GM chat moderation | `/baniskspammer <pilotID>` and `/gagiskspammer <pilotID>`; ordinary reporting calls `userSvc.ReportISKSpammer` | All three server actions are absent. Reporting, chat restrictions and account sanctions need distinct authority and persistence. |
 | Console diagnostics | `/reportdesync` from `svc_console.cmd_reportdesync` | Client collection has a separate server call. Eden has no handler for the command. |
 

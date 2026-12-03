@@ -18,7 +18,7 @@ using Eden.World.Storage;
 namespace Eden.World.Combat;
 
 [Injectable]
-internal sealed class PlayerBountyStore(WorldDatabase database) : IPlayerBounties
+internal sealed partial class PlayerBountyStore(WorldDatabase database, TimeProvider clock) : IPlayerBounties
 {
     private const int Concord = 1000125;
     private const string PlacementSequence = "WorldPlayerBountyPlacement";

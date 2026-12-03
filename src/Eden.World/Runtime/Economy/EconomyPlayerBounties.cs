@@ -54,7 +54,11 @@ internal sealed partial class ResidentEconomy
                 "Id,ActorId,TargetId,Kind,Cents",
                 row => new(row.GetInt64(1), row.GetInt64(2), row.GetInt64(3), (PlayerBountyOwnerKind)row.GetInt32(4), row.GetInt64(5)),
                 row => new(row.Id),
-                indexes: [new(nameof(SavedPlayerBountyPlacement.ActorId), row => row.ActorId)]
+                indexes:
+                [
+                    new(nameof(SavedPlayerBountyPlacement.ActorId), row => row.ActorId),
+                    new(nameof(SavedPlayerBountyPlacement.TargetId), row => row.TargetId),
+                ]
             )
         );
     }

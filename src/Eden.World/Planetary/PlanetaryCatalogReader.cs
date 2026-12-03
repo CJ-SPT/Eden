@@ -118,12 +118,34 @@ internal static class PlanetaryCatalogReader
         foreach (var item in pinTypes.Select(catalog.RequireItem))
         {
             var definition = catalog.Read(CatalogData.Client.Types, (long)item.Id);
-            if (definition?.Published != 1)
+            int? legacyLevel = null;
+            if (definition is null)
             {
                 continue;
             }
             var attributes = catalog.FittingAttributes(item.Id);
             double Attribute(DogmaAttributeId id) => attributes.GetValueOrDefault(id);
+            if (definition.Published != 1)
+            {
+                double rank = Attribute(DogmaAttributeId.LegacyMetaLevel);
+                if (
+                    definition.Published != 0
+                    || item.GroupId != (int)PlanetaryPinKind.Command
+                    || rank is < 1 or > 5
+                    || rank != Math.Truncate(rank)
+                    || Attribute(DogmaAttributeId.RequiredSkill1) != PlanetaryRules.CommandCenterUpgradesSkill
+                    || Attribute(DogmaAttributeId.RequiredSkill1Level) != rank
+                    || !PlanetaryRules.MatchesLegacyCommandCenterLevel(
+                        (int)rank,
+                        Attribute(DogmaAttributeId.CpuOutput),
+                        Attribute(DogmaAttributeId.PowerOutput)
+                    )
+                )
+                {
+                    continue;
+                }
+                legacyLevel = (int)rank;
+            }
             double DefaultAttribute(DogmaAttributeId id) =>
                 attributes.GetValueOrDefault(
                     id,
@@ -144,7 +166,8 @@ internal static class PlanetaryCatalogReader
                     Attribute(DogmaAttributeId.PlanetaryExtractorHeadPower),
                     DefaultAttribute(DogmaAttributeId.PlanetaryExtractorHeadRange),
                     DefaultAttribute(DogmaAttributeId.PlanetaryExtractorDecay),
-                    DefaultAttribute(DogmaAttributeId.PlanetaryExtractorNoise)
+                    DefaultAttribute(DogmaAttributeId.PlanetaryExtractorNoise),
+                    legacyLevel
                 )
             );
         }

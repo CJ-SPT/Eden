@@ -13,8 +13,15 @@ namespace Eden.World.Characters;
 internal sealed class HostedOperationsStore(WorldDatabase database) : IHostedOperations
 {
     private const int MaximumUpdates = 64;
+    private const int MaximumPendingBuyOrders = 25;
 
     private CatalogDbContext Catalog() => new(database.CatalogPath);
+
+    public bool Available()
+    {
+        using var catalog = Catalog();
+        return LiveWorld.Find(database.Path) is not null && Definitions(catalog).Supported > 0;
+    }
 
     public HostedOperationState State(long pilot) =>
         LiveWorld.Find(database.Path)?.Economy.Inspect(world => world.Set<SavedHostedOperations>().Find(pilot)?.State)
@@ -43,6 +50,17 @@ internal sealed class HostedOperationsStore(WorldDatabase database) : IHostedOpe
         return category == HostedOperationRules.Recommendations && directory.Supported > 0
             ? Category(State(pilot), directory)
             : HostedCategoryStatus.Locked;
+    }
+
+    public HostedOperationState? Resume(long pilot, int category, int operation)
+    {
+        var state = State(pilot);
+        if (category != HostedOperationRules.Recommendations || state.Active != operation)
+        {
+            return null;
+        }
+        using var catalog = Catalog();
+        return Definitions(catalog).Operations.GetValueOrDefault(operation)?.Supported == true ? state : null;
     }
 
     public HostedOperationSelection? Activate(long pilot, int system, int category, int operation)
@@ -81,6 +99,7 @@ internal sealed class HostedOperationsStore(WorldDatabase database) : IHostedOpe
         {
             Active = operation,
             Tasks = ImmutableDictionary<int, long>.Empty,
+            PendingBuyOrders = ImmutableDictionary<int, int>.Empty,
             Blocked = false,
             Revision = state.Revision + 1,
         };
@@ -116,6 +135,58 @@ internal sealed class HostedOperationsStore(WorldDatabase database) : IHostedOpe
         }
     }
 
+    internal static void RecordBuyOrder(WorldAction world, CatalogDbContext catalog, long pilot, int type)
+    {
+        if (world.Set<SavedHostedOperations>().Find(pilot) is not { State.Active: int id, State.Blocked: false } row)
+        {
+            return;
+        }
+        var directory = Definitions(catalog);
+        var state = row.State;
+        if (
+            !directory.Operations.TryGetValue(id, out var operation)
+            || ActiveTask(state, operation) is not { Event: HostedOperationEvent.PlaceBuyOrder } task
+            || !Matches(task, catalog, type)
+            || state.PendingBuyOrders.Values.Sum()
+                >= Math.Min(MaximumPendingBuyOrders, task.Target - state.Tasks.GetValueOrDefault(task.Id))
+        )
+        {
+            return;
+        }
+        row.State = state with
+        {
+            PendingBuyOrders = state.PendingBuyOrders.SetItem(type, state.PendingBuyOrders.GetValueOrDefault(type) + 1),
+        };
+    }
+
+    public bool ConfirmBuyOrder(long pilot, int type)
+    {
+        using var world = Resident().Economy.Begin(new(pilots: [pilot]));
+        if (world.Set<SavedHostedOperations>().Find(pilot) is not { State.Active: int id, State.Blocked: false } row)
+        {
+            return false;
+        }
+        var state = row.State;
+        if (!state.PendingBuyOrders.TryGetValue(type, out int count))
+        {
+            return false;
+        }
+        using var catalog = Catalog();
+        var directory = Definitions(catalog);
+        if (
+            !directory.Operations.TryGetValue(id, out var operation)
+            || ActiveTask(state, operation) is not { Event: HostedOperationEvent.PlaceBuyOrder } task
+            || !Matches(task, catalog, type)
+        )
+        {
+            return false;
+        }
+        var remaining = count == 1 ? state.PendingBuyOrders.Remove(type) : state.PendingBuyOrders.SetItem(type, count - 1);
+        row.State = Advance(state with { PendingBuyOrders = remaining }, directory, operation, task, 1);
+        world.Commit();
+        return true;
+    }
+
     internal static void Record(
         WorldAction world,
         CatalogDbContext catalog,
@@ -135,14 +206,22 @@ internal sealed class HostedOperationsStore(WorldDatabase database) : IHostedOpe
             !directory.Operations.TryGetValue(id, out var operation)
             || ActiveTask(state, operation) is not { } task
             || task.Event != kind
-            || catalog.FittingType(typeId) is not { } item
-            || !Match(task.Types, typeId)
-            || !Match(task.Groups, item.GroupId)
-            || !Match(task.Categories, item.CategoryId)
+            || !Matches(task, catalog, typeId)
         )
         {
             return;
         }
+        row.State = Advance(state, directory, operation, task, quantity);
+    }
+
+    private static HostedOperationState Advance(
+        HostedOperationState state,
+        HostedOperationCatalog.Directory directory,
+        HostedOperationCatalog.Operation operation,
+        HostedOperationCatalog.Task task,
+        long quantity
+    )
+    {
         long previous = state.Tasks.GetValueOrDefault(task.Id);
         long progress = previous + Math.Min(quantity, task.Target - previous);
         var next = state with { Tasks = state.Tasks.SetItem(task.Id, progress), Revision = state.Revision + 1 };
@@ -162,10 +241,16 @@ internal sealed class HostedOperationsStore(WorldDatabase database) : IHostedOpe
             var updates = next.Updates.Length >= MaximumUpdates ? next.Updates.RemoveAt(0) : next.Updates;
             next = next with { Updates = updates.Add(update) };
         }
-        row.State = next;
-
-        static bool Match(ImmutableArray<int> choices, int id) => choices.IsEmpty || choices.Contains(id);
+        return next;
     }
+
+    private static bool Matches(HostedOperationCatalog.Task task, CatalogDbContext catalog, int type) =>
+        catalog.FittingType(type) is { } item
+        && Match(task.Types, type)
+        && Match(task.Groups, item.GroupId)
+        && Match(task.Categories, item.CategoryId);
+
+    private static bool Match(ImmutableArray<int> choices, int id) => choices.IsEmpty || choices.Contains(id);
 
     private static HostedOperationCatalog.Task? ActiveTask(HostedOperationState state, HostedOperationCatalog.Operation operation) =>
         operation.Supported ? operation.Tasks.FirstOrDefault(task => state.Tasks.GetValueOrDefault(task.Id) < task.Target) : null;

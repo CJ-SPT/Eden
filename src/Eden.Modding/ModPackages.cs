@@ -49,7 +49,7 @@ public static partial class ModPackages
         Identity(manifest.Id);
         if (
             manifest.FormatVersion != ModFormat.Version
-            || manifest.ApiVersion is not (ModFormat.ApiVersion or ModFormat.TravelApiVersion)
+            || manifest.ApiVersion is not (ModFormat.ApiVersion or ModFormat.TravelApiVersion or ModFormat.SecurityApiVersion)
             || manifest.ClientBuild != ModFormat.ClientBuild
             || !Version.TryParse(manifest.Version, out var version)
             || version.Build < 0
@@ -64,9 +64,16 @@ public static partial class ModPackages
         {
             throw new InvalidDataException("The mod manifest has incompatible or invalid metadata.");
         }
-        if (manifest.Files.Any(file => file?.Path == ModTravelRoutes.PackagePath) && manifest.ApiVersion != ModFormat.TravelApiVersion)
+        if (
+            manifest.Files.Any(file => file?.Path == ModTravelRoutes.PackagePath)
+            && manifest.ApiVersion is not (ModFormat.TravelApiVersion or ModFormat.SecurityApiVersion)
+        )
         {
-            throw new InvalidDataException("Travel route packages require mod API 1.1.0.");
+            throw new InvalidDataException("Travel route packages require mod API 1.1.0 or later.");
+        }
+        if (manifest.Files.Any(file => file?.Path == ModSystemSecurity.PackagePath) && manifest.ApiVersion != ModFormat.SecurityApiVersion)
+        {
+            throw new InvalidDataException("System security packages require mod API 1.2.0.");
         }
         HashSet<string> dependencies = new(StringComparer.Ordinal);
         foreach (var dependency in manifest.Dependencies)

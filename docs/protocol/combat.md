@@ -724,6 +724,8 @@ dotnet test tests/Eden.Protocol.Tests/Eden.Protocol.Tests.csproj --no-build --ar
 
 ## Contents
 
+- [Staff reimbursement of retired-character bounty pools](#staff-reimbursement-of-retired-character-bounty-pools)
+
 - [Bulk target unlock](#bulk-target-unlock)
 
 - [Silent bounty SP rewards, November 9, 2026](#silent-bounty-sp-rewards-november-9-2026)
@@ -1387,7 +1389,8 @@ Build 3662168 `bountySvc.pyj` and `bountyWindow.pyj` consume placement history, 
 and `(rows, fetchedAt)` leaderboard replies. Hunter rows carry `bountyHunterID`, `bountiesClaimed`, `numberOfKills`, and
 `rowNumber`. EVE.js 261130.2 comparison uses `bountyProxyService.js` (`3a18873955e5`) and `playerBountyState.js`
 (`0e4481391175`). Eden supports funded ship and capsule combat reports. Structure awards, self-destruct without a
-combat report, and administrative reimbursement remain open.
+combat report remain open. The [staff reimbursement command](#staff-reimbursement-of-retired-character-bounty-pools)
+handles verified custody for terminally retired characters.
 
 **Automated validation.** The focused `PlayerBountyTests.HistoricalBountiesFundNativeBoardsAndPayOnlyFromEscrowAcrossCheckpoint`
 case passed. It verifies minimums, wallet conservation, ordered pilot and organization pool debits, native leaderboard
@@ -1425,6 +1428,50 @@ passed all nine cases in 30.01 seconds after a 2.89-second build. Both builds ha
 
 **Optional maintainer checks.** Run `/clearbountycache` under a low game master account with historical bounties enabled,
 then reopen a wanted pilot's information to confirm the displayed pool matches the Bounty Office.
+
+### Staff reimbursement of retired-character bounty pools
+
+With historical bounties enabled, a selected low game master can run the stock `/reimbursebounties` command.
+`bountyProxy.GMReimburseBounties()` accepts no arguments and returns Python None. Eden uses a finalized, retained
+character-deletion record as evidence of permanent retirement. Pending deletions, player absence, and a corporation
+or alliance identity do not qualify.
+
+Eden accepts a retired pilot's complete pool only when its available cents equal the sum of the original placements,
+each placement has exactly one matching debit in its funder's journal, and every funder still has an accessible pilot
+wallet. A partial payout, missing debit or retired funder leaves that pool in custody. Each command processes up to
+16 eligible targets with at most 128 placements per target. The wallet returns half of each verified placement rounded
+down to cents, and the other half leaves the pool. The credits, original-placement references and zeroed pools commit
+in one resident action. Pool and wallet reads update after commit. A retry sees zero eligible balance for a reimbursed
+target. The existing world checkpoint persists the wallet and pool together.
+
+CCP's historical Retribution policy returned up to half the bounty funding after long target inactivity. Eden uses
+the policy for terminal retirement, where the host has authoritative lifecycle evidence. The native journal consumes
+entry type **115** and parses the target owner from `OWNERIDS` as text. [CCP Retribution patch notes](https://www.eveonline.com/news/view/patch-notes-for-retribution-1) ·
+[EVE University Bounty Hunting System](https://wiki.eveuniversity.org/Bounty_Hunting_System)
+
+The pinned build 3662168 archive SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+`eve/devtools/script/svc_slash.pyj` (`c1dedbceb6272261fdb36b3f39e0480141db941ea87d27232248e6b88e12e1e4`)
+and `eve/client/script/ui/shared/bountySvc.pyj` (`efc3d004376942ae9912fdec3c5998cbbf880677fb583233851daaa6827e8c9a`)
+identify the argless call. `eve/common/lib/appConst.pyj` (`91fcb869cb6c9ef98ff32d807b947ccb6348b154f1a127239f273806cd3ae60e`)
+and `eve/client/script/ui/shared/neocom/wallet/transactionsUtil.pyj`
+(`6c8e8db63f7296fcb357bc2d51779d89f232933ec3b9f9414796c4fbe13d8d2e`) establish the journal format. EVE.js **261130.2**
+`bountyProxyService.js` (`3a18873955e574c9d7618e30f879d0b608fddddc1678adab2fa6611aac354960`) returns None without
+changing balances.
+
+**Automated validation.** The exact `NativeStaffRefundsVerifiedUnspentRetiredBountiesAndRollsBackOnWalletOverflow` and
+`NativeStaffReimbursementRequiresHistoricalMode` tests passed in 27.65 seconds after a 41.86-second build with zero
+warnings or errors. They cover staff and feature gates, original debits, two verified funders, cents rounding, partial
+and unmatched escrow, a matured but unfinished deletion, overflow rollback, online wallet updates, native journal
+metadata and retry after checkpoint reopen. The isolated overlay used checkpoint `b176539a`. Development corrected
+an array span overload in the resident journal predicate after the first runtime run.
+The affected filter covered `PlayerBountyTests`, `NpcBountyJournalTests`, `CharacterDeletionTests` and
+`MarketTests.NativeCallsReturnVersionedBooksAndNotifyWalletAndInventoryTogether`. All 28 cases passed in
+47.24 seconds after a 1.52-second build with zero warnings or errors. Formatter, line-width and diff checks passed.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** On a private test world, fund a test pilot's bounty before retiring it, then issue
+`/reimbursebounties` as a low game master and inspect the funder's journal and the retired target's empty pool.
 
 ## Native target locking, November 2, 2026
 

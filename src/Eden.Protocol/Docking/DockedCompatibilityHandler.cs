@@ -1,6 +1,7 @@
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Inventory;
 using Eden.Infrastructure.Registration;
+using Eden.Protocol.Characters;
 using Eden.Protocol.Information;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
@@ -16,7 +17,8 @@ internal sealed class DockedCompatibilityHandler(
     Eden.Gameplay.Structures.IPilotStructures structures,
     PlayerTradeHandler trades,
     ICargoContainers containers,
-    Eden.Gameplay.Information.IPublicLocations publicLocations
+    Eden.Gameplay.Information.IPublicLocations publicLocations,
+    HostedOperationsMonitor operations
 ) : ISelectedPilotCallHandler
 {
     public PilotCallResult Call(
@@ -91,8 +93,13 @@ internal sealed class DockedCompatibilityHandler(
                     )
             ),
             ("air_npe", "get_air_npe_state") => 0,
-            ("operationsManager", "can_character_play_the_tutorial") => false,
-            ("securityMgr", "get_modified_systems") => BlueEmpty.Dictionary,
+            ("operationsManager", "start_site")
+                when args is [long category, long operation]
+                    && category is > 0 and <= int.MaxValue
+                    && operation is > 0 and <= int.MaxValue
+                    && keywords is null or { Count: 0 } => operations.Resume(pilot.PilotId, (int)category, (int)operation)
+                ? PilotCallResult.None
+                : new PilotCallResult.Failure("Choose your active recommendation."),
             ("insurgencySolarsystem", "GetAllVisibleCampaigns") => BlueEmpty.List,
             _ => PilotCallResult.Unsupported,
         };

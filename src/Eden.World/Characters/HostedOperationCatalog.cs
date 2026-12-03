@@ -81,7 +81,12 @@ internal static class HostedOperationCatalog
         if (
             row?.TargetValue is not > 0
             || row.AchievementEventType
-                is not ((long)HostedOperationEvent.Mine or (long)HostedOperationEvent.Reprocess or (long)HostedOperationEvent.Manufacture)
+                is not (
+                    (long)HostedOperationEvent.Mine
+                    or (long)HostedOperationEvent.Reprocess
+                    or (long)HostedOperationEvent.Manufacture
+                    or (long)HostedOperationEvent.PlaceBuyOrder
+                )
             || row.IsSiteRelevant == 1
             || row.IsOptional == 1
             || row.IsSupreme == 1

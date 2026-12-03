@@ -31,6 +31,7 @@ public sealed class TravelRouteModTests
         ModPackages.Validate(manifest with { ApiVersion = ModFormat.ApiVersion });
         var travel = manifest with { Files = [new(ModTravelRoutes.PackagePath, new string('A', 64), 1)] };
         ModPackages.Validate(travel);
+        ModPackages.Validate(travel with { ApiVersion = ModFormat.SecurityApiVersion });
         Assert.Throws<InvalidDataException>(() => ModPackages.Validate(travel with { ApiVersion = ModFormat.ApiVersion }));
     }
 
@@ -177,20 +178,39 @@ public sealed class TravelRouteModTests
         var store = new ModStore(database);
         string archive = Path.Combine(Path.GetDirectoryName(world.Path)!, "express.edenmod");
         var package = Package(s_route);
-        ModPackages.Write(archive, package.Manifest with { CatalogFingerprint = store.Reference().CatalogFingerprint }, package.Contents);
+        var contents = new Dictionary<string, byte[]>(package.Contents)
+        {
+            [ModSystemSecurity.PackagePath] = JsonSerializer.SerializeToUtf8Bytes(
+                new[] { new ModSystemSecurity(s_route.A.SystemId, 0.2) },
+                ModFormat.Json
+            ),
+        };
+        ModPackages.Write(
+            archive,
+            package.Manifest with
+            {
+                CatalogFingerprint = store.Reference().CatalogFingerprint,
+                ApiVersion = ModFormat.SecurityApiVersion,
+            },
+            contents
+        );
         var hash = store.Install(archive);
         store.Enable(hash, true);
         var first = await new ModPublisher(database, store).Build(Environment.GetEnvironmentVariable("EDEN_TEST_CLIENT_ROOT")!);
         Assert.True(store.BeginActivation());
         store.CompleteActivation();
-        Assert.Contains(new WorldDatabase(world.Path).Catalog.Gates.Values, gate => gate.Id == s_route.A.GateId);
+        var active = new WorldDatabase(world.Path).Catalog;
+        Assert.Contains(active.Gates.Values, gate => gate.Id == s_route.A.GateId);
+        Assert.Equal(0.2, active.SystemSecurity[s_route.A.SystemId]);
         Assert.Equal(original, File.ReadAllBytes(database.OriginalCatalogPath));
         store.Enable(hash, false);
         var disabled = await new ModPublisher(new(world.Path), store).Build(Environment.GetEnvironmentVariable("EDEN_TEST_CLIENT_ROOT")!);
         Assert.NotEqual(first.Id, disabled.Id);
         Assert.True(store.BeginActivation());
         store.CompleteActivation();
-        Assert.DoesNotContain(new WorldDatabase(world.Path).Catalog.Gates.Values, gate => gate.Id == s_route.A.GateId);
+        var originalCatalog = new WorldDatabase(world.Path).Catalog;
+        Assert.DoesNotContain(originalCatalog.Gates.Values, gate => gate.Id == s_route.A.GateId);
+        Assert.Equal(0.8, originalCatalog.SystemSecurity[s_route.A.SystemId]);
         Assert.Equal(original, File.ReadAllBytes(database.OriginalCatalogPath));
     }
 
@@ -226,9 +246,30 @@ public sealed class TravelRouteModTests
         foreach (int system in new[] { 30000142, Destination })
         {
             string key = system.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            string data = "{\"center\":{\"x\":1,\"y\":2,\"z\":3},\"neighbours\":[]}";
+            double security = system == Destination ? -0.3 : 0.8;
+            string data = JsonSerializer.Serialize(
+                new
+                {
+                    center = new
+                    {
+                        x = 1,
+                        y = 2,
+                        z = 3,
+                    },
+                    neighbours = Array.Empty<int>(),
+                    securityStatus = security,
+                }
+            );
             catalog.Database.ExecuteSql($"INSERT INTO SourceRecord VALUES ('client/systems',{key},{data})");
-            data = "{\"stargates\":{\"50009991\":{\"typeID\":16,\"destination\":50009992,\"position\":{\"x\":0,\"y\":0,\"z\":0}}}}";
+            var systemContent = JsonNode
+                .Parse(
+                    """
+                    {"stargates":{"50009991":{"typeID":16,"destination":50009992,"position":{"x":0,"y":0,"z":0}}}}
+                    """
+                )!
+                .AsObject();
+            systemContent["security"] = security;
+            data = systemContent.ToJsonString();
             catalog.Database.ExecuteSql($"INSERT INTO SourceRecord VALUES ('client/solarsystemcontent',{key},{data})");
         }
     }

@@ -41,7 +41,6 @@ internal sealed class AccountCompatibilityHandler(
             ("config", "GetMultiAllianceShortNamesEx") => AllianceRows(arguments),
             ("config", "GetBlackListedPlanets" or "GetOldStationData") => BlueEmpty.List,
             ("air_npe", "is_air_npe_enabled") => false,
-            ("map", "GetSecurityModifiedSystems") => new CompatibilityRowset(["solarSystemID", "security", "modifiedSecurity"], []),
             ("multiLoginBlocker", "Login") => true,
             _ => PilotCallResult.Unsupported,
         };

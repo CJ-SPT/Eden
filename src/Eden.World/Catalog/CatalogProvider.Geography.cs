@@ -2,6 +2,7 @@ using System.Collections.Frozen;
 using System.Collections.Immutable;
 using Eden.Data.Catalog;
 using Eden.Gameplay.Flight;
+using Eden.Gameplay.Information;
 using Eden.Gameplay.Mining;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,11 +14,12 @@ public sealed partial class CatalogProvider
 {
     private const long CelestialEstimatedBytes = 192;
     private const int StargateGroup = 10;
+    internal const string SystemBaseSecurityPath = "$.edenBaseSecurity";
     private readonly Lazy<FrozenDictionary<int, string>> _regions;
     private readonly Lazy<FrozenDictionary<int, CatalogConstellationDefinition>> _constellations;
     private readonly Lazy<FrozenDictionary<int, CatalogGateDefinition>> _gates;
     private readonly Lazy<FrozenDictionary<int, CatalogCelestialDefinition>> _gateBodies;
-    private readonly Lazy<FrozenDictionary<int, CatalogSystemPolitics>> _systemPolitics;
+    private readonly Lazy<SystemPoliticsIndex> _systemPolitics;
     private readonly Lazy<SystemSecurityIndex> _systemSecurity;
     private readonly Lazy<FrozenDictionary<int, ImmutableArray<CatalogCelestialDefinition>>> _systemBelts;
     private readonly Lazy<FrozenDictionary<int, string>> _stationNames;
@@ -30,7 +32,8 @@ public sealed partial class CatalogProvider
     public IReadOnlyDictionary<int, CatalogConstellationDefinition> Constellations => _constellations.Value;
     public IReadOnlyDictionary<int, CatalogGateDefinition> Gates => _gates.Value;
     internal IReadOnlyDictionary<int, double> SystemSecurity => _systemSecurity.Value.Values;
-    internal IReadOnlyDictionary<int, CatalogSystemPolitics> SystemPolitics => _systemPolitics.Value;
+    internal IReadOnlyDictionary<int, CatalogSystemPolitics> SystemPolitics => _systemPolitics.Value.Values;
+    internal ImmutableArray<SystemSecurityChange> SystemSecurityChanges => _systemPolitics.Value.Changes;
 
     internal double? SystemContentSecurity(int systemId)
     {
@@ -221,26 +224,41 @@ public sealed partial class CatalogProvider
         return rows;
     }
 
-    private sealed record SystemPoliticsRow(int Id, double? Security, long? FactionId);
+    private sealed record SystemPoliticsRow(int Id, double? Security, long? FactionId, double? BaseSecurity);
 
-    private FrozenDictionary<int, CatalogSystemPolitics> LoadSystemPolitics()
+    private sealed record SystemPoliticsIndex(
+        FrozenDictionary<int, CatalogSystemPolitics> Values,
+        ImmutableArray<SystemSecurityChange> Changes
+    );
+
+    private SystemPoliticsIndex LoadSystemPolitics()
     {
         RequireCurrent();
         using CatalogDbContext catalog = new(Identity.Path);
-        // Population and Crimewatch need two scalar fields from the pinned system dataset.
+        // Keep the population and Crimewatch values and native map changes on the same catalog generation.
         var rows = catalog
             .Database.SqlQuery<SystemPoliticsRow>(
                 $"""
                 SELECT CAST(Key AS INTEGER) AS Id, json_extract(Data, '$.securityStatus') AS Security,
-                       json_extract(Data, '$.factionID') AS FactionId
+                       json_extract(Data, '$.factionID') AS FactionId, json_extract(Data, {SystemBaseSecurityPath}) AS BaseSecurity
                 FROM SourceRecord WHERE Dataset={CatalogData.Client.Systems.Name}
                 """
             )
-            .AsEnumerable()
-            .ToFrozenDictionary(row => row.Id, row => new CatalogSystemPolitics(row.Security, row.FactionId));
+            .ToArray();
         Interlocked.Increment(ref _loads);
-        Interlocked.Add(ref _pinnedRecords, rows.Count);
-        return rows;
+        Interlocked.Add(ref _pinnedRecords, rows.Length);
+        var changes = ImmutableArray.CreateBuilder<SystemSecurityChange>();
+        foreach (var row in rows)
+        {
+            if (row is { Security: double security, BaseSecurity: double original })
+            {
+                changes.Add(new(row.Id, original, security));
+            }
+        }
+        return new(
+            rows.ToFrozenDictionary(row => row.Id, row => new CatalogSystemPolitics(row.Security, row.FactionId)),
+            changes.OrderBy(change => change.SystemId).ToImmutableArray()
+        );
     }
 
     private FrozenDictionary<int, ImmutableArray<CatalogCelestialDefinition>> LoadBeltAnchors()

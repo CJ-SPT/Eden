@@ -492,6 +492,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 - [Historical player bounties](protocol/combat.md#historical-player-bounties)
 - [Player bounty cache control](protocol/combat.md#player-bounty-cache-control)
+- [Staff reimbursement of retired character bounty pools](protocol/combat.md#staff-reimbursement-of-retired-character-bounty-pools)
 - [Integrated Drifter weapons](protocol/combat.md#integrated-drifter-weapons)
 - [Native duel challenges](protocol/combat.md#native-duel-challenges)
 - [CONCORD squad reuse and pulling](protocol/combat.md#concord-squad-reuse-and-pulling)
@@ -576,6 +577,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Tournament controls, tower fuel and player services](protocol/compatibility.md#tournament-controls-tower-fuel-and-player-services)
 - [Force-field access, tournament telemetry and private notices](protocol/compatibility.md#force-field-access-tournament-telemetry-and-private-notices)
 - [Recommended operations, tower access and vector travel](protocol/compatibility.md#recommended-operations-tower-access-and-vector-travel)
+- [System security, market recommendations and staff repairs](protocol/compatibility.md#system-security-market-recommendations-and-staff-repairs)
 - [Hosted inspection, scanning and cosmetics routes](protocol/compatibility.md#hosted-inspection-scanning-and-cosmetics-routes)
 - [Hosted challenge, encounter and administration routes](protocol/compatibility.md#hosted-challenge-encounter-and-administration-routes)
 - [Hosted player bounties, trade, fitting and Skyhook cleanup](protocol/compatibility.md#hosted-player-bounties-trade-fitting-and-skyhook-cleanup)
@@ -1037,12 +1039,15 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Modding
 
+- [System security packages](protocol/modding.md#system-security-packages)
+
 - [Administration package uploads](protocol/modding.md#administration-package-uploads)
 - [Regional Express](protocol/modding.md#regional-express--november-15-2026)
 - [Client package retention](protocol/modding.md#client-package-retention--november-15-2026)
 
 ### Navigation and travel
 
+- [Hosted solar-system security changes](protocol/navigation.md#hosted-solar-system-security-changes)
 - [Jovian Symbolic Navigator travel](protocol/navigation.md#jovian-symbolic-navigator-travel)
 
 - [Native travel filament deployment and fleet jump](protocol/travel-filaments.md#native-deployment-and-fleet-jump)
@@ -1158,6 +1163,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - <a id="bulk-fitted-ship-contract-creation"></a>[Bulk fitted-ship contract creation](protocol/contracts.md#bulk-fitted-ship-contract-creation)
 
 ### Planetary industry
+
+- [Staff legacy command center conversion](protocol/planetary.md#staff-legacy-command-center-conversion)
 
 - [Corporation customs offices, deployment and taxes](protocol/planetary.md#corporation-customs-offices)
 - [Orbital combat, reinforcement and repair](protocol/planetary-customs-combat.md#pinned-combat-and-presentation)

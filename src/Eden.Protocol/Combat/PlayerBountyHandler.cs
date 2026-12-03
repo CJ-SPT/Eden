@@ -33,12 +33,13 @@ internal sealed class PlayerBountyHandler(IPlayerBounties bounties, TimeProvider
                     or "SearchCorpBounties"
                     or "SearchAllianceBounties"
                     or "GMClearBountyCache"
+                    or "GMReimburseBounties"
                 )
         )
         {
             return PilotCallResult.Unsupported;
         }
-        if (method == "GMClearBountyCache" && (context.Roles & (long)PilotRole.GameMasterLow) == 0)
+        if ((method is "GMClearBountyCache" or "GMReimburseBounties") && (context.Roles & (long)PilotRole.GameMasterLow) == 0)
         {
             return PilotCallResult.Unsupported;
         }
@@ -72,6 +73,7 @@ internal sealed class PlayerBountyHandler(IPlayerBounties bounties, TimeProvider
                 ("SearchCorpBounties", [var id]) => Search(PlayerBountyOwnerKind.Corporation, BlueRead.PositiveInteger(id)),
                 ("SearchAllianceBounties", [var id]) => Search(PlayerBountyOwnerKind.Alliance, BlueRead.PositiveInteger(id)),
                 ("GMClearBountyCache", []) => ClearPoolCache(),
+                ("GMReimburseBounties", []) => ReimburseRetiredTargets(),
                 _ => new PilotCallResult.Failure("Invalid player bounty arguments."),
             };
         }
@@ -86,6 +88,12 @@ internal sealed class PlayerBountyHandler(IPlayerBounties bounties, TimeProvider
     private PilotCallResult ClearPoolCache()
     {
         bounties.ClearPoolCache();
+        return PilotCallResult.None;
+    }
+
+    private PilotCallResult ReimburseRetiredTargets()
+    {
+        bounties.ReimburseRetiredTargets();
         return PilotCallResult.None;
     }
 

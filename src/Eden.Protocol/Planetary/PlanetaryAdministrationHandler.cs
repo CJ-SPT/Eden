@@ -18,7 +18,14 @@ internal sealed class PlanetaryAdministrationHandler(IPlanetaryAdministration in
     )
     {
         if (
-            method is not ("GMAddCommodity" or "GMGetLocalDistributionReport" or "GMForceInstallProgram" or "GMRunDepletionSim")
+            method
+                is not (
+                    "GMAddCommodity"
+                    or "GMConvertCommandCenter"
+                    or "GMGetLocalDistributionReport"
+                    or "GMForceInstallProgram"
+                    or "GMRunDepletionSim"
+                )
             || (context.Roles & (long)PilotRole.GameMasterLow) == 0
         )
         {
@@ -64,6 +71,13 @@ internal sealed class PlanetaryAdministrationHandler(IPlanetaryAdministration in
                         new(checked((int)BlueRead.PositiveInteger(deposit[1])), checked((int)BlueRead.PositiveInteger(deposit[2])))
                     );
                     break;
+                case "GMConvertCommandCenter":
+                    var convert = BlueRead.Tuple(args, 1);
+                    if (industry.ConvertCommandCenter(pilot, boundPlanet, BlueRead.PositiveInteger(convert[0])))
+                    {
+                        context.Notifications.Add(new PlanetaryStateChanged(boundPlanet, CommandCentersChanged: false));
+                    }
+                    return PilotCallResult.None;
                 case "GMForceInstallProgram":
                     var design = BlueRead.Tuple(args, 6);
                     industry.ForceInstallProgram(

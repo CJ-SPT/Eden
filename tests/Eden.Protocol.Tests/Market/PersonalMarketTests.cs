@@ -1,10 +1,12 @@
 using Eden.Data.Catalog;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Market;
+using Eden.Gameplay.Characters;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Market;
 using Eden.Infrastructure.Diagnostics;
+using Eden.Protocol.Characters;
 using Eden.Protocol.Docking;
 using Eden.Protocol.Flight;
 using Eden.Protocol.Market;
@@ -95,6 +97,98 @@ public sealed class PersonalMarketTests
             new(order.Id, price, order.Bid, order.StationId, order.SystemId, order.PriceCents, order.Remaining, order.Issued);
 
         public void Dispose() => Db.Dispose();
+    }
+
+    [Fact]
+    public async Task NativeRecommendedBuyOrderNeedsAnOwnCommittedReceiptAndConsumesItOnceAfterReopen()
+    {
+        const long category = HostedOperationRules.Recommendations;
+        const long operation = 2586;
+        const long task = 4100;
+        using Fixture f = new(live: true);
+        var database = new WorldDatabase(f.Db.Path);
+        using (CatalogDbContext catalog = new(database.CatalogPath, writable: true))
+        {
+            catalog.Database.ExecuteSqlRaw(
+                """
+                INSERT INTO SourceRecord VALUES
+                    ('client/operationcategories','2122','{{}}'),
+                    ('client/operationcategories','2126','{{"operationTrees":[2480]}}'),
+                    ('client/operationtreestructures','2480','{{"connections":{{"2586":[]}}}}'),
+                    ('client/operations','2586','{{"tasksInOperation":[4100],"isReplayable":1}}'),
+                    ('client/operationtasks','4100','{{"achievementEventType":36,"targetValue":1}}');
+                """
+            );
+        }
+        int station = f.Pilot.StationId;
+        using (CorporationTestClient buyer = new(f.Db, 1000002))
+        using (CorporationTestClient other = new(f.Db, 1000001))
+        {
+            Assert.Equal(true, Reply(Operations(buyer, "can_character_play_the_tutorial", Buyer)));
+            Assert.Equal(false, Reply(Operations(buyer, "can_character_play_the_tutorial", Seller)));
+            Assert.Equal(false, Reply(buyer.CallService("air_npe", "is_air_npe_enabled", [])));
+            Assert.Equal(20L, Reply(Operations(buyer, "get_category_state", 2122L)));
+            Assert.IsType<PilotCallResult.Failure>(Operations(buyer, "start_site", category, operation));
+            Assert.Equal(true, Reply(Operations(buyer, "activate_operation_in_solar_system", category, operation)));
+            Assert.Equal(true, Reply(Operations(other, "activate_operation_in_solar_system", category, operation)));
+            Assert.IsType<PilotCallResult.Failure>(Event(buyer, amount: 2));
+            Assert.Same(PilotCallResult.None, Event(buyer));
+            Assert.IsType<PilotCallResult.Failure>(Buy(buyer, -1, days: 1));
+            f.List(quantity: 2);
+            Assert.Same(PilotCallResult.None, Buy(buyer, 1, days: 0));
+            Assert.Same(PilotCallResult.None, Event(buyer));
+            Assert.Equal(new object?[] { task, 11L, 0L }, Task(buyer));
+            Assert.Same(PilotCallResult.None, Buy(buyer, 2, days: 1));
+            Assert.Same(PilotCallResult.None, Event(buyer, type: Ammo + 1));
+            Assert.Same(PilotCallResult.None, Event(other));
+            Assert.Equal(new object?[] { task, 11L, 0L }, Task(other));
+            Assert.Equal(new object?[] { task, 11L, 0L }, Task(buyer));
+            Assert.Single(f.Market.PersonalOrders(Buyer));
+        }
+        await f.Db.Services.GetRequiredService<LiveWorld>().FlushAsync();
+        f.Db.Services.Dispose();
+
+        using var reopened = ServerServices.Build(database, f.Clock, liveWorld: true);
+        using CorporationTestClient restored = new(reopened, 1000002);
+        Assert.IsType<PilotCallResult.Failure>(Operations(restored, "start_site", 2122L, operation));
+        Assert.Same(PilotCallResult.None, Operations(restored, "start_site", category, operation));
+        Assert.True(restored.Services.GetRequiredService<HostedOperationsMonitor>().Tracking);
+        Assert.Equal(new object?[] { task, 11L, 0L }, Task(restored));
+        Assert.Same(PilotCallResult.None, Event(restored));
+        Assert.Same(PilotCallResult.None, Event(restored));
+        Assert.Single(restored.Context.Notifications.OfType<HostedOperationTaskCompleted>());
+        Assert.Equal(new object?[] { task, 12L, 1L }, Task(restored));
+        Assert.Equal(true, Reply(Operations(restored, "activate_operation_in_solar_system", category, operation)));
+        Assert.Same(PilotCallResult.None, Event(restored));
+        Assert.Equal(new object?[] { task, 11L, 0L }, Task(restored));
+
+        PilotCallResult Buy(CorporationTestClient client, long quantity, long days) =>
+            client.CallService("marketProxy", "PlaceBuyOrder", [(long)station, (long)Ammo, 10d, quantity, -1L, 1L, days, false, 0d]);
+
+        static PilotCallResult Event(CorporationTestClient client, int type = Ammo, long amount = 1) =>
+            client.CallService(
+                "operationsManager",
+                "process_client_event",
+                [HostedOperationRules.BuyOrderPlaced],
+                new()
+                {
+                    ["extra_data"] = new Dictionary<string, object?> { ["typeID"] = (long)type },
+                    ["amount"] = amount,
+                }
+            );
+
+        static PilotCallResult Operations(CorporationTestClient client, string method, params object?[] args) =>
+            client.CallService("operationsManager", method, args);
+
+        static object? Reply(PilotCallResult result) =>
+            BlueMarshal.Decode(BlueMarshal.Encode(Assert.IsType<PilotCallResult.Success>(result).Reply));
+
+        static object?[] Task(CorporationTestClient client)
+        {
+            var categories = Assert.IsType<Dictionary<long, object?>>(Reply(Operations(client, "get_character_progress")));
+            var row = Assert.IsType<object?[]>(Assert.Single(Assert.IsType<List<object?>>(categories[category])));
+            return Assert.IsType<object?[]>(Assert.Single(Assert.IsType<List<object?>>(row[2])));
+        }
     }
 
     [Theory]

@@ -182,6 +182,9 @@ public enum WalletEntryType
     PlayerBountyPlacement = 16,
     PlayerBountyPrize = 17,
 
+    // Build 3662168 appConst.refBountyReimbursement.
+    PlayerBountyReimbursement = 115,
+
     // Build 3662168 appConst.refResourceWarsReward.
     ResourceWarsReward = 131,
     EssMainBankAutopayment = 155,

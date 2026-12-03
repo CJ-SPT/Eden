@@ -83,7 +83,7 @@ internal sealed class WalletHandler(IPilotWalletReader wallet, TimeProvider cloc
         }
         foreach (var payment in journal.ServicePayments ?? [])
         {
-            bool payout = payment.Kind == WalletEntryType.CorporateRewardPayout;
+            bool payout = payment.Kind is WalletEntryType.CorporateRewardPayout or WalletEntryType.PlayerBountyReimbursement;
             entries.Add(
                 new WalletJournalEntry(
                     EconomicRules.FirstPaymentJournalId + payment.Id,

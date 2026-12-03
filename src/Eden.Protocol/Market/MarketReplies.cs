@@ -214,6 +214,13 @@ internal sealed record WalletJournalEntry(
 
     private BlueUnicode? Describe()
     {
+        if (Type == WalletEntryType.PlayerBountyReimbursement)
+        {
+            // Pinned transactionsUtil reads OWNERIDS as a comma-separated string, also for a single owner.
+            return new BlueUnicode(
+                JsonSerializer.Serialize(new WalletBountyReimbursement(OwnerId1.ToString(CultureInfo.InvariantCulture)))
+            );
+        }
         if (BountyBreakdown is not { } breakdown || breakdown is { Counts.Count: 0, IsIncomplete: false })
         {
             // Native transactionsUtil reads safe YAML metadata. JSON escaping keeps free text inert.
@@ -239,6 +246,8 @@ internal sealed record WalletJournalEntry(
 }
 
 internal sealed record WalletDescription([property: JsonPropertyName("DESC")] string Reason);
+
+internal sealed record WalletBountyReimbursement([property: JsonPropertyName("OWNERIDS")] string Owners);
 
 internal sealed record OwnOrdersChanged(IReadOnlyList<MarketOrderRow> Orders, string Reason, bool IsCorporation = false)
     : PilotNotification("OnOwnOrdersChanged")

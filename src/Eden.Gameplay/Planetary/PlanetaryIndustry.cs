@@ -43,7 +43,8 @@ public sealed record PlanetaryType(
     double HeadPower = 0,
     double HeadRange = 0,
     double Decay = 0,
-    double Noise = 0
+    double Noise = 0,
+    int? LegacyCommandCenterLevel = null
 );
 
 public sealed record PlanetarySchematic(
@@ -218,6 +219,7 @@ public sealed record PlanetaryDepletionSample(double Baseline, double Simulated)
 public interface IPlanetaryAdministration
 {
     void AddCommodity(long pilotId, int planetId, long pinId, PlanetaryCommodity commodity);
+    bool ConvertCommandCenter(long pilotId, int planetId, long pinId);
     IReadOnlyDictionary<int, PlanetaryDistributionSample> LocalDistribution(int planetId, double latitude, double longitude);
     void ForceInstallProgram(long pilotId, int planetId, long pinId, PlanetaryProgramDesign design);
     IReadOnlyList<PlanetaryDepletionSample> SimulateDepletion(

@@ -5,6 +5,7 @@ namespace Eden.Gameplay.Characters;
 public static class HostedOperationRules
 {
     public const int Recommendations = 2126;
+    public const string BuyOrderPlaced = "client_marketOrderPlaced";
 }
 
 // OperationState, TaskState and CategoryState in build 3662168 operations/common/const.pyj.
@@ -36,6 +37,7 @@ public enum HostedOperationEvent
 {
     Mine = 3,
     Manufacture = 4,
+    PlaceBuyOrder = 36,
     Reprocess = 72,
 }
 
@@ -64,15 +66,20 @@ public sealed record HostedOperationState(
     ImmutableArray<HostedOperationUpdate> Updates
 )
 {
+    public ImmutableDictionary<int, int> PendingBuyOrders { get; init; } = ImmutableDictionary<int, int>.Empty;
+
     public static HostedOperationState Empty { get; } =
         new(null, ImmutableDictionary<int, long>.Empty, ImmutableHashSet<int>.Empty, false, 0, []);
 }
 
 public interface IHostedOperations
 {
+    bool Available();
     HostedOperationState State(long pilot);
     HostedOperationsView Progress(long pilot);
     HostedCategoryStatus Category(long pilot, int category);
+    HostedOperationState? Resume(long pilot, int category, int operation);
     HostedOperationSelection? Activate(long pilot, int system, int category, int operation);
     void Block(long pilot, int category, int operation, int task, bool blocked);
+    bool ConfirmBuyOrder(long pilot, int type);
 }

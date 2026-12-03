@@ -87,6 +87,58 @@ public static class PlanetaryRules
     public static PlanetaryPin Pin(PlanetaryColony colony, long id) =>
         colony.Pins.SingleOrDefault(p => p.Id == id) ?? throw new InvalidDataException("The colony does not contain that pin.");
 
+    public static bool MatchesLegacyCommandCenterLevel(int level, double cpu, double power) =>
+        level > 0 && level < s_cpu.Length && s_cpu[level] == cpu && s_power[level] == power;
+
+    public static PlanetaryColony ConvertCommandCenter(
+        PlanetaryColony colony,
+        PlanetaryPlanet planet,
+        PlanetaryCatalog catalog,
+        long pinId,
+        PlanetaryPolicy? policy = null
+    )
+    {
+        var pin = Pin(colony, pinId);
+        var type = PinType(catalog, pin.TypeId);
+        if (
+            colony.PlanetId != planet.Id
+            || type.Kind != PlanetaryPinKind.Command
+            || type.PlanetTypeId != planet.TypeId
+            || colony.Pins.Any(other => other.Id != pin.Id && PinType(catalog, other.TypeId).Kind == PlanetaryPinKind.Command)
+        )
+        {
+            throw new InvalidDataException("Choose the command center for this colony's planet type.");
+        }
+        if (type.LegacyCommandCenterLevel is not int level)
+        {
+            return colony;
+        }
+
+        var replacements = catalog
+            .Pins.Values.Where(candidate =>
+                candidate.Kind == PlanetaryPinKind.Command
+                && candidate.LegacyCommandCenterLevel is null
+                && candidate.PlanetTypeId == type.PlanetTypeId
+                && candidate.Capacity == type.Capacity
+            )
+            .Take(2)
+            .ToArray();
+        if (replacements is not [var replacement] || (colony.Level != 0 && colony.Level != level))
+        {
+            throw new InvalidDataException("The saved command center has no equivalent upgrade for this colony.");
+        }
+
+        var converted = colony with
+        {
+            Level = level,
+            Pins = colony
+                .Pins.Select(original => original.Id == pinId ? original with { TypeId = replacement.TypeId } : original)
+                .ToArray(),
+        };
+        Validate(converted, planet, catalog, policy);
+        return converted;
+    }
+
     public static PlanetaryProgramQuote Quote(
         PlanetaryPlanet planet,
         PlanetaryCatalog catalog,
@@ -261,6 +313,10 @@ public static class PlanetaryRules
                 {
                     Coordinates(create.Latitude, create.Longitude);
                     var type = PinType(catalog, create.TypeId);
+                    if (type.LegacyCommandCenterLevel is not null)
+                    {
+                        throw new InvalidDataException("Retired command center types cannot be deployed.");
+                    }
                     if (type.PlanetTypeId != 0 && type.PlanetTypeId != planet.TypeId)
                     {
                         throw new InvalidDataException("This building requires a different planet type.");
@@ -371,8 +427,13 @@ public static class PlanetaryRules
                 }
                 case UpgradePlanetaryCommand upgrade:
                 {
+                    var type = PinType(catalog, Find(upgrade.Pin).TypeId);
+                    if (type.LegacyCommandCenterLevel is not null)
+                    {
+                        throw new InvalidDataException("Convert this retired command center before upgrading it.");
+                    }
                     if (
-                        PinType(catalog, Find(upgrade.Pin).TypeId).Kind != PlanetaryPinKind.Command
+                        type.Kind != PlanetaryPinKind.Command
                         || upgrade.Level <= level
                         || upgrade.Level > 5
                         || upgrade.Level > upgradeSkill
