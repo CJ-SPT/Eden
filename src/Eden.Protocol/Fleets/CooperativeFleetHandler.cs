@@ -156,6 +156,10 @@ internal sealed partial class CooperativeFleetHandler(
                         context.Flight.Execute(
                             order.Point is { } point
                                 ? new FlightCommand.WarpToPoint(order.TargetId, point, order.Range)
+                                {
+                                    FormationLanding = order.FormationLanding,
+                                    LandingObstacles = order.LandingObstacles,
+                                }
                                 : new FlightCommand.WarpTo(order.TargetId, order.Range)
                         );
                     }
@@ -375,23 +379,7 @@ internal sealed partial class CooperativeFleetHandler(
         Advance(context);
         try
         {
-            if (formation is not null)
-            {
-                var settings = BlueRead.Fields(formation);
-                // Michelle.SetFleetFormationSettings always supplies these three fields.
-                // Point (evefleet.const.POINT=0) has no geometric offsets or skill bonuses.
-                if (
-                    settings.Count != 3
-                    || settings.GetValueOrDefault("formationType") is not 0L
-                    || settings.GetValueOrDefault("formationSpacing") is not long spacing
-                    || spacing <= 0
-                    || settings.GetValueOrDefault("formationSize") is not long size
-                    || size <= 0
-                )
-                {
-                    throw new InvalidDataException("Only the standard point fleet formation is supported.");
-                }
-            }
+            var settings = FleetFormationWire.Read(formation);
             var identity =
                 fleets.Identity(context.Pilot.PilotId) ?? throw new InvalidDataException("Join a fleet before commanding fleet warp.");
             var member = fleets.Read(context.Pilot.PilotId, identity.FleetId).Members.Single(m => m.Pilot.Id == context.Pilot.PilotId);
@@ -405,14 +393,30 @@ internal sealed partial class CooperativeFleetHandler(
                 FlightCommand.WarpToPoint warp => (warp.OrderId, warp.Range, (SpacePosition?)warp.Position),
                 _ => throw new InvalidDataException("This fleet movement is unsupported."),
             };
-            if (!double.IsFinite(range) || range < 0 || point is null && !systems.Load(context.Pilot.SystemId).Any(o => o.Id == target))
+            if (
+                !double.IsFinite(range)
+                || range is < 0 or > FleetRules.MaximumWarpRange
+                || point is null && !systems.Load(context.Pilot.SystemId).Any(o => o.Id == target)
+            )
             {
                 throw new InvalidDataException("Choose a known warp destination in this system and a valid distance.");
             }
-            var result = context.Flight.Execute(command);
-            if (result is PilotCallResult.Success)
+            if (settings is not null)
             {
-                fleets.Warp(context.Pilot.PilotId, identity.FleetId, target, range, point);
+                fleets.ValidateWarpFormation(context.Pilot.PilotId, settings);
+            }
+            var result = context.Flight.Execute(command, false, out var destination);
+            if (result is PilotCallResult.Success && (settings is null || destination is not null))
+            {
+                fleets.Warp(
+                    context.Pilot.PilotId,
+                    identity.FleetId,
+                    target,
+                    range,
+                    point,
+                    settings is null ? null : new(settings, destination),
+                    (command as FlightCommand.WarpToPoint)?.LandingObstacles
+                );
             }
             return result;
         }
@@ -530,16 +534,9 @@ internal sealed partial class CooperativeFleetHandler(
                 return PilotCallResult.None;
             }
             var fleet = fleets.Read(actor, id);
-            if (
-                bound
-                && method == "Init"
-                && args is [var shipType, null]
-                && (shipType is null || Equals(shipType, (long)context.Pilot.ShipTypeId))
-                && keywords?.Keys.Any(k => k != "adInfoData") != true
-                && keywords?.GetValueOrDefault("adInfoData") is null
-            )
+            if (bound && method == "Init")
             {
-                return PilotCallResult.None;
+                return InitializeFleet(context, id, args, keywords);
             }
             if (bound && method == "Invite")
             {
@@ -609,11 +606,14 @@ internal sealed partial class CooperativeFleetHandler(
                     return PilotCallResult.None;
                 case ("GetMotd", []):
                     return fleet.Motd;
-                case ("Init", [var ship, null]) when ship is null || Equals(ship, (long)context.Pilot.ShipTypeId):
-                    return PilotCallResult.None;
+                case ("LoadFleetSetup", [var setupName]):
+                    ApplyFleetSetup(context, id, BlueRead.Text(setupName));
+                    return true;
                 case ("UpdateMemberInfo", [var ship]) when ship is null || Equals(ship, (long)context.Pilot.ShipTypeId):
                     return PilotCallResult.None;
-                case ("Reconnect" or "FinishMove", []):
+                case ("Reconnect", []):
+                    return true;
+                case ("FinishMove", []):
                     return PilotCallResult.None;
                 case ("MoveMember", [long target, var wing, var squad, long role]):
                     fleets.Move(actor, id, target, Placement(wing, squad, role));

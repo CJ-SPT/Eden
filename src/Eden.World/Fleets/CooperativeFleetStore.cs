@@ -5,6 +5,7 @@ using Eden.Gameplay.Fleets;
 using Eden.Gameplay.Flight;
 using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
+using Eden.World.Characters;
 using Eden.World.Mail;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
@@ -14,7 +15,7 @@ using Eden.World.Storage;
 namespace Eden.World.Fleets;
 
 [Injectable(InjectionType.Singleton)]
-internal sealed class CooperativeFleetStore(TimeProvider clock, IPilotSecurityStatus security, WorldDatabase? database = null)
+internal sealed partial class CooperativeFleetStore(TimeProvider clock, IPilotSecurityStatus security, WorldDatabase? database = null)
     : ICooperativeFleets
 {
     private readonly object _gate = new();
@@ -51,23 +52,47 @@ internal sealed class CooperativeFleetStore(TimeProvider clock, IPilotSecuritySt
 
     private long Now => clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
 
+    private void Maintain()
+    {
+        long revision = _world.PersistentRevision;
+        RefreshAffiliations();
+        long now = Now;
+        _world.ExpireDisconnects(now);
+        _world.ExpireInvitations(now);
+        NotifyPersistence(revision);
+    }
+
+    private void NotifyPersistence(long previous)
+    {
+        if (previous != _world.PersistentRevision && database is not null)
+        {
+            LiveWorld.Find(database.Path)?.EconomicObjectsChanged();
+        }
+    }
+
     private T Read<T>(Func<T> action)
     {
         lock (_gate)
         {
-            RefreshAffiliations();
-            return action();
+            Maintain();
+            long revision = _world.PersistentRevision;
+            try
+            {
+                return action();
+            }
+            finally
+            {
+                NotifyPersistence(revision);
+            }
         }
     }
 
-    private void Write(Action action)
-    {
-        lock (_gate)
+    private void Write(Action action) =>
+        Read(() =>
         {
-            RefreshAffiliations();
             action();
-        }
-    }
+            return true;
+        });
 
     public FleetAdvert? MyAdvert(long actor) => Read(() => _world.MyAdvert(actor));
 
@@ -96,15 +121,15 @@ internal sealed class CooperativeFleetStore(TimeProvider clock, IPilotSecuritySt
                     WarFaction = directory.PilotMilitia(pilot.Id),
                 };
             }
-            _world.Update(session, pilot);
+            _world.Update(session, pilot, Now);
         });
 
-    public FleetIdentity? Identity(long actor) => Read(() => _world.Identity(actor));
+    public FleetIdentity? Identity(long actor) => Read(() => _world.ActiveIdentity(actor));
 
     public IReadOnlySet<long> MembersInFleet(long actor, IReadOnlyList<long> candidates) =>
         Read<IReadOnlySet<long>>(() =>
-            _world.Identity(actor) is { FleetId: var fleet }
-                ? candidates.Where(candidate => _world.Identity(candidate)?.FleetId == fleet).ToHashSet()
+            _world.ActiveIdentity(actor) is { FleetId: var fleet }
+                ? candidates.Where(candidate => _world.ActiveIdentity(candidate)?.FleetId == fleet).ToHashSet()
                 : new HashSet<long>()
         );
 
@@ -116,12 +141,21 @@ internal sealed class CooperativeFleetStore(TimeProvider clock, IPilotSecuritySt
 
     public FleetMembership? Membership(long actor) => Read(() => _world.Membership(actor));
 
-    public IReadOnlyList<FleetDelivery> Drain(long actor) => Read(() => _world.Drain(actor));
+    public IReadOnlyList<FleetDelivery> Drain(long actor) => Read(() => _world.Drain(actor, Now));
 
     public void NotifyStandingChanged(long pilotId, long sourceId, double value) =>
         Write(() => _world.NotifyStandingChanged(pilotId, sourceId, value));
 
     public CooperativeFleet Create(long actor) => Read(() => _world.Create(actor));
+
+    public IReadOnlyList<FleetSetupOmission> LoadSetup(long actor, long fleet, string name)
+    {
+        var saved = database is null
+            ? null
+            : WorldActionScope.Inspect(database, world => PilotCharacterSettingsStore.Read(world, actor, FleetSetupSetting.Key));
+        var setup = FleetSetupSetting.Read(name, saved);
+        return Read(() => _world.ApplySetup(actor, fleet, setup));
+    }
 
     public bool CanBind(long actor, long fleet) => Read(() => _world.CanBind(actor, fleet, Now));
 
@@ -157,8 +191,22 @@ internal sealed class CooperativeFleetStore(TimeProvider clock, IPilotSecuritySt
         );
     }
 
-    public void Invite(long actor, long fleet, long target, FleetPlacement placement) =>
-        Write(() => _world.Invite(actor, fleet, target, placement, Now));
+    public void Invite(long actor, long fleet, long target, FleetPlacement placement)
+    {
+        var live = database is null ? null : LiveWorld.Find(database.Path);
+        if (live is null)
+        {
+            Write(() => _world.Invite(actor, fleet, target, placement, Now));
+            return;
+        }
+        live.Economy.Inspect(world =>
+            Read(() =>
+            {
+                _world.Invite(actor, fleet, target, placement, Now, recipientExists: id => IsSelectablePilot(world, id));
+                return true;
+            })
+        );
+    }
 
     public void InviteWithContactPolicy(long actor, long fleet, long target, FleetPlacement placement, long approvedCostIsk)
     {
@@ -179,7 +227,8 @@ internal sealed class CooperativeFleetStore(TimeProvider clock, IPilotSecuritySt
                         throw new InvalidDataException("This pilot cannot receive a fleet invitation.");
                     }
                     CommitContactCost(transaction, actor, [target], approvedCostIsk, now);
-                }
+                },
+                recipient => IsSelectablePilot(transaction, recipient)
             );
         });
     }
@@ -203,7 +252,8 @@ internal sealed class CooperativeFleetStore(TimeProvider clock, IPilotSecuritySt
                 placement,
                 now,
                 recipient => PermitsContact(transaction, actor, recipient),
-                recipients => CommitContactCost(transaction, actor, recipients, approvedCostIsk, now)
+                recipients => CommitContactCost(transaction, actor, recipients, approvedCostIsk, now),
+                recipient => IsSelectablePilot(transaction, recipient)
             );
         });
     }
@@ -214,6 +264,8 @@ internal sealed class CooperativeFleetStore(TimeProvider clock, IPilotSecuritySt
         // The resident owner precedes the fleet lock, which stays held from validation through publication.
         return live?.Economy.Begin(new(pilots: [actor])) ?? throw new InvalidDataException("Fleet invitations require the resident world.");
     }
+
+    private static bool IsSelectablePilot(WorldAction world, long recipient) => world.Pilots.Find(recipient) is { AccountId: > 0 };
 
     private static bool PermitsContact(EconomyTransaction transaction, long actor, long recipient)
     {
@@ -292,8 +344,33 @@ internal sealed class CooperativeFleetStore(TimeProvider clock, IPilotSecuritySt
     public void TagTarget(long actor, long fleet, FleetTagTarget target, string? tag) =>
         Write(() => _world.TagTarget(actor, fleet, target, tag));
 
-    public void Warp(long actor, long fleet, long target, double range, SpacePosition? point) =>
-        Write(() => _world.Warp(actor, fleet, target, range, point, Now));
+    public void ValidateWarpFormation(long actor, FleetFormationSettings settings)
+    {
+        if (database is null || LiveWorld.Find(database.Path) is not { } resident)
+        {
+            settings.Validate(0, 0);
+            return;
+        }
+        using CatalogDbContext catalog = new(database.CatalogPath);
+        resident.Economy.Inspect(world =>
+        {
+            settings.Validate(
+                PilotSkillReader.Level(world, catalog, actor, (int)FleetFormationSkill.Formations),
+                PilotSkillReader.Level(world, catalog, actor, (int)FleetFormationSkill.Coordination)
+            );
+            return true;
+        });
+    }
+
+    public void Warp(
+        long actor,
+        long fleet,
+        long target,
+        double range,
+        SpacePosition? point,
+        FleetWarpFormation? formation = null,
+        IReadOnlyList<StaticSpaceObject>? landingObstacles = null
+    ) => Write(() => _world.Warp(actor, fleet, target, range, point, Now, formation, landingObstacles));
 
     public void CancelMovementOrders(long actor) => Write(() => _world.CancelMovementOrders(actor));
 

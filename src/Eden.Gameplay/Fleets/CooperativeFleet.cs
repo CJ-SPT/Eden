@@ -122,6 +122,8 @@ public sealed record FleetBroadcast(FleetBroadcastKind Kind, FleetBroadcastScope
 public sealed record FleetWarpOrder(
     long FleetId,
     long SenderId,
+    FleetMembership Sender,
+    FleetMembership Recipient,
     long ShipId,
     int SystemId,
     long TargetId,
@@ -130,7 +132,12 @@ public sealed record FleetWarpOrder(
     SpacePosition Origin,
     long ControlVersion,
     long ExpiresAt
-);
+)
+{
+    public double PickupRange { get; init; } = FleetRules.CommandRange;
+    public SpacePosition? FormationLanding { get; init; }
+    public IReadOnlyList<StaticSpaceObject>? LandingObstacles { get; init; }
+}
 
 public sealed record FleetRegroupOrder(
     long CommanderId,
@@ -207,6 +214,7 @@ public interface ICooperativeFleets
     IReadOnlyList<FleetDelivery> Drain(long actor);
     void NotifyStandingChanged(long pilotId, long sourceId, double value);
     CooperativeFleet Create(long actor);
+    IReadOnlyList<FleetSetupOmission> LoadSetup(long actor, long fleet, string name);
     bool CanBind(long actor, long fleet);
     CooperativeFleet Read(long actor, long fleet);
     IReadOnlyList<FleetCompositionMember> Composition(long actor, long fleet);
@@ -242,7 +250,16 @@ public interface ICooperativeFleets
     );
     IReadOnlyList<FleetTargetTag> TargetTags(long actor);
     void TagTarget(long actor, long fleet, FleetTagTarget target, string? tag);
-    void Warp(long actor, long fleet, long target, double range, SpacePosition? point);
+    void ValidateWarpFormation(long actor, FleetFormationSettings settings);
+    void Warp(
+        long actor,
+        long fleet,
+        long target,
+        double range,
+        SpacePosition? point,
+        FleetWarpFormation? formation = null,
+        IReadOnlyList<StaticSpaceObject>? landingObstacles = null
+    );
     bool CanExecuteWarp(long actor, FleetWarpOrder order);
     void Regroup(long actor, long fleet);
     bool CanExecuteRegroup(long actor, FleetRegroupOrder order);
@@ -269,6 +286,7 @@ public static class FleetRules
     public const double CommandRange = NavigationDefinitions.MaximumTargetDistance;
     public const double MaximumWarpRange = 100000;
     public static readonly TimeSpan InvitationLifetime = TimeSpan.FromMinutes(2);
+    public static readonly TimeSpan ReconnectGrace = TimeSpan.FromMinutes(2); // Pinned evefleet.RECONNECT_TIMEOUT.
     public static readonly TimeSpan MovementOrderLifetime = TimeSpan.FromSeconds(10);
     public static readonly TimeSpan BroadcastInterval = TimeSpan.FromSeconds(1);
 

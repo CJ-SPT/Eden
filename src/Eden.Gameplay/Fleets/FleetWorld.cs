@@ -1,12 +1,15 @@
+using Eden.Gameplay.Flight;
+
 namespace Eden.Gameplay.Fleets;
 
-// Pure transient fleet state. The World adapter serializes calls; no client/session or SQL dependency.
+// Resident fleet rules. The World adapter serializes calls and persists detached captures.
 public sealed partial class FleetWorld(long seed)
 {
     private sealed class Fleet(long id)
     {
         public long Id { get; } = id;
         public Dictionary<long, FleetMember> Members { get; } = [];
+        public int OnlineMembers { get; set; }
         public Dictionary<long, FleetWing> Wings { get; } = [];
         public bool FreeMove { get; set; }
         public int MaximumSize { get; set; } = FleetRules.MaximumMembers;
@@ -20,8 +23,6 @@ public sealed partial class FleetWorld(long seed)
         public FleetOptions Options => new(FreeMove, Advert is not null, AutoJoinPlacement?.SquadId);
     }
 
-    private sealed record Invitation(long FleetId, long Inviter, FleetPlacement Placement, long Expires, bool FromAdvert = false);
-
     private readonly Dictionary<long, Fleet> _fleets = [];
     private readonly Dictionary<long, FleetPilot> _online = [];
     private readonly Dictionary<Guid, long> _sessions = [];
@@ -30,31 +31,24 @@ public sealed partial class FleetWorld(long seed)
     private readonly Dictionary<long, FleetMembership> _memberships = [];
     private long _membershipVersion;
     private readonly Dictionary<long, FleetMembership> _joinMemberships = [];
-    private readonly Dictionary<long, Invitation> _invitations = [];
     private readonly Dictionary<long, Queue<FleetDelivery>> _events = [];
     private readonly Dictionary<long, long> _broadcastAt = [];
     private readonly Dictionary<long, long> _controlVersions = [];
     private long _nextId = seed;
 
-    public void Update(Guid session, FleetPilot? pilot)
+    public void Update(Guid session, FleetPilot? pilot, long now = 0)
     {
+        ExpireDisconnects(now);
         if (_sessions.TryGetValue(session, out long previous) && previous != pilot?.Id)
         {
             _sessions.Remove(session);
             if (_owners.GetValueOrDefault(previous) == session)
             {
-                if (Identity(previous) is { } identity)
-                {
-                    Leave(previous, identity.FleetId);
-                }
-                foreach (var fleet in _fleets.Values)
-                {
-                    fleet.JoinRequests.Remove(previous);
-                }
+                Disconnect(previous, now);
                 _online.Remove(previous);
                 _owners.Remove(previous);
                 _events.Remove(previous);
-                _invitations.Remove(previous);
+                ResetInvitationDelivery(previous);
                 _broadcastAt.Remove(previous);
                 _controlVersions.Remove(previous);
             }
@@ -63,10 +57,16 @@ public sealed partial class FleetWorld(long seed)
         {
             return;
         }
+        bool wasOnline = _online.ContainsKey(pilot.Id);
+        bool newOwner = _owners.GetValueOrDefault(pilot.Id) != session;
+        if (newOwner)
+        {
+            ResetInvitationDelivery(pilot.Id);
+        }
         if (
             _memberships.TryGetValue(pilot.Id, out var membership)
             && (
-                _owners.GetValueOrDefault(pilot.Id) != session
+                newOwner
                 || _online.TryGetValue(pilot.Id, out var previousPilot)
                     && (
                         previousPilot.ShipId != pilot.ShipId
@@ -89,20 +89,39 @@ public sealed partial class FleetWorld(long seed)
         {
             var fleet = _fleets[current.FleetId];
             fleet.Members[pilot.Id] = fleet.Members[pilot.Id] with { Pilot = pilot };
+            if (!wasOnline)
+            {
+                ResumeMembership(fleet, pilot.Id, now);
+            }
+            else if (newOwner)
+            {
+                _events[pilot.Id].Clear();
+                Queue(pilot.Id, fleet.Id, new FleetEvent.Joined(fleet.Members[pilot.Id]));
+            }
         }
     }
 
     public void RefreshAffiliations(Func<long, FleetAffiliation?> resolve)
     {
-        foreach (var pilot in _online.Values.ToArray())
+        foreach (
+            var pilot in _online
+                .Values.Concat(_fleets.Values.SelectMany(f => f.Members.Values.Select(m => m.Pilot)))
+                .DistinctBy(p => p.Id)
+                .ToArray()
+        )
         {
+            if (resolve(pilot.Id) is not { } current)
+            {
+                if (Identity(pilot.Id) is { } removed)
+                {
+                    RemoveMember(_fleets[removed.FleetId], pilot.Id);
+                }
+                continue;
+            }
             if (
-                resolve(pilot.Id) is not { } current
-                || (
-                    pilot.CorporationId == current.CorporationId
-                    && pilot.AllianceId == current.AllianceId
-                    && pilot.WarFaction == current.WarFaction
-                )
+                pilot.CorporationId == current.CorporationId
+                && pilot.AllianceId == current.AllianceId
+                && pilot.WarFaction == current.WarFaction
             )
             {
                 continue;
@@ -113,7 +132,10 @@ public sealed partial class FleetWorld(long seed)
                 AllianceId = current.AllianceId,
                 WarFaction = current.WarFaction,
             };
-            _online[pilot.Id] = updated;
+            if (_online.ContainsKey(pilot.Id))
+            {
+                _online[pilot.Id] = updated;
+            }
             foreach (var fleet in _fleets.Values)
             {
                 if (fleet.JoinRequests.ContainsKey(pilot.Id))
@@ -127,6 +149,7 @@ public sealed partial class FleetWorld(long seed)
                 var before = fleet.Members[pilot.Id];
                 var after = before with { Pilot = updated };
                 fleet.Members[pilot.Id] = after;
+                MarkPersistentChange();
                 Publish(fleet, new FleetEvent.Changed(before, after, false));
             }
         }
@@ -135,27 +158,30 @@ public sealed partial class FleetWorld(long seed)
     public FleetMembership? JoinMembership(long actor) => _joinMemberships.GetValueOrDefault(actor);
 
     public IReadOnlyList<FleetPilot> Fleetmates(long actor) =>
-        Identity(actor) is { FleetId: var fleet }
-            ? _fleets[fleet].Members.Values.Where(member => member.Pilot.Id != actor).Select(member => member.Pilot).ToArray()
+        ActiveIdentity(actor) is { FleetId: var fleet }
+            ? _fleets[fleet].Members.Keys.Where(id => id != actor && _online.ContainsKey(id)).Select(id => _online[id]).ToArray()
             : [];
 
     public bool CanShareLoot(long actor, long owner, int system) =>
-        Identity(actor) is { FleetId: var fleet }
+        ActiveIdentity(actor) is { FleetId: var fleet }
         && Identity(owner)?.FleetId == fleet
         && _online.TryGetValue(owner, out var ownerPilot)
         && ownerPilot.SystemId == system;
 
     public FleetIdentity? Identity(long actor) => _identities.GetValueOrDefault(actor);
 
+    public FleetIdentity? ActiveIdentity(long actor) => _online.ContainsKey(actor) ? Identity(actor) : null;
+
     public FleetMembership? Membership(long actor) => _memberships.GetValueOrDefault(actor);
 
-    public IReadOnlyList<FleetDelivery> Drain(long actor)
+    public IReadOnlyList<FleetDelivery> Drain(long actor, long now = long.MinValue)
     {
-        if (!_events.TryGetValue(actor, out var queue) || queue.Count == 0)
+        if (!_events.TryGetValue(actor, out var queue))
         {
             return [];
         }
-        var result = queue.ToArray();
+        var invitation = TakeInvitationDelivery(actor, now);
+        FleetDelivery[] result = invitation is null ? queue.ToArray() : [.. queue, invitation];
         queue.Clear();
         return result;
     }
@@ -218,11 +244,7 @@ public sealed partial class FleetWorld(long seed)
     }
 
     public bool CanBind(long actor, long fleetId, long now) =>
-        Identity(actor)?.FleetId == fleetId
-        || _invitations.GetValueOrDefault(actor) is { } invite
-            && invite.FleetId == fleetId
-            && invite.Expires > now
-            && _fleets.ContainsKey(fleetId);
+        _online.ContainsKey(actor) && (Identity(actor)?.FleetId == fleetId || CurrentInvitation(actor, now)?.FleetId == fleetId);
 
     public CooperativeFleet Read(long actor, long fleetId) => Snapshot(MemberFleet(actor, fleetId));
 
@@ -233,7 +255,7 @@ public sealed partial class FleetWorld(long seed)
         bool boss = Boss(fleet, actor);
         return fleet
             .Members.Values.OrderBy(member => member.Pilot.Id)
-            .Select(member => (member.Pilot, boss || FleetRules.Subordinate(viewer, member)))
+            .Select(member => (member.Pilot, _online.ContainsKey(member.Pilot.Id) && (boss || FleetRules.Subordinate(viewer, member))))
             .ToArray();
     }
 
@@ -248,25 +270,27 @@ public sealed partial class FleetWorld(long seed)
         long wing = ++_nextId;
         fleet.Wings.Add(wing, new(wing, "", Array.AsReadOnly(new[] { new FleetSquad(++_nextId, "") })));
         Add(fleet, new(pilot, new(FleetRules.NoGroup, FleetRules.NoGroup, FleetRole.Commander), FleetRules.BossJob));
-        _invitations.Remove(actor);
         return Snapshot(fleet);
     }
 
-    private void Add(Fleet fleet, FleetMember member)
+    private void Add(Fleet fleet, FleetMember member, long now = 0)
     {
         // Joining initializes the whole roster. Pending events from a previous membership
         // must not clear or populate that new client cache, even when rejoining the same fleet.
         _events[member.Pilot.Id].Clear();
+        RemoveInvitation(member.Pilot.Id);
         foreach (var other in _fleets.Values)
         {
             other.JoinRequests.Remove(member.Pilot.Id);
         }
         fleet.Members.Add(member.Pilot.Id, member);
+        MarkPersistentChange();
         var membership = new FleetMembership(fleet.Id, checked(++_membershipVersion));
         _memberships[member.Pilot.Id] = membership;
         _joinMemberships[member.Pilot.Id] = membership;
         SaveIdentity(fleet, member);
-        Publish(fleet, new FleetEvent.Joined(member));
+        ActivateFleet(fleet, now);
+        Publish(fleet, new FleetEvent.Joined(fleet.Members[member.Pilot.Id]));
     }
 
     private void SaveIdentity(Fleet fleet, FleetMember member) =>
@@ -344,15 +368,29 @@ public sealed partial class FleetWorld(long seed)
         }
     }
 
-    public void Invite(long actor, long fleetId, long target, FleetPlacement requested, long now, Action? commitCommunication = null)
+    public void Invite(
+        long actor,
+        long fleetId,
+        long target,
+        FleetPlacement requested,
+        long now,
+        Action? commitCommunication = null,
+        Func<long, bool>? recipientExists = null,
+        bool fromAdvert = false
+    )
     {
         var fleet = MemberFleet(actor, fleetId);
         var placement = Placement(fleet, requested);
         AuthorizePlacement(fleet, actor, target, placement);
         CheckSlot(fleet, target, placement);
-        if (!_online.ContainsKey(target) || Identity(target) is not null || actor == target || fleet.Members.Count >= fleet.MaximumSize)
+        if (
+            !(recipientExists?.Invoke(target) ?? _online.ContainsKey(target))
+            || Identity(target) is not null
+            || actor == target
+            || fleet.Members.Count >= fleet.MaximumSize
+        )
         {
-            throw new InvalidDataException("Invite an online pilot outside a fleet with an available position.");
+            throw new InvalidDataException("Invite a pilot outside a fleet with an available position.");
         }
         if (commitCommunication is not null && IsPendingInvitation(fleetId, actor, target, placement, now))
         {
@@ -360,7 +398,7 @@ public sealed partial class FleetWorld(long seed)
         }
         long expires = checked(now + FleetRules.InvitationLifetime.Ticks);
         commitCommunication?.Invoke();
-        PublishInvitation(fleet, actor, target, placement, expires);
+        SetInvitation(fleet, actor, target, placement, expires, fromAdvert);
     }
 
     public FleetInviteBatchResult InviteMany(
@@ -370,7 +408,8 @@ public sealed partial class FleetWorld(long seed)
         FleetPlacement requested,
         long now,
         Func<long, bool> permitsContact,
-        Action<IReadOnlyList<long>> commitCharges
+        Action<IReadOnlyList<long>> commitCharges,
+        Func<long, bool>? recipientExists = null
     )
     {
         if (targets.Count is < 1 or > FleetRules.MaximumMembers || targets.Any(id => id <= 0))
@@ -378,7 +417,10 @@ public sealed partial class FleetWorld(long seed)
             throw new InvalidDataException("Choose a valid group of pilots to invite.");
         }
         var fleet = MemberFleet(actor, fleetId);
-        long[] candidates = targets.Distinct().Where(id => id != actor && _online.ContainsKey(id) && permitsContact(id)).ToArray();
+        long[] candidates = targets
+            .Distinct()
+            .Where(id => id != actor && (recipientExists?.Invoke(id) ?? _online.ContainsKey(id)) && permitsContact(id))
+            .ToArray();
         FleetPlacement placement;
         try
         {
@@ -407,18 +449,11 @@ public sealed partial class FleetWorld(long seed)
             commitCharges(invited);
             foreach (long target in invited)
             {
-                PublishInvitation(fleet, actor, target, placement, expires);
+                SetInvitation(fleet, actor, target, placement, expires, fromAdvert: false);
             }
         }
         return new(invited, rejected);
     }
-
-    private bool IsPendingInvitation(long fleetId, long actor, long target, FleetPlacement placement, long now) =>
-        _invitations.GetValueOrDefault(target) is { } pending
-        && pending.FleetId == fleetId
-        && pending.Inviter == actor
-        && pending.Placement == placement
-        && pending.Expires > now;
 
     private FleetInviteRejection? BatchInviteRejection(Fleet fleet, long actor, long target, FleetPlacement placement)
     {
@@ -441,23 +476,14 @@ public sealed partial class FleetWorld(long seed)
         return SlotOccupied(fleet, target, placement) ? FleetInviteRejection.NoPosition : null;
     }
 
-    private void PublishInvitation(Fleet fleet, long actor, long target, FleetPlacement placement, long expires)
-    {
-        bool militiaApplication = fleet.JoinRequests.Remove(target) && fleet.Advert?.Scope.HasFlag(FleetInviteScope.Militia) == true;
-        _invitations[target] = new(fleet.Id, actor, placement, expires, militiaApplication);
-        Queue(target, fleet.Id, new FleetEvent.Invitation(fleet.Id, actor));
-    }
-
     public void Accept(long actor, long fleetId, long now, double security = 0)
     {
         if (
-            !_invitations.TryGetValue(actor, out var invitation)
+            CurrentInvitation(actor, now) is not { } invitation
             || invitation.FleetId != fleetId
-            || invitation.Expires <= now
             || !_fleets.TryGetValue(fleetId, out var fleet)
             || Identity(actor) is not null
             || !_online.TryGetValue(actor, out var pilot)
-            || !fleet.Members.ContainsKey(invitation.Inviter)
             || fleet.Members.Count >= fleet.MaximumSize
         )
         {
@@ -475,10 +501,9 @@ public sealed partial class FleetWorld(long seed)
             throw new InvalidDataException("This fleet advert is no longer accepting your application.");
         }
         var placement = Placement(fleet, invitation.Placement);
-        AuthorizePlacement(fleet, invitation.Inviter, actor, placement);
+        AuthorizePlacement(fleet, invitation.InviterId, actor, placement);
         CheckSlot(fleet, actor, placement);
-        _invitations.Remove(actor);
-        Add(fleet, new(pilot, placement, 0));
+        Add(fleet, new(pilot, placement, 0), now);
     }
 
     public void Reject(long actor, long fleetId)
@@ -487,26 +512,30 @@ public sealed partial class FleetWorld(long seed)
         {
             throw new InvalidDataException("No invitation to this fleet exists.");
         }
-        _invitations.Remove(actor);
+        RemoveInvitation(actor);
     }
 
-    public void Leave(long actor, long fleetId)
+    public void Leave(long actor, long fleetId) => RemoveMember(MemberFleet(actor, fleetId), actor);
+
+    private void RemoveMember(Fleet fleet, long actor)
     {
-        var fleet = MemberFleet(actor, fleetId);
-        CancelMovementOrders(actor);
         Publish(fleet, new FleetEvent.Left(actor));
         bool boss = Boss(fleet, actor);
         fleet.Members.Remove(actor);
+        if (_online.ContainsKey(actor))
+        {
+            fleet.OnlineMembers--;
+        }
+        ClearDisconnect(actor);
         _identities.Remove(actor);
         _memberships.Remove(actor);
         _joinMemberships.Remove(actor);
-        foreach (long invited in _invitations.Where(i => i.Value.Inviter == actor).Select(i => i.Key).ToArray())
-        {
-            _invitations.Remove(invited);
-        }
+        _controlVersions.Remove(actor);
+        RemoveInvitationsIssuedBy(actor);
+        MarkPersistentChange();
         if (fleet.Members.Count == 0)
         {
-            _fleets.Remove(fleetId);
+            _fleets.Remove(fleet.Id);
         }
         else if (boss)
         {
@@ -514,7 +543,12 @@ public sealed partial class FleetWorld(long seed)
             {
                 ClearAdvert(fleet);
             }
-            long successor = fleet.Members.Values.OrderBy(m => m.Placement.Role).ThenBy(m => m.Pilot.Id).First().Pilot.Id;
+            long successor = fleet
+                .Members.Values.OrderByDescending(m => _online.ContainsKey(m.Pilot.Id))
+                .ThenBy(m => m.Placement.Role)
+                .ThenBy(m => m.Pilot.Id)
+                .First()
+                .Pilot.Id;
             ChangeMember(fleet, fleet.Members[successor] with { Job = FleetRules.BossJob });
         }
     }
@@ -524,7 +558,7 @@ public sealed partial class FleetWorld(long seed)
         var fleet = BossFleet(actor, fleetId);
         foreach (long member in fleet.Members.Keys.ToArray())
         {
-            Leave(member, fleetId);
+            RemoveMember(fleet, member);
         }
     }
 
@@ -590,6 +624,10 @@ public sealed partial class FleetWorld(long seed)
         var before = fleet.Members[after.Pilot.Id];
         fleet.Members[after.Pilot.Id] = after;
         SaveIdentity(fleet, after);
+        if (before != after)
+        {
+            MarkPersistentChange();
+        }
         return new(before, after, fleet.Members.Count == 1);
     }
 
@@ -624,7 +662,7 @@ public sealed partial class FleetWorld(long seed)
         {
             throw new InvalidDataException("You cannot remove this fleet member.");
         }
-        Leave(target, fleetId);
+        RemoveMember(fleet, target);
     }
 
     public long CreateWing(long actor, long fleetId)
@@ -636,6 +674,7 @@ public sealed partial class FleetWorld(long seed)
         }
         long id = ++_nextId;
         fleet.Wings.Add(id, new(id, "", []));
+        MarkPersistentChange();
         Publish(fleet, new FleetEvent.Hierarchy(id, null, false));
         return id;
     }
@@ -656,6 +695,7 @@ public sealed partial class FleetWorld(long seed)
         }
         long id = ++_nextId;
         fleet.Wings[wingId] = wing with { Squads = Array.AsReadOnly(wing.Squads.Append(new FleetSquad(id, "")).ToArray()) };
+        MarkPersistentChange();
         Publish(fleet, new FleetEvent.Hierarchy(wingId, id, false));
         return id;
     }
@@ -701,6 +741,7 @@ public sealed partial class FleetWorld(long seed)
         {
             fleet.Wings[groupId] = wing with { Name = name };
         }
+        MarkPersistentChange();
         Publish(fleet, new FleetEvent.Hierarchy(wing.Id, squad ? groupId : null, name is null, name));
         if (squad && name is null && fleet.AutoJoinPlacement?.SquadId == groupId)
         {
@@ -713,6 +754,10 @@ public sealed partial class FleetWorld(long seed)
         var fleet = BossFleet(actor, fleetId);
         var old = fleet.Options;
         fleet.FreeMove = enabled;
+        if (old.FreeMove != enabled)
+        {
+            MarkPersistentChange();
+        }
         Publish(fleet, new FleetEvent.Options(old, fleet.Options));
     }
 
@@ -723,7 +768,11 @@ public sealed partial class FleetWorld(long seed)
         {
             throw new InvalidDataException("Choose a maximum fleet size between 1 and 256.");
         }
-        fleet.MaximumSize = size;
+        if (fleet.MaximumSize != size)
+        {
+            fleet.MaximumSize = size;
+            MarkPersistentChange();
+        }
         return size;
     }
 
@@ -749,6 +798,7 @@ public sealed partial class FleetWorld(long seed)
         }
         var old = fleet.Options;
         fleet.AutoJoinPlacement = placement;
+        MarkPersistentChange();
         Publish(fleet, new FleetEvent.Options(old, fleet.Options));
     }
 
@@ -759,7 +809,11 @@ public sealed partial class FleetWorld(long seed)
         {
             throw new InvalidDataException("Fleet MOTD is too long.");
         }
-        fleet.Motd = text;
+        if (fleet.Motd != text)
+        {
+            fleet.Motd = text;
+            MarkPersistentChange();
+        }
         Publish(fleet, new FleetEvent.Motd(text));
     }
 
@@ -825,58 +879,82 @@ public sealed partial class FleetWorld(long seed)
         }
     }
 
-    public void Warp(long actor, long fleetId, long target, double range, Eden.Gameplay.Flight.SpacePosition? point, long now)
+    public void Warp(
+        long actor,
+        long fleetId,
+        long target,
+        double range,
+        SpacePosition? point,
+        long now,
+        FleetWarpFormation? formation = null,
+        IReadOnlyList<StaticSpaceObject>? landingObstacles = null
+    )
     {
         var fleet = MemberFleet(actor, fleetId);
         var sender = fleet.Members[actor];
         if (
             sender.Placement.Role == FleetRole.Member
-            || sender.Pilot.Position is null
+            || sender.Pilot is not { InTransit: false, Position: { } origin }
+            || Membership(actor) is not { } senderMembership
             || !double.IsFinite(range)
             || range < 0
             || range > FleetRules.MaximumWarpRange
             || target == 0
-            || point is { } destination
-                && (!double.IsFinite(destination.X) || !double.IsFinite(destination.Y) || !double.IsFinite(destination.Z))
+            || point is { } requested && (!double.IsFinite(requested.X) || !double.IsFinite(requested.Y) || !double.IsFinite(requested.Z))
         )
         {
             throw new InvalidDataException("A commander in space must issue fleet warp with a valid distance.");
         }
-        foreach (var member in fleet.Members.Values)
-        {
-            if (
+        double pickupRange = formation?.PickupRange ?? FleetRules.CommandRange;
+        long expiresAt = checked(now + FleetRules.MovementOrderLifetime.Ticks);
+        var recipients = fleet
+            .Members.Values.Where(member =>
                 member.Pilot.Id != actor
                 && member.TakesFleetWarp
+                && member.Pilot is { InTransit: false, Position: { } position }
+                && member.Pilot.SystemId == sender.Pilot.SystemId
+                && position.DistanceTo(origin) <= pickupRange
                 && FleetRules.Subordinate(sender, member)
-                && FleetRules.InCommandRange(sender.Pilot, member.Pilot)
+                && _memberships.ContainsKey(member.Pilot.Id)
             )
-            {
-                Queue(
-                    member.Pilot.Id,
-                    fleetId,
-                    new FleetEvent.Warp(
-                        new(
-                            fleetId,
-                            actor,
-                            member.Pilot.ShipId,
-                            sender.Pilot.SystemId,
-                            target,
-                            range,
-                            point,
-                            sender.Pilot.Position,
-                            _controlVersions.GetValueOrDefault(member.Pilot.Id),
-                            checked(now + FleetRules.MovementOrderLifetime.Ticks)
-                        )
+            .OrderBy(member => member.Pilot.Id)
+            .ToArray();
+        for (int slot = 0; slot < recipients.Length; slot++)
+        {
+            var member = recipients[slot].Pilot;
+            var destination = formation?.MemberDestination(origin, member.Position!, slot, recipients.Length);
+            Queue(
+                member.Id,
+                fleetId,
+                new FleetEvent.Warp(
+                    new(
+                        fleetId,
+                        actor,
+                        senderMembership,
+                        _memberships[member.Id],
+                        member.ShipId,
+                        sender.Pilot.SystemId,
+                        target,
+                        range,
+                        destination?.Anchor ?? point,
+                        origin,
+                        _controlVersions.GetValueOrDefault(member.Id),
+                        expiresAt
                     )
-                );
-            }
+                    {
+                        PickupRange = pickupRange,
+                        FormationLanding = destination?.Landing,
+                        LandingObstacles = landingObstacles,
+                    }
+                )
+            );
         }
     }
 
     public bool CanExecuteWarp(long actor, FleetWarpOrder order, long now) =>
         order.ExpiresAt > now
-        && Identity(actor)?.FleetId == order.FleetId
-        && Identity(order.SenderId)?.FleetId == order.FleetId
+        && Membership(actor) == order.Recipient
+        && Membership(order.SenderId) == order.Sender
         && _fleets.TryGetValue(order.FleetId, out var fleet)
         && fleet.Members[actor] is { TakesFleetWarp: true } member
         && member.Pilot.ShipId == order.ShipId
@@ -886,8 +964,8 @@ public sealed partial class FleetWorld(long seed)
         && FleetRules.Subordinate(sender, member)
         && sender.Pilot.SystemId == order.SystemId
         && _controlVersions.GetValueOrDefault(actor) == order.ControlVersion
-        && member.Pilot.Position is { } position
-        && position.DistanceTo(order.Origin) <= FleetRules.CommandRange;
+        && member.Pilot is { InTransit: false, Position: { } position }
+        && position.DistanceTo(order.Origin) <= order.PickupRange;
 
     public void Regroup(long actor, long fleetId, long now)
     {

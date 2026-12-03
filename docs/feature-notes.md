@@ -265,16 +265,18 @@ Station Guests lists all connected pilots docked at that station, with live arri
 
 ## Cooperative fleets
 
-Pilots can create fleets, invite online pilots, manage command roles, broadcast, chat, and warp members to supported system
-objects, bookmarks and same-system pilots. Commanders can regroup their eligible subordinates on grid. Members can opt out of
-fleet warp and regroup independently. Fleets support eligible mission reward and bounty sharing, on-grid loot access, watchlist
-damage and Command Bursts. [Fleet regroup](protocol/fleets.md#native-fleet-regroup) ·
+Pilots can create fleets, manage command roles, broadcast, chat, and warp members to supported system objects, bookmarks and
+same-system pilots. Commanders can regroup eligible subordinates on grid or use Point, Sphere, Plane, Wall, Arrow and Relative
+fleet warp formations. Members can opt out of fleet warp and regroup independently. Fleets support eligible mission reward
+and bounty sharing, on-grid loot access, watchlist damage and Command Bursts. [Fleet regroup](protocol/fleets.md#native-fleet-regroup) ·
+[Fleet warp formations](protocol/fleets.md#native-fleet-warp-formations) ·
 [Cooperative fleet records](protocol/fleets.md)
 
 Fleet commanders can invite multiple pilots to a selected wing or squad in one action. The client reports recipients who
 couldn’t be invited and prompts for applicable contact charges. [Fleet group invitations](protocol/fleets.md#fleet-group-invitations)
-Individual invitations also honor contact fees and communications blocks.
-[Individual fleet invitation CSPA](protocol/fleets.md#individual-fleet-invitation-cspa)
+Individual invitations also honor contact fees and communications blocks. Eligible offline pilots receive the invitation
+when they select their character before the two-minute deadline. [Individual fleet invitation CSPA](protocol/fleets.md#individual-fleet-invitation-cspa) ·
+[Offline invitations](protocol/fleets.md#offline-fleet-invitations)
 
 Fleet Composition shows hulls, docking status and leadership skills for pilots in the viewer's command scope.
 Fleet members can see the fleet's system locations through the map's **My Fleet** filter.
@@ -284,8 +286,11 @@ Commanders can move a selection of permitted fleet members into a squad with one
 [Fleet group moves](protocol/fleets.md#fleet-group-moves)
 
 Fleet Finder supports corporation, alliance, militia and public adverts, with standings filters and open or approval-based
-applications. Fleet bosses can cap the roster and choose a default squad for open applications. Fleets and their adverts
-last for the running server session. Reconnect grace, saved setups and geometric formations remain open.
+applications. Fleet bosses can cap the roster and choose a default squad for open applications. Fleets and adverts survive
+checkpoints and restart. A two-minute reconnect grace reserves fleet roles and preferences in active fleets. Pilots can save
+hierarchies and settings through Store Fleet Setup and apply them to a new or existing fleet.
+[Fleet persistence and reconnect](protocol/fleets.md#fleet-persistence-and-reconnect) ·
+[Saved fleet setups](protocol/fleets.md#saved-fleet-setups) ·
 [Fleet recruitment controls](protocol/fleets.md#fleet-recruitment-limits-and-default-squads) ·
 [Fleet Finder](protocol/fleets.md#fleet-finder-advert-creation-november-15-2026) ·
 [Standing refresh](protocol/fleets.md#fleet-finder-standing-refresh) ·

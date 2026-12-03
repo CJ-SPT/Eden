@@ -123,7 +123,8 @@ internal sealed partial class LiveWorld
                 maximumPause,
                 steps,
                 completed.MapStatistics,
-                captureFile
+                captureFile,
+                completed.Fleets
             );
             transferred = true;
             return snapshot;

@@ -12,6 +12,7 @@ using Eden.Protocol.Serialization;
 using Eden.Server;
 using Eden.World.Catalog;
 using Eden.World.Corporations;
+using Eden.World.Docking;
 using Eden.World.Market;
 using Eden.World.Runtime;
 using Eden.World.Storage;
@@ -397,10 +398,14 @@ internal sealed class CorporationTestClient : IDisposable
     public IServiceProvider Services => _scope.ServiceProvider;
 
     public CorporationTestClient(TestWorld world, long account, long? pilotId = null)
+        : this(world.Services, account, pilotId) { }
+
+    public CorporationTestClient(IServiceProvider server, long account, long? pilotId = null)
     {
-        _scope = world.Services.CreateScope();
+        _scope = server.CreateScope();
         var services = _scope.ServiceProvider;
-        var pilot = (pilotId is long id ? world.Store.FindPilot(account, id) : world.Store.FindPilot(account))!;
+        var store = services.GetRequiredService<SqliteWorld>();
+        var pilot = (pilotId is long id ? store.FindPilot(account, id) : store.FindPilot(account))!;
         Context = new(
             account,
             pilot.Account,
