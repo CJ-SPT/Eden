@@ -569,7 +569,13 @@ internal sealed class PilotCallRouter(
                         first.ElementAtOrDefault(2) as Dictionary<string, object?>
                     );
                 }
-                else if (args[1] is not null && args[1] is not long)
+                else if (args[1] is long)
+                {
+                    // Direct object ID reference (e.g., CmdWarpToStuff(['item', 123L])),
+                    // proceed to handlers with the original args array.
+                    result = CallSelected(context, service, method, args, report, keywords);
+                }
+                else if (args[1] is not null)
                 {
                     return PilotCallResult.Unsupported;
                 }
