@@ -281,37 +281,30 @@ public sealed partial class CooperativeFleetTests
     }
 
     [Fact]
-    public void IdleFleetMonitoringUsesNoDatabaseConnectionsCommandsOrFittingCalculationsAndRestartDropsTransientFleets()
+    public void IdleFleetMonitoringUsesNoDatabaseConnectionsCommandsOrFittingCalculations()
     {
         using TestWorld world = new(liveWorld: true);
-        long id;
-        using (FleetClient leader = new(world, 1000001))
-        using (FleetClient member = new(world, 1000002))
+        using FleetClient leader = new(world, 1000001);
+        using FleetClient member = new(world, 1000002);
+        Join(leader, member);
+        leader.Advance();
+        member.Advance();
+        using var counters = SessionPerformance.Begin("fleet-idle", _ => { }, force: true)!;
+        for (int tick = 0; tick < 100; tick++)
         {
-            id = Join(leader, member);
             leader.Advance();
             member.Advance();
-            using var counters = SessionPerformance.Begin("fleet-idle", _ => { }, force: true)!;
-            for (int tick = 0; tick < 100; tick++)
-            {
-                leader.Advance();
-                member.Advance();
-            }
-            Assert.Equal(0, counters.Commands);
-            Assert.Equal(0, counters.Connections);
-            Assert.Equal(0, counters.FittingCalculations);
         }
-        world.Services.Dispose();
-        WorldInitialization.Initialize(new(world.Path));
-        using var reopened = ServerServices.Build(new(world.Path));
-        Assert.Null(reopened.GetRequiredService<ICooperativeFleets>().Identity(90000001));
-        Assert.False(reopened.GetRequiredService<ICooperativeFleets>().CanBind(90000001, id));
+        Assert.Equal(0, counters.Commands);
+        Assert.Equal(0, counters.Connections);
+        Assert.Equal(0, counters.FittingCalculations);
     }
 
     [Fact]
     public void OldFleetEventsCannotPopulateANewFleetAndDisconnectPromotesTheRemainingBoss()
     {
-        using TestWorld world = new(liveWorld: true);
+        TestClock clock = new();
+        using TestWorld world = new(liveWorld: true, clock: clock);
         using FleetClient leader = new(world, 1000001);
         using FleetClient member = new(world, 1000002);
         long old = Join(leader, member);
@@ -330,6 +323,7 @@ public sealed partial class CooperativeFleetTests
         member.Bind(old);
         member.Reply("AcceptInvite", [(long)member.Context.Pilot.ShipTypeId]);
         leader.Dispose();
+        clock.AdvanceWallTime(FleetRules.ReconnectGrace);
         member.Advance();
         Assert.Equal(FleetRules.BossJob, member.Context.Pilot.Identity.Fleet!.Job);
         Assert.Single(fleets.Read(member.PilotId, old).Members);
@@ -618,9 +612,12 @@ public sealed partial class CooperativeFleetTests
         private long _fleet;
 
         public FleetClient(TestWorld world, long account)
+            : this(world.Services, account) { }
+
+        public FleetClient(IServiceProvider server, long account)
         {
-            _live = LiveWorld.Find(world.Path);
-            _client = new(world, account);
+            _live = server.GetService<LiveWorld>();
+            _client = new(server, account);
             _handler = _client.Services.GetRequiredService<CooperativeFleetHandler>();
             _chat = _client.Services.GetRequiredService<ChatHandler>();
             Advance();

@@ -80,14 +80,18 @@ public sealed partial class FleetRulesTests
     [InlineData(false, true)]
     [InlineData(true, false)]
     [InlineData(false, false)]
-    public void AdvertBossChangeAndDisconnectRespectAutoUpdateAndDisbandDropsAdvert(bool update, bool leave)
+    public void AdvertBossChangeAndDisconnectRespectAutoUpdateAndDisbandDropsAdvert(bool update, bool disconnect)
     {
         var (world, fleet) = Create(2);
         var settings = AdvertSettings() with { UpdateOnBossChange = update };
         world.SetAdvert(1, settings, 0);
-        if (leave)
+        if (disconnect)
         {
-            world.Leave(1, fleet.Id);
+            var session = Guid.NewGuid();
+            world.Update(session, Pilot(1));
+            world.Update(session, null);
+            Assert.True(world.Read(2, fleet.Id).Registered);
+            world.ExpireDisconnects(FleetRules.ReconnectGrace.Ticks);
         }
         else
         {
@@ -108,7 +112,7 @@ public sealed partial class FleetRulesTests
     }
 
     [Fact]
-    public void ApprovalRequestsAreBoundedDeduplicatedRejectedAndClearedAfterJoiningOrDisconnect()
+    public void ApprovalRequestsAreDeduplicatedRevokedOnJoiningAndVisibleWhenTheApplicantReturns()
     {
         var (world, fleet) = Create(1);
         Guid session = Guid.NewGuid();
@@ -125,6 +129,7 @@ public sealed partial class FleetRulesTests
         world.Update(session, null);
         Assert.Empty(world.JoinRequests(1, fleet.Id));
         world.Update(session, Pilot(2));
+        Assert.Equal(2, Assert.Single(world.JoinRequests(1, fleet.Id)).Id);
         world.ApplyToFleet(2, fleet.Id, 0, 0);
         world.Invite(1, fleet.Id, 2, Member, 0);
         world.Accept(2, fleet.Id, 0);

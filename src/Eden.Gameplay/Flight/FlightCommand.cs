@@ -23,6 +23,7 @@ public abstract record FlightCommand
     public sealed record WarpToPoint(long OrderId, SpacePosition Position, double Range) : FlightCommand
     {
         public IReadOnlyList<StaticSpaceObject>? LandingObstacles { get; init; }
+        public SpacePosition? FormationLanding { get; init; }
     }
 
     public sealed record ActivateAccelerationGate(long GateId) : FlightCommand;

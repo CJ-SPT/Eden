@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using Eden.Gameplay.Fleets;
 using Eden.Infrastructure.Diagnostics;
+using Eden.World.Fleets;
 using Eden.World.Maps;
 using Eden.World.Runtime.Combat;
 using Eden.World.Runtime.Economy;
@@ -30,7 +32,8 @@ internal sealed class WorldSnapshot(
     TimeSpan maximumCopyPause = default,
     int copySteps = 1,
     MapStatisticsCheckpoint? mapStatistics = null,
-    string? captureFile = null
+    string? captureFile = null,
+    FleetStateCapture? fleets = null
 ) : IDisposable
 {
     private const int SqliteConstraintForeignKey = 787;
@@ -73,6 +76,7 @@ internal sealed class WorldSnapshot(
                 || routines is not null
                 || economy is not null
                 || mapStatistics is not null
+                || fleets is not null
             )
             {
                 using WorldDbContext world = new(database);
@@ -103,6 +107,10 @@ internal sealed class WorldSnapshot(
                 routines?.Apply(world);
                 activity?.Apply(world);
                 mapStatistics?.Apply(world);
+                if (fleets is not null)
+                {
+                    CooperativeFleetStore.Project(world, fleets);
+                }
                 CommitProjection(transaction);
                 ProjectionTables = metrics?.Tables;
             }

@@ -607,6 +607,7 @@ internal sealed partial class LiveWorld : IDisposable
                 using var directoryPhase = SessionPerformance.Phase("startup.ownerDirectory");
                 OwnerDirectory = new(directory);
                 Eden.World.Maps.MapStatisticsCheckpoint.Restore(directory, MapStatistics, SimulationTime);
+                (Fleets as Eden.World.Fleets.CooperativeFleetStore)?.Restore(directory);
             }
             if (!s_worlds.TryAdd(_path, this))
             {
@@ -889,7 +890,8 @@ internal sealed partial class LiveWorld : IDisposable
                 CheckpointSize(database),
                 captured.Routines,
                 captured.Economy,
-                mapStatistics: captured.MapStatistics
+                mapStatistics: captured.MapStatistics,
+                fleets: captured.Fleets
             );
             transferred = true;
             return snapshot;

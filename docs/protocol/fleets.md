@@ -2,6 +2,57 @@
 
 [Documentation index](../README.md) / [Protocol index](../protocol.md)
 
+## Fleet persistence and reconnect
+
+Schema **283** adds `WorldFleetState` to the resident world checkpoint. It saves the fleet and group ID sequence, members,
+command roles, member opt-outs, wings and squads, free movement, roster limits, default squads, MOTD, Fleet Finder adverts,
+pending applications and unexpired invitations. Checkpoint capture takes the fleet lock while the persistence owner excludes
+economic writers. The detached image writes the captured state alongside wallet journals and character settings in the same
+transaction. Fleet monitoring and writes use resident state. Startup restores the named hierarchy and recruitment data before
+admitting sessions. Transient state includes live ship presence, travel orders, tags, broadcast queues and damage subscriptions.
+
+The pinned client's `fleetSvc.ProcessShutdown` records a fleet ID and wall-clock timestamp. `AttemptReconnectLazy` waits ten
+simulated seconds before calling the bound `Reconnect()` if the session has no fleet. The client's `evefleet.RECONNECT_TIMEOUT`
+is two minutes. Eden attaches retained membership on selection and sends the session change and a single self-join refresh.
+A bound `Reconnect()` for the current member acknowledges the restored session. Normal departure, kick and disband revoke the
+slot and its binding immediately. A replacement session takes ownership from the previous connection.
+
+In an active fleet, a disconnected pilot has two minutes to return to the same role and opt-outs. The disconnected pilot
+releases live travel, loot and reward eligibility immediately. At the deadline the slot is removed, and boss succession
+prefers online members by command rank, then character ID. Adverts honor their boss-change setting. A fleet with no online
+members keeps its hierarchy, roster and advert dormant. The first returning member reactivates it and overdue slots for
+other members are settled. Slots that were connected in the loaded checkpoint receive two minutes from startup. Existing
+disconnect and invitation deadlines use the saved wall clock. A fleet still disappears after its last member explicitly
+leaves or the boss disbands it.
+
+Pinned build **3662168**, original `code.ccp` SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`, `fleetSvc.pyj` `AttemptReconnectLazy`, and
+`evefleet/const.pyj` `RECONNECT_TIMEOUT` establish the wire and time window. EVE.js **261130.2** `fleetObjectHandlerService.js`
+forwards argument-free `Reconnect` to `fleetRuntime.reconnectCharacter` (SHA-256
+`ba51d3e7513477c93659e67b8584d855c7115c45b7571131395e070a02b61bd4` for `fleetRuntime.js`), which reapplies member session fields.
+The dormant lifetime and checkpoint behavior are Eden's hosting policy. [Fleet interface](https://wiki.eveuniversity.org/Fleet_interface)
+
+## Saved fleet setups
+
+Build **3662168** stores each pilot's fleet setups through `charMgr` in the `fleetSetups` character setting as a PyYAML
+sequence. `fleetSvc.FetchFleetSetupsFromServer`, `StoreFleetSetup`, `SaveSetupOnServer` and `LoadSetup` establish the format
+and workflow in `fleetSvc.pyj` (SHA-256 `f540170dea73f072c6445060bc4d667cc5a53b959e1a485d8991d88b378a2b22`). The setup names
+its wings and squads, MOTD, free-move setting, maximum size and default squad. The default squad is a wing name, saved squad
+ordinal and squad name. `GetWings` sends `wingID` and `squadID` at both levels for the client's Store Fleet Setup operation.
+
+A boss or fleet commander can load a saved setup with bound `LoadFleetSetup(setupName)`. The client can also select a saved
+setup in Create Fleet and pass its name to `Init(shipTypeID, setupName)`. Eden reads from the caller's own resident character
+settings and validates the fixed YAML shape before making fleet changes. Matching named wings and existing squads are kept.
+New groups use fresh IDs, existing named and occupied groups are preserved, and unnamed empty wings are cleared. If the
+desired groups exceed the fleet's capacity, the client receives the names that could not be added. MOTD, recruitment size,
+free movement and the mapped default squad update with the resulting hierarchy. Fleet Up can supply `adInfoData` on `Init`
+to register its advert through the existing Fleet Finder workflow.
+
+EVE.js **261130.2** `fleetSetupRuntime.js` (SHA-256
+`8d261d5e082e2d2cc1722c0320b6e77877772d3cde9d0ee1c8802556e7d44462`) confirms both setup routes and the stored format.
+[CCP fleet setup behavior](https://www.eveonline.com/news/view/fleetchanges_ui) ·
+[UniWiki Fleet interface](https://wiki.eveuniversity.org/Fleet_interface)
+
 ## Fleet departure and bridge notifications
 
 When an observer's departure is followed by enough pending events to overflow its queue, the fleet owner
@@ -60,7 +111,8 @@ eligible recipients can accept their invitations in the chosen squad.
 
 The group route uses the resident communications fee settings and sender wallet. It quotes the current fee per
 eligible recipient and commits the approved wallet entries before sending invitations. A changed price requires
-approval again. The CSPA journal persists through standard checkpoints. Fleet invitations remain session state.
+approval again. The CSPA journal persists through standard checkpoints. Current invitation delivery and persistence
+are described under [offline fleet invitations](#offline-fleet-invitations).
 
 Inert inspection of build **3662168**, archive SHA-256
 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`, confirms that
@@ -82,6 +134,32 @@ squad placement, updated fee quotes, repeat approval, and the checkpointed CSPA 
 
 **Optional maintainer checks.** Select multiple pilots from chat, invite them to a fleet and confirm that
 recipients can accept into the requested squad. Repeat with paid contact settings and confirm the grouped fee dialog.
+
+## Offline fleet invitations
+
+Individual and group invitations can target a known pilot whose character is offline. Eden retains the same
+recipient, command placement and two-minute deadline through a checkpoint. The recipient gets the usual fleet
+invitation prompt on character selection, once per selected session while the invitation is pending. A repeated
+send for the same pending invitation keeps its original deadline and communications charge. Leaving the fleet or
+disbanding clears invitations issued by the departing member. Acceptance rechecks the issuer's authority, fleet
+space and the chosen position.
+
+Inert disassembly of build **3662168**, archive SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`, traces
+`FleetSvc.Invite` at line 413 and `FleetSvc.MassInvite` at line 618 in
+`eve/client/script/parklife/fleetSvc.pyj`. Both send the existing CSPA-protected bound call without checking
+online presence. `menucheckers/characterCheckers.pyj` lines 185 and 196 likewise offer the character-menu
+actions without an online check. `FleetSvc.OnFleetInvite` at line 1326 displays the question and binds the invited fleet to
+accept or reject. The pinned `client/dialogs` records identify `AskJoinFleet` as dialog 82 and
+`FleetCandidateOffline` as dialog 1801. EVE.js **261108.1** rejects offline individual recipients in
+`server/src/services/fleets/fleetObjectHandlerService.js` (SHA-256
+`87115f9522803bd4d6803329a8e17b6f92fa5df9f5ea044a901bbdf92a13cbc1`). Delivering the native prompt on a
+later selection is Eden's offline invitation behavior.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Invite an offline contact and select that pilot within two minutes to confirm
+that the ordinary fleet prompt appears and joins the requested fleet.
 
 ## Fleet group moves
 
@@ -653,3 +731,42 @@ $fleetFilter = @(
 **Live acceptance:** Not performed; agent client testing is disabled. Native fleet-window rendering, invitation dialogs, chat presentation and coordinated travel feel remain unverified.
 
 **Optional maintainer checks:** create/invite with two clients and inspect hierarchy/leadership; verify fleet chat and travel broadcasts; try point fleet warp with one member opted out.
+
+## Native fleet warp formations
+
+Fleet, wing and squad commanders can use Point, Sphere, Plane, Wall, Arrow and Relative on existing fleet warp destinations,
+including accepted agent mission destinations. Point sends the group to the common destination. The five unlocked modes use the commander's
+trained Fleet Formations level. Fleet Coordination unlocks larger sizes and spacing choices. The server checks the submitted
+settings before starting the commander's warp. [CCP Fleet Formations](https://www.eveonline.com/news/view/fleet-formations-now-live)
+
+Eden distributes Sphere slots through a sphere, Plane slots across a horizontal square, Wall slots across a vertical square,
+and Arrow slots in a forward-facing wedge. The layout uses the commander's warp direction and assigns slots by character ID.
+Sphere uses the selected size. Plane, Wall and Arrow use both size and spacing, with adjacent layers when the main shape is full.
+Relative preserves the source position of each participating ship with respect to the commander and picks up members within **200 km**. Each ship
+runs the usual warp checks and pays its own capacitor cost. Collision clearance, deadspace entry, warp disruption and capacitor
+shortfalls can alter individual landings. A deadspace redirect for the commander defers each follower's landing to the ordinary
+warp path. Membership changes, reconnects, opt-outs, movement out of pickup range and newer navigation can invalidate a queued
+order. [CCP formation diagrams](https://forums.eveonline.com/t/fleet-formation-diagrams-ms-paint-edition/299717)
+
+Inert xdis 6.3.0 inspection used the original build **3662168** archive, SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. `Michelle.SetFleetFormationSettings`
+(`eve/client/script/remote/michelle.pyj`, first line 968) puts `formationType`, `formationSpacing` and `formationSize` in
+`fleetFormationSettings`. The agent bookmark menu's `GetFormationSettings` passes the same fields to `WarpToLocation`.
+In `evefleet/const.pyj`, offsets 724–739 load skill IDs **57317** and **57318** and the Relative pickup distance **200,000**.
+Offsets 1051–1096 load spacing **1/2/3/4/5/10 km** and size **10/20/30/40/50/100 km** as integer metres. The pinned catalog
+contains Fleet Formations and Fleet Coordination at those type IDs. The fleet panel consumes the same values as distances.
+[EVE University Fleet interface](https://wiki.eveuniversity.org/Fleet_User_Interface) ·
+[EVE University Fleet Support skills](https://wiki.eveuniversity.org/Skills:Fleet_Support)
+
+EVE.js **261130.2** `server/src/services/fleets/fleetWarpFormation.js` (SHA-256
+`a85b23cdbfa23d07cb98b061f202e24396daf849930755aef8257a0d5256c06a`) confirms the call fields and formation names.
+Its scale interpretation differs from the pinned bytecode, which supplies integer metres directly. The client references a
+server-side `ballpark.warpFormations.FormationPicker` in `behaviors/actions/fleet.pyj`. The implementation and exact slot order
+are absent from the client archive, so Eden implements the published shapes with its own deterministic placement. The similarly
+named `beyonce.GetFormations` feeds `Michelle.AddBallpark` and is independent of fleet warp selection.
+[Carbon Destiny Ballpark.cpp at 27ee40b](https://github.com/carbonengine/destiny/blob/27ee40b38a563d29054b32f64c3ebc87fabaec1f/src/Ballpark.cpp)
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Warp to a fleet member 150–200 km away in Relative and compare positions before and after the
+warp. Try a Wall warp with several eligible pilots and check that the chosen spacing appears on arrival.

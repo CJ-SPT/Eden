@@ -7,6 +7,7 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.0" />
     <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="10.0.0" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.3" />
+    <PackageReference Include="YamlDotNet" Version="18.1.0" />
     <InternalsVisibleTo Include="Eden.Server" />
     <InternalsVisibleTo Include="Eden.Protocol.Tests" />
     <EmbeddedResource Include="Exploration/combat-anomaly-encounters-3662168.json" LogicalName="Eden.World.AnomalyEncounters.json" />

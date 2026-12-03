@@ -25,7 +25,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = RetiredMiningForemanLinkMigration.Version;
+    internal const int CurrentVersion = 283;
 
     public static void Open(
         WorldDbContext world,
@@ -414,6 +414,7 @@ internal static class WorldMigration
             """
             CREATE TABLE IF NOT EXISTS WorldMapStatistics(Id INTEGER PRIMARY KEY CHECK (Id=1), Payload TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS WorldMapActivity(Id INTEGER PRIMARY KEY, Payload BLOB NOT NULL);
+            CREATE TABLE IF NOT EXISTS WorldFleetState(Id INTEGER PRIMARY KEY CHECK (Id=1), Payload TEXT NOT NULL);
             """
         );
         world.Database.ExecuteSqlRaw(

@@ -1558,11 +1558,14 @@ internal sealed partial class FlightSession(
     private PilotCallResult StartWarp(
         long target,
         double range,
+        out FleetFormationDestination? formation,
         SpacePosition? coordinates = null,
         bool accelerationGate = false,
-        IReadOnlyList<StaticSpaceObject>? landingObstacles = null
+        IReadOnlyList<StaticSpaceObject>? landingObstacles = null,
+        SpacePosition? formationLanding = null
     )
     {
+        formation = null;
         if (AbyssalRules.IsSystem(Pilot.SystemId))
         {
             return new PilotCallResult.Failure("Warp is unavailable inside Abyssal Deadspace. Use the conduit.");
@@ -1616,18 +1619,19 @@ internal sealed partial class FlightSession(
         }
         float radius = Pilot.Flight.ShipRadius;
         SpacePosition? landing = null;
+        bool redirected = false;
         if (!accelerationGate)
         {
             // Duplicate active orders return before this point, so one accepted order samples one endpoint.
             var offset = WarpCourse.SampleLandingOffset(Random.Shared);
             try
             {
-                landing = WarpCourse.NominalLandingPoint(radius, origin, anchor, range) + offset;
+                landing = formationLanding ?? WarpCourse.NominalLandingPoint(radius, origin, anchor, range) + offset;
                 if (landingObstacles is not null)
                 {
                     landing = SiteWarpInRules.ResolveLanding(radius, origin, landing, landingObstacles);
                 }
-                else if (coordinates is null && body is { Solid: true })
+                else if ((coordinates is null || formationLanding is not null) && body is { Solid: true })
                 {
                     landing = SiteWarpInRules.ResolveLanding(radius, origin, landing, [body]);
                 }
@@ -1642,6 +1646,7 @@ internal sealed partial class FlightSession(
                 }
                 if (destination != anchor)
                 {
+                    redirected = true;
                     anchor = destination;
                     landing = WarpCourse.NominalLandingPoint(radius, origin, anchor, 0) + offset;
                 }
@@ -1717,16 +1722,22 @@ internal sealed partial class FlightSession(
         // effect stamp to trigger the camera and acceleration sequence on the client.
         WarpEffect(Pilot.ShipId, true);
         space.Publish(contact);
+        if (landing is not null)
+        {
+            formation = new(anchor, landing, redirected);
+        }
         return PilotCallResult.None;
     }
 
-    public PilotCallResult Execute(FlightCommand command, bool automatic = false)
+    public PilotCallResult Execute(FlightCommand command, bool automatic = false) => Execute(command, automatic, out _);
+
+    internal PilotCallResult Execute(FlightCommand command, bool automatic, out FleetFormationDestination? formation)
     {
         using (space.UseSystem(Pilot.SystemId))
         {
             try
             {
-                var result = ExecuteCommand(command);
+                var result = ExecuteCommand(command, out formation);
                 if (command is not FlightCommand.RefreshState && result is PilotCallResult.Success)
                 {
                     CancelGateCloak();
@@ -1752,8 +1763,9 @@ internal sealed partial class FlightSession(
         }
     }
 
-    private PilotCallResult ExecuteCommand(FlightCommand command)
+    private PilotCallResult ExecuteCommand(FlightCommand command, out FleetFormationDestination? formation)
     {
+        formation = null;
         if (command is not (FlightCommand.RefreshState or FlightCommand.Stop) && CapitalModuleActive && !CanNavigateInSiege(command))
         {
             return new PilotCallResult.Failure("Wait for the active capital module to finish before moving the ship.");
@@ -1844,14 +1856,14 @@ internal sealed partial class FlightSession(
                     long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
                     if (MilitiaComplexRules.IsGate(gate.GateId) && complexes is not null)
                     {
-                        return StartWarp(gate.GateId, 0, complexes.Gate(Pilot.PilotId, gate.GateId, now), accelerationGate: true);
+                        return StartWarp(gate.GateId, 0, out _, complexes.Gate(Pilot.PilotId, gate.GateId, now), accelerationGate: true);
                     }
                     var destination =
                         DedComplexRules.IsGate(gate.GateId) && dedComplexes is not null
                             ? dedComplexes.Gate(Pilot.PilotId, gate.GateId, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc())
                             : missions?.Gate(Pilot.PilotId, gate.GateId)
                                 ?? throw new InvalidDataException("This acceleration gate is unavailable.");
-                    return StartWarp(gate.GateId, 0, destination.Destination, accelerationGate: true);
+                    return StartWarp(gate.GateId, 0, out _, destination.Destination, accelerationGate: true);
                 }
                 catch (InvalidDataException error) when (error.InnerException is MissionGateLockException denial)
                 {
@@ -1867,9 +1879,16 @@ internal sealed partial class FlightSession(
                     return new PilotCallResult.Failure(error.Message);
                 }
             case FlightCommand.WarpTo warp:
-                return StartWarp(warp.TargetId, warp.Range);
+                return StartWarp(warp.TargetId, warp.Range, out formation);
             case FlightCommand.WarpToPoint point:
-                return StartWarp(point.OrderId, point.Range, point.Position, landingObstacles: point.LandingObstacles);
+                return StartWarp(
+                    point.OrderId,
+                    point.Range,
+                    out formation,
+                    point.Position,
+                    landingObstacles: point.LandingObstacles,
+                    formationLanding: point.FormationLanding
+                );
             case FlightCommand.RefreshState:
                 Snapshot();
                 return PilotCallResult.None;

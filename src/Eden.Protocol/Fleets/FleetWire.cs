@@ -93,10 +93,16 @@ internal sealed record FleetWingsReply(IReadOnlyList<FleetWing> Wings) : BlueMod
                         "util.KeyVal",
                         new Dictionary<string, object?>
                         {
+                            ["wingID"] = w.Id,
                             ["name"] = w.Name,
                             ["squads"] = w.Squads.ToDictionary(
                                 s => s.Id,
-                                s => (object?)new BlueInstance("util.KeyVal", new Dictionary<string, object?> { ["name"] = s.Name })
+                                s =>
+                                    (object?)
+                                        new BlueInstance(
+                                            "util.KeyVal",
+                                            new Dictionary<string, object?> { ["squadID"] = s.Id, ["name"] = s.Name }
+                                        )
                             ),
                         }
                     )
@@ -190,7 +196,7 @@ internal sealed record FleetOptionsNotification(FleetOptions Before, FleetOption
 
 internal sealed record FleetMotdNotification(string Text) : FleetNotification("OnFleetMotdChanged")
 {
-    public override object?[] Arguments => [Text];
+    public override object?[] Arguments => [Text, true];
 }
 
 internal sealed record FleetBroadcastNotification(FleetBroadcast Broadcast) : FleetNotification("OnFleetBroadcast")

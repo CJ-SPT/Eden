@@ -33,6 +33,7 @@ Subsequent updates revise the scores for
 [Planetary industry](#planetary-industry-update-december-2-2026),
 [Contracts and direct trade](#contracts-and-direct-trade-update-december-2-2026),
 [Chat, mail, and social tools](#chat-mail-and-social-tools-update-december-2-2026),
+[Fleets](#fleets-update-december-3-2026),
 [Corporations, alliances, and wars](#corporations-alliances-and-wars-update-december-2-2026),
 [Upwell structures](#upwell-structures-update-december-2-2026),
 [published ships](#ships-marked-complete-update-december-2-2026),
@@ -76,7 +77,7 @@ the original audit revision.
 | Market, wallets, LP, and PLEX | **100%** | NPC-station and Upwell markets, personal and corporation resting orders, wallet divisions, escrow, Multibuy, regional PLEX trading and Vault, all captured LP offers, and HyperNet Relay. | Eden-hosted scope complete. [Validation and scope](#market-wallets-lp-and-plex-update-december-2-2026) · [Market protocol](protocol.md#mining-industry-and-markets) |
 | Contracts and direct trade | **100%** | Personal and corporate item exchanges, auctions and couriers, organization assignments, NPC station and Upwell settlement, sealed package forwarding, bulk offers and cancellation, and docked trade in items, ISK and vault PLEX. | Eden-hosted scope complete. [Scope and validation](#contracts-and-direct-trade-update-december-2-2026) · [Contracts](protocol/contracts.md) · [Inventory and trade](protocol/inventory.md) |
 | Chat, mail, and social tools | **100%** | TLS XMPP Local, organization, private and help channels, persistent player channels with access controls and moderation, authorized chat history, mail including paid list posts, contacts, watchlists, inboxes, calendars, and notepad. | Eden-hosted scope complete. [Scope and validation](#chat-mail-and-social-tools-update-december-2-2026) · [Social services](protocol/social.md) |
-| Fleets | **75%** | Hierarchy and invitations, Finder adverts and approval, roster, warp and regroup, target tags, watchlists, command bursts, and eligible shared loot and rewards. | Persistent fleets and adverts, reconnect grace, offline invitations, saved setups, and formations. [Fleet workflows](protocol/fleets.md) |
+| Fleets | **100%** | Persistent fleets and Finder adverts, two-minute reconnect grace, offline invitations, saved setups, all six warp formations, hierarchy and applications, regroup, target tags, watchlists, Command Bursts, and eligible shared loot and rewards. | Eden-hosted scope complete. [Scope and validation](#fleets-update-december-3-2026) · [Fleet workflows](protocol/fleets.md) |
 | Corporations, alliances, and wars | **100%** | Recruitment, roles and titles, shares and votes, wallets and assets, offices and impound, friendly-fire scheduling and transfer preferences, alliance governance and billing, wars, War HQs, allies and reports, automatic corporation goals with ISK rewards, and freelance jobs with Capsuleer Deliveries. | Eden-hosted scope complete. [Scope and validation](#corporations-alliances-and-wars-update-december-2-2026) · [Corporations](corporations.md) · [Alliances and wars](protocol/alliances.md) |
 | Upwell structures | **100%** | Pinned deployment, combat and reinforcement, cores and fuel, Access List profiles and service pricing, corporation transfers, Standup area weapons and fighters, tether and repair, economic and clone services, decommissioning and public recovery, and Asset Safety. | Eden-hosted scope complete. [Scope and validation](#upwell-structures-update-december-2-2026) · [Structures](protocol/structures.md) |
 | Legacy starbases (POS) | Unscored | Legacy control towers are a separate structure family. | Player-operated starbase gameplay remains open. |
@@ -1460,3 +1461,52 @@ Not performed; agent client testing is disabled.
 
 - Compare two same-type mutated drones in the drone bay, then launch them and check that each retains its rolled values.
 - Reconnect to a lost Excavator from a Rorqual and check that it delivers carried material before recall.
+
+## Fleets update, December 3, 2026
+
+Schema 283 checkpoints fleet hierarchy, member ranks and opt-outs, MOTD, options, Finder adverts, applications, invitations and
+the fleet ID sequence. Character selection restores the fleet session. Active fleets reserve disconnected members' slots for
+two minutes, and a fleet without online members can go dormant and reactivate when a member returns. Explicit departure, kick
+and disband take effect immediately. [Fleet persistence and reconnect](protocol/fleets.md#fleet-persistence-and-reconnect)
+
+Individual and group invitations reach eligible offline pilots when they select a character before the original deadline.
+Paid invitations and wallet journals share a checkpoint, and retrying the same pending invitation charges once. The pinned
+client can store a setup in character settings, apply it to a fleet in progress, or create a fleet from it. Setups restore
+named groups, MOTD and recruitment options. [Offline invitations](protocol/fleets.md#offline-fleet-invitations) ·
+[Saved setups](protocol/fleets.md#saved-fleet-setups)
+
+Point, Sphere, Plane, Wall, Arrow and Relative formations support fleet, wing and squad warp. Fleet Formations and Fleet
+Coordination gate the relevant settings. Eden assigns geometric slots deterministically and preserves member offsets for
+Relative within 200 km. Existing navigation checks determine whether each ship can warp. [Native formations](protocol/fleets.md#native-fleet-warp-formations)
+
+### Automated validation
+
+Tool and solution restore passed. The solution built in **12.66 seconds** with zero warnings or errors. Exact-method tests covered
+the fleet and advert restart, reconnect deadline, offline invitation, settings, formation and portal workflows. The combined
+affected selection passed **232/232** in **90.07 seconds** after a **3.80-second** build. It joined these `FullyQualifiedName~`
+predicates with `|`.
+
+- `CooperativeFleetTests`, `Eden.Protocol.Tests.Fleets`, `FlightSessionTests`, `WarpCapacitorTests`, `SiteWarpInRuleTests`,
+  `FlightBoundaryTests`, `TravelFilamentTests`
+- `CharacterSettings`, `WorldMigrationTests`, `DetachedCheckpointTests`, `CheckpointOwnershipTests`, `ServerServicesTests`,
+  `PlayerChatRoomTests`, `CorporationAdministrationTests`
+- `OnGridFleetSharesBountyAndCanLootWreckUntilMembershipEnds`,
+  `FleetTurnInSplitsResidentRewardsOnceAndPersistsBothShares`, `FleetmateOpportunitiesReadOnlyTheOwnersCurrentActiveMission`,
+  `ScarletFleetUnlockLetsKeylessMembersWarpUntilTheExactDeadline`, `ConduitJumpPaysTheHostAndMovesOnlyEligibleConsentingFleetmates`,
+  `CovertMobileBeaconSupportsFleetPortalWithHostFuel`, `SharedFleetHangarRevalidatesAccessAndTransfersOwnershipAcrossCheckpoint`,
+  `DroneDelegationRulesTests`, `NativeBountyNoticeUsesEachFleetShareAndSavedDeadlineBeforeSettlement`
+
+The final selection excluded `Eden.Protocol.Tests.Persistence.CheckpointOwnershipTests.CopyAllowsAnotherPaidShotAndKeepsEachCapturedGenerationCoherent`.
+Its five-second paid-shot wait timed out on the candidate and on unchanged baseline `b2f573e3` in the same location. The final
+capital portal case checks that reconnect sends the active bridge state. The catalog and formatting policy suites each passed
+**9/9** in **4.42 seconds** combined. Formatting verification passed in **52.10 seconds** on a source-only copy after the root
+command flagged cached XML under `.artifacts`. Documentation links, anchors, UTF-8, final newlines and Git whitespace passed.
+The full .NET suite was outside this validation.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.

@@ -576,6 +576,10 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Cooperative fleets
 
+- [Fleet persistence and reconnect](protocol/fleets.md#fleet-persistence-and-reconnect)
+- [Saved fleet setups](protocol/fleets.md#saved-fleet-setups)
+- [Offline fleet invitations](protocol/fleets.md#offline-fleet-invitations)
+- [Native fleet warp formations](protocol/fleets.md#native-fleet-warp-formations)
 - [Fleet Finder standing refresh](protocol/fleets.md#fleet-finder-standing-refresh)
 
 - [Fleet departure and bridge notifications](protocol/fleets.md#fleet-departure-and-bridge-notifications)
