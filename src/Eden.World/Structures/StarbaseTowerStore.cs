@@ -35,7 +35,7 @@ internal sealed partial class StarbaseTowerStore(
     StarbaseOptions options,
     IAllianceMembership alliances,
     IPilotEntosis entosis
-) : IStarbaseTowers
+) : IStarbaseTowers, IStarbaseShields
 {
     // Build 3662168 dogma/const.pyj and the installed tower dogma effects.
     private const DogmaEffect AnchorDrop = (DogmaEffect)1022;
@@ -228,6 +228,10 @@ internal sealed partial class StarbaseTowerStore(
         double capacity = PilotInventoryStore.HoldCapacity(world, catalog, pilotId, shipId, flag);
         double used = InventoryPersistence.UsedVolume(world, catalog, pilotId, shipId, flag);
         ItemSpawnRules.CheckCapacity(inventory.Volume, 1, used, capacity);
+        if (world.Set<SavedStarbaseForceField>().Find(tower.Id) is { } field)
+        {
+            world.Remove(field);
+        }
         world.Remove(tower);
         world.Add(packaged);
         action.Commit();
@@ -237,38 +241,47 @@ internal sealed partial class StarbaseTowerStore(
     internal static (StaticSpaceObject[] Towers, long Deadline) Contacts(WorldAction world, CatalogDbContext catalog, int system, long now)
     {
         var rows = world.Filter<SavedStarbaseTower>(tower => tower.SystemId == system).OrderBy(tower => tower.Id).ToArray();
-        return (
-            rows.Select(tower =>
+        List<StaticSpaceObject> contacts = new(rows.Length);
+        foreach (var tower in rows)
+        {
+            var type = catalog.RequireItem(tower.TypeId);
+            var field = ForceField(world, catalog, tower);
+            bool transitioning = tower.EndsAt > now;
+            bool anchored = tower.State != StarbasePositionState.Unanchored;
+            long delay =
+                transitioning && tower.StartedAt is long started && tower.EndsAt is long end
+                    ? (end - started) / TimeSpan.TicksPerMillisecond
+                    : 0;
+            contacts.Add(
+                new(
+                    tower.Id,
+                    tower.TypeId,
+                    StarbaseTowerRules.TowerGroup,
+                    (int)InventoryCategory.Starbase,
+                    tower.CorporationId,
+                    Position(tower),
+                    (float)(type.Radius ?? 0)
+                )
                 {
-                    var type = catalog.RequireItem(tower.TypeId);
-                    bool transitioning = tower.EndsAt > now;
-                    bool anchored = tower.State != StarbasePositionState.Unanchored;
-                    long delay =
-                        transitioning && tower.StartedAt is long started && tower.EndsAt is long end
-                            ? (end - started) / TimeSpan.TicksPerMillisecond
-                            : 0;
-                    return new StaticSpaceObject(
-                        tower.Id,
-                        tower.TypeId,
-                        StarbaseTowerRules.TowerGroup,
-                        (int)InventoryCategory.Starbase,
-                        tower.CorporationId,
-                        Position(tower),
-                        (float)(type.Radius ?? 0)
-                    )
-                    {
-                        Name = type.Name,
-                        Solid = anchored || transitioning,
-                        StarbaseTower = new(
-                            tower.State,
-                            transitioning ? tower.StartedAt : null,
-                            delay,
-                            type.Mass is > 0 and double mass ? mass : 1
-                        ),
-                    };
-                })
-                .ToArray(),
-            rows.Select(tower => tower.EndsAt).OfType<long>().Where(deadline => deadline > now).DefaultIfEmpty(long.MaxValue).Min()
+                    Name = type.Name,
+                    Solid = anchored || transitioning,
+                    StarbaseTower = new(
+                        tower.State,
+                        transitioning ? tower.StartedAt : null,
+                        delay,
+                        type.Mass is > 0 and double mass ? mass : 1,
+                        field?.Id
+                    ),
+                }
+            );
+            if (field is not null)
+            {
+                contacts.Add(field);
+            }
+        }
+        return (
+            contacts.ToArray(),
+            rows.Select(tower => tower.EndsAt).OfType<long>().Where(end => end > now).DefaultIfEmpty(long.MaxValue).Min()
         );
     }
 

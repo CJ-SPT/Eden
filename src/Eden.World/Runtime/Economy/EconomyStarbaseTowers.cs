@@ -8,6 +8,15 @@ namespace Eden.World.Runtime.Economy;
 
 internal sealed partial class ResidentEconomy
 {
+    private sealed record StarbaseFieldRow(
+        long TowerId,
+        long BallId,
+        bool AllowCorporation,
+        bool AllowAlliance,
+        string PasswordSalt,
+        string PasswordVerifier
+    );
+
     private sealed record StarbaseTowerRow(
         long Id,
         int TypeId,
@@ -93,9 +102,64 @@ internal sealed partial class ResidentEconomy
                         row.IsDBNull(15) ? null : row.GetInt64(15),
                         row.GetBoolean(16)
                     ),
-                row => new(row.Id)
+                row => new(row.Id),
+                indexes:
+                [
+                    new(nameof(SavedStarbaseTower.SystemId), row => row.SystemId),
+                    new(nameof(SavedStarbaseTower.CorporationId), row => row.CorporationId),
+                ]
             )
         );
+
+    private void RegisterStarbaseForceFields() =>
+        Register(
+            new EconomyTable<SavedStarbaseForceField, StarbaseFieldRow>(
+                "WorldStarbaseForceField",
+                field => new(field.TowerId),
+                field =>
+                    new(
+                        field.TowerId,
+                        field.BallId,
+                        field.AllowCorporation,
+                        field.AllowAlliance,
+                        field.PasswordSalt,
+                        field.PasswordVerifier
+                    ),
+                field => new SavedStarbaseForceField
+                {
+                    TowerId = field.TowerId,
+                    BallId = field.BallId,
+                    AllowCorporation = field.AllowCorporation,
+                    AllowAlliance = field.AllowAlliance,
+                    PasswordSalt = field.PasswordSalt,
+                    PasswordVerifier = field.PasswordVerifier,
+                },
+                ProjectStarbaseForceFields,
+                "TowerId,BallId,AllowCorporation,AllowAlliance,PasswordSalt,PasswordVerifier",
+                row => new(row.GetInt64(1), row.GetInt64(2), row.GetBoolean(3), row.GetBoolean(4), row.GetString(5), row.GetString(6)),
+                row => new(row.TowerId),
+                primaryColumn: "TowerId"
+            )
+        );
+
+    private static void ProjectStarbaseForceFields(WorldDbContext world, IReadOnlyList<EconomyChange<StarbaseFieldRow>> changes)
+    {
+        foreach (var batch in changes.Chunk(ProjectionBatchSize))
+        {
+            string deleted = JsonSerializer.Serialize(batch.Where(change => change.Value is null).Select(change => change.Key.Id));
+            string rows = JsonSerializer.Serialize(batch.Select(change => change.Value).OfType<StarbaseFieldRow>());
+            world.Database.ExecuteSql(
+                $"""
+                DELETE FROM WorldStarbaseForceField WHERE TowerId IN (SELECT value FROM json_each({deleted}));
+                INSERT INTO WorldStarbaseForceField(TowerId,BallId,AllowCorporation,AllowAlliance,PasswordSalt,PasswordVerifier)
+                SELECT value->>'$.TowerId',value->>'$.BallId',value->>'$.AllowCorporation',value->>'$.AllowAlliance',
+                       value->>'$.PasswordSalt',value->>'$.PasswordVerifier' FROM json_each({rows}) WHERE 1
+                ON CONFLICT(TowerId) DO UPDATE SET AllowCorporation=excluded.AllowCorporation,AllowAlliance=excluded.AllowAlliance,
+                    PasswordSalt=excluded.PasswordSalt,PasswordVerifier=excluded.PasswordVerifier;
+                """
+            );
+        }
+    }
 
     private static void ProjectStarbaseTowers(WorldDbContext world, IReadOnlyList<EconomyChange<StarbaseTowerRow>> changes)
     {

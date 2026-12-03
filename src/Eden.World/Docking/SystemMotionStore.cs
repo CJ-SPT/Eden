@@ -128,6 +128,8 @@ public sealed partial class SqliteWorld
         );
         List<ShipMotionResult> players = [];
         List<CollisionMotion> bodies = [.. vacant];
+        var owner = LiveWorld.Find(_database.Path);
+        var shields = owner is { StarbasesEnabled: true } ? new StarbaseShieldMotion(owner, systemId) : null;
         foreach (var ship in ships)
         {
             var navigation = ship.Navigation.Copy();
@@ -151,18 +153,21 @@ public sealed partial class SqliteWorld
                     PilotTaskTrackingStore.Record(world, catalog, pilot.Id, now, TaskEvents.Warped);
                 }
             }
+            ShipMotionResult candidate = new(ship with { Stamp = stamp, Position = tick.Position, Navigation = navigation }, tick.Changes);
+            candidate = shields?.Constrain(ship, candidate) ?? candidate;
             bodies.Add(
                 new(
                     ship.Id,
                     ship.Hull,
                     ship.Position,
                     tick.InitialVelocity,
-                    tick.Position,
+                    candidate.Ship.Position,
                     navigation.Velocity,
-                    ship.Solid && ship.Navigation.Warp is null && navigation.Warp is null
+                    ship.Solid && ship.Navigation.Warp is null && navigation.Warp is null,
+                    ShieldHarmonic: candidate.Ship.ShieldHarmonic
                 )
             );
-            players.Add(new(ship with { Stamp = stamp, Position = tick.Position, Navigation = navigation }, tick.Changes));
+            players.Add(candidate);
         }
         foreach (var npc in npcs)
         {
@@ -236,11 +241,19 @@ public sealed partial class SqliteWorld
             var result = players[index];
             var collision = resolved[result.Ship.Id];
             result.Ship.Navigation.SetVelocity(collision.Velocity);
-            players[index] = result with { Ship = result.Ship with { Position = collision.Position }, Bumped = collision.Bumped };
+            players[index] = result with
+            {
+                Ship = result.Ship with { Position = collision.Position },
+                Bumped = result.Bumped || collision.Bumped,
+            };
+        }
+        var motions = shields?.Apply(ships, players) ?? players;
+        foreach (var motion in motions)
+        {
+            var ship = motion.Ship;
             var saved =
-                world.Positions.Find(result.Ship.Id)
-                ?? world.Positions.Add(new FlightPosition { ShipId = result.Ship.Id, SystemId = systemId }).Entity;
-            (saved.X, saved.Y, saved.Z) = (collision.Position.X, collision.Position.Y, collision.Position.Z);
+                world.Positions.Find(ship.Id) ?? world.Positions.Add(new FlightPosition { ShipId = ship.Id, SystemId = systemId }).Entity;
+            (saved.X, saved.Y, saved.Z) = (ship.Position.X, ship.Position.Y, ship.Position.Z);
         }
         foreach (var npc in npcs)
         {
@@ -252,6 +265,13 @@ public sealed partial class SqliteWorld
         VacantShipMotion.Reanchor(world, systemId, motionAt, vacantBumps);
         world.SaveChanges();
         transaction.Commit();
+        if (owner?.StarbasesEnabled == true)
+        {
+            foreach (var motion in motions.Where(result => result.ShieldEntered))
+            {
+                owner.TargetLocks?.RemoveShip(motion.Ship.Id);
+            }
+        }
         _database.MotionStamps[systemId] = stamp;
         foreach (var collision in resolved.Values.Where(c => c.Bumped || staticBumps?.Contains(c.Id) == true))
         {
@@ -279,6 +299,6 @@ public sealed partial class SqliteWorld
                 }
             }
         }
-        return players;
+        return motions;
     }
 }

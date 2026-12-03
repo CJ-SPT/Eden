@@ -1079,6 +1079,7 @@ internal sealed partial class ResidentEconomy
         RegisterEssReserves();
         RegisterTournamentMatches();
         RegisterStarbaseTowers();
+        RegisterStarbaseForceFields();
         RegisterTournamentJourneys();
         RegisterResourceWarsExpeditions();
         RegisterSavedFittings();

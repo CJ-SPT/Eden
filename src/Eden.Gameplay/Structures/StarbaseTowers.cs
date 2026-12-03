@@ -15,7 +15,25 @@ public enum StarbasePositionState
     Online = 4,
 }
 
-public sealed record StarbaseTowerScene(StarbasePositionState State, long? StartedAt, long DelayMilliseconds, double Mass);
+public sealed record StarbaseTowerScene(
+    StarbasePositionState State,
+    long? StartedAt,
+    long DelayMilliseconds,
+    double Mass,
+    long? ForceFieldId = null
+);
+
+public sealed record StarbaseForceFieldScene(long TowerId, long Harmonic, int? AccessCorporationId, int? AccessAllianceId);
+
+public sealed record StarbaseShieldConfiguration(string? Password, bool? AllowCorporation, bool? AllowAlliance);
+
+public interface IStarbaseShields
+{
+    bool Enabled { get; }
+    void Configure(long pilotId, long shipId, long towerId, StarbaseShieldConfiguration configuration);
+    void SetShipPassword(long pilotId, long shipId, string password);
+    void ClearShipPassword(long pilotId, long shipId);
+}
 
 public sealed record StarbaseTowerLocation(int TypeId, long TowerId, int SystemId);
 
@@ -53,10 +71,13 @@ public static class StarbaseTowerRules
 {
     // Build 3662168 inventorycommon.const and playerOwned.CheckAnchoringPosition.
     public const int TowerGroup = 365;
+    public const int ForceFieldGroup = 411;
+    public const int ForceFieldType = 16103;
     public const int MoonGroup = 8;
     public const double InteractionRange = 30_000;
     public const double ConfigurationRange = 50_000;
     public const double ScoopRange = 2_500;
     public const double MoonSnapOffset = 100_000;
     public const double MinimumClearance = 2_000;
+    public const int MaximumPasswordLength = 50;
 }

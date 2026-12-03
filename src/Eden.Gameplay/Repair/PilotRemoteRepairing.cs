@@ -51,7 +51,12 @@ public sealed record RemoteRepairCycle(
 
 public sealed record RemoteRepairActivation(RemoteRepairCycle Cycle, double Capacitor, Magazine? Magazine = null);
 
-public sealed record RemoteRepairApplied(long PilotId, ShipHealth Health);
+public sealed record RemoteRepairApplied(long PilotId, ShipHealth Health)
+{
+    public long SourceShipId { get; init; }
+    public long AppliedAt { get; init; }
+    public double Restored { get; init; }
+}
 
 public interface IRemoteRepairEvents
 {

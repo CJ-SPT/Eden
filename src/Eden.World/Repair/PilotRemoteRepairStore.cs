@@ -429,6 +429,11 @@ internal sealed partial class PilotRemoteRepairStore(WorldDatabase database, IRe
             saved.StructureDamage = health.Defense.Structure - health.Remaining.Structure;
         }
         saved.UpdatedAt = Math.Max(now, saved.UpdatedAt);
-        return new(pilot.Id, health);
+        return new(pilot.Id, health)
+        {
+            SourceShipId = source.ActiveShipId,
+            AppliedAt = now,
+            Restored = restored,
+        };
     }
 }

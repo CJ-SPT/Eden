@@ -238,6 +238,33 @@ public sealed class ShipCollisionTests
         Assert.True(results[1].Position.X > stopped.Position.X);
     }
 
+    [Theory]
+    [InlineData(-1L, -1L, true)]
+    [InlineData(11L, 11L, true)]
+    [InlineData(-1L, 11L, false)]
+    [InlineData(11L, -1L, false)]
+    [InlineData(11L, 12L, false)]
+    public void CollisionsTransferMotionOnlyWithinTheSameForceFieldOrOutsideAllFields(
+        long movingHarmonic,
+        long stoppedHarmonic,
+        bool collides
+    )
+    {
+        var moving = Coast(1, SpacePosition.Zero, new(200, 0, 0)) with { ShieldHarmonic = movingHarmonic };
+        var stopped = Coast(2, new(200, 0, 0), SpacePosition.Zero) with { ShieldHarmonic = stoppedHarmonic };
+        var results = ShipCollisions.Resolve([moving, stopped]);
+        if (collides)
+        {
+            Assert.All(results, result => Assert.True(result.Bumped));
+            Assert.True(results[0].Velocity.X < moving.Velocity.X);
+            Assert.True(results[1].Velocity.X > stopped.Velocity.X);
+            Assert.True(results[1].Position.X > stopped.Position.X);
+            return;
+        }
+        Assert.Equal(new CollisionResult(moving.Id, moving.Position, moving.Velocity, false), results[0]);
+        Assert.Equal(new CollisionResult(stopped.Id, stopped.Position, stopped.Velocity, false), results[1]);
+    }
+
     [Fact]
     public void GlancingContactPreservesTangentialMotionAndIsIndependentOfInputOrder()
     {

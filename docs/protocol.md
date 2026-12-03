@@ -444,6 +444,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 ### Chat, mail and contacts
 
 - [Staff chat mutes](protocol/social.md#staff-chat-mutes)
+- [Hosted server notices and open receipts](protocol/social.md#hosted-server-notices-and-open-receipts)
 - [Private chat reminders](protocol/social.md#private-chat-reminders)
 - [Native word policy checks](protocol/social.md#native-word-policy-checks)
 - [Native browser preferences](protocol/social.md#native-browser-preferences)
@@ -567,9 +568,11 @@ scope tested at the time. Add new findings to the owning topic page and link the
 ### Compatibility and route audits
 
 - [Hosted tournaments](protocol/tournaments.md)
+- [Fancy UI combat telemetry](protocol/tournaments.md#fancy-ui-combat-telemetry)
 - [Hosted tournaments, login rewards and staff services](protocol/compatibility.md#hosted-tournaments-login-rewards-and-staff-services)
 - [Hosted Resource Wars, tournament travel and control towers](protocol/compatibility.md#hosted-resource-wars-tournament-travel-and-control-towers)
 - [Tournament controls, tower fuel and player services](protocol/compatibility.md#tournament-controls-tower-fuel-and-player-services)
+- [Force-field access, tournament telemetry and private notices](protocol/compatibility.md#force-field-access-tournament-telemetry-and-private-notices)
 - [Hosted inspection, scanning and cosmetics routes](protocol/compatibility.md#hosted-inspection-scanning-and-cosmetics-routes)
 - [Hosted challenge, encounter and administration routes](protocol/compatibility.md#hosted-challenge-encounter-and-administration-routes)
 - [Hosted player bounties, trade, fitting and Skyhook cleanup](protocol/compatibility.md#hosted-player-bounties-trade-fitting-and-skyhook-cleanup)
@@ -900,6 +903,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Container item menus](protocol/inventory.md#container-item-context-menus-november-15-2026)
 - [Resident cargo container access](protocol/inventory.md#resident-cargo-container-access-november-15-2026)
 - [Audited cargo containers and corporation custody](protocol/inventory.md#audited-cargo-containers-and-corporation-custody)
+- [Staff cargo container locks](protocol/inventory.md#staff-cargo-container-locks)
 - [Criminal loot and lawful recovery](protocol/inventory.md#criminal-loot-and-lawful-recovery-november-14-2026)
 - [NPC wreck ownership from damage](protocol/inventory.md#npc-wreck-ownership-from-damage)
 - [Loot abandonment and theft](protocol/inventory.md#loot-abandonment-and-theft-november-14-2026)
@@ -1174,6 +1178,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 - [Legacy control tower anchoring](protocol/structures.md#legacy-control-tower-anchoring)
 - [Legacy control tower fuel and advisories](protocol/structures.md#legacy-control-tower-fuel-and-advisories)
+- [Legacy control tower force-field access](protocol/structures.md#legacy-control-tower-force-field-access)
 - [Native structure access profiles](protocol/structures.md#native-structure-access-profiles)
 - [Corporation ownership transfer](protocol/structures.md#corporation-ownership-transfer)
 - [Reinforcement schedule changes](protocol/structures.md#reinforcement-schedule-changes)

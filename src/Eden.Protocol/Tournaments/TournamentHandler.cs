@@ -149,6 +149,7 @@ internal sealed class TournamentHandler(IHostedTournaments tournaments, Tourname
                 ? new TournamentCameraMatch(current)
                 : PilotCallResult.None,
             ("GetTeamMembers", [long match]) when match > 0 => new TournamentCameraTeams(Match(system, match)),
+            ("GetFancyDetails", [long match]) when match > 0 => new TournamentFancyReply(tournaments.FancyDetails(system, match)),
             ("IsOtherMatchInProgress", []) => tournaments.Current(system) is { State.Phase: TournamentPhase.InProgress } existing
                 && !monitor.Observes(existing.Id),
             ("RemoveSelfFromReferees", [long match]) when match > 0 => Leave(system, match),

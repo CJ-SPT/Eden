@@ -7,6 +7,7 @@ using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.Chat;
 using Eden.Gameplay.Configuration;
+using Eden.Gameplay.Notifications;
 using Eden.Infrastructure.Diagnostics;
 using Eden.Server.Administration.Components;
 using Eden.World.Catalog;
@@ -119,6 +120,7 @@ internal static class AdministrationHost
             builder.Services.AddSingleton(worldServices.GetRequiredService<IServerKillboard>());
             builder.Services.AddSingleton(worldServices.GetRequiredService<IPlayerAbuseReportInbox>());
             builder.Services.AddSingleton(worldServices.GetRequiredService<IAccountFeedbackInbox>());
+            builder.Services.AddSingleton(worldServices.GetRequiredService<IServerNoticeAdministration>());
             builder.Services.AddSingleton(provider => new CatalogBrowser(provider.GetRequiredService<CatalogProvider>()));
             builder.Services.AddScoped<AdministrationOperations>();
             builder.Services.AddSingleton(worldServices.GetRequiredService<Eden.World.Modding.ModStore>());
@@ -369,6 +371,7 @@ internal static class AdministrationHost
     private static void MapWorldEndpoints(RouteGroupBuilder api)
     {
         api.MapGet("/performance", (ClaimsPrincipal user, AdministrationOperations operations) => operations.Performance(user));
+        MapServerNotices(api);
         api.MapGet(
             "/account-feedback",
             (HttpContext context, long? beforeAccount, IAccountFeedbackInbox feedback) =>
@@ -536,6 +539,34 @@ internal static class AdministrationHost
                 string? search = null,
                 string? key = null
             ) => operations.Page(user, dataset, after, limit, search, key)
+        );
+    }
+
+    private static void MapServerNotices(RouteGroupBuilder api)
+    {
+        api.MapPost(
+            "/server-notices",
+            (HttpContext context, ServerNoticePublication request, IServerNoticeAdministration notices) =>
+            {
+                context.Response.Headers.CacheControl = "no-store";
+                try
+                {
+                    var notice = notices.Publish(request, context.User.Identity!.Name!);
+                    return Results.Created($"/api/admin/server-notices/{notice.Id}", notice);
+                }
+                catch (InvalidDataException error)
+                {
+                    return Results.BadRequest(new { error = error.Message });
+                }
+            }
+        );
+        api.MapGet(
+            "/server-notices/{id:long}",
+            (HttpContext context, long id, IServerNoticeAdministration notices) =>
+            {
+                context.Response.Headers.CacheControl = "no-store";
+                return notices.Read(id) is { } notice ? Results.Ok(notice) : Results.NotFound();
+            }
         );
     }
 

@@ -110,6 +110,14 @@ public sealed record StaticSpaceObject(
         init => _details = value is null && _details?.StarbaseTower is null ? _details : (Details with { StarbaseTower = value }).OrNull();
     }
 
+    public Structures.StarbaseForceFieldScene? StarbaseForceField
+    {
+        get => _details?.StarbaseForceField;
+        init =>
+            _details =
+                value is null && _details?.StarbaseForceField is null ? _details : (Details with { StarbaseForceField = value }).OrNull();
+    }
+
     public bool Solid { get; init; } = true;
     public StaticCollisionGeometry? Collision { get; init; }
     public SpaceRotation? Rotation
@@ -214,6 +222,7 @@ public sealed record StaticSpaceObject(
         CynoDeployableActivation? CynoDeployable = null,
         Structures.JumpBridgeContact? JumpBridge = null,
         Structures.StarbaseTowerScene? StarbaseTower = null,
+        Structures.StarbaseForceFieldScene? StarbaseForceField = null,
         NpcStandingThresholds? StandingThresholds = null,
         long? AgentId = null,
         SpaceContainerState? Container = null,

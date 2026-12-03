@@ -92,6 +92,10 @@ internal sealed partial class AreaWeaponStore(
         {
             throw new InvalidDataException("Release tethering before activating this weapon.");
         }
+        if (LiveWorld.StarbaseProtected(world, shipId))
+        {
+            throw new InvalidDataException("Leave the starbase force field before activating this weapon.");
+        }
         if (
             pilot?.ActiveShipId != shipId
             || pilot.ActiveShip.Position is not { } saved

@@ -1,11 +1,14 @@
 using Eden.Data.World.Combat;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Loot;
+using Eden.Data.World.Skills;
 using Eden.Gameplay.Characters;
+using Eden.Gameplay.Combat;
 using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Loot;
+using Eden.Gameplay.Propulsion;
 using Eden.Gameplay.Tournaments;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
@@ -194,12 +197,14 @@ public sealed class HostedTournamentTests
         );
         using TestWorld world = new(clock: clock, liveWorld: true, tournament: options);
         PrepareArena(world);
+        PrepareCameraCatalog(world);
         CreateTeams(world);
         SpacePosition center = new(100000000, 0, 0);
         var red = world.Store.FindPilot(1000001)!;
         var blue = world.Store.FindPilot(1000002)!;
-        world.Store.SetPosition(red.ShipId, center with { Y = -10000 }, SystemId);
-        world.Store.SetPosition(blue.ShipId, center with { Y = 10000 }, SystemId);
+        var (turret, webifier) = MountCameraFixtureModules(world, red.PilotId, red.ShipId);
+        world.Store.SetPosition(red.ShipId, center with { Y = -1500 }, SystemId);
+        world.Store.SetPosition(blue.ShipId, center with { Y = 1500 }, SystemId);
         var roles = (PilotRole)PilotRoleWire.Advertise((long)PilotRole.Player, options.IsReferee(1000001));
         using CorporationTestClient referee = new(world, 1000001, roles: roles);
         using CorporationTestClient pilot = new(world, 1000002);
@@ -325,6 +330,50 @@ public sealed class HostedTournamentTests
         monitor.Advance(referee.Context);
         Assert.Equal(TournamentPhase.InProgress, referee.Context.Notifications.OfType<TournamentMatchChanged>().Last().Match.State.Phase);
         Assert.Equal(false, Reply(Call("AbortCountdown", matchId)));
+        var board = Assert.IsType<object?[]>(Reply(Call("GetFancyDetails", matchId)));
+        var redBars = Assert.IsType<object?[]>(board[0]);
+        var blueBars = Assert.IsType<object?[]>(board[1]);
+        Assert.Equal(new object?[] { 5L, startsAt, 0L, (long)seconds, 0L, (long)points }, board[2]);
+        Assert.Equal(587L, Assert.Single(Assert.IsType<List<object?>>(Assert.IsType<object?[]>(board[3])[0])));
+        Assert.True(Assert.IsType<double>(redBars[0]) > 0);
+        double blueBeforeShot = Assert.IsType<double>(blueBars[0]);
+        Assert.True(blueBeforeShot > 0);
+        Assert.True(Assert.IsType<double>(redBars[2]) > 0);
+        Assert.Equal(0.0, redBars[3]);
+        Assert.Equal(1L, redBars[4]);
+        Assert.Equal(0L, redBars[5]);
+        Assert.IsType<PilotCallResult.Failure>(pilot.CallService(bound, "GetFancyDetails", [matchId]));
+
+        var tackle = world.Services.GetRequiredService<IPilotTackle>();
+        tackle.Activate(
+            Red,
+            webifier,
+            DogmaEffect.StasisWebifier,
+            new(blue.ShipId, TackleTargetKind.Ship),
+            new HashSet<long> { blue.ShipId },
+            clock.Now
+        );
+        var shot = world
+            .Services.GetRequiredService<IPilotCombat>()
+            .FirePlayerBank(Red, turret, new(blue.ShipId, SpacePosition.Zero), SpacePosition.Zero, clock.Now, 0.5, WeaponActivation.Laser)
+            .Shot;
+        Assert.True(shot.Applied > 0);
+        // Several calls per second share the observer snapshot even when combat changes between them.
+        Assert.Equal(BlueMarshal.Encode(board), BlueMarshal.Encode(Reply(Call("GetFancyDetails", matchId))));
+        clock.AdvanceWallTime(TimeSpan.FromSeconds(1));
+        board = Assert.IsType<object?[]>(Reply(Call("GetFancyDetails", matchId)));
+        redBars = Assert.IsType<object?[]>(board[0]);
+        blueBars = Assert.IsType<object?[]>(board[1]);
+        Assert.Equal(shot.Applied / 5, Assert.IsType<double>(redBars[3]), 8);
+        Assert.Equal(1L, redBars[5]);
+        Assert.Equal(0.0, blueBars[3]);
+        Assert.True(Assert.IsType<double>(blueBars[0]) < blueBeforeShot);
+        tackle.Stop(Red, red.ShipId, webifier);
+        clock.AdvanceWallTime(TimeSpan.FromSeconds(4));
+        redBars = Assert.IsType<object?[]>(Assert.IsType<object?[]>(Reply(Call("GetFancyDetails", matchId)))[0]);
+        Assert.Equal(0.0, redBars[3]);
+        Assert.Equal(0L, redBars[5]);
+
         var active = Fields(Reply(Call("GetActiveMatchForCamera")));
         Assert.Equal(matchId, active["matchID"]);
         Assert.Equal("Stonewake", BlueRead.Text(active["teamOneName"]));
@@ -444,5 +493,54 @@ public sealed class HostedTournamentTests
         var blueCorp = corporations.Create(Blue, PlayerCorporationTests.Details() with { Name = "Northlight", Ticker = "NORTH" });
         Assert.Equal(CorporationRules.FirstCorporationId, redCorp.Corporation.Id);
         Assert.Equal(CorporationRules.FirstCorporationId + 1, blueCorp.Corporation.Id);
+    }
+
+    private static void PrepareCameraCatalog(TestWorld world)
+    {
+        var database = new WorldDatabase(world.Path);
+        PassiveCatalogFixture.LoadTackleTiers(database.CatalogPath, new HashSet<int> { 526, TackleDefinitions.PropulsionJammingSkill });
+        using CatalogDbContext catalog = new(database.CatalogPath, writable: true);
+        catalog.Database.ExecuteSqlRaw(
+            """
+                INSERT OR REPLACE INTO SourceRecord VALUES ('client/systems','30000142','{{"securityStatus":0}}');
+                INSERT OR IGNORE INTO DogmaAttribute(Id,Name) VALUES (6,'capacitorNeed'),(51,'speed'),(54,'maxRange'),
+                    (64,'damageMultiplier'),(76,'maxTargetRange'),(114,'emDamage'),(116,'explosiveDamage'),
+                    (117,'kineticDamage'),(118,'thermalDamage'),(127,'ammoLoaded'),(158,'falloff'),(160,'trackingSpeed'),
+                    (620,'optimalSigRadius');
+                INSERT OR REPLACE INTO TypeAttribute VALUES (601,76,32000),(3638,6,1),(3638,51,2000),(3638,54,4800),
+                    (3638,64,1.25),(3638,114,0),(3638,116,0),(3638,117,3),(3638,118,2),(3638,127,20132),
+                    (3638,158,2000),(3638,160,500),(3638,620,40000);
+            """
+        );
+    }
+
+    private static (long Turret, long Webifier) MountCameraFixtureModules(TestWorld world, long pilot, long ship)
+    {
+        using var action = world.Services.GetRequiredService<LiveWorld>().Economy.Begin(new(pilots: [pilot], ships: [ship]));
+        long turret = Mount((int)CombatWeaponType.CivilianGatlingRailgun, InventoryFlag.HighSlot0);
+        long webifier = Mount(526, InventoryFlag.MediumSlot0);
+        var skill =
+            action.Set<PilotSkill>().Find(pilot, TackleDefinitions.PropulsionJammingSkill)
+            ?? action.Add(new PilotSkill { PilotId = pilot, TypeId = TackleDefinitions.PropulsionJammingSkill }).Entity;
+        skill.Points = Math.Max(skill.Points, 1_000);
+        action.Commit();
+        return (turret, webifier);
+
+        long Mount(int type, InventoryFlag flag) =>
+            action
+                .Add(
+                    new OwnedItem
+                    {
+                        Id = action.NextItemId(),
+                        OwnerId = pilot,
+                        TypeId = type,
+                        FlagId = (int)flag,
+                        LocationId = ship,
+                        Quantity = 1,
+                        Online = true,
+                        Singleton = true,
+                    }
+                )
+                .Entity.Id;
     }
 }

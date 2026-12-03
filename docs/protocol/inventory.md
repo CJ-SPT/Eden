@@ -837,6 +837,33 @@ warning-free **21.09-second** build. It selected `NativeContainerAuditPagesHisto
 **Optional maintainer checks.** Open **View Audit Log** on a password-protected Station Container. Move a filled
 corporation container with the Container Take role and verify that its stacks keep their identities.
 
+### Staff cargo container locks
+
+The GM inventory menu can call `QALockItem(itemID)` and `QAUnlockItem(itemID)` on the binding for the item's cargo
+container. Eden supports these calls for containers with native audit lock flags. The low game master or world
+moderator account role enables the menu action. The container still checks location, its owner or corporate division
+rights, and any configured lock or unlock password. The item must belong to that container and have the same owner.
+The operation commits the same inventory flag and audit entry as the ordinary container lock action and publishes
+`OnItemChange` to refresh the item. A repeated lock or unlock leaves the audit history unchanged.
+
+Build **3662168** `menusvc.pyj` (`403dc5ee4f22`) limits the GM menu to `ROLE_GML | ROLE_WORLDMOD` and calls the methods
+with the selected item's ID. `invCache.pyj` (`0a8e0dc64921`) resolves `GetInventoryFromId(item.locationID)` to the bound
+inventory. `inventorycommon/const.pyj` (`08e60e6f4614`) defines the native flags. EVE.js **261130.2**
+`secureContainers.js` (`e0231ff9a9fe`) supplies a comparison for ordinary audit container custody and locking.
+[EVE University Containers](https://wiki.eveuniversity.org/Containers)
+
+**Automated validation.** `NativeStaffContainerLockMenuChangesOnlyItsBoundCustodyAndPersists` passed in 13.35 seconds
+after a 13.97-second build. It verifies both staff roles, rejection of other owners and unsupported inventories,
+password checks, item changes, withdrawal restrictions, audit entries and both checkpointed flags. The follow-up filter
+selected `CargoContainerAssemblyTests`, `NativeCorporateContainerTransfers`, and `DeployedStandardContainerKeepsDepositOwnership`.
+All 45 cases passed in 25.37 seconds after a 2.22-second build. Both builds had zero warnings or errors. The 21 route classifier
+cases passed with xdis 6.3.0, and both methods resolve to the bound cargo container handler.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Open a Station Container under a low game master or world moderator account. Use
+**QA LOCK ITEM** and **QA UNLOCK ITEM** on a stack and confirm that withdrawal and the audit log reflect the changes.
+
 ## Cargo container assembly and personal asset worth
 
 The November 15, 2026 client screenshots reported `Invalid Packet Destination` on the first calls embedded in

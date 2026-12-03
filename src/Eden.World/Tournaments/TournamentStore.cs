@@ -20,7 +20,9 @@ internal sealed partial class TournamentStore(
     ICooperativeFleets fleets,
     TournamentHostOptions options,
     Eden.World.Docking.SqliteWorld lookup,
-    ITournamentTravelPresence travelPresence
+    ITournamentTravelPresence travelPresence,
+    ITournamentTelemetryPresence presence,
+    TournamentCombatTelemetry telemetry
 ) : IHostedTournaments
 {
     private const string MatchSequence = "HostedTournamentMatch";
@@ -237,6 +239,7 @@ internal sealed partial class TournamentStore(
         };
         row.State = next with { Revision = state.Revision + 1 };
         PublishRestrictionChanges(world, systemId, state, row.State);
+        PublishFancyChanges(world, arena, row);
         if (next.Phase != state.Phase)
         {
             CloseOffers(world, row.Id);
@@ -320,9 +323,11 @@ internal sealed partial class TournamentStore(
     private void Advance(WorldAction world, LiveWorld live, Arena arena, SavedTournamentMatch row, long now)
     {
         var state = row.State;
+        var originalPhase = state.Phase;
         if (state.Phase == TournamentPhase.Countdown && state.CountdownRuntime != _runtime)
         {
             row.State = Abort(state) with { Revision = state.Revision + 1 };
+            PublishFancyChanges(world, arena, row);
             return;
         }
         if (state.Phase == TournamentPhase.Countdown && state.StartsAt <= now)
@@ -335,6 +340,7 @@ internal sealed partial class TournamentStore(
             )
             {
                 row.State = Abort(state) with { Revision = state.Revision + 1 };
+                PublishFancyChanges(world, arena, row);
                 return;
             }
             state = state with
@@ -351,6 +357,7 @@ internal sealed partial class TournamentStore(
         }
         PublishRestrictionChanges(world, row.SystemId, row.State, state);
         row.State = state;
+        PublishFancyChanges(world, arena, row, invalidate: state.Phase != originalPhase);
     }
 
     private bool Due(TournamentMatchState state, long now) =>

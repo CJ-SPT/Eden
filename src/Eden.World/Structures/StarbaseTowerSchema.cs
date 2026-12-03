@@ -14,6 +14,9 @@ internal static class StarbaseTowerSchema
         tower.ToTable("WorldStarbaseTower").HasKey(row => row.Id);
         tower.HasIndex(row => row.SystemId);
         tower.HasIndex(row => row.CorporationId);
+        var field = model.Entity<SavedStarbaseForceField>();
+        field.ToTable("WorldStarbaseForceField").HasKey(row => row.TowerId);
+        field.Property(row => row.TowerId).ValueGeneratedNever();
     }
 
     internal static void Upgrade(WorldDbContext world)
@@ -45,6 +48,15 @@ internal static class StarbaseTowerSchema
             );
         }
         world.Database.ExecuteSqlRaw("CREATE INDEX IF NOT EXISTS IX_WorldStarbaseTower_NextFuelAt ON WorldStarbaseTower(NextFuelAt)");
+        world.Database.ExecuteSqlRaw(
+            """
+            CREATE TABLE IF NOT EXISTS WorldStarbaseForceField (
+                TowerId INTEGER PRIMARY KEY, BallId INTEGER NOT NULL,
+                AllowCorporation INTEGER NOT NULL, AllowAlliance INTEGER NOT NULL,
+                PasswordSalt TEXT NOT NULL, PasswordVerifier TEXT NOT NULL
+            );
+            """
+        );
     }
 
     internal static void BackfillFuelAuthorityHistory(WorldDbContext world) =>

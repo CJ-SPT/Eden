@@ -11,6 +11,7 @@ using Eden.World.Catalog;
 using Eden.World.Exploration;
 using Eden.World.Fittings;
 using Eden.World.Repair;
+using Eden.World.Runtime;
 using Eden.World.Runtime.Combat;
 using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
@@ -74,7 +75,11 @@ internal sealed partial class PilotHealthStore
     )
     {
         var current = Read(world, shipId, defense, now);
-        if (world.TetherProtected(shipId, now) || TacticalRecloneProtection.Active(world, shipId, now))
+        if (
+            world.TetherProtected(shipId, now)
+            || TacticalRecloneProtection.Active(world, shipId, now)
+            || LiveWorld.StarbaseProtected(world, shipId)
+        )
         {
             return new(current.Remaining, 0);
         }

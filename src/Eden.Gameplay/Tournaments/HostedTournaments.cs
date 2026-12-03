@@ -173,6 +173,7 @@ public interface IHostedTournaments
     IReadOnlyList<TournamentSeries> Series(int tournamentId);
     TournamentMatch? Current(int systemId);
     TournamentMatch? Read(int systemId, long matchId);
+    TournamentFancyDetails FancyDetails(int systemId, long matchId);
     TournamentMatch Create(int systemId, int tournamentId, int seriesId, int points, int seconds, int overtime);
     TournamentMatch Update(int systemId, long matchId, TournamentAction action);
     TournamentRestrictions Restrictions(int systemId, long pilotId);

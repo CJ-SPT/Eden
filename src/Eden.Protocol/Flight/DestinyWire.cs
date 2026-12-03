@@ -166,6 +166,12 @@ internal abstract record DestinyCommand(string Name) : BlueModel
         protected override object?[] Arguments => [Id, Free ? 1 : 0];
     }
 
+    internal sealed record SetBallHarmonic(long Id, long Harmonic, int CorporationId, int AllianceId, bool Field = false)
+        : DestinyCommand("SetBallHarmonic")
+    {
+        protected override object?[] Arguments => [Id, Harmonic, CorporationId, AllianceId, Field ? 1 : 0];
+    }
+
     internal sealed record SetMaxSpeed(long Id, double Speed) : DestinyCommand("SetMaxSpeed")
     {
         protected override object?[] Arguments => [Id, Speed];

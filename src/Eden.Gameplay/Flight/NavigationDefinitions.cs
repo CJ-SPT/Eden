@@ -8,6 +8,7 @@ public enum NavigationMode : byte
     Warp = 3,
     Orbit = 4,
     Missile = 5,
+    Field = 10,
     Rigid = 11,
 }
 

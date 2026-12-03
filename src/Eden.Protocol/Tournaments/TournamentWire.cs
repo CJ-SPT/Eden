@@ -107,6 +107,43 @@ internal sealed record TournamentCameraTeams(TournamentMatch Match) : BlueModel
         new(pilots.Select(pilot => new object?[] { pilot.Id, pilot.ShipTypeId, pilot.ShipId, pilot.Points }).ToArray());
 }
 
+internal sealed record TournamentFancyReply(TournamentFancyDetails Details) : BlueModel
+{
+    public override object ToBlue()
+    {
+        var state = Details.Match.State;
+        return new object?[]
+        {
+            Bars(Details.Red),
+            Bars(Details.Blue),
+            // Hosted overtime extends the regular clock at the normal simulation rate.
+            new object?[]
+            {
+                (int)state.Phase,
+                state.StartsAt ?? 0L,
+                0,
+                state.MatchSeconds + state.OvertimeSeconds,
+                0,
+                state.MaximumPoints,
+            },
+            new object?[] { new BlueList<int>(state.Red.Bans), new BlueList<int>(state.Blue.Bans) },
+        };
+    }
+
+    private static object?[]? Bars(TournamentFleetTelemetry? side) =>
+        side is null
+            ? null
+            :
+            [
+                side.EffectiveHitPoints,
+                side.RepairPerSecond,
+                side.MaximumDamagePerSecond,
+                side.AppliedDamagePerSecond,
+                side.MaximumControl,
+                side.AppliedControl,
+            ];
+}
+
 internal sealed record TournamentMatchChanged(TournamentMatch Match) : PilotNotification("ProcessTournamentMatchUpdate")
 {
     public override object?[] Arguments => [new TournamentMatchChangedReply(Match)];

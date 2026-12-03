@@ -162,7 +162,8 @@ internal sealed record ShipContact(
     int? ShipcasterDestination = null,
     long UndockProtectionUntil = 0,
     Eden.Gameplay.Ships.TacticalStanceState? TacticalStance = null,
-    ShipEmblemAppearance Emblems = ShipEmblemAppearance.None
+    ShipEmblemAppearance Emblems = ShipEmblemAppearance.None,
+    long ShieldHarmonic = -1
 )
 {
     internal static ShipContact FromVacant(VacantShipContact hull, int systemId, int stamp) =>
@@ -623,6 +624,15 @@ internal sealed partial class SharedSpace(
                                 break;
                         }
                     }
+                    if (result.ShieldCorrected)
+                    {
+                        RecordOrder(
+                            ship.Id,
+                            new(stamp, new DestinyCommand.SetBallPosition(ship.Id, ship.Position.X, ship.Position.Y, ship.Position.Z))
+                        );
+                        var velocity = ship.Navigation.Velocity;
+                        RecordOrder(ship.Id, new(stamp, new DestinyCommand.SetBallVelocity(ship.Id, velocity.X, velocity.Y, velocity.Z)));
+                    }
                     _motion[ship.Id] = ship;
                     _history[ship.Id] = (_history.GetValueOrDefault(ship.Id) ?? [])
                         .Append(result)
@@ -645,6 +655,7 @@ internal sealed partial class SharedSpace(
                             AlignTo = ship.Navigation.WarpDestination,
                             Stamp = stamp,
                             Bumped = result.Bumped,
+                            ShieldHarmonic = ship.ShieldHarmonic,
                         };
                         _ships[ship.Id] = moved;
                         PublishMilitiaPresence(moved);

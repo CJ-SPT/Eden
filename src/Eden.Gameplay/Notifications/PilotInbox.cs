@@ -51,6 +51,7 @@ public enum InboxNotificationType
     SovereigntySelfDestructRequested = 167,
     SovereigntySelfDestructCancelled = 168,
     SovereigntySelfDestructFinished = 169,
+    ServerNews = 171,
 
     // Build 3662168 eve.common.script.util.notificationconst.
     StructureItemsDelivered = 199,
@@ -222,6 +223,7 @@ public sealed record InboxNotification(
     public AllianceMaintenanceBillNotificationContent? AllianceMaintenanceBill { get; init; }
     public SovereigntySelfDestructContent? SovereigntySelfDestruct { get; init; }
     public int? ExpertSystemTypeId { get; init; }
+    public ServerNoticeContent? ServerNotice { get; init; }
     public CorporationWarNotificationContent? CorporationWar { get; init; }
     public MedalAwardNotificationContent? MedalAward { get; init; }
     public MissionOfferExpirationContent? MissionOfferExpiration { get; init; }

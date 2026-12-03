@@ -7,11 +7,19 @@ internal sealed record StructureContactView(IReadOnlyList<StaticSpaceObject> Con
 
 internal sealed partial class LiveReadModels
 {
+    private readonly ResidentSnapshot<(int System, long Catalog), IReadOnlyList<StaticSpaceObject>> _starbaseFields = new(
+        "resident.starbaseFields",
+        "WorldStarbaseTower",
+        "WorldStarbaseForceField",
+        "WorldAllianceMember"
+    );
     private readonly ResidentSnapshot<long, StructureLocation?> _structureNames = new("resident.structureNames", "WorldStructure");
     private readonly ResidentSnapshot<(int System, long Catalog), StructureContactView> _structures = new(
         "resident.structures",
         "WorldStructure",
         "WorldStarbaseTower",
+        "WorldStarbaseForceField",
+        "WorldAllianceMember",
         "WorldStructureService",
         "WorldJumpBridge",
         "WorldStructureBattle",
@@ -32,6 +40,9 @@ internal sealed partial class LiveReadModels
         Read(_structures, (system, catalog), load, now, view => view.Deadline);
 
     internal StructureLocation? StructureName(long id, Func<StructureLocation?> load) => Read(_structureNames, id, load);
+
+    internal IReadOnlyList<StaticSpaceObject> StarbaseFields(int system, long catalog, Func<IReadOnlyList<StaticSpaceObject>> load) =>
+        Read(_starbaseFields, (system, catalog), load);
 
     private void ObserveStructures(IReadOnlyCollection<Combat.CombatRowChange> changes)
     {
@@ -55,9 +66,12 @@ internal sealed partial class LiveReadModels
                         or "WorldStructureBattle"
                         or "WorldStructure"
                         or "WorldStarbaseTower"
+                        or "WorldStarbaseForceField"
+                        or "WorldAllianceMember"
                         or "WorldMoonExtraction"
                     || view.WaitingForAssets
         );
         _structureNames.Observe(changes, (id, change) => id == change.Id);
+        _starbaseFields.Observe(changes, (_, _) => true);
     }
 }

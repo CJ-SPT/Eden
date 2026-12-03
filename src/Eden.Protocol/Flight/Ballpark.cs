@@ -122,6 +122,22 @@ internal static partial class Ballpark
 
     private static SlimItem WriteObject(BinaryWriter writer, StaticSpaceObject body)
     {
+        if (body.StarbaseForceField is { } field)
+        {
+            // A native FIELD ball uses the free ownership header and has no mode-specific tail.
+            WriteBallHeader(writer, body.Id, (byte)NavigationMode.Field, body.Radius, body.Position, (byte)DestinyBallFlags.Free);
+            writer.Write(0d);
+            writer.Write((byte)0);
+            writer.Write(field.Harmonic);
+            writer.Write(field.AccessCorporationId ?? -1);
+            writer.Write(field.AccessAllianceId ?? -1);
+            writer.Write(0f);
+            WritePosition(writer, SpacePosition.Zero);
+            writer.Write(1f);
+            writer.Write(0f);
+            writer.Write((sbyte)-1);
+            return new StaticSlimItem(body);
+        }
         if (body.CynoDeployable?.InterdictionAnchoring is { } anchoring)
         {
             WriteStationaryBall(writer, body.Id, body.Radius, body.Position, anchoring.Fixed, anchoring.Mass, -1);
@@ -267,7 +283,7 @@ internal static partial class Ballpark
         WriteBallHeader(writer, probe.Survey.Id, (byte)NavigationMode.Goto, motion.Radius, probe.Position, (byte)DestinyBallFlags.Free);
         writer.Write(motion.Mass);
         writer.Write((byte)0);
-        writer.Write(-1L); // Force-field harmonic
+        writer.Write(-1L); // Survey probes carry no shield harmonic.
         writer.Write(probe.CorporationId);
         writer.Write(-1);
         writer.Write(motion.MaximumSpeed);
@@ -463,7 +479,7 @@ internal static partial class Ballpark
                 : 0
             )
         );
-        writer.Write(-1L); // Force-field harmonic
+        writer.Write(ship.ShieldHarmonic);
         writer.Write(pilot.CorpId);
         writer.Write(pilot.AllianceId ?? -1);
         writer.Write(pilot.Flight.MaxSpeed);

@@ -10,10 +10,17 @@ public sealed record ShipMotion(
     FlightProperties Hull,
     NavigationState Navigation,
     bool Solid = true,
-    StaticSpaceObject? Target = null
+    StaticSpaceObject? Target = null,
+    long ShieldHarmonic = -1
 );
 
-public sealed record ShipMotionResult(ShipMotion Ship, IReadOnlyList<NavigationChange> Changes, bool Bumped = false);
+public sealed record ShipMotionResult(
+    ShipMotion Ship,
+    IReadOnlyList<NavigationChange> Changes,
+    bool Bumped = false,
+    bool ShieldCorrected = false,
+    bool ShieldEntered = false
+);
 
 public interface ISystemMotionStore
 {
@@ -51,7 +58,8 @@ public sealed record CollisionMotion(
     SpacePosition Position,
     SpacePosition Velocity,
     bool Solid = true,
-    bool Fixed = false
+    bool Fixed = false,
+    long ShieldHarmonic = -1
 );
 
 public sealed record CollisionResult(long Id, SpacePosition Position, SpacePosition Velocity, bool Bumped);
@@ -132,6 +140,10 @@ public static class ShipCollisions
         foreach (var other in others)
         {
             if (ship.Id == other.Id || !ship.Solid || !other.Solid)
+            {
+                continue;
+            }
+            if (!other.Fixed && ship.ShieldHarmonic != other.ShieldHarmonic && (ship.ShieldHarmonic > 0 || other.ShieldHarmonic > 0))
             {
                 continue;
             }

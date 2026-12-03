@@ -67,8 +67,7 @@ Build **3662168** `ui/services/menusvc.pyj`, `ui/inflight/moonmining.pyj`, `envi
 tower type **12235**'s 30-minute onlining delay, hourly burn of 40 Amarr Fuel Blocks, 140,000 m³ fuel bay and separate
 50,000 m³ strontium bay. `notificationUtil.pyj` and localization messages **236001** and **236813–236816** establish
 the native low-fuel fields and shortage lines. EVE.js **261130.2** `posMgrService.js` and `starbaseFuelRuntime.js`
-corroborate the float, settings shape and cycle lifecycle. High-security deployment, shield access, combat, reinforcement
-and historical moon production remain outside the hosted tower runtime.
+corroborate the float, settings shape and cycle lifecycle.
 [EVE University POS setup](https://wiki.eveuniversity.org/POS_Setup) ·
 [CCP starbase fuel calendar patch](https://www.eveonline.com/news/view/patch-notes-for-escalation-to-inferno)
 
@@ -76,6 +75,40 @@ and historical moon production remain outside the hosted tower runtime.
 **20.24-second** isolated build. It covers physical cargo custody, native role checks, a saved onlining deadline, the first
 unpaid cycle, the notification payload and calendar cancellation. It also verifies a catch-up window with three cycles paid
 at full, discounted and restored full rates. The report is `artifacts/starbase-fuel/results/historical-payment-and-advisories.trx`.
+
+## Legacy control tower force-field access
+
+On a host with `EDEN_LEGACY_STARBASES=1`, a corporation's starbase configuration role can set a tower's force-field password
+and choose whether corporation and alliance members qualify without a password. `posMgr.SetTowerPassword(itemID, password)`
+sets the password. The four-argument form also updates the membership switches. Python `False` in the password position
+preserves an existing password when the general settings panel changes the switches.
+
+The configured tower emits a force field while online. The field uses the mounted shield radius and its own saved ball ID.
+Pilots can enter the password through bound `ship.SetShipPassword(password)`. Eden holds those credentials on the active ship
+in memory and clears them on logout, docking, ship loss or switching hulls. The tower saves a salted verifier and its access
+settings. The field and admitted ships carry the same Destiny harmonic while the ships are inside.
+
+An unauthorized approach stops at the surface. Ships that land inside or lose access are pushed out through flight movement.
+Ship collisions transfer motion within the same field or in ordinary space. Qualifying ships inside the field get protection
+from incoming damage and cannot acquire targets or activate area weapons.
+The shield disappears when the tower goes offline. High-security deployment, tower weapon batteries, reinforcement and
+historical moon production remain outside the hosted tower runtime.
+
+Build **3662168** `eve/client/script/parklife/playerOwned.pyj` and `eve/client/script/ui/inflight/moonmining.pyj` establish
+the owner and ship calls, the retained-password flag and the harmonic comparison. Mounted type **16103** is the celestial
+Force Field in group **411**. Dogma attribute **680** sets its radius from the tower. EVE.js **261130.2**
+`controlTowerRuntime.js`, `starbaseAccessRuntime.js`, `starbaseForceFieldBoundary.js`, and its Destiny encoder corroborate
+the active-ball shape, access masks and boundary handling. Eden's boundary motion uses its resident simulation.
+[EVE University POS warfare](https://wiki.eveuniversity.org/POS_Warfare) ·
+[CCP force-field collision clarification](https://www.eveonline.com/news/view/exploit-notification-forcefield-access-2) ·
+[Carbon Destiny SetBallHarmonic at 27ee40b](https://github.com/carbonengine/destiny/blob/27ee40b38a563d29054b32f64c3ebc87fabaec1f/src/Ballpark.cpp#L4478)
+
+The exact `NativeShieldPasswordsRestrictEntryAndCombatAndPersistOnlyTowerAuthority` case verifies the bound native calls,
+FIELD bytes, permissions, denied entry, admitted harmonic, targeting and damage protection, rotation and cold restart.
+It passed alongside all five `CollisionsTransferMotionOnlyWithinTheSameForceFieldOrOutsideAllFields` cases in **18.81 seconds**
+after a **73.88-second** build. The report is `artifacts/feature-tests/results/0c0747e225504cedaabb5d4c0ec7fdc0/tests.trx`.
+The isolated `ShipCollisionTests` suite passed **24/24 in 26.77 seconds**, and `StaticCollisionAllocationTests` and
+`CollisionIndexTests` passed **11/11 in 2.55 seconds**.
 
 ## Native Upwell docking denials
 

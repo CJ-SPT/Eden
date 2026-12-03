@@ -309,7 +309,22 @@ internal sealed partial class LiveCombatRuntime
                 })
                 .ToArray();
         }
-        var result = LiveSystemMotionRules.Advance(stamp, now, ships, objects, npcs, Aggression(), Effective(npcs), vacant);
+        var shields = owner.StarbasesEnabled ? new StarbaseShieldMotion(owner, system) : null;
+        var result = LiveSystemMotionRules.Advance(
+            stamp,
+            now,
+            ships,
+            objects,
+            npcs,
+            Aggression(),
+            Effective(npcs),
+            vacant,
+            shields is null ? null : shields.Constrain
+        );
+        if (shields is not null)
+        {
+            result = result with { Ships = shields.Apply(ships, result.Ships) };
+        }
         if (interdicted.Count > 0)
         {
             result = result with
@@ -381,6 +396,10 @@ internal sealed partial class LiveCombatRuntime
         {
             long id = player.Ship.Id;
             PublishPilotPosition(id, system, player.Ship.Position);
+            if (player.ShieldEntered)
+            {
+                owner.TargetLocks?.RemoveShip(id);
+            }
             owner.Economy.MissileHistory(id)?.Observe(now, player.Ship.Position, player.Ship.Navigation.Velocity);
         }
         database.MotionStamps[system] = stamp;

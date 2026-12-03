@@ -1,14 +1,23 @@
 using System.Collections.Concurrent;
+using Eden.Gameplay.Flight;
 using Eden.Gameplay.Tournaments;
 
 namespace Eden.Protocol.Flight;
 
-internal sealed partial class SharedSpace
+internal sealed partial class SharedSpace : ITournamentTelemetryPresence
 {
     private readonly ConcurrentDictionary<long, TournamentTravelSession> _tournamentSessions = new();
     private readonly ConcurrentDictionary<long, TournamentArrival> _tournamentArrivals = new();
 
     public TournamentTravelSession? Session(long pilotId) => _tournamentSessions.GetValueOrDefault(pilotId);
+
+    public SpacePosition? TournamentPosition(int systemId, long shipId) =>
+        _ships.TryGetValue(shipId, out var contact)
+        && contact.Pilot.SystemId == systemId
+        && contact.Warp is null
+        && contact.DepartureGate is null
+            ? contact.Pilot.Position
+            : null;
 
     internal void TrackTournament(TournamentTravelSession session)
     {

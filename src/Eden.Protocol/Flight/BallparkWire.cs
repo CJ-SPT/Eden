@@ -118,6 +118,12 @@ internal sealed record StaticSlimItem(StaticSpaceObject Body) : SlimItem
             fields["posTimestamp"] = tower.StartedAt;
             fields["posDelayTime"] = tower.DelayMilliseconds;
             fields["incapacitated"] = false;
+            fields["forceFieldID"] = tower.ForceFieldId;
+        }
+        if (Body.StarbaseForceField is { } field)
+        {
+            fields["controlTowerID"] = field.TowerId;
+            fields["corpID"] = Body.OwnerId;
         }
         if (Body.Rotation is { } rotation)
         {

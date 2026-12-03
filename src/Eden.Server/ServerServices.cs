@@ -137,7 +137,8 @@ internal static class ServerServices
                     combatPresence: provider.GetRequiredService<Eden.Gameplay.Combat.IPilotCombatPresence>(),
                     playerBounties: bounties.Enabled,
                     ess: surveillance.Enabled ? provider.GetRequiredService<Eden.World.Combat.EssBankStore>() : null,
-                    loginMilestones: provider.GetRequiredService<Eden.World.Redemption.AccountLoginMilestoneStore>()
+                    loginMilestones: provider.GetRequiredService<Eden.World.Redemption.AccountLoginMilestoneStore>(),
+                    starbases: legacyTowers.Enabled
                 )
             );
         }

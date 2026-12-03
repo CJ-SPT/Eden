@@ -11,8 +11,12 @@ using Eden.Protocol.Serialization;
 namespace Eden.Protocol.Structures;
 
 [Injectable]
-internal sealed class StarbaseTowerHandler(IStarbaseTowers towers, IStructureContacts contacts, StarbaseFuelBayMonitor fuelMonitor)
-    : ISelectedPilotCallHandler
+internal sealed class StarbaseTowerHandler(
+    IStarbaseTowers towers,
+    IStructureContacts contacts,
+    StarbaseFuelBayMonitor fuelMonitor,
+    IStarbaseShields shields
+) : ISelectedPilotCallHandler
 {
     // Build 3662168 dogma/const.pyj. The menu invokes this two-argument effect for POS unanchoring.
     internal const long UnanchorEffect = 1023;
@@ -27,6 +31,10 @@ internal sealed class StarbaseTowerHandler(IStarbaseTowers towers, IStructureCon
         Dictionary<string, object?>? keywords = null
     )
     {
+        if (service == "ship" && method == "SetShipPassword")
+        {
+            return SetShipPassword(context, args, keywords);
+        }
         if (service == "invbroker" && method == "GetInventoryFromId" && args is [long tower, ..] && tower > 0 && towers.OwnsId(tower))
         {
             return FuelInventory(context, tower, "Bind", args, keywords);
@@ -48,6 +56,7 @@ internal sealed class StarbaseTowerHandler(IStarbaseTowers towers, IStructureCon
                     or "GetConsumptionFactor"
                     or "GetTowerNotificationSettings"
                     or "SetTowerNotifications"
+                    or "SetTowerPassword"
                 )
         )
         {
@@ -84,6 +93,14 @@ internal sealed class StarbaseTowerHandler(IStarbaseTowers towers, IStructureCon
                     towers.SetFuelAdvisories(pilot.PilotId, pilot.ShipId, id, new(args[1] is true or 1L, args[2] is true or 1L));
                     Refresh(context);
                     return PilotCallResult.None;
+                case ("SetTowerPassword", [long id, string or byte[]]) when id > 0:
+                    return ConfigureShield(context, id, new(BlueRead.Text(args[1]), null, null));
+                case ("SetTowerPassword", [long id, false or string or byte[], bool or 0L or 1L, bool or 0L or 1L]) when id > 0:
+                    return ConfigureShield(
+                        context,
+                        id,
+                        new(args[1] is false ? null : BlueRead.Text(args[1]), args[2] is true or 1L, args[3] is true or 1L)
+                    );
                 case ("AnchorStructure", [long id, object?[] and [var x, var y, var z]]) when id > 0:
                     Ready(context);
                     towers.SetAnchoring(
@@ -98,6 +115,32 @@ internal sealed class StarbaseTowerHandler(IStarbaseTowers towers, IStructureCon
                 default:
                     return new PilotCallResult.Failure("Invalid control tower request.");
             }
+        }
+        catch (InvalidDataException error)
+        {
+            return new PilotCallResult.Failure(error.Message);
+        }
+    }
+
+    private PilotCallResult ConfigureShield(PilotCallContext context, long id, StarbaseShieldConfiguration configuration)
+    {
+        Ready(context);
+        shields.Configure(context.Pilot.PilotId, context.Pilot.ShipId, id, configuration);
+        Refresh(context);
+        return PilotCallResult.None;
+    }
+
+    private PilotCallResult SetShipPassword(PilotCallContext context, object?[] args, Dictionary<string, object?>? keywords)
+    {
+        if (!shields.Enabled || args is not [string or byte[]] || keywords is { Count: > 0 })
+        {
+            return new PilotCallResult.Failure("Choose a starbase force field password while piloting an active ship in space.");
+        }
+        try
+        {
+            Ready(context);
+            shields.SetShipPassword(context.Pilot.PilotId, context.Pilot.ShipId, BlueRead.Text(args[0]));
+            return PilotCallResult.None;
         }
         catch (InvalidDataException error)
         {

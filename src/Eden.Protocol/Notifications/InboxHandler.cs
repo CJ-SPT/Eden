@@ -356,7 +356,8 @@ internal sealed record InboxCorporationWarData(InboxNotificationType Type, Corpo
 internal sealed record InboxNotificationReply(InboxNotification Notification) : BlueModel
 {
     internal static BlueModel Data(InboxNotification notification) =>
-        notification.MilitiaStanding is { } militia ? new InboxMilitiaStandingData(notification.Type, militia)
+        notification.ServerNotice is { } news ? new InboxServerNewsData(notification.Id, news)
+        : notification.MilitiaStanding is { } militia ? new InboxMilitiaStandingData(notification.Type, militia)
         : notification.SovereigntySelfDestruct is { } selfDestruct ? new InboxSovereigntySelfDestructData(selfDestruct)
         : notification.AllianceId is int alliance ? new InboxAllianceData(alliance, notification.AllianceMaintenanceBill?.DueAt)
         : notification.KillRight is { } killRight ? new InboxKillRightData(notification.Type, notification.SenderId, killRight.Right)

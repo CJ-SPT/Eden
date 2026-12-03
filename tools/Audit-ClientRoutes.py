@@ -62,7 +62,7 @@ CLIENT_REMOTE_FIELDS = {
 # methods of the verified adapter.
 INDIRECT_DISPATCH = {
     "Ammunition/ClearChargesHandler.cs": ("@ship", {"ClearCharges"}),
-    "Docking/CargoContainerHandler.cs": ("@inventory", {"Add", "ALSCConfigGet", "List", "MultiAdd"}),
+    "Docking/CargoContainerHandler.cs": ("@inventory", {"Add", "ALSCConfigGet", "List", "MultiAdd", "QALockItem", "QAUnlockItem"}),
     "Docking/ShipRigHandler.cs": ("@inventory", {"DestroyFitting"}),
     "Fittings/ApplyFittingHandler.cs": ("@inventory", {"FitFitting", "StripFitting"}),
     "Fleets/CooperativeFleetHandler.Adverts.cs": ("fleetProxy", None),

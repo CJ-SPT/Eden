@@ -215,17 +215,20 @@ public sealed partial class CargoContainerAssemblyTests
             return id;
         }
 
-        internal PilotCallContext AnotherContext()
+        internal PilotCallContext AnotherContext(PilotRole role = PilotRole.Player, long accountId = 1000001)
         {
-            var pilot = Db.Store.FindPilot(1000001)!;
+            var pilot = Db.Store.FindPilot(accountId)!;
             var context = new PilotCallContext(
-                1000001,
+                accountId,
                 pilot.Account,
                 [pilot],
                 p => new(Db.Store, p, TimeProvider.System, new(), Db.Objects),
                 43,
                 SignedSettings.Empty
-            );
+            )
+            {
+                Roles = (long)role,
+            };
             context.Select(pilot);
             return context;
         }

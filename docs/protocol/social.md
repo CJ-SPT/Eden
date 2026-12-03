@@ -37,6 +37,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Persistent personal calendar](#persistent-personal-calendar)
 - [Contact notification CSPA](#contact-notification-cspa)
 - [Persistent notification inbox and contact messages](#persistent-notification-inbox-and-contact-messages)
+- [Hosted server notices and open receipts](#hosted-server-notices-and-open-receipts)
 - [Persistent mailing lists](#persistent-mailing-lists)
 - [Paid mailing-list posts](#paid-mailing-list-posts)
 - [Mailing-list folders after mail synchronization](#mailing-list-folders-after-mail-synchronization)
@@ -957,6 +958,59 @@ World version **49** adds `WorldInboxNotification`, with a recipient foreign key
 **Live acceptance.** Not performed; agent client testing is disabled.
 
 **Optional maintainer checks.** Send a contact add/edit message to another pilot and inspect its inbox entry and live indicator. Mark/delete notifications and reconnect to inspect saved state. Native mail-window rendering, message formatting and interaction remain unverified.
+
+## Hosted server notices and open receipts
+
+Administrators can publish an Eden notice to one existing pilot with `POST /api/admin/server-notices`. Use the current
+administrator session and the `X-Eden-Admin-Csrf` header. The JSON body has `pilotId`, a caller-generated UUID `requestId`,
+a one-line `title` of at most 80 characters and `text` of at most 2,000 characters. Eden stores the operator from the
+authenticated session. The protected `GET /api/admin/server-notices/{id}` returns the same saved notice and its first
+open acknowledgment timestamp, if present. Both responses carry `Cache-Control: no-store`.
+
+Each pilot can receive ten notices per rolling 24 hours. Within that window, the same pilot and request UUID return the
+saved row when the normalized title and text match. Changed content for that UUID is rejected, and deleting a notice
+leaves its tombstone available for retry detection. Publication and receipt changes use the resident inbox and survive
+checkpoints. Eden publishes the usual inbox revision after the notice commits. A connected recipient receives
+`OnNotificationReceived` through the existing bounded observer. Saved history remains available to reconnecting pilots.
+
+Build 3662168 identifies the official-news group as **14** and server-news type as **171**. The native `data` dictionary
+carries Unicode `title` and `text` and the numeric `reference_id`. Eden uses system owner **1** and labels the title
+as Eden. It escapes user-supplied markup and converts normalized line endings to line breaks for the native text control.
+The regular inbox reply and live event carry the same data. The notification center calls
+`notificationMgr.LogNotificationInteraction(referenceID)` when the user opens the news card. A positive reference
+must resolve to a visible saved notice belonging to the currently selected pilot. Eden records the first acknowledgment
+and returns Python None for receipt retries, foreign or missing references and the stock untracked None argument.
+Ordinary processed/unread state is independent of the receipt. Pilot replies omit administrative metadata.
+
+Pinned archive SHA-256 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. Inert member SHA-256 values:
+
+| Member | SHA-256 |
+| --- | --- |
+| `notifications/client/notificationCenter.pyj` | `734212005c96880dbf33dc00dd3b324d97884b434da8f85649d05e69d74d62f9` |
+| `notifications/common/formatters/ccpServerNews.pyj` | `1841ae1ea01be40dd3d1c278265768706f2ec99b91f3e2b51c69ab3769a6f5aa` |
+| `eve/client/script/ui/services/mail/notificationSvc.pyj` | `d67ef0136fd3a40049fc84f4cd7ed075e113e7223875227e0988705ad157c7fb` |
+| `eve/common/script/util/notificationconst.pyj` | `1dd7c749aca6b2465ca5de39f8e563d78dec8c68b139f4939b7a2be3f2289a98` |
+
+EVE.js **261130.2** `server/src/services/notifications/notificationMgrService.js:175–181` confirms the numeric reference
+and delegates to `notificationState.js:806–808`, which returns null without recording. The service and state files have
+SHA-256 `2cac4d6c762cbec4d04640fa1dc5f6d887240d153bbbeae30f297f6ef512e04c` and
+`9c97fabea60e855efd3f31bbf61aab36ad2875564a8fabef8c93aa4b571dfa10`. EVE University documents server notices and the
+player notification workflow. [Server downtime](https://wiki.eveuniversity.org/Server_downtime#Notification),
+[EVE Mail](https://wiki.eveuniversity.org/EVE_Mail#Notifications).
+
+**Automated validation.** The exact `ServerNoticeTests.OfficialNoticeWireAndFirstOwnedOpenSurviveCheckpoint` and
+`AdministrationTests.ServerNoticePublishingAndReceiptsRequireAdministratorWithBoundedRetry` cases passed in 21.00
+seconds after a 14.07-second build with zero warnings or errors. They cover the live event and native group reply, private
+delivery, strict request shape, owned and repeated acknowledgment, deleted notices, checkpoint reopen, current
+administrator authentication, anti-forgery, no-store responses and publication limits. Affected
+`InboxServiceTests`, `Persistence.InboxTests`, `ResidentSocialTests` and the account-feedback, authentication and
+password-rotation administration cases passed all 21 cases in 22.11 seconds after a 1.27-second build. These focused
+runs used an isolated copy of the prior verified checkpoint with the notice changes applied.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Publish a notice to a private test pilot through the local administrator API, open the
+notification card and verify that the receipt retains the first timestamp after reopening it.
 
 ## Persistent mailing lists
 

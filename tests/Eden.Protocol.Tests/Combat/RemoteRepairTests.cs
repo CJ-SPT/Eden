@@ -102,6 +102,8 @@ public sealed partial class RemoteRepairTests
         live.Economy.Warm();
         var store = Store(f);
         var health = f.Db.Services.GetRequiredService<IPilotHealth>();
+        List<RemoteRepairApplied> settlements = [];
+        f.Db.Services.GetRequiredService<RemoteRepairSignal>().Applied += settlements.Add;
         var before = health.Read(target.PilotId, f.Clock.Now);
         var warmup = Start(f, module, DogmaEffect.RemoteArmorRepair);
         store.IsOnline(f.PilotId, ship, module);
@@ -138,6 +140,11 @@ public sealed partial class RemoteRepairTests
             store.Complete(f.PilotId, module, f.Clock.Now);
             armor = health.Read(target.PilotId, f.Clock.Now).Remaining.Armor;
             Assert.Equal(Math.Min(before.Defense.Armor, before.Remaining.Armor + paid.Cycle.Module.Amount), armor, 6);
+            var settlement = Assert.Single(settlements);
+            Assert.Equal(ship, settlement.SourceShipId);
+            Assert.Equal(target.ShipId, settlement.Health.ShipId);
+            Assert.Equal(paid.Cycle.CompletesAt, settlement.AppliedAt);
+            Assert.Equal(armor - before.Remaining.Armor, settlement.Restored, 6);
             Assert.True(measured.Commands == 0, string.Join(Environment.NewLine, sql));
             Assert.Equal(0, measured.Connections);
             Assert.Equal(0, measured.FittingCalculations);

@@ -90,7 +90,21 @@ actual fleet, subject to corporation, account and roster limits. Outstanding pro
 With `allowBannedFlagships` enabled in the hosted tournament rules, a referee can approve one banned-hull exception
 per team. The exception applies to the recorded pilot and individual hull. The hull retains its catalog point value
 and must pass all other roster, location and eligibility checks. The exception and accepted captain are saved with the
-match. Automatic scoring and the Fancy UI fleet telemetry are outside the hosted implementation.
+match. Automatic scoring is outside the hosted implementation.
+
+## Fancy UI combat telemetry
+
+The bound referee and camera tools can read the two enrolled fleets during countdown and combat. Eden samples the
+ships on the configured grid, with one shared snapshot per arena per second. Remaining effective hit points use the
+current fitted shield, armor and hull resistances against an even mix of the four damage types. Nominal damage capacity
+uses fitted online turrets, loaded missile launchers and deployed damage drones. Recent damage per second comes from
+successful damage settlements against the opposing roster. The repair bar measures actual hit points restored by
+remote assistance within the same roster. Both measured rates use the latest five one-second buckets.
+
+Control shows fitted target-control modules and the effective tackle and electronic warfare currently applied to the
+opposing roster. Match telemetry follows the exact entering ships and limits both ends of a measured action to the
+published arena radius. The bounded combat window starts empty at match start and after process restart. The native
+clock displays the full configured hosted duration at the normal simulation speed, including any overtime minutes.
 
 ## Arena travel and restoration
 
@@ -133,6 +147,7 @@ ship, and wrecks outside that match or grid.
 | `OverrideMoveRestrict`, `OverrideWarpRestrict`, `OverrideLockRestrict`, `OverrideDroneRestrict` | Accept a match ID and a Python boolean. `True` restricts that action. The native match update publishes the four named flags. |
 | `CompletePregameChecks`, `StartCountdown`, `AbortCountdown`, `MatchCompleted`, `ResetMatch` | Advance, abort, finish or cancel valid phases. The abort call returns whether it stopped the countdown. |
 | `GetActiveMatchForCamera`, `GetMatchSystem`, `GetTeamMembers` | Active match identity, bound system, and two native team lists with pilot, hull, ship and point values. |
+| `GetFancyDetails(matchID)` | Two six-field fleet telemetry tuples, native phase and timing fields, and the two ban lists. Fleet bars are Python `None` outside countdown and combat. |
 | `IsOtherMatchInProgress`, `RemoveSelfFromReferees` | Check for an active match other than the referee's watched match, and stop the current connection's match updates. |
 | `TeleportPlayers(matchID, side, beaconIndex)`, `ReturnTeamPlayers(matchID, side)`, `ReturnAllPlayers(matchID)` | Stage one locked team, return the named team, or restore all recorded team departures after the match. Successful requests return Python `None`. |
 | `TeleportToArena()`, `TeleportToStation()`, `TeleportRefHome(matchID)` | Move the referee from an approved staging station and restore their own recorded station. The postgame call requires a finished or closed match. |
@@ -159,6 +174,9 @@ flagship error and postgame cleanup arguments. `tourneyUISvc.pyj` and `tourneyBa
 the node-addressed direct acknowledgement calls. Both ban selectors consume named `(label, typeID)` options from
 the hull directory. `ServiceCallGPCS.pyj` connects a direct service to the supplied node.
 `form_tournament.pyj` reads six live fleet statistics for each side in `GetFancyDetails`, plus timing and ban lists.
+The Fancy UI refreshes every 100 simulated milliseconds, with a repair bar scaled as one minute of repair throughput.
+`tournamentmanagement/tournamentTimerFormatter.pyj` reads the overtime slowdown index and durations. The client
+defines the tuple layout and chart scale. Eden derives its hosted measurements from the resident fitting and combat owners.
 
 Local EVE.js `261130.2` `server/src/services/tournament/tourneyMgrService.js` SHA-256
 `7c304a4abea688fa7fb1a1496251444f076b6c268bc6b6caa18e02236987476a` independently shows the directory and rules
@@ -196,6 +214,19 @@ exception. The other four exact filters selected the arena travel test above and
 - `CombatDroneTests.PartialLaunchConservesStackAndFiveDroneLimitAcrossRepeatedRequests`
 
 All nine catalog setup checks and `Format.ps1 -Check` passed in the tournament validation checkout.
+
+The Fancy UI changes passed five exact test methods in the tournament validation checkout. The build took 12.27
+seconds and the test command took 14.49 seconds. The hosted lifecycle test above ran in 11.99 seconds and checks the
+native telemetry shape, referee access, the shared sample, a real PvP hit and webifier, damage expiry and updated
+effective health. The arena travel case above and the following exact cases also passed.
+
+- `TournamentTelemetryTests.FleetRatesIncludeOnlyCommittedEligibleDamageAndRepairsUntilTheWindowCloses`
+- `RemoteRepairTests.WarmRemoteRepairPaysAndSettlesOnceOnResidentWorld`
+- `TackleTests.ResidentMonitorTackleViewsKeepUnrelatedSnapshotsAndRemoveCommittedEffectsWithoutSql`
+
+The related cases cover arena and roster attribution, timed rolling rates, the committed amount and source of a
+remote repair, repeat settlement, and authoritative tackle visibility without SQL. All nine catalog setup checks and
+`Format.ps1 -Check` passed.
 
 **Live acceptance.** Not performed; agent client testing is disabled.
 

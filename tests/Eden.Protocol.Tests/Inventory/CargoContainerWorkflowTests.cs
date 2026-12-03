@@ -5,6 +5,7 @@ using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Tests.Persistence;
 using Eden.Server;
 using Eden.World.Catalog;
+using Eden.World.Runtime;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,6 +14,79 @@ namespace Eden.Protocol.Tests.Inventory;
 
 public sealed partial class CargoContainerAssemblyTests
 {
+    [Fact]
+    public async Task NativeStaffContainerLockMenuChangesOnlyItsBoundCustodyAndPersists()
+    {
+        using Fixture f = new();
+        const string lockItem = "QALockItem";
+        const string unlockItem = "QAUnlockItem";
+        long container = f.Assembled();
+        long ordinary = f.Assembled(SmallStandardContainer);
+        string playerBinding = f.Open(container);
+        long cargo = f.Add(InventoryDefinitions.CivilianMinerType, 3, container, flag: InventoryFlag.Unlocked);
+        long outside = f.Add(InventoryDefinitions.CivilianMinerType, 1, ordinary, flag: InventoryFlag.None);
+        Assert.Same(PilotCallResult.Unsupported, f.Service(lockItem, [cargo], playerBinding));
+        Assert.Same(PilotCallResult.Unsupported, f.Service(unlockItem, [cargo], playerBinding));
+
+        using var gm = f.AnotherContext(PilotRole.GameMasterLow);
+        using var worldMod = f.AnotherContext(PilotRole.WorldMod);
+        using var outsider = f.AnotherContext(PilotRole.WorldMod, accountId: 1000002);
+        string gmBinding = f.Open(container, gm);
+        string worldModBinding = f.Open(container, worldMod);
+        string ordinaryBinding = f.Open(ordinary, gm);
+        Assert.Same(PilotCallResult.Unsupported, f.Service(lockItem, [cargo], context: gm));
+        Assert.IsType<PilotCallResult.Failure>(f.Service("GetInventoryFromId", [container, 0L], context: outsider));
+        Assert.IsType<PilotCallResult.Failure>(f.Service(lockItem, [outside], ordinaryBinding, context: gm));
+        Assert.IsType<PilotCallResult.Failure>(f.Service(lockItem, [outside], gmBinding, context: gm));
+        Assert.IsType<PilotCallResult.Failure>(f.Service(lockItem, [new List<object?> { cargo }], gmBinding, context: gm));
+        Assert.Empty(gm.Notifications);
+        Assert.Equal((int)InventoryFlag.None, Assert.Single(f.Items(ordinary, InventoryDefinitions.CivilianMinerType)).FlagId);
+
+        Assert.Same(PilotCallResult.None, f.Service("SetPassword", [1L, null, "custody"], playerBinding));
+        long config = (long)(CargoContainerConfiguration.PasswordToLock | CargoContainerConfiguration.PasswordToUnlock);
+        Assert.Same(PilotCallResult.None, f.Service("ALSCConfigSet", [config], playerBinding));
+        Assert.Equal(
+            "SCGeneralPasswordRequired",
+            Assert.IsType<PilotCallResult.NamedFailure>(f.Service(lockItem, [cargo], gmBinding, context: gm)).Name
+        );
+        Assert.Same(PilotCallResult.None, f.Service("EnterPassword", [1L, "custody"], gmBinding, context: gm));
+        long prior = (long)InventoryFlag.Unlocked;
+        Assert.Same(PilotCallResult.None, f.Service(lockItem, [cargo], gmBinding, context: gm));
+        var locked = Assert.Single(gm.Notifications.OfType<ItemChanged>());
+        Assert.Equal(cargo, locked.Item.Id);
+        Assert.Equal((int)InventoryFlag.Locked, locked.Item.FlagId);
+        Assert.Equal(prior, locked.Previous[InventoryColumn.Flag]);
+        Assert.Same(PilotCallResult.None, f.Service(lockItem, [cargo], gmBinding, context: gm));
+        Assert.Single(gm.Notifications.OfType<ItemChanged>());
+        Assert.IsType<PilotCallResult.Failure>(f.Service("Add", [cargo, container], "@hangar"));
+
+        var live = f.Db.Services.GetRequiredService<LiveWorld>();
+        await live.FlushAsync();
+        Assert.Equal((int)InventoryFlag.Locked, CheckpointFlag());
+        Assert.Equal(
+            "SCGeneralPasswordRequired",
+            Assert.IsType<PilotCallResult.NamedFailure>(f.Service(unlockItem, [cargo], worldModBinding, context: worldMod)).Name
+        );
+        Assert.Same(PilotCallResult.None, f.Service("EnterPassword", [1L, "custody"], worldModBinding, context: worldMod));
+        Assert.Same(PilotCallResult.None, f.Service(unlockItem, [cargo], worldModBinding, context: worldMod));
+        Assert.Equal((int)InventoryFlag.Unlocked, Assert.Single(worldMod.Notifications.OfType<ItemChanged>()).Item.FlagId);
+        await live.FlushAsync();
+        Assert.Equal((int)InventoryFlag.Unlocked, CheckpointFlag());
+
+        var log = f.Db.Services.GetRequiredService<ICargoContainers>().AuditLog(Owner, container, new(null, 1, true), new());
+        Assert.Equal(
+            [CargoContainerAuditAction.Lock, CargoContainerAuditAction.Unlock],
+            log.Select(entry => entry.Action).Where(action => action is CargoContainerAuditAction.Lock or CargoContainerAuditAction.Unlock)
+        );
+        Assert.Same(PilotCallResult.None, f.Service("Add", [cargo, container], "@hangar"));
+
+        int CheckpointFlag()
+        {
+            using WorldDbContext saved = new(f.Db.Path);
+            return saved.Set<Eden.Data.World.Inventory.OwnedItem>().Find(cargo)!.FlagId;
+        }
+    }
+
     [Fact]
     public void NativeContainerTransferRetriesAuthorizeEachPasswordAndRejectMixedLockedBatches()
     {

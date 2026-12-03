@@ -21,7 +21,8 @@ public static class LiveSystemMotionRules
         IReadOnlyList<LiveCombatNpc> npcs,
         IReadOnlyDictionary<long, LiveAggression> aggressionByNpc,
         IReadOnlyDictionary<long, IReadOnlyDictionary<DogmaAttributeId, double>> effectiveByNpc,
-        IReadOnlyList<CollisionMotion>? vacant = null
+        IReadOnlyList<CollisionMotion>? vacant = null,
+        Func<ShipMotion, ShipMotionResult, ShipMotionResult>? constrain = null
     )
     {
         var starts = npcs.ToDictionary(n => n.Id, n => n.Position);
@@ -64,18 +65,21 @@ public static class LiveSystemMotionRules
                 obstacles
             );
 
+            ShipMotionResult candidate = new(ship with { Stamp = stamp, Position = tick.Position, Navigation = navigation }, tick.Changes);
+            candidate = constrain?.Invoke(ship, candidate) ?? candidate;
             bodies.Add(
                 new(
                     ship.Id,
                     ship.Hull,
                     ship.Position,
                     tick.InitialVelocity,
-                    tick.Position,
+                    candidate.Ship.Position,
                     navigation.Velocity,
-                    ship.Solid && ship.Navigation.Warp is null && navigation.Warp is null
+                    ship.Solid && ship.Navigation.Warp is null && navigation.Warp is null,
+                    ShieldHarmonic: candidate.Ship.ShieldHarmonic
                 )
             );
-            players.Add(new(ship with { Stamp = stamp, Position = tick.Position, Navigation = navigation }, tick.Changes));
+            players.Add(candidate);
         }
         List<LiveCombatNpc> moved = [];
         foreach (var npc in npcs)
@@ -115,7 +119,11 @@ public static class LiveSystemMotionRules
             var result = players[index];
             var collision = resolved[result.Ship.Id];
             result.Ship.Navigation.SetVelocity(collision.Velocity);
-            players[index] = result with { Ship = result.Ship with { Position = collision.Position }, Bumped = collision.Bumped };
+            players[index] = result with
+            {
+                Ship = result.Ship with { Position = collision.Position },
+                Bumped = result.Bumped || collision.Bumped,
+            };
         }
         return new(
             players,

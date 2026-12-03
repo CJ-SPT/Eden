@@ -61,10 +61,12 @@ internal sealed partial class FlightSession(
     IWarzoneShipcasters? shipcasters = null,
     IEncounterSurveillance? ess = null,
     IResourceWarsExpeditions? resourceWars = null,
-    IHostedTournaments? tournaments = null
+    IHostedTournaments? tournaments = null,
+    Eden.Gameplay.Structures.IStarbaseShields? starbaseShields = null
 ) : IDisposable
 {
     private readonly IWarzoneShipcasters? _shipcasters = shipcasters;
+    private long _shieldHarmonic = -1;
     private (long ShipId, long? AllianceId, ShipEmblemAppearance Appearance)? _emblems;
     private readonly IPilotCapitalTravel? capitalTravel = capital;
     internal const int ArrivalDurationTicks = FlightTravel.ArrivalDurationTicks;
@@ -174,7 +176,8 @@ internal sealed partial class FlightSession(
             NotificationsBeforeFlight.Add,
             spaceBoarding
         );
-    private FlightSceneContext SceneContext => new(Pilot, InBallpark || Pilot.InStructure, CanTarget, _simulatedStamp, _structureObserver);
+    private FlightSceneContext SceneContext =>
+        new(Pilot, InBallpark || Pilot.InStructure, CanTarget, _simulatedStamp, _structureObserver, _shieldHarmonic);
     private long? _controlledStructureId;
     private StaticSpaceObject? _structureObserver;
 
@@ -467,6 +470,7 @@ internal sealed partial class FlightSession(
 
     public void BeginShipLoss()
     {
+        starbaseShields?.ClearShipPassword(Pilot.PilotId, Pilot.ShipId);
         ClearSelfDestruct();
         missiles?.Cancel(Pilot.PilotId, Pilot.ShipId);
         drones?.Release(Pilot.PilotId, Pilot.ShipId);
@@ -536,7 +540,8 @@ internal sealed partial class FlightSession(
             Pilot.Flight,
             _navigation,
             _travel.Gate is null && !_destroying && !Cloaked,
-            _navigation.FollowTarget is { } target ? ApproachTarget(target.Id) : null
+            _navigation.FollowTarget is { } target ? ApproachTarget(target.Id) : null,
+            _shieldHarmonic
         );
 
     private void PublishMotion()
@@ -597,6 +602,17 @@ internal sealed partial class FlightSession(
                     _navigation = result.Ship.Navigation.Copy();
                     Pilot = Pilot with { Position = result.Ship.Position };
                     ApplyChanges(result.Changes, shared: true);
+                    if (_shieldHarmonic != result.Ship.ShieldHarmonic)
+                    {
+                        _shieldHarmonic = result.Ship.ShieldHarmonic;
+                        Update(
+                            new DestinyCommand.SetBallHarmonic(Pilot.ShipId, _shieldHarmonic, Pilot.CorpId, Pilot.Identity.AllianceId ?? -1)
+                        );
+                    }
+                    if (result.ShieldCorrected)
+                    {
+                        CorrectPosition(Pilot.ShipId, result.Ship.Position, _navigation.Velocity, _simulatedStamp);
+                    }
                 }
                 _simulatedStamp = now;
                 ApplyTournamentNavigationRestrictions();
@@ -808,7 +824,8 @@ internal sealed partial class FlightSession(
             ShipcasterDestination: _travel.Gate?.Destination is { Shipcaster: not null } departure ? departure.System.Id : null,
             UndockProtectionUntil: _undockProtectionUntil,
             TacticalStance: Pilot.Ship.TacticalStance,
-            Emblems: Emblems()
+            Emblems: Emblems(),
+            ShieldHarmonic: _shieldHarmonic
         );
 
     private ShipEmblemAppearance Emblems()
@@ -1050,8 +1067,13 @@ internal sealed partial class FlightSession(
 
     internal long? SightPartition(long shipId) => InBallpark ? space.SightPartition(Pilot, shipId) : null;
 
-    private void LeaveSpace(bool keepBallpark = false)
+    private void LeaveSpace(bool keepBallpark = false, bool keepShieldPassword = false)
     {
+        if (!keepShieldPassword)
+        {
+            starbaseShields?.ClearShipPassword(Pilot.PilotId, Pilot.ShipId);
+        }
+        _shieldHarmonic = -1;
         EndUndockProtection(publish: false);
         CancelSelfDestruct(publish: false);
         ReleaseTether();
@@ -1166,7 +1188,7 @@ internal sealed partial class FlightSession(
             bool enteringSpace = Pilot.Position is null && destination.Position is not null;
             bool keepBallpark = InBallpark && destination.Position is not null && Pilot.SystemId == destination.SystemId;
             bool wasWarping = _navigation.Warp is not null || _navigation.WarpDestination is not null;
-            LeaveSpace(keepBallpark);
+            LeaveSpace(keepBallpark, keepShieldPassword: destination.ShipId == Pilot.ShipId && destination.Position is not null);
             if (!keepBallpark)
             {
                 Updates.Clear();

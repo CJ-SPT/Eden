@@ -20,6 +20,7 @@ using Eden.World.Drones;
 using Eden.World.Fittings;
 using Eden.World.Flight;
 using Eden.World.Inventory;
+using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
 using Eden.World.Skills;
 using Eden.World.Storage;
@@ -43,6 +44,10 @@ internal sealed class SmartbombStore(
         if (world.TetherProtected(shipId, now))
         {
             throw new InvalidDataException("Release tethering before activating a smartbomb.");
+        }
+        if (LiveWorld.StarbaseProtected(world, shipId))
+        {
+            throw new InvalidDataException("Leave the starbase force field before activating a smartbomb.");
         }
         using CatalogDbContext catalog = new(database.CatalogPath);
         var pilot = world.Pilots.Find(pilotId);

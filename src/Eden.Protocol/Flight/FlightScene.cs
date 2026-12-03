@@ -22,7 +22,8 @@ internal readonly record struct FlightSceneContext(
     bool InBallpark,
     bool CanTarget,
     int SimulatedStamp,
-    StaticSpaceObject? Observer = null
+    StaticSpaceObject? Observer = null,
+    long ShieldHarmonic = -1
 )
 {
     internal SpacePosition? Position => Observer?.Position ?? Pilot.Position;
@@ -169,7 +170,7 @@ internal sealed class FlightScene(
 
     internal TargetContact? FindTarget(FlightSceneContext context, long id)
     {
-        if (!context.CanTarget)
+        if (!context.CanTarget || context.ShieldHarmonic > 0)
         {
             return null;
         }
@@ -179,7 +180,7 @@ internal sealed class FlightScene(
         }
         if (space.FindTargetablePeer(context.Pilot.SystemId, context.EntityId, context.Position, id) is { } ship)
         {
-            return new(id, ship.Pilot.ShipTypeId, ship.Pilot.Position!, ship.Pilot.Flight.ShipRadius);
+            return ship.ShieldHarmonic > 0 ? null : new(id, ship.Pilot.ShipTypeId, ship.Pilot.Position!, ship.Pilot.Flight.ShipRadius);
         }
         if (FindVisibleVacantShip(context, id) is { } vacant)
         {
@@ -226,8 +227,9 @@ internal sealed class FlightScene(
 
     internal PilotWeaponTarget? FindPilotWeaponTarget(FlightSceneContext context, long id) =>
         context.CanTarget
+        && context.ShieldHarmonic <= 0
         && !space.TetherProtected(id)
-        && space.FindTargetablePeer(context.Pilot.SystemId, context.EntityId, context.Position, id) is { } ship
+        && space.FindTargetablePeer(context.Pilot.SystemId, context.EntityId, context.Position, id) is { ShieldHarmonic: <= 0 } ship
             ? new(id, ship.Velocity)
             : null;
 
@@ -601,8 +603,8 @@ internal sealed class FlightScene(
         {
             return;
         }
-        var previous = Objects.Where(o => o.Structure is not null || o.StarbaseTower is not null).ToDictionary(o => o.Id);
-        Objects = Objects.Where(o => o.Structure is null && o.StarbaseTower is null).Concat(structures).ToArray();
+        var previous = Objects.Where(IsStructureContact).ToDictionary(o => o.Id);
+        Objects = Objects.Where(o => !IsStructureContact(o)).Concat(structures).ToArray();
         _structures = structures;
         if (!context.InBallpark)
         {
@@ -613,9 +615,15 @@ internal sealed class FlightScene(
             update(
                 new DestinyCommand.RemoveBall(
                     removed.Id,
-                    removed.StarbaseTower is null && removed.Structure?.State != Eden.Gameplay.Structures.StructureState.Unanchored
+                    removed.Structure is { State: not Eden.Gameplay.Structures.StructureState.Unanchored }
                 )
             );
+        }
+        var added = structures.ExceptBy(previous.Keys, o => o.Id).ToArray();
+        var addedFields = added.Where(body => body.StarbaseForceField is not null).ToArray();
+        if (addedFields.Length > 0)
+        {
+            update(new DestinyCommand.AddBalls(Ballpark.AddObjects(addedFields, space.Stamp(clock))));
         }
         foreach (var changed in structures)
         {
@@ -631,18 +639,33 @@ internal sealed class FlightScene(
             {
                 update(new DestinyCommand.SetBallFree(changed.Id, !changed.Solid));
             }
+            if (changed.StarbaseForceField is { } field && field != old.StarbaseForceField)
+            {
+                update(
+                    new DestinyCommand.SetBallHarmonic(
+                        changed.Id,
+                        field.Harmonic,
+                        field.AccessCorporationId ?? -1,
+                        field.AccessAllianceId ?? -1,
+                        Field: true
+                    )
+                );
+            }
             update(new DestinyCommand.OnSlimItemChange(changed.Id, new StaticSlimItem(changed)));
             if (Ballpark.StructureDamage(changed) is { } damage)
             {
                 update(new DestinyCommand.OnDamageStateChange(changed.Id, damage));
             }
         }
-        var added = structures.ExceptBy(previous.Keys, o => o.Id).ToArray();
-        if (added.Length > 0)
+        var otherAdditions = added.Where(body => body.StarbaseForceField is null).ToArray();
+        if (otherAdditions.Length > 0)
         {
-            update(new DestinyCommand.AddBalls(Ballpark.AddObjects(added, space.Stamp(clock))));
+            update(new DestinyCommand.AddBalls(Ballpark.AddObjects(otherAdditions, space.Stamp(clock))));
         }
     }
+
+    private static bool IsStructureContact(StaticSpaceObject body) =>
+        body.Structure is not null || body.StarbaseTower is not null || body.StarbaseForceField is not null;
 
     internal void RefreshDoomsdayFields(FlightSceneContext context, IReadOnlyList<DoomsdayFieldContact> current)
     {
@@ -1198,6 +1221,17 @@ internal sealed class FlightScene(
                 PresentOccupancy(context, ship);
                 _peerOrderSequences[ship.Pilot.ShipId] = space.ReadOrders(ship.Pilot.ShipId).Sequence;
                 continue;
+            }
+            if (ship.ShieldHarmonic != previous.ShieldHarmonic)
+            {
+                update(
+                    new DestinyCommand.SetBallHarmonic(
+                        ship.Pilot.ShipId,
+                        ship.ShieldHarmonic,
+                        ship.Pilot.CorpId,
+                        ship.Pilot.AllianceId ?? -1
+                    )
+                );
             }
             bool selfDestructChanged = ship.SelfDestructTime != previous.SelfDestructTime;
             if (selfDestructChanged && IsNearSelfDestruct(context, ship))

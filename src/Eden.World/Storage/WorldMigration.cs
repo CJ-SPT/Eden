@@ -25,7 +25,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = 302;
+    internal const int CurrentVersion = 303;
 
     public static void Open(
         WorldDbContext world,

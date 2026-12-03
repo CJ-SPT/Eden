@@ -75,6 +75,11 @@ internal sealed class CargoContainerHandler(ICargoContainers containers, IDeploy
         {
             return PilotCallResult.Unsupported;
         }
+        bool qaLock = method is "QALockItem" or "QAUnlockItem";
+        if (qaLock && (context.Roles & (long)(PilotRole.GameMasterLow | PilotRole.WorldMod)) == 0)
+        {
+            return PilotCallResult.Unsupported;
+        }
         try
         {
             if (method == "EnterPassword" && EnterTransferPassword(context, service, args, keywords) is { } transfer)
@@ -180,6 +185,14 @@ internal sealed class CargoContainerHandler(ICargoContainers containers, IDeploy
             if (method is "ALSCLockItems" or "ALSCUnlockItems" && args is [List<object?> ids] && ids.All(item => item is long))
             {
                 return Notify(context, containers.Lock(pilot, id, ids.Cast<long>().ToArray(), method == "ALSCLockItems", access));
+            }
+            if (qaLock)
+            {
+                if (args is not [long and > 0 and var item])
+                {
+                    throw new InvalidDataException("Choose one item in this cargo container.");
+                }
+                return Notify(context, containers.Lock(pilot, id, [item], method == "QALockItem", access));
             }
             if (
                 args is [long passwordType, ..]

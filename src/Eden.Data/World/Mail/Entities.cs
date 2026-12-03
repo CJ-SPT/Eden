@@ -6,6 +6,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Eden.Data.World.Mail;
 
+public sealed record SavedServerNotice(Guid RequestId, string PublishedBy, ServerNoticeContent Content, long? OpenedAt);
+
 public sealed class SavedInboxNotification
 {
     public long Id { get; set; }
@@ -28,7 +30,7 @@ public sealed class SavedInboxNotification
             Processed,
             Deleted,
             Created,
-            new(ContactLevel, Message),
+            new(ContactLevel, Type == InboxNotificationType.ServerNews ? "" : Message),
             AllianceId,
             Type
                 is >= InboxNotificationType.MilitiaMemberStandingWarning
@@ -71,6 +73,7 @@ public sealed class SavedInboxNotification
                 ? JsonSerializer.Deserialize<OrbitalCombatNotificationContent>(Message)
                 : null,
             ExpertSystemTypeId = Type == InboxNotificationType.ExpertSystemExpired ? JsonSerializer.Deserialize<int>(Message) : null,
+            ServerNotice = ReadServerNotice()?.Content,
             MissionOfferExpiration =
                 Type == InboxNotificationType.MissionOfferExpired
                     ? JsonSerializer.Deserialize<MissionOfferExpirationContent>(Message)
@@ -87,6 +90,9 @@ public sealed class SavedInboxNotification
                 Type == InboxNotificationType.OfficeRentalBill ? JsonSerializer.Deserialize<OfficeRentalBillNotice>(Message) : null,
             Hypernet = InboxRules.IsHypernet(Type) ? JsonSerializer.Deserialize<HypernetInboxContent>(Message) : null,
         };
+
+    public SavedServerNotice? ReadServerNotice() =>
+        Type == InboxNotificationType.ServerNews ? JsonSerializer.Deserialize<SavedServerNotice>(Message) : null;
 }
 
 public sealed class SavedMail

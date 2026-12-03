@@ -689,6 +689,55 @@ Not performed; agent client testing is disabled.
 
 None.
 
+## Force-field access, tournament telemetry and private notices
+
+| Hosted operations | Added pairs |
+| --- | ---: |
+| [Legacy control tower force-field access](structures.md#legacy-control-tower-force-field-access) | 2 |
+| [Staff cargo container locks](inventory.md#staff-cargo-container-locks) | 2 |
+| [Fancy UI combat telemetry](tournaments.md#fancy-ui-combat-telemetry) | 1 |
+| [Hosted server notices and open receipts](social.md#hosted-server-notices-and-open-receipts) | 1 |
+
+World version **303** persists control-tower force-field identity and access. Cargo changes use bound audit-log container
+custody, and private notices use the existing resident inbox. Tournament telemetry reads the actual arena roster and events
+from the hosted match.
+
+The build **3662168** archive scan ran in **220.82 seconds** over `18d2b33c` using archive SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. It found **1,222 of 1,364 pairs (89.6%)**,
+including all **40 `tourneyMgr` pairs**. The inventory has **135 unmatched**, **7 compatibility-only** and **30 unresolved
+selectors** outside the pair count. The 12,789 modules and 171,678 code objects decoded without failures. All 1,929 caller
+sites, the generated registry and the unresolved CSV match the previous snapshot.
+
+### Automated validation
+
+The exact wire and gameplay cases are recorded on the [shield access](structures.md#legacy-control-tower-force-field-access),
+[cargo locks](inventory.md#staff-cargo-container-locks), [tournament telemetry](tournaments.md#fancy-ui-combat-telemetry),
+and [server notices](social.md#hosted-server-notices-and-open-receipts) topic pages.
+
+Tool and solution restore took **3.80 seconds**. The final solution build passed with zero warnings and errors in
+**41.21 seconds**. `StarbaseTowerTests`, `ShipCollisionTests` and `FlightBoundaryTests` passed **37/37 in 25.31 seconds**
+after the boundary rules moved to Gameplay. The report is `artifacts/machonet-thirteenth-solution/results/shield-ownership.trx`.
+
+The affected `Test-Feature.ps1` run passed **237/237 in 273.07 seconds** after a **33.13-second** build. It selected
+`StarbaseTowerTests`, `StructureAnchoringTests`, `CorporationClosureTests`, `ShipCollisionTests`, `FlightBoundaryTests`,
+`TargetingTests`, `SmartbombTests`, `AreaWeaponTests`, `AreaWeaponTetherTests`, `AreaWeaponBoundaryTests`, `PilotMissileTests`,
+`HostedTournamentTests`, `TournamentTravelTests`, `TournamentTelemetryTests`, `CargoContainerAssemblyTests`, `ServerNoticeTests`,
+`InboxServiceTests`, `InboxTests` and `ResidentSocialTests`. It also exercised the server notice administrator endpoint,
+the version 269 migration, native corporate container transfers and deployed standard-container deposit ownership.
+The report is `artifacts/feature-tests/results/5a340f2b687c4b93aa056d2b1ddf585b/tests.trx`. The full .NET suite was outside this validation.
+
+The route classifier passed 21 checks using the pinned xdis decoder. Catalog setup and formatting policy each passed nine
+checks, and the runtime catalog policy passed. The combined policy run took **6.86 seconds**. The final format check passed
+on 4,096 files in **76.62 seconds**, and the nine added protocol links resolved.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
 ## Legacy directory, sovereignty and account reads
 
 | Feature | Pinned routes |
