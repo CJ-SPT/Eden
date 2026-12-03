@@ -1488,6 +1488,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 - [Mapped statics and high-class escalations](protocol/wormholes.md#mapped-statics-and-high-class-escalations)
 - [Wormhole travel after NPC undock](protocol/wormholes.md#wormhole-travel-after-npc-undock)
+- [Wormhole transfer from the session tick](protocol/wormholes.md#wormhole-transfer-from-the-session-tick)
 
 ### World configuration
 

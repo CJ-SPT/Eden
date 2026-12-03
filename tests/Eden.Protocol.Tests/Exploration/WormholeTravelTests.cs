@@ -167,7 +167,10 @@ public sealed class WormholeTravelTests
         Assert.Contains(flight.Updates, update => update.Command is DestinyCommand.WormholeJumpOut);
         Assert.False(flight.CompleteJump());
         f.Clock.Seconds += FlightSession.JumpDurationTicks + 1;
-        Assert.True(flight.CompleteJump());
+        using (live.UseSystem(Known))
+        {
+            Assert.True(flight.CompleteJump());
+        }
         Assert.Equal(Remote, flight.Pilot.SystemId);
         Assert.Equal(Remote, f.Db.Store.FindPilot(1000001)!.SystemId);
         Assert.False(flight.CompleteJump());

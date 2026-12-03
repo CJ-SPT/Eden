@@ -371,7 +371,7 @@ internal sealed class WormholeTravelStore(WorldDatabase database, SqliteWorld sh
     public DockedPilot Transfer(long pilotId, long shipId, long entranceId, long exitId)
     {
         using CatalogDbContext catalog = new(database.CatalogPath);
-        using var selection = Owner.Enter();
+        using var selection = Owner.EnterPersistence("wormhole transfer participants", TransactionParticipants.None);
         long sourceId = entranceId - (entranceId - WormholeRules.FirstEndpointId) % 2;
         int destination = Owner.Economy.Inspect(world =>
         {

@@ -71,6 +71,18 @@ Build 3662168 `movementFunctions.pyj` calls `wormholeMgr.WormholeJump` with the 
 `wormholeMgrService.js` (`92f88b40be23`) also derives the source system from the session. The movement restrictions
 remain consistent with [EVE University wormholes](https://wiki.eveuniversity.org/Wormholes).
 
+## Wormhole transfer from the session tick
+
+Jump completion runs with the source system selected. The transfer takes the world coordinator before looking up the
+destination, then acquires the participating systems for the resident transaction. This keeps destination discovery and
+validation under one coordinator lease. Ship arrival, mass consumption, polarization, and gate cloak commit together.
+
+The handoff uses the existing build 3662168 call described above. EVE.js **261130.2** `wormholeMgrService.js`
+(`7b295bdacb73`) also completes the delayed transfer with gate cloak and commits traversal state on success.
+`ProbedWormholeSupportsRoundTripHarvestAndPersistentPolarization` reproduced `PersistenceRequiredException` on
+`d01a24d5` with the source system selected. It passes with coordinator-first acquisition and checks the destination
+and checkpointed polarization.
+
 ## Resident connections — November 16, 2026
 
 World version **171** replaces the three permanent reservoir links with resident connection slots. The first
