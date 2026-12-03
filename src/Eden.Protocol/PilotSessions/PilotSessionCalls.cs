@@ -27,7 +27,8 @@ internal sealed class PilotSessionCalls(
     ExpertSystemHandler? expertSystems = null,
     SafeLogoffHandler? safeLogoff = null,
     ShipSelfDestructHandler? selfDestruct = null,
-    Eden.Protocol.Exploration.DungeonEditorHandler? dungeonEditor = null
+    Eden.Protocol.Exploration.DungeonEditorHandler? dungeonEditor = null,
+    Eden.Protocol.Exploration.AbyssalPlaytestHandler? abyssalPlaytest = null
 )
 {
     private bool _initialStateSent;
@@ -93,7 +94,7 @@ internal sealed class PilotSessionCalls(
         PilotCallResult result = PilotCallResult.None;
         void Dispatch()
         {
-            bool arriving = updates.AdoptConduit(context);
+            bool arriving = updates.AdoptConduit(context) || context.Selected && abyssalPlaytest?.Advance(context) == true;
             using var arrivalContext = arriving ? context.Flight.UseSystem() : null;
             if (arriving)
             {
@@ -119,6 +120,8 @@ internal sealed class PilotSessionCalls(
             {
                 result =
                     selfDestructed ? new PilotCallResult.Failure("The ship completed self-destruct before this request could run.")
+                    : resumed is not null && context.Selected && abyssalPlaytest?.IsPlaying(context) == true
+                        ? new PilotCallResult.Failure("Leave the Abyssal playtest before confirming the action.")
                     : resumed is not null
                         ? context.Selected && context.Pilot.PilotId == resumed.PilotId ? resumed.Dialog.Complete(answer)
                             : new PilotCallResult.Failure("The agent dialog belongs to a previous pilot session.")
@@ -129,7 +132,7 @@ internal sealed class PilotSessionCalls(
                 using var entryLatency = SessionLatency.Measure(SessionLatencyPhase.Entry);
                 using var entering = SessionPerformance.Begin("enter", diagnostics?.Trace ?? report);
                 expertSystems?.Enter(context);
-                if (dungeonEditor?.AdvancePlaytest(context) != true)
+                if (dungeonEditor?.AdvancePlaytest(context) != true && abyssalPlaytest?.Advance(context, checkSavedPosition: true) != true)
                 {
                     updates.Enter(context);
                 }

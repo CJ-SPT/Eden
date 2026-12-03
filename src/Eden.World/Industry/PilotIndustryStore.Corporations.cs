@@ -1,6 +1,7 @@
 using Eden.Data.World.Corporations;
 using Eden.Data.World.Industry;
 using Eden.Data.World.Inventory;
+using Eden.Data.World.Structures;
 using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Industry;
 using Eden.Gameplay.Inventory;
@@ -67,6 +68,14 @@ internal sealed partial class PilotIndustryStore
 
     private static long? CorporationBlueprintStation(WorldAction world, OwnedItem item)
     {
+        if (
+            world.Set<SavedStarbaseAssembly>().Find(item.LocationId) is { } array
+            && item.OwnerId == array.CorporationId
+            && item.FlagId == CorporationStorageRules.FirstFlag
+        )
+        {
+            return array.Id;
+        }
         var root = world.Set<OwnedItem>().Find(item.LocationId);
         int flag = root?.FlagId ?? item.FlagId;
         long officeId = root?.LocationId ?? item.LocationId;
@@ -123,6 +132,34 @@ internal sealed partial class PilotIndustryStore
         long now
     )
     {
+        if (station.Assembly is { } array)
+        {
+            if (
+                array.CorporationId != ownerId
+                || CorporationAccess(world, pilotId, ownerId, CorporationBlueprintRoles) is not { } local
+                || !CorporationStorageRules.CanQuery(local.Member, array.Id, local.Corporation.StationId, CorporationStorageRules.FirstFlag)
+            )
+            {
+                return [];
+            }
+            return
+            [
+                new(
+                    array.Id,
+                    station.TypeId,
+                    ownerId,
+                    CorporationStorageRules.FirstFlag,
+                    array.SystemId,
+                    local.CanManage
+                        && CorporationStorageRules.CanTake(
+                            local.Member,
+                            array.Id,
+                            local.Corporation.StationId,
+                            CorporationStorageRules.FirstFlag
+                        )
+                ),
+            ];
+        }
         if (
             CorporationAccess(world, pilotId, ownerId, CorporationBlueprintRoles) is not { } access
             || IndustryOffice(world, access.Corporation.Id, station.Id, now) is not { } office
@@ -195,6 +232,13 @@ internal sealed partial class PilotIndustryStore
     )
     {
         CorporationRole role = output || requireTake ? CorporationRole.FactoryManager : CorporationBlueprintRoles;
+        if (world.Set<SavedStarbaseAssembly>().Find(stationId) is { } array)
+        {
+            var local =
+                CorporationAccess(world, pilotId, ownerId, role)
+                ?? throw new InvalidDataException("You need corporation industry access to use the assembly array.");
+            return AssemblyStorage(local, array, ownerId, storage, output, requireTake);
+        }
         if (
             CorporationAccess(world, pilotId, ownerId, role) is not { } access
             || IndustryOffice(world, access.Corporation.Id, stationId, now) is not { } office
@@ -248,7 +292,10 @@ internal sealed partial class PilotIndustryStore
     private static bool CanReadCorporationBlueprint(WorldAction world, OwnedItem item, CorporationIndustryAccess access, long now) =>
         CorporationBlueprintStation(world, item) is long station
         && access.CanView(station, CorporationBlueprintFlag(world, item))
-        && IndustryOffice(world, access.Corporation.Id, station, now) is not null;
+        && (
+            world.Set<SavedStarbaseAssembly>().Find(station)?.CorporationId == access.Corporation.Id
+            || IndustryOffice(world, access.Corporation.Id, station, now) is not null
+        );
 
     private static int CorporationBlueprintFlag(WorldAction world, OwnedItem item) =>
         world.Set<OwnedItem>().Find(item.LocationId)?.FlagId ?? item.FlagId;

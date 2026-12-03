@@ -48,7 +48,8 @@ internal sealed class PilotServices(
     TournamentHostOptions? tournament = null,
     MissionDialogStyleSession? missionDialogStyle = null,
     Eden.Protocol.Exploration.VoidSpaceHandler? voidSpace = null,
-    Eden.Protocol.Exploration.DungeonEditorHandler? dungeonEditor = null
+    Eden.Protocol.Exploration.DungeonEditorHandler? dungeonEditor = null,
+    Eden.Protocol.Exploration.AbyssalPlaytestHandler? abyssalPlaytest = null
 ) : IPilotSession
 {
     public async Task RunAsync(
@@ -100,7 +101,8 @@ internal sealed class PilotServices(
             expertSystems,
             safeLogoff,
             selfDestruct,
-            dungeonEditor
+            dungeonEditor,
+            abyssalPlaytest
         );
         PilotSessionTick tick = new(
             clock,
@@ -124,7 +126,8 @@ internal sealed class PilotServices(
             selfDestruct: selfDestruct,
             proving: proving,
             voidSpace: voidSpace,
-            dungeonEditor: dungeonEditor
+            dungeonEditor: dungeonEditor,
+            abyssalPlaytest: abyssalPlaytest
         );
         long? CountdownDeadline() => context.SafeLogoff?.Deadline ?? context.ActiveFlight?.SelfDestructTime;
 
@@ -211,6 +214,7 @@ internal sealed class PilotServices(
                                 || flight.InBallpark
                                 || flight.SelfDestructTime is not null
                                 || flight.Pilot.SystemId == Eden.Gameplay.Exploration.DungeonPlaytestRules.SystemId
+                                || abyssalPlaytest?.IsPlaying(context) == true
                                 || context.SafeLogoff is not null
                                 || context.NextSkillCompletion.HasValue
                                 || updates.IsMonitoring
@@ -287,6 +291,7 @@ internal sealed class PilotServices(
             {
                 using var operation = operations?.Begin();
                 using var system = context.Flight.UseSystem();
+                abyssalPlaytest?.Advance(context, disconnect: true);
                 updates.Disconnect(context);
             }
         }

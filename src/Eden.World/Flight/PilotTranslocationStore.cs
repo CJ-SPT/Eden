@@ -27,7 +27,8 @@ internal sealed partial class PilotTranslocationStore(
     WorldDatabase database,
     SqliteWorld lookup,
     ISystemObjects objects,
-    TimeProvider clock
+    TimeProvider clock,
+    IAbyssalPlaytest? abyssalPlaytest = null
 ) : IPilotTranslocation
 {
     // Build 3662168 inventorycommon.const.groupSun.
@@ -61,6 +62,10 @@ internal sealed partial class PilotTranslocationStore(
 
     private TranslocationTarget ResolveTarget(long targetId)
     {
+        if (AbyssalPlaytestRules.IsMarker(targetId) || targetId == AbyssalPlaytestRules.SystemId && abyssalPlaytest?.Reserved == true)
+        {
+            throw new InvalidDataException("Use the private Abyssal content tool for playtest travel.");
+        }
         if (targetId == DungeonPlaytestRules.SystemId)
         {
             throw new InvalidDataException("The dungeon playtest system requires its private admission command.");
@@ -113,6 +118,10 @@ internal sealed partial class PilotTranslocationStore(
 
     private PilotTranslocation MoveOwned(long pilotId, long expectedShipId, TranslocationTarget target)
     {
+        if (target.System.Id == AbyssalPlaytestRules.SystemId && abyssalPlaytest?.Reserved == true)
+        {
+            throw new InvalidDataException("Use the private Abyssal content tool for playtest travel.");
+        }
         if (target.System.Id == DungeonPlaytestRules.SystemId)
         {
             throw new InvalidDataException("The dungeon playtest system requires its private admission command.");
@@ -138,6 +147,10 @@ internal sealed partial class PilotTranslocationStore(
                 throw new InvalidDataException("Translocate only your current active ship.");
             }
             var ship = pilot.ActiveShip;
+            if (ship.Position?.SystemId == AbyssalPlaytestRules.SystemId && abyssalPlaytest?.Occupied == true)
+            {
+                throw new InvalidDataException("Use a return beacon to leave the private Abyssal playtest.");
+            }
             if (ship.Position?.SystemId == DungeonPlaytestRules.SystemId)
             {
                 throw new InvalidDataException("Finish or reset your dungeon playtest before using translocation.");

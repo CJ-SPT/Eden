@@ -120,6 +120,57 @@ Validation covers the fractional rate under the committed policy, the native rep
 requests, another corporation's ID and unavailable structures. See the
 [route implementation validation](compatibility.md#fleet-facility-and-qa-state-reads).
 
+## Legacy ammunition assembly array
+
+`EDEN_LEGACY_STARBASES=1` enables the Ammunition Assembly Array, type **24658**, for a corporation with an online
+control tower. The owner can launch a packaged array, anchor it inside the shield and bring it online. Anchoring and
+unanchoring take five seconds each. Onlining takes three seconds and reserves **150 tf** and **50,000 MW** of tower
+capacity. The stock corporate hangar uses division **1**, flag **115**, and a **1,000,000 m³** capacity. Eden checks
+division access on binding and transfer. The accepted stock covers the Antimatter Charge S blueprint **1137**, its
+recipe inputs and its finished ammunition **222**.
+
+The native Configure Facility window sends `facilityManager.SetFacilityTaxes(facilityID, corporationID, rates)`.
+The owner corporation's Station Manager can submit `taxCorporation` as a fraction with Python `None` for the six other
+rates. The industry browser receives the array's scalar rate and whether it is online. Pilots who have primed the
+facility browser receive `OnFacilitiesUpdated` for changed array IDs in their corporation and region.
+
+One corporate manufacturing recipe uses the array's own division for its blueprint, inputs and output. Installation
+requires the existing Factory Manager and factory rental permissions and a corporation wallet division the installer
+can withdraw from. Eden recalculates the job time, materials and current tax within the installation transaction.
+A stale quote leaves the blueprint, materials and wallet untouched. A valid installation charges the selected wallet
+division and credits the facility tax to the owner corporation's master division in the same transaction.
+
+Fuel exhaustion suspends a running job at the first unpaid cycle. Completing the array's next online transition
+continues the remaining time without charging again. An owner can unanchor the array after the jobs have been
+delivered or cancelled and the hangar is empty. A recovered array keeps the facility identity for its completed
+jobs while leaving active discovery. When legacy starbases are disabled, the owner can still read completed job history.
+
+Build **3662168** `facilitySvc.pyj` calls `SetFacilityTaxes` at bytecode offset **6**. `facilityTaxWindow.pyj` sends the
+named rate dictionary and `menucheckers/celestialCheckers.pyj` exposes the menu to Station Managers on listed arrays
+and mobile laboratories. Mounted `sde/industryInstallationTypes[24658]` references `sde/industryAssemblyLines[25]`,
+which enables ammunition manufacturing at multipliers of **1.0**. The mounted blueprint supplies the recipe. EVE.js
+**261130.2** `starbaseAssemblyProfiles.json` (SHA-256 prefix `ffbd6297d275`) corroborates the installation profile.
+[Pinned facility prerequisites](ordinary-handler-blockers.md#legacy-pos-facility-taxes)
+
+### Automated validation
+
+`StarbaseTowerTests.NativeAssemblyTaxSettlesCorporateAmmunitionAndPausesAtFuelExpiry` passed in **10.59 seconds**
+after a **16.38-second** build. It exercises the native tax and inventory calls, owner and role checks, stale-quote
+rollback, wallet settlement, fuel expiry across the original job deadline, and recovery after restart. It also
+checks new-job and tax rejection on a disabled host, one-time output delivery, and completed history after scoop.
+
+The combined `StarbaseTowerTests`, `IndustryFacilityLookupTests`, `CorporationIndustryTests` and
+`BulkIndustryDeliveryTests` filter passed **34 tests** in **37.16 seconds** after an **8.82-second** build.
+CSharpier checked 25 changed files, and the repository line-width and diff whitespace checks passed.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
 ## Market Order History status and dates
 
 In build **3662168**, `eve/client/script/ui/shared/market/marketHistory.py` lines 226–256 read

@@ -56,7 +56,7 @@ internal sealed partial class StarbaseTowerStore
     public void SetOnline(long pilotId, long shipId, long towerId, bool online)
     {
         RequireEnabled();
-        if (OwnsBattery(towerId))
+        if (OwnsBattery(towerId) || OwnsAssembly(towerId))
         {
             AdvanceFuel();
         }
@@ -73,6 +73,12 @@ internal sealed partial class StarbaseTowerStore
         if (world.Set<SavedStarbaseBattery>().Find(towerId) is { } battery)
         {
             SetBatteryOnline(world, catalog, pilot, battery, online, now);
+            action.Commit();
+            return;
+        }
+        if (world.Set<SavedStarbaseAssembly>().Find(towerId) is { RetiredAt: null } array)
+        {
+            SetAssemblyOnline(world, catalog, pilot, array, online, now);
             action.Commit();
             return;
         }
@@ -98,7 +104,7 @@ internal sealed partial class StarbaseTowerStore
         }
         else if (!online && tower.State is StarbasePositionState.Online or StarbasePositionState.Onlining)
         {
-            TurnOffline(world, tower);
+            TurnOffline(world, tower, now);
         }
         ReconcileFuelAdvisories(world, catalog, tower, profile, now);
         action.Commit();
@@ -253,7 +259,11 @@ internal sealed partial class StarbaseTowerStore
             return;
         }
         using var authority = PrepareFuelAuthority(now);
-        using var action = new WorldActionScope(database, select: world => new(systems: FuelDue(world, now).Select(t => t.SystemId)));
+        using var action = new WorldActionScope(
+            database,
+            select: world =>
+                new(systems: FuelDue(world, now).Select(t => t.SystemId).Concat(DueAssemblies(world, now).Select(array => array.SystemId)))
+        );
         var world = action.World;
         using CatalogDbContext catalog = new(database.CatalogPath);
         foreach (var tower in FuelDue(world, now))
@@ -262,9 +272,16 @@ internal sealed partial class StarbaseTowerStore
             SettleFuel(world, catalog, tower, profile, now);
             ReconcileFuelAdvisories(world, catalog, tower, profile, now);
         }
-        long next = world.Filter<SavedStarbaseTower>(row => row.NextFuelAt != null).Min(row => row.NextFuelAt) ?? long.MaxValue;
+        foreach (var array in DueAssemblies(world, now).ToArray())
+        {
+            CompleteAssemblyTransition(world, array, now);
+        }
+        long nextTower = world.Filter<SavedStarbaseTower>(row => row.NextFuelAt != null).Min(row => row.NextFuelAt) ?? long.MaxValue;
+        long nextArray =
+            world.Filter<SavedStarbaseAssembly>(row => row.State != StarbasePositionState.Unanchored).Min(row => row.EndsAt)
+            ?? long.MaxValue;
         action.Commit();
-        Volatile.Write(ref _nextFuelDeadline, next);
+        Volatile.Write(ref _nextFuelDeadline, Math.Min(nextTower, nextArray));
     }
 
     private static SavedStarbaseTower[] FuelDue(WorldAction world, long now) =>
@@ -289,7 +306,7 @@ internal sealed partial class StarbaseTowerStore
             }
             if (payable < cycles)
             {
-                TurnOffline(world, tower);
+                TurnOffline(world, tower, checked(next + (paid + payable) * profile.PeriodTicks));
                 return true;
             }
             paid += payable;
@@ -322,7 +339,7 @@ internal sealed partial class StarbaseTowerStore
         }
     }
 
-    private static void TurnOffline(WorldAction world, SavedStarbaseTower tower)
+    private static void TurnOffline(WorldAction world, SavedStarbaseTower tower, long at)
     {
         tower.State = StarbasePositionState.Anchored;
         tower.StartedAt = tower.EndsAt = tower.NextFuelAt = null;
@@ -334,6 +351,15 @@ internal sealed partial class StarbaseTowerStore
         )
         {
             BatteryOffline(world, battery);
+        }
+        foreach (
+            var array in world
+                .Filter<SavedStarbaseAssembly>(row => row.TowerId == tower.Id)
+                .AsEnumerable()
+                .Where(row => row.State is StarbasePositionState.Online or StarbasePositionState.Onlining)
+        )
+        {
+            AssemblyOffline(world, array, at);
         }
     }
 

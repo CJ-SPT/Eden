@@ -23,6 +23,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Battery control, customs recovery and host diagnostics](#battery-control-customs-recovery-and-host-diagnostics)
 - [Warpath enrollment, silo storage and dungeon playtests](#warpath-enrollment-silo-storage-and-dungeon-playtests)
 - [QA graph execution and Abyssal spawn reports](#qa-graph-execution-and-abyssal-spawn-reports)
+- [Abyssal geometry authoring and assembly taxes](#abyssal-geometry-authoring-and-assembly-taxes)
 - [Legacy directory, sovereignty and account reads](#legacy-directory-sovereignty-and-account-reads)
 - [Fleet, facility and QA state reads](#fleet-facility-and-qa-state-reads)
 - [Routes backed by existing Eden operations](#routes-backed-by-existing-eden-operations)
@@ -1256,6 +1257,46 @@ Not performed; agent client testing is disabled.
 ### Optional maintainer checks
 
 Run graph 668 in the stock developer editor and export both CSVs from the Abyssal NPC Spawn Tool.
+
+## Abyssal geometry authoring and assembly taxes
+
+The stock QA tool can generate an original geometry preview in one reserved system and replay a plan that the host issued
+to the selected account. The legacy industry editor can change the tax charged by an owned Ammunition Assembly Array.
+
+| Service | Ordinary pairs added |
+| --- | --- |
+| `abyssal_content_manager` | `GenerateAbyssEncounterContent`, `GenerateContentFromExistingPlan` |
+| `facilityManager` | `SetFacilityTaxes` |
+
+Build 3662168 supplies **1,275 ordinary handler candidates** out of 1,364 exact pairs. There are 84 pairs without a
+candidate and five compatibility-only pairs. The 30 unresolved selectors remain separate. The 54.82-second scan matched
+all 1,929 original call sites, decoded 12,789 modules and 171,678 code objects without failures, and reproduced the
+runtime registry and unresolved selector list byte for byte. [QA Abyssal geometry authoring](abyssal.md#qa-abyssal-geometry-authoring)
+· [Legacy Ammunition Assembly Array](industry.md#legacy-ammunition-assembly-array)
+
+### Automated validation
+
+- The isolated allocator and migration filter passed three exact cases after a 22.23-second build and a 21.47-second run.
+  It checks AD001 under both host configurations and the upgrade from schema 316 to 318.
+- The native Abyssal tool and the ammunition array each passed their focused workflow test. Their topic records contain
+  the exact filters, affected cases and elapsed times.
+- The solution built in 19.06 seconds with zero warnings or errors. The final workflow filter passed all seven cases in
+  12.80 seconds. It includes `AbyssalPlaytestTests`, `AbyssalPlaytestAllocationTests`, the schema 316 upgrade case and
+  `NativeAssemblyTaxSettlesCorporateAmmunitionAndPausesAtFuelExpiry`.
+- The wider Abyssal, dungeon, starbase, industry, translocation, host, logoff and catalog filter passed 177 of 179 cases
+  in 170.51 seconds. Both variants of `RepeatedNativeTranslocationsKeepChatConnectedUntilActualPilotLogoff` timed out waiting
+  for the initial Local chat join. Both timed out at the same step on verified baseline `5c181309` in 39.02 seconds.
+- The route, catalog and formatting policy suites passed 21, nine and nine checks. The catalog runtime policy passed.
+  `Format.ps1 -Check` checked 4,221 files and the 140-character limit in 60.84 seconds.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+Create and replay a geometry preview through the stock QA tool. Configure a legacy ammunition array's facility tax and
+compare the quote and corporate journal for a completed Antimatter Charge S job.
 
 ## Legacy directory, sovereignty and account reads
 

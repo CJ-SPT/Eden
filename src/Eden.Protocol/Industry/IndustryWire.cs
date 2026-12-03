@@ -18,7 +18,7 @@ internal static class IndustryWire
             ["typeID"] = facility.TypeId,
             ["ownerID"] = facility.OwnerId,
             ["solarSystemID"] = facility.SystemId,
-            ["online"] = true,
+            ["online"] = facility.Online,
             ["tax"] = facility.ServiceAccess is null ? facility.Tax : null,
             ["sccTaxModifier"] = 1d,
             ["serviceAccess"] =

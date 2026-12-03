@@ -21,6 +21,7 @@ internal sealed partial class LiveReadModels
         "WorldStarbaseBattery",
         "WorldStarbaseBatteryContact",
         "WorldStarbaseSilo",
+        "WorldStarbaseAssembly",
         "WorldStarbaseForceField",
         "WorldAllianceMember",
         "WorldStructureService",
@@ -56,7 +57,7 @@ internal sealed partial class LiveReadModels
                 : change.Table == "WorldItemMembership" && !change.Resident ? true
                 : change.Table == "WorldStarbaseBatteryContact" ? key.System == change.System
                 : change.Table == "WorldStarbaseBattery" ? !change.Resident && !change.Projection
-                : change.Table == "WorldStarbaseSilo"
+                : change.Table is "WorldStarbaseSilo" or "WorldStarbaseAssembly"
                     ? change.Resident ? key.System == change.System
                         : !change.Projection
                 : change.Table

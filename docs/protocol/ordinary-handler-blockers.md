@@ -37,6 +37,15 @@ reward receipts have different authorities.
 and settings profile while retaining the boot region. A host presentation setting would need a supported Optic profile
 to reach this stock call. EVE.js **261130.2** `kiringMgrService.js` (SHA-256 prefix `d5f66189f7d0`) confirms the boolean reply.
 
+## Character creator validation toggle
+
+Both pinned `charcreation` and `charcreation_new` versions of `steps/characterCustomization.pyj` call
+`charUnboundMgr.ToggleValidation()` from `CharacterCustomization.ToggleValidation` at offset **12**. The button consumes
+the returned boolean as its label state. The local `character.pyj` clothing check still calls `HasRequiredClothing`.
+EVE.js **261130.2** `charService.js` (SHA-256 prefix `ea6eb3d53d7d`) changes a debug session flag with no reader in its save flow.
+The pinned calls provide no evidence of which server-side appearance checks the flag controls.
+[Eden's hosted appearance validation](characters.md#post-creation-character-appearance)
+
 ## Legacy POS facility taxes
 
 `eve/client/script/industry/facilitySvc.pyj`, `FacilityService.SetFacilityTaxes` offset **6**, sends the facility ID,
@@ -49,9 +58,8 @@ Mounted item type **24658**, Ammunition Assembly Array, has POS group **397** an
 **901**, **1022** and **1023**. Mounted `sde/industryInstallationTypes[24658]` selects `sde/industryAssemblyLines[25]`.
 That line supports manufacturing activity **1**, ammunition category **8**, and group **1136**, with multipliers of 1.0.
 EVE.js **261130.2** `starbaseAssemblyProfiles.json` (SHA-256 prefix `ffbd6297d275`) corroborates the profile.
-Eden's [facility tax reader](industry.md#facility-tax-reads) currently prices NPC and Upwell industry. Serving the
-stock POS editor requires independent corporate array storage, a listed and operational facility, and industry settlement
-that quotes and credits that facility's rate.
+The [hosted Ammunition Assembly Array](industry.md#legacy-ammunition-assembly-array) satisfies these prerequisites for
+type 24658 with its first corporation division and the Antimatter Charge S recipe. Other array and laboratory profiles remain open.
 
 ## Automated validation
 

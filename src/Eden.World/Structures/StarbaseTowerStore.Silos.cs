@@ -37,7 +37,7 @@ internal sealed partial class StarbaseTowerStore : IStarbaseSilos
             shipId,
             world =>
             {
-                var (_, tower) = AccessibleSilo(world, catalog, ActualSiloPilot(Active(world, catalog, pilotId, shipId)), siloId, Now);
+                var (_, tower) = AccessibleSilo(world, catalog, ActualAttachedPilot(Active(world, catalog, pilotId, shipId)), siloId, Now);
                 return SiloCapacity(catalog, tower);
             }
         );
@@ -51,7 +51,13 @@ internal sealed partial class StarbaseTowerStore : IStarbaseSilos
             shipId,
             world =>
             {
-                var (silo, tower) = AccessibleSilo(world, catalog, ActualSiloPilot(Active(world, catalog, pilotId, shipId)), siloId, Now);
+                var (silo, tower) = AccessibleSilo(
+                    world,
+                    catalog,
+                    ActualAttachedPilot(Active(world, catalog, pilotId, shipId)),
+                    siloId,
+                    Now
+                );
                 var profile = catalog.Definition(s_silo, StarbaseSiloRules.Type);
                 var row = new InventoryItem(
                     silo.Id,
@@ -90,7 +96,7 @@ internal sealed partial class StarbaseTowerStore : IStarbaseSilos
         using var action = new WorldActionScope(database, new(pilots: [pilotId], ships: [shipId]));
         var world = action.World;
         using CatalogDbContext catalog = new(database.CatalogPath);
-        var pilot = ActualSiloPilot(Active(world, catalog, pilotId, shipId));
+        var pilot = ActualAttachedPilot(Active(world, catalog, pilotId, shipId));
         long now = Now;
         var (silo, tower) = AccessibleSilo(world, catalog, pilot, siloId, now);
         RequireDeploymentShip(world, catalog, pilot, now);
@@ -158,7 +164,7 @@ internal sealed partial class StarbaseTowerStore : IStarbaseSilos
         long now
     )
     {
-        pilot = ActualSiloPilot(pilot);
+        pilot = ActualAttachedPilot(pilot);
         var profile = catalog.Definition(s_silo, StarbaseSiloRules.Type);
         var position = SpaceBoardingRules.LaunchPosition(pilot.Position, pilot.ShipRadius + profile.Radius, heading);
         var tower =
@@ -193,7 +199,7 @@ internal sealed partial class StarbaseTowerStore : IStarbaseSilos
         long now
     )
     {
-        pilot = ActualSiloPilot(pilot);
+        pilot = ActualAttachedPilot(pilot);
         var profile = catalog.Definition(s_silo, StarbaseSiloRules.Type);
         var tower = SiloTower(world, pilot, silo);
         var permissions = AccessPolicy(world, tower.Id);
@@ -237,6 +243,7 @@ internal sealed partial class StarbaseTowerStore : IStarbaseSilos
             if (
                 OverlapsSilo(world, catalog, silo.SystemId, silo.Id, position, profile.Radius, now)
                 || OverlapsBattery(world, catalog, silo.SystemId, silo.Id, position, profile.Radius, now)
+                || OverlapsAssembly(world, catalog, silo.SystemId, silo.Id, position, profile.Radius, now)
             )
             {
                 throw new InvalidDataException("Choose a position clear of other attached starbase structures.");
@@ -253,7 +260,7 @@ internal sealed partial class StarbaseTowerStore : IStarbaseSilos
 
     private InventoryChange ScoopSilo(WorldAction world, CatalogDbContext catalog, ActivePilot pilot, SavedStarbaseSilo silo, long now)
     {
-        pilot = ActualSiloPilot(pilot);
+        pilot = ActualAttachedPilot(pilot);
         var tower = SiloTower(world, pilot, silo);
         RequireSiloApproach(pilot, silo, catalog.Definition(s_silo, StarbaseSiloRules.Type), StarbaseTowerRules.ScoopRange);
         if (pilot.Pilot.CorporationId != tower.CorporationId)
@@ -320,11 +327,11 @@ internal sealed partial class StarbaseTowerStore : IStarbaseSilos
         }
     }
 
-    private ActivePilot ActualSiloPilot(ActivePilot pilot)
+    private ActivePilot ActualAttachedPilot(ActivePilot pilot)
     {
         if (Presence?.FindOnline(pilot.System, pilot.Pilot.ActiveShipId) is not { } ship)
         {
-            throw new InvalidDataException("Use your active ship in space to access a starbase silo.");
+            throw new InvalidDataException("Use your active ship in space to access the attached starbase structure.");
         }
         return pilot with { Position = ship.Position };
     }

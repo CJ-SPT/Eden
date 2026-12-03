@@ -248,7 +248,8 @@ internal sealed class PilotCallRouter(
     IEnumerable<IPilotCallHandler> accountHandlers,
     IEnumerable<ISelectedPilotCallHandler> selectedHandlers,
     IAlliances? alliances = null,
-    ICorporationStorage? officeStorage = null
+    ICorporationStorage? officeStorage = null,
+    IAbyssalPlaytest? abyssalPlaytest = null
 )
 {
     // Build 3662168 eveMoniker.GetLocationBindParams uses inventory group IDs for its moniker tuple.
@@ -286,6 +287,19 @@ internal sealed class PilotCallRouter(
     )
     {
         keywords = ServiceKeywords(keywords);
+        if (
+            context.Selected
+            && context.Pilot.SystemId == AbyssalPlaytestRules.SystemId
+            && abyssalPlaytest?.Occupied == true
+            && (service, method) is not ("userSvc", "UserLogOffCharacter")
+            && (
+                !abyssalPlaytest.Owns(AbyssalPlaytestHandler.Pilot(context))
+                || !AbyssalPlaytestHandler.AllowsCall(service, method, arguments as object?[] ?? [])
+            )
+        )
+        {
+            return new PilotCallResult.Failure("Use the Abyssal content tool or a return beacon to continue.");
+        }
         if (
             context.Selected
             && context.Pilot.SystemId == DungeonPlaytestRules.SystemId

@@ -156,6 +156,7 @@ internal sealed partial class StarbaseTowerStore
         if (
             OverlapsBattery(world, catalog, battery.SystemId, battery.Id, point, profile.Radius, now)
             || OverlapsSilo(world, catalog, battery.SystemId, battery.Id, point, profile.Radius, now)
+            || OverlapsAssembly(world, catalog, battery.SystemId, battery.Id, point, profile.Radius, now)
         )
         {
             throw new InvalidDataException("Choose a position clear of other attached starbase structures.");
@@ -214,20 +215,7 @@ internal sealed partial class StarbaseTowerStore
         {
             return;
         }
-        var reserved = world
-            .Filter<SavedStarbaseBattery>(row => row.TowerId == tower.Id)
-            .AsEnumerable()
-            .Where(row => row.State is StarbasePositionState.Online or StarbasePositionState.Onlining)
-            .Select(row => catalog.Definition(s_battery, row.TypeId))
-            .ToArray();
-        var output = PilotFittingStore.ReadAttributes(catalog, tower.TypeId);
-        if (
-            reserved.Sum(row => row.Cpu) + profile.Cpu > output.GetValueOrDefault(DogmaAttributeId.CpuOutput)
-            || reserved.Sum(row => row.Power) + profile.Power > output.GetValueOrDefault(DogmaAttributeId.PowerOutput)
-        )
-        {
-            throw new InvalidDataException("The control tower has insufficient CPU or power grid to online this battery.");
-        }
+        EnsureAttachmentPower(world, catalog, tower, profile.Cpu, profile.Power);
         PilotSkillReader.CheckRequirements(world, catalog, pilot.Pilot.Id, battery.TypeId);
         battery.State = StarbasePositionState.Onlining;
         battery.StartedAt = now;

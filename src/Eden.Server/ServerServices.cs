@@ -65,7 +65,8 @@ internal static class ServerServices
         Eden.Gameplay.Characters.CharacterQaCohortOptions? characterQaCohorts = null,
         AnalysisBeaconOptions? analysisBeacons = null,
         Eden.Gameplay.Exploration.DungeonPlaytestOptions? dungeonPlaytest = null,
-        Eden.Gameplay.NodeGraphs.QaNodeGraphOptions? qaNodeGraph = null
+        Eden.Gameplay.NodeGraphs.QaNodeGraphOptions? qaNodeGraph = null,
+        Eden.Gameplay.Exploration.AbyssalPlaytestOptions? abyssalPlaytest = null
     )
     {
         if (loadConfiguration)
@@ -100,6 +101,12 @@ internal static class ServerServices
             dungeonPlaytest
                 ?? new Eden.Gameplay.Exploration.DungeonPlaytestOptions(
                     Environment.GetEnvironmentVariable("EDEN_QA_DUNGEON_PLAYTEST") == "1"
+                )
+        );
+        services.AddSingleton(
+            abyssalPlaytest
+                ?? new Eden.Gameplay.Exploration.AbyssalPlaytestOptions(
+                    Environment.GetEnvironmentVariable("EDEN_QA_ABYSSAL_PLAYTEST") == "1"
                 )
         );
         services.AddSingleton(

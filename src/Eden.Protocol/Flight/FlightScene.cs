@@ -877,14 +877,15 @@ internal sealed class FlightScene(
         }
     }
 
-    internal void RefreshAbyssal(FlightSceneContext context, IReadOnlyList<StaticSpaceObject> contacts)
+    internal void RefreshAbyssal(FlightSceneContext context, IReadOnlyList<StaticSpaceObject> contacts, bool playtest = false)
     {
-        var previous = Objects.Where(o => o.Abyssal is not null).ToArray();
+        bool IsManaged(StaticSpaceObject body) => playtest ? AbyssalPlaytestRules.IsMarker(body.Id) : body.Abyssal is not null;
+        var previous = Objects.Where(IsManaged).ToArray();
         if (previous.SequenceEqual(contacts))
         {
             return;
         }
-        Objects = Objects.Where(o => o.Abyssal is null).Concat(contacts).ToArray();
+        Objects = Objects.Where(body => !IsManaged(body)).Concat(contacts).ToArray();
         if (!context.InBallpark)
         {
             return;

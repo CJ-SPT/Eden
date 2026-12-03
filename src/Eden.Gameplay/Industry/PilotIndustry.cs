@@ -56,6 +56,7 @@ public sealed record IndustryFacility(
     IReadOnlyList<int>? ReactionProducts = null
 )
 {
+    public bool Online { get; init; } = true;
     public IReadOnlyDictionary<IndustryActivity, double>? ActivityCostIndices { get; init; }
     public IReadOnlyDictionary<StructureService, double>? ServiceAccess { get; init; }
     public IReadOnlyList<IndustryFacilityModifier> Modifiers { get; init; } = [];

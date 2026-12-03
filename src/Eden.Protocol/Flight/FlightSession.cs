@@ -530,6 +530,9 @@ internal sealed partial class FlightSession(
 
     internal void RefreshAbyssal(IReadOnlyList<StaticSpaceObject> contacts) => Scene.RefreshAbyssal(SceneContext, contacts);
 
+    internal void RefreshAbyssalPlaytest(IReadOnlyList<StaticSpaceObject> contacts) =>
+        Scene.RefreshAbyssal(SceneContext, contacts, playtest: true);
+
     private void RefreshVisibleAsteroids() => Scene.RefreshVisibleAsteroids(SceneContext);
 
     private ShipMotion Motion() =>

@@ -25,6 +25,40 @@ namespace Eden.Protocol.Tests.Persistence;
 public sealed class WorldMigrationTests
 {
     [Fact]
+    public void Version316UpgradeRestoresTheResidentPlaytestAndAssemblyTables()
+    {
+        TestClock clock = new();
+        using TestWorld fixture = new(clock: clock, freshInitialization: true);
+        var original = fixture.Store.FindPilot(1_000_001)!;
+        using (WorldDbContext saved = new(fixture.Path))
+        {
+            saved.Database.ExecuteSqlRaw(
+                """
+                DROP TABLE WorldAbyssalPlaytest;
+                DROP TABLE WorldStarbaseAssembly;
+                PRAGMA user_version=316;
+                """
+            );
+        }
+        WorldDatabase database = new(fixture.Path);
+        WorldInitialization.Initialize(database);
+        WorldInitialization.Initialize(database);
+        using (WorldDbContext saved = new(fixture.Path))
+        {
+            Assert.Equal(WorldMigration.CurrentVersion, saved.Database.SqlQueryRaw<int>("PRAGMA user_version").AsEnumerable().Single());
+        }
+        using var reopened = ServerServices.Build(database, clock, liveWorld: true);
+        var economy = reopened.GetRequiredService<LiveWorld>().Economy;
+        Assert.True(economy.Inspect(world => !world.Set<SavedAbyssalPlaytest>().Any()));
+        Assert.True(economy.Inspect(world => !world.Set<SavedStarbaseAssembly>().Any()));
+        var pilot = Assert.Single(
+            reopened.GetRequiredService<IPilotLookup>().ListPilots(1_000_001),
+            row => row.PilotId == original.PilotId
+        );
+        Assert.Equal((original.PilotId, original.ShipId, original.SystemId), (pilot.PilotId, pilot.ShipId, pilot.SystemId));
+    }
+
+    [Fact]
     public void Version269UpgradePreservesExistingSleeperProgress()
     {
         TestClock clock = new();

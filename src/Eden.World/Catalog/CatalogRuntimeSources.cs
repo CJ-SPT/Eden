@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Text.Json;
 using Eden.Gameplay.NodeGraphs;
+using Eden.Gameplay.Structures;
 using Microsoft.EntityFrameworkCore;
 
 namespace Eden.World.Catalog;
@@ -117,6 +118,8 @@ internal sealed class CatalogRuntimeSources
     // The QA editor executes only its pinned test graph and needs three records, regardless of catalog size.
     private static readonly string[] QaNodeGraphNames = ["client/nodegraphs", "client/nodetypes", "client/atoms"];
 
+    private static readonly string[] StarbaseAssemblyNames = ["sde/industryInstallationTypes", "sde/industryAssemblyLines"];
+
     private readonly FrozenDictionary<string, FrozenDictionary<string, Payload>> _datasets;
 
     private CatalogRuntimeSources(FrozenDictionary<string, FrozenDictionary<string, Payload>> datasets) => _datasets = datasets;
@@ -127,12 +130,15 @@ internal sealed class CatalogRuntimeSources
         var datasets = fullSources
             .Concat(AgentDungeonLocalizationNames)
             .Concat(QaNodeGraphNames)
+            .Concat(StarbaseAssemblyNames)
             .ToDictionary(name => name, _ => new Dictionary<string, Payload>(StringComparer.Ordinal), StringComparer.Ordinal);
         string names = JsonSerializer.Serialize(fullSources);
         string agentDungeonNames = JsonSerializer.Serialize(AgentDungeonLocalizationNames);
         string graph = QaNodeGraphRules.GraphId.ToString(CultureInfo.InvariantCulture);
         string delay = QaNodeGraphRules.DelayType.ToString(CultureInfo.InvariantCulture);
         string random = QaNodeGraphRules.RandomIntegerAtomId.ToString(CultureInfo.InvariantCulture);
+        string array = StarbaseAssemblyRules.AmmunitionArray.ToString(CultureInfo.InvariantCulture);
+        string line = StarbaseAssemblyRules.AssemblyLine.ToString(CultureInfo.InvariantCulture);
         var records = catalog.Database.SqlQuery<SourcePayload>(
             $"""
             SELECT Dataset, Key, CAST(Data AS BLOB) AS Data FROM SourceRecord
@@ -151,6 +157,8 @@ internal sealed class CatalogRuntimeSources
             WHERE (Dataset = {QaNodeGraphNames[0]} AND Key = {graph})
                OR (Dataset = {QaNodeGraphNames[1]} AND Key = {delay})
                OR (Dataset = {QaNodeGraphNames[2]} AND Key = {random})
+               OR (Dataset = {StarbaseAssemblyNames[0]} AND Key = {array})
+               OR (Dataset = {StarbaseAssemblyNames[1]} AND Key = {line})
             """
         );
         PayloadPages pages = new();

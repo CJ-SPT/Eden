@@ -35,7 +35,8 @@ internal sealed class PilotSessionTick(
     TravelFilamentHandler? filaments = null,
     Eden.Protocol.Exploration.ProvingGroundsHandler? proving = null,
     Eden.Protocol.Exploration.VoidSpaceHandler? voidSpace = null,
-    Eden.Protocol.Exploration.DungeonEditorHandler? dungeonEditor = null
+    Eden.Protocol.Exploration.DungeonEditorHandler? dungeonEditor = null,
+    Eden.Protocol.Exploration.AbyssalPlaytestHandler? abyssalPlaytest = null
 )
 {
     public async Task AdvanceAsync(
@@ -73,7 +74,10 @@ internal sealed class PilotSessionTick(
         var previousControl = context.ControlledStructureId;
         var beforeConduit = flight.Pilot;
         bool arrived =
-            updates.AdoptConduit(context) || voidSpace?.AdoptReturn(context) == true || dungeonEditor?.AdvancePlaytest(context) == true;
+            updates.AdoptConduit(context)
+            || voidSpace?.AdoptReturn(context) == true
+            || dungeonEditor?.AdvancePlaytest(context) == true
+            || abyssalPlaytest?.Advance(context) == true;
         using var arrivalContext = arrived ? context.Flight.UseSystem() : null;
         if (arrived)
         {

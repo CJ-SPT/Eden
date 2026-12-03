@@ -23,7 +23,8 @@ internal sealed class SystemObjects(
     Eden.Gameplay.Exploration.IProvingGrounds? proving = null,
     Eden.Gameplay.Combat.IEncounterSurveillance? ess = null,
     Eden.Gameplay.Exploration.IVoidSpace? voidSpace = null,
-    Eden.Gameplay.Exploration.IDungeonPlaytest? dungeonPlaytest = null
+    Eden.Gameplay.Exploration.IDungeonPlaytest? dungeonPlaytest = null,
+    Eden.Gameplay.Exploration.IAbyssalPlaytest? abyssalPlaytest = null
 ) : ISystemObjects
 {
     private const long ObjectEstimatedBytes = 192;
@@ -48,6 +49,10 @@ internal sealed class SystemObjects(
 
     public IReadOnlyList<StaticSpaceObject> Load(int systemId)
     {
+        if (systemId == Eden.Gameplay.Exploration.AbyssalPlaytestRules.SystemId && abyssalPlaytest?.Occupied == true)
+        {
+            return abyssalPlaytest.Objects();
+        }
         if (systemId == Eden.Gameplay.Exploration.DungeonPlaytestRules.SystemId && dungeonPlaytest is not null)
         {
             return dungeonPlaytest.Objects();

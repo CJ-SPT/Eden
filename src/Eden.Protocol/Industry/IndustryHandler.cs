@@ -3,12 +3,14 @@ using Eden.Gameplay.Economy;
 using Eden.Gameplay.Industry;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Market;
+using Eden.Gameplay.Structures;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Corporations;
 using Eden.Protocol.Docking;
 using Eden.Protocol.Market;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
+using Eden.Protocol.Structures;
 
 namespace Eden.Protocol.Industry;
 
@@ -16,14 +18,25 @@ namespace Eden.Protocol.Industry;
 internal sealed class IndustryHandler(
     IPilotIndustry industry,
     CargoContainerHandler? containers = null,
-    CorporationWalletHandler? corporationWallet = null
+    CorporationWalletHandler? corporationWallet = null,
+    IStarbaseAssemblies? assemblies = null
 ) : ISelectedPilotCallHandler
 {
     private const int BlueprintResultLimit = 10_000;
+    private static readonly string[] s_unusedAssemblyRates =
+    [
+        "taxAlliance",
+        "taxStandingsHorrible",
+        "taxStandingsBad",
+        "taxStandingsNeutral",
+        "taxStandingsGood",
+        "taxStandingsHigh",
+    ];
     private long _nextMonitor;
     private long _monitor;
     private long? _station;
     private long? _facilityRevision;
+    private IReadOnlyDictionary<long, StarbaseAssemblyStatus> _observedAssemblies = new Dictionary<long, StarbaseAssemblyStatus>();
     private (long OwnerId, long Revision)? _corporationJobs;
     private IndustryStorage? _input;
     private IndustryActivity? _activity;
@@ -34,6 +47,7 @@ internal sealed class IndustryHandler(
     {
         _station = null;
         _facilityRevision = null;
+        _observedAssemblies = new Dictionary<long, StarbaseAssemblyStatus>();
         _corporationJobs = null;
         _input = null;
         _activity = null;
@@ -58,6 +72,20 @@ internal sealed class IndustryHandler(
         {
             _facilityRevision = revision;
             context.Notifications.Add(new IndustrySystemActivityUpdated());
+            if (assemblies is not null)
+            {
+                var currentAssemblies = assemblies.AssemblyFacilities(context.Pilot.PilotId, context.Pilot.SystemId);
+                foreach (long id in _observedAssemblies.Keys.Union(currentAssemblies.Keys))
+                {
+                    bool known = _observedAssemblies.TryGetValue(id, out var previousAssembly);
+                    bool found = currentAssemblies.TryGetValue(id, out var assembly);
+                    if (known != found || previousAssembly != assembly)
+                    {
+                        context.Notifications.Add(new StructureIndustryFacilityChanged(id));
+                    }
+                }
+                _observedAssemblies = currentAssemblies;
+            }
         }
         if (_corporationJobs is { } corporation)
         {
@@ -188,8 +216,12 @@ internal sealed class IndustryHandler(
     {
         var values = Values(request);
         var activity = (IndustryActivity)Integer(values, "activityID");
-        var input = CheckLocation(context, values, "inputLocation", activity);
         long station = Number(values, "facilityID");
+        if (assemblies?.OwnsAssembly(station) == true)
+        {
+            StarbaseTowerHandler.Ready(context);
+        }
+        var input = CheckLocation(context, values, "inputLocation", activity);
         var output = CheckLocation(context, values, "outputLocation", activity);
         var blueprint = industry.Blueprint(context.Pilot.PilotId, Number(values, "blueprintID"));
         // AttachSessionToJob sends the pilot's corporation for both personal and corporation jobs.
@@ -363,6 +395,10 @@ internal sealed class IndustryHandler(
             long pilotId = context.Pilot.PilotId;
             if (service == "facilityManager" && method is "GetFacilities" or "GetFacilitiesByID" or "GetFacility")
             {
+                if (_facilityRevision is null && assemblies is not null)
+                {
+                    _observedAssemblies = assemblies.AssemblyFacilities(pilotId, context.Pilot.SystemId);
+                }
                 _facilityRevision ??= industry.FacilityRevision();
             }
             if (standing)
@@ -405,6 +441,8 @@ internal sealed class IndustryHandler(
                         industry.FacilitiesById(pilotId, [facilityId]).SingleOrDefault()
                         ?? throw new InvalidDataException("This industry facility is unavailable.");
                     return new IndustryFacilityTaxReply(priced.Tax);
+                case ("facilityManager", "SetFacilityTaxes"):
+                    return SetAssemblyTax(context, args, keywords);
                 case ("facilityManager", "GetFacilitiesByID"):
                     var selectedFacilities = industry.FacilitiesById(pilotId, FacilityIds(args, keywords));
                     var selectedCategories = industry.ScienceProductCategories();
@@ -480,5 +518,35 @@ internal sealed class IndustryHandler(
         {
             return new PilotCallResult.Failure("The industry job exceeds the supported quantity or time limit.");
         }
+    }
+
+    private PilotCallResult SetAssemblyTax(PilotCallContext context, object?[] args, Dictionary<string, object?>? keywords)
+    {
+        if (
+            assemblies is null
+            || args is not [long id, long corporation, Dictionary<string, object?> rates]
+            || id <= 0
+            || corporation != context.Pilot.CorpId
+            || keywords is { Count: > 0 }
+            || rates.Count != s_unusedAssemblyRates.Length + 1
+            || s_unusedAssemblyRates.Any(key => !rates.TryGetValue(key, out var value) || value is not null)
+        )
+        {
+            throw new InvalidDataException("Supply the corporation tax for an owned ammunition assembly array.");
+        }
+        double rate = rates.GetValueOrDefault("taxCorporation") switch
+        {
+            double fraction => fraction,
+            long whole => whole,
+            _ => double.NaN,
+        };
+        double scaled = rate * StarbaseAssemblyRules.TaxScale;
+        if (!double.IsFinite(scaled) || scaled < 0 || scaled > StarbaseAssemblyRules.MaximumTax)
+        {
+            throw new InvalidDataException("Choose a valid corporation tax rate.");
+        }
+        StarbaseTowerHandler.Ready(context);
+        assemblies.SetAssemblyTax(context.Pilot.PilotId, context.Pilot.ShipId, id, context.Pilot.CorpId, checked((int)Math.Round(scaled)));
+        return PilotCallResult.None;
     }
 }

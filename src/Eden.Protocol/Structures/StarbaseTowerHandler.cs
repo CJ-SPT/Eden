@@ -1,4 +1,5 @@
 using System.Globalization;
+using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Structures;
@@ -17,7 +18,8 @@ internal sealed class StarbaseTowerHandler(
     StarbaseFuelBayMonitor fuelMonitor,
     IStarbaseShields shields,
     IStarbaseSentries sentries,
-    IStarbaseSilos silos
+    IStarbaseSilos silos,
+    IStarbaseAssemblies assemblies
 ) : ISelectedPilotCallHandler
 {
     // Build 3662168 dogma/const.pyj. The menu invokes this two-argument effect for POS unanchoring.
@@ -25,6 +27,7 @@ internal sealed class StarbaseTowerHandler(
     internal const long OnlineEffect = 901;
     private const string FuelInventoryPrefix = "@starbase-fuel:";
     private const string SiloInventoryPrefix = "@starbase-silo:";
+    private const string AssemblyInventoryPrefix = "@starbase-assembly:";
 
     public PilotCallResult Call(
         PilotCallContext context,
@@ -45,6 +48,23 @@ internal sealed class StarbaseTowerHandler(
         if (service == "invbroker" && method == "GetInventoryFromId" && args is [long silo, ..] && silo > 0 && silos.OwnsSilo(silo))
         {
             return SiloInventory(context, silo, "Bind", args, keywords);
+        }
+        if (
+            service == "invbroker"
+            && method == "GetInventoryFromId"
+            && args is [long array, ..]
+            && array > 0
+            && assemblies.OwnsAssembly(array)
+        )
+        {
+            return AssemblyInventory(context, array, "Bind", args, keywords);
+        }
+        if (
+            service.StartsWith(AssemblyInventoryPrefix, StringComparison.Ordinal)
+            && long.TryParse(service.AsSpan(AssemblyInventoryPrefix.Length), out long boundArray)
+        )
+        {
+            return AssemblyInventory(context, boundArray, method, args, keywords);
         }
         if (
             service.StartsWith(SiloInventoryPrefix, StringComparison.Ordinal)
@@ -230,8 +250,9 @@ internal sealed class StarbaseTowerHandler(
         {
             Ready(context);
             var pilot = context.Pilot;
-            var changes = silos.OwnsSilo(container)
-                ? silos.MoveSilo(pilot.PilotId, pilot.ShipId, container, destination, request)
+            var changes =
+                assemblies.OwnsAssembly(container) ? assemblies.MoveAssembly(pilot.PilotId, pilot.ShipId, container, destination, request)
+                : silos.OwnsSilo(container) ? silos.MoveSilo(pilot.PilotId, pilot.ShipId, container, destination, request)
                 : towers.MoveFuel(pilot.PilotId, pilot.ShipId, container, destination, request);
             foreach (var change in changes)
             {
@@ -359,6 +380,61 @@ internal sealed class StarbaseTowerHandler(
                 "List" => new BlueList<InventoryRow>(bay.Contents.Select(InventoryRow.From).ToArray()),
                 "GetCapacity" => new CargoContainerCapacity(bay.Capacity, bay.Contents.Sum(item => item.Volume * item.Quantity)),
                 _ => new PilotCallResult.Failure("Invalid silo inventory request."),
+            };
+        }
+        catch (InvalidDataException error)
+        {
+            return new PilotCallResult.Failure(error.Message);
+        }
+    }
+
+    private PilotCallResult AssemblyInventory(
+        PilotCallContext context,
+        long id,
+        string method,
+        object?[] args,
+        Dictionary<string, object?>? keywords
+    )
+    {
+        const int flag = CorporationStorageRules.FirstFlag;
+        try
+        {
+            if (method is "Add" or "MultiAdd")
+            {
+                return InventoryHandler.ReadMoveRequest(method, args, keywords, flag) is { } request
+                    ? MoveStock(context, id, id, request)
+                    : new PilotCallResult.Failure("Choose corporate production stock from your active ship's cargo.");
+            }
+            if (method is not ("Bind" or "List" or "GetSelfInvItem" or "GetCapacity"))
+            {
+                return PilotCallResult.Unsupported;
+            }
+            Ready(context);
+            var pilot = context.Pilot;
+            var bay = assemblies.AssemblyBay(pilot.PilotId, pilot.ShipId, id);
+            if (method == "Bind")
+            {
+                return args is [long] or [long, bool or 0L or 1L] && keywords is not { Count: > 0 }
+                    ? context.Reference(AssemblyInventoryPrefix + id.ToString(CultureInfo.InvariantCulture), PilotBindingLifetime.Location)
+                    : new PilotCallResult.Failure("Choose a deployed assembly array.");
+            }
+            if (method == "GetSelfInvItem" && args is [] && keywords is not { Count: > 0 })
+            {
+                return InventoryRow.From(bay.Facility);
+            }
+            if (
+                args.Length > 1
+                || keywords?.Keys.Any(key => key != "flag") == true
+                || (args.Length == 1 ? args[0] : keywords?.GetValueOrDefault("flag")) is not (null or (long)flag)
+            )
+            {
+                return new PilotCallResult.Failure("Choose the first corporation hangar division.");
+            }
+            return method switch
+            {
+                "List" => new BlueList<InventoryRow>(bay.Contents.Select(InventoryRow.From).ToArray()),
+                "GetCapacity" => new CargoContainerCapacity(bay.Capacity, bay.Contents.Sum(item => item.Volume * item.Quantity)),
+                _ => new PilotCallResult.Failure("Invalid assembly inventory request."),
             };
         }
         catch (InvalidDataException error)

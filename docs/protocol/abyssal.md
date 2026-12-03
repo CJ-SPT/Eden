@@ -1,5 +1,55 @@
 # Abyssal Deadspace
 
+## QA Abyssal geometry authoring
+
+With `EDEN_QA_ABYSSAL_PLAYTEST=1`, a pilot with the QA account role can open the stock Abyssal Content Tool and select
+**Go to Abyssal Space**. The button issues `/tr me 32000001`. Eden reserves that empty catalog system, AD001, for one private
+geometry preview while the option is enabled. A rewarded run already using AD001 can finish normally. Admission saves the current
+pilot, hull, session and exact origin. It requires an undocked, travel-eligible ship in known space.
+
+Once inside, select **Tier 0**, keep the other selectors at their defaults, and choose **Create Encounter**. Eden builds an original
+room with a visible entry beacon, crystal landmarks and a return beacon. The native reply contains a text `content_id`, the
+serialized `plan` and an integer `entry_item_ids_by_location_id` map. The stock **Go to room** button moves the active hull to that
+generation's actual entry beacon. The room exercises spatial layout and arrival. It has no combat, loot or progression rewards.
+
+**Load from grid** returns the current preview. **Save to file** exports its plan and **Create content** recreates the same geometry
+with a new entry marker. The host retains the eight most recent issued plans across checkpoints. A plan must match an issued plan
+from the same account exactly. Changes to the plan or a marker from a replaced generation fail before changing the preview or moving
+the ship. Approach either QA return beacon to leave. A ten-minute deadline, character logoff, connection loss or host recovery also
+restores the original ship position. The option defaults to disabled.
+
+In pinned build **3662168**, `abyssal_content_tool.pyj` sends the one-argument `GenerateContentFromExistingPlan` at bytecode offset
+**51** and the six-argument `GenerateAbyssEncounterContent` at **167**. The room button sends `/tr me` with the returned entry item
+ID at offset **22** in `get_tr_func.tr_me`. The original archive SHA-256 is
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. `abyssal_content_constants.pyj` supplies tier **0** and
+Python `None` for the five defaults. `svc_slash.pyj` first discovers commands with `/` and forwards the numeric `/tr` arguments.
+The mounted Beacon **10124** and Small Crystal Environment 3 **47938** supply the appearance of the scene objects. Eden authors
+their coordinates. EVE.js **261130.2** limits its client-callable content manager to the spawn report.
+[EVE University Abyssal Deadspace](https://wiki.eveuniversity.org/Abyssal_Deadspace)
+
+### Automated validation
+
+The exact `AbyssalPlaytestTests.NativeAbyssalToolMovesToGeneratedRoomAndReplaysOnlyOwnedPlans` case passed after a **13.32-second**
+build and **11.10-second** test run. The native fixture covers slash discovery, binding and reply encoding, marker publication and
+movement, marker replacement, account-scoped replay after reopening the world, return beacons, logoff and disconnect. It checks
+cargo and wallet balances and verifies zero rewarded runs, participants, wrecks and jump task awards.
+The report is `artifacts/abyssal-native-playtest/results/7a9680975a144f56a088ebfeba2ba4ef/tests.trx`.
+
+The combined **21-case** filter passed after a **13.46-second** build and **30.32-second** test run. It selected
+`AbyssalPlaytestTests`, `AbyssalPlaytestAllocationTests`, `AbyssalContentInspectionTests`, `AbyssalSpawnReportTests`,
+`DungeonPlaytestTests`, `AbyssalTests`, `CharacterLogoffTests` and `PilotCallRouterTests`. It includes exact expiry,
+cold recovery and selection reconciliation, and the existing paid run already occupying AD001. The report is
+`artifacts/abyssal-native-playtest/results/0f867d5570314938adb376492fdc2cb0/tests.trx`. Changed-file CSharpier and nine catalog
+setup checks passed. The full .NET suite was outside the selected filters.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+Open the QA tool, enter AD001, create a preview, visit its room, save and reload the plan, then approach the return beacon.
+
 ## QA Abyssal content inspection
 
 The stock Abyssal Content Tool binds `abyssal_content_manager` to the caller's current `session.solarsystemid2`.
@@ -18,9 +68,9 @@ and uses the saved generation so the legacy content version retains its original
 Static build **3662168** evidence comes from the original archive, SHA-256
 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
 `AbyssalContentToolWindow.load_plan_from_grid` constructs the moniker at offset 12 and makes the read at 21.
-`insider.QAMenu` exposes the tool under `ROLE_QA`. The two generation routes require a content authoring runtime
-and a compatible original plan grammar. The separate [QA NPC spawn report](#qa-npc-spawn-report) samples
-Eden's hosted formations.
+`insider.QAMenu` exposes the tool under `ROLE_QA`. The generation calls are available through the separate
+[QA geometry preview](#qa-abyssal-geometry-authoring) for plans issued by that preview. The
+[QA NPC spawn report](#qa-npc-spawn-report) samples Eden's hosted formations.
 
 | Evidence file | SHA-256 |
 | --- | --- |

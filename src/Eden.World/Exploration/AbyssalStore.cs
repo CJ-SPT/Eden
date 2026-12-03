@@ -33,7 +33,8 @@ internal sealed partial class AbyssalStore(
     INpcCombat npcCombat,
     INpcSimulation simulation,
     ICooperativeFleets fleets,
-    IPilotCombatPresence? presence = null
+    IPilotCombatPresence? presence = null,
+    AbyssalPlaytestOptions? playtest = null
 ) : IAbyssalDeadspace, IAbyssalContentInspection, IAbyssalSpawnReports
 {
     private const int DroneFaction = AbyssalEncounters.RogueDrones;
@@ -84,8 +85,14 @@ internal sealed partial class AbyssalStore(
         using CatalogDbContext catalog = new(database.CatalogPath);
         using var selection = Live.EnterPersistence("Abyssal admission", TransactionParticipants.None);
         var used = Live.Economy.Inspect(world =>
-            world.Filter<SavedAbyssalRun>(r => r.Status < (int)AbyssalStatus.Completed).Select(r => r.SystemId).ToHashSet()
-        );
+        {
+            var occupied = world.Filter<SavedAbyssalRun>(r => r.Status < (int)AbyssalStatus.Completed).Select(r => r.SystemId).ToHashSet();
+            if (playtest?.Enabled == true || AbyssalPlaytestStore.HasLease(world))
+            {
+                occupied.Add(AbyssalPlaytestRules.SystemId);
+            }
+            return occupied;
+        });
         int system = catalog
             .Definitions.Systems.Keys.Where(id => AbyssalRules.IsSystem(id) && !ProvingRules.IsArenaSystem(id))
             .Order()

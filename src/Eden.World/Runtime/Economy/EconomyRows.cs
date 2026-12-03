@@ -1000,6 +1000,7 @@ internal sealed partial class ResidentEconomy
         RegisterAbyssalParticipant();
         RegisterVoidSpace();
         RegisterDungeonPlaytest();
+        RegisterAbyssalPlaytest();
         RegisterProvingMatches();
         RegisterCorporationRecruitment();
         RegisterStructureReinforcementDefaults();
@@ -1084,6 +1085,7 @@ internal sealed partial class ResidentEconomy
         RegisterStarbaseTowers();
         RegisterStarbaseBatteries();
         RegisterStarbaseSilos();
+        RegisterStarbaseAssemblies();
         RegisterStarbaseForceFields();
         RegisterStarbasePermissions();
         RegisterStarbaseSentrySettings();

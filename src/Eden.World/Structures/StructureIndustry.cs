@@ -98,27 +98,40 @@ internal static class StructureIndustry
                     ? ReactionCatalog.Service(catalog.RequireItem(job.BlueprintTypeId).GroupId)
                     : StructureIndustryRules.Required(job.Activity, type.CategoryId, type.GroupId);
             bool available = required is { } service && services.Contains(service);
-            if (!available && job.SuspendedAt is null && !PilotIndustryStore.Ready(world, job, at))
+            SetJobAvailability(world, job, available, at);
+        }
+    }
+
+    internal static void SetJobAvailability(WorldAction world, IEnumerable<IndustryJob> jobs, bool available, long at)
+    {
+        foreach (var job in jobs)
+        {
+            SetJobAvailability(world, job, available, at);
+        }
+    }
+
+    private static void SetJobAvailability(WorldAction world, IndustryJob job, bool available, long at)
+    {
+        if (!available && job.SuspendedAt is null && !PilotIndustryStore.Ready(world, job, at))
+        {
+            job.SuspendedAt = at;
+            if (job.CapsuleerEndTicks.HasValue)
             {
-                job.SuspendedAt = at;
-                if (job.CapsuleerEndTicks.HasValue)
-                {
-                    job.CapsuleerSuspendedTicks = world.ActiveTicks;
-                }
+                job.CapsuleerSuspendedTicks = world.ActiveTicks;
             }
-            else if (available && job.SuspendedAt is long suspended)
+        }
+        else if (available && job.SuspendedAt is long suspended)
+        {
+            if (job.CapsuleerEndTicks is long due && job.CapsuleerSuspendedTicks is long activePause)
             {
-                if (job.CapsuleerEndTicks is long due && job.CapsuleerSuspendedTicks is long activePause)
-                {
-                    job.CapsuleerEndTicks = checked(due + (world.ActiveTicks - activePause));
-                    job.CapsuleerSuspendedTicks = null;
-                }
-                else
-                {
-                    job.EndTime = checked(job.EndTime + Math.Max(0, at - suspended));
-                }
-                job.SuspendedAt = null;
+                job.CapsuleerEndTicks = checked(due + (world.ActiveTicks - activePause));
+                job.CapsuleerSuspendedTicks = null;
             }
+            else
+            {
+                job.EndTime = checked(job.EndTime + Math.Max(0, at - suspended));
+            }
+            job.SuspendedAt = null;
         }
     }
 }

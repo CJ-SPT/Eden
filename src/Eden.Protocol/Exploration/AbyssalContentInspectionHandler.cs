@@ -8,8 +8,11 @@ using Eden.Protocol.Serialization;
 namespace Eden.Protocol.Exploration;
 
 [Injectable]
-internal sealed class AbyssalContentInspectionHandler(IAbyssalContentInspection inspection, IAbyssalSpawnReports reports)
-    : ISelectedPilotCallHandler
+internal sealed class AbyssalContentInspectionHandler(
+    IAbyssalContentInspection inspection,
+    IAbyssalSpawnReports reports,
+    IAbyssalPlaytest? playtest = null
+) : ISelectedPilotCallHandler
 {
     internal const string BoundService = "@abyssal_content_manager";
 
@@ -58,6 +61,10 @@ internal sealed class AbyssalContentInspectionHandler(IAbyssalContentInspection 
             return new PilotCallResult.Failure("Bind the Abyssal Content Tool as QA and query without arguments.");
         }
         var pilot = context.Pilot;
+        if (pilot.SystemId == AbyssalPlaytestRules.SystemId && playtest?.Read(AbyssalPlaytestHandler.Pilot(context)) is { } preview)
+        {
+            return new AbyssalPlaytestPreviewReply(preview);
+        }
         return pilot.Position is not null && inspection.ReadAtShip(pilot.PilotId, pilot.ShipId, pilot.SystemId) is { } plan
             ? new AbyssalContentDetailsReply(plan)
             : PilotCallResult.None;

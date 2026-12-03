@@ -5,7 +5,11 @@ using Eden.Protocol.Serialization;
 namespace Eden.Protocol.PilotSessions;
 
 [Injectable]
-internal sealed class CharacterLogoffHandler(IPilotLookup pilots, PilotUpdateCoordinator updates) : IPilotCallHandler
+internal sealed class CharacterLogoffHandler(
+    IPilotLookup pilots,
+    PilotUpdateCoordinator updates,
+    Eden.Protocol.Exploration.AbyssalPlaytestHandler? abyssalPlaytest = null
+) : IPilotCallHandler
 {
     public PilotCallResult Call(
         PilotCallContext context,
@@ -27,6 +31,7 @@ internal sealed class CharacterLogoffHandler(IPilotLookup pilots, PilotUpdateCoo
         {
             return false;
         }
+        abyssalPlaytest?.Advance(context, disconnect: true);
         updates.Leave(context);
         context.LogOff();
         context.Roster = pilots.ListPilots(context.AccountId);

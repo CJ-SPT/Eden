@@ -74,6 +74,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Per-item mutation coverage](protocol/abyssal.md#per-item-mutation-coverage)
 - [Cooperative admission and exact trace expiry](protocol/abyssal.md#cooperative-admission-and-exact-trace-expiry)
 - [QA Abyssal content inspection](protocol/abyssal.md#qa-abyssal-content-inspection)
+- [QA Abyssal geometry authoring](protocol/abyssal.md#qa-abyssal-geometry-authoring)
 - [QA NPC spawn report](protocol/abyssal.md#qa-npc-spawn-report)
 
 ### Agent missions and research
@@ -496,6 +497,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Combat and NPC populations
 
+- [Cluster Visualizer spawn pool evidence](protocol/combat.md#cluster-visualizer-spawn-pool-evidence)
 - [CONCORD Rogue Analysis Beacon](protocol/combat.md#concord-rogue-analysis-beacon)
 - [Historical player bounties](protocol/combat.md#historical-player-bounties)
 - [Player bounty cache control](protocol/combat.md#player-bounty-cache-control)
@@ -592,6 +594,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Battery control, customs recovery and host diagnostics](protocol/compatibility.md#battery-control-customs-recovery-and-host-diagnostics)
 - [Warpath enrollment, silo storage and dungeon playtests](protocol/compatibility.md#warpath-enrollment-silo-storage-and-dungeon-playtests)
 - [QA graph execution and Abyssal spawn reports](protocol/compatibility.md#qa-graph-execution-and-abyssal-spawn-reports)
+- [Abyssal geometry authoring and assembly taxes](protocol/compatibility.md#abyssal-geometry-authoring-and-assembly-taxes)
 - [Pinned MachoNet handler dependencies](protocol/ordinary-handler-blockers.md)
 - [Hosted inspection, scanning and cosmetics routes](protocol/compatibility.md#hosted-inspection-scanning-and-cosmetics-routes)
 - [Hosted challenge, encounter and administration routes](protocol/compatibility.md#hosted-challenge-encounter-and-administration-routes)
@@ -968,6 +971,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Station and System market ask tuples](protocol/industry.md#station-and-system-market-ask-tuples)
 
 - [Facility tax reads](protocol/industry.md#facility-tax-reads)
+- [Legacy Ammunition Assembly Array](protocol/industry.md#legacy-ammunition-assembly-array)
 - [CONCORD exchange location](protocol/industry.md#concord-exchange-location)
 - [Market delivery and industry job corrections](protocol/industry.md#market-delivery-and-industry-job-corrections)
 - [Packaged equipment and Metal Scraps reprocessing](protocol/industry.md#packaged-equipment-and-metal-scraps-reprocessing)

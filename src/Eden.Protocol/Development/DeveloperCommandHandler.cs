@@ -19,7 +19,8 @@ internal sealed class DeveloperCommandHandler(
     DeveloperStructureCommands structures,
     DeveloperExtractionCommands extractions,
     DeveloperFittingCommands fittings,
-    DeveloperRepairCommands repairs
+    DeveloperRepairCommands repairs,
+    Eden.Protocol.Exploration.AbyssalPlaytestHandler? abyssalPlaytest = null
 ) : ISelectedPilotCallHandler
 {
     private const int MaximumCommandLength = 128;
@@ -51,6 +52,10 @@ internal sealed class DeveloperCommandHandler(
             if (command is ["/"])
             {
                 return new PilotCallResult.NamedFailure("SlashError", DeveloperCommandList.For(context.Roles));
+            }
+            if (abyssalPlaytest?.Travel(context, command) is { } playtestResult)
+            {
+                return playtestResult;
             }
             if (command.Length == 0 || !DeveloperCommands.Roles.TryGetValue(command[0], out var allowed))
             {

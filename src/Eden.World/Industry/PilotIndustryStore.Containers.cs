@@ -1,5 +1,6 @@
 using Eden.Data.World.Industry;
 using Eden.Data.World.Inventory;
+using Eden.Data.World.Structures;
 using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Industry;
 using Eden.Gameplay.Inventory;
@@ -8,6 +9,7 @@ using Eden.World.Catalog;
 using Eden.World.Inventory;
 using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
+using Eden.World.Structures;
 
 namespace Eden.World.Industry;
 
@@ -20,6 +22,7 @@ internal sealed partial class PilotIndustryStore
         long? ownerId = null
     )
     {
+        starbases?.AdvanceFuel();
         using CatalogDbContext catalog = new(database.CatalogPath);
         return WorldActionScope.Inspect(
             database,
@@ -29,6 +32,10 @@ internal sealed partial class PilotIndustryStore
                 if (ownerId is long owner && owner != pilotId)
                 {
                     return CorporationLocations(world, catalog, pilotId, owner, station, Now);
+                }
+                if (station.Assembly is not null)
+                {
+                    return [];
                 }
                 List<IndustryInventoryLocation> locations =
                 [
@@ -212,6 +219,25 @@ internal sealed partial class PilotIndustryStore
 
     private static void CheckOutputCapacity(WorldAction world, CatalogDbContext catalog, IndustryJob job, long now)
     {
+        if (world.Set<SavedStarbaseAssembly>().Find(job.StationId) is { } array)
+        {
+            if (
+                job.CorporationId != array.CorporationId
+                || job.OutputLocationId != array.Id
+                || job.OutputFlagId != CorporationStorageRules.FirstFlag
+                || job.ProductTypeId != StarbaseAssemblyRules.Product
+            )
+            {
+                throw new InvalidDataException("The industry job does not belong to this assembly array's stock.");
+            }
+            ItemSpawnRules.CheckCapacity(
+                PilotInventoryStore.Volume(catalog, job.ProductTypeId, singleton: false),
+                job.OutputQuantity,
+                StarbaseTowerStore.AssemblyVolume(world, catalog, array),
+                StarbaseTowerStore.AssemblyCapacity(catalog)
+            );
+            return;
+        }
         if (
             job.Activity is IndustryActivity.ResearchMaterial or IndustryActivity.ResearchTime
             || job.OutputLocationId is not long location

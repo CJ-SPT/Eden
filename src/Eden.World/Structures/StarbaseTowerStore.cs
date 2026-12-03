@@ -63,7 +63,11 @@ internal sealed partial class StarbaseTowerStore(
             world =>
                 world.Set<SavedStarbaseTower>().Find(id) is not null
                 || includeAttached
-                    && (world.Set<SavedStarbaseBattery>().Find(id) is not null || world.Set<SavedStarbaseSilo>().Find(id) is not null)
+                    && (
+                        world.Set<SavedStarbaseBattery>().Find(id) is not null
+                        || world.Set<SavedStarbaseSilo>().Find(id) is not null
+                        || world.Set<SavedStarbaseAssembly>().Find(id) is { RetiredAt: null }
+                    )
         );
 
     public IReadOnlyList<StarbaseTowerLocation> ReadCorporation(long pilotId) =>
@@ -103,7 +107,14 @@ internal sealed partial class StarbaseTowerStore(
             || catalog.FittingType(item.TypeId) is not { CategoryId: (int)InventoryCategory.Starbase, GroupId: var group }
             || group != StarbaseTowerRules.TowerGroup
                 && (group, item.TypeId)
-                    is not ((StarbaseBatteryRules.Group, StarbaseBatteryRules.Type) or (StarbaseSiloRules.Group, StarbaseSiloRules.Type))
+                    is not (
+
+                        (StarbaseBatteryRules.Group, StarbaseBatteryRules.Type)
+                        or
+                        (StarbaseSiloRules.Group, StarbaseSiloRules.Type)
+                        or
+                        (StarbaseAssemblyRules.Group, StarbaseAssemblyRules.AmmunitionArray)
+                    )
         )
         {
             return null;
@@ -132,6 +143,12 @@ internal sealed partial class StarbaseTowerStore(
         if (group == StarbaseSiloRules.Group)
         {
             var deployed = LaunchSilo(world, catalog, pilot, item, heading, now);
+            action.Commit();
+            return deployed;
+        }
+        if (group == StarbaseAssemblyRules.Group)
+        {
+            var deployed = LaunchAssembly(world, catalog, pilot, item, heading, now);
             action.Commit();
             return deployed;
         }
@@ -199,6 +216,12 @@ internal sealed partial class StarbaseTowerStore(
             action.Commit();
             return;
         }
+        if (world.Set<SavedStarbaseAssembly>().Find(towerId) is { RetiredAt: null } array)
+        {
+            SetAssemblyAnchoring(world, catalog, pilot, array, anchor, requestedPosition, now);
+            action.Commit();
+            return;
+        }
         var tower = NearbyTower(world, catalog, pilot, towerId, StarbaseTowerRules.InteractionRange, requireCorporation: false);
         var permissions = AccessPolicy(world, tower.Id);
         RequireTowerOperation(world, pilot, tower, anchor ? permissions.Anchor : permissions.Unanchor);
@@ -226,6 +249,10 @@ internal sealed partial class StarbaseTowerStore(
         if (!anchor && world.Filter<SavedStarbaseSilo>(row => row.TowerId == towerId).Any())
         {
             throw new InvalidDataException("Recover the control tower's silos before unanchoring it.");
+        }
+        if (!anchor && world.Filter<SavedStarbaseAssembly>(row => row.TowerId == towerId && row.RetiredAt == null).Any())
+        {
+            throw new InvalidDataException("Recover the control tower's assembly arrays before unanchoring it.");
         }
         if (PilotSkillReader.OperationalLevel(world, catalog, pilotId, CargoContainerAnchorRules.AnchoringSkill) < 1)
         {
@@ -265,6 +292,12 @@ internal sealed partial class StarbaseTowerStore(
         if (world.Set<SavedStarbaseSilo>().Find(towerId) is { } silo)
         {
             var cargo = ScoopSilo(world, catalog, pilot, silo, now);
+            action.Commit();
+            return [cargo];
+        }
+        if (world.Set<SavedStarbaseAssembly>().Find(towerId) is { RetiredAt: null } array)
+        {
+            var cargo = ScoopAssembly(world, catalog, pilot, array, now);
             action.Commit();
             return [cargo];
         }
@@ -366,6 +399,7 @@ internal sealed partial class StarbaseTowerStore(
         long next = rows.Select(tower => tower.EndsAt).OfType<long>().Where(end => end > now).DefaultIfEmpty(long.MaxValue).Min();
         AddBatteryContacts(world, catalog, system, now, contacts, ref next);
         AddSiloContacts(world, catalog, system, now, contacts, ref next);
+        AddAssemblyContacts(world, catalog, system, now, contacts, ref next);
         return (contacts.ToArray(), next);
     }
 

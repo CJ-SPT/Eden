@@ -34,10 +34,13 @@ the supplied sample number. Pinned practice returns a score and solution for dia
 tutorial progress, and aggregate accuracy intact.
 
 The fixed inventory still contains `get_project_id` and `new_training_task` from the subcellular project. In pinned
-`projectdiscovery/client/projects/subcellular/tutorial.pyj` (`f4427c48de8c`), `get_project_id` selects a microscopy lesson table.
-`new_training_task` requests a lesson number and returns a `taskId`, image sources and class IDs in `solution`. The active local
-polygon project uses different lessons, images and answer data. EVE.js **261130.2** marks the old request unavailable, and Eden
-has no mounted subcellular lesson distribution. [EVE University Human Protein Atlas tutorial](https://wiki.eveuniversity.org/Project_Discovery%3A_Human_Protein_Atlas)
+`projectdiscovery/client/projects/subcellular/tutorial.pyj`, the first call supplies the project prefix for a lesson number.
+`new_training_task` takes `projectID * 10_000_000 + lesson` and returns `taskId`, `assets.url` and class IDs in `solution`.
+The tutorial checks the answer locally and advances with a zero-argument request. The active local window selector in
+`projectdiscovery/client/windowclass.pyj` opens the polygon project from Neocom and the Agency. Its window map contains
+the polygon and exoplanet projects. The original archive references the subcellular window only in its own module.
+EVE.js **261130.2** marks the legacy request unavailable. Both pairs remain open.
+[EVE University Human Protein Atlas tutorial](https://wiki.eveuniversity.org/Project_Discovery%3A_Human_Protein_Atlas)
 
 ## Evidence
 
@@ -48,6 +51,8 @@ scoring rules are from Eden.
 
 | Artifact | SHA-256 |
 | --- | --- |
+| `projectdiscovery/client/windowclass.pyj` | `4f88cdaf2a17ac034428d3efbb7b193ba757adbcdeb646950d32e48c5c6e226b` |
+| `projectdiscovery/client/projects/subcellular/tutorial.pyj` | `f4427c48de8c753336c88dae3c7656998057f52477a24f763a651988c46ac09a` |
 | `projectdiscovery/client/projects/covid/gameplaymodes/covidproject.pyj` | `94006326305676775e267c702c67cf0c98fa24dde174a275d027f9c13a36fcd0` |
 | `projectdiscovery/client/projects/covid/gameplaymodes/tutorial/tutorialproject.pyj` | `0712b402175bcedde9c0b82d7023b6a21f468548971e491b2fd5562be682bc44` |
 | `projectdiscovery/client/projects/covid/gameplaymodes/tutorial/twogates.pyj` | `ed03645743b4563093f1f6f59f3dc79ea24fe74c014118494396aa5894629a59` |

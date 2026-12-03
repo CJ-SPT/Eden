@@ -44,7 +44,7 @@ internal static class IndustryFacilityCatalog
 
     internal static IReadOnlyList<IndustryFacilityModifier> Read(CatalogDbContext catalog, IndustryStation station)
     {
-        if (station.StructureServices is null)
+        if (station.StructureServices is null || station.Assembly is not null)
         {
             return [];
         }

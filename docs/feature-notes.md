@@ -11,11 +11,14 @@
 - **Exploration.** Scan and hack data and relic sites, follow mapped wormhole statics into Thera and shattered space, and run
   high-class Sleeper and Drifter encounters, seeded Abyssal pockets, and rotating Proving Grounds events.
   [Scanning and hacking](protocol/information.md) · [Wormholes](protocol/wormholes.md#mapped-statics-and-high-class-escalations) ·
-  [Abyssal Deadspace](protocol/abyssal.md) · [QA NPC spawn report](protocol/abyssal.md#qa-npc-spawn-report)
+  [Abyssal Deadspace](protocol/abyssal.md) · [QA NPC spawn report](protocol/abyssal.md#qa-npc-spawn-report) ·
+  [QA Abyssal geometry authoring](protocol/abyssal.md#qa-abyssal-geometry-authoring)
 - **Industry and trade.** Mine resources, operate planetary colonies and moon refineries, run blueprint and production jobs,
   and trade under the world's market preset. [Industry](#mining-industry-and-economy) · [Planetary industry](protocol/planetary.md)
   Planetary colonies use shared, regenerating resource deposits and reusable native templates. Corporations can deploy,
-  defend and transfer customs offices, set tariffs by standing, and collect the resulting fees.
+  defend and transfer customs offices, set tariffs by standing, and collect the resulting fees. Legacy starbase operators
+  can run corporate Antimatter Charge S jobs and set the ammunition array's tax.
+  [Legacy Ammunition Assembly Array](protocol/industry.md#legacy-ammunition-assembly-array)
 - **Fleets and territory.** Form fleets, manage corporations and alliances, deploy Upwell structures, and contest sovereignty.
   [Fleets](#cooperative-fleets) · [Corporations](corporations.md) · [Structures](protocol/structures.md) · [Sovereignty](protocol/sovereignty.md)
 - **Faction Warfare.** Enlist a pilot, corporation or alliance. Run militia missions, earn ranks and LP, capture complexes and

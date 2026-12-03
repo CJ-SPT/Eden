@@ -4,6 +4,45 @@
 
 Targeting, health, weapons, NPC populations and behavior, losses, wrecks and repairs.
 
+## Cluster Visualizer spawn pool evidence
+
+Build 3662168 exposes Cluster Visualizer in the Insider QA menu. The tool calls
+`entity.GetDebugSpawnPoolFleetEnemyClusters(poolID)` through `eveMoniker.GetEntityAccess()`, which binds to the selected pilot's
+current solar system and requires flight. The pool selector accepts integers **1–999**. The tool sorts a Python list of cluster
+dictionaries by the length of `item_ids` and the numeric `threat`. It colors only item IDs with a current bracket, then polls
+again after ten simulation seconds.
+
+The pool ID belongs to a runtime spawn-point pool. Pinned `RegisterSpawnPool` allocates it through the location's spawn pool
+manager and saves it on the behavior blackboard. `InitializeSpawnPoolFleetAwareness` registers this ID with the same location's
+awareness manager. Ship behaviors add their actual item IDs to the fleet. `InitializeEnemyClusterGeneration` starts a generator
+using Dogma, the damage tracker and the cluster output channel. Its default update interval is twenty seconds. The target
+selection code filters missing or cloaked balls, recomputes the cluster center and radius, and sums per-ship threat. The pinned
+threat helper measures recent damage to NPCs plus healing by each ship and discounts abandoned ships. The generator itself is
+absent from the shipped archive, and the mounted catalog supplies no pool instances.
+
+Eden's ordinary `NpcSpawnCatalog` pools hold immutable faction and hull profiles. Its resident mining response fleets keep
+encounter membership and a single `WorldNpcMiningOperation.ThreatShipId`. Individual defenders persist their selected target in
+`NpcAggression.TargetShipId`. This behavior has no location-local spawn-point pool allocation, shared enemy-cluster snapshot or
+cluster threat value. EVE.js 261130.2 `npcData.js` defines named NPC profile pools, and its `entityService.js` supplies bound drone
+commands. Those references supply no fleet-awareness result for the visualizer. The route needs a resident pool owner and real
+fleet target clustering before the native tool can observe it.
+[EVE University NPC mining response fleets](https://wiki.eveuniversity.org/NullSec_Ratting#NPC_Mining_Fleets)
+
+| Extracted build 3662168 bytecode | SHA-256 |
+| --- | --- |
+| `eve/devtools/script/behaviortools/cluster_debugger.pyj` | `43b3f02749f72c43fab26c2e8cc901b6d177123c20f29a368744e1384a7ab830` |
+| `eve/common/script/net/eveMoniker.pyj` | `be14810d589bdb33997db3e06c61bf1b3fa07fe49620efc497ff0524a0fb949f` |
+| `behaviors/actions/entityspawning.pyj` | `959401e84cef98f35ac55df0e9dff56a584b752bcf985966cab4934ac95819b5` |
+| `behaviors/actions/awareness.pyj` | `487a1501ef5373cccf41bc0789ec4608ef15584174c8ab1e4c58668c1d66af7d` |
+| `behaviors/utility/threat.pyj` | `7837152bbbd9cd1961667cd9d17b1815cfd8567a411ebb3318914d37077d2b5d` |
+
+**Automated validation.** Inspected the pinned archive and queried its mounted catalog read-only. The protocol inventory still
+classifies the method as missing a handler. No production code changed.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.
+
 ## CONCORD Rogue Analysis Beacon
 
 `EDEN_CRAB=1` enables the standard CONCORD Rogue Analysis Beacon on a resident host. The stock cargo launch consumes

@@ -31,7 +31,12 @@ using Eden.World.Structures;
 namespace Eden.World.Industry;
 
 [Injectable]
-internal sealed partial class PilotIndustryStore(WorldDatabase database, TimeProvider clock, IIndustryRandom random) : IPilotIndustry
+internal sealed partial class PilotIndustryStore(
+    WorldDatabase database,
+    TimeProvider clock,
+    IIndustryRandom random,
+    IStarbaseTowers? starbases = null
+) : IPilotIndustry
 {
     private long Now => clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
 
@@ -63,7 +68,7 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
             activity => enabled ? (double)EconomicStore.Index(world, station.SolarSystemId, activity, now) : 0
         );
         Dictionary<StructureService, double>? serviceAccess = null;
-        if (station.StructureServices is { } services)
+        if (station.Assembly is null && station.StructureServices is { } services)
         {
             serviceAccess = [];
             if (
@@ -85,9 +90,12 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
         }
         return ReadFacility(catalog, station) with
         {
+            Online =
+                station.Assembly is not { } array || starbases?.Enabled == true && StarbaseTowerStore.AssemblyOnline(world, array, now),
             CostIndex = indices[IndustryActivity.Manufacturing],
             Tax =
-                serviceAccess?.GetValueOrDefault(StructureService.BasicManufacturing)
+                (station.Assembly is { } local ? (double?)AssemblyTax(local) : null)
+                ?? serviceAccess?.GetValueOrDefault(StructureService.BasicManufacturing)
                 ?? (enabled ? (double)EconomicRules.NpcFacilityTax : 0),
             ActivityCostIndices = indices,
             ServiceAccess = serviceAccess,
@@ -129,6 +137,10 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
         StationService? service = StationService.Manufacturing
     )
     {
+        if (world.Set<SavedStarbaseAssembly>().Find(id) is { } array)
+        {
+            return IndustryStation.From(array);
+        }
         if (id >= StructureRules.FirstStructureId)
         {
             var structure = PilotStructureStore.Require(world, id);
@@ -193,7 +205,7 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
             && catalog.Definitions.StargateDistance(source, target) is int jumps
             && jumps <= IndustryDefinitions.FacilityJumpRange(skillLevel);
 
-    private static IndustryStation JobStation(
+    private IndustryStation JobStation(
         WorldAction world,
         CatalogDbContext catalog,
         long pilotId,
@@ -202,6 +214,16 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
         IndustryActivity? activity = null
     )
     {
+        if (world.Set<SavedStarbaseAssembly>().Find(stationId) is { } array)
+        {
+            RequireAssembliesEnabled();
+            if (activity is not (null or IndustryActivity.Manufacturing))
+            {
+                throw new InvalidDataException("This assembly array only supports ammunition manufacturing.");
+            }
+            StarbaseTowerStore.RequireAssemblyIndustry(world, catalog, pilotId, array, now, requireOnline: activity.HasValue);
+            return IndustryStation.From(array);
+        }
         StationService? service = activity switch
         {
             IndustryActivity.Manufacturing => StationService.Manufacturing,
@@ -273,12 +295,17 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
 
     public IndustryFacility Facility(long pilotId, long stationId)
     {
+        starbases?.AdvanceFuel();
         using CatalogDbContext catalog = new(database.CatalogPath);
         return WorldActionScope.Inspect(
             database,
             world =>
             {
                 _ = Pilot(world, pilotId);
+                if (world.Set<SavedStarbaseAssembly>().Find(stationId) is { } array && !CanReadAssembly(world, pilotId, array))
+                {
+                    throw new InvalidDataException("This corporation assembly array is unavailable.");
+                }
                 return PricedFacility(world, catalog, Station(world, catalog, stationId, null), pilotId);
             }
         );
@@ -286,12 +313,14 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
 
     public IReadOnlyList<IndustryFacility> Facilities(long pilotId)
     {
+        starbases?.AdvanceFuel();
         using CatalogDbContext catalog = new(database.CatalogPath);
         return WorldActionScope.Inspect(
             database,
             world =>
             {
-                var ship = Pilot(world, pilotId).ActiveShip;
+                var pilot = Pilot(world, pilotId);
+                var ship = pilot.ActiveShip;
                 // Browsing depends on the pilot's location, even at a station without industry services.
                 int systemId = ShipSystem(world, catalog, ship);
                 int regionId = catalog.RequireSystem(systemId).RegionId;
@@ -312,8 +341,18 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
                             )
                             .Select(s => IndustryStation.From(PilotStructureStore.Snapshot(world, catalog, s)))
                     )
+                    .Concat(
+                        starbases?.Enabled == true
+                            ? world
+                                .Filter<SavedStarbaseAssembly>(row => row.CorporationId == pilot.CorporationId)
+                                .AsEnumerable()
+                                .Where(array => catalog.Definitions.Systems[array.SystemId].RegionId == regionId && ArrayIsAnchored(array))
+                                .Select(IndustryStation.From)
+                            : []
+                    )
                     .Where(s =>
-                        HasService(catalog, s)
+                        s.Assembly is not null
+                        || HasService(catalog, s)
                         || HasService(catalog, s, StationService.Laboratory)
                         || s.StructureServices?.Contains(Eden.Gameplay.Structures.StructureService.Reactions) == true
                     )
@@ -325,18 +364,27 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
 
     public IReadOnlyList<IndustryFacility> FacilitiesById(long pilotId, IReadOnlyList<long> facilityIds)
     {
+        starbases?.AdvanceFuel();
         var live =
             Eden.World.Runtime.LiveWorld.Find(database.Path)
             ?? throw new InvalidOperationException("Industry facility batches require a resident world.");
         using CatalogDbContext catalog = new(database.CatalogPath);
         return live.Economy.Inspect<IReadOnlyList<IndustryFacility>>(world =>
         {
-            _ = world.Pilots.Find(pilotId) ?? throw new InvalidDataException("Unknown pilot.");
+            var pilot = world.Pilots.Find(pilotId) ?? throw new InvalidDataException("Unknown pilot.");
             List<IndustryFacility> facilities = [];
             foreach (long id in facilityIds.Distinct())
             {
                 IndustryStation station;
-                if (id >= StructureRules.FirstStructureId)
+                if (world.Set<SavedStarbaseAssembly>().Find(id) is { } array)
+                {
+                    if (!CanReadAssembly(world, pilot.Id, array))
+                    {
+                        continue;
+                    }
+                    station = IndustryStation.From(array);
+                }
+                else if (id >= StructureRules.FirstStructureId)
                 {
                     var structure = world.Set<SavedStructure>().Find(id);
                     if (
@@ -392,6 +440,10 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
                     return ProductTypes(catalog);
                 }
                 var station = Station(world, catalog, id, null);
+                if (station.Assembly is not null)
+                {
+                    return [StarbaseAssemblyRules.Product];
+                }
                 if (!HasService(catalog, station))
                 {
                     return [];
@@ -510,6 +562,7 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
                             && (
                                 catalog.Definitions.FindStation(location) is not null
                                 || world.Structure(location) is { State: not StructureState.Destroyed }
+                                || world.Set<SavedStarbaseAssembly>().Find(location) is not null
                             )
                         )
                     )
@@ -543,6 +596,7 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
         IndustryActivity? activity = null
     )
     {
+        starbases?.AdvanceFuel();
         using CatalogDbContext catalog = new(database.CatalogPath);
         return WorldActionScope.Inspect(
             database,
@@ -702,6 +756,7 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
 
     public IReadOnlyList<IndustryJobDetails> Jobs(long pilotId, bool includeCompleted, long? ownerId = null)
     {
+        starbases?.AdvanceFuel();
         long owner = ownerId ?? pilotId;
         using var scope = new WorldActionScope(
             database,
@@ -728,6 +783,7 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
 
     public IndustryJobDetails Job(long pilotId, long jobId)
     {
+        starbases?.AdvanceFuel();
         using var scope = new WorldActionScope(
             database,
             select: world =>
@@ -798,6 +854,7 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
 
     public IndustryResult Install(long pilotId, IndustryRequest request)
     {
+        starbases?.AdvanceFuel();
         if (request.Activity == IndustryActivity.Reaction)
         {
             return InstallReaction(pilotId, request);
@@ -835,6 +892,13 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
         var station = supplyCorporation.HasValue
             ? CurrentStation(world, catalog, pilotId, request.FacilityId)
             : JobStation(world, catalog, pilotId, request.FacilityId, now, IndustryActivity.Manufacturing);
+        if (
+            station.Assembly is { } array
+            && (account?.CorporationId != array.CorporationId || request.BlueprintTypeId != StarbaseAssemblyRules.Blueprint)
+        )
+        {
+            throw new InvalidDataException("Only corporation-owned Antimatter Charge S jobs are supported at this assembly array.");
+        }
         var item =
             world.Filter<OwnedItem>(i => i.Id == request.BlueprintId && i.OwnerId == ownerId).SingleOrDefault()
             ?? throw new InvalidDataException("The blueprint is unavailable or belongs to another owner.");
@@ -852,7 +916,14 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
         var recipe =
             ManufacturingCatalog.Recipes(catalog).GetValueOrDefault(item.TypeId)
             ?? throw new InvalidDataException("This blueprint has no valid published manufacturing recipe.");
-        StructureIndustry.RequireService(world, catalog, pilotId, request.FacilityId, request.Activity, recipe.ProductTypeId);
+        if (station.Assembly is not null && recipe.ProductTypeId != StarbaseAssemblyRules.Product)
+        {
+            throw new InvalidDataException("The mounted ammunition blueprint points to an unsupported product.");
+        }
+        if (station.Assembly is null)
+        {
+            StructureIndustry.RequireService(world, catalog, pilotId, request.FacilityId, request.Activity, recipe.ProductTypeId);
+        }
         var product = catalog.Definitions.Items[recipe.ProductTypeId];
         var service = StructureIndustryRules.Required(request.Activity, product.CategoryId, product.GroupId);
         decimal facilityTax = FacilityTax(world, station, pilotId, service);
@@ -977,6 +1048,7 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
 
     private IndustryResult Finish(long pilotId, long jobId, int systemId, bool cancel)
     {
+        starbases?.AdvanceFuel();
         using var scope = new WorldActionScope(
             database,
             select: world =>
@@ -999,6 +1071,7 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
         {
             return Array.Empty<IndustryResult>();
         }
+        starbases?.AdvanceFuel();
         using var scope = new WorldActionScope(
             database,
             select: world =>
@@ -1025,8 +1098,15 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
         var job = OwnedJob(world, pilotId, jobId);
         long now = Now;
         AdvanceFacility(world, catalog, job.StationId, now);
+        var status = cancel ? IndustryJobStatus.Cancelled : IndustryJobStatus.Delivered;
+        var assembly = world.Set<SavedStarbaseAssembly>().Find(job.StationId);
+        if (assembly is not null && job.Status == status && assembly.SystemId == systemId)
+        {
+            return new(ReadJob(world, catalog, job), []);
+        }
         var station =
-            job.Activity == IndustryActivity.Reaction && job.OutputCorporationId is null
+            assembly is { } array ? AssemblyFinishStation(world, catalog, pilotId, array, now)
+            : job.Activity == IndustryActivity.Reaction && job.OutputCorporationId is null
                 ? ReactionStation(world, catalog, pilotId, job.StationId, now, requireOnlineReactor: false)
             : world is EconomyTransaction && job.StationId < StructureRules.FirstStructureId ? NpcStation(catalog, job.StationId, null)
             : CurrentStation(world, catalog, pilotId, job.StationId, null);
@@ -1034,7 +1114,6 @@ internal sealed partial class PilotIndustryStore(WorldDatabase database, TimePro
         {
             throw new InvalidDataException("The job belongs to a different solar system.");
         }
-        var status = cancel ? IndustryJobStatus.Cancelled : IndustryJobStatus.Delivered;
         if (job.Status == status)
         {
             return new(ReadJob(world, catalog, job), []);

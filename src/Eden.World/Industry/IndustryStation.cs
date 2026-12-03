@@ -1,4 +1,5 @@
 using Eden.Data.Catalog;
+using Eden.Data.World.Structures;
 using Eden.Gameplay.Structures;
 using Eden.World.Catalog;
 
@@ -11,7 +12,8 @@ internal sealed record IndustryStation(
     int SolarSystemId,
     int OperationId,
     IReadOnlyList<StructureService>? StructureServices = null,
-    IReadOnlyList<StructureModule>? Equipment = null
+    IReadOnlyList<StructureModule>? Equipment = null,
+    SavedStarbaseAssembly? Assembly = null
 )
 {
     internal static IndustryStation From(CatalogStationDefinition station) =>
@@ -26,5 +28,16 @@ internal sealed record IndustryStation(
             0,
             structure.Services,
             structure.Equipment
+        );
+
+    internal static IndustryStation From(SavedStarbaseAssembly array) =>
+        new(
+            array.Id,
+            StarbaseAssemblyRules.AmmunitionArray,
+            array.CorporationId,
+            array.SystemId,
+            0,
+            array.State == StarbasePositionState.Online ? [StructureService.Manufacturing, StructureService.BasicManufacturing] : [],
+            Assembly: array
         );
 }
