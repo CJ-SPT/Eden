@@ -1305,6 +1305,240 @@
       "radius": 1.0,
       "capacity": 0.0,
       "attributes": []
+    },
+    {
+      "id": 60464,
+      "name": "Exigent Heavy Drone Firepower Mutaplasmid",
+      "groupId": 1964,
+      "groupName": "Mutaplasmids",
+      "categoryId": 17,
+      "mass": 1.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": []
+    },
+    {
+      "id": 60468,
+      "name": "Exigent Sentry Drone Firepower Mutaplasmid",
+      "groupId": 1964,
+      "groupName": "Mutaplasmids",
+      "categoryId": 17,
+      "mass": 1.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": []
+    },
+    {
+      "id": 60473,
+      "name": "Exigent Medium Drone Firepower Mutaplasmid",
+      "groupId": 1964,
+      "groupName": "Mutaplasmids",
+      "categoryId": 17,
+      "mass": 1.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": []
+    },
+    {
+      "id": 60479,
+      "name": "Medium Mutated Drone",
+      "groupId": 100,
+      "groupName": "Combat Drone",
+      "categoryId": 18,
+      "mass": 5000.0,
+      "radius": 20.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 200.0
+        },
+        {
+          "id": 182,
+          "value": 33699.0
+        },
+        {
+          "id": 183,
+          "value": 60515.0
+        },
+        {
+          "id": 184,
+          "value": 3436.0
+        },
+        {
+          "id": 263,
+          "value": 200.0
+        },
+        {
+          "id": 265,
+          "value": 200.0
+        },
+        {
+          "id": 277,
+          "value": 5.0
+        },
+        {
+          "id": 278,
+          "value": 1.0
+        },
+        {
+          "id": 279,
+          "value": 5.0
+        },
+        {
+          "id": 422,
+          "value": 2.0
+        },
+        {
+          "id": 552,
+          "value": 50.0
+        }
+      ]
+    },
+    {
+      "id": 60480,
+      "name": "Heavy Mutated Drone",
+      "groupId": 100,
+      "groupName": "Combat Drone",
+      "categoryId": 18,
+      "mass": 12000.0,
+      "radius": 35.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 500.0
+        },
+        {
+          "id": 182,
+          "value": 3441.0
+        },
+        {
+          "id": 183,
+          "value": 60515.0
+        },
+        {
+          "id": 184,
+          "value": 3436.0
+        },
+        {
+          "id": 263,
+          "value": 500.0
+        },
+        {
+          "id": 265,
+          "value": 500.0
+        },
+        {
+          "id": 277,
+          "value": 5.0
+        },
+        {
+          "id": 278,
+          "value": 1.0
+        },
+        {
+          "id": 279,
+          "value": 5.0
+        },
+        {
+          "id": 422,
+          "value": 2.0
+        },
+        {
+          "id": 552,
+          "value": 100.0
+        }
+      ]
+    },
+    {
+      "id": 60481,
+      "name": "Sentry Mutated Drone",
+      "groupId": 100,
+      "groupName": "Combat Drone",
+      "categoryId": 18,
+      "mass": 12000.0,
+      "radius": 35.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 9,
+          "value": 1000.0
+        },
+        {
+          "id": 182,
+          "value": 23594.0
+        },
+        {
+          "id": 183,
+          "value": 60515.0
+        },
+        {
+          "id": 184,
+          "value": 3436.0
+        },
+        {
+          "id": 263,
+          "value": 1000.0
+        },
+        {
+          "id": 265,
+          "value": 1000.0
+        },
+        {
+          "id": 277,
+          "value": 5.0
+        },
+        {
+          "id": 278,
+          "value": 1.0
+        },
+        {
+          "id": 279,
+          "value": 5.0
+        },
+        {
+          "id": 422,
+          "value": 2.0
+        },
+        {
+          "id": 552,
+          "value": 300.0
+        }
+      ]
+    },
+    {
+      "id": 90611,
+      "name": "Exigent Ice Harvesting Drone Mutaplasmid",
+      "groupId": 1964,
+      "groupName": "Mutaplasmids",
+      "categoryId": 17,
+      "mass": 1.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": []
+    },
+    {
+      "id": 90619,
+      "name": "Exigent 'Excavator' Mining Drone Mutaplasmid",
+      "groupId": 1964,
+      "groupName": "Mutaplasmids",
+      "categoryId": 17,
+      "mass": 1.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": []
+    },
+    {
+      "id": 90620,
+      "name": "Exigent 'Excavator' Ice Harvesting Drone Mutaplasmid",
+      "groupId": 1964,
+      "groupName": "Mutaplasmids",
+      "categoryId": 17,
+      "mass": 1.0,
+      "radius": 1.0,
+      "capacity": 0.0,
+      "attributes": []
     }
   ],
   "records": [
@@ -4367,6 +4601,698 @@
         "displayWhenZero": 0,
         "categoryID": 17,
         "name": "speedLimit"
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 60464,
+      "data": {
+        "descriptionID": 587860,
+        "typeID": 60464,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "metaLevel": 0,
+        "isDynamicType": 0,
+        "typeNameID": 587859,
+        "iconID": 24892,
+        "published": 1,
+        "marketGroupID": 3722,
+        "volume": 1.0,
+        "mass": 1.0,
+        "basePrice": 1000.0,
+        "portionSize": 1,
+        "techLevel": 1,
+        "groupID": 1964
+      }
+    },
+    {
+      "dataset": "client/dynamicitemattributes",
+      "key": 60464,
+      "data": {
+        "inputOutputMapping": [
+          {
+            "resultingType": 60480,
+            "applicableTypes": [
+              2444,
+              2446,
+              28288,
+              28286,
+              31884,
+              2193,
+              2195,
+              28292,
+              31870,
+              28290,
+              2476,
+              2478,
+              28268,
+              28266,
+              31892,
+              1201,
+              2436,
+              28308,
+              28306,
+              31876
+            ]
+          }
+        ],
+        "attributeIDs": {
+          "64": {
+            "max": 1.2000000476837158,
+            "min": 1.0
+          },
+          "160": {
+            "max": 1.149999976158142,
+            "min": 0.699999988079071
+          },
+          "37": {
+            "max": 1.149999976158142,
+            "min": 0.699999988079071
+          },
+          "263": {
+            "max": 1.149999976158142,
+            "min": 0.699999988079071
+          },
+          "9": {
+            "max": 1.149999976158142,
+            "min": 0.699999988079071
+          },
+          "54": {
+            "max": 1.149999976158142,
+            "min": 0.699999988079071
+          },
+          "265": {
+            "max": 1.149999976158142,
+            "min": 0.699999988079071
+          },
+          "158": {
+            "max": 1.149999976158142,
+            "min": 0.699999988079071
+          }
+        }
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 60468,
+      "data": {
+        "descriptionID": 587868,
+        "typeID": 60468,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "metaLevel": 0,
+        "isDynamicType": 0,
+        "typeNameID": 587867,
+        "iconID": 24892,
+        "published": 1,
+        "marketGroupID": 3723,
+        "volume": 1.0,
+        "mass": 1.0,
+        "basePrice": 1000.0,
+        "portionSize": 1,
+        "techLevel": 1,
+        "groupID": 1964
+      }
+    },
+    {
+      "dataset": "client/dynamicitemattributes",
+      "key": 60468,
+      "data": {
+        "inputOutputMapping": [
+          {
+            "resultingType": 60481,
+            "applicableTypes": [
+              23561,
+              28211,
+              31886,
+              23525,
+              28213,
+              31868,
+              23563,
+              28215,
+              31894,
+              23559,
+              28209,
+              31878
+            ]
+          }
+        ],
+        "attributeIDs": {
+          "64": {
+            "max": 1.2000000476837158,
+            "min": 1.0
+          },
+          "160": {
+            "max": 1.149999976158142,
+            "min": 0.699999988079071
+          },
+          "37": {
+            "max": 1.149999976158142,
+            "min": 0.699999988079071
+          },
+          "263": {
+            "max": 1.149999976158142,
+            "min": 0.699999988079071
+          },
+          "9": {
+            "max": 1.149999976158142,
+            "min": 0.699999988079071
+          },
+          "54": {
+            "max": 1.149999976158142,
+            "min": 0.699999988079071
+          },
+          "265": {
+            "max": 1.149999976158142,
+            "min": 0.699999988079071
+          },
+          "158": {
+            "max": 1.149999976158142,
+            "min": 0.699999988079071
+          }
+        }
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 60473,
+      "data": {
+        "descriptionID": 587878,
+        "typeID": 60473,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "metaLevel": 0,
+        "isDynamicType": 0,
+        "typeNameID": 587877,
+        "iconID": 24892,
+        "published": 1,
+        "marketGroupID": 3721,
+        "volume": 1.0,
+        "mass": 1.0,
+        "basePrice": 1000.0,
+        "portionSize": 1,
+        "techLevel": 1,
+        "groupID": 1964
+      }
+    },
+    {
+      "dataset": "client/dynamicitemattributes",
+      "key": 60473,
+      "data": {
+        "inputOutputMapping": [
+          {
+            "resultingType": 60479,
+            "applicableTypes": [
+              2183,
+              2185,
+              28272,
+              28270,
+              31882,
+              2173,
+              2175,
+              28284,
+              28282,
+              31866,
+              15510,
+              21640,
+              28296,
+              28294,
+              31890,
+              15508,
+              21638,
+              28300,
+              28298,
+              31874
+            ]
+          }
+        ],
+        "attributeIDs": {
+          "64": {
+            "max": 1.2000000476837158,
+            "min": 1.0
+          },
+          "160": {
+            "max": 1.149999976158142,
+            "min": 0.699999988079071
+          },
+          "37": {
+            "max": 1.149999976158142,
+            "min": 0.699999988079071
+          },
+          "263": {
+            "max": 1.149999976158142,
+            "min": 0.699999988079071
+          },
+          "9": {
+            "max": 1.149999976158142,
+            "min": 0.699999988079071
+          },
+          "54": {
+            "max": 1.149999976158142,
+            "min": 0.699999988079071
+          },
+          "265": {
+            "max": 1.149999976158142,
+            "min": 0.699999988079071
+          },
+          "158": {
+            "max": 1.149999976158142,
+            "min": 0.699999988079071
+          }
+        }
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 60479,
+      "data": {
+        "descriptionID": 587890,
+        "typeID": 60479,
+        "graphicID": 1230,
+        "capacity": 0.0,
+        "metaLevel": 10,
+        "isDynamicType": 1,
+        "typeNameID": 587889,
+        "volume": 10.0,
+        "published": 1,
+        "radius": 20.0,
+        "metaGroupID": 15,
+        "raceID": 8,
+        "mass": 5000.0,
+        "basePrice": 95536.0,
+        "portionSize": 1,
+        "techLevel": 1,
+        "groupID": 100
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 60479,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 200.0
+          },
+          {
+            "attributeID": 182,
+            "value": 33699.0
+          },
+          {
+            "attributeID": 183,
+            "value": 60515.0
+          },
+          {
+            "attributeID": 184,
+            "value": 3436.0
+          },
+          {
+            "attributeID": 263,
+            "value": 200.0
+          },
+          {
+            "attributeID": 265,
+            "value": 200.0
+          },
+          {
+            "attributeID": 277,
+            "value": 5.0
+          },
+          {
+            "attributeID": 278,
+            "value": 1.0
+          },
+          {
+            "attributeID": 279,
+            "value": 5.0
+          },
+          {
+            "attributeID": 422,
+            "value": 2.0
+          },
+          {
+            "attributeID": 552,
+            "value": 50.0
+          }
+        ],
+        "dogmaEffects": [
+          {
+            "effectID": 10,
+            "isDefault": 1
+          }
+        ]
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 60480,
+      "data": {
+        "descriptionID": 587892,
+        "typeID": 60480,
+        "graphicID": 1223,
+        "capacity": 0.0,
+        "metaLevel": 10,
+        "isDynamicType": 1,
+        "typeNameID": 587891,
+        "volume": 25.0,
+        "published": 1,
+        "radius": 35.0,
+        "metaGroupID": 15,
+        "raceID": 8,
+        "mass": 12000.0,
+        "basePrice": 271072.0,
+        "portionSize": 1,
+        "techLevel": 1,
+        "groupID": 100
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 60480,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 500.0
+          },
+          {
+            "attributeID": 182,
+            "value": 3441.0
+          },
+          {
+            "attributeID": 183,
+            "value": 60515.0
+          },
+          {
+            "attributeID": 184,
+            "value": 3436.0
+          },
+          {
+            "attributeID": 263,
+            "value": 500.0
+          },
+          {
+            "attributeID": 265,
+            "value": 500.0
+          },
+          {
+            "attributeID": 277,
+            "value": 5.0
+          },
+          {
+            "attributeID": 278,
+            "value": 1.0
+          },
+          {
+            "attributeID": 279,
+            "value": 5.0
+          },
+          {
+            "attributeID": 422,
+            "value": 2.0
+          },
+          {
+            "attributeID": 552,
+            "value": 100.0
+          }
+        ],
+        "dogmaEffects": [
+          {
+            "effectID": 10,
+            "isDefault": 1
+          }
+        ]
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 60481,
+      "data": {
+        "descriptionID": 587894,
+        "typeID": 60481,
+        "graphicID": 1225,
+        "capacity": 0.0,
+        "metaLevel": 10,
+        "isDynamicType": 1,
+        "typeNameID": 587893,
+        "volume": 25.0,
+        "published": 1,
+        "radius": 35.0,
+        "metaGroupID": 15,
+        "raceID": 8,
+        "mass": 12000.0,
+        "basePrice": 140000.0,
+        "portionSize": 1,
+        "techLevel": 1,
+        "groupID": 100
+      }
+    },
+    {
+      "dataset": "client/typedogma",
+      "key": 60481,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 9,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 182,
+            "value": 23594.0
+          },
+          {
+            "attributeID": 183,
+            "value": 60515.0
+          },
+          {
+            "attributeID": 184,
+            "value": 3436.0
+          },
+          {
+            "attributeID": 263,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 265,
+            "value": 1000.0
+          },
+          {
+            "attributeID": 277,
+            "value": 5.0
+          },
+          {
+            "attributeID": 278,
+            "value": 1.0
+          },
+          {
+            "attributeID": 279,
+            "value": 5.0
+          },
+          {
+            "attributeID": 422,
+            "value": 2.0
+          },
+          {
+            "attributeID": 552,
+            "value": 300.0
+          }
+        ],
+        "dogmaEffects": [
+          {
+            "effectID": 10,
+            "isDefault": 1
+          }
+        ]
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 90611,
+      "data": {
+        "descriptionID": 1022085,
+        "typeID": 90611,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "metaLevel": 0,
+        "isDynamicType": 0,
+        "typeNameID": 1022084,
+        "iconID": 27204,
+        "published": 1,
+        "marketGroupID": 3800,
+        "volume": 1.0,
+        "mass": 1.0,
+        "basePrice": 1000.0,
+        "portionSize": 1,
+        "techLevel": 1,
+        "groupID": 1964
+      }
+    },
+    {
+      "dataset": "client/dynamicitemattributes",
+      "key": 90611,
+      "data": {
+        "inputOutputMapping": [
+          {
+            "resultingType": 90618,
+            "applicableTypes": [
+              43699,
+              43700,
+              43701
+            ]
+          }
+        ],
+        "attributeIDs": {
+          "37": {
+            "max": 1.149999976158142,
+            "min": 0.699999988079071
+          },
+          "73": {
+            "max": 1.100000023841858,
+            "min": 0.8999999761581421
+          },
+          "77": {
+            "max": 1.2999999523162842,
+            "min": 0.8500000238418579
+          },
+          "3153": {
+            "max": 1.149999976158142,
+            "min": 0.800000011920929
+          },
+          "3154": {
+            "max": 1.2999999523162842,
+            "min": 0.699999988079071
+          },
+          "54": {
+            "max": 1.2999999523162842,
+            "min": 0.75
+          }
+        }
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 90619,
+      "data": {
+        "descriptionID": 1022103,
+        "typeID": 90619,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "metaLevel": 0,
+        "isDynamicType": 0,
+        "typeNameID": 1022102,
+        "iconID": 27211,
+        "published": 1,
+        "marketGroupID": 3800,
+        "volume": 1.0,
+        "mass": 1.0,
+        "basePrice": 1000.0,
+        "portionSize": 1,
+        "techLevel": 1,
+        "groupID": 1964
+      }
+    },
+    {
+      "dataset": "client/dynamicitemattributes",
+      "key": 90619,
+      "data": {
+        "inputOutputMapping": [
+          {
+            "resultingType": 90621,
+            "applicableTypes": [
+              41030,
+              93143
+            ]
+          }
+        ],
+        "attributeIDs": {
+          "37": {
+            "max": 1.149999976158142,
+            "min": 0.699999988079071
+          },
+          "73": {
+            "max": 1.100000023841858,
+            "min": 0.8999999761581421
+          },
+          "77": {
+            "max": 1.2999999523162842,
+            "min": 0.8500000238418579
+          },
+          "3153": {
+            "max": 1.149999976158142,
+            "min": 0.800000011920929
+          },
+          "3154": {
+            "max": 1.2999999523162842,
+            "min": 0.699999988079071
+          },
+          "54": {
+            "max": 1.2999999523162842,
+            "min": 0.75
+          }
+        }
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 90620,
+      "data": {
+        "descriptionID": 1022105,
+        "typeID": 90620,
+        "radius": 1.0,
+        "capacity": 0.0,
+        "metaLevel": 0,
+        "isDynamicType": 0,
+        "typeNameID": 1022104,
+        "iconID": 27204,
+        "published": 1,
+        "marketGroupID": 3800,
+        "volume": 1.0,
+        "mass": 1.0,
+        "basePrice": 1000.0,
+        "portionSize": 1,
+        "techLevel": 1,
+        "groupID": 1964
+      }
+    },
+    {
+      "dataset": "client/dynamicitemattributes",
+      "key": 90620,
+      "data": {
+        "inputOutputMapping": [
+          {
+            "resultingType": 90622,
+            "applicableTypes": [
+              43681,
+              93145
+            ]
+          }
+        ],
+        "attributeIDs": {
+          "37": {
+            "max": 1.149999976158142,
+            "min": 0.699999988079071
+          },
+          "73": {
+            "max": 1.100000023841858,
+            "min": 0.8999999761581421
+          },
+          "77": {
+            "max": 1.2999999523162842,
+            "min": 0.8500000238418579
+          },
+          "3153": {
+            "max": 1.149999976158142,
+            "min": 0.800000011920929
+          },
+          "3154": {
+            "max": 1.2999999523162842,
+            "min": 0.699999988079071
+          },
+          "54": {
+            "max": 1.2999999523162842,
+            "min": 0.75
+          }
+        }
       }
     }
   ]

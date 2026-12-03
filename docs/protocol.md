@@ -656,6 +656,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Drones
 
+- [Published drone coverage](protocol/drones.md#published-drone-coverage)
 - [Salvage targets and repair drone safety](protocol/drones.md#salvage-targets-and-repair-drone-safety)
 - [abandoned drones](protocol/drones.md#drone-control-on-ship-destruction--november-17-2026)
 - [Utility and mining drones, November 15, 2026](protocol/drones.md#utility-and-mining-drones-november-15-2026)

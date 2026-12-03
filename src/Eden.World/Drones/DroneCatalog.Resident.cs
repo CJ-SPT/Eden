@@ -42,6 +42,12 @@ internal static partial class DroneCatalog
     {
         bool dynamic = itemId is not null && MutationCatalog.IsResult(catalog, typeId);
         var attributes = dynamic ? MutaplasmidStore.Attributes(world, catalog, itemId!.Value, typeId) : catalog.FittingAttributes(typeId);
+        double? itemDamageBasis = dynamic
+            ? attributes.GetValueOrDefault(DogmaAttributeId.EmDamage)
+                + attributes.GetValueOrDefault(DogmaAttributeId.ExplosiveDamage)
+                + attributes.GetValueOrDefault(DogmaAttributeId.KineticDamage)
+                + attributes.GetValueOrDefault(DogmaAttributeId.ThermalDamage)
+            : null;
         if (FighterDeckRules.StandupClass(attributes) is not null)
         {
             return Profile(catalog, typeId);
@@ -51,7 +57,8 @@ internal static partial class DroneCatalog
         long shipId = controllerShipId ?? pilot.ActiveShipId;
         if (shipId == 0)
         {
-            return DroneRules.ApplySkills(Profile(catalog, typeId, dynamic ? attributes : null), Skills(world, catalog, pilotId), required);
+            var basis = Profile(catalog, typeId, dynamic ? attributes : null) with { ItemDamageBasis = itemDamageBasis };
+            return DroneRules.ApplySkills(basis, Skills(world, catalog, pilotId), required);
         }
         var key = new FitCacheKey(pilotId, shipId, dynamic ? itemId!.Value : -typeId);
         string? revision = world.FitRevision(pilotId);
@@ -83,7 +90,7 @@ internal static partial class DroneCatalog
             }
             world.StageFit(key, revision, fitted);
         }
-        var profile = Profile(catalog, typeId, fitted);
+        var profile = Profile(catalog, typeId, fitted) with { ItemDamageBasis = itemDamageBasis };
         if (profile.FighterAttack is { } weapon)
         {
             // Pinned effects 6560, 6561 and 6563 apply fighter damage, light fighter speed and heavy fighter damage.

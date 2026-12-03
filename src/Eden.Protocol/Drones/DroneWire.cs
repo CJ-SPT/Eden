@@ -57,6 +57,12 @@ internal static class DroneWire
         IReadOnlyDictionary<DogmaAttributeId, double> basis
     )
     {
+        double damageBasis =
+            profile.ItemDamageBasis
+            ?? basis.GetValueOrDefault(DogmaAttributeId.EmDamage)
+                + basis.GetValueOrDefault(DogmaAttributeId.ExplosiveDamage)
+                + basis.GetValueOrDefault(DogmaAttributeId.KineticDamage)
+                + basis.GetValueOrDefault(DogmaAttributeId.ThermalDamage);
         var attributes = new Dictionary<DogmaAttributeId, double>
         {
             [DogmaAttributeId.StructureHitPoints] = profile.Defense.Structure,
@@ -67,15 +73,9 @@ internal static class DroneWire
             [DogmaAttributeId.AccuracyFalloff] = profile.Falloff,
             [DogmaAttributeId.TrackingSpeed] = profile.Tracking,
             [DogmaAttributeId.DamageMultiplier] =
-                profile.Damage.Total == 0
-                    ? basis.GetValueOrDefault(DogmaAttributeId.DamageMultiplier)
-                    : profile.Damage.Total
-                        / (
-                            basis.GetValueOrDefault(DogmaAttributeId.EmDamage)
-                            + basis.GetValueOrDefault(DogmaAttributeId.ExplosiveDamage)
-                            + basis.GetValueOrDefault(DogmaAttributeId.KineticDamage)
-                            + basis.GetValueOrDefault(DogmaAttributeId.ThermalDamage)
-                        ),
+                damageBasis > 0 && profile.Damage.Total > 0
+                    ? profile.Damage.Total / damageBasis
+                    : basis.GetValueOrDefault(DogmaAttributeId.DamageMultiplier),
         };
         if (profile.Utility is { } utility)
         {
@@ -97,6 +97,11 @@ internal static class DroneWire
             )
             {
                 attributes[amount] = utility.Amount;
+            }
+            if (utility.Mining)
+            {
+                attributes[DogmaAttributeId.MiningResidueChance] = utility.ResidueChance * 100;
+                attributes[DogmaAttributeId.MiningResidueMultiplier] = utility.ResidueMultiplier;
             }
         }
         profile.Sensors?.Apply(attributes);
@@ -155,7 +160,7 @@ internal sealed record DroneSlimItem(DroneContact Drone) : SlimItem
             Drone.Id,
             Drone.Profile.TypeId,
             Drone.PilotId,
-            fighter ? Drone.Profile.FighterGroup : DroneRules.CombatDroneGroup,
+            fighter ? Drone.Profile.FighterGroup : Drone.Profile.DroneGroup,
             (int)(fighter ? InventoryCategory.Fighter : InventoryCategory.Drone)
         );
         if (fighter)

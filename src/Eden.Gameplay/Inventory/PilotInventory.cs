@@ -21,6 +21,7 @@ public sealed record InventoryItem(
 )
 {
     public bool BlueprintCopy => BlueprintRuns >= 0;
+    public bool HasDynamicAttributes { get; init; }
 }
 
 public sealed record InventoryChange(InventoryItem Item, InventoryItem? Previous);

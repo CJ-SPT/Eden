@@ -79,6 +79,14 @@ internal sealed partial class PilotDroneStore(
         }
     }
 
+    private static void RequireControlHull(DroneProfile profile, int shipTypeId)
+    {
+        if (!profile.CanControlFrom(shipTypeId))
+        {
+            throw new InvalidDataException("Excavator and Pluto drones require a Rorqual.");
+        }
+    }
+
     private static SpacePosition Position(FlightPosition position) => new(position.X, position.Y, position.Z);
 
     // Ordinary undocks inherit the station's system; explicit IDs are saved by travel.
@@ -131,12 +139,14 @@ internal sealed partial class PilotDroneStore(
         transaction.Commit();
     }
 
-    public DroneProfile? Profile(long pilotId, int typeId)
+    public DroneProfile? Profile(long pilotId, int typeId) => Profile(pilotId, typeId, null);
+
+    public DroneProfile? Profile(long pilotId, int typeId, long? itemId)
     {
         using CatalogDbContext catalog = new(database.CatalogPath);
         try
         {
-            return WorldActionScope.Inspect(database, world => DroneCatalog.Skilled(world, catalog, pilotId, typeId));
+            return WorldActionScope.Inspect(database, world => DroneCatalog.Skilled(world, catalog, pilotId, typeId, itemId: itemId));
         }
         catch (InvalidDataException)
         {
@@ -177,15 +187,10 @@ internal sealed partial class PilotDroneStore(
                 if (UtilityDroneRules.Group(catalog.RequireItem(item.TypeId).GroupId))
                 {
                     RequireResident();
-                    if (
-                        UtilityDroneRules.RequiresRorqual(MutationCatalog.BaseType(catalog, item.TypeId))
-                        && ship.TypeId != UtilityDroneRules.Rorqual
-                    )
-                    {
-                        throw new InvalidDataException("Excavator and Pluto drones require a Rorqual.");
-                    }
                 }
-                return (Item: item, Request: request, Profile: DroneCatalog.Skilled(world, catalog, pilotId, item));
+                var profile = DroneCatalog.Skilled(world, catalog, pilotId, item);
+                RequireControlHull(profile, ship.TypeId);
+                return (Item: item, Request: request, Profile: profile);
             })
             .ToArray();
         var active = world

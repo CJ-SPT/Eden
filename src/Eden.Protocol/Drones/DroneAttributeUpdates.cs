@@ -31,6 +31,14 @@ internal sealed class DroneAttributeUpdates(IPilotDrones drones, IPilotInventory
             )
         )
         {
+            if (item.HasDynamicAttributes)
+            {
+                if (drones.Profile(pilot, item.TypeId, item.Id) is { } individual)
+                {
+                    Add(item.Id, DroneWire.Attributes(individual, fitting.Attributes(item.TypeId)));
+                }
+                continue;
+            }
             if (!attributes.TryGetValue(item.TypeId, out var values))
             {
                 if (drones.Profile(pilot, item.TypeId) is not { } profile)
@@ -50,10 +58,16 @@ internal sealed class DroneAttributeUpdates(IPilotDrones drones, IPilotInventory
         {
             foreach (var contact in drones.List(context.Pilot.SystemId, now).Where(drone => drone.PilotId == pilot && drone.ShipId == ship))
             {
-                if (!attributes.TryGetValue(contact.Profile.TypeId, out var values) || values is null)
+                var profile = contact.Profile;
+                if (profile.ItemDamageBasis is not null)
                 {
-                    values = DroneWire.Attributes(contact.Profile, fitting.Attributes(contact.Profile.TypeId));
-                    attributes[contact.Profile.TypeId] = values;
+                    Add(contact.Id, DroneWire.Attributes(profile, fitting.Attributes(profile.TypeId)));
+                    continue;
+                }
+                if (!attributes.TryGetValue(profile.TypeId, out var values) || values is null)
+                {
+                    values = DroneWire.Attributes(profile, fitting.Attributes(profile.TypeId));
+                    attributes[profile.TypeId] = values;
                 }
                 Add(contact.Id, values);
             }

@@ -1,3 +1,4 @@
+using Eden.Data.World.Drones;
 using Eden.Data.World.Mining;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
@@ -5,6 +6,10 @@ using Eden.Gameplay.Drones;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Protocol.PilotSessions;
+using Eden.Protocol.Tests.Fixtures;
+using Eden.World.Catalog;
+using Eden.World.Drones;
+using Eden.World.Storage;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Eden.Protocol.Tests.Flight;
@@ -12,6 +17,136 @@ namespace Eden.Protocol.Tests.Flight;
 public sealed partial class CapitalTravelTests
 {
     private const int HeavyWater = 16272;
+
+    [Theory]
+    [InlineData(UtilityDroneRules.ExcavatorOre, false, 80, 60_000)]
+    [InlineData(UtilityDroneRules.ExcavatorIce, true, 1000, 310_000)]
+    [InlineData(UtilityDroneRules.PlutoOre, false, 64, 60_000)]
+    [InlineData(UtilityDroneRules.PlutoIce, true, 1000, 387_500)]
+    public async Task RorqualDronesHarvestDeliverAndRecallAcrossRestart(int droneType, bool ice, int baseAmount, int baseDuration)
+    {
+        using Fixture fixture = new(
+            UtilityDroneRules.Rorqual,
+            Oxygen,
+            extendCatalog: path =>
+            {
+                PassiveCatalogFixture.LoadUtilityDrones(path);
+                PassiveCatalogFixture.LoadMining(path);
+            }
+        );
+        using CatalogDbContext catalog = new(new WorldDatabase(fixture.Db.Path).CatalogPath);
+        var basis = DroneCatalog.Profile(catalog, droneType);
+        Assert.Equal(1100, basis.Volume);
+        Assert.Equal(25, basis.Bandwidth);
+        Assert.Equal(ice ? UtilityDroneKind.IceMining : UtilityDroneKind.OreMining, basis.Utility!.Kind);
+        Assert.Equal(baseAmount, basis.Utility.Amount);
+        Assert.Equal(baseDuration, basis.Utility.DurationMilliseconds);
+
+        long stack = fixture.PutInTrainedHold(droneType, 1, InventoryFlag.DroneBay);
+        var pilot = fixture.Db.Store.FindPilot(1000001)!;
+        long pilotId = pilot.PilotId;
+        fixture.Db.Store.SetPosition(pilot.ShipId, new(1_000_000_000, 0, 0), Jan);
+        var drones = fixture.Db.Services.GetRequiredService<IPilotDrones>();
+        long drone = Assert.Single(Assert.Single(drones.Launch(pilotId, [new(stack, 1)], fixture.Clock.Now).Launches).DroneIds);
+        var contact = Assert.Single(drones.List(Jan, fixture.Clock.Now), contact => contact.Id == drone);
+        Assert.True(contact.Profile.RequiresRorqual);
+        const long rock = 8_000_000_000_201;
+        const long mismatchedRock = rock + 1;
+        const int oreType = 1230;
+        const int iceType = 16262;
+        const int quantity = 100_000;
+        int compatible = ice ? iceType : oreType;
+        using (var action = fixture.Live.Economy.Begin(new(systems: [Jan])))
+        {
+            action.Add(Deposit(rock, compatible));
+            action.Add(Deposit(mismatchedRock, ice ? oreType : iceType));
+            action.Commit();
+        }
+        Assert.Throws<InvalidDataException>(() => Mine(mismatchedRock));
+        Mine(rock);
+        fixture.Clock.Seconds++;
+        Assert.Empty(Advance().Changes);
+        var working = fixture.Live.Economy.Inspect(world => PilotDroneStore.ReadWork(world.Set<WorldDrone>().Find(drone)!));
+        Assert.Equal(fixture.Clock.Now, working.StartedAt);
+        long duration = (long)Math.Ceiling(contact.Profile.Utility!.DurationMilliseconds * TimeSpan.TicksPerMillisecond);
+        Assert.Equal(working.StartedAt + duration, working.DueAt);
+        fixture.Clock.AdvanceWallTime(TimeSpan.FromTicks(duration - 1));
+        Assert.Empty(Advance().Changes);
+        Assert.Equal(quantity, RockQuantity());
+        fixture.Clock.AdvanceWallTime(TimeSpan.FromTicks(1));
+        Assert.Empty(Advance().Changes);
+        Assert.InRange(RockQuantity(), 1, quantity - 1);
+
+        await fixture.Live.FlushAsync();
+        fixture.Reopen(restart: true);
+        drones = fixture.Db.Services.GetRequiredService<IPilotDrones>();
+        Assert.Equal(0, Assert.Single(drones.List(Jan, fixture.Clock.Now), contact => contact.Id == drone).ShipId);
+        long remaining = RockQuantity();
+        drones.Order(pilotId, [drone], DroneOrder.Reconnect, null, new HashSet<long>(), fixture.Clock.Now);
+        fixture.Clock.Seconds++;
+        var delivered = Assert.Single(Advance().Changes).Item;
+        Assert.Equal(compatible, delivered.TypeId);
+        Assert.Equal((int)InventoryFlag.GeneralMiningHold, delivered.FlagId);
+        double expectedUnits = contact.Profile.Utility.Amount / (ice ? 1000 : 0.1);
+        Assert.InRange(delivered.Quantity, (int)Math.Floor(expectedUnits), (int)Math.Ceiling(expectedUnits));
+        Assert.Equal(remaining, RockQuantity());
+        drones.Order(pilotId, [drone], DroneOrder.ReturnToBay, null, new HashSet<long>(), fixture.Clock.Now);
+        fixture.Clock.Seconds++;
+        var recovered = Assert.Single(Advance().Changes).Item;
+        Assert.Equal(drone, recovered.Id);
+        Assert.Equal((int)InventoryFlag.DroneBay, recovered.FlagId);
+        Assert.Empty(drones.List(Jan, fixture.Clock.Now));
+
+        DroneUpdate Advance() => drones.Advance(pilotId, fixture.Clock.Now, (int)fixture.Clock.Seconds);
+
+        long RockQuantity() => fixture.Live.Economy.Inspect(world => world.Set<WorldAsteroid>().Find(rock)!.Quantity);
+
+        void Mine(long id) => drones.Order(pilotId, [drone], DroneOrder.Mine, id, new HashSet<long> { id }, fixture.Clock.Now);
+
+        WorldAsteroid Deposit(long id, int type) =>
+            new()
+            {
+                Id = id,
+                TypeId = type,
+                SystemId = Jan,
+                BeltId = 40088235,
+                Quantity = quantity,
+                X = contact.Position.X + 200,
+                Radius = 30,
+            };
+    }
+
+    [Fact]
+    public void RorqualDronesCannotReconnectFromASubcapital()
+    {
+        using Fixture fixture = new(UtilityDroneRules.Rorqual, Oxygen, extendCatalog: PassiveCatalogFixture.LoadUtilityDrones);
+        const int miningDrone = 10246;
+        const int brutix = 16229;
+        long restrictedStack = fixture.PutInTrainedHold(UtilityDroneRules.PlutoIce, 1, InventoryFlag.DroneBay);
+        long ordinaryStack = fixture.PutInTrainedHold(miningDrone, 1, InventoryFlag.DroneBay);
+        var pilot = fixture.Db.Store.FindPilot(1000001)!;
+        fixture.Train(pilot.PilotId, ((int)DroneSkill.Drones, 2));
+        SpacePosition origin = new(1_000_000_000, 0, 0);
+        fixture.Db.Store.SetPosition(pilot.ShipId, origin, Jan);
+        var drones = fixture.Db.Services.GetRequiredService<IPilotDrones>();
+        var launched = drones.Launch(pilot.PilotId, [new(restrictedStack, 1), new(ordinaryStack, 1)], fixture.Clock.Now).Launches;
+        long restricted = Assert.Single(Assert.Single(launched, launch => launch.StackId == restrictedStack).DroneIds);
+        long ordinary = Assert.Single(Assert.Single(launched, launch => launch.StackId == ordinaryStack).DroneIds);
+        drones.Release(pilot.PilotId, pilot.ShipId);
+
+        fixture.Db.Store.SetPosition(pilot.ShipId, null);
+        long replacement = fixture.AssembleAndBoard(fixture.Db.Store.FindPilot(1000001)!, brutix);
+        fixture.Db.Store.SetPosition(replacement, origin, Jan);
+        using Client subcapital = fixture.Select(1000001);
+        var failed = Assert.IsType<PilotCallResult.Failure>(
+            subcapital.Call("entity", "CmdReconnectToDrones", new List<object?> { ordinary, restricted })
+        );
+        Assert.Equal("Excavator and Pluto drones require a Rorqual.", failed.Message);
+        Assert.All(drones.List(Jan, fixture.Clock.Now), contact => Assert.Equal(0, contact.ShipId));
+        Assert.IsType<PilotCallResult.Success>(subcapital.Call("entity", "CmdReconnectToDrones"));
+        Assert.Equal(replacement, Assert.Single(drones.List(Jan, fixture.Clock.Now), contact => contact.Id == ordinary).ShipId);
+        Assert.Equal(0, Assert.Single(drones.List(Jan, fixture.Clock.Now), contact => contact.Id == restricted).ShipId);
+    }
 
     [Fact]
     public async Task RorqualPaysForIndustrialCoreAndImprovesExcavatorYield()

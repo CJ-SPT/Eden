@@ -229,6 +229,11 @@ public static class UtilityDroneRules
                 DurationMilliseconds = utility.DurationMilliseconds * (1 - OperationBonus * Level(DroneSkill.IceHarvestingDroneOperation)),
             };
         }
+        // Build 3662168 effect 12802 gives ore and ice mining drones a yield bonus when they require skill 60515.
+        if (utility.Mining && required.Contains((int)DroneSkill.MutatedDroneSpecialization))
+        {
+            utility = utility with { Amount = utility.Amount * (1 + SpecializationBonus * Level(DroneSkill.MutatedDroneSpecialization)) };
+        }
         foreach (
             var skill in new[]
             {
