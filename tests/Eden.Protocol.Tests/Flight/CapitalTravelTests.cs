@@ -60,14 +60,7 @@ public sealed partial class CapitalTravelTests
         }
         fixture.MoveSecondToJita();
         using Client passenger = fixture.Select(1000002);
-        Assert.Null(fixture.Fleets.Identity(passenger.Pilot.PilotId));
-        fixture.Fleets.Invite(
-            host.Pilot.PilotId,
-            fleet,
-            passenger.Pilot.PilotId,
-            new(FleetRules.NoGroup, FleetRules.NoGroup, FleetRole.Member)
-        );
-        fixture.Fleets.Accept(passenger.Pilot.PilotId, fleet);
+        Assert.Equal(fleet, fixture.Fleets.Identity(passenger.Pilot.PilotId)?.FleetId);
         fixture.Clock.Seconds += 60;
         var field = Assert.Single(fixture.Travel.FleetFields(host.Pilot.PilotId));
         Assert.Equal(CapitalTravelRules.CovertMobileField, field.Beacon.TypeId);
@@ -120,7 +113,8 @@ public sealed partial class CapitalTravelTests
         Assert.IsType<PilotCallResult.Success>(passenger.Call("charUnboundMgr", "SelectCharacterID", passengerId));
         passenger.Packets.Clear();
         await passenger.TickAsync();
-        Assert.DoesNotContain(passenger.Packets, packet => ContainsText(packet, "OnBridgeModeChange"));
+        var refreshed = Assert.IsType<BlueInstance>(Assert.Single(passenger.Packets, p => ContainsText(p, "OnBridgeModeChange")));
+        Assert.Equal(new object?[] { host.Pilot.ShipId, (long)Jan, field.Beacon.Id, true }, NotificationArguments(refreshed));
 
         fixture.Clock.Seconds += 17;
         await passenger.TickAsync();

@@ -10,12 +10,14 @@ public sealed partial class FleetRulesTests
 
     private static FleetPlacement Member => new(FleetRules.NoGroup, FleetRules.NoGroup, FleetRole.Member);
 
+    private static Guid SessionId(long pilot) => new((int)pilot, 0, 0, new byte[8]);
+
     private static (FleetWorld World, CooperativeFleet Fleet) Create(int count = 3)
     {
         FleetWorld world = new(100000000);
         for (long id = 1; id <= count; id++)
         {
-            world.Update(Guid.NewGuid(), Pilot(id));
+            world.Update(SessionId(id), Pilot(id));
         }
         var fleet = world.Create(1);
         for (long id = 2; id <= count; id++)
@@ -51,6 +53,7 @@ public sealed partial class FleetRulesTests
         Assert.NotEqual(replaced.Version, world.Membership(2)!.Version);
         world.Update(replacement, null);
         Assert.Null(world.Membership(2));
+        Assert.Equal(fleet.Id, world.Identity(2)?.FleetId);
     }
 
     [Fact]
@@ -192,8 +195,8 @@ public sealed partial class FleetRulesTests
     public void GroupWarpUsesSameSystemRangeAndFreshMembershipShipAndOptOutState(double distance, bool eligible)
     {
         var (world, fleet) = Create();
-        world.Update(Guid.NewGuid(), Pilot(2, distance));
-        world.Update(Guid.NewGuid(), Pilot(3, 0, 30000144));
+        world.Update(SessionId(2), Pilot(2, distance));
+        world.Update(SessionId(3), Pilot(3, 0, 30000144));
         world.Warp(1, fleet.Id, 42, 0, null, 0);
         Assert.Empty(world.Drain(3));
         var orders = world.Drain(2).Where(d => d.Event is FleetEvent.Warp).ToArray();
@@ -219,7 +222,7 @@ public sealed partial class FleetRulesTests
     }
 
     [Fact]
-    public void OfflineAndDepartedLeadersTransferBossDeterministicallyAndLastDepartureDestroysTheFleet()
+    public void DormantFleetReactivatesAndLastExplicitDepartureDestroysTheFleet()
     {
         FleetWorld world = new(1000);
         Guid first = Guid.NewGuid(),
@@ -230,15 +233,23 @@ public sealed partial class FleetRulesTests
         world.Invite(1, fleet, 2, Member, 0);
         world.Accept(2, fleet, 0);
         world.Update(first, null);
+        Assert.Null(world.ActiveIdentity(1));
+        Assert.Equal(FleetRules.BossJob, world.Identity(1)!.Job);
+        world.Update(second, null);
+        long deadline = FleetRules.ReconnectGrace.Ticks;
+        world.ExpireDisconnects(deadline);
+        Assert.False(world.CanBind(2, fleet, deadline));
+        Assert.Throws<InvalidDataException>(() => world.Read(2, fleet));
+        Assert.Equal(fleet, world.Identity(2)?.FleetId);
+
+        world.Update(second, Pilot(2), deadline);
         Assert.Null(world.Identity(1));
         Assert.Equal(FleetRules.BossJob, world.Identity(2)!.Job);
-        var succession = Assert.Single(world.Drain(2), d => d.Event is FleetEvent.Changed);
-        Assert.True(Assert.IsType<FleetEvent.Changed>(succession.Event).OnlyMember);
-        world.Update(second, null);
-        Assert.False(world.CanBind(2, fleet, 0));
-        Assert.Throws<InvalidDataException>(() => world.Read(2, fleet));
-        world.Update(first, Pilot(1));
-        Assert.True(world.Create(1).Id > fleet);
+        var resumed = Assert.IsType<FleetEvent.Joined>(Assert.Single(world.Drain(2)).Event);
+        Assert.Equal(FleetRules.BossJob, resumed.Member.Job);
+        world.Leave(2, fleet);
+        Assert.False(world.CanBind(2, fleet, deadline));
+        Assert.True(world.Create(2).Id > fleet);
     }
 
     [Fact]
@@ -274,11 +285,11 @@ public sealed partial class FleetRulesTests
         var (world, fleet) = Create();
         world.Warp(1, fleet.Id, 42, 0, null, 0);
         var order = Assert.IsType<FleetEvent.Warp>(Assert.Single(world.Drain(2)).Event).Order;
-        world.Update(Guid.NewGuid(), Pilot(1, FleetRules.CommandRange * 2));
+        world.Update(SessionId(1), Pilot(1, FleetRules.CommandRange * 2));
         Assert.True(world.CanExecuteWarp(2, order, 0));
         world.CancelMovementOrders(2);
         Assert.False(world.CanExecuteWarp(2, order, 0));
-        world.Update(Guid.NewGuid(), Pilot(1));
+        world.Update(SessionId(1), Pilot(1));
         world.Warp(1, fleet.Id, 42, 0, null, 0);
         var current = Assert.IsType<FleetEvent.Warp>(Assert.Single(world.Drain(2)).Event).Order;
         Assert.True(world.CanExecuteWarp(2, current, 0));

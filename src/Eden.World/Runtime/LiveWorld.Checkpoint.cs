@@ -1,7 +1,9 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using Eden.Gameplay.Fleets;
 using Eden.Infrastructure.Diagnostics;
 using Eden.World.Capsuleers;
+using Eden.World.Fleets;
 using Eden.World.Maps;
 using Eden.World.Runtime.Combat;
 using Eden.World.Storage;
@@ -22,6 +24,7 @@ internal sealed record WorldResidentCapture(
     CapsuleerRoutineCheckpoint Routines,
     Eden.World.Runtime.Economy.EconomyCheckpoint Economy,
     MapStatisticsCheckpoint MapStatistics,
+    FleetStateCapture? Fleets,
     TimeSpan Wait,
     TimeSpan Capture,
     long AllocatedBytes
@@ -112,7 +115,10 @@ internal sealed partial class LiveWorld
                 _activityCheckpointTicks = activity.ElapsedTicks;
                 ObjectsChanged();
             }
-            long generation = ObserveGeneration();
+            // Capture fleet changes under their owner while persistence already excludes economic writers.
+            // This keeps a paid invitation and its wallet journal in the same saved generation.
+            var (generation, fleets) =
+                (Fleets as CooperativeFleetStore)?.Capture(ObserveGeneration, _savedGeneration) ?? (ObserveGeneration(), null);
             if (generation == _savedGeneration)
             {
                 return null;
@@ -132,6 +138,7 @@ internal sealed partial class LiveWorld
                 CapsuleerRoutines.Capture(),
                 Economy.Capture(),
                 MapStatistics.Capture(SimulationTime),
+                fleets,
                 wait,
                 Stopwatch.GetElapsedTime(started) - wait,
                 GC.GetAllocatedBytesForCurrentThread() - allocated

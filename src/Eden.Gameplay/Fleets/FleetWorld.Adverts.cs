@@ -74,6 +74,7 @@ public sealed partial class FleetWorld
         bool registered = fleet.Advert is not null;
         fleet.Advert = copy;
         fleet.AdvertUpdatedAt = now;
+        MarkPersistentChange();
         if (!registered)
         {
             fleet.AdvertCreatedAt = now;
@@ -96,6 +97,7 @@ public sealed partial class FleetWorld
         }
         fleet.Advert = null;
         fleet.JoinRequests.Clear();
+        MarkPersistentChange();
         Publish(fleet, new FleetEvent.Registration(true, false, fleet.FreeMove, fleet.AutoJoinPlacement?.SquadId));
     }
 
@@ -156,6 +158,7 @@ public sealed partial class FleetWorld
                     throw new InvalidDataException("This fleet has too many pending applications.");
                 }
                 fleet.JoinRequests.Add(actor, pilot);
+                MarkPersistentChange();
                 foreach (
                     var member in fleet.Members.Values.Where(m =>
                         (m.Job & FleetRules.BossJob) != 0 || m.Placement.Role == FleetRole.Commander
@@ -169,18 +172,23 @@ public sealed partial class FleetWorld
         }
         long boss = fleet.Members.Values.Single(m => (m.Job & FleetRules.BossJob) != 0).Pilot.Id;
         var placement = fleet.AutoJoinPlacement ?? new(FleetRules.NoGroup, FleetRules.NoGroup, FleetRole.Member);
-        Invite(boss, fleetId, actor, placement, now);
-        _invitations[actor] = _invitations[actor] with { FromAdvert = true };
+        Invite(boss, fleetId, actor, placement, now, fromAdvert: true);
         return false;
     }
 
     public IReadOnlyList<FleetPilot> JoinRequests(long actor, long fleetId)
     {
         var fleet = ApplicationFleet(actor, fleetId);
-        return fleet.JoinRequests.Values.Where(p => _online.ContainsKey(p.Id) && Identity(p.Id) is null).ToArray();
+        return fleet.JoinRequests.Keys.Where(id => _online.ContainsKey(id) && Identity(id) is null).Select(id => _online[id]).ToArray();
     }
 
-    public void RejectApplication(long actor, long fleetId, long target) => ApplicationFleet(actor, fleetId).JoinRequests.Remove(target);
+    public void RejectApplication(long actor, long fleetId, long target)
+    {
+        if (ApplicationFleet(actor, fleetId).JoinRequests.Remove(target))
+        {
+            MarkPersistentChange();
+        }
+    }
 
     private Fleet ApplicationFleet(long actor, long fleetId)
     {

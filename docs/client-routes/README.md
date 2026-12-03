@@ -42,6 +42,9 @@ recovery calls have focused gameplay validation. [Fighter lifecycle](../protocol
 The corporation administration update resolves the historical `RegisterNewAcceptStructureSettings` and
 `RegisterNewAggressionSettings` gaps. [Corporation administration preferences](../protocol/corporations.md#friendly-fire-and-structure-transfer-preferences)
 
+The Fleets update resolves the historical `LoadFleetSetup` gap on the bound fleet object.
+[Saved fleet setup calls](../protocol/fleets.md#saved-fleet-setups)
+
 ## No handler found, grouped by service
 
 | Service | Count | Methods |
