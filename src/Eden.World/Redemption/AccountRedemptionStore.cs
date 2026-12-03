@@ -11,6 +11,7 @@ using Eden.Gameplay.Skills;
 using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
 using Eden.World.Characters;
+using Eden.World.Docking;
 using Eden.World.Inventory;
 using Eden.World.Market;
 using Eden.World.Runtime;
@@ -21,8 +22,12 @@ using Eden.World.Storage;
 namespace Eden.World.Redemption;
 
 [Injectable]
-internal sealed class AccountRedemptionStore(WorldDatabase database, TimeProvider clock, PilotExpertSystemsStore expertSystems)
-    : IAccountRedemption
+internal sealed partial class AccountRedemptionStore(
+    WorldDatabase database,
+    TimeProvider clock,
+    PilotExpertSystemsStore expertSystems,
+    PilotBoosterStore? boosters = null
+) : IAccountRedemption
 {
     private long Now => clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
 
@@ -42,6 +47,11 @@ internal sealed class AccountRedemptionStore(WorldDatabase database, TimeProvide
     {
         RedemptionRules.Check(grant);
         Account(world, grant.AccountId);
+        bool expert = ActivatesExpertSystem(catalog, grant.TypeId);
+        if (grant.QaOptions is { } options)
+        {
+            grant = grant with { QaOptions = CheckQaReward(catalog, grant, options, expert) };
+        }
         var prior = world.Filter<SavedRedeemToken>(t => t.AccountId == grant.AccountId && t.Reference == grant.Reference).SingleOrDefault();
         if (prior is not null)
         {
@@ -52,6 +62,7 @@ internal sealed class AccountRedemptionStore(WorldDatabase database, TimeProvide
                 || prior.Description != grant.Description
                 || prior.StationId != grant.StationId
                 || prior.ExpiresAt != grant.ExpiresAt
+                || prior.QaOptions != grant.QaOptions
             )
             {
                 throw new InvalidDataException("This grant reference already has a different reward.");
@@ -62,8 +73,20 @@ internal sealed class AccountRedemptionStore(WorldDatabase database, TimeProvide
         {
             throw new InvalidDataException("The redeem grant must expire in the future.");
         }
-        bool expert = ActivatesExpertSystem(catalog, grant.TypeId);
-        CheckType(catalog, grant.TypeId, expert);
+        if (grant.QaOptions?.Blueprint is null)
+        {
+            CheckType(catalog, grant.TypeId, expert, grant.QaOptions is not null);
+        }
+        if (
+            grant.QaOptions is not null
+            && world
+                .Filter<SavedRedeemToken>(t => t.AccountId == grant.AccountId && t.State == RedeemTokenState.Pending)
+                .AsEnumerable()
+                .Count(t => t.QaOptions is not null && !(t.ExpiresAt <= now)) >= RedemptionRules.MaximumBatch
+        )
+        {
+            throw new InvalidDataException("Claim or trash existing QA rewards before creating another.");
+        }
         if (
             (
                 SkillPointRewards.Amount(grant.TypeId) > 0
@@ -91,6 +114,7 @@ internal sealed class AccountRedemptionStore(WorldDatabase database, TimeProvide
                     StationId = grant.StationId,
                     CreatedAt = now,
                     ExpiresAt = grant.ExpiresAt,
+                    QaOptions = grant.QaOptions,
                 }
             )
             .Entity;
@@ -98,8 +122,14 @@ internal sealed class AccountRedemptionStore(WorldDatabase database, TimeProvide
         return Snapshot(catalog, token);
     }
 
-    public IReadOnlyList<RedeemToken> Read(long accountId) =>
-        LiveReadModels.Find(database.Path)?.RedeemTokens(accountId, Now, () => ReadTokens(accountId)) ?? ReadTokens(accountId);
+    public IReadOnlyList<RedeemToken> Read(long accountId)
+    {
+        long now = Now;
+        var tokens = LiveReadModels.Find(database.Path)?.RedeemTokens(accountId, now, () => ReadTokens(accountId)) ?? ReadTokens(accountId);
+        return tokens.Any(token => token.QaOptions?.AvailableAt > now)
+            ? tokens.Where(token => !(token.QaOptions?.AvailableAt > now)).ToArray()
+            : tokens;
+    }
 
     private IReadOnlyList<RedeemToken> ReadTokens(long accountId) =>
         WorldActionScope.Inspect(
@@ -149,6 +179,8 @@ internal sealed class AccountRedemptionStore(WorldDatabase database, TimeProvide
         List<RedeemFailure> errors = [];
         List<RedeemedCurrency> currencies = [];
         List<ExpertSystemEvent> expertEvents = [];
+        List<int> skinLicenses = [];
+        RedeemedBooster? boosterActivation = null;
         ExpertSystemState? expertsBefore = null;
         ExpertSystemState? expertsAfter = null;
         long skillPoints = 0;
@@ -164,9 +196,26 @@ internal sealed class AccountRedemptionStore(WorldDatabase database, TimeProvide
                 || token.State != RedeemTokenState.Pending
                 || token.TypeId != selected.TypeId
                 || token.ExpiresAt <= now
+                || token.QaOptions?.AvailableAt > now
             )
             {
                 errors.Add(new(selected.TokenId, selected.TypeId, "This redeem token is unavailable or expired."));
+                continue;
+            }
+            if (token.QaOptions is { Soulbound: true } && PilotShipSkinLicenseStore.IsPublishedShipLicense(catalog, token.TypeId))
+            {
+                try
+                {
+                    skinLicenses.Add(PilotShipSkinLicenseStore.RedeemLicense(world, catalog, pilotId, token.TypeId, now).SkinId);
+                }
+                catch (InvalidDataException error)
+                {
+                    errors.Add(new(token.Id, token.TypeId, error.Message));
+                    continue;
+                }
+                token.State = RedeemTokenState.Claimed;
+                token.FinishedAt = now;
+                token.PilotId = pilotId;
                 continue;
             }
             long reward = SkillPointRewards.Amount(token.TypeId);
@@ -227,6 +276,37 @@ internal sealed class AccountRedemptionStore(WorldDatabase database, TimeProvide
                 token.ItemId = null;
                 continue;
             }
+            if (token.QaOptions?.Soulbound == true)
+            {
+                if (boosters is null || !PilotBoosterStore.IsPublishedBooster(catalog, token.TypeId))
+                {
+                    errors.Add(new(token.Id, token.TypeId, "This soulbound QA reward has no available activation."));
+                    continue;
+                }
+                try
+                {
+                    var activation = boosters.Redeem(world, catalog, pilot, token.TypeId, now);
+                    boosterActivation = new(
+                        activation.Snapshot,
+                        activation.Training with
+                        {
+                            ChangedSkills = (boosterActivation?.Training.ChangedSkills ?? [])
+                                .Concat(activation.Training.ChangedSkills)
+                                .Distinct()
+                                .ToArray(),
+                        }
+                    );
+                }
+                catch (InvalidDataException error)
+                {
+                    errors.Add(new(token.Id, token.TypeId, error.Message));
+                    continue;
+                }
+                token.State = RedeemTokenState.Claimed;
+                token.FinishedAt = now;
+                token.PilotId = pilotId;
+                continue;
+            }
             if (!destinationResolved)
             {
                 destination =
@@ -253,7 +333,18 @@ internal sealed class AccountRedemptionStore(WorldDatabase database, TimeProvide
             };
             try
             {
-                CheckType(catalog, token.TypeId);
+                if (token.QaOptions?.Blueprint is { } blueprint)
+                {
+                    CheckBlueprint(catalog, token.TypeId, blueprint);
+                    item.BlueprintRuns = blueprint.Runs;
+                    item.MaterialEfficiency = blueprint.MaterialEfficiency;
+                    item.TimeEfficiency = blueprint.TimeEfficiency;
+                    item.Singleton = blueprint is not { Runs: -1, MaterialEfficiency: 0, TimeEfficiency: 0 };
+                }
+                else
+                {
+                    CheckType(catalog, token.TypeId, qa: token.QaOptions is not null);
+                }
                 if (!useHomeStation || token.StationId.HasValue)
                 {
                     CheckStation(catalog, checked((int)station));
@@ -278,6 +369,8 @@ internal sealed class AccountRedemptionStore(WorldDatabase database, TimeProvide
         {
             Currencies = currencies,
             ExpertSystems = expertsBefore is null ? null : new(expertsBefore, expertsAfter!, null, expertEvents),
+            ActivatedSkins = skinLicenses,
+            ActivatedBooster = boosterActivation,
         };
     }
 
@@ -291,7 +384,13 @@ internal sealed class AccountRedemptionStore(WorldDatabase database, TimeProvide
         foreach (long id in tokens)
         {
             var token = world.Set<SavedRedeemToken>().Find(id);
-            if (token is null || token.AccountId != accountId || token.State != RedeemTokenState.Pending || token.ExpiresAt <= now)
+            if (
+                token is null
+                || token.AccountId != accountId
+                || token.State != RedeemTokenState.Pending
+                || token.ExpiresAt <= now
+                || token.QaOptions?.AvailableAt > now
+            )
             {
                 throw new InvalidDataException("This redeem token is unavailable or expired.");
             }
@@ -349,6 +448,7 @@ internal sealed class AccountRedemptionStore(WorldDatabase database, TimeProvide
                 StationId = original.StationId,
                 CreatedAt = now,
                 ExpiresAt = original.ExpiresAt,
+                QaOptions = original.QaOptions,
             }
         );
         world.SaveChanges();
@@ -392,7 +492,7 @@ internal sealed class AccountRedemptionStore(WorldDatabase database, TimeProvide
     private static bool ActivatesExpertSystem(CatalogDbContext catalog, int id) =>
         IsExpertSystemType(catalog, id) && ExpertSystemCatalog.Read(catalog, id) is { Activatable: true };
 
-    private static void CheckType(CatalogDbContext catalog, int id, bool expert = false)
+    private static void CheckType(CatalogDbContext catalog, int id, bool expert = false, bool qa = false)
     {
         var type = catalog.FittingType(id);
         if (
@@ -411,6 +511,7 @@ internal sealed class AccountRedemptionStore(WorldDatabase database, TimeProvide
             type is null
             || !RedemptionRules.Deliverable((InventoryCategory)type.CategoryId)
                 && !WarpathRewardTypes.Physical(id, (InventoryCategory)type.CategoryId)
+                && !(qa && type.CategoryId == (int)InventoryCategory.SpecialEditionAssets)
                 && id is not (AccountEntitlementRules.CharacterResculptCertificateType or AccountEntitlementRules.TrainingCertificateType)
         )
         {

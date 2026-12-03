@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using Eden.Gameplay.Chat;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Configuration;
+using Eden.Gameplay.Tournaments;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Serialization;
 using Eden.Protocol.Transport;
@@ -16,7 +17,8 @@ public sealed class PilotLogin(
     IWorldTuning? tuning = null,
     PlayerBountyOptions? bounties = null,
     EncounterSurveillanceOptions? ess = null,
-    ChatWordPolicy? wordPolicy = null
+    ChatWordPolicy? wordPolicy = null,
+    TournamentHostOptions? tournament = null
 )
 {
     private static long s_nextClientId = DateTime.UtcNow.Ticks;
@@ -76,7 +78,12 @@ public sealed class PilotLogin(
         using var gatewayAccess = identity.OpenGatewayAccess(credentials.Ticket, accountId);
         long clientId = Interlocked.Increment(ref s_nextClientId);
         await packets.WriteAsync(
-            new LoginSession(accountId, clientId, PilotRoleWire.Advertise(identity.ReadRoles(accountId)), credentials.LanguageId)
+            new LoginSession(
+                accountId,
+                clientId,
+                PilotRoleWire.Advertise(identity.ReadRoles(accountId), tournament?.IsReferee(accountId) == true),
+                credentials.LanguageId
+            )
         );
         (diagnostics?.Information ?? report)($"Authenticated account {accountId}; session {clientId} established.");
 

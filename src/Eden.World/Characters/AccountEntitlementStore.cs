@@ -169,6 +169,7 @@ internal sealed class AccountEntitlementStore(WorldDatabase database, TimeProvid
                 || token.AccountId != accountId
                 || token.State != RedeemTokenState.Pending
                 || token.ExpiresAt <= now
+                || token.QaOptions?.AvailableAt > now
                 || token.TypeId != AccountEntitlementRules.AccountBoundTrainingCertificateType
                 || token.TypeId != selection.TypeId
             )

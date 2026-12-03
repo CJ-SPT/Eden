@@ -1,4 +1,5 @@
 using Eden.Gameplay.Combat;
+using Eden.Gameplay.Tournaments;
 using Eden.Infrastructure.Diagnostics;
 using Eden.Infrastructure.Operations;
 using Eden.Infrastructure.Registration;
@@ -10,7 +11,8 @@ internal sealed class ActivityRewardMaintenance(
     IActivityRewardTicks rewards,
     TimeProvider clock,
     IPilotOperationScope? operations = null,
-    IEncounterSurveillance? ess = null
+    IEncounterSurveillance? ess = null,
+    IHostedTournaments? tournaments = null
 ) : IDisposable
 {
     private Task _loop = Task.CompletedTask;
@@ -46,6 +48,15 @@ internal sealed class ActivityRewardMaintenance(
         catch (Exception error)
         {
             ServerLog.Console.Error($"Activity reward settlement failed and will retry: {error}");
+        }
+        try
+        {
+            using var operation = operations?.Begin();
+            tournaments?.Advance();
+        }
+        catch (Exception error)
+        {
+            ServerLog.Console.Error($"Tournament deadline settlement failed and will retry: {error}");
         }
     }
 

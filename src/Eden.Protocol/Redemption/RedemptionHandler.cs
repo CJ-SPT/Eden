@@ -3,6 +3,7 @@ using Eden.Gameplay.Market;
 using Eden.Gameplay.Redemption;
 using Eden.Gameplay.Skills;
 using Eden.Infrastructure.Registration;
+using Eden.Protocol.Characters;
 using Eden.Protocol.Docking;
 using Eden.Protocol.Market;
 using Eden.Protocol.PilotSessions;
@@ -12,12 +13,13 @@ using Eden.Protocol.Skills;
 namespace Eden.Protocol.Redemption;
 
 [Injectable(InjectionType.Scoped)]
-internal sealed class RedemptionHandler(
+internal sealed partial class RedemptionHandler(
     IAccountRedemption redemption,
     TimeProvider clock,
     FreeSkillPointHandler freePoints,
     LoyaltyWalletHandler loyalty,
-    ExpertSystemHandler expertSystems
+    ExpertSystemHandler expertSystems,
+    BoosterHandler boosters
 ) : IPilotCallHandler
 {
     private long[]? _tokens;
@@ -48,7 +50,10 @@ internal sealed class RedemptionHandler(
         Dictionary<string, object?>? keywords
     )
     {
-        if (service != "userSvc" || method is not ("GetRedeemTokens" or "ClaimRedeemTokens" or "TrashRedeemTokens" or "ReverseRedeem"))
+        if (
+            service != "userSvc"
+            || method is not ("GetRedeemTokens" or "ClaimRedeemTokens" or "TrashRedeemTokens" or "ReverseRedeem" or "CreateRedeemTokenQA")
+        )
         {
             return PilotCallResult.Unsupported;
         }
@@ -57,6 +62,10 @@ internal sealed class RedemptionHandler(
             if (arguments is not object?[] args)
             {
                 throw new InvalidDataException("Invalid redemption arguments.");
+            }
+            if (method == "CreateRedeemTokenQA")
+            {
+                return CreateQa(context, args, keywords);
             }
             bool home = false;
             if (keywords is { Count: > 0 })
@@ -103,6 +112,14 @@ internal sealed class RedemptionHandler(
                         {
                             expertSystems.Apply(context, expertChange);
                         }
+                        foreach (int skin in result.ActivatedSkins)
+                        {
+                            context.Notifications.Add(new ShipSkinLicenseActivated(skin, pilot));
+                        }
+                        if (result.ActivatedBooster is { } booster)
+                        {
+                            boosters.ApplyRedemption(context, booster.Snapshot, booster.Training);
+                        }
                         foreach (
                             var item in result.Items.Where(i =>
                                 i.Item.LocationId == context.Pilot.StationId && context.Pilot.Position is null
@@ -112,7 +129,14 @@ internal sealed class RedemptionHandler(
                             InventoryChangesWire.NotifyItemChange(context, new(item.Item, null));
                         }
                     }
-                    if (result.Items.Count > 0 || result.SkillPoints > 0 || result.Currencies.Count > 0 || result.ExpertSystems is not null)
+                    if (
+                        result.Items.Count > 0
+                        || result.SkillPoints > 0
+                        || result.Currencies.Count > 0
+                        || result.ExpertSystems is not null
+                        || result.ActivatedSkins.Count > 0
+                        || result.ActivatedBooster is not null
+                    )
                     {
                         Changed(context);
                     }
@@ -208,13 +232,35 @@ internal sealed record RedeemTokenRow(RedeemToken Token) : BlueModel
                 ["stationID"] = Token.StationId,
                 ["dateTime"] = Token.CreatedAt,
                 ["expireDateTime"] = Token.ExpiresAt,
-                ["soulbound"] = Token.ActivatesExpertSystem || Token.TypeId == AccountEntitlementRules.AccountBoundTrainingCertificateType,
+                ["soulbound"] =
+                    Token.QaOptions?.Soulbound == true
+                    || Token.ActivatesExpertSystem
+                    || Token.TypeId == AccountEntitlementRules.AccountBoundTrainingCertificateType,
                 ["isAutoInject"] =
-                    Token.ActivatesExpertSystem
+                    Token.QaOptions?.Soulbound == true
+                    || Token.ActivatesExpertSystem
                     || Token.TypeId == AccountEntitlementRules.AccountBoundTrainingCertificateType
                     || SkillPointRewards.Amount(Token.TypeId) > 0
                     || CurrencyRewardRules.Kind(Token.TypeId).HasValue,
-                ["blueprintInfo"] = null,
+                ["blueprintInfo"] = Token.QaOptions?.Blueprint is { } blueprint ? new RedeemBlueprintReply(blueprint) : null,
+                ["blueprintRuns"] = Token.QaOptions?.Blueprint?.Runs ?? 0,
+                ["blueprintMaterialLevel"] = Token.QaOptions?.Blueprint?.MaterialEfficiency ?? 0,
+                ["blueprintProductivityLevel"] = Token.QaOptions?.Blueprint?.TimeEfficiency ?? 0,
+            }
+        );
+}
+
+internal sealed record RedeemBlueprintReply(RedeemBlueprint Blueprint) : BlueModel
+{
+    public override object ToBlue() =>
+        new BlueInstance(
+            "utillib.KeyVal",
+            new Dictionary<string, object?>
+            {
+                ["isCopy"] = Blueprint.Runs > 0,
+                ["runs"] = Blueprint.Runs,
+                ["materialEfficiency"] = Blueprint.MaterialEfficiency,
+                ["timeEfficiency"] = Blueprint.TimeEfficiency,
             }
         );
 }

@@ -1088,7 +1088,7 @@ internal sealed class SharedSpace(
                 && !CloakedOrRecloneProtected(shipId)
                 && ship.Health?.Remaining.Destroyed != true
                 && !TetherProtected(shipId)
-                ? new(shipId, position, ship.Velocity)
+                ? new(shipId, position, ship.Velocity) { ConnectionId = ship.ConnectionId }
                 : null;
         }
     }

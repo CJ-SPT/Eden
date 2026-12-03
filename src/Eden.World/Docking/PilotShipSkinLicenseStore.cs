@@ -10,6 +10,7 @@ using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
 using Eden.World.Inventory;
 using Eden.World.Runtime;
+using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
 
 namespace Eden.World.Docking;
@@ -157,20 +158,17 @@ internal sealed class PilotShipSkinLicenseStore(WorldDatabase database, TimeProv
             }
             int skinId = definition.SkinId;
             var saved = savedLicenses.Find(pilotId, skinId);
-            if (!plannedSkins.Add(skinId) || saved is not null && ShipSkinLicenseRules.IsActive(saved.Expires, now))
+            if (!plannedSkins.Add(skinId))
             {
                 throw new InvalidDataException("That SKIN license is already active on this character.");
             }
-            ShipSkinLicense license = new(skinId, ShipSkinLicenseRules.Expiration(definition.Days, now), definition.IsSingleUse);
-            plan.Add((item, PilotInventoryStore.Read(catalog, item), saved, license));
+            plan.Add((item, PilotInventoryStore.Read(catalog, item), saved, PlanLicense(definition, saved, now)));
         }
 
         List<ShipSkinActivation> activations = [];
         foreach (var (item, before, saved, license) in plan)
         {
-            var record = saved ?? world.Add(new SavedShipSkinLicense { PilotId = pilotId, SkinId = license.SkinId }).Entity;
-            record.Expires = license.Expires;
-            record.IsSingleUse = license.IsSingleUse;
+            StoreLicense(world, pilotId, saved, license);
             item.Quantity--;
             if (item.Quantity == 0)
             {
@@ -180,6 +178,42 @@ internal sealed class PilotShipSkinLicenseStore(WorldDatabase database, TimeProv
         }
         world.Commit();
         return activations;
+    }
+
+    internal static ShipSkinLicense RedeemLicense(WorldAction world, CatalogDbContext catalog, long pilotId, int typeId, long now)
+    {
+        if (
+            world.Pilots.Find(pilotId)?.ActiveShip is not { StoredInId: null } ship
+            || ship.OwnerId != pilotId
+            || world.Set<SavedCharacterDeletion>().Find(pilotId)?.DeletedAt is not null
+        )
+        {
+            throw new InvalidDataException("Select an active pilot to activate a SKIN license.");
+        }
+        if (!IsPublishedShipLicense(catalog, typeId) || LicenseForItem(catalog, typeId) is not { } definition)
+        {
+            throw new InvalidDataException("That item is not a published ship SKIN license.");
+        }
+        var saved = world.Set<SavedShipSkinLicense>().Find(pilotId, definition.SkinId);
+        var license = PlanLicense(definition, saved, now);
+        StoreLicense(world, pilotId, saved, license);
+        return license;
+    }
+
+    private static ShipSkinLicense PlanLicense(CatalogLicense definition, SavedShipSkinLicense? saved, long now)
+    {
+        if (saved is not null && ShipSkinLicenseRules.IsActive(saved.Expires, now))
+        {
+            throw new InvalidDataException("That SKIN license is already active on this character.");
+        }
+        return new(definition.SkinId, ShipSkinLicenseRules.Expiration(definition.Days, now), definition.IsSingleUse);
+    }
+
+    private static void StoreLicense(WorldAction world, long pilotId, SavedShipSkinLicense? saved, ShipSkinLicense license)
+    {
+        var record = saved ?? world.Add(new SavedShipSkinLicense { PilotId = pilotId, SkinId = license.SkinId }).Entity;
+        record.Expires = license.Expires;
+        record.IsSingleUse = license.IsSingleUse;
     }
 
     private LiveWorld Resident =>

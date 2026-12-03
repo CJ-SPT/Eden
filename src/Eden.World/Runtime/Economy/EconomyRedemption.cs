@@ -2,6 +2,7 @@ using System.Text.Json;
 using Eden.Data.World.Market;
 using Eden.Data.World.Redemption;
 using Eden.Gameplay.Redemption;
+using Eden.World.Redemption;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
 
@@ -22,7 +23,8 @@ internal sealed record EconomySavedRedeemToken(
     long? FinishedAt,
     long? PilotId,
     long? ItemId,
-    long? ReversedAt
+    long? ReversedAt,
+    QaRedeemOptions? QaOptions
 );
 
 internal sealed record EconomySavedRedeemedCurrency(
@@ -59,7 +61,8 @@ internal sealed partial class ResidentEconomy
                         row.FinishedAt,
                         row.PilotId,
                         row.ItemId,
-                        row.ReversedAt
+                        row.ReversedAt,
+                        row.QaOptions
                     ),
                 state => new SavedRedeemToken
                 {
@@ -78,10 +81,11 @@ internal sealed partial class ResidentEconomy
                     PilotId = state.PilotId,
                     ItemId = state.ItemId,
                     ReversedAt = state.ReversedAt,
+                    QaOptions = state.QaOptions,
                 },
                 ProjectSavedRedeemToken,
                 "Id,AccountId,Reference,TypeId,Quantity,Label,Description,StationId,CreatedAt,"
-                    + "ExpiresAt,State,FinishedAt,PilotId,ItemId,ReversedAt",
+                    + "ExpiresAt,State,FinishedAt,PilotId,ItemId,ReversedAt,QaOptions",
                 reader =>
                     new(
                         reader.GetInt64(1),
@@ -98,7 +102,8 @@ internal sealed partial class ResidentEconomy
                         reader.IsDBNull(12) ? null : reader.GetInt64(12),
                         reader.IsDBNull(13) ? null : reader.GetInt64(13),
                         reader.IsDBNull(14) ? null : reader.GetInt64(14),
-                        reader.IsDBNull(15) ? null : reader.GetInt64(15)
+                        reader.IsDBNull(15) ? null : reader.GetInt64(15),
+                        reader.IsDBNull(16) ? null : QaRedeemTokenSchema.Deserialize(reader.GetString(16))
                     ),
                 state => new(state.Id),
                 indexes: [new("AccountId", row => row.AccountId), new("ItemId", row => row.ItemId)],
@@ -155,20 +160,21 @@ internal sealed partial class ResidentEconomy
                 $"""
                 INSERT INTO WorldRedeemToken(
                     Id, AccountId, Reference, TypeId, Quantity, Label, Description, StationId, CreatedAt, ExpiresAt, State,
-                    FinishedAt, PilotId, ItemId, ReversedAt)
+                    FinishedAt, PilotId, ItemId, ReversedAt, QaOptions)
                 SELECT
                     json_extract(value,'$.Id'), json_extract(value,'$.AccountId'), json_extract(value,'$.Reference'),
                     json_extract(value,'$.TypeId'), json_extract(value,'$.Quantity'), json_extract(value,'$.Label'),
                     json_extract(value,'$.Description'), json_extract(value,'$.StationId'), json_extract(value,'$.CreatedAt'),
                     json_extract(value,'$.ExpiresAt'), json_extract(value,'$.State'), json_extract(value,'$.FinishedAt'),
-                    json_extract(value,'$.PilotId'), json_extract(value,'$.ItemId'), json_extract(value,'$.ReversedAt')
+                    json_extract(value,'$.PilotId'), json_extract(value,'$.ItemId'), json_extract(value,'$.ReversedAt'),
+                    json_extract(value,'$.QaOptions')
                 FROM json_each({values}) WHERE 1
                 ON CONFLICT(Id) DO UPDATE SET
                     AccountId=excluded.AccountId, Reference=excluded.Reference, TypeId=excluded.TypeId,
                     Quantity=excluded.Quantity, Label=excluded.Label, Description=excluded.Description,
                     StationId=excluded.StationId, CreatedAt=excluded.CreatedAt, ExpiresAt=excluded.ExpiresAt,
                     State=excluded.State, FinishedAt=excluded.FinishedAt, PilotId=excluded.PilotId, ItemId=excluded.ItemId,
-                    ReversedAt=excluded.ReversedAt
+                    ReversedAt=excluded.ReversedAt, QaOptions=excluded.QaOptions
                 """
             );
         }

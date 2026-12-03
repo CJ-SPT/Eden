@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Mining;
+using Eden.Gameplay.Tournaments;
 using Eden.Infrastructure.Diagnostics;
 using Eden.Infrastructure.Operations;
 using Eden.Infrastructure.Registration;
@@ -41,7 +42,8 @@ internal sealed class PilotServices(
     Eden.Protocol.Exploration.IncursionAgencyMonitor? incursionAgency = null,
     SafeLogoffHandler? safeLogoff = null,
     ShipSelfDestructHandler? selfDestruct = null,
-    Eden.Protocol.Exploration.ProvingGroundsHandler? proving = null
+    Eden.Protocol.Exploration.ProvingGroundsHandler? proving = null,
+    TournamentHostOptions? tournament = null
 ) : IPilotSession
 {
     public async Task RunAsync(
@@ -69,7 +71,7 @@ internal sealed class PilotServices(
             using var operation = operations?.Begin();
             return new(accountId, pilots.ReadAccount(accountId), pilots.ListPilots(accountId), flights.Create, clientId, signedSettings)
             {
-                Roles = PilotRoleWire.Advertise(identity.ReadRoles(accountId)),
+                Roles = PilotRoleWire.Advertise(identity.ReadRoles(accountId), tournament?.IsReferee(accountId) == true),
                 StartedTimestamp = sessionStartedAt,
                 LanguageId = languageId,
             };

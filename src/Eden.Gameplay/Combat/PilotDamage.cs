@@ -9,7 +9,10 @@ namespace Eden.Gameplay.Combat;
 // Motion comes from the authoritative space coordinator, never from RPC arguments.
 public sealed record PilotWeaponTarget(long ShipId, SpacePosition Velocity);
 
-public sealed record PilotCombatPresence(long ShipId, SpacePosition Position, SpacePosition Velocity);
+public sealed record PilotCombatPresence(long ShipId, SpacePosition Position, SpacePosition Velocity)
+{
+    public long ConnectionId { get; init; }
+}
 
 public interface IPilotCombatPresence
 {

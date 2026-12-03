@@ -165,6 +165,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Alliances
 
+- [Game master application acceptance](protocol/alliances.md#game-master-application-acceptance)
 - [Alliance registry binding after formation](protocol/alliances.md#alliance-registry-binding-after-formation)
 - [Alliance feature compatibility audit](protocol/alliances.md#alliance-feature-compatibility-audit)
 - [Alliance maintenance ownership and public cache updates](protocol/alliances.md#alliance-maintenance-ownership-and-public-cache-updates)
@@ -364,6 +365,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Characters and skills
 
+- [QA redemption tokens](protocol/characters.md#qa-redemption-tokens)
+- [Daily login campaign](protocol/characters.md#daily-login-campaign)
 - [Login playtime milestone](protocol/characters.md#login-playtime-milestone)
 - [Bonus Skill Point Weekend login campaign](protocol/characters.md#bonus-skill-point-weekend-login-campaign)
 - [Auroral capsule and clone implant](protocol/characters.md#auroral-capsule-and-clone-implant)
@@ -441,6 +444,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 ### Chat, mail and contacts
 
 - [Staff chat mutes](protocol/social.md#staff-chat-mutes)
+- [Private chat reminders](protocol/social.md#private-chat-reminders)
 - [Native word policy checks](protocol/social.md#native-word-policy-checks)
 - [Native browser preferences](protocol/social.md#native-browser-preferences)
 - [Persistent player channels and moderation](protocol/social.md#persistent-player-channels-and-moderation)
@@ -562,6 +566,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Compatibility and route audits
 
+- [Hosted tournaments](protocol/tournaments.md)
+- [Hosted tournaments, login rewards and staff services](protocol/compatibility.md#hosted-tournaments-login-rewards-and-staff-services)
 - [Hosted inspection, scanning and cosmetics routes](protocol/compatibility.md#hosted-inspection-scanning-and-cosmetics-routes)
 - [Hosted challenge, encounter and administration routes](protocol/compatibility.md#hosted-challenge-encounter-and-administration-routes)
 - [Hosted player bounties, trade, fitting and Skyhook cleanup](protocol/compatibility.md#hosted-player-bounties-trade-fitting-and-skyhook-cleanup)
@@ -591,6 +597,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [In-game text for routine rejections](protocol/compatibility.md#in-game-text-for-routine-rejections)
 - <a id="client-rpc-backlog-inventory-november-5-2026"></a>[Client RPC backlog inventory (November 5, 2026)](protocol/compatibility.md#client-rpc-backlog-inventory-november-5-2026)
 - <a id="localization-qa-wrap-compatibility-november-5-2026"></a>[Localization QA wrap compatibility (November 5, 2026)](protocol/compatibility.md#localization-qa-wrap-compatibility-november-5-2026)
+- [Hosted localization text updates](protocol/compatibility.md#hosted-localization-text-updates)
 - <a id="console-logging-cleanup-november-5-2026"></a>[Console logging cleanup (November 5, 2026)](protocol/compatibility.md#console-logging-cleanup-november-5-2026)
 - <a id="placeholder-route-implementation-november-4-2026"></a>[Placeholder route implementation (November 4, 2026)](protocol/compatibility.md#placeholder-route-implementation-november-4-2026)
 - <a id="gameplay-rejection-dialogs-november-2-2026"></a>[Gameplay rejection dialogs, November 2, 2026](protocol/compatibility.md#gameplay-rejection-dialogs-november-2-2026)
@@ -983,6 +990,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Science integration on main, November 9, 2026](protocol/industry.md#science-integration-on-main-november-9-2026)
 - [Personal LP balances across system jumps](protocol/industry.md#personal-lp-balances-across-system-jumps)
 - [LP-wallet nearest-station lookup, November 9, 2026](protocol/industry.md#lp-wallet-nearest-station-lookup-november-9-2026)
+- [Nearest Resource Wars loyalty stores](protocol/industry.md#nearest-resource-wars-loyalty-stores)
 - [Production-driven market progression, November 8, 2026](protocol/industry.md#production-driven-market-progression--november-8-2026)
 - [LP-store Resource Wars presence read, November 8, 2026](protocol/industry.md#lp-store-resource-wars-presence-read-november-8-2026)
 - [Loyalty point stores, November 8, 2026](protocol/industry.md#loyalty-point-stores-november-8-2026)

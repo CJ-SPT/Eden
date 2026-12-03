@@ -39,6 +39,7 @@ public interface IAllianceMembership
     AllianceApplication Apply(long actorId, int allianceId, string text);
     void Withdraw(long actorId, int allianceId);
     void Decide(long actorId, int corporationId, string text, AllianceApplicationStatus status);
+    void ForceAccept(long actorId, int corporationId);
     IReadOnlyList<AllianceApplication> Applications(long actorId, bool forAlliance);
     void DeclareSupport(long actorId, int corporationId);
     void Remove(long actorId, int corporationId);

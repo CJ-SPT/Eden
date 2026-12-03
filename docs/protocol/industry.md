@@ -2364,6 +2364,23 @@ Live acceptance: **Not performed; agent client testing is disabled.** Native ren
 
 Optional maintainer checks: open Industry at a laboratory-only station; research/copy an owned original and manufacture from a copy; deliver a completed invention job and inspect its success/failure and decryptor output presentation.
 
+## Nearest Resource Wars loyalty stores
+
+`RWManager.get_closest_rw_stations(solarSystemID)` returns a dictionary of Resource Wars issuer corporation IDs to NPC
+station IDs. The directory uses published station operations and the same system faction and security rules as
+loyalty-store purchases. It selects the nearest eligible station by stargate jumps, using station ID to break ties.
+Issuers with no reachable station are omitted. Catalog updates invalidate the cached directory.
+
+Build **3662168** `resourcewars/client/iconlabelview.pyj` and `eve/client/script/ui/station/loyaltyPointStore/lpStoreSvc.pyj`
+send the selected pilot's solar system ID. `resourcewars/common/const.pyj` defines the four issuer IDs. EVE.js
+**261130.2** `rwManagerService.js` corroborates the integer-keyed dictionary.
+[EVE University Resource Wars](https://wiki.eveuniversity.org/Resource_Wars) ·
+[CCP Resource Wars introduction](https://www.eveonline.com/news/view/introducing-resource-wars)
+
+`ResourceWarsStoresTests.ResourceWarsStoreDirectoryUsesReachableLoyaltyStationsWithDeterministicTies` passed in
+19.60 seconds after a 41.14-second isolated build. The test covers local and neighboring issuers, a lower-ID station
+without the right service, a disconnected system, tie-breaking and invalid arguments.
+
 ## LP-store Resource Wars presence read (November 8, 2026)
 
 A user-provided native screenshot after the store implementation reported `Unsupported local call RWManager.solarsystem_contains_rw_instances`. Inert inspection of build **3662168** `EveCommandService.OpenLpstore` shows that, after the station-service check, the client calls `RWService.get_rw_corp_for_faction_and_system` before constructing the store tabs. Its `is_rw_system` helper invokes this remote method with **zero arguments** and consumes its truth value. `FirstCompletionTracker._should_highlight_lp_store` uses the same read. This prerequisite was missing from the initial automated opening sequence.

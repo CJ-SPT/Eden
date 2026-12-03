@@ -538,6 +538,55 @@ Not performed; agent client testing is disabled.
 
 None.
 
+## Hosted tournaments, login rewards and staff services
+
+| Hosted operations | Added pairs |
+| --- | ---: |
+| [Tournament directory, referee lifecycle and camera roster](tournaments.md) | 23 |
+| [Daily login campaign](characters.md#daily-login-campaign) | 2 |
+| [Hosted localization text updates](#hosted-localization-text-updates) | 2 |
+| [QA redemption tokens](characters.md#qa-redemption-tokens) | 1 |
+| [Game master alliance application acceptance](alliances.md#game-master-application-acceptance) | 1 |
+| [Private chat reminders](social.md#private-chat-reminders) | 1 |
+| [Nearest Resource Wars loyalty stores](industry.md#nearest-resource-wars-loyalty-stores) | 1 |
+
+World version **294** saves the daily login progress, tournament matches and QA redemption options. Hosts configure
+their own tournament rosters and hull rules, regular login campaign start date and localization text patches.
+
+The build **3662168** scan ran in **145.77 seconds** over `5b7e4b1e`, using archive SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. It found **1,186 of 1,364 pairs (87.0%)**,
+with **170 unmatched**, **8 compatibility-only**, **30 unresolved selectors** outside the pair count and zero scan failures.
+The 1,929 caller sites, generated registry and unresolved CSV match the previous snapshot.
+
+### Automated validation
+
+The route classifier passed 21 checks, catalog setup passed nine, and formatting policy passed nine. These checks and
+the runtime catalog access policy completed in 6.97 seconds.
+
+The combined run passed 403 of 404 cases in 312.98 seconds after a 44.12-second build. The blueprint test fixture
+had stored a catalog string key without its JSON encoding. The final focused run uses the corrected fixture,
+the exact pinned localization source name and a QA-only account for reload.
+The final focused run passed all 11 cases in 23.51 seconds after a 33.97-second build. It covers the tournament
+lifecycle, QA redemption, localization and the existing ship SKIN activation cases.
+Solution restore and build passed in 40.81 seconds with zero warnings or errors. The final formatting and line-width
+check covered 4,027 files in 95.64 seconds.
+
+```text
+FullyQualifiedName~Eden.Protocol.Tests.Tournaments.HostedTournamentTests|FullyQualifiedName~Eden.Protocol.Tests.Chat.StaffChatMailTests|FullyQualifiedName~Eden.Protocol.Tests.Chat.ChatModerationTests|FullyQualifiedName~Eden.Protocol.Tests.Chat.XmppChatTests|FullyQualifiedName~Eden.Protocol.Tests.Alliances.AllianceMembershipTests|FullyQualifiedName~Eden.Protocol.Tests.Market.ResourceWarsStoresTests|FullyQualifiedName~Eden.Protocol.Tests.Market.LoyaltyStoreTests|FullyQualifiedName~Eden.Protocol.Tests.Market.LoyaltyStoreSkinLicenseTests|FullyQualifiedName~Eden.Protocol.Tests.PilotSessions.DailyLoginCampaignTests|FullyQualifiedName~Eden.Protocol.Tests.PilotSessions.SeasonalLoginCampaignTests|FullyQualifiedName~Eden.Protocol.Tests.PilotSessions.LoginMilestoneTests|FullyQualifiedName~Eden.Protocol.Tests.PilotSessions.QaRedemptionTests|FullyQualifiedName~Eden.Protocol.Tests.PilotSessions.RedemptionServiceTests|FullyQualifiedName~Eden.Protocol.Tests.PilotSessions.BoosterServiceTests|FullyQualifiedName~Eden.Protocol.Tests.PilotSessions.LocalizationTextTests|FullyQualifiedName~Eden.Protocol.Tests.PilotSessions.LocalizationServiceTests|FullyQualifiedName~Eden.Protocol.Tests.PilotSessions.MailServiceTests|FullyQualifiedName~Eden.Protocol.Tests.PilotSessions.MailArrivalContractTests|FullyQualifiedName~Eden.Protocol.Tests.PilotSessions.PilotLoginTests|FullyQualifiedName~Eden.Protocol.Tests.Persistence.DetachedCheckpointTests|FullyQualifiedName~Eden.Protocol.Tests.Persistence.WorldInitializationTests|FullyQualifiedName~Eden.Protocol.Tests.Persistence.MailTests|FullyQualifiedName~Eden.Protocol.Tests.Persistence.SkillPointRewardTests|FullyQualifiedName~Eden.Protocol.Tests.Persistence.BoosterTests
+```
+
+```text
+FullyQualifiedName~Eden.Protocol.Tests.Tournaments.HostedTournamentTests|FullyQualifiedName~Eden.Protocol.Tests.PilotSessions.QaRedemptionTests|FullyQualifiedName~Eden.Protocol.Tests.PilotSessions.LocalizationTextTests|FullyQualifiedName~Eden.Protocol.Tests.PilotSessions.LocalizationServiceTests|FullyQualifiedName~Eden.Protocol.Tests.PilotSessions.ShipSkinLicenseTests
+```
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
 ## Legacy directory, sovereignty and account reads
 
 | Feature | Pinned routes |
@@ -1341,6 +1390,29 @@ python tools/Audit-ClientRoutes.py --archive 'E:\EdenDev\3662168\tq\code.ccp' --
 **Live acceptance.** Not performed; agent client testing is disabled.
 
 **Optional maintainer checks.** None; this milestone delivers an offline audit and backlog.
+
+## Hosted localization text updates
+
+Configure `EDEN_LOCALIZATION_TEXT` with a host-local JSON file. Its `sources` object maps native localization archive
+names such as `res:/localizationFSD/localization_fsd_main.pickle` to their 32-digit MD5 digests. Its `messages` object
+maps native language IDs such as `en-us` or `fr` to dictionaries
+of message ID and updated Unicode text. The `labels` object maps ASCII labels to message IDs. The source digests select
+the client baseline for the patch. The file describes up to 2,048 messages and labels in 256 KiB.
+
+`localizationServer.GetAllTextChanges(hashData)` checks the selected client's source digests and emits
+`OnUpdateLocalizationTextCache` with the native tuple of messages, metadata and labels. Eden supplies text and label
+updates. A QA, content or programmer account can use `ReloadFSDPickle()` to refresh the host's configured file. A malformed
+refresh preserves the last published snapshot. Changes apply on the next matching client request.
+
+Build **3662168** `carbon/client/script/localization/localizationClient.pyj` makes the request on its unpackaged client
+path and consumes the callback. `localization/localizationBase.pyj` records the binary source digests and applies
+the text and labels. `eve/devtools/script/insider.pyj` consumes the boolean reload result. EVE.js **261130.2**
+`localizationServerService.js` corroborates the three-part cache shape and the boolean reload result.
+[Carbon Blue Marshal.cpp at fcbf0c2e7f092568adb82edb7b8fb97df75ad4ae](https://github.com/carbonengine/blue/blob/fcbf0c2e7f092568adb82edb7b8fb97df75ad4ae/src/Marshal.cpp)
+
+`LocalizationTextTests.NativeTextCacheUsesMatchingSourcesAndRetainsTheLastValidStaffReload` passed in 28.88 seconds
+after a 37.57-second isolated build. It exercises native Unicode text, the three-tuple notification, digest matching,
+account role checks and retaining the current patch after an invalid reload.
 
 ## Localization QA wrap compatibility (November 5, 2026)
 

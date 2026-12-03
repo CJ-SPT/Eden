@@ -84,6 +84,12 @@ internal sealed class BoosterHandler(
         Observe(latest);
     }
 
+    internal void ApplyRedemption(PilotCallContext context, BoosterSnapshot snapshot, TrainingState state)
+    {
+        Enter(context);
+        Notify(context, snapshot, state);
+    }
+
     private bool HasChanged(BoosterSnapshot latest) =>
         latest.Revision != _observed!.Revision
         || !latest.Boosters.Select(b => b.ItemId).SequenceEqual(_observed.Boosters.Select(b => b.ItemId));

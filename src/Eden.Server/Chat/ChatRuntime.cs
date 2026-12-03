@@ -26,7 +26,8 @@ internal sealed partial class ChatRuntime(
     IPlayerChatRooms? playerRooms = null,
     IChatModerationStore? moderation = null,
     IChatPilotDirectory? pilotDirectory = null,
-    ChatWordPolicy? wordPolicy = null
+    ChatWordPolicy? wordPolicy = null,
+    IStaffChatMail? staffMail = null
 ) : IPilotChat, IXmppChat
 {
     private const int QueueCapacity = 256;
@@ -36,6 +37,7 @@ internal sealed partial class ChatRuntime(
     private readonly IChatPilotDirectory? _pilotDirectory = pilotDirectory;
     private readonly IPlayerChatRooms? _playerRooms = playerRooms;
     private readonly IChatModerationStore? _moderationStore = moderation;
+    private readonly IStaffChatMail? _staffMail = staffMail;
     private readonly TimeProvider _chatClock = clock;
 
     // Serialize saved subjects with joins without holding the chat gate while

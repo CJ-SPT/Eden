@@ -2,7 +2,9 @@ using System.Reflection;
 using Eden.Gameplay.Agents;
 using Eden.Gameplay.Chat;
 using Eden.Gameplay.Combat;
+using Eden.Gameplay.Localization;
 using Eden.Gameplay.Redemption;
+using Eden.Gameplay.Tournaments;
 using Eden.Infrastructure.Diagnostics;
 using Eden.Infrastructure.Operations;
 using Eden.Infrastructure.Registration;
@@ -50,7 +52,10 @@ internal static class ServerServices
         WarpathSchedule? warpath = null,
         Eden.Gameplay.Combat.PlayerBountyOptions? playerBounties = null,
         Eden.Gameplay.Combat.EncounterSurveillanceOptions? ess = null,
-        ChatWordPolicy? wordPolicy = null
+        ChatWordPolicy? wordPolicy = null,
+        DailyLoginSchedule? dailyLogin = null,
+        TournamentHostOptions? tournament = null,
+        LocalizationTextOptions? localizationText = null
     )
     {
         if (loadConfiguration)
@@ -61,9 +66,18 @@ internal static class ServerServices
         IServiceCollection services = new ServiceCollection();
         services.AddSingleton(database);
         services.AddSingleton(
+            localizationText ?? new LocalizationTextOptions(Environment.GetEnvironmentVariable("EDEN_LOCALIZATION_TEXT"))
+        );
+        services.AddSingleton(
             seasonalLogin ?? SeasonalLoginSchedule.Read(Environment.GetEnvironmentVariable("EDEN_BONUS_SKILL_POINT_WEEKEND_START"))
         );
+        services.AddSingleton(dailyLogin ?? DailyLoginSchedule.Read(Environment.GetEnvironmentVariable("EDEN_DAILY_LOGIN_CAMPAIGN_START")));
         services.AddSingleton(warpath ?? WarpathSchedule.Read(Environment.GetEnvironmentVariable("EDEN_WARPATH_START")));
+        services.AddSingleton(
+            liveWorld
+                ? tournament ?? TournamentHostOptions.Load(Environment.GetEnvironmentVariable("EDEN_TOURNAMENT_CONFIG"))
+                : TournamentHostOptions.Disabled
+        );
         var bounties = playerBounties ?? new(Environment.GetEnvironmentVariable("EDEN_HISTORICAL_PLAYER_BOUNTIES") == "1");
         services.AddSingleton(bounties with { Enabled = liveWorld && bounties.Enabled });
         var surveillance =
@@ -162,6 +176,7 @@ internal static class ServerServices
         }
         var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
         _ = provider.GetRequiredService<CatalogLifetime>();
+        _ = provider.GetRequiredService<ILocalizationText>();
         _ = provider.GetService<LiveWorld>();
         _ = provider.GetService<ResidentFitCache>();
         if (liveWorld)

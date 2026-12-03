@@ -101,6 +101,22 @@ native moderation checkpoint test passed in 13.46 seconds after a 13.36-second i
 The staff mute test and all existing XMPP session cases passed **20 of 20** in 30.38 seconds after a
 44.46-second build when staff mute hydration was separated from player-room initialization.
 
+## Private chat reminders
+
+`mailMgr.PokePlayerAboutChatMsgGm(characterID, channelName)` delivers a mailbox reminder when staff and the recipient
+are present in the same private XMPP room. The sender is the authenticated moderator. Eden saves an automated inbox
+entry with its normal mail arrival event, without a sent copy or contact charge. Repeat requests for the same recipient
+and room within one minute return the original message ID. The existing five-messages-per-minute limit applies to the sender.
+
+Build **3662168** `xmppchatclient/xmppchatwindow.pyj` lines 716–727 shows this option for World Mod, Centurion, Legioneer,
+and the low, high and senior GM roles on private rooms. `xmppchatclient/xmppchatsvc.pyj` forwards the selected member
+and room. EVE.js **261130.2** `mailMgrService.js` and `mailState.js` corroborate the mailbox delivery and message-ID reply.
+[EVE University EVE Mail](https://wiki.eveuniversity.org/EVE_Mail)
+
+The exact resident test `StaffChatMailTests.PrivateChatReminderRequiresStaffAndCurrentRosterAndPersistsWithoutASentCopy`
+passed in 12.76 seconds after a 31.46-second isolated build. It covers staff and ordinary accounts, actual participants,
+duplicate suppression, leaving the room and reopening the mailbox from a checkpoint.
+
 ## Native word policy checks
 
 `bannedwords.check_words_allowed` and `check_search_words_allowed` check positional text with separate case-insensitive

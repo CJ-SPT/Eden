@@ -1345,6 +1345,28 @@ runs are retained under ignored test artifacts. No full .NET suite was requested
 
 **Optional maintainer checks:** Restart the server, reopen Redeem Items and claim several SP rewards with a training queue present.
 
+## QA redemption tokens
+
+The native Insider `userSvc.CreateRedeemTokenQA` call queues an eligible catalog reward on the authenticated account.
+It requires QA, low game master or high game master access and the session's own `userID`. The request accepts the native keyword fields for
+quantity, blueprint runs and research levels, availability and expiry, label, description and automatic delivery.
+Delayed tokens enter the normal redeem queue at the supplied time. Expired tokens cannot be claimed.
+
+Blueprint copies and researched originals preserve their licensed runs and research levels. Soulbound ship SKINs and
+supported boosters activate on the character as part of the redeem transaction. The existing token paths handle currency,
+skill points, Expert Systems and account-bound training certificates. Invalid blueprint data and unsupported soulbound
+types fail at issuance. Schema **294** saves the QA options alongside existing redemption records.
+
+Build **3662168** `redeem/client/insider.pyj` sends these keywords and its demo includes a SKIN and a booster.
+`redeem/data.pyj` treats soulbound rewards as character activations. EVE.js **261130.2** `userService.js` corroborates
+the role and token fields. The stock archive SHA-256 appears in the [client route inventory](../client-routes/README.md).
+[CCP redeeming items](https://support.eveonline.com/hc/en-us/articles/203383751-Redeeming-Items) ·
+[EVE University medical boosters](https://wiki.eveuniversity.org/Medical_boosters)
+
+Both QA route tests and four ordinary dependency cases passed in 29.85 seconds after a 37.23-second build.
+The tests exercise self-only grants, delayed delivery after a checkpoint, blueprint attributes, SKIN and booster
+activation, and the ordinary expiry, SKIN and booster paths.
+
 ## Persistent account redemption
 
 `RedemptionHandler` replaces the empty account-level `userSvc.GetRedeemTokens()` reply and owns native `ClaimRedeemTokens(tokens, charID, useHomeStation=False)`, `TrashRedeemTokens(keys)` and selected-pilot `ReverseRedeem(itemID)`. The queue is private to the authenticated account and works before character selection. Issuance is a trusted local administrator operation through `--grant-redeem`, documented in the [Windows guide](../development-client.md#issuing-account-redeem-rewards); there is no issuance RPC or automatic reward fixture in a real save.
@@ -2141,6 +2163,64 @@ two-hour boundary, offline gaps, live checkpoint and restart, replacement sessio
 wallet credit. The focused dependency run passed **9/9** in **24.07 s** with
 `FullyQualifiedName~LoginMilestoneTests|FullyQualifiedName~SeasonalLoginCampaignTests|FullyQualifiedName~CharacterLogoffTests|FullyQualifiedName~DetachedCheckpointTests`.
 The audit classifies both exact pairs as ordinary handler candidates.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.
+
+## Daily login campaign
+
+Set `EDEN_DAILY_LOGIN_CAMPAIGN_START` to a UTC date in `YYYY-MM-DD` form to run Eden's local track 2187. The run starts
+at 11:00 UTC on that date and ends at the same hour 15 days later. The account can claim one reward per downtime
+interval before or after character selection. Missing an interval leaves the next slot in place. A reward claim grants
+one mounted type `49810` token worth 100,000 Skill Points. The account's redemption queue holds the token until a pilot
+on that account redeems it, including after the campaign closes. The run is disabled when the setting is absent.
+
+`loginCampaignManager.get_client_campaign_state()` returns Python None outside a hosted run and otherwise supplies a
+`util.KeyVal` with `static_data`, `item_progress`, and `bucket_progress`. `claim_reward()` returns the reward and updated
+item and bucket progress in a four-element tuple, with Python None in the optional bucket reward slot. A successful
+claim also publishes `OnRedeemingQueueUpdated`. An expired enrollment sends `OnCampaignEnrollmentChanged` when a
+stale claim reaches the server. Resident progress and the redemption grant commit together. The account and run start
+identify each saved track in schema step 292, and concurrent claims during the same interval can grant only one token.
+
+This local finite run uses the 15-slot daily reference track in EVE.js 261130.2. The reward selection is the reference's
+configured default, and the pinned client supplies its type and redemption value. The retail server's reward schedule
+for the old daily campaign is outside the mounted catalog. Campaign 2223 remains a separate seasonal program with its
+own mounted rewards and track eligibility. The historical wiki describes the 11:00 UTC cadence and redemption queue.
+[EVE University Evergreen Daily Login Rewards](https://wiki.eveuniversity.org/Evergreen_Daily_Login_Rewards)
+
+The pinned 3662168 archive has SHA-256 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| `loginrewards/client/loginCampaignService.pyj` | `de76a5b1760cd323a1938a10c02fc70cb90347d996ac4b2d5a702a0d486f4e92` |
+| `eve/client/script/ui/shared/loginRewards/oneTrackRewardPanel.pyj` | `5c8b2937aa11ab94b521d6432e7208174875f76f6da826d003ab47ea2ddfb5ec` |
+| `redeem/data.pyj` | `89978d9a56c7cabcaa57880aa74ed9a3dad3b34bbaf06c37e133158e14b9d4e9` |
+| EVE.js `loginCampaignCatalog.js` | `48d278584a06282a3796c1176f6c71bca47e4dfda1497de414924a213cf6dd01` |
+| EVE.js `loginCampaignPayloads.js` | `7b7a1e86ab1f27c5872805f6acef978ade3b01c5c9beb27f27a61a92a2c2cf0d` |
+| EVE.js `loginCampaignRuntime.js` | `a51aa984ecce94c999e1ef56f79e7b3368871993894bacd6af34e654fc6bfcab` |
+| EVE.js `config/schema/gameplay.js` | `7186def808e454406babdd96299d6f3231ebe950b3bc5ef21c3942199f7c8035` |
+
+**Automated validation.** The exact filter
+`FullyQualifiedName=Eden.Protocol.Tests.PilotSessions.DailyLoginCampaignTests.DailyTrackClaimsOncePerDowntimeAcrossCharactersAndCheckpoint`
+passed **1/1** in a clean `5b7e4b1e` snapshot with the daily campaign changes (**23.90 s** build, **26.93 s** runner).
+The test covers the two wire replies, opt-in activation, character switching, shared account ownership, an exact
+downtime boundary, concurrent claims, actual Skill Point redemption, a missed day, restart, and campaign closure.
+The MachoNet audit classifies both exact pairs as ordinary handler candidates.
+
+The focused dependency selection passed **76/76** in **76.66 s**. It combined `DailyLoginCampaignTests`,
+`SeasonalLoginCampaignTests`, `LoginMilestoneTests`, `RedemptionServiceTests`, persistence `SkillPointRewardTests`,
+and `DetachedCheckpointTests`. The three campaign and milestone classes with the following methods passed **8/8**
+in **13.27 s**.
+
+- `RedemptionServiceTests.NativeClaimTuplePairsRedeemBatchedSkillPointsWithoutCreatingInventory`
+- `RedemptionServiceTests.AccountQueueAndNativeClaimReportWorkBeforeSelectionWithPrivatePerTokenErrors`
+- `AccountEntitlementTests.OmegaPurchasesRenewAndLapseAcrossCheckpointAtExactBoundary`
+- `AccountEntitlementTests.NativeAccountRoutesPublishCommittedSubscriptionAndTrainingChangesBeforeSelection`
+
+Broader dependency tests reproduced the existing ShipSkin eligibility assertion and four subscription offer-count
+assertions. Their source and assertions match `5b7e4b1e`. The focused filters above
+exercise account and redemption behavior independently of those assertions.
 
 **Live acceptance.** Not performed; agent client testing is disabled.
 

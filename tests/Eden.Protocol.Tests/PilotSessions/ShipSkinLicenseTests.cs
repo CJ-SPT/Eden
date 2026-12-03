@@ -167,7 +167,7 @@ public sealed partial class ShipSkinLicenseTests
         );
     }
 
-    private static void LoadSkins(string path)
+    internal static void LoadSkins(string path)
     {
         PassiveCatalogFixture.LoadSmallHulls(path, new HashSet<int> { Merlin, Punisher });
         PassiveCatalogFixture.LoadCombatHulls(path, new HashSet<int> { Apocalypse });

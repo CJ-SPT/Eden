@@ -20,7 +20,12 @@ internal sealed class AllianceMembershipHandler(IAllianceMembership membership) 
             !(service == "corpRegistry" && method is "ApplyToJoinAlliance" or "GetAllianceApplications" or "DeleteAllianceApplication")
             && !(
                 service == "allianceRegistry"
-                && method is "GetApplications" or "UpdateApplication" or "DeclareExecutorSupport" or "DeleteMember"
+                && method
+                    is "GetApplications"
+                        or "UpdateApplication"
+                        or "GMForceAcceptApplication"
+                        or "DeclareExecutorSupport"
+                        or "DeleteMember"
             )
         )
         {
@@ -49,6 +54,13 @@ internal sealed class AllianceMembershipHandler(IAllianceMembership membership) 
                     when corporation is > 0 and <= int.MaxValue
                         && status is (long)AllianceApplicationStatus.Accepted or (long)AllianceApplicationStatus.Rejected:
                     membership.Decide(actor, (int)corporation, AllianceHandler.Text(text), (AllianceApplicationStatus)status);
+                    return PilotCallResult.None;
+                case ("GMForceAcceptApplication", [long corporation]) when corporation is > 0 and <= int.MaxValue:
+                    if ((context.Roles & (long)PilotRole.GameMasterLow) == 0)
+                    {
+                        return new PilotCallResult.Failure("Force-accepting alliance applications requires the game master role.");
+                    }
+                    membership.ForceAccept(actor, (int)corporation);
                     return PilotCallResult.None;
                 case ("DeclareExecutorSupport", [long corporation]) when corporation is > 0 and <= int.MaxValue:
                     membership.DeclareSupport(actor, (int)corporation);

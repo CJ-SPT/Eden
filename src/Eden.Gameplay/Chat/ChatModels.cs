@@ -106,8 +106,14 @@ public interface IPilotChat
     ChatRoom CreatePublic(Guid session, string name);
     bool GrantPlayerRoomOwnership(Guid session, ChatRoom room);
     bool SetStaffMute(Guid session, ChatRoom room, long pilotId, int? durationSeconds, string reason);
+    long? PokePrivateConversation(Guid session, ChatRoom room, long pilotId);
     void AllowPrivate(Guid session, ChatRoom room, long pilotId);
     void SetMotd(Guid session, ChatRoom room, string text);
+}
+
+public interface IStaffChatMail
+{
+    long? SendReminder(long moderatorId, long recipientId, ChatRoom room);
 }
 
 public static class ChatRules

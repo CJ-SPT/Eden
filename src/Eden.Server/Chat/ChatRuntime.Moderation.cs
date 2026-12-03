@@ -7,6 +7,31 @@ internal sealed partial class ChatRuntime
 {
     private bool _staffMutesLoaded;
 
+    public long? PokePrivateConversation(Guid session, ChatRoom room, long pilotId)
+    {
+        const PilotRole staff =
+            PilotRole.Centurion
+            | PilotRole.WorldMod
+            | PilotRole.Legioneer
+            | PilotRole.GameMasterSenior
+            | PilotRole.GameMasterHigh
+            | PilotRole.GameMasterLow;
+        long moderatorId;
+        lock (_gate)
+        {
+            if (
+                _world.Pilot(session) is not { } moderator
+                || ((PilotRole)moderator.Roles & staff) == 0
+                || !_world.InPrivateConversation(session, room, pilotId)
+            )
+            {
+                return null;
+            }
+            moderatorId = moderator.Id;
+        }
+        return _staffMail?.SendReminder(moderatorId, pilotId, room);
+    }
+
     private void EnsureStaffMutes()
     {
         if (Volatile.Read(ref _staffMutesLoaded))

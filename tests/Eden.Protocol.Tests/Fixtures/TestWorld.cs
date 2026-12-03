@@ -73,7 +73,8 @@ internal sealed class TestWorld : IDisposable
         bool freshInitialization = false,
         WorldEconomySettings? economy = null,
         Eden.Gameplay.Combat.PlayerBountyOptions? playerBounties = null,
-        Eden.Gameplay.Combat.EncounterSurveillanceOptions? ess = null
+        Eden.Gameplay.Combat.EncounterSurveillanceOptions? ess = null,
+        Eden.Gameplay.Tournaments.TournamentHostOptions? tournament = null
     )
     {
         bool useSeed = emptyWallets && clock is null && !freshInitialization && economy is null;
@@ -100,7 +101,8 @@ internal sealed class TestWorld : IDisposable
             liveWorld: liveWorld,
             simulationObjects: simulationObjects,
             playerBounties: playerBounties,
-            ess: ess
+            ess: ess,
+            tournament: tournament
         );
         Store = Services.GetRequiredService<SqliteWorld>();
     }

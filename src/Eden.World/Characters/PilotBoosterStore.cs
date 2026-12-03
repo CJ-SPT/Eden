@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using System.Text.Json;
 using Eden.Data.Catalog;
@@ -7,6 +8,7 @@ using Eden.Gameplay.Characters;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Skills;
 using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
 using Eden.World.Inventory;
@@ -86,7 +88,7 @@ internal sealed class PilotBoosterStore(WorldDatabase database, PilotTrainingSto
     }
 
     private static CharacterBoosterProfile Profile(
-        InventoryItem item,
+        int typeId,
         IEnumerable<ClientTypedogmaDogmaEffectsItem> effects,
         IReadOnlyDictionary<DogmaAttributeId, double> attributes,
         bool combat
@@ -105,8 +107,7 @@ internal sealed class PilotBoosterStore(WorldDatabase database, PilotTrainingSto
         );
         double allowance = Value(DogmaAttributeId.NonDiminishingSkillInjectorUses);
         bool augmentor = allowance > 0 && !effects.Any();
-        bool reclone =
-            item.TypeId == BoosterRules.NanoheuristicCloneMapper && !effects.Any() && Value(DogmaAttributeId.NonDestructible) == 1;
+        bool reclone = typeId == BoosterRules.NanoheuristicCloneMapper && !effects.Any() && Value(DogmaAttributeId.NonDestructible) == 1;
         if ((!augmentor && allowance != 0) || (!learning && !combat && !augmentor && !reclone))
         {
             throw new InvalidDataException("That booster has no supported consumable effect.");
@@ -147,7 +148,7 @@ internal sealed class PilotBoosterStore(WorldDatabase database, PilotTrainingSto
             )
             : null;
         return new(
-            item.TypeId,
+            typeId,
             Integer(DogmaAttributeId.BoosterSlot),
             bonus,
             Ticks(DogmaAttributeId.BoosterDuration, TimeSpan.TicksPerMillisecond),
@@ -221,30 +222,95 @@ internal sealed class PilotBoosterStore(WorldDatabase database, PilotTrainingSto
             throw new InvalidDataException("Select a booster in accessible cargo or your current station hangar.");
         }
         var previous = PilotInventoryStore.Read(catalog, item);
-        var effects = catalog.Read(CatalogData.Client.Typedogma, (long)item.TypeId)?.DogmaEffects;
+        long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+        var result = Install(
+            world,
+            catalog,
+            pilot,
+            item.TypeId,
+            item.Id,
+            now,
+            () =>
+            {
+                long installed = item.Quantity == 1 ? item.Id : world.NextItemId();
+                item.Quantity--;
+                if (item.Quantity == 0)
+                {
+                    world.Remove(item);
+                }
+                return installed;
+            }
+        );
+        var snapshot = Read(world, pilotId, now);
+        transaction.Commit();
+        return new(snapshot, result, new(previous with { Quantity = item.Quantity }, previous));
+    }
+
+    internal static bool IsPublishedBooster(CatalogDbContext catalog, int typeId) =>
+        catalog.FittingType(typeId) is { GroupId: BoosterRules.Group, CategoryId: (int)InventoryCategory.Implant }
+        && catalog.Read(CatalogData.Client.Types, (long)typeId)?.Published == 1;
+
+    internal static void CheckRedeemable(CatalogDbContext catalog, int typeId) => _ = Definition(catalog, typeId);
+
+    internal (BoosterSnapshot Snapshot, TrainingState Training) Redeem(
+        WorldAction world,
+        CatalogDbContext catalog,
+        Pilot pilot,
+        int typeId,
+        long now
+    )
+    {
         if (
-            previous.GroupId != BoosterRules.Group
-            || previous.CategoryId != (int)InventoryCategory.Implant
-            || catalog.Read(CatalogData.Client.Types, (long)item.TypeId)?.Published != 1
-            || effects is null
+            pilot.ActiveShip is not { StoredInId: null } ship
+            || ship.OwnerId != pilot.Id
+            || world.Set<SavedCharacterDeletion>().Find(pilot.Id)?.DeletedAt is not null
         )
+        {
+            throw new InvalidDataException("Select an active pilot to activate a booster.");
+        }
+        long itemId = world.NextItemId();
+        var result = Install(world, catalog, pilot, typeId, itemId, now, () => itemId);
+        return (Read(world, pilot.Id, now), result);
+    }
+
+    private static (
+        CharacterBoosterProfile Profile,
+        ImmutableArray<CombatBoosterEffect> Combat,
+        IReadOnlyDictionary<DogmaAttributeId, double> Attributes
+    ) Definition(CatalogDbContext catalog, int typeId)
+    {
+        var effects = catalog.Read(CatalogData.Client.Typedogma, (long)typeId)?.DogmaEffects;
+        if (!IsPublishedBooster(catalog, typeId) || effects is null)
         {
             throw new InvalidDataException("Select a published booster.");
         }
-        var combat = CombatBoosterCatalog.Effects(catalog, item.TypeId);
-        var attributes = catalog.FittingAttributes(item.TypeId);
-        var profile = Profile(previous, effects.Value, attributes, !combat.IsEmpty);
-        long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
-        var result = training.ChangeAttributes(
+        var combat = CombatBoosterCatalog.Effects(catalog, typeId);
+        var attributes = catalog.FittingAttributes(typeId);
+        return (Profile(typeId, effects.Value, attributes, !combat.IsEmpty), combat, attributes);
+    }
+
+    private TrainingState Install(
+        WorldAction world,
+        CatalogDbContext catalog,
+        Pilot pilot,
+        int typeId,
+        long sourceItemId,
+        long now,
+        Func<long> consume
+    )
+    {
+        long pilotId = pilot.Id;
+        var (profile, combat, attributes) = Definition(catalog, typeId);
+        return training.ChangeAttributes(
             world,
             pilotId,
             () =>
             {
-                PilotImplantStore.Requirements(world, catalog, pilot, item.TypeId, now);
+                PilotImplantStore.Requirements(world, catalog, pilot, typeId, now);
                 var implants = PilotImplantStore.ActiveImplants(world, pilotId);
-                var modified = CombatBoosterCatalog.ModifiedAttributes(catalog, item.Id, attributes, implants);
+                var modified = CombatBoosterCatalog.ModifiedAttributes(catalog, sourceItemId, attributes, implants);
                 double duration = attributes.GetValueOrDefault(DogmaAttributeId.BoosterDuration);
-                decimal multiplier = duration > 0 ? (decimal)(modified.Read(item.Id, DogmaAttributeId.BoosterDuration) / duration) : 1;
+                decimal multiplier = duration > 0 ? (decimal)(modified.Read(sourceItemId, DogmaAttributeId.BoosterDuration) / duration) : 1;
                 long expiry = BoosterRules.Expiry(
                     profile,
                     pilot.CreatedAt,
@@ -260,7 +326,7 @@ internal sealed class PilotBoosterStore(WorldDatabase database, PilotTrainingSto
                             combat,
                             id =>
                                 attributes.ContainsKey(id)
-                                    ? modified.Read(item.Id, id)
+                                    ? modified.Read(sourceItemId, id)
                                     : catalog.Read(CatalogData.Client.Dogmaattributes, (long)id)?.DefaultValue ?? 0,
                             Level(world, catalog, pilot, BoosterRules.NeurotoxinRecoverySkill, now),
                             Level(world, catalog, pilot, BoosterRules.NeurotoxinControlSkill, now),
@@ -268,18 +334,13 @@ internal sealed class PilotBoosterStore(WorldDatabase database, PilotTrainingSto
                         );
                 world.RemoveRange(world.Filter<SavedBooster>(b => b.PilotId == pilotId && b.Slot == profile.Slot).ToArray());
                 world.SaveChanges();
-                long installed = item.Quantity == 1 ? item.Id : world.NextItemId();
-                item.Quantity--;
-                if (item.Quantity == 0)
-                {
-                    world.Remove(item);
-                }
+                long installed = consume();
                 world.Add(
                     new SavedBooster
                     {
                         ItemId = installed,
                         PilotId = pilotId,
-                        TypeId = item.TypeId,
+                        TypeId = typeId,
                         Slot = profile.Slot,
                         Bonus = profile.Bonus,
                         RemainingInjectionUses = profile.NonDiminishingUses,
@@ -298,8 +359,5 @@ internal sealed class PilotBoosterStore(WorldDatabase database, PilotTrainingSto
             implantChange: false,
             effectiveTime: now
         );
-        var snapshot = Read(world, pilotId, now);
-        transaction.Commit();
-        return new(snapshot, result, new(previous with { Quantity = item.Quantity }, previous));
     }
 }

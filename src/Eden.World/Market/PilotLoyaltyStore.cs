@@ -25,7 +25,7 @@ using Eden.World.Storage;
 namespace Eden.World.Market;
 
 [Injectable]
-internal sealed class PilotLoyaltyStore(WorldDatabase database, TimeProvider clock) : IPilotLoyaltyStore
+internal sealed partial class PilotLoyaltyStore(WorldDatabase database, TimeProvider clock) : IPilotLoyaltyStore, IResourceWarsStores
 {
     private const int ImperialCrusade = 1000179;
     private const int StateProtectorate = 1000180;

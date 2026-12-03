@@ -117,9 +117,34 @@ internal sealed partial class AllianceStore
     {
         AllianceMembershipRules.ValidateApplication(text);
         ValidateDecision(status);
-        var alliance = Executor(world, actorId);
+        return DecideForAlliance(world, Executor(world, actorId).Id, corporationId, text, status, now);
+    }
+
+    public void ForceAccept(long actorId, int corporationId)
+    {
+        using var world = Resident.Economy.Begin(TransactionParticipants.None);
+        var corporation = CorporationRoleStore.Current(world, actorId);
+        var member =
+            world.Set<SavedAllianceMember>().Find(corporation.Id)
+            ?? throw new InvalidDataException("Your corporation is not in an alliance.");
+        var alliance = Active(world, member.AllianceId);
+        if (DecideForAlliance(world, alliance.Id, corporationId, null, AllianceApplicationStatus.Accepted, Now))
+        {
+            world.Commit();
+        }
+    }
+
+    private static bool DecideForAlliance(
+        WorldAction world,
+        int allianceId,
+        int corporationId,
+        string? text,
+        AllianceApplicationStatus status,
+        long now
+    )
+    {
         var row =
-            world.Filter<SavedAllianceApplication>(a => a.AllianceId == alliance.Id && a.CorporationId == corporationId).SingleOrDefault()
+            world.Filter<SavedAllianceApplication>(a => a.AllianceId == allianceId && a.CorporationId == corporationId).SingleOrDefault()
             ?? throw new InvalidDataException("Unknown alliance application.");
         if (row.Status == status)
         {
@@ -135,20 +160,20 @@ internal sealed partial class AllianceStore
         }
         if (
             status == AllianceApplicationStatus.Accepted
-            && MilitiaOrganizationStore.AllianceAdmissionFailure(world, corporationId, alliance.Id, now) is { } failure
+            && MilitiaOrganizationStore.AllianceAdmissionFailure(world, corporationId, allianceId, now) is { } failure
         )
         {
             throw new InvalidDataException(failure);
         }
         if (status == AllianceApplicationStatus.Accepted)
         {
-            RequireWarAdmission(world, corporationId, now, alliance.Id);
+            RequireWarAdmission(world, corporationId, now, allianceId);
         }
         var before = Application(row);
-        row.Text = text;
+        row.Text = text ?? row.Text;
         row.Status = status;
         row.EffectiveAt = status == AllianceApplicationStatus.Accepted ? now + AllianceMembershipRules.AdmissionDelay.Ticks : null;
-        Record(world, new(0, alliance.Id, corporationId, ApplicationBefore: before, ApplicationAfter: Application(row)));
+        Record(world, new(0, allianceId, corporationId, ApplicationBefore: before, ApplicationAfter: Application(row)));
         return true;
     }
 

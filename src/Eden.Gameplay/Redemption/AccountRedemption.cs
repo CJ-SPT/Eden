@@ -1,3 +1,4 @@
+using Eden.Gameplay.Characters;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Skills;
 
@@ -12,7 +13,16 @@ public sealed record RedeemGrant(
     string Description = "",
     int? StationId = null,
     long? ExpiresAt = null
-);
+)
+{
+    public QaRedeemOptions? QaOptions { get; init; }
+}
+
+public sealed record QaRedeemOptions(long? AvailableAt, RedeemBlueprint? Blueprint, bool Soulbound);
+
+public sealed record RedeemBlueprint(int Runs, int MaterialEfficiency, int TimeEfficiency);
+
+public sealed record RedeemedBooster(BoosterSnapshot Snapshot, TrainingState Training);
 
 public sealed record RedeemToken(
     long Id,
@@ -26,6 +36,7 @@ public sealed record RedeemToken(
 )
 {
     public bool ActivatesExpertSystem { get; init; }
+    public QaRedeemOptions? QaOptions { get; init; }
 }
 
 public sealed record RedeemSelection(long TokenId, int TypeId);
@@ -46,6 +57,8 @@ public sealed record RedeemResult(
 {
     public IReadOnlyList<RedeemedCurrency> Currencies { get; init; } = [];
     public ExpertSystemChange? ExpertSystems { get; init; }
+    public IReadOnlyList<int> ActivatedSkins { get; init; } = [];
+    public RedeemedBooster? ActivatedBooster { get; init; }
 }
 
 public interface IAccountRedemption
@@ -64,6 +77,7 @@ public static class RedemptionRules
     public const int MaximumReference = 128;
     public const int MaximumLabel = 255;
     public const int MaximumDescription = 4096;
+    public const int MaximumQaQuantity = 1_000_000;
     public static readonly long MaximumExpiry = DateTime.SpecifyKind(DateTime.MaxValue, DateTimeKind.Utc).ToFileTimeUtc();
 
     public static void Check(RedeemGrant grant)
@@ -75,7 +89,8 @@ public static class RedemptionRules
             || string.IsNullOrWhiteSpace(grant.Reference)
             || grant.Reference.Length > MaximumReference
             || grant.Reference.StartsWith('#')
-            || string.IsNullOrWhiteSpace(grant.Label)
+            || grant.Label is null
+            || grant.QaOptions is null && string.IsNullOrWhiteSpace(grant.Label)
             || grant.Label.Length > MaximumLabel
             || grant.Description is null
             || grant.Description.Length > MaximumDescription
@@ -88,6 +103,20 @@ public static class RedemptionRules
         )
         {
             throw new InvalidDataException("Invalid redeem grant.");
+        }
+        if (
+            grant.QaOptions is { } options
+            && (
+                grant.Quantity > MaximumQaQuantity
+                || options.AvailableAt is <= 0
+                || options.AvailableAt > MaximumExpiry
+                || options.AvailableAt >= grant.ExpiresAt
+                || options.Blueprint is { Runs: < -1 or 0 }
+                || options.Blueprint is { MaterialEfficiency: < 0 or > 10 } or { TimeEfficiency: < 0 or > 20 }
+            )
+        )
+        {
+            throw new InvalidDataException("Invalid QA reward quantity, availability or blueprint attributes.");
         }
     }
 

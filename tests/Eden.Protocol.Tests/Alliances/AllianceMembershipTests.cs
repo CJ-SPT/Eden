@@ -19,6 +19,70 @@ namespace Eden.Protocol.Tests.Alliances;
 public sealed class AllianceMembershipTests
 {
     [Fact]
+    public void GameMasterForceAcceptUsesCurrentAlliancePendingApplicationAndOrdinaryDeadline()
+    {
+        TestClock clock = new();
+        using TestWorld world = new(clock: clock, liveWorld: true);
+        Corporation(world);
+        int staffCorporation = Corporation(world, Other, "Member Corporation", "MEM");
+        var alliances = world.Services.GetRequiredService<IAlliances>();
+        var membership = world.Services.GetRequiredService<IAllianceMembership>();
+        int alliance = alliances.Create(Ceo, Details()).Alliance.Id;
+        membership.Apply(Other, alliance, "Existing member");
+        membership.Decide(Ceo, staffCorporation, "Accept member", AllianceApplicationStatus.Accepted);
+        clock.AdvanceWallTime(AllianceMembershipRules.AdmissionDelay);
+        membership.Advance();
+        Assert.Equal(alliance, alliances.Affiliation(staffCorporation));
+        Assert.NotEqual(staffCorporation, alliances.Read(alliance)?.ExecutorCorporationId);
+
+        long applicantPilot = AdditionalPilot(world, "Alliance Applicant");
+        int applicant = Corporation(world, applicantPilot, "New Applicant", "NAP");
+        const string applicationText = "Please admit our corporation";
+        membership.Apply(applicantPilot, alliance, applicationText);
+        using CorporationTestClient executor = new(world, 1000001);
+        using CorporationTestClient staff = new(world, 1000002, roles: PilotRole.GameMasterLow);
+        using CorporationTestClient outside = new(world, 1000001, applicantPilot, PilotRole.GameMasterLow);
+        Assert.IsType<PilotCallResult.Failure>(executor.CallService("allianceRegistry", "GMForceAcceptApplication", [(long)applicant]));
+        Assert.IsType<PilotCallResult.Failure>(outside.CallService("allianceRegistry", "GMForceAcceptApplication", [(long)applicant]));
+        Assert.IsType<PilotCallResult.Failure>(staff.CallService("allianceRegistry", "GMForceAcceptApplication", [long.MaxValue]));
+        Assert.IsType<PilotCallResult.Failure>(staff.CallService("allianceRegistry", "GMForceAcceptApplication", [(long)applicant + 1]));
+        Assert.IsType<PilotCallResult.Failure>(
+            staff.CallService(
+                "allianceRegistry",
+                "UpdateApplication",
+                [(long)applicant, "Changed", (long)AllianceApplicationStatus.Accepted]
+            )
+        );
+        Assert.Equal(AllianceApplicationStatus.New, Assert.Single(membership.Applications(applicantPilot, false)).Status);
+        executor.Context.Notifications.Clear();
+
+        var bound = staff.CallService(
+            "allianceRegistry",
+            "MachoBindObject",
+            [new object?[] { (long)alliance, 1L }, new object?[] { "GMForceAcceptApplication", new object?[] { (long)applicant }, null }]
+        );
+        Assert.Null(Assert.IsType<BoundPilotReply>(Assert.IsType<PilotCallResult.Success>(bound).Reply).Reply.ToBlue());
+        var accepted = Assert.Single(membership.Applications(applicantPilot, false));
+        Assert.Equal(AllianceApplicationStatus.Accepted, accepted.Status);
+        Assert.Equal(applicationText, accepted.Text);
+        Assert.Equal(clock.Now + AllianceMembershipRules.AdmissionDelay.Ticks, accepted.EffectiveAt);
+        Assert.Null(alliances.Affiliation(applicant));
+        executor.Advance();
+        Assert.Equal(accepted, Assert.Single(executor.Context.Notifications.OfType<AllianceApplicationChanged>()).Change.ApplicationAfter);
+        long changeHead = membership.Head;
+
+        clock.AdvanceWallTime(AllianceMembershipRules.AdmissionDelay - TimeSpan.FromTicks(1));
+        Assert.Same(PilotCallResult.None, staff.CallService("allianceRegistry", "GMForceAcceptApplication", [(long)applicant]));
+        membership.Advance();
+        Assert.Equal(changeHead, membership.Head);
+        Assert.Equal(accepted, Assert.Single(membership.Applications(applicantPilot, false)));
+        Assert.Null(alliances.Affiliation(applicant));
+        clock.AdvanceWallTime(TimeSpan.FromTicks(1));
+        membership.Advance();
+        Assert.Equal(alliance, alliances.Affiliation(applicant));
+    }
+
+    [Fact]
     public void RepeatedAllianceApplicationDeletionSucceedsWithoutPublishingAnotherChange()
     {
         using TestWorld world = new(liveWorld: true);

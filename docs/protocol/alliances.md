@@ -53,6 +53,31 @@ EVE.js 261108.1 references are `allianceRegistryRuntime.js` (`073f759c9ea8`),
 See the [corporation and alliance UI audit](corporations.md#corporation-and-alliance-ui-audit) for the remaining
 findings and automated validation.
 
+## Game master application acceptance
+
+Build 3662168 exposes **GM: Accept Application** under `ROLE_GML`. The native alliance service calls its current
+`allianceRegistry` moniker with `GMForceAcceptApplication(corporationID)`. The call returns Python None. Eden checks
+the authenticated game-master role and derives the alliance from the selected pilot's resident corporation membership.
+The target must have an eligible application to that alliance. The resident admission transaction preserves the
+stored application text, checks existing war and militia constraints, and records acceptance with the ordinary
+24-hour effective deadline. Retrying an accepted application preserves the deadline and emits no additional change.
+[EVE University alliance admissions](https://wiki.eveuniversity.org/Alliances)
+
+The signed build 3662168 archive SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+`all_ui_applications.pyj` gates the menu action and `all_cso.pyj` forwards its one argument.
+EVE.js 261130.2 corroborates the low game-master account role and the ordinary application transition.
+
+| Evidence file | SHA-256 |
+| --- | --- |
+| `eve/client/script/ui/shared/neocom/Alliances/all_ui_applications.pyj` | `596e0f498553c7e0a30e405fa47a01c6ed2a2c20aff5f8c045e08f0d58b436c8` |
+| `eve/client/script/ui/services/alliances/all_cso.pyj` | `32f5da380a4a731be3cb250b59afbd8b6d5c712d573fb45cfc99199b49e2b8b3` |
+| EVE.js `server/src/services/corporation/allianceRegistryRuntime.js` | `56e78a78f70dfffb73cc53a281c9497d6cff1c52ec41fc8ab54d3f01cef02e06` |
+| EVE.js `server/src/services/corporation/corporationAuthority.js` | `e541dcd66f846966fd43bbc81ec43d2c3e6d70c72d1fec20de83c4e6d7d85b75` |
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.
+
 ## Alliance registry binding after formation
 
 The Create Alliance dialog runs `corpRegistry.CreateAlliance` inside `PerformSessionChange` and closes after the call

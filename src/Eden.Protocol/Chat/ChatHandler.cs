@@ -47,7 +47,11 @@ internal sealed class ChatHandler(IPilotChat chat, IAlliances? alliances = null,
         Dictionary<string, object?>? keywords = null
     )
     {
-        if (service != "XmppChatMgr" && (service != "chatAuthenticationService" || method != "GetAuthenticationToken"))
+        if (
+            service != "XmppChatMgr"
+            && (service != "chatAuthenticationService" || method != "GetAuthenticationToken")
+            && (service != "mailMgr" || method != "PokePlayerAboutChatMsgGm")
+        )
         {
             return PilotCallResult.Unsupported;
         }
@@ -70,6 +74,7 @@ internal sealed class ChatHandler(IPilotChat chat, IAlliances? alliances = null,
                 ("XmppChatMgr", "GMMute", [var room, long pilotId, var reason, long duration]) when duration is >= 0 and <= int.MaxValue =>
                     chat.SetStaffMute(_session, StaffRoom(room), pilotId, (int)duration, BlueRead.Text(reason)),
                 ("XmppChatMgr", "GMUnmute", [var room, long pilotId]) => chat.SetStaffMute(_session, StaffRoom(room), pilotId, null, ""),
+                ("mailMgr", "PokePlayerAboutChatMsgGm", [long pilotId, var room]) when pilotId > 0 => Poke(StaffRoom(room), pilotId),
                 ("XmppChatMgr", "CreatePrivateChannel", [long id]) when id > 0 => XmppWire.Channel(chat.CreatePrivate(_session, id)),
                 ("XmppChatMgr", "CreatePlayerOwnedChannel", [var name]) when name is string or byte[] => XmppWire.Channel(
                     chat.CreatePublic(_session, BlueMarshal.Text(name))
@@ -101,6 +106,7 @@ internal sealed class ChatHandler(IPilotChat chat, IAlliances? alliances = null,
                     _
                 ) => new PilotCallResult.Failure("Invalid chat request."),
                 ("chatAuthenticationService", "GetAuthenticationToken", _) => new PilotCallResult.Failure("Invalid chat token request."),
+                ("mailMgr", "PokePlayerAboutChatMsgGm", _) => new PilotCallResult.Failure("Invalid private chat reminder."),
                 _ => PilotCallResult.Unsupported,
             };
         }
@@ -109,6 +115,9 @@ internal sealed class ChatHandler(IPilotChat chat, IAlliances? alliances = null,
             return new PilotCallResult.Failure(error.Message);
         }
     }
+
+    private PilotCallResult Poke(ChatRoom room, long pilotId) =>
+        chat.PokePrivateConversation(_session, room, pilotId) is long messageId ? messageId : PilotCallResult.None;
 
     private PilotCallResult SetMotd(string room, string text)
     {

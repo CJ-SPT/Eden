@@ -107,6 +107,17 @@ public sealed partial class ChatWorld(
 
     public Guid[] RoomConnections(ChatRoom room) => _members.TryGetValue(room, out var connections) ? connections.ToArray() : [];
 
+    public bool InPrivateConversation(Guid session, ChatRoom room, long target)
+    {
+        if (room.Kind != ChatRoomKind.Private || Pilot(session) is not { } pilot || target == pilot.Id)
+        {
+            return false;
+        }
+        var occupants = RoomConnections(room);
+        return occupants.Any(connection => _connections.GetValueOrDefault(connection) == session)
+            && occupants.Any(connection => ConnectedPilot(connection)?.Id == target);
+    }
+
     public IReadOnlyList<ChatDelivery> UpdateMilitia(Guid connection, MilitiaFaction? faction) =>
         _connections.TryGetValue(connection, out var session) && Pilot(session) is { } pilot
             ? Update(session, pilot with { WarFaction = faction })

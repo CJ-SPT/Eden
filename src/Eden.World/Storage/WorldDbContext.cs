@@ -180,6 +180,7 @@ public sealed partial class WorldDbContext(string path) : DbContext
         Eden.World.Combat.Npcs.DynamicBountySchema.Configure(model);
         Eden.World.Combat.EssBankSchema.Configure(model);
         Eden.World.Combat.EssReserveSchema.Configure(model);
+        Eden.World.Tournaments.TournamentSchema.Configure(model);
         ShipHeatSchema.Configure(model);
         NaniteRepairSchema.Configure(model);
         WorldConfigurationSchema.Configure(model);
@@ -247,6 +248,7 @@ public sealed partial class WorldDbContext(string path) : DbContext
         Eden.World.Chat.PlayerAbuseReportSchema.Configure(model);
         Eden.World.Support.PetitionSchema.Configure(model);
         Eden.World.Redemption.SeasonalLoginSchema.Configure(model);
+        Eden.World.Redemption.DailyLoginSchema.Configure(model);
         Eden.World.Redemption.LoginMilestoneSchema.Configure(model);
         Eden.World.Chat.ChatHistorySchema.Configure(model);
         PersonalSkillPlanSchema.Configure(model);
@@ -270,6 +272,7 @@ public sealed partial class WorldDbContext(string path) : DbContext
         model.Entity<SavedRedeemToken>().ToTable("WorldRedeemToken").HasKey(t => t.Id);
         model.Entity<SavedRedeemToken>().HasOne<Account>().WithMany().HasForeignKey(t => t.AccountId);
         model.Entity<SavedRedeemToken>().HasIndex(t => new { t.AccountId, t.Reference }).IsUnique();
+        Eden.World.Redemption.QaRedeemTokenSchema.Configure(model);
         model.Entity<SavedSecurityStatus>().ToTable("WorldPilotSecurity").HasKey(s => s.PilotId);
         model.Entity<SavedSecurityStatus>().HasOne<Pilot>().WithMany().HasForeignKey(s => s.PilotId);
         model.Entity<PendingSecurityReward>().ToTable("WorldSecurityPending").HasKey(s => s.PilotId);

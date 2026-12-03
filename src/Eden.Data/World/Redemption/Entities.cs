@@ -22,6 +22,8 @@ public sealed class SavedRedeemToken
     public long? PilotId { get; set; }
     public long? ItemId { get; set; }
     public long? ReversedAt { get; set; }
+    public QaRedeemOptions? QaOptions { get; set; }
 
-    public RedeemToken Snapshot() => new(Id, TypeId, Quantity, Label, Description, StationId, CreatedAt, ExpiresAt);
+    public RedeemToken Snapshot() =>
+        new(Id, TypeId, Quantity, Label, Description, StationId, CreatedAt, ExpiresAt) { QaOptions = QaOptions };
 }

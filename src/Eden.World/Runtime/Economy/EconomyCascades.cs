@@ -10,6 +10,7 @@ internal sealed partial class EconomyTransaction
             case Eden.Data.World.Characters.Account removed:
                 RemoveRange(Filter<Eden.Data.World.Redemption.SavedRedeemToken>(child => child.AccountId == removed.Id));
                 RemoveRange(Filter<Eden.Data.World.Redemption.SavedSeasonalLoginClaim>(child => child.AccountId == removed.Id));
+                RemoveRange(Filter<Eden.Data.World.Redemption.SavedDailyLoginProgress>(child => child.AccountId == removed.Id));
                 if (Set<Eden.Data.World.Redemption.SavedLoginMilestone>().Find(removed.Id) is { } milestone)
                 {
                     Remove(milestone);

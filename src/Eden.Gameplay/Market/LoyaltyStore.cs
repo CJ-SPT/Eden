@@ -53,6 +53,11 @@ public interface IPilotLoyaltyStore
     LoyaltyExchange ExchangeConcord(long pilotId, int corporationId, long points);
 }
 
+public interface IResourceWarsStores
+{
+    IReadOnlyDictionary<int, int> Nearest(int systemId);
+}
+
 public interface IAnalysisKreditWallet
 {
     long Balance(long pilotId);
