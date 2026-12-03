@@ -64,7 +64,8 @@ internal static class ServerServices
         Eden.Gameplay.Exploration.VoidSpaceOptions? voidSpace = null,
         Eden.Gameplay.Characters.CharacterQaCohortOptions? characterQaCohorts = null,
         AnalysisBeaconOptions? analysisBeacons = null,
-        Eden.Gameplay.Exploration.DungeonPlaytestOptions? dungeonPlaytest = null
+        Eden.Gameplay.Exploration.DungeonPlaytestOptions? dungeonPlaytest = null,
+        Eden.Gameplay.NodeGraphs.QaNodeGraphOptions? qaNodeGraph = null
     )
     {
         if (loadConfiguration)
@@ -74,6 +75,9 @@ internal static class ServerServices
         }
         IServiceCollection services = new ServiceCollection();
         services.AddSingleton(database);
+        services.AddSingleton(
+            qaNodeGraph ?? new Eden.Gameplay.NodeGraphs.QaNodeGraphOptions(Environment.GetEnvironmentVariable("EDEN_QA_NODE_GRAPH") == "1")
+        );
         services.AddSingleton(
             localizationText ?? new LocalizationTextOptions(Environment.GetEnvironmentVariable("EDEN_LOCALIZATION_TEXT"))
         );

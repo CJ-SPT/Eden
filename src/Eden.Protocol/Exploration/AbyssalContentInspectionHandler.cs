@@ -8,7 +8,8 @@ using Eden.Protocol.Serialization;
 namespace Eden.Protocol.Exploration;
 
 [Injectable]
-internal sealed class AbyssalContentInspectionHandler(IAbyssalContentInspection inspection) : ISelectedPilotCallHandler
+internal sealed class AbyssalContentInspectionHandler(IAbyssalContentInspection inspection, IAbyssalSpawnReports reports)
+    : ISelectedPilotCallHandler
 {
     internal const string BoundService = "@abyssal_content_manager";
 
@@ -23,6 +24,31 @@ internal sealed class AbyssalContentInspectionHandler(IAbyssalContentInspection 
         Dictionary<string, object?>? keywords = null
     )
     {
+        if (service == "abyssal_content_manager" && method == "generate_abyss_npc_spawn_report")
+        {
+            if (!CanInspect(context) || args is not [long tier, var rawTable, var rawRepetitions] || keywords is { Count: > 0 })
+            {
+                return new PilotCallResult.Failure("Supply the tier, spawn table and repetitions as QA.");
+            }
+            try
+            {
+                long table = BlueRead.PositiveInteger(rawTable);
+                long repetitions = BlueRead.PositiveInteger(rawRepetitions);
+                if (
+                    tier is < 0 or > AbyssalSpawnReportRequest.MaxTier
+                    || table > int.MaxValue
+                    || repetitions > AbyssalSpawnReportRequest.MaxRepetitions
+                )
+                {
+                    throw new InvalidDataException("Supply a valid Abyssal spawn table, tier from 0 to 6 and sample count from 1 to 50.");
+                }
+                return new AbyssalSpawnReportReply(reports.ReadSpawnReport(new((int)tier, (AbyssalSpawnTable)table, (int)repetitions)));
+            }
+            catch (InvalidDataException error)
+            {
+                return new PilotCallResult.Failure(error.Message);
+            }
+        }
         if (service is not ("abyssal_content_manager" or BoundService) || method != "GetContentDetailsForShipLocation")
         {
             return PilotCallResult.Unsupported;

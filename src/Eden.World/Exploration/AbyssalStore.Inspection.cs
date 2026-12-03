@@ -1,10 +1,24 @@
 using Eden.Data.World.Exploration;
 using Eden.Gameplay.Exploration;
+using Eden.World.Catalog;
 
 namespace Eden.World.Exploration;
 
 internal sealed partial class AbyssalStore
 {
+    public AbyssalSpawnReport ReadSpawnReport(AbyssalSpawnReportRequest request)
+    {
+        var report = AbyssalSpawnReport.Sample(request);
+        using CatalogDbContext catalog = new(database.CatalogPath);
+        foreach (
+            int typeId in report.Encounters.SelectMany(encounter => encounter.Opponents).Select(opponent => opponent.TypeId).Distinct()
+        )
+        {
+            _ = catalog.RequireItem(typeId);
+        }
+        return report;
+    }
+
     public AbyssalContentPlan? ReadAtShip(long pilotId, long shipId, int systemId)
     {
         if (!AbyssalRules.IsSystem(systemId))

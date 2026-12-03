@@ -19,9 +19,8 @@ Static build **3662168** evidence comes from the original archive, SHA-256
 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
 `AbyssalContentToolWindow.load_plan_from_grid` constructs the moniker at offset 12 and makes the read at 21.
 `insider.QAMenu` exposes the tool under `ROLE_QA`. The two generation routes require a content authoring runtime
-and a compatible original plan grammar. The NPC spawn report requires native budgets, behavior IDs, fleet tags and
-weights in addition to NPC composition. EVE.js `261130.2` supplies report field names but its production route
-returns an empty report without a fixture provider. Those three routes remain outside this inspection coverage.
+and a compatible original plan grammar. The separate [QA NPC spawn report](#qa-npc-spawn-report) samples
+Eden's hosted formations.
 
 | Evidence file | SHA-256 |
 | --- | --- |
@@ -39,6 +38,40 @@ run deadline, actual room spawn identities and positions, and seeded planning ac
 **Live acceptance.** Not performed; agent client testing is disabled.
 
 **Optional maintainer checks.** None.
+
+## QA NPC spawn report
+
+The stock Abyssal NPC Spawn Tool calls the unbound
+`abyssal_content_manager.generate_abyss_npc_spawn_report(difficultyTier, spawnTableID, repetitions)`.
+It displays the aggregate and each sampled fleet, and uses the same reply for both CSV exports. Eden requires a
+selected QA pilot and accepts tiers 0–6 and 1–50 repetitions. The read is available outside Abyssal space.
+
+The mounted table selectors with hosted formations are 83, 86, 88, 89, 90, 91, 93, 97, 366, 369, 370, 371 and
+375. Tables without a corresponding formation and tiers below a selected formation's minimum return an error.
+For a supported table, Eden samples successive seeds from its room planner with Electrical weather and the first
+room's seed inputs. Identical requests reproduce identical reports. The response uses pinned catalog hull IDs and
+groups repeated hulls by type. Eden spends one spawn slot per hostile and weights eligible hulls equally within
+a slot. The group and hull behavior fields use the hosted Pirate role. The fleet fields describe the hosted
+family, including Triglavian Logistics for selector 370 and CONCORD and EDENCOM for 371. Fleet IDs identify Eden's families.
+Tag lists are empty because the hosted rules use no tags. These are Eden's own planning values. A report makes
+no changes to live encounters, ships or rewards.
+
+Build **3662168** client evidence is `AbyssalNpcSpawnToolWindow`'s remote request, formatted output and CSV
+methods in `eve/devtools/script/abyssal_npc_spawn_tool.pyj` (hash above). The selector constants come from
+`eve/devtools/script/abyssal_content_constants.pyj` (SHA-256
+`6488106c4f56da4d0278302f93b1db38a3bf1965db018ac7000b0a49d549cdd1`). EVE.js **261130.2** corroborates the
+report structure through its transport and `abyssalContentReportModel.js`. The original client and mounted
+catalog expose no retail spawn budgets for these tables. [Hosted room planner](../../src/Eden.Gameplay/Exploration/AbyssalEncounters.cs) ·
+[EVE University encounter reference](https://wiki.eveuniversity.org/Possible_rooms_in_Abyssal_Deadspace)
+
+**Automated validation.** The exact
+`AbyssalSpawnReportTests.NativeQaReportSamplesHostedFormationsAndDoesNotCreateAnEncounter` filter passed after a
+30.01-second build and a 13.01-second run. It checks selected QA access, all 13 supported selectors, invalid inputs,
+native report fields, equal planner samples at matching seeds, deterministic repeats and unchanged encounter state.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Generate a report from the stock QA tool and export the two CSV files.
 
 ## Hosted QA Void Space
 

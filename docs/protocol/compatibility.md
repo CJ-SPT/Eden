@@ -22,6 +22,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Grouped login, QA presentation and tower sentries](#grouped-login-qa-presentation-and-tower-sentries)
 - [Battery control, customs recovery and host diagnostics](#battery-control-customs-recovery-and-host-diagnostics)
 - [Warpath enrollment, silo storage and dungeon playtests](#warpath-enrollment-silo-storage-and-dungeon-playtests)
+- [QA graph execution and Abyssal spawn reports](#qa-graph-execution-and-abyssal-spawn-reports)
 - [Legacy directory, sovereignty and account reads](#legacy-directory-sovereignty-and-account-reads)
 - [Fleet, facility and QA state reads](#fleet-facility-and-qa-state-reads)
 - [Routes backed by existing Eden operations](#routes-backed-by-existing-eden-operations)
@@ -1213,6 +1214,48 @@ Not performed; agent client testing is disabled.
 ### Optional maintainer checks
 
 None.
+
+## QA graph execution and Abyssal spawn reports
+
+The selected QA routes let the stock editor run and observe the mounted Dungeon Variants graph and let the Abyssal NPC
+Spawn Tool report samples from Eden's production room planner.
+
+| Service | Ordinary pairs added |
+| --- | --- |
+| `node_graph` | `qa_start_node`, `qa_stop_active_nodes`, `qa_stop_node`, `qa_stop_node_graph`, `qa_subscribe`, `qa_unsubscribe` |
+| `abyssal_content_manager` | `generate_abyss_npc_spawn_report` |
+
+The stock editor reaches graph creation through its indirect `qa_start_node_graph` call. That prerequisite is separate
+from the pinned exact-pair inventory. [QA server node graph debugger](catalog.md#qa-server-node-graph-debugger) ·
+[QA NPC spawn report](abyssal.md#qa-npc-spawn-report)
+
+Build 3662168 continues to supply the same 1,364 exact pairs. The source comparison identifies **1,272 ordinary handler
+candidates**, 87 without a candidate and five compatibility-only pairs. The 30 unresolved selectors remain separate.
+Internal selectors, cluster-only calls and external-service dependencies retain their original classifications.
+[Pinned MachoNet handler dependencies](ordinary-handler-blockers.md)
+
+### Automated validation
+
+- The pinned archive scan took 62.38 seconds. It decoded all 12,789 modules and 171,678 code objects without failures
+  and reproduced all 1,929 call sites, the runtime registry and the unresolved selector list.
+- The solution build passed in 25.31 seconds with zero warnings or errors. All three new exact cases passed. The
+  Abyssal Breacher theory now checks shield depletion and damage carried into the lower layers for any sampled hull.
+  Both corrected cases passed after a 7.65-second build and a 10.31-second run.
+- The scoped filter covers the Abyssal classes, `QaNodeGraphTests`, `CatalogProviderTests`, `CatalogFittingReadTests`,
+  `CharacterLogoffTests`, `MachoNetReadTests` and `DungeonEditor` classes. The isolated
+  `HostOperationSharesFittingInputsAndOneConnectionAcrossAwaitAndNestedScopes` test reports three SQL commands
+  where it expects two on both this revision and the verified `304f2ea5` baseline. The final scoped filter excludes that method.
+  All 79 remaining cases passed in 31.51 seconds after the 7.19-second incremental build.
+- The route, catalog and formatting policy suites passed 21, nine and nine checks. The catalog runtime policy passed.
+  `Format.ps1 -Check` checked 4,205 files in 64.15 seconds, with a scoped check for the final Breacher test correction.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+Run graph 668 in the stock developer editor and export both CSVs from the Abyssal NPC Spawn Tool.
 
 ## Legacy directory, sovereignty and account reads
 

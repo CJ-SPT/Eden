@@ -11,7 +11,7 @@
 - **Exploration.** Scan and hack data and relic sites, follow mapped wormhole statics into Thera and shattered space, and run
   high-class Sleeper and Drifter encounters, seeded Abyssal pockets, and rotating Proving Grounds events.
   [Scanning and hacking](protocol/information.md) · [Wormholes](protocol/wormholes.md#mapped-statics-and-high-class-escalations) ·
-  [Abyssal Deadspace](protocol/abyssal.md)
+  [Abyssal Deadspace](protocol/abyssal.md) · [QA NPC spawn report](protocol/abyssal.md#qa-npc-spawn-report)
 - **Industry and trade.** Mine resources, operate planetary colonies and moon refineries, run blueprint and production jobs,
   and trade under the world's market preset. [Industry](#mining-industry-and-economy) · [Planetary industry](protocol/planetary.md)
   Planetary colonies use shared, regenerating resource deposits and reusable native templates. Corporations can deploy,
@@ -88,6 +88,9 @@ additional character training certificates and body resculpt certificates. Omega
 [Timed Omega and Multiple Character Training](protocol/characters.md#timed-omega-and-multiple-character-training)
 
 The native localization QA settings update now accepts its boolean flag before and after character selection and keeps it for the connection. See the [localization compatibility notes](protocol/compatibility.md#localization-qa-wrap-compatibility-november-5-2026).
+
+QA hosts can enable the stock Node Graph Editor to run and observe the mounted Dungeon Variants test graph.
+[QA server node graph debugger](protocol/catalog.md#qa-server-node-graph-debugger)
 
 Eden uses the client's language preference at login and accepts changes from the native Language settings.
 [Client session language](protocol/startup.md#client-session-language)

@@ -74,6 +74,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Per-item mutation coverage](protocol/abyssal.md#per-item-mutation-coverage)
 - [Cooperative admission and exact trace expiry](protocol/abyssal.md#cooperative-admission-and-exact-trace-expiry)
 - [QA Abyssal content inspection](protocol/abyssal.md#qa-abyssal-content-inspection)
+- [QA NPC spawn report](protocol/abyssal.md#qa-npc-spawn-report)
 
 ### Agent missions and research
 
@@ -351,6 +352,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 - [Dungeon editor catalog reads](protocol/catalog.md#dungeon-editor-catalog-reads)
 - [Keeper private navigation playtest](protocol/catalog.md#keeper-private-navigation-playtest)
+- [QA server node graph debugger](protocol/catalog.md#qa-server-node-graph-debugger)
 - [Keeper editor binding and room navigation](protocol/catalog.md#keeper-editor-binding-and-room-navigation)
 - [Completed catalog adoption and access guard, November 7, 2026](protocol/catalog.md#completed-catalog-adoption-and-access-guard-november-7-2026)
 - [Local Blazor catalog and configuration editor, November 7, 2026](protocol/catalog.md#local-blazor-catalog-and-configuration-editor-november-7-2026)
@@ -589,6 +591,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Grouped login, QA presentation and tower sentries](protocol/compatibility.md#grouped-login-qa-presentation-and-tower-sentries)
 - [Battery control, customs recovery and host diagnostics](protocol/compatibility.md#battery-control-customs-recovery-and-host-diagnostics)
 - [Warpath enrollment, silo storage and dungeon playtests](protocol/compatibility.md#warpath-enrollment-silo-storage-and-dungeon-playtests)
+- [QA graph execution and Abyssal spawn reports](protocol/compatibility.md#qa-graph-execution-and-abyssal-spawn-reports)
+- [Pinned MachoNet handler dependencies](protocol/ordinary-handler-blockers.md)
 - [Hosted inspection, scanning and cosmetics routes](protocol/compatibility.md#hosted-inspection-scanning-and-cosmetics-routes)
 - [Hosted challenge, encounter and administration routes](protocol/compatibility.md#hosted-challenge-encounter-and-administration-routes)
 - [Hosted player bounties, trade, fitting and Skyhook cleanup](protocol/compatibility.md#hosted-player-bounties-trade-fitting-and-skyhook-cleanup)

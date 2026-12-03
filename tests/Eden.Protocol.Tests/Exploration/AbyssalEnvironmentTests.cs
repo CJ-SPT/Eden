@@ -168,7 +168,13 @@ public sealed class AbyssalEnvironmentTests
         missiles.Advance(run.SystemId, now + BreacherRules.Tick);
         var impact = Assert.Single(missiles.TakeImpacts(f.PilotId));
         Assert.Equal(expected, impact.Applied, 6);
-        Assert.Equal(shield - expected, impact.Health.Remaining.Shield, 6);
+        var remaining = impact.Health.Remaining;
+        Assert.Equal(Math.Max(0, shield - expected), remaining.Shield, 6);
+        Assert.Equal(
+            impact.Health.Defense.Armor + impact.Health.Defense.Structure - Math.Max(0, expected - shield),
+            remaining.Armor + remaining.Structure,
+            6
+        );
     }
 
     [Theory]

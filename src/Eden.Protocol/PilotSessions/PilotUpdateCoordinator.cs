@@ -124,7 +124,8 @@ internal sealed class PilotUpdateCoordinator(
     Eden.Protocol.Tournaments.TournamentTravelHandler? tournamentTravel = null,
     Eden.Protocol.Structures.StarbaseFuelBayMonitor? starbaseFuel = null,
     HostedOperationsMonitor? hostedOperations = null,
-    Eden.Protocol.Structures.StarbaseManualHandler? starbaseManual = null
+    Eden.Protocol.Structures.StarbaseManualHandler? starbaseManual = null,
+    Eden.Protocol.NodeGraphs.QaNodeGraphHandler? qaNodeGraph = null
 )
 {
     public bool IsAccountMonitoring => redemption.IsMonitoring || entitlements?.IsMonitoring == true;
@@ -136,6 +137,7 @@ internal sealed class PilotUpdateCoordinator(
         || tournament?.Observing == true
         || hostedOperations?.Tracking == true
         || starbaseManual?.IsMonitoring == true
+        || qaNodeGraph?.IsMonitoring == true
         || overload.IsMonitoring
         || capacitorBoosters.IsMonitoring
         || corporations.IsMonitoring
@@ -231,6 +233,7 @@ internal sealed class PilotUpdateCoordinator(
 
     internal void Disconnect(PilotCallContext context)
     {
+        qaNodeGraph?.Reset();
         starbaseManual?.ReleaseAll();
         starbaseFuel?.Dispose();
         tournamentTravel?.Leave(context);
@@ -244,6 +247,7 @@ internal sealed class PilotUpdateCoordinator(
 
     public void Leave(PilotCallContext context)
     {
+        qaNodeGraph?.Reset();
         starbaseFuel?.Dispose();
         tournamentTravel?.Leave(context);
         tournament?.Reset();
@@ -353,6 +357,7 @@ internal sealed class PilotUpdateCoordinator(
         loginMilestone?.Advance(context);
         tournament?.Advance(context);
         hostedOperations?.Advance(context);
+        qaNodeGraph?.Advance(context);
         starbaseManual?.Advance(context);
         using (SessionPerformance.Phase("update.targeting"))
         {

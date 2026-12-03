@@ -1,3 +1,5 @@
+using Eden.Gameplay.Combat;
+
 namespace Eden.Gameplay.Exploration;
 
 public enum AbyssalEncounterFamily
@@ -39,6 +41,7 @@ public static class AbyssalEncounters
     public const int MaxHostiles = 9;
     public const int AbyssalShipGroup = 1982;
     public const int AbyssalDroneGroup = 1997;
+    public const NpcRole HostileRole = NpcRole.Pirate;
 
     // The pinned client supplies each hull identity and dogma profile. Eden authors the formations and tier weights.
     private static readonly Formation[] s_formations =
@@ -94,6 +97,22 @@ public static class AbyssalEncounters
         // A run starts at a seeded formation and visits distinct families in its later rooms.
         int start = (int)(AbyssalContent.Roll(seed, tier, weather, 0, 3) % (uint)eligible.Length);
         var formation = eligible[(start + room * 7) % eligible.Length];
+        return Plan(formation, tier, weather, room, seed);
+    }
+
+    internal static IReadOnlyList<AbyssalEncounter> Sample(AbyssalEncounterFamily family, int tier, int repetitions)
+    {
+        var formation = s_formations.Single(candidate => candidate.Family == family);
+        if (tier < formation.MinimumTier)
+        {
+            throw new InvalidDataException("This Abyssal formation is unavailable at the requested tier.");
+        }
+        // A fixed stream lets QA compare repeated reports without creating or advancing a run.
+        return Enumerable.Range(1, repetitions).Select(seed => Plan(formation, tier, AbyssalWeather.Electrical, 0, seed)).ToArray();
+    }
+
+    private static AbyssalEncounter Plan(Formation formation, int tier, AbyssalWeather weather, int room, int seed)
+    {
         int count = Math.Min(MaxHostiles, 1 + tier + (int)(AbyssalContent.Roll(seed, tier, weather, room, 4) % 2));
         AbyssalOpponent[] opponents = new AbyssalOpponent[count];
         opponents[0] =

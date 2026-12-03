@@ -34,7 +34,7 @@ internal sealed partial class AbyssalStore(
     INpcSimulation simulation,
     ICooperativeFleets fleets,
     IPilotCombatPresence? presence = null
-) : IAbyssalDeadspace, IAbyssalContentInspection
+) : IAbyssalDeadspace, IAbyssalContentInspection, IAbyssalSpawnReports
 {
     private const int DroneFaction = AbyssalEncounters.RogueDrones;
     private const int Sparkneedle = 47847;
@@ -467,7 +467,17 @@ internal sealed partial class AbyssalStore(
         for (int slot = 0; slot < opponents.Count; slot++)
         {
             var enemy = opponents[slot];
-            SpawnRoomNpc(world, catalog, run, now, enemy.TypeId, slot, NpcRole.Pirate, layout.Hostile(slot), enemy.FactionId);
+            SpawnRoomNpc(
+                world,
+                catalog,
+                run,
+                now,
+                enemy.TypeId,
+                slot,
+                AbyssalEncounters.HostileRole,
+                layout.Hostile(slot),
+                enemy.FactionId
+            );
         }
 
         int cacheType = run.Mode == (int)AbyssalMode.Cruiser ? AbyssalRules.CacheType : AbyssalRules.CooperativeCacheType;

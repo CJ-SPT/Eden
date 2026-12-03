@@ -279,10 +279,18 @@ anchoring and unanchoring dogma. Tower attribute **757** supplies the silo bonus
 `starbaseProductionRuntime.js` corroborates the physical inventory checks and one-material rule.
 [EVE University POS structures](https://wiki.eveuniversity.org/POS_Structures)
 
-The pinned client's `ShowProduction` callback renders the moon composition list. The legacy type and link callbacks require UI
-state that this panel no longer initializes. Mounted data includes moon locations and Metenox deposits. Legacy raw material abundance,
-an operating harvester graph and its production callbacks remain outside this storage slice.
-[CCP Lifeblood production changes](https://www.eveonline.com/news/view/patch-notes-for-eve-online-lifeblood)
+In build **3662168** `moonmining.pyj`, `GetMoon` reads `(moonID, [(typeID, abundance), ...])` from `GetMoonForTower`.
+`ShowProduction` renders that composition and the catalog's per-cycle yields. It never creates the structures and links needed by
+`ProdApply`, and it does not connect `SetStructureType`. Only `ROLE_GML` users can select Run Cycle. Holding Shift calls
+`GetMoonProcessInfoForTower` after `RunMoonProcessCycleforTower` and prints six unlabeled values per row. EVE.js **261130.2**
+`starbaseProductionRuntime.js` reports that diagnostic payload as unverified and ships an empty optional production profile.
+
+The mounted Silo **14343** and Moon Harvesting Array **16221** have only anchor and unanchor effects. Stock
+`BaseDogmaLocation.StartEffect` rejects effect **901** for these deprecated groups, so a configured moon deposit alone cannot be
+harvested through the stock controls. `siphonBracket.pyj` reads `capacity` and `used` from `beyonce.GetCapacityOfSiphon` for an
+in-space siphon. Siphons intercept the output of an operating production chain. Ordinary silo contents do not feed them.
+[CCP Lifeblood production changes](https://www.eveonline.com/news/view/patch-notes-for-eve-online-lifeblood) ·
+[CCP mobile siphon mechanics](https://www.eveonline.com/news/view/stop-the-thief-siphon-units-in-rubicon)
 
 ### Automated validation
 

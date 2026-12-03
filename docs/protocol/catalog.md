@@ -113,6 +113,57 @@ CSharpier and the repository line-width check passed.
 
 **Optional maintainer checks.** Launch `/dplay 9222 0`, approach both beacons, and verify the original ship and coordinates on return.
 
+## QA server node graph debugger
+
+Set `EDEN_QA_NODE_GRAPH=1` on a resident host and use a selected pilot with the QA role. Open the Node Graph Editor from
+Insider, turn on Server Logs, and start **Test - Dungeon Variants** from FSD Graphs. The stock editor recognizes server
+graphs by their installed metadata and enables Server Logs on Eden's `LOCAL` cluster mode.
+
+Mounted graph **668** starts a **Root**, follows its output to **Delay**, and then calls **Blackboard Write**. Node type 17
+supplies the one-second default. The final node gets an integer from atom **379** with the mounted inclusive bounds **1–2**
+and records it under `VARIANT_ID`. This value belongs to the test graph. The world validates the four mounted nodes and their
+connections. The graph has no child graph, player reward, external message or shared world mutation.
+
+| Native `node_graph` method | Arguments and reply |
+| --- | --- |
+| `qa_start_node_graph` | Graph ID `668`, with optional Python None or an empty blackboard dictionary. Returns the connection's graph instance UUID. |
+| `qa_start_node` | Owned graph instance UUID and mounted node UUID. Starts that node and returns Python None. |
+| `qa_stop_node` | Owned graph instance UUID and mounted node UUID. Stops that node and returns Python None. |
+| `qa_stop_active_nodes` | Owned graph instance UUID. Cancels the active delay and leaves the graph open. Returns Python None. |
+| `qa_stop_node_graph` | Owned graph instance UUID. Stops the instance and its pending work. Returns Python None. |
+| `qa_subscribe` | No arguments. Returns a dictionary keyed by instance UUID whose values are ordered Python lists of log dictionaries. |
+| `qa_unsubscribe` | No arguments. Removes the connection's log subscription. Returns Python None. |
+
+`OnNodeGraphLog(log)` carries the same dictionary shape as a snapshot entry. It includes `node_graph_id`,
+`node_graph_instance_id`, `type`, `event`, `info` and an ISO timestamp. Node activity, connections, getter evaluation and
+blackboard changes reflect the current execution. Stopping a delay suppresses its output. Unsubscribed graphs keep
+running. Resubscribing replays bounded history with the startup and current node and blackboard state. Logoff or disconnect
+releases the connection's graph and subscription. No graph execution state survives a restart.
+
+Pinned archive build 3662168 SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+`nodegraph/client/ui/controllers/graph_controller.pyj` calls `service.qa_start_node_graph`. `nodegraph/client/service.pyj`
+forwards to the remote service via `_manager`. `nodegraph/client/log_graph.pyj` consumes the stop, control and subscription
+calls and their typed log dictionaries. `nodegraph/common/log.pyj` defines the log dictionary and timestamp. EVE.js
+261130.2 `server/src/services/nodegraph/nodeGraphService.js` (`8ba796a2cd0d55b765eaf12429b23650a5782d7a4b4ac4bbf6e2c8e30e907098`)
+corroborates the selected staff gate, request shapes and native notifications.
+
+**Automated validation.** `Test-Feature.ps1 -Filter` passed both exact cases after a 20.63-second build and a 9.56-second run.
+The cases cover native start and log payloads, a one-second deadline, manual control and cancellation, private subscriptions,
+bounded replay, and logoff cleanup.
+
+- `Eden.Protocol.Tests.NodeGraphs.QaNodeGraphTests.NativeEditorStartsMountedVariantGraphAndReceivesDelayedLogs`
+- `Eden.Protocol.Tests.NodeGraphs.QaNodeGraphTests.NativeGraphControlsCancelOnlyOwnedWorkAndSubscriptionsReset`
+
+The scoped dependency run passed all 22 cases after a 24.52-second build and a 14.44-second run. It repeated both exacts
+alongside `CatalogProviderTests`, `CharacterLogoffTests`, `MachoNetReadTests` and `DungeonEditorHandlerTests`.
+The route classifier passed 21 checks with xdis 6.3.0. Catalog runtime policy, nine catalog setup checks, changed-file
+CSharpier and the repository line-width check passed.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Subscribe in the stock editor, start graph 668 and verify the `VARIANT_ID` write. Start its
+Delay manually and use Stop Active Nodes before the deadline to check the cancelled output.
+
 ## Completed catalog adoption and access guard, November 7, 2026
 
 The final access policy reports zero ordinary catalog bypasses and accounts for all 442 datasets and 4,913,627 records. The coverage report includes 522 generated payload classes, 27 named union types, zero unresolved fields, explicit storage/verification boundaries and 140 classified identifier/selection entries. [Adoption and remaining constants](../catalog-adoption.md) documents each category and the procedure for extending it.

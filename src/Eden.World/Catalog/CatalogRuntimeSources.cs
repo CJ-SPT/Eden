@@ -1,7 +1,9 @@
 using System.Buffers;
 using System.Collections.Frozen;
+using System.Globalization;
 using System.IO.Compression;
 using System.Text.Json;
+using Eden.Gameplay.NodeGraphs;
 using Microsoft.EntityFrameworkCore;
 
 namespace Eden.World.Catalog;
@@ -112,6 +114,9 @@ internal sealed class CatalogRuntimeSources
         "client/localization_fsd_zh",
     ];
 
+    // The QA editor executes only its pinned test graph and needs three records, regardless of catalog size.
+    private static readonly string[] QaNodeGraphNames = ["client/nodegraphs", "client/nodetypes", "client/atoms"];
+
     private readonly FrozenDictionary<string, FrozenDictionary<string, Payload>> _datasets;
 
     private CatalogRuntimeSources(FrozenDictionary<string, FrozenDictionary<string, Payload>> datasets) => _datasets = datasets;
@@ -121,9 +126,13 @@ internal sealed class CatalogRuntimeSources
         var fullSources = Names.Where(name => name != pinnedSource);
         var datasets = fullSources
             .Concat(AgentDungeonLocalizationNames)
+            .Concat(QaNodeGraphNames)
             .ToDictionary(name => name, _ => new Dictionary<string, Payload>(StringComparer.Ordinal), StringComparer.Ordinal);
         string names = JsonSerializer.Serialize(fullSources);
         string agentDungeonNames = JsonSerializer.Serialize(AgentDungeonLocalizationNames);
+        string graph = QaNodeGraphRules.GraphId.ToString(CultureInfo.InvariantCulture);
+        string delay = QaNodeGraphRules.DelayType.ToString(CultureInfo.InvariantCulture);
+        string random = QaNodeGraphRules.RandomIntegerAtomId.ToString(CultureInfo.InvariantCulture);
         var records = catalog.Database.SqlQuery<SourcePayload>(
             $"""
             SELECT Dataset, Key, CAST(Data AS BLOB) AS Data FROM SourceRecord
@@ -137,6 +146,11 @@ internal sealed class CatalogRuntimeSources
                     AND dungeon.Key = CAST(json_extract(agent.Data, '$.dungeonID') AS TEXT)
                 WHERE agent.Dataset = 'client/agentsinspace'
             )
+            UNION ALL
+            SELECT Dataset, Key, CAST(Data AS BLOB) AS Data FROM SourceRecord
+            WHERE (Dataset = {QaNodeGraphNames[0]} AND Key = {graph})
+               OR (Dataset = {QaNodeGraphNames[1]} AND Key = {delay})
+               OR (Dataset = {QaNodeGraphNames[2]} AND Key = {random})
             """
         );
         PayloadPages pages = new();
